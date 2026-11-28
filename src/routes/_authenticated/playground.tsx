@@ -39,7 +39,6 @@ import {
   Sparkles,
   Code2,
   ArrowUpRight,
-  ArrowDownLeft,
   AlertTriangle,
   CheckCircle2,
   Copy,
@@ -98,6 +97,8 @@ import {
 import { classifyChatFailure, type ChatFailureReason } from "@/lib/chatFailure";
 import { TemplateTour, type TourSignals } from "@/components/playground/TemplateTour";
 import { SkillSampleTour } from "@/components/playground/SkillSampleTour";
+import { InspectorResponse, JsonBlock, JsonValue } from "@/components/playground/InspectorJson";
+import { prettyJson } from "@/lib/inspectorStream";
 import { ensureSampleAgentsForUser } from "@/lib/sampleAgentsWithSkills";
 
 // Shown as clickable chips on the empty chat state to get people started.
@@ -2366,11 +2367,14 @@ function ToolEventsPanel({ events, thinking }: { events: ToolUiEvent[]; thinking
             const pending = !r;
             const ok = r?.ok ?? false;
             let prettyArgs = c.args;
+            let argsAreJson = false;
             try {
               prettyArgs = JSON.stringify(JSON.parse(c.args || "{}"), null, 2);
+              argsAreJson = true;
             } catch {
               /* keep raw */
             }
+            const previewJson = r?.preview ? prettyJson(r.preview) : null;
             return (
               <div
                 key={c.id + i}
@@ -2409,9 +2413,11 @@ function ToolEventsPanel({ events, thinking }: { events: ToolUiEvent[]; thinking
                     <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1">
                       Arguments
                     </p>
-                    <pre className="text-[10px] font-mono whitespace-pre-wrap break-all bg-background/40 rounded p-1.5 max-h-32 overflow-auto">
-                      {prettyArgs || "(none)"}
-                    </pre>
+                    <JsonBlock
+                      text={prettyArgs || "(none)"}
+                      json={argsAreJson}
+                      className="max-h-32 p-1.5 text-[10px]"
+                    />
                   </div>
                   {r?.data ? (
                     <MlToolResultView data={r.data} />
@@ -2421,9 +2427,13 @@ function ToolEventsPanel({ events, thinking }: { events: ToolUiEvent[]; thinking
                         <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1">
                           Result preview
                         </p>
-                        <pre className="text-[10px] font-mono whitespace-pre-wrap break-all bg-background/40 rounded p-1.5 max-h-32 overflow-auto">
-                          {r.preview || "(empty)"}
-                        </pre>
+                        {/* A preview is cut at 400 characters: formatted
+                            when it is still whole JSON, else as it is. */}
+                        <JsonBlock
+                          text={previewJson ?? (r.preview || "(empty)")}
+                          json={previewJson !== null}
+                          className="max-h-32 p-1.5 text-[10px]"
+                        />
                       </div>
                     )
                   )}
@@ -2504,17 +2514,6 @@ function RequestResponseInspector({
       ? "text-amber-400 border-amber-400/40 bg-amber-400/10"
       : "text-emerald-400 border-emerald-400/40 bg-emerald-400/10";
 
-  const requestJson = JSON.stringify(exchange.requestBody, null, 2);
-  const responsePretty = (() => {
-    if (!exchange.responseText) return "";
-    try {
-      const parsed = JSON.parse(exchange.responseText);
-      return JSON.stringify(parsed, null, 2);
-    } catch {
-      return exchange.responseText;
-    }
-  })();
-
   return (
     <div className="h-full rounded-lg border border-border bg-background/60 flex flex-col overflow-hidden">
       <div className="flex items-center justify-between border-b border-border px-3 py-2 gap-2">
@@ -2566,52 +2565,24 @@ function RequestResponseInspector({
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-[10px]"
-                onClick={() => copy(requestJson)}
+                onClick={() => copy(JSON.stringify(exchange.requestBody, null, 2))}
               >
                 <Copy className="h-3 w-3 mr-1" /> Copy
               </Button>
             </div>
-            <pre className="rounded-md border border-border bg-muted/30 p-2.5 text-[11px] font-mono leading-relaxed whitespace-pre-wrap break-all max-h-64 overflow-auto">
-              {requestJson}
-            </pre>
+            {/* Dark and coloured, like code (InspectorJson.tsx). */}
+            <JsonValue value={exchange.requestBody} className="max-h-64" />
           </section>
 
-          <section>
-            <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-                <ArrowDownLeft className="h-3 w-3 text-nexus-glow" /> Response
-                {thinking && (
-                  <span className="text-[9px] text-amber-400 animate-pulse">streaming…</span>
-                )}
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[10px]"
-                onClick={() => copy(responsePretty || "")}
-                disabled={!responsePretty}
-              >
-                <Copy className="h-3 w-3 mr-1" /> Copy
-              </Button>
-            </div>
-            <pre className="rounded-md border border-border bg-muted/30 p-2.5 text-[11px] font-mono leading-relaxed whitespace-pre-wrap break-all max-h-[40vh] overflow-auto">
-              {responsePretty || (thinking ? "Waiting for first byte…" : "(empty)")}
-            </pre>
-          </section>
+          {/* Events, Answer or Raw: the stream is not one JSON document. */}
+          <InspectorResponse text={exchange.responseText} thinking={thinking} onCopy={copy} />
 
           {Object.keys(exchange.responseHeaders).length > 0 && (
             <section>
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
                 Response headers
               </p>
-              <div className="rounded-md border border-border bg-muted/20 p-2 text-[10px] font-mono space-y-0.5">
-                {Object.entries(exchange.responseHeaders).map(([k, v]) => (
-                  <div key={k} className="flex gap-2">
-                    <span className="text-muted-foreground shrink-0">{k}:</span>
-                    <span className="text-foreground/80 break-all">{v}</span>
-                  </div>
-                ))}
-              </div>
+              <JsonValue value={exchange.responseHeaders} className="max-h-48 text-[10px]" />
             </section>
           )}
         </div>
