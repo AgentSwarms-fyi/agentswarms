@@ -126,7 +126,9 @@ describe("the stream", () => {
   });
 
   it("keeps a last event with no newline, from a stream that was cut off", () => {
-    const cut = parseStream(chunk({ content: "a" }) + 'data: {"choices":[{"delta":{"content":"b"}}]}');
+    const cut = parseStream(
+      chunk({ content: "a" }) + 'data: {"choices":[{"delta":{"content":"b"}}]}',
+    );
     expect(streamAnswer(cut).text).toBe("ab");
   });
 });
