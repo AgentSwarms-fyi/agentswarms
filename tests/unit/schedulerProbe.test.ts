@@ -230,8 +230,9 @@ describe("the wiring", () => {
 
   it("the health handler reports it beside the other services", () => {
     expect(FN).toMatch(/schedulerProbe\(\{\s*last: getLastCronPass\(\),/);
+    // R565: the catalogue's probes moved to serviceProbe.server.ts.
     expect(FN).toMatch(
-      /appProbe\(\),\s*dbProbe\(\),\s*scheduler\(\),\s*\.\.\.SERVICE_CATALOGUE\.map\(probeOne\),/,
+      /appProbe\(\),\s*dbProbe\(\),\s*scheduler\(\),[\s\S]{0,200}?\.\.\.SERVICE_CATALOGUE\.map\(async \(entry\) =>\s*probeService\(entry, await names, realProbeDeps\)/,
     );
   });
 });

@@ -109,6 +109,49 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-29 — R565: Monitoring misread a slow service and a stopped one
+
+**Why this round.** Checking the scheduler's row during R564's UI test, the same page called the notebook gateway "Down" at `127.0.0.1:8090` and the egress proxy uncheckable "because this app is running outside the Compose network". The app runs in Compose. Both containers were up, and both answered in under 0.4 s from inside the app's container. The next check showed both healthy: one slow check had been read as an outage.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A service that is up but slow or stuck read "Down" at the app's own loopback, with advice that cannot help | S4 | **Found on the page, then reproduced.** A timeout on a Compose name counted as "this app is outside the network", so the probe went on to `127.0.0.1:<port>`. Inside a container that is the app container's own loopback, which refused, and the row read "Down… `docker compose up -d` starts it". With the gateway paused on 8080 (running, not answering) it read exactly that. `up -d` does nothing for a container that is up. |
+| A stopped service with no host port read "Can't check from here: the app is outside Compose" | S4 | **Reproduced by stopping it.** Docker drops a stopped container's name from its DNS, and the probe read the missing name as being outside the network. With the egress proxy stopped on 8080, the kernels' only route to the internet read grey, as if nothing could be known. |
+| The docs described a status the page no longer has | S4 | **Found writing this round's docs.** DEPLOYMENT.md and the self-hosting page still said a service that is not running reads "Not running" in grey and does not count as a problem. That was removed when the compose profiles went: it reads Down. |
+| The page printed a hint's commands with their backticks | S4 | **Found in this round's UI test.** The probe messages mark commands with backticks, as a log line would, and the page showed them as typed: "\`docker compose logs notebook-gateway\` says why", in plain amber text. The old "Not answering" message and the Qdrant hint read the same way. |
+
+**What changed.**
+- **Every name is looked up first** (a second at most, all at once). If any service's name resolves, the app is inside the network.
+- **A name that resolves and does not answer within 2.5 s** reads Degraded at that name: "No answer within 2.5 s…", with the logs and restart commands.
+- **A refusal reads Down** at that name.
+- **Inside the network, a missing name reads Down, "Not running"**, with `docker compose up -d <service>`; the container's own loopback is never asked.
+- **Outside the network**, the published ports and "Can't check from here" work as before.
+- **A lookup that could not answer** proves nothing either way, and a timeout behind it is not called slow.
+- The probe moved to `serviceProbe.server.ts`, with the lookup and request passed in, so each case is tested.
+- **The page sets a hint's backticked commands as code** (`BacktickText`). A lone backtick or an empty pair stays as typed.
+
+**Checked and sound.**
+- **A second name for the same service** (the egress proxy's container name) still answers when the first is missing.
+- **TCP-only services** (the catalog database) read slow the same way.
+- **The real request** classifies an answer, a closed port and a silent server correctly. Measured in the test against local servers: up, refused, and a timeout at 2.5 s.
+- **13 mutants killed:**
+  - a timeout with an unknown name called slow, or a timeout on a resolving name not slow;
+  - a refusal not taken as proof of the name, or not recognised at all;
+  - a timeout not recognised;
+  - loopback tried inside the network, or loopback names looked up;
+  - an unknown lookup counted as inside;
+  - a missing first name stopping the search;
+  - no host port reading as down outside;
+  - slow reported at the loopback address;
+  - the operator hint dropped;
+  - the handler probing without the names.
+- **6 more for the code rendering:** the spans dropped, their backticks kept, an empty pair made code, one greedy span across two, nothing made code, and the page printing the message as it came.
+- **On the 8080 stack:**
+  - With the gateway paused, its row read Degraded, "No answer within 2.5 s. Its name resolves on this network…", at `http://notebook-gateway:8090`. Before, it read Down at `127.0.0.1:8090`.
+  - With the egress proxy stopped, its row read Down, "Not running…", with `docker compose up -d notebook-egress`. Before, it read "Can't check from here". The command names the right service: the container's Compose label says `notebook-egress`.
+  - Every other row stayed Healthy throughout, and both read Healthy again once restored.
+  - See [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-11-29 — R564: a page load ran everyone's scheduled work
 
 **Why this round.** After R563, the requests the app shell makes on a light page (Trash) were listed on the 8080 stack. All but one took 0.1 to 0.5 s. A POST to `/api/bi/cron` took 4.5 s and answered `"ran": true`: the page load had run a whole pass of the scheduler, with nothing due.
@@ -144,6 +187,12 @@ Never infer it from what rendered.
   - the boot call forcing one;
   - the bell calling again;
   - the boot log's old promise.
+- **On the 8080 stack:**
+  - No page load (Trash, My work, Dashboard) calls the route.
+  - The page's own session gets 401 in 8 to 133 ms and starts no pass; the lease's claim time stayed put.
+  - Passes began once a minute, the lease closed until exactly 50 s after each one began.
+  - After a worker was killed, its replacement's tick fell 2 s before the others', and passes still began once a minute, where the same test gave two before.
+  - See [UI test results](./UI_TEST_RESULTS.md).
 
 ### 2026-11-29 — R563: the approvals inbox read the whole backlog
 

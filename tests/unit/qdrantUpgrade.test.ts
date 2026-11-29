@@ -253,7 +253,9 @@ describe("a volume that skipped the upgrade", () => {
     // And what retrieval does meanwhile: since R417 it searches Postgres's
     // own copy of the vectors rather than dropping to keyword search.
     expect(DOWN_HINTS.qdrant).toMatch(/searches Postgres's copy of the vectors/);
-    const fns = rd("src/utils/monitoring.functions.ts");
+    // R565: the probes moved out of monitoring.functions.ts; every "down" they
+    // give goes through one helper that appends the hint.
+    const fns = rd("src/utils/serviceProbe.server.ts");
     expect(fns).toMatch(/status: "down",[\s\S]{0,400}DOWN_HINTS\[entry\.id\]/);
   });
 });

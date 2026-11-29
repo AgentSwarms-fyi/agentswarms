@@ -15,6 +15,39 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-30 — R565: Monitoring tells slow from stopped
+
+Driven on the 8080 stack, signed in as the owner, on R565's build, in a tab watched in the Browser pane. Admin → Monitoring, its Refresh button pressed after each change. R564's round saw the gateway read "Down" at `127.0.0.1:8090` after one slow check, and the egress proxy read "Can't check from here", with both containers up.
+- **How each fault was made.** The gateway's container was paused (running, not answering), and the egress proxy's was stopped. Each was restored straight after its reading.
+- **No fixtures.**
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Monitoring, all 13 services | A fresh load after the rebuild | "No problems detected"; every row Healthy, each at its Compose name (`http://notebook-gateway:8090`, `http://notebook-egress:3128`, `tcp://lakehouse-catalog:5432`…) |
+| Same, the gateway paused | Refresh | "1 needing attention". The gateway reads Degraded at `http://notebook-gateway:8090`: "No answer within 2.5 s. Its name resolves on this network, so its container is there but not answering in time", then the logs and restart commands. Before: Down at `127.0.0.1:8090`, "`docker compose up -d` starts it". |
+| Same, the gateway unpaused and the egress proxy stopped | Refresh | "1 needing attention". The gateway Healthy again in 3 ms. The proxy reads Down at `http://notebook-egress:3128`: "Not running: its name is not on this app's network…", with `docker compose up -d notebook-egress` and `docker compose ps notebook-egress`. Before: "Can't check from here". The container's Compose label is `notebook-egress`, so the command starts the right one |
+| Same, the proxy started again | Refresh | "No problems detected"; all 13 rows Healthy, the proxy in 35 ms |
+| Same, the hints' commands | Read on the page | **Found:** printed with their backticks, as plain amber text, in the new messages and the old ones alike |
+| Refused the connection | | Not driven: a container whose port is closed while its name resolves cannot be made without changing one. Covered by unit tests, against a real closed port |
+
+## 2026-11-29 — R564: no page load runs the scheduler
+
+Driven on the 8080 stack, signed in as the owner, on R564's build, in a tab watched in the Browser pane.
+- **Before.** A Trash page load sent `/api/bi/cron` the session, which ran a whole pass in 4.5 s (`"ran": true`, nothing due). Passes began twice a minute once one worker had been restarted.
+- **How the lease was read.** Read-only: the claim time, the time it stays closed until, and the end of the holder's id. No user data.
+- **No fixtures.** One app worker was killed on purpose; the server restarted it.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| The app's boot log | Eight workers starting | Each "scheduler started"; worker 29 ran the catch-up pass, the other seven "left to another worker" |
+| The scheduler lease, three minutes | Its claim time, sampled every few seconds | One pass a minute, at :04.9. After each, no holder and closed until exactly 50 s after that pass began (18:52:04.917 → 18:52:54.916) |
+| Trash, My work, Dashboard | Full page loads, every request listed | No `/api/bi/cron` request on any. Trash's slowest request 517 ms (was the 4.5 s pass) |
+| The page, calling `/api/bi/cron` with its own session three times | What the bell used to send | 401 each time, 8 to 133 ms, with "This endpoint takes the BI_CRON_TOKEN bearer…" and nothing else. The lease's last claim unchanged (18:56:04.937) |
+| One worker killed (`SIGKILL`) | The case that gave two passes a minute | Restarted as worker 1072, whose boot pass ran (the lease had reopened). Its tick now falls at :02.9, before the others' at :04.9. Over the next three minutes passes began once a minute, at :02.9, and none at :04.9 |
+| Admin → Monitoring | The scheduler's service check | "Healthy", last pass 60 s ago |
+
+**Seen on the way:** the same Monitoring page calls the notebook gateway "Down" at `127.0.0.1:8090`, and says the egress proxy can't be checked because the app "is running outside the Compose network". This app runs in Compose, and the gateway container is up.
+
 ## 2026-11-29 — R563: the approvals inbox a page at a time
 
 Driven on the 8080 stack, signed in as the owner, on R563's build, in a tab watched in the Browser pane. The account has 252 pending approvals. Before R563 the inbox read all of them, about 31 KB compressed, in 0.8 s, on every page load, approvals change and return to the tab. Timings come from the browser's own request timings. Each page was checked by reading the inbox's own responses in the page: approval ids and created times only. Nothing was approved or rejected. No fixtures.

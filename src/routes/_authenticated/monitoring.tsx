@@ -8,6 +8,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { BacktickText } from "@/components/BacktickText";
 import { CapacityPanel } from "@/components/data/CapacityPanel";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperadmin } from "@/hooks/use-iam";
@@ -115,7 +116,9 @@ function ServiceRow({ s }: { s: ServiceProbe }) {
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">{s.purpose}</p>
         {s.message && (
-          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{s.message}</p>
+          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+            <BacktickText text={s.message} />
+          </p>
         )}
         {s.detail && Object.keys(s.detail).length > 0 && (
           <p className="mt-1 font-mono text-[10px] text-muted-foreground">

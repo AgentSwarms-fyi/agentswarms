@@ -1082,6 +1082,24 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Monitoring called a slow service down, and a stopped one uncheckable**
+  (R565). Admin → Monitoring read any timeout or failed lookup on a
+  service's Compose name as "this app is outside the Compose network".
+  With the app in Compose, a paused notebook gateway (running, not
+  answering) read "Down" at `127.0.0.1:8090`, the app container's own
+  loopback, with "`docker compose up -d` starts it". A stopped egress proxy
+  read "Can't check from here", for the kernels' only route out. Every
+  service name is now looked up before anything is asked. If any resolves,
+  the app is inside the network, and each row says:
+  - "Not running" when its name is missing;
+  - "Refused the connection" when nothing listens;
+  - Degraded, "No answer within 2.5 s", when its name resolves but it is
+    slow or stuck;
+  - the command that fits each case, set as code. The page used to print a
+    hint's commands with their backticks.
+    The loopback ports are tried only from outside the network. The
+    deployment docs still described a grey "Not running" status that was
+    removed when the profiles went; they are corrected.
 - **Every page load ran everyone's scheduled work** (R564).
   - **The page-load pass.** The notification bell called `/api/bi/cron` with
     the user's session on every full page load. The route then ran a whole

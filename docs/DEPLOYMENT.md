@@ -2914,10 +2914,18 @@ memory and disk for the machine running the app.
 
 Two behaviours worth knowing before you rely on it:
 
-- **A service that is not running reads "Not running" in grey**, with the
-  `docker compose up -d` command that would start it. They are
-  not counted as problems — only a required service failing, or any service
-  answering incorrectly, is.
+- **Every service ships with every install, so a stopped one reads "Down"**,
+  and the row says which kind of down and what to run:
+  - "Not running": its name is not on the app's network, so its container is
+    stopped.
+  - "Refused the connection": its container is up but nothing listens.
+  - **Degraded:** it answers wrongly, or its name resolves and it does not
+    answer within 2.5 s, so it is there but slow or stuck. Try
+    `docker compose logs`, then `restart`.
+- **"Can't check from here" means the app is outside the Compose network.**
+  This is the case with `npm run dev`, for a service that publishes no host
+  port. Inside Compose the page always knows, since names are looked up
+  before anything is asked.
 - **Memory reports the container's limit when there is one** (read from cgroups),
   not the host's RAM. If you set `mem_limit`, that is the number you see.
 

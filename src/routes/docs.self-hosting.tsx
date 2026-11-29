@@ -248,10 +248,13 @@ bash scripts/setup.sh`}</Code>
         vector profile without setting <C>SPARK_CONNECT_URL</C> or <C>VECTOR_STORE</C> and the
         container runs while nothing uses it.
       </P>
+      <H3 id="checking-services">Checking what is running</H3>
       <P>
         <strong>Admin → Monitoring</strong> (superadmin) shows which of these are actually up on
-        this deployment, with the address that answered and live CPU, memory and disk. A profile you
-        chose not to start reads &ldquo;Not running&rdquo; rather than as a failure.
+        this deployment, with the address that answered and live CPU, memory and disk. Every service
+        ships, so a stopped one reads Down and says what to run; one that is there but does not
+        answer in time reads Degraded. &ldquo;Can&apos;t check from here&rdquo; appears only when
+        the app runs outside the Compose network.
       </P>
       <H2 id="deploy-targets">Deployment targets</H2>
       <FieldList

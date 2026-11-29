@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "monitoring-slow-or-stopped",
+    date: "2026-11-29",
+    title: "Monitoring tells slow from stopped",
+    body: "Admin → Monitoring now says whether a service is stopped, refusing connections or just slow to answer, with the command that fits each, instead of calling a slow one down.",
+    link: { to: "/docs/self-hosting" },
+    cta: "What each status means",
+  },
+  {
     id: "scheduled-work-off-page-loads",
     date: "2026-11-29",
     title: "Lighter page loads",

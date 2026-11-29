@@ -4427,6 +4427,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "checking-services",
+        "text": "Checking what is running",
+        "level": 3
+      },
+      {
         "id": "deploy-targets",
         "text": "Deployment targets",
         "level": 2

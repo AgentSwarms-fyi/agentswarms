@@ -11,7 +11,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSuperadmin } from "@/utils/iam.server";
 import {
-  DOWN_HINTS,
   SERVICE_CATALOGUE,
   publishedDefaultWarnings,
   schedulerProbe,
@@ -30,145 +29,12 @@ const BOOTED_AT = Date.now() - Math.round(process.uptime() * 1000);
 import { resolveInternalOrigin } from "@/utils/internalOrigin.server";
 import { appRole } from "@/utils/appRole";
 import { releaseInfo } from "@/utils/release.server";
-
-const PROBE_TIMEOUT_MS = 2500;
-
-async function probeOne(entry: (typeof SERVICE_CATALOGUE)[number]): Promise<ServiceProbe> {
-  const base: Omit<ServiceProbe, "status" | "latencyMs" | "endpoint"> = {
-    id: entry.id,
-    label: entry.label,
-    purpose: entry.purpose,
-  };
-  let lastEndpoint: string | null = null;
-  // Distinguish "the name did not resolve" (we are outside the Compose
-  // network) from "the name resolved and nothing answered" (it really is
-  // down). Without that distinction a host-run app reports every
-  // in-network-only service as down.
-  // An in-network Compose name that we cannot reach at all (DNS failure on some
-  // platforms, a hung lookup that times out on others — measured: Windows SSR
-  // reports TimeoutError, plain Node reports ENOTFOUND) means only that THIS
-  // process is outside that network. It says nothing about the service.
-  let networkNameUnreachable = false;
-  for (const candidate of entry.candidates) {
-    const url = `${candidate}${entry.path}`;
-    lastEndpoint = candidate;
-    const started = Date.now();
-    if (entry.expect === "tcp-open") {
-      // No protocol above TCP to speak (Postgres et al) — an accepted
-      // connection is the whole health claim.
-      try {
-        const { connect } = await import("node:net");
-        const target = new URL(candidate);
-        await new Promise<void>((resolvePromise, reject) => {
-          const sock = connect({ host: target.hostname, port: Number(target.port || 5432) }, () => {
-            sock.end();
-            resolvePromise();
-          });
-          sock.setTimeout(PROBE_TIMEOUT_MS, () => {
-            sock.destroy();
-            reject(new Error("timeout"));
-          });
-          sock.on("error", reject);
-        });
-        return { ...base, status: "up", latencyMs: Date.now() - started, endpoint: candidate };
-      } catch (e) {
-        const msg = (e as Error).message ?? String(e);
-        if (/ENOTFOUND|EAI_AGAIN|timeout/i.test(msg)) networkNameUnreachable = true;
-        continue;
-      }
-    }
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
-      const latencyMs = Date.now() - started;
-      if (entry.expect === "json-ok") {
-        const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-        if (res.ok && body?.ok === true) {
-          // Surface whatever extra facts the service volunteers (docgen's
-          // soffice availability, for instance) rather than only up/down.
-          const detail: Record<string, string | number | boolean> = {};
-          for (const [k, v] of Object.entries(body)) {
-            if (k === "ok") continue;
-            if (typeof v === "string" || typeof v === "number" || typeof v === "boolean")
-              detail[k] = v;
-            else if (Array.isArray(v)) detail[k] = v.join(", ");
-          }
-          return { ...base, status: "up", latencyMs, endpoint: candidate, detail };
-        }
-        return {
-          ...base,
-          status: "degraded",
-          latencyMs,
-          endpoint: candidate,
-          message: res.ok ? "answered without ok:true" : `HTTP ${res.status}`,
-        };
-      }
-      if (entry.expect === "docker-ping") {
-        // The socket proxy answers /_ping with "OK" and no JSON.
-        if (res.ok) return { ...base, status: "up", latencyMs, endpoint: candidate };
-        return {
-          ...base,
-          status: "degraded",
-          latencyMs,
-          endpoint: candidate,
-          message: `HTTP ${res.status}`,
-        };
-      }
-      // any-2xx: anything that answers HTTP proves the process is alive. Squid
-      // replies 400 to a non-proxy request, which still means "running" — so a
-      // 4xx is reported as up, and only a connection failure counts as down.
-      return {
-        ...base,
-        status: res.status < 500 ? "up" : "degraded",
-        latencyMs,
-        endpoint: candidate,
-        message: res.status < 500 ? undefined : `HTTP ${res.status}`,
-      };
-    } catch (e) {
-      // Read the WHOLE error chain: under the SSR runtime the failure arrives
-      // as a bare TimeoutError, while plain Node reports cause.code
-      // ENOTFOUND — a code-only check saw neither and mislabelled every
-      // unreachable Compose name as "connection refused".
-      const err = e as {
-        name?: string;
-        message?: string;
-        cause?: { code?: string; message?: string };
-      };
-      const why = [err?.name, err?.message, err?.cause?.code, err?.cause?.message]
-        .filter(Boolean)
-        .join(" ");
-      const isLoopback = /127\.0\.0\.1|localhost/.test(candidate);
-      if (!isLoopback && /ENOTFOUND|EAI_AGAIN|getaddrinfo|Timeout|aborted/i.test(why)) {
-        networkNameUnreachable = true;
-      }
-      // Try the next candidate address before concluding anything.
-    }
-  }
-
-  // No host port AND its Compose name is out of reach: there is genuinely
-  // nothing this process can learn. A loopback refusal proves nothing here
-  // either — no port is published on loopback for this service by design.
-  if (!entry.hostPublished && networkNameUnreachable) {
-    return {
-      ...base,
-      status: "unreachable",
-      latencyMs: null,
-      endpoint: lastEndpoint,
-      message:
-        "Publishes no host port, and this app is running outside the Compose network — so its state cannot be determined from here. Run the app in Compose to include it in this check.",
-    };
-  }
-  return {
-    ...base,
-    status: "down",
-    latencyMs: null,
-    endpoint: lastEndpoint,
-    // Every service ships with every install, so this is an outage rather
-    // than a service somebody chose not to start: say what brings it back.
-    message:
-      `Not answering. \`docker compose up -d\` starts it; \`docker compose logs ${entry.id}\` says why it stopped.` +
-      (DOWN_HINTS[entry.id] ? ` ${DOWN_HINTS[entry.id]}` : ""),
-  };
-}
+import {
+  PROBE_TIMEOUT_MS,
+  lookupNames,
+  probeService,
+  realProbeDeps,
+} from "@/utils/serviceProbe.server";
 
 export const serviceHealth = createServerFn({ method: "POST" })
   .validator((i: unknown) => z.object({ access_token: z.string().min(1) }).parse(i))
@@ -255,11 +121,14 @@ export const serviceHealth = createServerFn({ method: "POST" })
         fleetLastPassAt,
       });
     };
+    const names = lookupNames(SERVICE_CATALOGUE, realProbeDeps.lookup);
     const [app, db, ...rest] = await Promise.all([
       appProbe(),
       dbProbe(),
       scheduler(),
-      ...SERVICE_CATALOGUE.map(probeOne),
+      // Every name is looked up first, so each probe knows whether this app
+      // is inside the Compose network (R565, serviceProbe.server.ts).
+      ...SERVICE_CATALOGUE.map(async (entry) => probeService(entry, await names, realProbeDeps)),
     ]);
     // A lake service on a published default credential answers fine and is
     // still not healthy (VA-44).
