@@ -358,6 +358,15 @@ export const saveSlackRoute = createServerFn({ method: "POST" })
             .eq("user_id", userId)
             .maybeSingle();
     if (!owned) throw new Error("Pick an agent or analyst you own.");
+    // And the workspace (R561): the target was checked, the workspace was not,
+    // so a route could claim a command in somebody else's Slack.
+    const { data: workspace } = await sb
+      .from("slack_workspaces")
+      .select("id")
+      .eq("id", data.workspace_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!workspace) throw new Error("Pick a Slack workspace you connected.");
 
     const row = {
       user_id: userId,

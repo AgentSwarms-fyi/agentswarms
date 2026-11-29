@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "rows-point-at-your-own",
+    date: "2026-11-29",
+    title: "Your models stay yours",
+    body: "A model serves only its own versions, and a model, MCP app or Slack route can no longer be pointed at someone else's version, server or workspace, even by someone the model is shared with.",
+    link: { to: "/docs/ml" },
+    cta: "How models are governed",
+  },
+  {
     id: "shared-secrets-stay-unseen",
     date: "2026-11-29",
     title: "Shared secrets stay unseen",

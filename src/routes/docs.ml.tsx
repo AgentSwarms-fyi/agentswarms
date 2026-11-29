@@ -102,7 +102,8 @@ function MlDocsPage() {
       <P>
         A model is governed like every other resource: owner-only, shareable read-only through IAM,
         audited by a database trigger, and every training run and prediction run carries a decision
-        id and a passport.
+        id and a passport. A model serves only its own versions, and its versions, jobs and feature
+        view are its owner's: the database refuses one that names someone else's.
       </P>
       <H2 id="guide">In this guide</H2>
       <P>

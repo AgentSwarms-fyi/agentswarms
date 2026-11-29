@@ -65,6 +65,14 @@ environment variables).
    `ADD COLUMN`: their sealed column is closed column by column (R560).
    `tests/unit/sealedColumns.test.ts` fails on a migration that forgets.
 
+   **A column that points at another row** (an id of a model, server,
+   workspace…) in a table users write themselves needs its policy's
+   `WITH CHECK` to require that they may use that row, not only that the row
+   is theirs: anyone can write their own rows through the database API, and
+   the server follows pointers with full access (R561,
+   `20261215000000_pointers_name_your_own_rows.sql`). On the server, read
+   what a pointer names with its owner's filter as well.
+
 5. Open a pull request describing **what** changed and **why**. Link any
    related issue.
 

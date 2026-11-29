@@ -196,6 +196,9 @@ export function FeatureViewsPanel({ token }: { token: string }) {
   const [built, setBuilt] = useState<TrainingSetResult | null>(null);
 
   const load = useCallback(async () => {
+    // A cold load renders before the session: asking with no token only
+    // brought a refusal toast. The effect runs again when it arrives.
+    if (!token) return;
     const res = await listFn({ data: { accessToken: token } });
     if (res.ok) {
       setViews(res.views);
@@ -845,6 +848,7 @@ export function ModelFeatureView({
   const [current, setCurrent] = useState(featureViewId);
 
   useEffect(() => {
+    if (!token) return;
     void (async () => {
       const res = await listFn({ data: { accessToken: token } });
       if (res.ok) setViews(res.views);

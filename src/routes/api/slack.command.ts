@@ -116,7 +116,7 @@ export const Route = createFileRoute("/api/slack/command")({
 
         // A route for this command wins; without one the workspace's analyst
         // answers, which is what every installation had before routes existed.
-        const target = routeForCommand(cmd.command, await slackRoutesFor(ws.id), ws.analyst_id);
+        const target = routeForCommand(cmd.command, await slackRoutesFor(ws), ws.analyst_id);
         if (!target) {
           // Named precisely. "Something went wrong" here would send someone
           // hunting through Slack when the fix is two clicks in AgentSwarms.

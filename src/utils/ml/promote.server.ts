@@ -88,7 +88,8 @@ export async function applyPromotion(
       const { error: archiveErr } = await supabaseAdmin
         .from("ml_model_versions")
         .update({ stage: "archived" })
-        .eq("id", model.production_version_id);
+        .eq("id", model.production_version_id)
+        .eq("model_id", model.id);
       if (archiveErr) {
         return {
           ok: false,

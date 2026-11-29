@@ -577,6 +577,8 @@ export const mlGetJob = createServerFn({ method: "POST" })
       .from("ml_model_versions")
       .select("*")
       .eq("id", job.version_id)
+      // The job's own model's (R561).
+      .eq("model_id", job.model_id)
       .maybeSingle();
     return { job, version: version ?? null };
   });
@@ -1105,6 +1107,7 @@ export const mlDecisionSettings = createServerFn({ method: "POST" })
         .from("ml_model_versions")
         .select("id, version, decision_threshold, positive_label, metrics")
         .eq("id", model.production_version_id)
+        .eq("model_id", model.id)
         .maybeSingle();
       if (!v) return empty;
 
@@ -1269,6 +1272,7 @@ export const mlListFairness = createServerFn({ method: "POST" })
         .from("ml_model_versions")
         .select("feature_schema")
         .eq("id", model.production_version_id ?? "")
+        .eq("model_id", model.id)
         .maybeSingle();
       const schema = (version?.feature_schema ?? []) as { name?: string }[];
       return {

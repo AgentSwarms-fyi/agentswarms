@@ -94,12 +94,18 @@ export async function slackBotToken(row: SlackWorkspaceRow): Promise<string | nu
   return channelCredential(stored, row.user_id, "Slack bot token", [SLACK_API_ORIGIN]);
 }
 
-/** Active routes for a workspace, in the shape routeForCommand expects. */
-export async function slackRoutesFor(workspaceId: string): Promise<SlackRoute[]> {
+/**
+ * Active routes for a workspace, in the shape routeForCommand expects. Only its
+ * owner's (R561): a route is a row anyone may write for themselves.
+ */
+export async function slackRoutesFor(
+  ws: Pick<SlackWorkspaceRow, "id" | "user_id">,
+): Promise<SlackRoute[]> {
   const { data } = await supabaseAdmin
     .from("slack_command_routes")
     .select("command, target_type, target_id, is_active")
-    .eq("workspace_id", workspaceId);
+    .eq("workspace_id", ws.id)
+    .eq("user_id", ws.user_id);
   return (data ?? []) as SlackRoute[];
 }
 

@@ -318,6 +318,19 @@ describe("the wiring", () => {
     expect(rd("src/routes/_authenticated/ml_.$modelId.tsx")).toContain("ModelFeatureView");
   });
 
+  it("asks for nothing until the session has a token (R561)", () => {
+    // A cold load of the page rendered before the session and asked with an
+    // empty token: the list arrived a moment later, after a refusal toast.
+    const panel = rd("src/components/ml/FeatureViewsPanel.tsx");
+    const lists = panel.split("await listFn({ data: { accessToken: token } })");
+    expect(lists).toHaveLength(3);
+    for (const before of lists.slice(0, 2)) {
+      expect(before.slice(-300)).toMatch(
+        /if \(!token\) return;\s*(\/\/[^\n]*\s*)*(void \(async \(\) => \{\s*)?(const res = )?$/,
+      );
+    }
+  });
+
   it("is documented in both doc sets", () => {
     expect(rd("docs/ML.md")).toContain("Feature views");
     expect(docsFamily("ml")).toContain("Feature views");

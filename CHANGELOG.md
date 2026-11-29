@@ -16,6 +16,14 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **Apply migration `20261215000000`** (R561) so a row can point only at
+  what its owner may use. It changes what six tables accept from a user's own
+  token, not what anyone can read, and clears any pointer already written to
+  someone else's row: an MCP app's server, a model's production version or
+  feature view; and removes a model version, training job or Slack route put
+  under someone else's model or workspace. It prints how many it found. The
+  app already follows these pointers only to the right owner's rows without
+  it.
 - **Apply migration `20261214000000`** (R560) so a sealed value never leaves
   the server. No signed-in or signed-out user can read or write a secret's
   `value`, or the `credentials` of a catalog or knowledge base source, any
@@ -1073,6 +1081,30 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **A row could point at someone else's** (R561). Several tables checked that
+  a row was yours but not what it pointed at, and anyone may write their own
+  rows straight through the database API. The server, which follows those
+  pointers with full access, then reached the other user's row:
+  - registering an MCP app overwrote, and removing it deleted, another
+    user's MCP server;
+  - a model could serve another user's trained version, read its metrics and
+    features, and archive it on the next promotion;
+  - a version put under another user's model could be served for it;
+  - a training job's status returned another user's version;
+  - a Slack route could claim a command in another user's workspace: saving
+    a route checked its agent but not its workspace;
+  - deleting a feature view emptied its stored features before checking it
+    was yours.
+
+  The database now refuses such pointers from a user's token (migration
+  `20261215000000`), and the server follows each one only to its owner's
+  rows. Each needed the other user's id, which someone a model is shared
+  with has.
+
+- **Feature views opened with an error toast** (R561). Opening the page
+  directly asked for the list before the session was ready, so a refusal
+  showed for a moment before the list arrived. It now waits for the session.
 
 - **A secret shared with you could be read through a copy** (R560, S1).
   Sharing a secret lets a colleague use it without seeing it. But the row

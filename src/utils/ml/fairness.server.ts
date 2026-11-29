@@ -242,6 +242,7 @@ export async function suggestSensitiveColumns(
     .from("ml_model_versions")
     .select("feature_schema")
     .eq("id", model.production_version_id ?? "")
+    .eq("model_id", model.id)
     .maybeSingle();
   const schema = (version?.feature_schema ?? []) as {
     name?: string;

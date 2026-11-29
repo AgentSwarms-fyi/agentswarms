@@ -109,6 +109,30 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-29 — R561: a row could point at someone else's
+
+**Why this round.** R560 found two service-role loads that took a row by its id alone. A sweep for that shape across every server function and route (191 reads of an id the caller supplied, in 71 files) found it guarded almost everywhere: an owner filter, a check of `user_id` after the read, an access helper, or the caller's own client. What was left had a different shape, the one 20260813000000 closed for swarm API keys: a policy checked that a row was yours and never what it pointed at, anyone may write their own rows straight through the database API, and the server followed the pointer with full access. Each needs the other user's id, which someone a model is shared with has.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An MCP app could overwrite or delete another user's MCP server | S2 | **Found in the sweep.** Registering an app for agents updated `mcp_servers` by the app's `registered_server_id`, a column of the app owner's own row; the update set the endpoint, the token and the owner. Removing the app deleted that row. |
+| A model could serve another user's version, and archive it | S2 | **Found in the sweep.** Serving read the production version by `production_version_id` alone: someone could score with a model they never trained and read its metrics, threshold and feature schema (fairness and scoring reads too). Their next promotion archived it. |
+| A version put under another user's model could be served for it | S2 | **Found verifying the sweep.** Versions are written by the server, but the policy let anyone write one under any model; a model with no production version serves its newest ready one, so its owner's rows could be scored by an artifact of the writer's choosing. |
+| A training job's status returned another user's version | S3 | **Found in the sweep.** `mlGetJob` and the job status API read the job's `version_id` with no model filter. |
+| A Slack route could claim a command in another user's workspace | S3 | **Found in the sweep.** Saving a route checked that its agent was yours, a comment above saying exactly why, and never checked its workspace. The answer runs as the workspace's owner with an agent that is not theirs, so it fails: the command was hijacked, not used. |
+| Deleting a feature view emptied any view's stored features | S3 | **Found in the sweep.** The online store was dropped by view id before the owner-filtered delete. |
+| Any user can re-index the shared sample knowledge base with their own settings | S4 | **Found in the sweep, left.** The server writes sample chunks, reading the text from the sample itself, so nobody can put words in it; but `force` and chunk settings from one user re-index it for everyone. |
+
+**What changed.** Migration `20261215000000`: each of the six policies keeps its `USING` and adds to `WITH CHECK` that the row may use what it names (an owned server, a version of the same model, an owned feature view, an owned model, or one shared with the writer for a prediction, an owned workspace and agent or analyst). It first clears pointers already written to someone else's row and removes versions, jobs and routes put under someone else's model or workspace, and says how many. In the app: every one of these reads names the owner or the model, `saveSlackRoute` checks the workspace, and `featureViewDelete` checks the view first.
+
+**Checked and sound.**
+- **Nothing else changes for the owners**: 32 checks as the real roles on Postgres 16.15 with the tables, policies and grants as the project has them, applied twice. Owners rename and repoint to their own rows, a colleague a model is shared with still records predictions with it and the owner still reads them, and the service role is not held to the policies. Before it, each way in worked; the remediation found and cleared one of each it was given, and nothing the second time.
+- **No legitimate write breaks**: none of these tables is written by the browser; the app's writes through a user's token already point at the writer's own rows, which is why the real project had no row breaking the rule.
+- **Also checked and sound**: a job or prediction refreshed before its owner check only syncs its real state; a lakehouse schema's layout written by its grantees is how the SQL path treats them; experiments and swarm chats that name another user's id are only ever read through the owner's filter.
+- 13 code mutants killed, one after fixing its test (it passed the table's own row, which the promotion moved, so the archive step never ran); 10 migration mutants killed on the same rig, each policy's check and the remediation's deletes, including one that takes a grantee's right to record predictions away.
+- **Found while testing the pages**: Feature views, opened directly, asked for its list before the session was ready and showed a refusal toast (since R538). It now waits for the token; a test fails when either of its two guards is removed. Two older source pins broke on the new owner filters and now pin the filtered reads.
+- **On the project after the migration**: all six policies carry the check, no row breaks any of the seven rules, and a promotion round-trip and an MCP app's re-registration (its pointer written with the user's token) went through unchanged.
+
 ### 2026-11-29 — R560: a secret shared with you could be read through a copy
 
 **Why this round.** R521 and R554–R559 hid personal values from people a catalog or dataset is shared with, and R521's notes said the grantee's side had never been driven. Scoping what a catalog grant hands over found that the row came whole, sealed credentials included, and the same held for the two other tables people other than an owner can read.

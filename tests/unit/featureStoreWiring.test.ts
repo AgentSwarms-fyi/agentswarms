@@ -164,7 +164,8 @@ describe("the store never outlives what it copied", () => {
 
   it("deleting the view drops them too", () => {
     const fn = FNS.slice(FNS.indexOf("export const featureViewDelete"));
-    expect(fn.slice(0, 900)).toContain("await dropView(data.id);");
+    // After the owner check (R561), which takes the first few hundred characters.
+    expect(fn.slice(0, 1500)).toContain("await dropView(data.id);");
   });
 
   it("and a view edited since its refresh is refused, not served", () => {

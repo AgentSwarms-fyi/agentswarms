@@ -118,6 +118,7 @@ export async function scoreRowsForAnalyst(args: {
       .from("ml_model_versions")
       .select("metrics, feature_schema")
       .eq("id", model.production_version_id as string)
+      .eq("model_id", model.id)
       .maybeSingle(),
     modelHealthFor([model]),
   ]);
@@ -244,6 +245,7 @@ export async function forecastForAnalyst(args: {
       .from("ml_model_versions")
       .select("metrics")
       .eq("id", model.production_version_id as string)
+      .eq("model_id", model.id)
       .maybeSingle(),
     modelHealthFor([model]),
   ]);

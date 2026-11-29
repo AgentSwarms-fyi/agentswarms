@@ -195,6 +195,9 @@ export async function pickVersion(
       .from("ml_model_versions")
       .select("*")
       .eq("id", productionId)
+      // One of this model's own (R561): the pointer is a column the model's
+      // owner may write.
+      .eq("model_id", modelId)
       .maybeSingle();
     // FOUND IN R251. This dropped its error and fell through to "the newest
     // ready version" below, so one failed read and production traffic was

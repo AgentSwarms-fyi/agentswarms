@@ -693,8 +693,16 @@ export const mcpAppRegisterInternal = createServerFn({ method: "POST" })
 
     let serverId = app.registered_server_id as string | null;
     if (serverId) {
-      const { error } = await supabaseAdmin.from("mcp_servers").update(payload).eq("id", serverId);
-      if (error) serverId = null; // row was deleted from /mcp — fall through and recreate
+      // Only the caller's own server (R561): the pointer is a column of their
+      // own row, which they may have written themselves.
+      const { data: updated, error } = await supabaseAdmin
+        .from("mcp_servers")
+        .update(payload)
+        .eq("id", serverId)
+        .eq("user_id", context.userId)
+        .select("id");
+      // Deleted from /mcp, or not theirs: register a new one.
+      if (error || !updated?.length) serverId = null;
     }
     if (!serverId) {
       const { data: row, error } = await supabaseAdmin
@@ -742,9 +750,18 @@ export const mcpAppUnregisterInternal = createServerFn({ method: "POST" })
   });
 
 /** Drop the mcp_servers row and retire the internal key it authenticated with. */
-async function unregisterInternal(app: { id: string; registered_server_id: string | null }) {
+async function unregisterInternal(app: {
+  id: string;
+  user_id: string;
+  registered_server_id: string | null;
+}) {
   if (app.registered_server_id) {
-    await supabaseAdmin.from("mcp_servers").delete().eq("id", app.registered_server_id);
+    // Only the app owner's own server (R561).
+    await supabaseAdmin
+      .from("mcp_servers")
+      .delete()
+      .eq("id", app.registered_server_id)
+      .eq("user_id", app.user_id);
   }
   await supabaseAdmin
     .from("mcp_app_keys")

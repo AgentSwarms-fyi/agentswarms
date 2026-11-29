@@ -175,6 +175,16 @@ export const featureViewDelete = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<Fail | { ok: true; detachedFrom: string[] }> => {
     const userId = await resolveCaller(data.accessToken);
+    // Theirs first (R561): the online store is keyed by view id alone, and
+    // dropping it before the owner-filtered delete below let anyone empty any
+    // view's store.
+    const { data: own } = await supabaseAdmin
+      .from("feature_views")
+      .select("id")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!own) return { ok: false, error: "Feature view not found" };
     // The stored copy goes with it. A view id is a uuid and will not be
     // reused, so leftover keys would simply occupy the store until their TTL
     // — but a store that holds rows for a view nobody can name is exactly the

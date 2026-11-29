@@ -34,6 +34,7 @@ export const Route = createFileRoute("/api/ml/train/status")({
             "id, version, status, stage, algorithm, metrics, feature_schema, warnings, trained_at",
           )
           .eq("id", job.version_id)
+          .eq("model_id", job.model_id)
           .maybeSingle();
         return mlJson({
           ...jobSummary(job),

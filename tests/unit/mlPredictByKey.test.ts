@@ -74,7 +74,11 @@ describe("keyedModelViews", () => {
     expect(KEYED).toContain(
       'import { supabaseAdmin } from "@/integrations/supabase/client.server";',
     );
-    expect(KEYED).toContain('.select("id, name, key_columns")');
+    // Its owner is read to match the model's (R561), and not handed out.
+    expect(KEYED).toContain('.select("id, name, key_columns, user_id")');
+    expect(KEYED).toContain(
+      "out.set(m.id, { id: view.id, name: view.name, key_columns: view.key_columns });",
+    );
     expect(KEYED).toContain(
       "export type KeyedView = { id: string; name: string; key_columns: string[] };",
     );

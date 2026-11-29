@@ -17,19 +17,22 @@ export type KeyedView = { id: string; name: string; key_columns: string[] };
 
 /** Model id → its feature view, for every model that has one. */
 export async function keyedModelViews(
-  models: Array<{ id: string; feature_view_id: string | null }>,
+  models: Array<{ id: string; user_id: string; feature_view_id: string | null }>,
 ): Promise<Map<string, KeyedView>> {
   const out = new Map<string, KeyedView>();
   const bound = models.filter((m) => m.feature_view_id);
   if (!bound.length) return out;
   const { data } = await supabaseAdmin
     .from("feature_views")
-    .select("id, name, key_columns")
+    .select("id, name, key_columns, user_id")
     .in("id", [...new Set(bound.map((m) => m.feature_view_id as string))]);
-  const byId = new Map((data ?? []).map((v) => [v.id, v as KeyedView]));
+  const byId = new Map((data ?? []).map((v) => [v.id, v as KeyedView & { user_id: string }]));
   for (const m of bound) {
     const view = byId.get(m.feature_view_id as string);
-    if (view) out.set(m.id, view);
+    // Only the model owner's own view (R561): the pointer is theirs to write.
+    if (view && view.user_id === m.user_id) {
+      out.set(m.id, { id: view.id, name: view.name, key_columns: view.key_columns });
+    }
   }
   return out;
 }

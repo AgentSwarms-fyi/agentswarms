@@ -15,6 +15,25 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-29 — R561: a row points only at what its owner may use
+
+Driven on the 8080 stack, signed in as the owner, on three builds: R561's code (serving, model page, jobs), then with the feature-view page fix, then the final build with its docs and What's new. Migration `20261215000000` was applied on the project between the second and third builds, so the two writes the new policies govern (promotion, MCP registration) ran against them. The database was read as ids, names, stages, statuses and counts only. Fixtures: `anomaly_promote_probe`'s stages, put back as found; `R99 hello`'s registration, replaced by an equal one; a feature view, `r561_probe`, created to test delete and deleted with the owner's OK.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| The database, after the migration | The six policies, and every pointer of the seven kinds checked against its rule | All six carry the pointer check; 0 rows break any rule, before the UI writes below and after them |
+| ML Models → revenue_facts plan classifier → Overview | The production version's metrics and threshold, read with the model's own filter | v7's scores, folds, leaderboard and lineage, as before |
+| Same → Predictions → Try it → Predict | One row through serving's production pick, now filtered by model | "(unknown)", 82.5% confidence, logistic regression, run audited with a digest; listed as succeeded |
+| Same → Jobs → View | A job's logs | The latest job's training log. The two job reads R561 filtered (a server function and `/api/ml/train/status`) have no page that calls them: unit pins only |
+| ML Models → anomaly_promote_probe → Versions → Promote v2 | Promotion, its archive step now limited to the model's own versions | v2 in production, v1 archived |
+| Same → Promote v1, then Restore v2 | Back as found | "v1 is now in production", then "v2 → candidate"; the database matches: v1 production, v2 candidate |
+| MCP Builder → R99 hello → Deploy, then Your agents off and on | Unregister (server deleted only if the app owner's), register (the app's pointer saved with the user's token, under the new check) | "Deployed — 2 tools", "Unregistered", "Registered — your agents can call it now". The app points at a new server of its owner's, connected; the old one is gone; both audited. Nothing named the old server. Stopped again after: stopped and registered, as found |
+| Feature views, a cold load | The page opened directly | Before the fix: a refusal toast ("accessToken … too small") before the list arrived, since R538. After: no toast; the list arrives when the session does |
+| Feature views → New view `r561_probe` | A throwaway view on `analytics.revenue_facts`, key `order_id` | "Created r561_probe" |
+| Same → Delete `r561_probe` (the owner check now runs before the delete) | Delete, with the owner's OK; feature views are not trashable | "Deleted r561_probe"; gone from the database. The card stayed until the list came back, which took 18.5 s on every load: R562 |
+| Integrations → Slack | The routing card | Hidden: no Slack workspace on this stack, so the workspace check on saving a route is covered by unit tests only |
+| The app's log | Anything refused or failing during the above | Nothing new; the unreachable test Iceberg catalogs, as before |
+
 ## 2026-11-29 — R560: sealed values stay on the server
 
 Driven on the 8080 stack, signed in as the owner, twice: on a build with the first half of R560 (the three sealed columns, secrets and catalog sources written by the server), then on a build with all of it (every stored value opened as its row owner's, key rotation). Migration `20261214000000` was applied on the project before either run, so every check below ran against the closed columns. The database was read as names, flags, counts and privileges only, never a value. Fixture: one secret, `R560_UI_CHECK`, with a dummy value; deleted at the end with the user's OK.
