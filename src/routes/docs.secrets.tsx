@@ -382,6 +382,15 @@ function SecretsPage() {
         beginning. None of it needs setting up.
       </P>
       <P>
+        The encrypted value never leaves the server, not even to you. The browser can read a
+        secret&apos;s name, description and allowed hosts, but not its value, and only the server
+        writes it. A value also opens only where the account that saved it keeps it, so a copy put
+        anywhere else is refused with &ldquo;This value was saved by another account and cannot be
+        used here.&rdquo; Every credential the platform stores works the same way: a warehouse or
+        SaaS connection&apos;s, a model provider&apos;s key, a Data Catalog source&apos;s keys and a
+        Knowledge Base connector&apos;s credentials, which are often shared along with the source.
+      </P>
+      <P>
         If an admin assigns you to a <strong>customer key</strong> (Admin → IAM → Settings), your
         key is wrapped by it, and that customer can revoke it in their own KMS: your secrets then
         stop working until they turn it back on. If your groups are assigned to two different

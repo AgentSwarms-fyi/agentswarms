@@ -4,6 +4,11 @@
 // maybeSingle/single, one rpc), with the unique constraints of migration
 // 20261105000000, so tests run the real keyStore.server and the sweep
 // against tables, not against a mock of each call.
+//
+// `client` is the service role. With `sealed` given, `signedIn` is a browser
+// role over the same tables that may not touch a sealed column, as migration
+// 20261214000000 has it (R560): a select of `*` or of the column, a filter on
+// it, or a write of it fails with Postgres's 42501.
 type Row = Record<string, unknown>;
 type Filter = (r: Row) => boolean;
 
@@ -80,7 +85,11 @@ function cell(r: Row, col: string): unknown {
   return v === null || v === undefined ? null : String(v);
 }
 
-export function fakePostgrest(seed: Record<string, Row[]> = {}) {
+export function fakePostgrest(
+  seed: Record<string, Row[]> = {},
+  opts: { sealed?: Record<string, string> } = {},
+) {
+  const sealed = opts.sealed ?? {};
   const tables: Record<string, Row[]> = {};
   for (const [k, v] of Object.entries(seed)) tables[k] = v.map((r) => ({ ...r }));
   let seq = 0;
@@ -109,7 +118,7 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
     return false;
   }
 
-  function from(name: string) {
+  function from(name: string, role: "service" | "signedIn" = "service") {
     const filters: Filter[] = [];
     let mode: "select" | "insert" | "update" | "delete" = "select";
     let payload: Row | Row[] | null = null;
@@ -117,6 +126,15 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
     let single: "one" | "maybe" | null = null;
     let returning = false;
     let window: [number, number] | null = null;
+    // A signed-in role touching the table's sealed column (R560).
+    const closed = role === "signedIn" ? sealed[name] : undefined;
+    let denied = false;
+    const touches = (col: string) => {
+      if (closed && col === closed) denied = true;
+    };
+    const writes = (p: Row | Row[]) => {
+      for (const r of Array.isArray(p) ? p : [p]) for (const k of Object.keys(r)) touches(k);
+    };
 
     const embed = (r: Row): Row => {
       const out = { ...r };
@@ -132,6 +150,12 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
     };
 
     function run(): { data: unknown; error: unknown } {
+      if (denied) {
+        return {
+          data: null,
+          error: { code: "42501", message: `permission denied for table ${name}` },
+        };
+      }
       const rows = tables[name];
       if (!rows) return { data: null, error: missing(name) };
       const match = (r: Row) => filters.every((f) => f(r));
@@ -196,22 +220,29 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
     const q = {
       select(cols = "*") {
         selectCols = cols;
+        if (closed) {
+          const named = cols.split(",").map((c) => c.trim().split(/[:(\s]/)[0]);
+          if (named.includes("*") || named.includes(closed)) denied = true;
+        }
         if (mode !== "select") returning = true;
         return q;
       },
       insert(p: Row | Row[]) {
         mode = "insert";
         payload = p;
+        writes(p);
         return q;
       },
       upsert(p: Row | Row[]) {
         mode = "insert";
         payload = p;
+        writes(p);
         return q;
       },
       update(p: Row) {
         mode = "update";
         payload = p;
+        writes(p);
         return q;
       },
       delete() {
@@ -219,19 +250,23 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
         return q;
       },
       eq(col: string, v: unknown) {
+        touches(col);
         filters.push((r) => cell(r, col) === v);
         return q;
       },
       is(col: string, v: null) {
+        touches(col);
         filters.push((r) => (cell(r, col) ?? null) === v);
         return q;
       },
       in(col: string, vals: unknown[]) {
+        touches(col);
         filters.push((r) => vals.includes(r[col]));
         return q;
       },
       // A jsonb column compares as JSON ("{}" is an empty object), any other as text.
       neq(col: string, v: unknown) {
+        touches(col);
         filters.push((r) => {
           const x = r[col] ?? null;
           if (x === null) return false;
@@ -256,6 +291,7 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
       },
       // NOT LIKE on a NULL is NULL in Postgres: the row is left out, as here.
       not(col: string, op: string, v: unknown) {
+        touches(col);
         if (op === "like") {
           const pattern = String(v)
             .split("")
@@ -338,6 +374,7 @@ export function fakePostgrest(seed: Record<string, Row[]> = {}) {
   return {
     tables,
     log,
-    client: { from, rpc },
+    client: { from: (name: string) => from(name), rpc },
+    signedIn: { from: (name: string) => from(name, "signedIn"), rpc },
   };
 }

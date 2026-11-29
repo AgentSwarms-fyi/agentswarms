@@ -15,7 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { encryptJson, decryptJson } from "@/utils/providers/crypto.server";
+import { encryptJson, openEnvelope } from "@/utils/providers/crypto.server";
 import { KB_CONNECTORS, isConnectorKind } from "@/utils/kb/connectors.server";
 import { nextSyncAt } from "@/utils/kb/sync.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
@@ -116,7 +116,10 @@ export const Route = createFileRoute("/api/kb/sources")({
             return Response.json({ error: "Source not found" }, { status: 404 });
           }
           const { encryptedSecretFields } = await import("@/utils/credentialRefs.server");
-          return Response.json({ ok: true, ...(await encryptedSecretFields(source.credentials)) });
+          return Response.json({
+            ok: true,
+            ...(await encryptedSecretFields(source.credentials, source.user_id)),
+          });
         }
 
         if (body.action === "delete") {
@@ -186,7 +189,12 @@ export const Route = createFileRoute("/api/kb/sources")({
           if (enc?.ciphertext && enc?.iv) {
             let stored: Record<string, string> | null = null;
             try {
-              stored = await decryptJson<Record<string, string>>(enc.ciphertext, enc.iv, enc.kid);
+              // The row is the caller's own (checked above); a value sealed for
+              // another account in it opens for no one (R560).
+              stored = await openEnvelope<Record<string, string>>(
+                { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+                { owner: row.user_id },
+              );
             } catch {
               // Nothing to keep: a full set from the body still saves.
               if (!creds) {

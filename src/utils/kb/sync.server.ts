@@ -22,7 +22,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope, SealedForAnotherAccount } from "@/utils/providers/crypto.server";
 import { containsSecretRef, resolveSecretRefsInObject } from "@/utils/secrets.server";
 import { kbCredentialHosts } from "@/lib/kbCredentialHosts";
 import { nextSyncAt } from "@/utils/saas/sync.server";
@@ -144,8 +144,14 @@ export async function syncKbSource(
     }
   } else {
     try {
-      creds = await decryptJson<Record<string, string>>(enc.ciphertext, enc.iv, enc.kid);
-    } catch {
+      // As the source's owner's (R560): a connector's credentials copied from a
+      // source of a knowledge base shared with someone do not open in theirs.
+      creds = await openEnvelope<Record<string, string>>(
+        { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+        { owner: source.user_id },
+      );
+    } catch (e) {
+      if (e instanceof SealedForAnotherAccount) return fail(e.message);
       return fail("Stored credentials no longer decrypt — re-save this source.");
     }
   }

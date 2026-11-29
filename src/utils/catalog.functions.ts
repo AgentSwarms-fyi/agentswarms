@@ -64,6 +64,17 @@ async function requireUser(accessToken: string) {
   return { sb, userId: data.user.id };
 }
 
+/**
+ * The service-role client, for a source's sealed credentials (R560, migration
+ * 20261214000000): no browser role may read or write that column, so someone a
+ * source is shared with cannot copy its envelope into a source of their own.
+ * Every use names the caller as the owner.
+ */
+async function serviceClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
 const StorageConfigSchema = z.object({
   provider: z.enum(["aws", "gcs", "r2", "minio", "spaces", "b2", "custom", "azure"]),
   endpoint: z.string().url().optional().or(z.literal("")),
@@ -314,7 +325,8 @@ export const catalogCreateSource = createServerFn({ method: "POST" })
           credentials = (await encryptJson(cfg, { owner: userId })) as unknown as Json;
         }
 
-        const { data: row, error } = await sb
+        const admin = await serviceClient();
+        const { data: row, error } = await admin
           .from("catalog_sources")
           .insert({
             user_id: userId,
@@ -349,22 +361,33 @@ export const catalogCrawlSource = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<CatalogError | { ok: true; stats: CrawlStats }> => {
     try {
       const { sb, userId } = await requireUser(data.access_token);
-      const { data: source, error } = await sb
+      // Who may see it, as the caller: their own source, or one shared with
+      // them. Not its credentials, which no browser role can read (R560).
+      const { data: seen, error } = await sb
         .from("catalog_sources")
-        .select("*")
+        .select("id, user_id, status")
         .eq("id", data.source_id)
         .maybeSingle();
       if (error) return { ok: false, error: error.message };
-      if (!source) return { ok: false, error: "Source not found" };
+      if (!seen) return { ok: false, error: "Source not found" };
       // A shared source is now READABLE by grantees (IAM), but crawling mutates
       // the owner's source + uses the owner's warehouse credentials, so only the
       // owner may re-crawl.
-      if (source.user_id !== userId) {
+      if (seen.user_id !== userId) {
         return { ok: false, error: "Only the owner can re-crawl a shared source" };
       }
       // A fast answer from what was read; runCrawl's claim is what holds (R315).
-      if (source.status === "crawling")
+      if (seen.status === "crawling")
         return { ok: false, error: new CrawlAlreadyRunning().message };
+      const admin = await serviceClient();
+      const { data: source, error: readErr } = await admin
+        .from("catalog_sources")
+        .select("*")
+        .eq("id", seen.id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (readErr) return { ok: false, error: readErr.message };
+      if (!source) return { ok: false, error: "Source not found" };
 
       const stats = await runCrawl(
         userId,

@@ -482,7 +482,7 @@ async function sweep(owners: string[] | null): Promise<SweepResult> {
       let rowMigrated = 0;
 
       for (const [col, val] of Object.entries(row)) {
-        const d = await reEncryptDeep(val, { target: () => targetOf(owner) });
+        const d = await reEncryptDeep(val, { target: () => targetOf(owner), owner });
         r.migrated += d.migrated;
         r.alreadyCurrent += d.alreadyCurrent;
         r.failed += d.failed;

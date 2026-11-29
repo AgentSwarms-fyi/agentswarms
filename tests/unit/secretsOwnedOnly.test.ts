@@ -60,6 +60,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
 // decryptJson is only reached once a row is chosen; return a marker plaintext.
 vi.mock("@/utils/providers/crypto.server", () => ({
   decryptJson: async () => "PLAINTEXT_SECRET",
+  // Opens as decryptJson does: these tests are about who may use a secret, not owners of envelopes.
+  openEnvelope: async () => "PLAINTEXT_SECRET",
   encryptJson: async () => ({ ciphertext: "ct", iv: "iv" }),
 }));
 

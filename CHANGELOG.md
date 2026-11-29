@@ -16,6 +16,20 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **Apply migration `20261214000000`** (R560) so a sealed value never leaves
+  the server. No signed-in or signed-out user can read or write a secret's
+  `value`, or the `credentials` of a catalog or knowledge base source, any
+  more; every other column keeps exactly the rights it had, and the server is
+  unaffected. It adds `kb_sources.holds_credentials`, which the Settings page
+  counts by. Until it is applied the app already refuses to open a copied
+  value, but the envelopes stay readable by whoever a row is shared with, and
+  Settings shows the Knowledge base connectors count as unavailable.
+  Section 16 of `docs/security/scripts/schema-audit.sql` checks it; a later
+  migration that adds a column to one of these three tables calls
+  `public.keep_sealed_column_on_server` again, and a test holds it to that.
+  This one narrows what the previous release may do, on purpose: rolled back
+  onto this schema, it cannot save a secret's value, add a catalog source with
+  keys or re-crawl one ([Rolling back one release](docs/DEPLOYMENT.md#rolling-back-one-release)).
 - **Apply migration `20261213000000`** (R556) so the catalog keeps no value
   of a column its data's own rules hide. It adds a trigger on
   `catalog_assets` and on the two lakehouse policy tables, and clears the
@@ -1059,6 +1073,33 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **A secret shared with you could be read through a copy** (R560, S1).
+  Sharing a secret lets a colleague use it without seeing it. But the row
+  they could read carried its sealed value, and every user could write any
+  sealed value into a secret of their own. The server opened a value under
+  whichever key it named, so a colleague could save the shared secret's value
+  as their own secret and have it resolve, in plaintext, into their own
+  pipeline's environment. A shared catalog source's bucket keys and a shared
+  knowledge base's connector tokens could be copied the same way; editing
+  such a knowledge base source saved the copy as the editor's. Two changes
+  close it:
+  - A value now opens only in a row of the user whose key sealed it. A copy
+    shows "This value was saved by another account and cannot be used here."
+    That holds wherever the server opens a stored value: secrets, catalog
+    and knowledge base sources, and also warehouse and SaaS connections,
+    provider keys, integrations, MCP servers, Git, Slack, Teams, embed keys
+    and a sandbox's environment.
+  - No browser role can read or write these three columns (migration
+    `20261214000000`). Secrets and catalog sources are written by the server,
+    for their owner.
+  - Key rotation no longer moves a copy onto the key of the row it sits in,
+    which would have made it that row owner's own. It is left where it is and
+    counted as one the sweep could not move.
+
+  Also, under the service role, a pipeline's destination is crawled and a
+  lake schema is mounted only from a source its owner owns; nothing let a
+  user point either at someone else's.
 
 - **The assistant's proposals, as tried in the app** (R553 follow-up).
   - A workflow page opened before a pause was approved still held the old

@@ -191,7 +191,8 @@ describe("countOps: what each card actually counts", () => {
     expect(opsFor("catalog_sources")).toEqual([{ method: "eq", args: ["user_id", ctx.userId] }]);
     expect(opsFor("kb_connectors")).toEqual([
       { method: "eq", args: ["user_id", ctx.userId] },
-      { method: "not", args: ["credentials", "is", null] },
+      // The generated flag: no browser role may read the sealed column (R560).
+      { method: "eq", args: ["holds_credentials", true] },
       { method: "neq", args: ["kind", "web"] },
     ]);
     expect(needsUserId(API_KEY_CATEGORIES.find((c) => c.id === "catalog_sources")!)).toBe(true);

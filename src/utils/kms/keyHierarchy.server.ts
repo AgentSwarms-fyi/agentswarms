@@ -142,8 +142,12 @@ export class DataKeyUnavailableError extends Error {
  * values by a word without reading them. It exists exactly as long as the user
  * key does, so erasing the user key leaves the words as unreadable as the
  * values. A deployment key has none.
+ *
+ * A user key also names its `owner` (R560): the one user whose rows its values
+ * may open in. A value is a bare envelope with nothing tying it to its row, so
+ * without this a value copied into someone else's row opened there too.
  */
-export type DataKey = { key: CryptoKey; kid: string; index?: CryptoKey };
+export type DataKey = { key: CryptoKey; kid: string; index?: CryptoKey; owner?: string };
 
 export type HierarchyDeps = {
   store: KeyStore;
@@ -206,8 +210,8 @@ export async function importIndexKey(raw: Uint8Array): Promise<CryptoKey> {
   );
 }
 
-async function userDataKey(raw: Uint8Array, kid: string): Promise<DataKey> {
-  return { key: await importDataKey(raw), kid, index: await importIndexKey(raw) };
+async function userDataKey(raw: Uint8Array, kid: string, owner: string): Promise<DataKey> {
+  return { key: await importDataKey(raw), kid, index: await importIndexKey(raw), owner };
 }
 
 /** AES-256-GCM wrap of a 32-byte key under a wrapping key, bound to `aad`. */
@@ -399,7 +403,7 @@ export function createKeyHierarchy(deps: HierarchyDeps) {
     const hit = userCache.get(row.kid);
     if (fresh(hit) && hit.error === undefined) return hit.value as DataKey;
     const raw = await unwrapUserRaw(row, ring);
-    const key = await userDataKey(raw, row.kid);
+    const key = await userDataKey(raw, row.kid, row.user_id);
     raw.fill(0);
     userCache.set(row.kid, { at: now(), value: key });
     return key;
@@ -473,7 +477,7 @@ export function createKeyHierarchy(deps: HierarchyDeps) {
       raw.fill(0);
       return "conflict";
     }
-    const key = await userDataKey(raw, kid);
+    const key = await userDataKey(raw, kid, userId);
     raw.fill(0);
     userCache.set(kid, { at: now(), value: key });
     return key;
@@ -509,7 +513,7 @@ export function createKeyHierarchy(deps: HierarchyDeps) {
           to,
         );
         if (!moved) continue;
-        const key = await userDataKey(raw, row.kid);
+        const key = await userDataKey(raw, row.kid, userId);
         userCache.set(row.kid, { at: now(), value: key });
         return key;
       } finally {

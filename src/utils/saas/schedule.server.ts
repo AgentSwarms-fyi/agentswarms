@@ -9,7 +9,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storeNotification } from "@/utils/notify.server";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveSaasConfig } from "./credentials.server";
 import { nextSyncAt, runConnectionSync } from "./sync.server";
 import type { SaasConfig } from "./types";
@@ -115,7 +115,10 @@ export async function processDueSaasSyncs(force = false): Promise<number> {
           // Credentials picked as secrets resolve for the owner (R494).
           config: await resolveSaasConfig(
             row.user_id,
-            await decryptJson<SaasConfig>(enc.ciphertext, enc.iv, enc.kid),
+            await openEnvelope<SaasConfig>(
+              { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+              { owner: row.user_id },
+            ),
           ),
           streamIds,
         });

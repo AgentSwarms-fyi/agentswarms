@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-29 — R560: sealed values stay on the server
+
+Driven on the 8080 stack, signed in as the owner, twice: on a build with the first half of R560 (the three sealed columns, secrets and catalog sources written by the server), then on a build with all of it (every stored value opened as its row owner's, key rotation). Migration `20261214000000` was applied on the project before either run, so every check below ran against the closed columns. The database was read as names, flags, counts and privileges only, never a value. Fixture: one secret, `R560_UI_CHECK`, with a dummy value; deleted at the end with the user's OK.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| The database, before and after the migration | Section 16 of the schema audit: which browser role can read or write a sealed column | Before: 12 rows (signed-in users could read, insert and update all three columns; signed-out users could read them). After: none |
+| The database, after | Every other column of the three tables, for both browser roles | Signed-in users lack no right on any of them; signed-out users lack only writes, as before |
+| Secrets → New secret | Create `R560_UI_CHECK`, saved through the server | "Secret R560_UI_CHECK saved, encrypted"; listed as Yours, Only you. In the database: sealed under the owner's own key; the audit trail has `secret.create` |
+| Secrets → edit the same secret | Replace its value | Saved, dialog closed; sealed under the owner's own key, `secret.update` audited after the create |
+| Secrets → Delete | Delete the fixture (the user's OK) | "Secret deleted"; gone from the list |
+| Data Catalog → MinIO local etl demo → Re-crawl | Crawl read as the caller, the credentials read by the server for the owner | `ready`, 12 assets, 85 columns, no error |
+| Settings → API keys | The Knowledge base connectors count, now filtered by `holds_credentials` | Loads; 0 (no connector on this stack), not "unavailable" |
+| Integrations → Data sources → Lakehouse → Test | A warehouse connection's credentials opened as its owner's (second build) | OK, tested at 04:58 |
+| Assistant, a one-line question | A model call, with the provider's stored key (second build) | Answered |
+| The app's log, both builds | Anything refused as sealed for another account, or failing to decrypt | Nothing |
+
 ## 2026-11-28 — R559: the catalog follows the personal-data rules
 
 Driven on the 8080 stack rebuilt from the R559 working tree, signed in as the owner, on the Data Catalog. The stack's catalog as found: three sources, all crawled by hand only, 72 assets. The warehouse source ("Lakehouse catalog", 59 assets) was last crawled on 2026-10-01, before values were read at all; "MinIO local etl demo" (12 assets) on the morning of this day, its 10 data files judged from their values with no rules recorded. Before the rebuild every stored column was judged with the new code from its stored name, type and flags only (no values read), which predicted one change. Read from the page, and from the database as counts, names and flags only. No fixtures.

@@ -79,7 +79,7 @@ export const gitGetConfig = createServerFn({ method: "POST" })
             base_path: row.base_path,
             host: row.host,
             has_token: Boolean(row.token_enc),
-            token_secret: await storedGitTokenSecret(row.token_enc),
+            token_secret: await storedGitTokenSecret(row.token_enc, row.user_id),
             last_export_at: row.last_export_at,
             last_status: row.last_status,
             last_error: row.last_error,
@@ -174,7 +174,7 @@ export const gitExportNow = createServerFn({ method: "POST" })
         if (error) return { ok: false, error: error.message };
         if (!row) return { ok: false, error: "Configure a Git repository first" };
 
-        const stored = await storedGitToken(row.token_enc);
+        const stored = await storedGitToken(row.token_enc, row.user_id);
         if (!stored) {
           return { ok: false, error: "No access token stored — add one in the Git settings" };
         }

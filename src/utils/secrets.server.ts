@@ -15,7 +15,7 @@
 // receive the value. A path that names no destination (a URL, a request body,
 // a sandbox's environment) therefore takes only secrets the caller owns.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { hostAllowed, hostOf } from "@/lib/secretHosts";
 
 const SECRET_REF_RE = /\{\{\s*secret:([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
@@ -111,7 +111,13 @@ async function lookupSecretValue(
 async function decrypt(row: SecretRow, name: string): Promise<string> {
   const enc = row.value as { ciphertext?: string; iv?: string; kid?: string } | null;
   if (!enc?.ciphertext || !enc?.iv) throw new Error(`Secret "${name}" has no stored value`);
-  return decryptJson<string>(enc.ciphertext, enc.iv, enc.kid);
+  // Opened as the row's owner's (R560): a value copied out of a secret shared
+  // with the caller, into a secret of their own, would otherwise resolve as
+  // theirs, wherever their own secrets go (a sandbox's environment included).
+  return openEnvelope<string>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: row.user_id },
+  );
 }
 
 /**

@@ -7,7 +7,7 @@
 // workspace's bot token, which is why a workspace that wants mentions has to
 // have one saved and a workspace that only wants slash commands does not.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { channelCredential } from "@/utils/channels/credential.server";
 import type { ChannelTarget, SlackRoute } from "@/utils/channels/core";
 
@@ -62,7 +62,11 @@ export async function slackSigningSecret(
   if (!enc?.ciphertext || !enc?.iv) return null;
   let stored: string | null;
   try {
-    const { secret } = await decryptJson<{ secret: string }>(enc.ciphertext, enc.iv, enc.kid);
+    // As the workspace's owner's (R560).
+    const { secret } = await openEnvelope<{ secret: string }>(
+      { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+      { owner: row.user_id },
+    );
     stored = secret || null;
   } catch {
     return null;
@@ -79,7 +83,10 @@ export async function slackBotToken(row: SlackWorkspaceRow): Promise<string | nu
   if (!enc?.ciphertext || !enc?.iv) return null;
   let stored: string | null;
   try {
-    const { token } = await decryptJson<{ token: string }>(enc.ciphertext, enc.iv, enc.kid);
+    const { token } = await openEnvelope<{ token: string }>(
+      { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+      { owner: row.user_id },
+    );
     stored = token || null;
   } catch {
     return null;

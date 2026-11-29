@@ -178,7 +178,8 @@ describe("the wiring", () => {
     const fns = rd("src/utils/teams.functions.ts");
     expect(fns).toContain("hasAppPassword");
     expect(fns).not.toContain("app_password_enc: r.app_password_enc");
-    expect(server).toContain("decryptJson");
+    // As the bot's owner's (R560).
+    expect(server).toContain("openEnvelope");
   });
 
   it("keeps a stored password when an edit does not mention one", () => {

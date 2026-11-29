@@ -106,7 +106,7 @@ async function probe(kind: Kind, row: ConnRow): Promise<{ ok: boolean; detail: s
       );
       await testWarehouseConnection(conn.config);
     } else {
-      const { decryptJson } = await import("@/utils/providers/crypto.server");
+      const { openEnvelope } = await import("@/utils/providers/crypto.server");
       const { listSaasStreams } = await import("@/utils/saas/sync.server");
       const { data } = await supabaseAdmin
         .from("saas_connections")
@@ -123,7 +123,10 @@ async function probe(kind: Kind, row: ConnRow): Promise<{ ok: boolean; detail: s
       const { resolveSaasConfig } = await import("@/utils/saas/credentials.server");
       const cfg = await resolveSaasConfig(
         row.user_id,
-        await decryptJson<SaasConfig>(enc.ciphertext, enc.iv, enc.kid),
+        await openEnvelope<SaasConfig>(
+          { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+          { owner: row.user_id },
+        ),
       );
       await listSaasStreams(cfg);
     }

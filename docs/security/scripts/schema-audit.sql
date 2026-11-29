@@ -117,4 +117,16 @@ order by 1;
 \echo == 15 tables published to Realtime. Read each: row-level security decides who hears a change.
 select schemaname, tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1, 2;
 
+\echo == 16 sealed values a browser role can read or write. Healthy: none (R560).
+-- A table that holds envelopes and that someone other than a row's owner can
+-- read hands them the envelope with the row; and any envelope a signed-in
+-- user can write into a row of their own, the server would open as theirs.
+select t.tbl || '.' || t.col as sealed_column, r.rolname, p.priv
+from (values ('user_secrets', 'value'), ('catalog_sources', 'credentials'), ('kb_sources', 'credentials')) as t(tbl, col)
+cross join (select rolname from pg_roles where rolname in ('anon', 'authenticated')) as r
+cross join (values ('SELECT'), ('INSERT'), ('UPDATE')) as p(priv)
+where to_regclass(format('public.%I', t.tbl)) is not null
+  and has_column_privilege(r.rolname, format('public.%I', t.tbl), t.col, p.priv)
+order by 1, 2, 3;
+
 rollback;

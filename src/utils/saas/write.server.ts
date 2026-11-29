@@ -81,7 +81,7 @@ export async function loadWritableConnection(
   connectionId: string,
 ): Promise<{ name: string; config: SaasConfig }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { decryptJson } = await import("@/utils/providers/crypto.server");
+  const { openEnvelope } = await import("@/utils/providers/crypto.server");
   const { data: row } = await supabaseAdmin
     .from("saas_connections")
     .select("name, config, is_active")
@@ -96,6 +96,10 @@ export async function loadWritableConnection(
   }
   // Credentials picked as secrets resolve for the source's owner (R494).
   const { resolveSaasConfig } = await import("./credentials.server");
-  const stored = await decryptJson<SaasConfig>(enc.ciphertext, enc.iv, enc.kid);
+  // The row is the caller's own (filtered above); as theirs (R560).
+  const stored = await openEnvelope<SaasConfig>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: userId },
+  );
   return { name: row.name, config: await resolveSaasConfig(userId, stored) };
 }

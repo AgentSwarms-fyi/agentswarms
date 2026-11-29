@@ -302,8 +302,11 @@ export async function ensureLakeSecrets(c: DuckDBConnection): Promise<void> {
     try {
       const { data: src } = await supabaseAdmin
         .from("catalog_sources")
-        .select("id, name, credentials")
+        .select("id, name, credentials, user_id")
         .eq("id", mount.lake_source_id as string)
+        // Only the schema owner's own source: the one writer of lake_source_id
+        // checks this, and the mount, under the service role, holds to it too.
+        .eq("user_id", mount.user_id)
         .maybeSingle();
       if (!src) continue;
       const cfg = await loadStorageConfig(mount.user_id, src);

@@ -61,7 +61,7 @@ export const listTeamsBots = createServerFn({ method: "POST" })
         target_id: r.target_id,
         is_active: r.is_active,
         hasAppPassword: Boolean((r.app_password_enc as { ciphertext?: string } | null)?.ciphertext),
-        appPasswordName: await encryptedSecretName(r.app_password_enc, "password"),
+        appPasswordName: await encryptedSecretName(r.app_password_enc, "password", userId),
         last_activity_at: r.last_activity_at,
         last_error: r.last_error,
         created_at: r.created_at,

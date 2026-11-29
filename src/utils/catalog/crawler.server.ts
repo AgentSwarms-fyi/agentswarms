@@ -20,7 +20,7 @@ import zlib from "node:zlib";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { isBlockedAlways, safeFetch, SsrfRefusedError } from "@/utils/ssrfGuard.server";
 import {
   containsSecretRef,
@@ -1200,14 +1200,19 @@ export async function persistAssets(
  */
 export async function loadStorageConfig(
   userId: string,
-  source: { credentials: Json | null; name: string },
+  // The source's own owner, not the caller: its credentials open only in
+  // their rows (R560), whoever the crawl or run is for.
+  source: { credentials: Json | null; name: string; user_id: string | null },
   opts?: { into?: "sandbox" },
 ): Promise<ObjectStoreConfig> {
   const enc = source.credentials as { ciphertext?: string; iv?: string; kid?: string } | null;
   if (!enc?.ciphertext || !enc?.iv) {
     throw new Error(`Source "${source.name}" has no stored credentials`);
   }
-  const cfg = await decryptJson<ObjectStoreConfig>(enc.ciphertext, enc.iv, enc.kid);
+  const cfg = await openEnvelope<ObjectStoreConfig>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: source.user_id },
+  );
   if (opts?.into === "sandbox") {
     return (await resolveSecretRefsInObject(
       userId,
@@ -1659,7 +1664,10 @@ export async function loadIcebergConfig(source: CatalogSourceRow): Promise<Icebe
   let token: string | undefined;
   const enc = source.credentials as { ciphertext?: string; iv?: string; kid?: string } | null;
   if (enc?.ciphertext && enc?.iv) {
-    const dec = await decryptJson<{ token?: string }>(enc.ciphertext, enc.iv, enc.kid);
+    const dec = await openEnvelope<{ token?: string }>(
+      { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+      { owner: source.user_id },
+    );
     token = dec.token;
   }
   if (token && containsSecretRef(token)) {
@@ -1692,10 +1700,9 @@ export async function loadGlueConfig(source: CatalogSourceRow): Promise<GlueConf
   if (!enc?.ciphertext || !enc?.iv) {
     throw new Error(`Source "${source.name}" has no stored credentials`);
   }
-  const keys = await decryptJson<Pick<GlueConfig, "access_key_id" | "secret_access_key">>(
-    enc.ciphertext,
-    enc.iv,
-    enc.kid,
+  const keys = await openEnvelope<Pick<GlueConfig, "access_key_id" | "secret_access_key">>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: source.user_id },
   );
   return resolveCredentialConfig(
     source.user_id,

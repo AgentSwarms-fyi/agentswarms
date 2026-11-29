@@ -63,6 +63,18 @@ async function ownerEmails(ownerIds: string[]): Promise<Map<string, string | nul
 
 const LIST_COLUMNS = "id, name, description, user_id, created_at, updated_at";
 
+/**
+ * The service-role client, for the one column a browser role may not touch: a
+ * secret's sealed value (R560, migration 20261214000000). Signed-in users can
+ * neither read nor write `value`, so a colleague a secret is shared with
+ * cannot copy its envelope into a secret of their own. Every write here names
+ * the caller as the row's owner, which is what the owner-only policy held.
+ */
+async function serviceClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
 /** PostgREST's "no such column": the allowed-hosts migration has not been pushed. */
 function missingAllowedHosts(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -175,9 +187,10 @@ export const createSecret = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
     try {
-      const { sb, userId } = await requireUser(data.access_token);
+      const { userId } = await requireUser(data.access_token);
       const encrypted = await encryptJson(data.value, { owner: userId });
-      const { data: row, error } = await sb
+      const admin = await serviceClient();
+      const { data: row, error } = await admin
         .from("user_secrets")
         .insert({
           user_id: userId,
@@ -226,7 +239,7 @@ export const updateSecret = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
     try {
-      const { sb, userId } = await requireUser(data.access_token);
+      const { userId } = await requireUser(data.access_token);
       const patch: {
         description?: string | null;
         value?: { ciphertext: string; iv: string };
@@ -238,14 +251,16 @@ export const updateSecret = createServerFn({ method: "POST" })
       // decides where colleagues may send it.
       if (data.allowed_hosts !== undefined) patch.allowed_hosts = data.allowed_hosts;
       if (Object.keys(patch).length === 0) return { ok: true };
-      // RLS: only the owner's UPDATE policy matches — grantees can't write.
-      // .select() returns the RLS-filtered affected rows, so an empty result
-      // means the row doesn't exist or the caller isn't its owner (rather than
-      // silently reporting success on a no-op update).
-      const { data: updated, error } = await sb
+      // Owner-only, as the UPDATE policy was: the row must be the caller's.
+      // .select() returns the affected rows, so an empty result means the row
+      // doesn't exist or the caller isn't its owner (rather than silently
+      // reporting success on a no-op update).
+      const admin = await serviceClient();
+      const { data: updated, error } = await admin
         .from("user_secrets")
         .update(patch)
         .eq("id", data.secret_id)
+        .eq("user_id", userId)
         .select("id");
       if (error) {
         return { ok: false, error: missingAllowedHosts(error) ? MIGRATION_NEEDED : error.message };

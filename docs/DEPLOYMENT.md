@@ -3171,6 +3171,15 @@ undone except by that restore, and their release notes say so:
 - the auth and storage services' own schemas;
 - a PostgreSQL major version.
 
+**A security fix can narrow what the previous release may do.** Migration
+`20261214000000` (R560) takes the sealed columns of secrets and of catalog and
+Knowledge Base sources away from browser roles. The release before it wrote some
+of them as the signed-in user, so on this schema it cannot save a secret's value,
+add a catalog source with keys, or re-crawl one, and its Settings page shows the
+Knowledge Base connectors count as unavailable. Everything else still runs. Roll
+back to it briefly if you must, but don't undo the migration: that reopens what it
+closed.
+
 **Qdrant before `up`.** Qdrant opens storage from the previous minor release
 only, and its pin moved from 1.12.4 to 1.20.0 (R416). 1.20.0 started on a
 1.12.4 volume stops while loading it and restarts for ever.

@@ -220,7 +220,8 @@ describe("the wiring", () => {
   });
 
   it("decrypts the stored credential only server-side, and scrubs it", () => {
-    expect(write).toContain("decryptJson");
+    // As the row's owner's (R560).
+    expect(write).toContain("openEnvelope");
     expect(service).toContain("secretValues.push(auth.token)");
   });
 

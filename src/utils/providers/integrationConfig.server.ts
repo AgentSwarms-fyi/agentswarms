@@ -10,7 +10,7 @@
 // saved before this change keep working until re-saved. A {{secret:NAME}}
 // reference is a pointer (resolved per-user at read time), not a secret at rest,
 // so it is stored as-is and never encrypted.
-import { encryptJson, decryptJson } from "./crypto.server";
+import { encryptJson, openEnvelope } from "./crypto.server";
 import {
   containsSecretRef,
   resolveCredentialConfig,
@@ -131,7 +131,12 @@ export async function resolveIntegrationConfig(
     const enc = out[`${f}_enc`] as EncBlob | undefined;
     if (enc && enc.ciphertext && enc.iv) {
       try {
-        out[f] = await decryptJson<string>(enc.ciphertext, enc.iv, enc.kid);
+        // `userId` is the integration's owner, as for its secret references:
+        // a value sealed for anyone else stays unresolved (R560).
+        out[f] = await openEnvelope<string>(
+          { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+          { owner: userId },
+        );
       } catch {
         /* leave unresolved rather than failing the whole read */
       }

@@ -310,9 +310,11 @@ export const API_KEY_CATEGORIES: ApiKeyCategory[] = [
         // credential you hold. A website source has no credential at all, yet
         // its column is NOT null -- the save path encrypts an empty object for
         // every connector marked `credentialless` -- so the kind is excluded.
+        // `holds_credentials`, not `credentials`: a filter needs the right to
+        // read its column, and no browser role may read the sealed one (R560).
         filters: [
           { column: "user_id", op: "is_self" },
-          { column: "credentials", op: "not_null" },
+          { column: "holds_credentials", op: "eq", value: true },
           { column: "kind", op: "neq", value: "web" },
         ],
       },

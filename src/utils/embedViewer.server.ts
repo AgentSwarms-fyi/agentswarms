@@ -22,7 +22,7 @@ import {
   type VerifyResult,
 } from "@/lib/embedViewerToken";
 import { viewerScopeFilters } from "@/lib/embedViewerScope";
-import { decryptJson, encryptJson, isEncryptedBlob } from "@/utils/providers/crypto.server";
+import { encryptJson, isEncryptedBlob, openEnvelope } from "@/utils/providers/crypto.server";
 
 /** base64url so the token survives a URL without escaping. */
 function b64url(buf: Buffer): string {
@@ -61,10 +61,15 @@ export async function encryptViewerSecret(secret: string, owner: string) {
 }
 
 /** The stored secret in the clear, or null when the key has none. */
-export async function readViewerSecret(stored: unknown): Promise<string | null> {
+export async function readViewerSecret(
+  stored: unknown,
+  owner: string | null,
+): Promise<string | null> {
   if (!isEncryptedBlob(stored)) return null;
   try {
-    const plain = await decryptJson<string>(stored.ciphertext, stored.iv, stored.kid);
+    // As the embed key's owner's: a secret sealed for anyone else does not
+    // verify a viewer here (R560).
+    const plain = await openEnvelope<string>(stored, { owner });
     return typeof plain === "string" && plain.length > 0 ? plain : null;
   } catch {
     // A secret we cannot decrypt is a secret we cannot verify against. The
@@ -80,6 +85,8 @@ export type ViewerDecision =
   | { kind: "refused"; message: string };
 
 type ViewerKeyFields = {
+  /** The embed key's owner: its viewer secret opens only as theirs (R560). */
+  user_id: string | null;
   require_signed_viewer?: boolean | null;
   viewer_attributes?: string[] | null;
   viewer_secret?: unknown;
@@ -104,7 +111,7 @@ export async function decideViewerScope(
 ): Promise<ViewerDecision> {
   if (!key.require_signed_viewer) return { kind: "open" };
 
-  const secret = await readViewerSecret(key.viewer_secret);
+  const secret = await readViewerSecret(key.viewer_secret, key.user_id);
   if (!secret) {
     return {
       kind: "refused",

@@ -4,7 +4,7 @@
 // scheme as provider_credentials / user_secrets). Rows saved before that column
 // existed still carry a plaintext auth_token, so the resolver reads whichever
 // is present — new saves encrypt, old rows keep working until re-saved.
-import { encryptJson, decryptJson } from "@/utils/providers/crypto.server";
+import { encryptJson, openEnvelope } from "@/utils/providers/crypto.server";
 
 type EncBlob = { ciphertext?: string; iv?: string; kid?: string } | null | undefined;
 
@@ -28,13 +28,18 @@ export async function encryptMcpAuthToken(
  * rather than failing the whole probe/call.
  */
 export async function resolveMcpAuthToken(row: {
+  /** The row's owner: a token sealed for anyone else does not open (R560). */
+  user_id: string | null;
   auth_token_enc?: EncBlob | unknown;
   auth_token?: string | null;
 }): Promise<string | null> {
   const enc = row.auth_token_enc as EncBlob;
   if (enc && typeof enc === "object" && enc.ciphertext && enc.iv) {
     try {
-      return await decryptJson<string>(enc.ciphertext, enc.iv, enc.kid);
+      return await openEnvelope<string>(
+        { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+        { owner: row.user_id },
+      );
     } catch {
       return null;
     }
@@ -51,7 +56,7 @@ export async function resolveMcpAuthToken(row: {
  * than calling the server without its token.
  */
 export async function mcpBearerToken(row: {
-  user_id?: string | null;
+  user_id: string | null;
   endpoint?: string | null;
   auth_token_enc?: EncBlob | unknown;
   auth_token?: string | null;

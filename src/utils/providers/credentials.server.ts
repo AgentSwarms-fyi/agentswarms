@@ -1,6 +1,6 @@
 // Server-only helpers for provider credentials. Never import this from client code.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decryptJson } from "./crypto.server";
+import { openEnvelope } from "./crypto.server";
 import { recordOf } from "@/lib/jsonRecord";
 import { bedrockChatStream } from "./adapters/bedrock.server";
 import { vertexChatStream } from "./adapters/vertex.server";
@@ -880,10 +880,14 @@ async function streamWithProviderScoped(
   // reaches, which the owner's own settings decide.
   const decrypted = await resolveSecretRefsInObject(
     row.user_id,
-    await decryptJson<Record<string, unknown>>(
-      stored.ciphertext,
-      stored.iv,
-      typeof stored.kid === "string" ? stored.kid : undefined,
+    // As the row's owner's (R560), whoever it is shared with.
+    await openEnvelope<Record<string, unknown>>(
+      {
+        ciphertext: stored.ciphertext,
+        iv: stored.iv,
+        kid: typeof stored.kid === "string" ? stored.kid : undefined,
+      },
+      { owner: row.user_id },
     ),
     { sendTo: encryptedProviderHosts(provider, row.config as Record<string, unknown>) },
   );

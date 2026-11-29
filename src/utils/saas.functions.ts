@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { Database } from "@/integrations/supabase/types";
-import { decryptJson, encryptJson } from "@/utils/providers/crypto.server";
+import { encryptJson, openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveSaasConfig } from "@/utils/saas/credentials.server";
 import { auditEvent } from "@/utils/audit.server";
 import {
@@ -106,7 +106,11 @@ async function loadConnection(
   }
   // Credentials picked as secrets resolve for the source's owner, as the
   // sync itself runs (R494). Nothing writes this config back.
-  const stored = await decryptJson<SaasConfig>(enc.ciphertext, enc.iv, enc.kid);
+  // As the row's owner's (R560), whoever it is shared with.
+  const stored = await openEnvelope<SaasConfig>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: row.user_id },
+  );
   return {
     name: row.name,
     config: await resolveSaasConfig(row.user_id, stored),

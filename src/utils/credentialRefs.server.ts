@@ -7,15 +7,19 @@
 // credential typed in before stays hidden; the form shows it as a key saved in
 // the field.
 import { parseSecretRef } from "@/lib/secretRefs";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 
 type EncBlob = { ciphertext?: string; iv?: string; kid?: string } | null | undefined;
 
-async function decryptBlob(enc: unknown): Promise<unknown> {
+/** `owner` is the row's: a value sealed for anyone else names nothing here (R560). */
+async function decryptBlob(enc: unknown, owner: string | null): Promise<unknown> {
   const blob = enc as EncBlob;
   if (!blob?.ciphertext || !blob?.iv) return null;
   try {
-    return await decryptJson<unknown>(blob.ciphertext, blob.iv, blob.kid);
+    return await openEnvelope<unknown>(
+      { ciphertext: blob.ciphertext, iv: blob.iv, kid: blob.kid },
+      { owner },
+    );
   } catch {
     return null;
   }
@@ -26,8 +30,12 @@ async function decryptBlob(enc: unknown): Promise<unknown> {
  * `{ token }`. Null when nothing is stored, the field holds a value typed in,
  * or it will not decrypt.
  */
-export async function encryptedSecretName(enc: unknown, field: string): Promise<string | null> {
-  const obj = await decryptBlob(enc);
+export async function encryptedSecretName(
+  enc: unknown,
+  field: string,
+  owner: string | null,
+): Promise<string | null> {
+  const obj = await decryptBlob(enc, owner);
   if (!obj || typeof obj !== "object") return null;
   const v = (obj as Record<string, unknown>)[field];
   return typeof v === "string" ? parseSecretRef(v) : null;
@@ -40,8 +48,9 @@ export async function encryptedSecretName(enc: unknown, field: string): Promise<
  */
 export async function encryptedSecretFields(
   enc: unknown,
+  owner: string | null,
 ): Promise<{ secrets: Record<string, string>; raw: string[] }> {
-  const obj = await decryptBlob(enc);
+  const obj = await decryptBlob(enc, owner);
   const secrets: Record<string, string> = {};
   const raw: string[] = [];
   if (!obj || typeof obj !== "object") return { secrets, raw };

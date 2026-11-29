@@ -286,7 +286,7 @@ describe("resolveIntegrationConfig — the server-side read", () => {
       },
       OWNER,
     );
-    const resolved = await resolveIntegrationConfig(USER, "llm_provider", stored);
+    const resolved = await resolveIntegrationConfig(OWNER, "llm_provider", stored);
     expect(resolved.api_key).toBe("sk-live-abc123");
     expect(resolved.api_key_enc).toBeUndefined();
     expect(resolved.base_url).toBe("https://api.example.com");
@@ -328,8 +328,16 @@ describe("resolveIntegrationConfig — the server-side read", () => {
       OWNER,
     );
     expect(JSON.stringify(saved)).not.toContain("tok-123");
-    const read = await resolveIntegrationConfig(USER, "n8n", saved);
+    const read = await resolveIntegrationConfig(OWNER, "n8n", saved);
     expect(read.webhook_token).toBe("tok-123");
     expect(read.url).toBe("u");
+  });
+
+  it("leaves a value sealed for another account unresolved (R560)", async () => {
+    // Every caller resolves as the integration's owner; a value someone else
+    // sealed does not open in it.
+    const saved = await encryptIntegrationConfig("n8n", { webhook_token: "tok-123" }, OWNER);
+    const read = await resolveIntegrationConfig(USER, "n8n", saved);
+    expect(read.webhook_token).toBeUndefined();
   });
 });

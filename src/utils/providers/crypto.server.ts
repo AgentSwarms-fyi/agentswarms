@@ -308,6 +308,52 @@ export async function decryptJson<T = unknown>(
     : new Error("Decryption failed under every configured key");
 }
 
+/**
+ * A value sealed with one user's key, found in a row that is not theirs (R560).
+ * The message names no one: it is shown to whoever holds the row.
+ */
+export class SealedForAnotherAccount extends Error {
+  constructor() {
+    super(
+      "This value was saved by another account and cannot be used here. Enter it again to save your own.",
+    );
+    this.name = "SealedForAnotherAccount";
+  }
+}
+
+/**
+ * Open a value read from a row, where `owner` is that row's owner (its
+ * `user_id`; null for a row nobody owns). A value under a user key opens only
+ * in that user's rows: an envelope carries nothing that ties it to the row it
+ * was written into, so a colleague who could read the envelope of something
+ * shared with them could otherwise save it in a row of their own and have the
+ * server open it there, as theirs. A value under a deployment key names no
+ * owner and opens as before; key rotation moves it onto its owner's key.
+ *
+ * Every reader of a row that the row's owner did not seal themselves (a
+ * secret, a catalog source's or a knowledge base source's credentials) opens
+ * it through here rather than through decryptJson.
+ */
+export async function openEnvelope<T = unknown>(
+  blob: { ciphertext: string; iv: string; kid?: string },
+  row: { owner: string | null },
+): Promise<T> {
+  await assertSealedFor(blob.kid, row.owner);
+  return decryptJson<T>(blob.ciphertext, blob.iv, blob.kid);
+}
+
+/**
+ * Throw SealedForAnotherAccount when `kid` names a user key that is not
+ * `owner`'s. A deployment key, or no key id, names no owner.
+ */
+async function assertSealedFor(kid: string | undefined, owner: string | null): Promise<void> {
+  if (!kid) return;
+  const k = await keyring();
+  if ([k.current, ...k.previous].some((e) => e.kid === kid)) return;
+  const user = await readUserKey(kid);
+  if (user && user.owner !== owner) throw new SealedForAnotherAccount();
+}
+
 async function decryptWithKey<T>(key: CryptoKey, ciphertext: string, iv: string): Promise<T> {
   const ct = base64ToBytes(ciphertext);
   const ivBytes = base64ToBytes(iv);
@@ -326,8 +372,11 @@ async function decryptWithKey<T>(key: CryptoKey, ciphertext: string, iv: string)
 }
 
 /** Decrypt a stored blob, by the key its `kid` names. */
-export async function decryptBlob<T = unknown>(blob: EncryptedBlob): Promise<T> {
-  return decryptJson<T>(blob.ciphertext, blob.iv, blob.kid);
+export async function decryptBlob<T = unknown>(
+  blob: EncryptedBlob,
+  row: { owner: string | null },
+): Promise<T> {
+  return openEnvelope<T>(blob, row);
 }
 
 // ── Stored files (R441) ─────────────────────────────────────────────────────
@@ -491,14 +540,20 @@ export async function reEncryptBlob(
   blob: EncryptedBlob,
   opts: EncryptFor,
 ): Promise<{ blob: EncryptedBlob; changed: boolean }> {
-  return reEncryptUnder(blob, await writeKeyFor(opts.owner));
+  return reEncryptUnder(blob, await writeKeyFor(opts.owner), opts.owner);
 }
 
 async function reEncryptUnder(
   blob: EncryptedBlob,
   target: DataKey,
+  owner: string | null,
 ): Promise<{ blob: EncryptedBlob; changed: boolean }> {
   if (blob.kid && blob.kid === target.kid) return { blob, changed: false };
+  // A value sealed for someone else is not moved onto this row's owner's key
+  // (R560): that would make a copy of another account's value this owner's,
+  // past the check every reader makes. It stays where it is, and counts as
+  // one the sweep could not move.
+  await assertSealedFor(blob.kid, owner);
   const payload = await decryptJson<unknown>(blob.ciphertext, blob.iv, blob.kid);
   return { blob: await encryptWith(target, payload), changed: true };
 }
@@ -521,7 +576,9 @@ export type DeepReEncryptResult<T> = {
  */
 export async function reEncryptDeep<T>(
   value: T,
-  opts: EncryptFor | { target: () => Promise<DataKey> },
+  // `owner` is the row's owner either way: a value sealed for anyone else is
+  // left where it is.
+  opts: EncryptFor | { target: () => Promise<DataKey>; owner: string | null },
 ): Promise<DeepReEncryptResult<T>> {
   let migrated = 0;
   let alreadyCurrent = 0;
@@ -539,7 +596,7 @@ export async function reEncryptDeep<T>(
         return v;
       }
       try {
-        const r = await reEncryptUnder(v, target);
+        const r = await reEncryptUnder(v, target, opts.owner);
         if (r.changed) migrated++;
         else alreadyCurrent++;
         return r.blob;

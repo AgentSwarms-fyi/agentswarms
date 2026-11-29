@@ -104,13 +104,18 @@ vi.mock("@/integrations/supabase/client.server", () => {
     },
   };
 });
-vi.mock("@/utils/providers/crypto.server", () => ({
-  decryptJson: async (ct: string) => {
+vi.mock("@/utils/providers/crypto.server", () => {
+  const decryptJson = async (ct: string) => {
     if (!plaintext.has(ct)) throw new Error(`no plaintext for ${ct}`);
     return plaintext.get(ct);
-  },
-  encryptJson: async () => ({ ciphertext: "ct", iv: "iv" }),
-}));
+  };
+  return {
+    decryptJson,
+    // Opens as decryptJson does: these tests are about destinations, not owners.
+    openEnvelope: async (b: { ciphertext: string }) => decryptJson(b.ciphertext),
+    encryptJson: async () => ({ ciphertext: "ct", iv: "iv" }),
+  };
+});
 vi.mock("@/utils/audit.server", () => ({ auditEvent: () => {} }));
 
 process.env.SUPABASE_URL ??= "http://supabase.test";

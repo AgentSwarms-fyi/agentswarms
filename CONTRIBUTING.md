@@ -59,6 +59,12 @@ environment variables).
    `DROP COLUMN` or `RENAME`. The `upgrade` CI job measures the rest on a real
    database.
 
+   **A column added to `user_secrets`, `catalog_sources` or `kb_sources`**
+   has no rights for browser roles until you call
+   `public.keep_sealed_column_on_server` for that table again, after the
+   `ADD COLUMN`: their sealed column is closed column by column (R560).
+   `tests/unit/sealedColumns.test.ts` fails on a migration that forgets.
+
 5. Open a pull request describing **what** changed and **why**. Link any
    related issue.
 

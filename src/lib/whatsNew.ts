@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "shared-secrets-stay-unseen",
+    date: "2026-11-29",
+    title: "Shared secrets stay unseen",
+    body: "A shared secret can be used but never read, and now neither can a copy of it: stored credentials stay on the server and open only for the account that saved them, shared catalog and Knowledge Base ones included.",
+    link: { to: "/docs/secrets" },
+    cta: "How they're protected",
+  },
+  {
     id: "catalog-follows-rules",
     date: "2026-11-28",
     title: "Catalog kept up to date",

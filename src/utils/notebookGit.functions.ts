@@ -85,7 +85,7 @@ async function resolveGitConfig(
   if (error) return { ok: false, error: error.message };
   if (!row) return { ok: false, error: "Connect a Git repository first" };
 
-  const stored = await storedGitToken(row.token_enc);
+  const stored = await storedGitToken(row.token_enc, row.user_id);
   if (!stored) {
     return { ok: false, error: "No access token stored — add one in the Git settings" };
   }

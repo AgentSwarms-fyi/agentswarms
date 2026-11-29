@@ -134,6 +134,7 @@ describe("generated secrets", () => {
 
 describe("deciding what a request's viewer may see", () => {
   const scopedKey = async (over: Record<string, unknown> = {}) => ({
+    user_id: OWNER,
     require_signed_viewer: true,
     viewer_attributes: ["tenant"],
     viewer_secret: await encryptViewerSecret(SECRET, OWNER),
@@ -141,7 +142,11 @@ describe("deciding what a request's viewer may see", () => {
   });
 
   it("is open when the embed does not require a signed viewer", async () => {
-    const d = await decideViewerScope({ require_signed_viewer: false }, undefined, NOW);
+    const d = await decideViewerScope(
+      { user_id: OWNER, require_signed_viewer: false },
+      undefined,
+      NOW,
+    );
     expect(d.kind).toBe("open");
   });
 
@@ -149,7 +154,7 @@ describe("deciding what a request's viewer may see", () => {
     // Otherwise a visitor could hand themselves filters, or a stale token
     // could narrow a public dashboard in ways its owner never configured.
     const d = await decideViewerScope(
-      { require_signed_viewer: false, viewer_attributes: ["tenant"] },
+      { user_id: OWNER, require_signed_viewer: false, viewer_attributes: ["tenant"] },
       mintLikeAHost(claims(), SECRET),
       NOW,
     );
@@ -200,7 +205,12 @@ describe("deciding what a request's viewer may see", () => {
     // A rotated envelope key, or a row edited by hand. Falling back to the
     // owner's view here would defeat the feature exactly when it broke.
     const d = await decideViewerScope(
-      { require_signed_viewer: true, viewer_attributes: ["tenant"], viewer_secret: null },
+      {
+        user_id: OWNER,
+        require_signed_viewer: true,
+        viewer_attributes: ["tenant"],
+        viewer_secret: null,
+      },
       mintLikeAHost(claims(), SECRET),
       NOW,
     );
@@ -215,6 +225,7 @@ describe("deciding what a request's viewer may see", () => {
     // secret and report a signature failure the host cannot act on.
     const d = await decideViewerScope(
       {
+        user_id: OWNER,
         require_signed_viewer: true,
         viewer_attributes: ["tenant"],
         viewer_secret: { ciphertext: "AAAAAAAAAAAAAAAAAAAA", iv: "AAAAAAAAAAAAAAAA", kid: "gone" },

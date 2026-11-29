@@ -156,7 +156,7 @@ function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
 export const listSlackWorkspaces = createServerFn({ method: "POST" })
   .validator((input: unknown) => parseInput(z.object({ access_token: z.string().min(1) }), input))
   .handler(async ({ data }): Promise<SlackWorkspaceSummary[]> => {
-    const { sb } = await requireUser(data.access_token);
+    const { sb, userId } = await requireUser(data.access_token);
     const { data: rows, error } = await (sb as unknown as LooseClient)
       .from("slack_workspaces")
       .select(
@@ -177,8 +177,8 @@ export const listSlackWorkspaces = createServerFn({ method: "POST" })
         // Presence only. The ciphertext never leaves the server either.
         hasSigningSecret: Boolean(r.signing_secret_enc?.ciphertext),
         hasBotToken: Boolean(r.bot_token_enc?.ciphertext),
-        signingSecretName: await encryptedSecretName(r.signing_secret_enc, "secret"),
-        botTokenName: await encryptedSecretName(r.bot_token_enc, "token"),
+        signingSecretName: await encryptedSecretName(r.signing_secret_enc, "secret", userId),
+        botTokenName: await encryptedSecretName(r.bot_token_enc, "token", userId),
         last_command_at: r.last_command_at,
         last_error: r.last_error,
         created_at: r.created_at,

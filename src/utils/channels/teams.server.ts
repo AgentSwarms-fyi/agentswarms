@@ -8,7 +8,7 @@
 // them — which is why saving one is not optional here the way a Slack bot
 // token is.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { channelCredential } from "@/utils/channels/credential.server";
 import { connectorFetch } from "@/utils/http/connectorFetch.server";
 import type { ChannelTarget } from "@/utils/channels/core";
@@ -57,8 +57,11 @@ export async function teamsAppPassword(bot: TeamsBotRow): Promise<string | null>
   let stored: string | null;
   try {
     // The same envelope shape the Slack workspace uses, so both credentials
-    // are stored and read one way.
-    const { password } = await decryptJson<{ password: string }>(enc.ciphertext, enc.iv, enc.kid);
+    // are stored and read one way; as the bot's owner's (R560).
+    const { password } = await openEnvelope<{ password: string }>(
+      { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+      { owner: bot.user_id },
+    );
     stored = password || null;
   } catch {
     return null;

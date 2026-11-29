@@ -83,7 +83,7 @@ export async function repoConnectionOf(
       status: 409,
     };
   }
-  const stored = await storedGitToken(row.token_enc);
+  const stored = await storedGitToken(row.token_enc, userId);
   if (!stored) {
     return {
       ok: false,

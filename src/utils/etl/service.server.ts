@@ -199,7 +199,7 @@ export async function resolveRunEnv(
   const storageEnv = async (catalogSourceId: string, stem: string, shape: "source" | "target") => {
     const { data: src } = await supabaseAdmin
       .from("catalog_sources")
-      .select("id, name, kind, credentials")
+      .select("id, name, kind, credentials, user_id")
       .eq("id", catalogSourceId)
       .eq("user_id", pipeline.user_id)
       .maybeSingle();
@@ -2131,6 +2131,9 @@ async function crawlDestination(pipeline: EtlPipelineRow): Promise<void> {
     .from("catalog_sources")
     .select("*")
     .eq("id", pipeline.dest_catalog_source_id as string)
+    // The run already refused a destination its owner does not own
+    // (storageEnv); this crawl, under the service role, holds to it too.
+    .eq("user_id", pipeline.user_id)
     .maybeSingle();
   if (!src) return;
   await runCrawl(

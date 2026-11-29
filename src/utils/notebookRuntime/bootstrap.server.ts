@@ -61,5 +61,13 @@ export async function redeemBootstrap(
   });
   if (error) throw new Error(`Could not read the sandbox's environment: ${error.message}`);
   if (!data || !isEncryptedBlob(data)) return null;
-  return decryptBlob<Record<string, string>>(data);
+  // Opened as the session's owner's (R560): a value sealed for anyone else,
+  // written into a session row of one's own, does not open into its sandbox.
+  const { data: session } = await supabaseAdmin
+    .from("notebook_runtime_sessions")
+    .select("user_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (!session) return null;
+  return decryptBlob<Record<string, string>>(data, { owner: session.user_id });
 }

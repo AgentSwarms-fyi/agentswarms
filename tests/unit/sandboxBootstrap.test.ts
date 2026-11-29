@@ -14,16 +14,26 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     rpc: (...a: unknown[]) => rpc(...a),
     from: () => ({
       update: (patch: unknown) => ({ eq: (_c: string, id: string) => update(patch, id) }),
+      // The session's owner, whose key the environment opens under (R560).
+      select: () => ({
+        eq: (_c: string, id: string) => ({
+          maybeSingle: async () => ({ data: { user_id: `owner-of-${id}` }, error: null }),
+        }),
+      }),
     }),
   },
 }));
 const owners: (string | null)[] = [];
+const opened: (string | null)[] = [];
 vi.mock("@/utils/providers/crypto.server", () => ({
   encryptJson: async (payload: unknown, opts: { owner: string | null }) => {
     owners.push(opts.owner);
     return { ciphertext: JSON.stringify(payload), iv: "iv", kid: "k1" };
   },
-  decryptBlob: async (blob: { ciphertext: string }) => JSON.parse(blob.ciphertext),
+  decryptBlob: async (blob: { ciphertext: string }, row: { owner: string | null }) => {
+    opened.push(row.owner);
+    return JSON.parse(blob.ciphertext);
+  },
   isEncryptedBlob: (v: unknown) => !!v && typeof v === "object" && "ciphertext" in (v as object),
 }));
 
@@ -71,6 +81,8 @@ describe("the app keeps the environment until the nonce comes back", () => {
       error: null,
     });
     expect(await redeemBootstrap(SID, NONCE)).toEqual({ KG_AUTH_TOKEN: "p" });
+    // Opened as the session's owner's, not as whoever sent the nonce.
+    expect(opened.at(-1)).toBe(`owner-of-${SID}`);
     expect(rpc).toHaveBeenCalledWith("redeem_notebook_bootstrap", {
       p_session: SID,
       p_hash: nonceHash(NONCE),

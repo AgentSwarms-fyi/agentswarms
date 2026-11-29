@@ -15,7 +15,7 @@
 // for JWT clients but MUST NOT be used with the service role.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { decryptJson } from "@/utils/providers/crypto.server";
+import { openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveCredentialConfig, resolveSecretRefsInObject } from "@/utils/secrets.server";
 import type { WarehouseConfig, WarehouseProvider } from "./types";
 import { warehouseCredentialFields, warehouseHosts } from "./destinations";
@@ -125,7 +125,11 @@ export async function loadWarehouseConnection(
   if (!enc?.ciphertext || !enc?.iv) {
     throw new Error(`Warehouse connection "${row.name}" has no stored credentials`);
   }
-  let config = await decryptJson<WarehouseConfig>(enc.ciphertext, enc.iv, enc.kid);
+  // As the connection's owner's (R560), whoever it is shared with.
+  let config = await openEnvelope<WarehouseConfig>(
+    { ciphertext: enc.ciphertext, iv: enc.iv, kid: enc.kid },
+    { owner: row.user_id },
+  );
   // Secret references resolve as the connection's OWNER, not the caller.
   // On a shared connection those two differ, and resolving as the caller
   // would look up {{secret:PROD_PW}} in the GRANTEE's vault — finding either

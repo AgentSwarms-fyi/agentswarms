@@ -70,16 +70,16 @@ All are standard, open-source, and run as pinned container images so nothing new
 is installed on the host and the version is recorded. Pull them by the digest a
 previous run recorded, or by the tag below and record the digest you got.
 
-| Tool                   | Image                            | Covers                                                  |
-| ---------------------- | -------------------------------- | ------------------------------------------------------- |
-| **npm audit**          | (the toolchain already present)  | npm dependencies                                        |
-| **osv-scanner**        | `ghcr.io/google/osv-scanner`     | lockfiles across ecosystems (npm, PyPI, GitHub Actions) |
-| **Trivy** or **Grype** | `aquasec/trivy`, `anchore/grype` | image OS + language CVEs                                |
-| **gitleaks**           | `zricethezav/gitleaks`           | committed secrets                                       |
-| **hadolint**           | `hadolint/hadolint`              | Dockerfile hardening lint                               |
-| **Semgrep**            | `semgrep/semgrep`                | code-pattern SAST (optional, high-signal rulesets)      |
+| Tool                   | Image                            | Covers                                                                           |
+| ---------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
+| **npm audit**          | (the toolchain already present)  | npm dependencies                                                                 |
+| **osv-scanner**        | `ghcr.io/google/osv-scanner`     | lockfiles across ecosystems (npm, PyPI, GitHub Actions)                          |
+| **Trivy** or **Grype** | `aquasec/trivy`, `anchore/grype` | image OS + language CVEs                                                         |
+| **gitleaks**           | `zricethezav/gitleaks`           | committed secrets                                                                |
+| **hadolint**           | `hadolint/hadolint`              | Dockerfile hardening lint                                                        |
+| **Semgrep**            | `semgrep/semgrep`                | code-pattern SAST (optional, high-signal rulesets)                               |
 | **OWASP ZAP**          | `zaproxy/zap-stable`             | DAST: the running app's headers, framing, CORS, disclosure (against a throwaway) |
-| **Nuclei**             | `projectdiscovery/nuclei`        | DAST: ~10,500 web/CVE templates against the running app (throwaway, no OAST)      |
+| **Nuclei**             | `projectdiscovery/nuclei`        | DAST: ~10,500 web/CVE templates against the running app (throwaway, no OAST)     |
 
 The code and RLS review is done by reading the code, not only by a scanner — the
 findings that have mattered here (a read-only SQL guard bypassed by a comment
@@ -157,6 +157,16 @@ supabase db query --linked "select c.table_name from information_schema.columns 
 
 This is section 11 of the audit, not all of it, so it doesn't replace a full run before
 a release.
+
+After `20261214000000` (R560), section 16 asks whether a browser role can still read or
+write a sealed value: a secret's, or a shared catalog or knowledge base source's
+credentials. It should list nothing. Before that migration it listed twelve rows on the
+project this was measured on: signed-in users could read, insert and update each of the
+three columns, and signed-out users could read them.
+
+```bash
+supabase db query --linked "select t.tbl || '.' || t.col as sealed_column, r.rolname, p.priv from (values ('user_secrets', 'value'), ('catalog_sources', 'credentials'), ('kb_sources', 'credentials')) as t(tbl, col) cross join (select rolname from pg_roles where rolname in ('anon', 'authenticated')) as r cross join (values ('SELECT'), ('INSERT'), ('UPDATE')) as p(priv) where has_column_privilege(r.rolname, format('public.%I', t.tbl), t.col, p.priv) order by 1, 2, 3"
+```
 
 Each section says what healthy looks like. Sections marked "Healthy: none" should print
 nothing. The others are lists to read, and what matters there is a new entry:
