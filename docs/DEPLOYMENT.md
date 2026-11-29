@@ -296,6 +296,12 @@ pool.
    background scheduler (BI refreshes, alerts, scheduled reports, swarm
    schedules, catalog crawls, kernel reaping) holds a cross-instance database
    lease, so exactly one pass runs at a time however many replicas run it.
+   - A pass starts at most once a minute across the fleet: the lease stays
+     closed until 50 s after the last pass began, so replicas and workers whose
+     ticks fall at different seconds do not each run their own. Only the
+     external cron's call may start one sooner.
+   - No page load runs a pass. A replica with `DISABLE_INPROCESS_SCHEDULER`
+     runs none unless your external cron calls it.
    - The lease lasts 2 minutes (`SCHEDULER_LEASE_TTL_MS`) and is renewed while
      a pass runs, so a holder that dies is replaced within about two minutes.
    - It fails closed: if the lease cannot be read, that minute's pass is skipped
@@ -2012,8 +2018,9 @@ If you are deploying somewhere publicly reachable before step 2, set
 
 ### Scheduling & background jobs
 
-`/api/bi/cron` runs one pass of all scheduled work. It's safe to call from
-anywhere and from many callers at once — a cross-instance lease guarantees only
+`/api/bi/cron` runs one pass of all scheduled work. It takes the
+`BI_CRON_TOKEN` bearer; a signed-in user's session does not start a pass. It's
+safe to call from many callers at once — a cross-instance lease guarantees only
 one pass runs at a time (extra callers get `{"skipped": true}`).
 
 - **Single instance (A/B):** nothing to do — the in-process 60s scheduler runs

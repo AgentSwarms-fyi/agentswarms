@@ -1,7 +1,7 @@
 // A small in-memory stand-in for the PostgREST client calls the key code
 // makes (select/eq/neq/gt/is/in/not/or/order/limit, a jsonb key's ->>, not.cs on a jsonb object,
-// select's count: "exact", order by one column or more, or() with lt/gt, quoted
-// values and and() groups,
+// select's count: "exact", order by one column or more, or() with lt/gt/is.null,
+// quoted values and and() groups,
 // insert/update/delete with .select(),
 // maybeSingle/single, one rpc), with the unique constraints of migration
 // 20261105000000, so tests run the real keyStore.server and the sweep
@@ -77,6 +77,7 @@ function condition(p: string): Filter {
   if (op === "eq") return (r: Row) => String(r[col]) === value;
   if (op === "lt") return (r: Row) => r[col] != null && String(r[col]) < value;
   if (op === "gt") return (r: Row) => r[col] != null && String(r[col]) > value;
+  if (op === "is" && value === "null") return (r: Row) => r[col] == null;
   if (op === "in") {
     const vals = value.replace(/^\(|\)$/g, "").split(",");
     return (r: Row) => vals.includes(String(r[col]));

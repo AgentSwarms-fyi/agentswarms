@@ -11,8 +11,13 @@ const calls: { kind: "claim" | "renew" | "release"; patch: Record<string, unknow
 
 function chain(patch: Record<string, unknown>) {
   const filters: string[] = [];
+  // A release clears the holder (R564: it may keep a time to reopen at).
   const kind = (): "claim" | "renew" | "release" =>
-    filters.includes("or") ? "claim" : patch.locked_until === null ? "release" : "renew";
+    filters.includes("or")
+      ? "claim"
+      : "holder" in patch && patch.holder === null
+        ? "release"
+        : "renew";
   const settle = (): Promise<Result> => {
     calls.push({ kind: kind(), patch });
     const next = results.shift() ?? { data: [{ name: "scheduler" }], error: null };

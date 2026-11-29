@@ -2,12 +2,19 @@
 //
 // Drives BI refreshes + data alerts, prep flows, catalog crawls, audit purge,
 // scheduled swarm runs, and notebook-kernel reaping. Called (a) by each worker
-// as it boots (server.mjs, in-process), which is what starts the in-process 60s
-// scheduler without anybody having to sign in; (b) by signed-in clients on app
-// load, as a catch-up nudge; and (c) by external cron services — the required
-// path on serverless and the recommended path for autoscaled multi-instance
-// deployments. Auth: a valid Supabase access token (any signed-in user), the
-// BI_CRON_TOKEN env value, or the per-boot AGENTSWARMS_BOOT_TOKEN (R95).
+// as it boots (server.mjs, in-process, with the per-boot token), which is what
+// starts the in-process 60s scheduler without anybody having to sign in; and
+// (b) by an external cron holding BI_CRON_TOKEN, the recommended path for
+// autoscaled multi-instance deployments that turn the in-process tick off.
+//
+// R564: a signed-in user's token no longer runs a pass. The notification bell
+// sent one on every full page load, so every page load ran every tenant's
+// scheduled work inside that request (4.5 s measured on the 8080 stack), on
+// whichever replica served it, including the web replicas the deployment
+// templates turn the scheduler off on to keep this work out of the request
+// path. Any signed-in user could also run it in a loop, and the answer gave
+// them the fleet's counts and every failed step's error. The bell has not been
+// needed since R95, when each worker began starting its own scheduler at boot.
 //
 // A cross-instance lease inside runCronPass() guarantees only one pass runs at
 // a time across the whole fleet, so this is safe to call from every instance
@@ -15,10 +22,8 @@
 // `skipped: true`.
 import { createFileRoute } from "@tanstack/react-router";
 
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ensureScheduler, runCronPass } from "@/utils/bi/refresh.server";
 import { staticCronCaller } from "@/utils/cronCaller.server";
-import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -26,6 +31,9 @@ function json(payload: unknown, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+const CRON_CALLER_REFUSED =
+  "This endpoint takes the BI_CRON_TOKEN bearer. Scheduled work runs on its own every minute; a signed-in user's token does not start a pass.";
 
 async function handle(request: Request) {
   ensureScheduler();
@@ -35,28 +43,16 @@ async function handle(request: Request) {
     cronToken: process.env.BI_CRON_TOKEN,
     bootToken: process.env.AGENTSWARMS_BOOT_TOKEN,
   });
-  let allowed = caller !== null;
-  let lookupError: unknown = null;
-  if (!allowed && bearer) {
-    const { data, error } = await supabaseAdmin.auth.getUser(bearer);
-    allowed = Boolean(data.user);
-    lookupError = error;
-  }
-  if (!allowed) {
-    return json(
-      { error: callerFailure(lookupError, "Unauthorized") },
-      callerFailureStatus(lookupError),
-    );
-  }
+  if (caller === null) return json({ error: CRON_CALLER_REFUSED }, 401);
   try {
     // No origin is passed: self-call origins are resolved from configuration
     // inside the scheduler (see internalOrigin.server), never from this
     // request's Host header, which a caller controls.
     // Only the operator's external cron may force a pass. The boot call is a
-    // catch-up, like the bell's: it runs what is due, nothing more.
+    // catch-up: it runs what is due, nothing more.
     const result = await runCronPass({ force: caller === "cron" });
     // ok means the pass ran AND nothing in it failed; the counts and the
-    // errors travel either way.
+    // errors travel either way, to the operator's cron or the worker's log.
     return json({ ok: result.errors.length === 0, skipped: !result.ran, ...result });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);

@@ -102,10 +102,10 @@ function SelfHostingOperationsPage() {
       <UL>
         <li>
           <strong>The scheduler.</strong> Alerts, refreshes and purges run in-process. A
-          cross-instance lease means one pass runs at a time however many instances run it. The
-          lease lasts two minutes and is renewed while a pass works, so a crashed holder is replaced
-          within about two minutes. If the lease can't be read, that minute is skipped rather than
-          run unguarded. Run it on two or more instances for availability, with{" "}
+          cross-instance lease means one pass at a time, at most one a minute, however many
+          instances run it. The lease lasts two minutes and is renewed while a pass works, so a
+          crashed holder is replaced within two minutes. If the lease can't be read, that minute is
+          skipped, not run unguarded. Run it on two or more instances for availability, with{" "}
           <C>DISABLE_INPROCESS_SCHEDULER</C> on the rest, or drive it from one external cron hitting
           the cron endpoint.
         </li>

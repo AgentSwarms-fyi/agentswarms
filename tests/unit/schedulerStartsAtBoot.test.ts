@@ -36,9 +36,11 @@ describe("who may run a pass without being a user", () => {
     expect(flat(route)).not.toContain("force: bearer === cronToken");
   });
 
-  it("the route accepts the per-boot token alongside the operator's", () => {
+  it("the route accepts the per-boot token alongside the operator's, and nothing else (R564)", () => {
     expect(flat(route)).toContain("bootToken: process.env.AGENTSWARMS_BOOT_TOKEN,");
-    expect(flat(route)).toContain("let allowed = caller !== null;");
+    expect(flat(route)).toContain(
+      "if (caller === null) return json({ error: CRON_CALLER_REFUSED }, 401);",
+    );
   });
 });
 
@@ -70,8 +72,12 @@ describe("each worker starts its own scheduler as it boots", () => {
   it("says so in the log either way, and what a failure means", () => {
     expect(srv).toContain("scheduler started; catch-up pass");
     // BOTH failure branches - a refused call and a thrown one - say what it means.
-    const said =
-      flat(srv).match(/scheduled work will wait for the first signed-in page load/g) ?? [];
+    // R564: no longer "wait for the first signed-in page load"; no page runs a pass.
+    const said = flat(srv).match(/; \$\{BOOT_FAILURE_MEANS\}`/g) ?? [];
     expect(said.length).toBe(2);
+    expect(flat(srv)).toContain(
+      "the other workers still do, and the Monitoring page says when no pass has run",
+    );
+    expect(srv).not.toContain("signed-in page load");
   });
 });

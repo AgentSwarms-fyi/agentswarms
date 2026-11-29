@@ -109,6 +109,42 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-29 — R564: a page load ran everyone's scheduled work
+
+**Why this round.** After R563, the requests the app shell makes on a light page (Trash) were listed on the 8080 stack. All but one took 0.1 to 0.5 s. A POST to `/api/bi/cron` took 4.5 s and answered `"ran": true`: the page load had run a whole pass of the scheduler, with nothing due.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every full page load ran a pass of every tenant's scheduled work, in that request, on any replica | S3 | **Found listing a page's requests.** The notification bell sent `/api/bi/cron` the user's session on mount, and the route accepted any signed-in user, so each page load started a pass whenever none was running. It ran on whichever replica served the page, including those with `DISABLE_INPROCESS_SCHEDULER`. The AWS ECS web tier, the Helm chart and the Kubernetes manifests set that flag precisely to keep this work out of the request path. Any signed-in user could also run passes back to back. R440 and R443 had seen it from the side: a test rig with the scheduler off still ran its scheduled work, which failed against a throwaway catalog, and both rounds wrote it down as a curiosity. |
+| The answer gave any signed-in user the fleet's pass | S4 | **Found reading the response.** Counts of every tenant's scheduled work (ETL runs, report deliveries, swarm schedules and the rest) and each failed step's error text. Operators already see the same result on the Monitoring page. |
+| Passes began twice a minute after one worker restarted | S4 | **Found reading the lease, then measured.** The lease stopped two passes overlapping, but was free again the moment a pass ended. On 8080 the eight workers boot within a second, so one wins each minute and the rest find a 4.5 s pass running. After one worker was killed and restarted, its tick fell 18 s after the others', and the lease's claim time showed passes at :13.8 and :32.2 every minute. Two analytics nodes (the AWS target runs two), or a database fast enough that a pass ends before the next worker ticks, do the same. The hourly checks assume one pass a minute ("twice in the first two minutes is harmless"). |
+
+**What changed.**
+- **The bell no longer calls the route.** Each worker has started its own scheduler at boot since R95, so the call had nothing left to catch up.
+- **The route runs a pass only for `BI_CRON_TOKEN` (forced) and the per-boot token (ordinary).** Anything else gets 401 and a sentence naming the token. User tokens expire within the hour, so no working external cron used one.
+- **A released lease stays closed** until 50 s after its pass began, with its holder cleared. An ordinary claim waits that out; the external cron's forced claim may take a lease with no holder, never one that is held.
+- **The boot log no longer promises** that the next page load will run the work.
+
+**Checked and sound.**
+- **The simulated fleet, against the real lease code.** One module instance per runner, over the in-memory database:
+  - eight workers 150 ms apart with 100 ms passes: 10 passes in 10 minutes, where the old lease gives 80;
+  - a worker 18 s off the others: 10, not 20;
+  - two instances half a minute apart: 10;
+  - a 30 s pass does not push the next minute's out, since the spacing counts from the pass's start;
+  - a pass that outlasts 50 s opens at once;
+  - a running pass still turns everyone away, the cron included;
+  - the cron may start one 20 s after the last, and the next ordinary pass counts from it.
+- **The kernel reaper**, `/api/notebook/runtime/reap`, also lets any signed-in user start a sweep, but no page calls it and it answers only a count of expired sessions reaped. It is left as it is.
+- **12 mutants killed:**
+  - no spacing, spacing from the pass's end, spacing ignored;
+  - a release that keeps its holder;
+  - a forced claim that waits, and every claim taking a released lease early;
+  - the pass forgetting its force or its start;
+  - a user's token running a pass;
+  - the boot call forcing one;
+  - the bell calling again;
+  - the boot log's old promise.
+
 ### 2026-11-29 — R563: the approvals inbox read the whole backlog
 
 **Why this round.** After R562, every page in the menu was timed on the 8080 stack (all 50, full loads, each page's slowest request, with an image build running). None came near R562's 18.5 s; the slowest took 2.6 s. One request ran on nearly every page and cost 0.7 to 2.4 s each time: the approvals inbox in the header, reading all 252 pending approvals on this account and opening each one's sealed text on the server.

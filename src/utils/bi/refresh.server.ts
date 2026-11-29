@@ -1651,7 +1651,8 @@ export type CronPassResult = {
  *
  * Called from the in-process interval (`ensureScheduler`) and from
  * `/api/bi/cron`. Both share the "scheduler" lease, so at most one pass runs at
- * a time across the whole fleet.
+ * a time across the whole fleet, and an unforced one starts at most once a
+ * minute however many workers and instances tick (R564, cronLock.server.ts).
  */
 // The last pass THIS process ran, for the Monitoring page's scheduler probe.
 // Process memory on purpose: it answers for the instance that served the
@@ -1684,7 +1685,10 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
 
   const { claimCronLease, holdCronLease, releaseCronLease } =
     await import("@/utils/cronLock.server");
-  const claim = await claimCronLease("scheduler");
+  // A forced pass (the operator's cron) may follow the last one sooner than an
+  // ordinary one; the next ordinary claim counts from when this one began (R564).
+  const began = Date.now();
+  const claim = await claimCronLease("scheduler", undefined, { force });
   if (claim !== "held" && claim !== "unleased") return empty;
   // Renewed while the pass runs (R463). See cronLock.server.ts.
   const lease = holdCronLease("scheduler", claim);
@@ -2015,7 +2019,7 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
     return result;
   } finally {
     lease.stop();
-    await releaseCronLease("scheduler");
+    await releaseCronLease("scheduler", { passBegan: began });
   }
 }
 

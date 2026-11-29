@@ -24,12 +24,30 @@
 //   unleased, as a single instance always did.
 // - A holder that cannot renew stops counting as the holder once the time it
 //   last secured has passed, and the pass stops starting steps from then on.
+//
+// R564, once a minute for the whole fleet. The lease stopped two passes
+// overlapping, but not one following another: it was free again the moment a
+// pass ended, so every runner whose minute tick fell outside a running pass ran
+// one of its own. MEASURED on the 8080 stack: after one worker was restarted,
+// its tick landed 18 s after the others' and passes began twice a minute. Two
+// analytics tasks, or any database fast enough that a pass ends before the
+// next worker ticks, do the same. A released lease now stays closed until
+// SCHEDULER_PASS_SPACING_MS after its pass BEGAN, with no holder, so a runner
+// can tell "nobody is running, but it is too soon" from "somebody is running".
+// Only the operator's external cron (a forced pass) may start one sooner.
 import { randomUUID } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Stable per-process identity so a holder only ever releases its own lease.
 const HOLDER = `${process.pid}-${randomUUID()}`;
+
+/**
+ * The least time between the starts of two unforced passes, fleet-wide. Under
+ * the 60 s tick, so the runner that ran the last pass is never turned away from
+ * its own next one by a few milliseconds of timer drift.
+ */
+export const SCHEDULER_PASS_SPACING_MS = 50_000;
 
 function leaseTtlMs(): number {
   const n = Number(process.env.SCHEDULER_LEASE_TTL_MS);
@@ -48,13 +66,20 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
 /** How a claim attempt ended. `unleased`: no table yet, so this runner works alone. */
 export type LeaseClaim = "held" | "busy" | "unleased" | "error";
 
-/** Try to claim the named lease for `ttlMs`. */
+/**
+ * Try to claim the named lease for `ttlMs`. `force` (the operator's external
+ * cron) may also take a lease that was released too recently for an ordinary
+ * claim, never one somebody is holding.
+ */
 export async function claimCronLease(
   name: string,
   ttlMs: number = leaseTtlMs(),
+  opts: { force?: boolean } = {},
 ): Promise<LeaseClaim> {
   const nowIso = new Date().toISOString();
   const untilIso = new Date(Date.now() + ttlMs).toISOString();
+  // Free: never held, expired, or (forced) released with no holder left.
+  const free = `locked_until.is.null,locked_until.lt.${nowIso}${opts.force ? ",holder.is.null" : ""}`;
   try {
     // Atomic at the row level: concurrent updates on this row serialize, so
     // only the runner that finds it free/expired wins; the others match zero
@@ -63,7 +88,7 @@ export async function claimCronLease(
       .from("cron_locks")
       .update({ locked_until: untilIso, holder: HOLDER, updated_at: nowIso })
       .eq("name", name)
-      .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+      .or(free)
       .select("name");
     if (error) {
       if (isMissingTable(error)) return "unleased";
@@ -178,12 +203,23 @@ export async function lastCronLeaseClaimAt(name: string): Promise<string | null>
   }
 }
 
-/** Release the lease if (and only if) this process still holds it. */
-export async function releaseCronLease(name: string): Promise<void> {
+/**
+ * Release the lease if (and only if) this process still holds it. With
+ * `passBegan` (the scheduler), it stays closed to ordinary claims until
+ * SCHEDULER_PASS_SPACING_MS after that time, holder cleared: see the header.
+ */
+export async function releaseCronLease(
+  name: string,
+  opts: { passBegan?: number } = {},
+): Promise<void> {
+  const reopens = opts.passBegan === undefined ? 0 : opts.passBegan + SCHEDULER_PASS_SPACING_MS;
   try {
     await supabaseAdmin
       .from("cron_locks")
-      .update({ locked_until: null })
+      .update({
+        locked_until: reopens > Date.now() ? new Date(reopens).toISOString() : null,
+        holder: null,
+      })
       .eq("name", name)
       .eq("holder", HOLDER);
   } catch {

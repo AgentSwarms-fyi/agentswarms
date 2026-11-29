@@ -1,8 +1,10 @@
 // Header notification bell: unread badge, dropdown list, mark-read.
-// Polls every 60s and on window focus (no realtime dependency). On mount it
-// also pings /api/bi/cron once so overdue dashboard refreshes catch up. It no
-// longer has to START the scheduler: every worker does that for itself at boot
-// (server.mjs, R95). It used to be the only thing that did.
+// Polls every 60s and on window focus (no realtime dependency).
+//
+// R564: it no longer calls /api/bi/cron on mount. That ran a whole pass of
+// every tenant's scheduled work inside each full page load, also on replicas
+// with the scheduler turned off. Every worker starts its own scheduler at boot
+// (server.mjs, R95), so the call had nothing left to catch up.
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
@@ -53,16 +55,6 @@ export function NotificationBell() {
 
   useEffect(() => {
     void load();
-    // Kick the BI scheduler once per app session (fire-and-forget).
-    void (async () => {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-      fetch("/api/bi/cron", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
-    })();
     const timer = setInterval(() => void load(), 60_000);
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);

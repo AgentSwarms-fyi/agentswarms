@@ -120,6 +120,15 @@ function workerCount() {
  */
 const CONTENT_TYPE_FIXES = { ".wasm": "application/wasm" };
 
+/**
+ * What a failed boot call to the scheduler means. Until R564 the log promised
+ * that the next page someone opened would run the work, because the
+ * notification bell ran a pass on every page load; it no longer does. The other
+ * workers' schedulers are unaffected, and Monitoring says when no pass has run.
+ */
+const BOOT_FAILURE_MEANS =
+  "this worker may not run scheduled work until it restarts; the other workers still do, and the Monitoring page says when no pass has run for a few minutes";
+
 /** Wrap a static handler so those extensions get the type they need. */
 function correctContentTypes(handler) {
   return async (request, next) => {
@@ -217,7 +226,8 @@ async function startWorker() {
   // signed-in page mounts. So after every restart — the documented update,
   // `docker compose up -d --build`, included — no BI refresh, alert, scheduled
   // report, swarm schedule, ETL run, crawl, retention purge or kernel reap ran
-  // until somebody opened the app. MEASURED: see ADVERSARIAL_LOG R95.
+  // until somebody opened the app. MEASURED: see ADVERSARIAL_LOG R95. Since
+  // R564 the bell does not call the route at all.
   //
   // In-process, like the keyring check above, and not awaited: the pass it
   // triggers can take seconds, and the SIGTERM handler below must be in place
@@ -239,12 +249,12 @@ async function startWorker() {
           );
         } else {
           console.warn(
-            `[agentswarms] ${who} could not start the scheduler at boot (HTTP ${res.status}${body.error ? `: ${body.error}` : ""}); scheduled work will wait for the first signed-in page load`,
+            `[agentswarms] ${who} could not start the scheduler at boot (HTTP ${res.status}${body.error ? `: ${body.error}` : ""}); ${BOOT_FAILURE_MEANS}`,
           );
         }
       } catch (e) {
         console.warn(
-          `[agentswarms] ${who} could not start the scheduler at boot: ${e?.message ?? e}; scheduled work will wait for the first signed-in page load`,
+          `[agentswarms] ${who} could not start the scheduler at boot: ${e?.message ?? e}; ${BOOT_FAILURE_MEANS}`,
         );
       }
     })();
@@ -271,7 +281,8 @@ process.env.AGENTSWARMS_WORKERS = String(workers < 1 ? 1 : workers);
 // The credential each worker uses to start its own scheduler at boot (below).
 // Random per boot, set before any fork so every worker inherits it, and known
 // to nothing outside this process group: it buys one ordinary pass through
-// /api/bi/cron, which is what a signed-in user's token already buys (R95).
+// /api/bi/cron, the same pass the minute tick runs (R95). Since R564 a signed-in
+// user's token buys nothing there.
 process.env.AGENTSWARMS_BOOT_TOKEN = randomBytes(32).toString("hex");
 
 if (workers > 1 && cluster.isPrimary) {

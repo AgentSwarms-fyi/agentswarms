@@ -1082,6 +1082,27 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Every page load ran everyone's scheduled work** (R564).
+  - **The page-load pass.** The notification bell called `/api/bi/cron` with
+    the user's session on every full page load. The route then ran a whole
+    pass of every tenant's scheduled work inside that request: 4.5 s on the
+    test stack, with nothing due. It ran on whichever replica served the page,
+    including web replicas with `DISABLE_INPROCESS_SCHEDULER` set, which the
+    AWS, Helm and Kubernetes templates set to keep this work out of the
+    request path.
+  - **What any signed-in user could do.** Run it in a loop, and read the
+    fleet's counts and every failed step's error in the answer.
+  - **The fix.** The bell no longer calls the route, which takes only
+    `BI_CRON_TOKEN` and each worker's boot token. Each worker has started its
+    own scheduler at boot since R95, so nothing depended on the bell's call.
+  - **Passes per minute.** The lease stopped passes overlapping, not
+    repeating. After one worker restarted, passes began twice a minute, and
+    two analytics nodes or a fast database would do the same. A released
+    lease now stays closed until 50 s after its pass began, so a pass starts
+    at most once a minute fleet-wide. Only the external cron's call may start
+    one sooner.
+  - **If you call `/api/bi/cron` with a user's session token,** switch to
+    `BI_CRON_TOKEN`. User tokens expire within the hour anyway.
 - **The approvals inbox read the whole backlog** (R563). The inbox at the
   top of each page read every pending approval the user could see, and the
   server opened each one's sealed text, whenever the app loaded, on every

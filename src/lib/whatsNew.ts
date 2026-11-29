@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "scheduled-work-off-page-loads",
+    date: "2026-11-29",
+    title: "Lighter page loads",
+    body: "Opening a page no longer starts the background work behind refreshes, alerts and scheduled reports. That work runs on its own, once a minute.",
+    link: { to: "/docs/self-hosting/operations" },
+    cta: "How scheduled work runs",
+  },
+  {
     id: "approvals-inbox-a-page-at-a-time",
     date: "2026-11-29",
     title: "A lighter approvals inbox",
