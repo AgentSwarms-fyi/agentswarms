@@ -3,6 +3,7 @@
 // which the browser does not hold, so they go through the server
 // (src/utils/inbox.functions.ts); this gives the answers back as
 // `{ data, error }`, as Supabase did, so the callers' handling stays what it was.
+import type { ApprovalsCursor } from "@/lib/approvalsInbox";
 import { withToken } from "@/lib/chatHistory";
 import {
   listNotifications,
@@ -10,10 +11,25 @@ import {
   raiseSwarmApproval,
 } from "@/utils/inbox.functions";
 
-/** The pending approvals the signed-in user may see, newest first. */
-export async function pendingApprovals() {
-  const r = await withToken((t) => listPendingApprovals({ data: { access_token: t } }));
-  return { data: r.data?.approvals ?? null, error: r.error };
+/**
+ * The pending approvals the signed-in user may see, newest first, a page at a
+ * time (R563): `limit` of them, older than `before` when it is given. `total`
+ * comes with the first page.
+ */
+export async function pendingApprovals(
+  opts: { limit?: number; before?: ApprovalsCursor | null } = {},
+) {
+  const r = await withToken((t) =>
+    listPendingApprovals({
+      data: { access_token: t, limit: opts.limit, before: opts.before ?? null },
+    }),
+  );
+  return {
+    data: r.data?.approvals ?? null,
+    total: r.data?.total ?? null,
+    more: r.data?.more ?? false,
+    error: r.error,
+  };
 }
 
 /** The signed-in user's latest notifications. */

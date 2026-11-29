@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resumeApprovedSwarmRun } from "@/utils/swarmResume.functions";
-import { OPEN_APPROVALS_EVENT, approvalsToAnnounce } from "@/lib/approvalsInbox";
+import {
+  OPEN_APPROVALS_EVENT,
+  approvalsToAnnounce,
+  cursorAfter,
+  refreshSize,
+  withOlder,
+} from "@/lib/approvalsInbox";
+import { oneAtATime } from "@/lib/liveRows";
 import { useLiveRows } from "@/hooks/use-live-rows";
 import { mlApplyApprovedPromotion } from "@/utils/ml.functions";
 import { applyApprovedColumnHideFn } from "@/utils/sensitiveData.functions";
@@ -153,6 +160,13 @@ function timeAgo(iso: string) {
 export function ApprovalInbox() {
   const { user } = useAuth();
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  // Every pending approval this user may see; the list holds a page of them
+  // at a time (R563).
+  const [total, setTotal] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadedRef = useRef(0);
+  const newestRef = useRef<{ at: number | null }>({ at: null });
   const resumeRunFn = useServerFn(resumeApprovedSwarmRun);
   const applyPromotionFn = useServerFn(mlApplyApprovedPromotion);
   const applyHideFn = useServerFn(applyApprovedColumnHideFn);
@@ -223,21 +237,39 @@ export function ApprovalInbox() {
 
     const load = async () => {
       // Through the server: a request's text is sealed under its owner's key
-      // (R450). Row-level security still decides which rows come back.
-      const { data } = await pendingApprovals();
+      // (R450). Row-level security still decides which rows come back. The
+      // newest page, or as many as someone has paged out to (R563).
+      const {
+        data,
+        total: all,
+        more: older,
+      } = await pendingApprovals({
+        limit: refreshSize(loadedRef.current),
+      });
       if (!mounted || !data) return;
       const list = data as Approval[];
       setApprovals(list);
+      loadedRef.current = list.length;
+      setTotal(all ?? list.length);
+      setMore(older);
       const firstLoad = !initializedRef.current;
       initializedRef.current = true;
       // Announced from what was loaded, so a poll finds a new approval exactly
       // as a Realtime event does (R468).
-      for (const ap of approvalsToAnnounce(list, seenIdsRef.current, firstLoad, amIApprover)) {
+      for (const ap of approvalsToAnnounce(
+        list,
+        seenIdsRef.current,
+        firstLoad,
+        amIApprover,
+        newestRef.current,
+      )) {
         announce(ap);
       }
     };
-    loadRef.current = load;
-    void load();
+    // One read at a time: a burst of changes is one more read, and an older
+    // answer cannot land over a newer one (R563).
+    loadRef.current = oneAtATime(load);
+    void loadRef.current();
 
     return () => {
       mounted = false;
@@ -257,6 +289,41 @@ export function ApprovalInbox() {
     enabled: !!user,
   });
 
+  // Every one shown has been decided while older ones still wait: read the
+  // newest page again rather than say "All caught up" (R563).
+  useEffect(() => {
+    if (approvals.length === 0 && total > 0) void loadRef.current();
+  }, [approvals.length, total]);
+
+  // A decided approval leaves the list and the count now, not when the next
+  // read comes round.
+  const dropDecided = (id: string) => {
+    setApprovals((list) => list.filter((a) => a.id !== id));
+    setTotal((n) => Math.max(0, n - 1));
+  };
+
+  // The next older page, below what is shown (R563). Each one is marked seen,
+  // so a later read that includes it does not announce it as new.
+  const showOlder = async () => {
+    const before = cursorAfter(approvals);
+    if (!before || loadingOlder) return;
+    setLoadingOlder(true);
+    const { data, more: older, error } = await pendingApprovals({ before });
+    setLoadingOlder(false);
+    if (error || !data) {
+      toast.error("Could not load older approvals", { description: error?.message });
+      return;
+    }
+    const page = data as Approval[];
+    for (const ap of page) seenIdsRef.current.add(ap.id);
+    setApprovals((list) => {
+      const next = withOlder(list, page);
+      loadedRef.current = next.length;
+      return next;
+    });
+    setMore(older);
+  };
+
   const decide = async (id: string, status: "approved" | "rejected") => {
     const item = approvals.find((a) => a.id === id);
     // FOUND IN R317. The decision was written over whatever the approval
@@ -274,14 +341,14 @@ export function ApprovalInbox() {
       return;
     }
     if ((decided ?? []).length === 0) {
-      setApprovals((list) => list.filter((a) => a.id !== id));
+      dropDecided(id);
       toast.info(`Already decided: ${item?.action_title ?? "this approval"}`, {
         description: "It was decided elsewhere first. Your decision was not recorded.",
       });
       return;
     }
     // Decided: it leaves the list now, not when the next refresh comes round.
-    setApprovals((list) => list.filter((a) => a.id !== id));
+    dropDecided(id);
     // A suggested fix for something that keeps failing (R525): the server
     // makes the change, checked against the thing itself.
     if (item?.action_type === RUN_FIX_ACTION) {
@@ -521,20 +588,18 @@ export function ApprovalInbox() {
           variant="ghost"
           size="sm"
           className="relative h-9 w-9 p-0"
-          aria-label={
-            approvals.length > 0 ? `Pending approvals (${approvals.length})` : "Pending approvals"
-          }
+          aria-label={total > 0 ? `Pending approvals (${total})` : "Pending approvals"}
           title="Pending approvals"
         >
           <Inbox className={`h-4 w-4 ${pulse ? "animate-bounce text-primary" : ""}`} />
-          {approvals.length > 0 && (
+          {total > 0 && (
             <>
               {pulse && (
                 <span className="absolute -right-0.5 -top-0.5 h-4 w-4 animate-ping rounded-full bg-primary/50" />
               )}
               {/* Something waiting, not something broken: the accent, not red. */}
               <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-primary-foreground">
-                {approvals.length > 99 ? "99+" : approvals.length}
+                {total > 99 ? "99+" : total}
               </span>
             </>
           )}
@@ -545,9 +610,9 @@ export function ApprovalInbox() {
           <SheetTitle className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-primary" />
             Pending approvals
-            {approvals.length > 0 && (
-              <Badge variant="outline" className="ml-1">
-                {approvals.length}
+            {total > 0 && (
+              <Badge variant="outline" className="ml-1 tabular-nums">
+                {total}
               </Badge>
             )}
           </SheetTitle>
@@ -558,7 +623,7 @@ export function ApprovalInbox() {
         </SheetHeader>
 
         <ScrollArea className="flex-1">
-          {approvals.length === 0 ? (
+          {approvals.length === 0 && total === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center px-4">
               <CheckCircle2 className="h-12 w-12 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium">All caught up</p>
@@ -724,6 +789,23 @@ export function ApprovalInbox() {
                   </div>
                 );
               })}
+              {more && (
+                // The rest are older: shown a page at a time (R563).
+                <div className="flex flex-col items-center gap-2 pt-1 pb-2 text-center">
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    The newest {approvals.length} of {total}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => void showOlder()}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? "Loading…" : "Show older"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </ScrollArea>

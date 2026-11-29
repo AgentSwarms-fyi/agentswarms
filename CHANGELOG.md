@@ -1082,6 +1082,20 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The approvals inbox read the whole backlog** (R563). The inbox at the
+  top of each page read every pending approval the user could see, and the
+  server opened each one's sealed text, whenever the app loaded, on every
+  change to the approvals table and on every return to the tab: with 252
+  waiting that was 0.8 s and 31 KB each time, and it grew with the backlog. Past the database API's
+  1,000-row cap the oldest were left out, and the count with them, without
+  a word. The inbox now opens the newest 50; its badge and title count every
+  one, from the same request; Show older brings the next 50, paged by time
+  and id so a page edge skips none and repeats none. Coming back to the tab
+  read the list twice (the browser fires both focus and visibilitychange),
+  and two reads in flight could land out of order; it is now one read per
+  return, one at a time. An older approval that moves up into the first
+  page when a newer one is decided is not announced as new.
+
 - **Lakehouse pages waited on an Iceberg catalog that had stopped answering**
   (R562). A registered catalog whose endpoint is down is retried every five
   minutes, and the retry ran inside whichever request next opened a

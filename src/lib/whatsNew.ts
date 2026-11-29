@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "approvals-inbox-a-page-at-a-time",
+    date: "2026-11-29",
+    title: "A lighter approvals inbox",
+    body: "The approvals inbox counts everything waiting for you but opens only the newest 50, so pages stay quick however long the queue grows. Show older brings the rest, 50 at a time.",
+    link: { to: "/docs/swarms" },
+    cta: "How approvals work",
+  },
+  {
     id: "lakehouse-never-waits-on-a-dead-catalog",
     date: "2026-11-29",
     title: "No waiting on a catalog that's down",

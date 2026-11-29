@@ -348,6 +348,133 @@ describe("the inbox", () => {
   });
 });
 
+describe("the inbox a page at a time (R563)", () => {
+  const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const at = (s: number) => new Date(Date.UTC(2026, 10, 29, 12, 0, 0, s)).toISOString();
+  // 120 pending, newest last. Two were raised in one transaction and share a
+  // time, and they fall either side of the first page's edge.
+  const backlog = async () => {
+    const rows: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < 120; i++) {
+      const row = approval({
+        id: idOf(i + 1),
+        created_at: at(i === 70 ? 69 : i),
+        description: `step ${i + 1}`,
+        payload: {},
+      });
+      // The five oldest are sealed: opening them asks for the owner's key.
+      rows.push(i < 5 ? await sealed(row) : row);
+    }
+    return rows;
+  };
+  const newestFirst = (rows: Array<Record<string, unknown>>) =>
+    rows
+      .slice()
+      .sort(
+        (a, b) =>
+          String(b.created_at).localeCompare(String(a.created_at)) ||
+          String(b.id).localeCompare(String(a.id)),
+      )
+      .map((r) => r.id);
+
+  it("opens the newest page only, and counts every one", async () => {
+    const rows = await backlog();
+    h.visible["alice-token"] = rows;
+    const asked = mem.calls.userKeyByKid;
+    const r = ok(await listPendingApprovals({ data: { access_token: "alice-token" } }));
+    expect(r.approvals).toHaveLength(50);
+    expect(r.approvals.map((a) => a.id)).toEqual(newestFirst(rows).slice(0, 50));
+    expect(r.total).toBe(120);
+    expect(r.more).toBe(true);
+    // None of the sealed old ones was opened.
+    expect(mem.calls.userKeyByKid - asked).toBe(0);
+  });
+
+  it("pages through all of them, each once, ties on the time included", async () => {
+    const rows = await backlog();
+    h.visible["alice-token"] = rows;
+    const seen: string[] = [];
+    let before: { created_at: string; id: string } | null = null;
+    let pages = 0;
+    for (;;) {
+      const r = ok(await listPendingApprovals({ data: { access_token: "alice-token", before } }));
+      pages++;
+      if (pages > 5) throw new Error("the pages did not end");
+      seen.push(...r.approvals.map((a) => a.id));
+      if (pages > 1) expect(r.total).toBeNull();
+      if (!r.more) break;
+      const last = r.approvals[r.approvals.length - 1]!;
+      before = { created_at: last.created_at, id: last.id };
+    }
+    expect(pages).toBe(3);
+    expect(seen).toEqual(newestFirst(rows));
+  });
+
+  it("the older pages open what they show", async () => {
+    const rows = await backlog();
+    h.visible["alice-token"] = rows;
+    const last = newestFirst(rows)[109]!;
+    const row = rows.find((r) => r.id === last)!;
+    const asked = mem.calls.userKeyByKid;
+    const r = ok(
+      await listPendingApprovals({
+        data: {
+          access_token: "alice-token",
+          before: { created_at: String(row.created_at), id: String(row.id) },
+        },
+      }),
+    );
+    expect(r.approvals.map((a) => a.id)).toEqual(newestFirst(rows).slice(110));
+    expect(r.more).toBe(false);
+    for (const a of r.approvals.filter((x) => x.body_sealed)) expect(a.description).not.toBe(null);
+    expect(r.approvals.filter((x) => x.body_sealed)).toHaveLength(5);
+    // Opening them asked for the key: so the first page asking none means none was opened.
+    expect(mem.calls.userKeyByKid - asked).toBeGreaterThan(0);
+  });
+
+  it("reads as many as asked, up to the cap", async () => {
+    h.visible["alice-token"] = await backlog();
+    const r = ok(await listPendingApprovals({ data: { access_token: "alice-token", limit: 80 } }));
+    expect(r.approvals).toHaveLength(80);
+    expect(() =>
+      listPendingApprovals({ data: { access_token: "alice-token", limit: 201 } }),
+    ).toThrow();
+  });
+
+  it("counts only what the caller may see, and only what is pending", async () => {
+    h.visible["bob-token"] = [
+      await sealed(),
+      await sealed({ id: ID2, status: "approved" }),
+      await sealed({ id: ID3 }),
+    ];
+    const r = ok(await listPendingApprovals({ data: { access_token: "bob-token" } }));
+    expect(r.total).toBe(2);
+    expect(r.more).toBe(false);
+  });
+
+  it("takes a cursor that is a time and an id, and nothing else", () => {
+    for (const created_at of [
+      "2026-11-29T12:00:00Z),status.eq.approved",
+      '2026-11-29T12:00:00Z"',
+      "yesterday",
+    ]) {
+      expect(() =>
+        listPendingApprovals({
+          data: { access_token: "alice-token", before: { created_at, id: ID1 } },
+        }),
+      ).toThrow();
+    }
+    expect(() =>
+      listPendingApprovals({
+        data: {
+          access_token: "alice-token",
+          before: { created_at: "2026-11-29T12:00:00.123456+00:00", id: "1,2" },
+        },
+      }),
+    ).toThrow();
+  });
+});
+
 describe("raising a request from a canvas run", () => {
   const raise = (over: Record<string, unknown> = {}) =>
     raiseSwarmApproval({
@@ -594,7 +721,7 @@ describe("the bell", () => {
     expect(bell).toContain("await myNotifications()");
     expect(bell).not.toContain('.select("id, kind, title, body');
     const inbox = readFileSync(path.resolve("src/components/ApprovalInbox.tsx"), "utf8");
-    expect(inbox).toContain("await pendingApprovals()");
+    expect(inbox).toContain("await pendingApprovals({");
     expect(inbox).not.toMatch(/\.from\("approvals"\)\s*\.select/);
   });
 

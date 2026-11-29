@@ -281,6 +281,11 @@ function SwarmsPage() {
         Its approvers read it through the server, so they see it as before. If that key is gone they
         see the request&apos;s title and why its text cannot be read, and can still decide.
       </P>
+      <P>
+        The inbox at the top of every page counts every request waiting for you and shows the newest
+        50. <strong>Show older</strong>, below them, brings the next 50; however many wait, a page
+        opens no more than it shows.
+      </P>
 
       <H3 id="n-evaluate">evaluate</H3>
       <P>LLM-as-a-judge scoring. Five metrics ship enabled, with these default weights:</P>

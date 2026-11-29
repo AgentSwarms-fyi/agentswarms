@@ -109,6 +109,34 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-29 — R563: the approvals inbox read the whole backlog
+
+**Why this round.** After R562, every page in the menu was timed on the 8080 stack (all 50, full loads, each page's slowest request, with an image build running). None came near R562's 18.5 s; the slowest took 2.6 s. One request ran on nearly every page and cost 0.7 to 2.4 s each time: the approvals inbox in the header, reading all 252 pending approvals on this account and opening each one's sealed text on the server.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The inbox read and opened every pending approval, every time | S3 | **Found timing every page.** The read had no limit, and the server opened every row's sealed text one after another: 0.8 s and 31 KB with 252 waiting, whenever the app loaded, on every change to the approvals table and on every return to the tab. Its cost grew with the backlog, on every page of everyone who approves. |
+| Past 1,000 pending, the oldest left the inbox unsaid | S3 | **Found reading the read.** The database API returns at most 1,000 rows, so the list stopped there and the badge counted what came back: an approval past that could not be found from the inbox at all. |
+| Coming back to a tab read the list twice | S4 | **Found reading the shared hook.** Both `focus` and `visibilitychange` fire on a return, and each refreshed; it applies to every screen kept current this way. |
+| Two reads in flight could land out of order | S4 | **Found reading the inbox.** A change event during a read started a second one; whichever answered last won, so an older list could replace a newer one. |
+
+**What changed.** The server reads the newest 50 with an exact count in the same request and opens only those; the badge and title count every one. Show older pages by time and id, so rows raised in one transaction (which share a time) are neither skipped nor repeated at a page edge; the cursor is checked to be a timestamp and a uuid before it goes into the filter. A refresh reads as many as are shown, at most 200. A return to the tab is one refresh, and the inbox reads one at a time, a burst of changes making one more read. Since a page holds only the newest, deciding one brings an older one up into it; announcements now also need the approval to be newer than anything loaded before, or it would be announced as new.
+
+**Checked and sound.**
+- **Row-level security still decides**: the count is the same request as the rows, read with the caller's token, so it counts only what they may see (a test with rows of two owners and two statuses).
+- **Paging is exact**: 120 approvals, two sharing a time across the first page's edge, paged through in three reads, each once and in order; the five oldest are sealed, and the first page asks for no key at all while the last one opens them.
+- **Nothing else read the full list**: the inbox is the only caller of the server function.
+- 21 mutants killed: the limit, the count, the tie on time, the id order, the total on older pages, the last page's "more", the cursor check, the cap, one refresh per return (the shared watcher and refresh-on-view), the end of a visit, one read at a time (a call dropped, two at once, none after the first), the announce rule and its newest time, the refresh size, no row twice, the badge, older rows marked seen, and the inbox using the guard.
+- **On the 8080 stack**:
+  - The inbox read is now 7.1 KB compressed instead of about 31 KB.
+  - A return to the tab made one read each time, not two: 372 to 446 ms, with one at 816 ms, against 0.8 s before.
+  - The badge and title still say 252, and the panel lists the newest 50.
+  - Show older paged through all 252 in five reads through the real database filter: no id twice, newest first throughout, 388 to 540 ms a page.
+  - After paging, a refresh keeps 200 and says so.
+  - No two of the 252 share a created time, so the tie at a page edge is covered by unit tests only.
+  - Nothing was approved or rejected, so the count dropping by one and the no-false-announcement rule are covered by unit tests only.
+  - See [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-11-29 — R562: a page waited for an Iceberg catalog that had stopped answering
 
 **Why this round.** Deleting R561's test feature view, the card stayed for seconds after "Deleted". The Feature views list took 18.5 s, measured three times in a row, not only on a cold worker.
@@ -125,7 +153,8 @@ Never infer it from what rendered.
 - **An attach does not hold up other connections.** Measured in the app's container with its own engine build: while one connection waited 8.7 s on a dead endpoint, a query on another took 4 ms and an `information_schema` read 28 ms. Without that the background sync would have moved nothing.
 - **A catalog that answers is still attached before the caller's first statement**, as before: a worker's first request waits for it. One that has just died with no error recorded yet holds that one request once, as before; its row then says it failed and no later request waits for it.
 - **The private-path re-check** (a catalog that must stay on a private network, detached when its name turns public) now runs alongside the caller instead of before it. Syncs were already at most every 15 s, so a statement could already run up to 15 s after the name changed; the window grows by one name lookup.
-- 13 sync mutants and 1 close mutant killed: the boot and connection wiring, the order, the release before a failing catalog, a row's recorded failure, the targeted retry, waiting for the attempt in flight, one attach and one routine sync at a time, closing the sync's connection, the routine clock and interval, and the close.
+- 13 sync mutants and 1 close mutant killed: the boot and connection wiring, the order, the release before a failing catalog, a row's recorded failure, the targeted retry, waiting for the attempt in flight, one attach and one routine sync at a time, closing the sync's connection, the routine clock and interval, and the close. (The commit message counts 14: one was run again after formatting moved its line.)
+- **On the 8080 stack**: the Feature views list in 0.58 to 1.01 s over eight loads once every worker's retry was due, against 18.5 s before; 2.9 s on the first load after a restart, most of it the engine's own start. Eleven attempts failed in the log during those loads, each taking 4 to 9 s, so none was waited for. The targeted retry could not be driven there, since the mounts on the dead catalogs hold no views: unit tests only. See [UI test results](./UI_TEST_RESULTS.md).
 
 ### 2026-11-29 — R561: a row could point at someone else's
 

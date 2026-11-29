@@ -15,6 +15,36 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-29 — R563: the approvals inbox a page at a time
+
+Driven on the 8080 stack, signed in as the owner, on R563's build, in a tab watched in the Browser pane. The account has 252 pending approvals. Before R563 the inbox read all of them, about 31 KB compressed, in 0.8 s, on every page load, approvals change and return to the tab. Timings come from the browser's own request timings. Each page was checked by reading the inbox's own responses in the page: approval ids and created times only. Nothing was approved or rejected. No fixtures.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Any page, the header | The inbox button | "Pending approvals (252)": the count covers everything waiting, not just what is loaded |
+| Same, four page loads | The inbox read, among everything else the page loads | 7.1 KB compressed (was about 31 KB), 447 to 880 ms with the page's other requests in flight |
+| A return to the tab, seven times | `focus` and `visibilitychange` fired together, as a browser does | One read each time (was two), 372 to 446 ms with one at 816 ms. The time is now mostly the server's: the first byte came 434 ms after the request |
+| Inbox panel | Opened | Title count 252; 50 cards; "The newest 50 of 252" and "Show older" at the foot |
+| Same → Show older, five times | Each press reads the next 50 through the real database filter (the quoted-time cursor) | 100, 150, 200, 250, then 252 cards, 388 to 540 ms a page. 252 distinct ids, none repeated, newest first throughout. The footer and button went away on the last page |
+| Same, a refresh after paging to the end | A return to the tab | The refresh reads at most 200: "The newest 200 of 252" with Show older for the rest. Badge still 252 |
+| Same, while paging | Notices | No "new approval" notice for any older page |
+| The page edge on a shared time | | None of the 252 shares a created time with another, so this path is covered by unit tests only |
+| Approve or reject one | | Not driven: these are live approvals, and deciding one needs the owner's say. The count going down by one, and an older approval brought into the page not being announced as new, are covered by unit tests only |
+
+## 2026-11-29 — R562: no page waits for a dead Iceberg catalog
+
+Driven on the 8080 stack, signed in as the owner, on R562's build, timed from the browser's own request timings. The stack has three Iceberg catalogs that do not answer: `local_rest` and `r428_private` (a LAN endpoint that refuses), and `r428_flip` (refused before any call, since its name resolves to a public address). R561's round measured the Feature views list at 18.5 s on three loads in a row. No fixtures.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Feature views, first load after the restart | The list, on a worker whose engine was booting | 2.9 s, most of it the engine's own start. The log shows the three catalogs failing 8 s after the page had loaded |
+| Same, six more loads | Workers booting their engines one by one | 0.6 to 3.1 s; the slow ones were a worker's first lakehouse request. The attempts were logged seconds after these loads |
+| Same, eight loads once every worker's five-minute retry was due | The case that took 18.5 s | 0.58 to 1.01 s. Eleven failed attempts in the log during those 30 s, each taking 4 to 9 s, so no load waited for one |
+| Lakehouse | The page and its explorer | Slowest request 2.3 s, on a worker booting its engine |
+| Lakehouse → Iceberg | The catalogs panel | All three "not attached" with the reason the background attempt wrote |
+| Lakehouse → Query `SELECT * FROM ice_sales.orders LIMIT 5` | A query on the schema mounted from `local_rest` | The engine's "Table with name orders does not exist" in 0.9 s. It never reached the retry for a missing catalog: the mounts on the dead catalogs hold no views, since that catalog never answered on this stack. The targeted retry is covered by unit tests only |
+| The app's log | Anything new | Only the background "did not attach" lines, as expected |
+
 ## 2026-11-29 — R561: a row points only at what its owner may use
 
 Driven on the 8080 stack, signed in as the owner, on three builds: R561's code (serving, model page, jobs), then with the feature-view page fix, then the final build with its docs and What's new. Migration `20261215000000` was applied on the project between the second and third builds, so the two writes the new policies govern (promotion, MCP registration) ran against them. The database was read as ids, names, stages, statuses and counts only. Fixtures: `anomaly_promote_probe`'s stages, put back as found; `R99 hello`'s registration, replaced by an equal one; a feature view, `r561_probe`, created to test delete and deleted with the owner's OK.

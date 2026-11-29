@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { type LiveMode, realtimeEnabled, watchRows } from "@/lib/liveRows";
+import { type LiveMode, oncePerVisit, realtimeEnabled, watchRows } from "@/lib/liveRows";
 import { publicConfig } from "@/lib/publicConfig";
 
 /**
@@ -58,8 +58,10 @@ export function useRefreshOnView(refresh: () => void, enabled = true): void {
   refreshRef.current = refresh;
   useEffect(() => {
     if (!enabled) return;
+    // Focus and visibilitychange both fire on a return: one refresh (R563).
+    const visit = oncePerVisit(() => refreshRef.current());
     return onVisible(() => {
-      if (isVisible()) refreshRef.current();
+      if (isVisible()) visit();
     });
   }, [enabled]);
 }

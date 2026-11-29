@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import type { Database } from "@/integrations/supabase/types";
 import { callerFailure } from "@/utils/callerLookup.server";
+import { APPROVALS_MAX_READ, APPROVALS_PAGE } from "@/lib/approvalsInbox";
 
 type Tables = Database["public"]["Tables"];
 
@@ -40,13 +41,41 @@ async function callerId(accessToken: string): Promise<string | { error: string }
 const token = z.string().min(1);
 const uuid = z.string().uuid();
 
-/** The pending approvals the caller may see, opened, newest first. */
+// A timestamp as the database gives it back, and nothing else: it goes into
+// a filter, so no comma, quote or parenthesis may ride along.
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:\d{2})?)$/;
+
+/**
+ * The pending approvals the caller may see, newest first, a page at a time
+ * (R563), and each one's text opened. `total` counts every pending approval
+ * the caller may see, given with the first page; `more` says whether there
+ * are older ones than the page.
+ *
+ * Only the page is opened. This read used to take every pending approval and
+ * open each, on every page load and every change, so its cost grew with the
+ * backlog, and the database API's row cap left the oldest out unsaid.
+ */
 export const listPendingApprovals = createServerFn({ method: "POST" })
-  .validator((v: unknown) => z.object({ access_token: token }).parse(v))
+  .validator((v: unknown) =>
+    z
+      .object({
+        access_token: token,
+        limit: z.number().int().min(1).max(APPROVALS_MAX_READ).optional(),
+        // Older than this row: the oldest one loaded.
+        before: z
+          .object({ created_at: z.string().regex(TIMESTAMP), id: uuid })
+          .nullable()
+          .optional(),
+      })
+      .parse(v),
+  )
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; approvals: ApprovalView[] } | { ok: false; error: string }> => {
+    }): Promise<
+      | { ok: true; approvals: ApprovalView[]; total: number | null; more: boolean }
+      | { ok: false; error: string }
+    > => {
       const user = await callerId(data.access_token);
       if (typeof user !== "string") return { ok: false, error: user.error };
       const url = process.env.SUPABASE_URL;
@@ -59,14 +88,36 @@ export const listPendingApprovals = createServerFn({ method: "POST" })
           global: { headers: { Authorization: `Bearer ${data.access_token}` } },
         }),
       );
-      const { data: rows, error } = await asCaller
+      const limit = data.limit ?? APPROVALS_PAGE;
+      let query = asCaller
         .from("approvals")
-        .select("*")
-        .eq("status", "pending")
-        .order("created_at", { ascending: false });
+        .select("*", { count: "exact" })
+        .eq("status", "pending");
+      if (data.before) {
+        // Ties on the time (one transaction's rows share it) go by id, the
+        // same order as below, so a page boundary skips none and repeats none.
+        const at = `"${data.before.created_at}"`;
+        query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${data.before.id})`);
+      }
+      const {
+        data: rows,
+        error,
+        count,
+      } = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit);
       if (error) return { ok: false, error: error.message };
+      const page = rows ?? [];
       const { openApprovalRows } = await import("@/utils/sealedInbox.server");
-      return { ok: true, approvals: (await openApprovalRows(rows ?? [])) as ApprovalView[] };
+      return {
+        ok: true,
+        approvals: (await openApprovalRows(page)) as ApprovalView[],
+        // Counted with the same filters: the first page's count is the total.
+        total: data.before ? null : (count ?? page.length),
+        // No count back: a full page may have more behind it.
+        more: count == null ? page.length === limit : count > page.length,
+      };
     },
   );
 

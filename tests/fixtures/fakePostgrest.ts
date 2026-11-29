@@ -1,5 +1,7 @@
 // A small in-memory stand-in for the PostgREST client calls the key code
 // makes (select/eq/neq/gt/is/in/not/or/order/limit, a jsonb key's ->>, not.cs on a jsonb object,
+// select's count: "exact", order by one column or more, or() with lt/gt, quoted
+// values and and() groups,
 // insert/update/delete with .select(),
 // maybeSingle/single, one rpc), with the unique constraints of migration
 // 20261105000000, so tests run the real keyStore.server and the sweep
@@ -62,17 +64,28 @@ function splitTop(expr: string): string[] {
   return out;
 }
 
+// One condition of a logic tree: `col.op.value`, the value quoted or not, or
+// an and(...) of conditions.
+function condition(p: string): Filter {
+  const group = /^and\((.*)\)$/s.exec(p);
+  if (group) {
+    const all = splitTop(group[1]).map(condition);
+    return (r) => all.every((f) => f(r));
+  }
+  const [col, op, ...rest] = p.split(".");
+  const value = rest.join(".").replace(/^"(.*)"$/s, "$1");
+  if (op === "eq") return (r: Row) => String(r[col]) === value;
+  if (op === "lt") return (r: Row) => r[col] != null && String(r[col]) < value;
+  if (op === "gt") return (r: Row) => r[col] != null && String(r[col]) > value;
+  if (op === "in") {
+    const vals = value.replace(/^\(|\)$/g, "").split(",");
+    return (r: Row) => vals.includes(String(r[col]));
+  }
+  throw new Error(`fakePostgrest: or() op ${op}`);
+}
+
 function orFilter(expr: string): Filter {
-  const parts = splitTop(expr).map((p) => {
-    const [col, op, ...rest] = p.split(".");
-    const value = rest.join(".");
-    if (op === "eq") return (r: Row) => String(r[col]) === value;
-    if (op === "in") {
-      const vals = value.replace(/^\(|\)$/g, "").split(",");
-      return (r: Row) => vals.includes(String(r[col]));
-    }
-    throw new Error(`fakePostgrest: or() op ${op}`);
-  });
+  const parts = splitTop(expr).map(condition);
   return (r) => parts.some((f) => f(r));
 }
 
@@ -126,6 +139,9 @@ export function fakePostgrest(
     let single: "one" | "maybe" | null = null;
     let returning = false;
     let window: [number, number] | null = null;
+    // select(…, { count: "exact" }): the matching rows, counted before the window.
+    let counting = false;
+    const sorts: Array<{ col: string; asc: boolean }> = [];
     // A signed-in role touching the table's sealed column (R560).
     const closed = role === "signedIn" ? sealed[name] : undefined;
     let denied = false;
@@ -160,8 +176,25 @@ export function fakePostgrest(
       if (!rows) return { data: null, error: missing(name) };
       const match = (r: Row) => filters.every((f) => f(r));
       let result: Row[] = [];
+      let count: number | null = null;
       if (mode === "select") {
         result = rows.filter(match).map(embed);
+        count = result.length;
+        if (sorts.length) {
+          result = result.slice().sort((a, b) => {
+            for (const { col, asc } of sorts) {
+              const x = a[col] ?? null;
+              const y = b[col] ?? null;
+              if (x === y) continue;
+              // Postgres puts NULLs last ascending, first descending.
+              if (x === null) return asc ? 1 : -1;
+              if (y === null) return asc ? -1 : 1;
+              const c = x < y ? -1 : 1;
+              return asc ? c : -c;
+            }
+            return 0;
+          });
+        }
         if (window) result = result.slice(window[0], window[1] + 1);
       }
       if (mode === "insert") {
@@ -214,12 +247,13 @@ export function fakePostgrest(
         }
         return { data: result[0], error: null };
       }
-      return { data: result, error: null };
+      return counting ? { data: result, error: null, count } : { data: result, error: null };
     }
 
     const q = {
-      select(cols = "*") {
+      select(cols = "*", o?: { count?: "exact" }) {
         selectCols = cols;
+        if (o?.count === "exact") counting = true;
         if (closed) {
           const named = cols.split(",").map((c) => c.trim().split(/[:(\s]/)[0]);
           if (named.includes("*") || named.includes(closed)) denied = true;
@@ -326,7 +360,8 @@ export function fakePostgrest(
         filters.push(orFilter(expr));
         return q;
       },
-      order() {
+      order(col?: string, o?: { ascending?: boolean }) {
+        if (col) sorts.push({ col, asc: o?.ascending ?? true });
         return q;
       },
       range(from: number, to: number) {
