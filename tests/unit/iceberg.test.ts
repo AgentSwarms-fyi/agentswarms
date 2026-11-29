@@ -261,7 +261,7 @@ describe("the wiring", () => {
     const core = rd("src/utils/lakehouse/core.server.ts");
     expect(core).toContain("INSTALL iceberg;");
     expect(core).toContain("LOAD iceberg;");
-    expect(core).toContain("m.ensureIcebergCatalogs(c)");
+    expect(core).toContain("m.syncIcebergCatalogs(() => instance.connect())");
     // THE BOOT ATTACH NEEDS THE MOUNT FIELDS ON EVERY SCHEMA ROW. This used to
     // be pinned as a literal SELECT list, which was the right worry expressed
     // the wrong way: the hazard was a column dropped from that list, mounting

@@ -1082,6 +1082,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Lakehouse pages waited on an Iceberg catalog that had stopped answering**
+  (R562). A registered catalog whose endpoint is down is retried every five
+  minutes, and the retry ran inside whichever request next opened a
+  lakehouse connection on that worker, so that request waited out the
+  endpoint's timeout: 8.7 s per dead catalog. Each worker keeps its own
+  retry clock, so with several workers a page usually landed on one that
+  was due. The Feature views list took 18.5 s on every open with two dead
+  catalogs, and any lakehouse page, query or scheduled read could pay the
+  same. The retry now runs in the background on a connection of its own;
+  a request still waits for catalogs that are answering, so they are
+  attached before its first statement as before, and a query that reads a
+  catalog not yet attached waits for that one alone. The list of lakehouse
+  tables a user may read (the ML wizard, Data Prep, Feature views) also
+  closes its engine connection now; it was the one caller that never did.
+
 - **A row could point at someone else's** (R561). Several tables checked that
   a row was yours but not what it pointed at, and anyone may write their own
   rows straight through the database API. The server, which follows those

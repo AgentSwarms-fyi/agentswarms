@@ -32,13 +32,20 @@ export async function listLakehouseTablesForUser(userId: string): Promise<{
   // the per-user statement guard rightly refuses it.
   const inList = allowed.map((sch) => `'${sch.name.replace(/'/g, "''")}'`).join(", ");
   const c = await lakehouseConnection();
-  const rows = await (
-    await c.run(
-      `SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns ` +
-        `WHERE table_catalog = 'lake' AND table_schema IN (${inList}) ` +
-        `ORDER BY table_schema, table_name, ordinal_position`,
-    )
-  ).getRows();
+  let rows;
+  try {
+    rows = await (
+      await c.run(
+        `SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns ` +
+          `WHERE table_catalog = 'lake' AND table_schema IN (${inList}) ` +
+          `ORDER BY table_schema, table_name, ordinal_position`,
+      )
+    ).getRows();
+  } finally {
+    // Closed like every other caller's (R562): this one never was, so each
+    // open of the Feature views list left a connection to the collector.
+    c.closeSync();
+  }
   const map = new Map<string, LakehouseTableColumns>();
   for (const row of rows) {
     const schema = String(row[0]);

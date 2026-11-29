@@ -228,25 +228,87 @@ let lastSync = 0;
 const SYNC_MS = 15_000;
 /**
  * A catalog that failed to attach waits this long before the next try: each
- * attempt holds the connection that triggered it for the endpoint's timeout
- * and writes the row, and a dead endpoint retried every sync would tax every
+ * attempt holds the connection it runs on for the endpoint's timeout and
+ * writes the row, and a dead endpoint retried every sync would tax every
  * user of the lakehouse. A forced sync tries at once.
  */
 const failedAt = new Map<string, number>();
 const RETRY_FAILED_MS = 5 * 60_000;
 /** Why a catalog is not attached on this instance, for a statement that meets it. */
 const notAttached = new Map<string, { name: string; owner: string; reason: string }>();
+/**
+ * An attach in flight, by catalog id (R562). The routine sync runs on a
+ * connection of its own while statements run on theirs, so a statement that
+ * meets the same catalog waits for that attempt rather than starting a second.
+ */
+const attaching = new Map<string, Promise<void>>();
+/** The routine sync in flight on this instance, if any: one at a time. */
+let routine: Promise<void> | null = null;
+
+/** It failed here, or another instance wrote its failure on the row. */
+function knownFailing(row: IcebergCatalogRow): boolean {
+  return failedAt.has(row.id) || Boolean(row.last_error);
+}
 
 /**
- * Attach every active catalog this instance lacks, detach the ones removed.
- * A catalog that fails to attach is noted on its row and skipped, so one
- * dead endpoint never blocks the lakehouse; it is tried again after
- * RETRY_FAILED_MS.
+ * The routine sync, off the caller's path (R562). FOUND IN R561's UI round:
+ * the feature views list took 18.5 s on every open. A worker whose backoff
+ * had run out retried two dead endpoints inside the connection the page
+ * asked for, 8.7 s each, and with 8 workers each keeping its own backoff a
+ * page usually landed on one that was due. Every lakehouse read paid it.
+ *
+ * The sync now runs on its own connection (an attach does not hold up other
+ * connections: measured 4 ms for a query on one while another waited 8.7 s
+ * on a dead endpoint). Catalogs not known to be failing go first, and the
+ * caller waits for those, so a catalog that answers is attached before the
+ * caller's first statement, as before. Those known to be failing are tried
+ * after the caller has gone on.
  */
-export async function ensureIcebergCatalogs(c: DuckDBConnection, force = false): Promise<void> {
+export function syncIcebergCatalogs(connect: () => Promise<DuckDBConnection>): Promise<void> {
+  if (routine || Date.now() - lastSync < SYNC_MS) return Promise.resolve();
+  let release: () => void = () => undefined;
+  const ready = new Promise<void>((resolve) => (release = resolve));
+  routine = (async () => {
+    const c = await connect();
+    try {
+      await syncCatalogs(c, false, null, release);
+    } finally {
+      c.closeSync();
+    }
+  })()
+    .catch((e) => console.warn("[lakehouse] iceberg catalogs:", (e as Error).message))
+    .finally(() => {
+      routine = null;
+      release();
+    });
+  return ready;
+}
+
+/**
+ * Attach every active catalog this instance lacks, detach the ones removed,
+ * on the caller's connection. A catalog that fails to attach is noted on its
+ * row and skipped, so one dead endpoint never blocks the lakehouse; it is
+ * tried again after RETRY_FAILED_MS. `only` (a catalog's alias, from the
+ * statement that met it missing) limits a forced sync to that catalog: the
+ * statement waits for its own catalog, not for every dead one.
+ */
+export async function ensureIcebergCatalogs(
+  c: DuckDBConnection,
+  force = false,
+  only: string | null = null,
+): Promise<void> {
+  await syncCatalogs(c, force, only, () => undefined);
+}
+
+async function syncCatalogs(
+  c: DuckDBConnection,
+  force: boolean,
+  only: string | null,
+  ready: () => void,
+): Promise<void> {
   const now = Date.now();
   if (!force && now - lastSync < SYNC_MS) return;
-  lastSync = now;
+  if (!only) lastSync = now;
   const { data: rows, error } = await supabaseAdmin
     .from("iceberg_catalogs")
     .select("*")
@@ -262,8 +324,14 @@ export async function ensureIcebergCatalogs(c: DuckDBConnection, force = false):
     return;
   }
   const live = new Set<string>();
-  for (const row of (rows ?? []) as IcebergCatalogRow[]) {
+  // Not known to be failing first: the caller is released (ready) at the
+  // first known-failing catalog this sync would try, never before the rest.
+  const ordered = [...((rows ?? []) as IcebergCatalogRow[])].sort(
+    (a, b) => Number(knownFailing(a)) - Number(knownFailing(b)),
+  );
+  for (const row of ordered) {
     live.add(row.id);
+    if (only && icebergAlias(row.id) !== only) continue;
     if (attached.has(row.id)) {
       // A catalog that requires a private path is checked again at every
       // sync, not only when it attached: a private DNS zone that goes
@@ -287,7 +355,28 @@ export async function ensureIcebergCatalogs(c: DuckDBConnection, force = false):
       }
       continue;
     }
+    const inFlight = attaching.get(row.id);
+    if (inFlight) {
+      // Another connection is attaching it: a statement that needs it waits
+      // for that attempt; the routine sync leaves it alone.
+      if (only) await inFlight;
+      continue;
+    }
     if (!force && now - (failedAt.get(row.id) ?? 0) < RETRY_FAILED_MS) continue;
+    if (knownFailing(row)) ready();
+    await attachOne(c, row);
+  }
+  ready();
+  for (const id of [...attached]) {
+    if (live.has(id)) continue;
+    await c.run(icebergDetachSql(icebergAlias(id))).catch(() => undefined);
+    attached.delete(id);
+  }
+}
+
+/** One attach attempt, noted on the row either way; one per catalog at a time. */
+function attachOne(c: DuckDBConnection, row: IcebergCatalogRow): Promise<void> {
+  const attempt = (async () => {
     try {
       await attachIcebergCatalog(c, row.user_id, configOf(row), icebergAlias(row.id));
       attached.add(row.id);
@@ -307,17 +396,19 @@ export async function ensureIcebergCatalogs(c: DuckDBConnection, force = false):
         .eq("id", row.id)
         .then(() => undefined);
     }
-  }
-  for (const id of [...attached]) {
-    if (live.has(id)) continue;
-    await c.run(icebergDetachSql(icebergAlias(id))).catch(() => undefined);
-    attached.delete(id);
-  }
+  })().finally(() => attaching.delete(row.id));
+  attaching.set(row.id, attempt);
+  return attempt;
 }
 
 /** The engine's own words for a statement that met a catalog this instance has not attached. */
 export function isMissingIcebergCatalogError(message: string): boolean {
   return /Catalog "ice_[0-9a-f]{32}" does not exist/.test(message);
+}
+
+/** The alias of the catalog such a statement met, for a forced sync of that one alone. */
+export function missingIcebergAlias(message: string): string | null {
+  return /Catalog "(ice_[0-9a-f]{32})" does not exist/.exec(message)?.[1] ?? null;
 }
 
 /**
@@ -331,7 +422,7 @@ export function isMissingIcebergCatalogError(message: string): boolean {
  * this instance knows no reason.
  */
 export function explainMissingIcebergCatalog(message: string, userId: string): string | null {
-  const alias = /Catalog "(ice_[0-9a-f]{32})" does not exist/.exec(message)?.[1];
+  const alias = missingIcebergAlias(message);
   if (!alias) return null;
   for (const [id, why] of notAttached) {
     if (icebergAlias(id) !== alias) continue;

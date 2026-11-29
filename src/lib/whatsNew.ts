@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "lakehouse-never-waits-on-a-dead-catalog",
+    date: "2026-11-29",
+    title: "No waiting on a catalog that's down",
+    body: "Lakehouse pages and queries no longer wait for an Iceberg catalog that has stopped answering: it is retried in the background, and a query that reads it waits for that catalog alone.",
+    link: { to: "/docs/lakehouse" },
+    cta: "How catalogs attach",
+  },
+  {
     id: "rows-point-at-your-own",
     date: "2026-11-29",
     title: "Your models stay yours",

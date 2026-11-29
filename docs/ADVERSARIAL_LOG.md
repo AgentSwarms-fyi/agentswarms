@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-29 — R562: a page waited for an Iceberg catalog that had stopped answering
+
+**Why this round.** Deleting R561's test feature view, the card stayed for seconds after "Deleted". The Feature views list took 18.5 s, measured three times in a row, not only on a cold worker.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Any lakehouse request could wait out every dead Iceberg endpoint | S3 | **Found in R561's UI round.** A catalog that fails to attach is retried after five minutes, and the retry ran inside whichever request next opened a lakehouse connection on that worker. Each attempt to the stack's two dead endpoints took 8.7 s (a refused connect takes 2 s from the container, and the engine retries). The app runs 8 workers, each with its own retry clock, so a page usually landed on one that was due: the log showed the attempts at the times of the page loads. The engine's boot waited for them the same way, so after a restart each worker's first request paid too. Pages, queries and scheduled reads all open that connection. |
+| A query that met one missing catalog retried all of them | S4 | **Found reading the retry path.** A statement that meets a catalog not attached on its worker forces a sync and tries once more; the forced sync retried every failed catalog, so a query on a dead catalog's mount waited for every other dead one too. |
+| The tables list never closed its engine connection | S4 | **Found counting closes.** Of the 18 files that open one, `listLakehouseTablesForUser` was the only one that opened and never closed, on every open of the Feature views list, the ML wizard and Data Prep. |
+
+**What changed.** The routine sync runs on a connection of its own, one at a time per worker, and the caller waits only for catalogs not known to be failing (none failed on this worker and none has an error on its row), which are tried first; those known to be failing are tried after the caller is released. A forced sync tries only the catalog the statement named, and waits for an attempt at it already in flight instead of starting a second. The tables list closes its connection, also when the read fails.
+
+**Checked and sound.**
+- **An attach does not hold up other connections.** Measured in the app's container with its own engine build: while one connection waited 8.7 s on a dead endpoint, a query on another took 4 ms and an `information_schema` read 28 ms. Without that the background sync would have moved nothing.
+- **A catalog that answers is still attached before the caller's first statement**, as before: a worker's first request waits for it. One that has just died with no error recorded yet holds that one request once, as before; its row then says it failed and no later request waits for it.
+- **The private-path re-check** (a catalog that must stay on a private network, detached when its name turns public) now runs alongside the caller instead of before it. Syncs were already at most every 15 s, so a statement could already run up to 15 s after the name changed; the window grows by one name lookup.
+- 13 sync mutants and 1 close mutant killed: the boot and connection wiring, the order, the release before a failing catalog, a row's recorded failure, the targeted retry, waiting for the attempt in flight, one attach and one routine sync at a time, closing the sync's connection, the routine clock and interval, and the close.
+
 ### 2026-11-29 — R561: a row could point at someone else's
 
 **Why this round.** R560 found two service-role loads that took a row by its id alone. A sweep for that shape across every server function and route (191 reads of an id the caller supplied, in 71 files) found it guarded almost everywhere: an owner filter, a check of `user_id` after the read, an access helper, or the caller's own client. What was left had a different shape, the one 20260813000000 closed for swarm API keys: a policy checked that a row was yours and never what it pointed at, anyone may write their own rows straight through the database API, and the server followed the pointer with full access. Each needs the other user's id, which someone a model is shared with has.

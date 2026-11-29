@@ -343,7 +343,9 @@ describe("every engine sync checks an attached catalog again", () => {
 
   it("the query retries through it after the forced sync", () => {
     const core = readFileSync("src/utils/lakehouse/core.server.ts", "utf8");
-    const retry = core.slice(core.indexOf("await ice.ensureIcebergCatalogs(conn, true);"));
+    const at = core.indexOf("ice.missingIcebergAlias((e as Error).message)");
+    expect(at).toBeGreaterThan(0);
+    const retry = core.slice(at);
     expect(retry.slice(0, 400)).toContain(
       "ice.explainMissingIcebergCatalog((again as Error).message, userId)",
     );

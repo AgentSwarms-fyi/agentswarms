@@ -479,9 +479,10 @@ function LakehouseDocsPage() {
           them when both live in one store, and the catalog is then not asked to vend. The catalog
           is attached and asked for its namespaces before it is saved; registered catalogs attach
           when the engine boots, and one that fails is marked on its row and skipped, then tried
-          again every five minutes. A namespace or table with a hyphen in its name mounts like any
-          other; a nested namespace (<C>finance.eu</C>) is not listed by the engine on this DuckDB
-          version.
+          again every five minutes, in the background: no page or query waits for a catalog that has
+          stopped answering, and a query that reads one waits for that catalog alone. A namespace or
+          table with a hyphen in its name mounts like any other; a nested namespace (
+          <C>finance.eu</C>) is not listed by the engine on this DuckDB version.
         </li>
         <li>
           <strong>Over a private path.</strong> The engine calls the catalog itself, so a catalog on

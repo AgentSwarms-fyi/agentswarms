@@ -275,9 +275,11 @@ async function createEngine(cfg: LakehouseConfig): Promise<DuckDBInstance> {
       .catch((e) => console.warn("[lakehouse] customer key files:", (e as Error).message));
     // Iceberg REST catalogs: attached on the shared instance so mount views
     // resolve; a catalog that fails to attach is noted on its row, not fatal.
+    // On a connection of their own, so a dead endpoint never holds the first
+    // request a worker serves (R562).
     if (icebergLoaded) {
       await import("@/utils/lakehouse/iceberg.server")
-        .then((m) => m.ensureIcebergCatalogs(c))
+        .then((m) => m.syncIcebergCatalogs(() => instance.connect()))
         .catch((e) => console.warn("[lakehouse] iceberg catalogs:", (e as Error).message));
     }
   } finally {
@@ -482,9 +484,11 @@ export async function lakehouseConnection(): Promise<DuckDBConnection> {
   await refreshEngineSecretIfDue(c);
   if (icebergLoaded) {
     // Catalogs registered on another worker reach this instance here (at
-    // most one catalog read every few seconds; nothing per statement).
+    // most one catalog read every few seconds; nothing per statement). The
+    // sync runs on its own connection and this one waits only for catalogs
+    // not known to be failing (R562).
     await import("@/utils/lakehouse/iceberg.server")
-      .then((m) => m.ensureIcebergCatalogs(c))
+      .then((m) => m.syncIcebergCatalogs(() => engine.connect()))
       .catch((e) => console.warn("[lakehouse] iceberg catalogs:", (e as Error).message));
   }
   // Assignments made on another worker reach this one's secrets here, at most
@@ -1582,7 +1586,13 @@ export async function runLakehouseStatement(
           // attached seconds ago on another worker: sync and try once more.
           const ice = await import("@/utils/lakehouse/iceberg.server");
           if (!icebergLoaded || !ice.isMissingIcebergCatalogError((e as Error).message)) throw e;
-          await ice.ensureIcebergCatalogs(conn, true);
+          // That catalog alone: the statement waits for its own catalog, not
+          // for every dead endpoint (R562).
+          await ice.ensureIcebergCatalogs(
+            conn,
+            true,
+            ice.missingIcebergAlias((e as Error).message),
+          );
           return execute().catch((again) => {
             // Still missing after the sync: say which catalog, and why.
             const why = ice.explainMissingIcebergCatalog((again as Error).message, userId);
