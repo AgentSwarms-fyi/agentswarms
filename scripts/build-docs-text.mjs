@@ -20,8 +20,15 @@ import ts from "typescript";
 
 const ROUTES = "src/routes";
 const OUT = "src/utils/assistant/docsText.server.ts";
-/** A section longer than this is cut: the tool quotes, it does not reprint. */
-const MAX_SECTION = 2400;
+/**
+ * A section longer than this is cut. It was 2,400, and it cut 50 sections,
+ * whose tails the assistant could then never find (R568). Search already
+ * quotes only around the words it matched (FIRST_EXCERPT, OTHER_EXCERPT in
+ * src/lib/docsSearch.ts) and weighs a long section by its length, so this is
+ * a ceiling, not a quoting limit: the longest section is about 9,000, and a
+ * test fails when any section reaches it.
+ */
+const MAX_SECTION = 12000;
 
 const routeOf = (file) =>
   file === "docs.index.tsx"
@@ -52,6 +59,11 @@ const ENTITIES = {
   hellip: "…",
   times: "×",
   middot: "·",
+  // In a field list on /docs/dashboard, read for the first time in R568.
+  ge: "≥",
+  le: "≤",
+  ne: "≠",
+  minus: "−",
 };
 const decode = (s) =>
   s
@@ -148,6 +160,21 @@ function sectionsOf(file, src) {
     walk(n);
     return out.join(" ");
   };
+  /** The elements of an `items` array prop. */
+  const itemsOf = (n) => {
+    const v = attr(n, "items");
+    return v && typeof v !== "string" && ts.isArrayLiteralExpression(v) ? [...v.elements] : [];
+  };
+  /** One property of an item written as an object literal. */
+  const fieldOf = (item, name) => {
+    if (!ts.isObjectLiteralExpression(item)) return undefined;
+    for (const p of item.properties) {
+      if (ts.isPropertyAssignment(p) && p.name.getText(sf) === name) return p.initializer;
+    }
+    return undefined;
+  };
+  const words = (x) => (x ? tidy(textOfNode(x)) : "");
+  const sentence = (s) => (!s || /[.!?:…]$/.test(s) ? s : s + ".");
   const visit = (n) => {
     const tag = tagName(n);
     if (tag === "DocsHeader") {
@@ -177,6 +204,51 @@ function sectionsOf(file, src) {
             push(/[.!?:]$/.test(line) ? line : line + ".");
           } else push(tidy(textOfNode(row)));
         }
+      }
+      return;
+    }
+    // Lists given as a prop (R568). Their words are on the page, but a
+    // self-closing element keeps only its title, label and caption below, so
+    // every field list, step list and card grid was missing: "Totals row" on
+    // /docs/bi, the steps of every how-to, the cards of the opening pages.
+    if (tag === "FieldList" || tag === "Steps" || tag === "CardGrid") {
+      itemsOf(n).forEach((item, i) => {
+        const name = words(fieldOf(item, tag === "FieldList" ? "name" : "title"));
+        const body = words(fieldOf(item, "body"));
+        if (tag === "Steps") push(`${i + 1}. ${sentence(name)}${body ? ` ${sentence(body)}` : ""}`);
+        else push(sentence(body ? `${name}: ${body}` : name));
+        push("\n");
+      });
+      return;
+    }
+    // A connector on /docs/data (R568) is a heading of its own and a table of
+    // its fields, drawn by a component of that page: twelve connectors, each
+    // missing as a section. The headers are the ones that component draws.
+    if (tag === "Connector") {
+      const id = attr(n, "id");
+      const title = attr(n, "title");
+      if (typeof id === "string") {
+        sections.push(current);
+        current = {
+          id,
+          heading: typeof title === "string" ? tidy(title) : words(title),
+          parts: [],
+        };
+      }
+      for (const a of ["where", "rows", "note"]) {
+        const v = attr(n, a);
+        if (v === undefined) continue;
+        if (typeof v === "string") push(v);
+        else if (a === "rows" && ts.isArrayLiteralExpression(v)) {
+          push("Field — Required — Example / notes:");
+          for (const row of v.elements) {
+            const line = ts.isArrayLiteralExpression(row)
+              ? row.elements.map((c) => words(c)).join(" — ")
+              : words(row);
+            push(sentence(line));
+          }
+        } else visit(v);
+        push("\n");
       }
       return;
     }

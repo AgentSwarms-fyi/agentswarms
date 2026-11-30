@@ -146,7 +146,10 @@ function BiPage() {
         fails says so, and the write-up is told the step did not fail. A scored step&apos;s rows are
         quoted to the write-up in full (up to the fifty the model scored) — summarised, fifteen
         scored orders became &quot;order_id total=22104&quot; and a findings table built from it —
-        and an identifier column is never totalled in the facts at all.
+        and an identifier column is never totalled in the facts at all. Nor is an average, or a rate
+        such as order lines&apos; discounts of 0 to 0.8: the facts give its average instead. A level
+        counted at each date, such as headcount by month, is given as its latest date&apos;s total
+        and its average, never its dates added together.
       </P>
       <H3 id="analyst-what-if">What-if scenarios</H3>
       <P>
@@ -521,7 +524,7 @@ function BiPage() {
           },
           {
             name: "Totals row",
-            body: "On by default. Turn it off where adding the column up means nothing, such as distinct counts. Columns formatted as Percent, and columns whose names mark them as averages, rates or margins (avg_profit, margin, conversion_rate), are never totalled either way.",
+            body: "On by default. Turn it off where adding the column up means nothing, such as distinct counts. Columns formatted as Percent, and columns whose names mark them as averages, rates or margins (avg_profit, margin, conversion_rate, Attrition Pct, onTimePct), are never totalled either way. Some words name a rate as often as an amount (discount, tax, commission, churn, yield, growth, return): such a column is left out when every value is a fraction from -1 to 1, so discounts of 0.2 off each line get no total and a discount of $20 an order does. Nor is a level counted at each date (headcount, balance, inventory, population, open tickets) when the same department or account appears at more than one date: one month's departments add up to the company's headcount, but a department's months count the same people again. Hires and exits happen within the month and are totalled. Nor are numbers that name or order things rather than measure them, judged by the column name's last word: ids, keys and codes (order_id, zip_code), positions, ranks, rounds, laps and grid slots (finish_position, fastest_lap), and the parts of a date (month, quarter, season). The plural is a count and is totalled: laps, days, hours. Years are recognised by their values too: a column named as one (year, season, order_year, fy, year_built) whose values are all whole numbers from 1000 to 9999. All of these print whole, 2026 and 12345 rather than 2.0k and 12.3k, unless you give the column a currency, percent or decimals format.",
           },
         ]}
       />
@@ -902,7 +905,12 @@ GROUP BY region`}</Code>
         Fields mode) total as the lowest and the highest. Averages, rates, percentages and distinct
         counts are not totalled at all, because adding them up gives a number that means nothing:
         the cell is left empty and says why when you point at it. The same goes for a group&apos;s
-        row when its children are averages. A pivot with one value follows the same rule.
+        row when its children are averages. A pivot with one value follows the same rule. A value
+        whose name can mean a rate or an amount, such as discount or tax, counts as a rate when
+        every value is a fraction from -1 to 1, as in the table&apos;s totals row. A level counted
+        at each date, such as headcount by month, adds up within one date and not across dates: with
+        months as the columns, each month&apos;s column total is the company&apos;s headcount and a
+        department&apos;s row total is left empty.
       </P>
 
       <H3 id="ch-single">Single value</H3>
@@ -1011,9 +1019,12 @@ GROUP BY region`}</Code>
       </P>
       <P>
         <strong>Top</strong> and <strong>bottom</strong> add their measure up per item. A running
-        total is ranked by each item&apos;s latest value, and an average or rate by its average,
-        with no share of a total. Both are read from the column&apos;s name;{" "}
-        <strong>The measure is</strong> says which when the name does not.
+        total, or a level counted at each date such as headcount by month, is ranked by each
+        item&apos;s latest value, and an average or rate by its average, with no share of a total.
+        These are read from the column: its name, for a word that can mean a rate or an amount, such
+        as discount, its values (fractions from -1 to 1 are a rate), and for a level, whether the
+        same department or account appears at more than one date. <strong>The measure is</strong>{" "}
+        says which when the column does not.
       </P>
       <Callout kind="why" title="Narrative or AI insight?">
         <strong>AI insight</strong> writes a paragraph about one snapshot, the way a person would;

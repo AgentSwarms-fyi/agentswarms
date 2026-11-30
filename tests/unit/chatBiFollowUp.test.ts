@@ -142,7 +142,7 @@ describe("when BI falls through, the agent is told", () => {
     const CHAT_BI = readFileSync("src/lib/chatBi.ts", "utf8");
     expect(CHAT_BI, "the bare catch is back").not.toMatch(/\}\s*catch\s*\{\s*\n\s*return EMPTY_BI/);
     expect(CHAT_BI).toMatch(/biTrace\("threw", e\)/);
-    expect(CHAT_BI).toMatch(/biTrace\("no datasets hydrated/);
+    expect(CHAT_BI).toMatch(/biTrace\("no datasets listed/);
     expect(CHAT_BI).toMatch(/biTrace\("every turn was skipped/);
     // The one that distinguishes a bad rewrite from a bad plan.
     expect(CHAT_BI).toMatch(/condensed to \$\{JSON\.stringify\(resolved\)\}/);

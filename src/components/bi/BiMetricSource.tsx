@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { fmtBiValue } from "@/components/bi/biChartData";
 import { ResultValue } from "@/components/data/ResultValue";
+import { wholeColumns, wholeText } from "@/lib/biColumnKinds";
 import { coerceSemanticChart, SEMANTIC_CHART_KINDS } from "@/lib/biDashboards";
 import { VIZ_TYPES } from "@/components/bi/vizTypes";
 import type { MetricModelOption } from "@/components/bi/biDataContext";
@@ -115,6 +116,9 @@ export function BiMetricSource({
     });
     setMmPreview(null);
   }
+
+  // A metric by year reads 2026 in its preview, not "2.0k" (R567, R569).
+  const mmWhole = mmPreview ? wholeColumns(mmPreview.rows, mmPreview.columns) : null;
 
   if (metricModels === "loading") {
     return <p className="text-xs text-muted-foreground">Loading semantic models…</p>;
@@ -301,7 +305,10 @@ export function BiMetricSource({
                       <tr key={i} className="border-t border-border/40">
                         {mmPreview.columns.map((c) => (
                           <td key={c} className="px-2 py-1 font-mono text-[10px]">
-                            <ResultValue value={row[c]} formatNumber={(n) => fmtBiValue(n)} />
+                            <ResultValue
+                              value={row[c]}
+                              formatNumber={mmWhole?.has(c) ? wholeText : (n) => fmtBiValue(n)}
+                            />
                           </td>
                         ))}
                       </tr>

@@ -6,7 +6,7 @@ import { WidgetDataTable } from "@/components/bi/BiDataTable";
 import { fmtBiValue } from "@/components/bi/biChartData";
 import { ResultValue } from "@/components/data/ResultValue";
 import type { BiColumnFormat, ChartSpec } from "@/lib/biAgent";
-import { readsAsRatios } from "@/lib/biColumnKinds";
+import { keepsWhole, readsAsRatios, wholeColumns, wholeText } from "@/lib/biColumnKinds";
 
 export function BiBuildPreview({
   chartSpec,
@@ -26,6 +26,10 @@ export function BiBuildPreview({
       ? { ...f, percentOf: "ratio" }
       : f;
   };
+  // Years and ids read whole here too, as they will in the table (R567, R569).
+  const whole = wholeColumns(preview.rows, preview.columns);
+  const formatCell = (c: string) => (n: number) =>
+    whole.has(c) && keepsWhole(colFormats[c]) ? wholeText(n) : fmtBiValue(n, formatFor(c));
   return (
     <div className="rounded-lg border border-border/60 bg-card p-2">
       {chartSpec && chartSpec.type !== "table" ? (
@@ -60,10 +64,7 @@ export function BiBuildPreview({
                 <tr key={i} className="border-t border-border/40">
                   {preview.columns.map((c) => (
                     <td key={c} className="px-2 py-1 font-mono text-[10px]">
-                      <ResultValue
-                        value={row[c]}
-                        formatNumber={(n) => fmtBiValue(n, formatFor(c))}
-                      />
+                      <ResultValue value={row[c]} formatNumber={formatCell(c)} />
                     </td>
                   ))}
                 </tr>

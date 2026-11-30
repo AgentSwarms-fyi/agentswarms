@@ -105,7 +105,10 @@ instead of importing it.
 
 The SQL workbench's **in-browser** engine (DuckDB-Wasm) is bounded by the
 browser tab's memory, and its inline preview shows **50 rows**
-(`PLAYGROUND_ROW_CAP`).
+(`PLAYGROUND_ROW_CAP`). It holds only the datasets a query has named: a page
+lists datasets when it opens and reads a dataset's rows the first time a query
+names it (`listDatasets`, `loadDatasets` in `src/lib/sqlEngine.ts`). Before
+R566 every page that listed datasets read every row of every one.
 
 ### Semantic layer — `src/lib/semanticLayer.ts`
 

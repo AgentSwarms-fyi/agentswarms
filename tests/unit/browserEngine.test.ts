@@ -179,12 +179,12 @@ describe("the first-query wait is explained, not silent", () => {
     expect(browserEngine).toMatch(/setStatus\(\{\s*phase: "error"/);
   });
 
-  it("pre-warms on hydration so the download overlaps the row fetch", () => {
-    // Every surface goes through hydrateFromSupabase, so doing it there covers
-    // the workbench, BI, catalog and prep flows without each remembering.
+  it("pre-warms on the list so the download overlaps the round trips", () => {
+    // Every surface lists its datasets as it opens (R566), so doing it there
+    // covers the workbench, BI, catalog and prep flows without each remembering.
     expect(sqlEngine).toMatch(/prewarmBrowserEngine\(\)/);
-    const hydrate = sqlEngine.slice(sqlEngine.indexOf("export async function hydrateFromSupabase"));
-    const beforeFirstAwait = hydrate.slice(0, hydrate.indexOf("await supabase"));
+    const list = sqlEngine.slice(sqlEngine.indexOf("export async function listDatasets"));
+    const beforeFirstAwait = list.slice(0, list.indexOf("await "));
     expect(
       beforeFirstAwait,
       "prewarm must start BEFORE the first Supabase round trip, or it does not overlap",

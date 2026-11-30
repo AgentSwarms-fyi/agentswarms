@@ -2,7 +2,7 @@
 // (plan → SQL → execute → chart) over the user's own datasets. Used by the chat
 // playground to show visuals alongside an agent's natural-language answer.
 import { runBiTurn, loadSemantics, loadSavedMetrics, llmJson } from "@/lib/biAgent";
-import { hydrateFromSupabase } from "@/lib/sqlEngine";
+import { listDatasets } from "@/lib/sqlEngine";
 import { requestedChartTypes } from "@/lib/biChartCatalog";
 import { reconcileChartFields } from "@/lib/biChartFields";
 import { widgetFromBiTurn, widgetRowCap, type BiWidget } from "@/lib/biDashboards";
@@ -246,9 +246,10 @@ export async function generateChatWidget(
   opts: { model?: string; scope?: DocScope; history?: ChatBiHistoryTurn[] } = {},
 ): Promise<ChatBiResult> {
   try {
-    const datasets = await hydrateFromSupabase();
+    // The list only; the queries the plan writes load what they name (R566).
+    const datasets = await listDatasets();
     if (!datasets || datasets.length === 0) {
-      biTrace("no datasets hydrated — nothing to query");
+      biTrace("no datasets listed — nothing to query");
       return EMPTY_BI;
     }
     const [semantics, metrics] = await Promise.all([

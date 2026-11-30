@@ -178,7 +178,7 @@ export function gatherEntities(inputs: OntologySourceInputs): OntologyEntity[] {
       category: "reference", // provisional — classified below
       domain: "General",
       description: sem?.table_description ?? "",
-      rowCount: d.row_count,
+      rowCount: d.row_count ?? undefined,
       columnCount: d.columns.length,
       keyColumns: keyColumnsOf(fields, sem?.primary_key),
       fields,

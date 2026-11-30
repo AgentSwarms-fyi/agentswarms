@@ -190,7 +190,7 @@ is ever changed again.
 The engine is ~8 MB compressed, fetched once per browser and cached after. That
 is a real wait the first time, so it is **explained rather than hidden**:
 
-- loading starts on `hydrateFromSupabase` — i.e. when a data page opens, not
+- loading starts on `listDatasets` — i.e. when a data page opens, not
   when Run is pressed — so it overlaps the Supabase round trips and the user
   choosing a table;
 - `SqlEngineStatus` shows **"Starting the SQL engine…" with a real progress

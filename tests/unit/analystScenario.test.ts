@@ -309,7 +309,7 @@ describe("the catalog has to be loaded before it is read", () => {
     // symptom is the worst kind of wrong: a model that declares parameters
     // reports "declares no parameters", which reads as a fact about the model
     // rather than a loading race. Measured live.
-    const effect = page.slice(page.indexOf("const tables = await hydrateFromSupabase();"));
+    const effect = page.slice(page.indexOf("const tables = await listDatasets();"));
     const body = effect.slice(0, effect.indexOf("} catch (e) {"));
     expect(body).toContain("ensureGovernedCatalog()");
     expect(body).toContain("setCatalog(governedCatalogFor(tables))");

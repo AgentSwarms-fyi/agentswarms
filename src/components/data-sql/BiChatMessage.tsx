@@ -1,5 +1,5 @@
 // Renders a single BI Agent turn: narrative + chart + collapsible SQL/data.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -29,6 +29,7 @@ import type { BiTurn } from "@/lib/biAgent";
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { fmtBiNumber } from "@/components/bi/biChartData";
 import { ResultValue } from "@/components/data/ResultValue";
+import { wholeColumns, wholeText } from "@/lib/biColumnKinds";
 
 function statusLabel(s: BiTurn["status"]): string {
   switch (s) {
@@ -65,6 +66,11 @@ export function BiChatMessage({
 
   const hasChart =
     turn.chart && turn.chart.type !== "table" && turn.result && turn.result.row_count > 0;
+  // A season of 2026 reads 2026 and an id 12345, not "2.0k" or "12.3k" (R567, R569).
+  const whole = useMemo(
+    () => (turn.result ? wholeColumns(turn.result.rows, turn.result.columns) : new Set<string>()),
+    [turn.result],
+  );
 
   return (
     <div className="space-y-2">
@@ -266,7 +272,10 @@ export function BiChatMessage({
                         <TableRow key={i}>
                           {turn.result!.columns.map((c) => (
                             <TableCell key={c} className="text-[10px] font-mono py-1">
-                              <ResultValue value={row[c]} formatNumber={fmtBiNumber} />
+                              <ResultValue
+                                value={row[c]}
+                                formatNumber={whole.has(c) ? wholeText : fmtBiNumber}
+                              />
                             </TableCell>
                           ))}
                         </TableRow>

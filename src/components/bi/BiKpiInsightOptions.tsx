@@ -297,13 +297,13 @@ export function BiInsightOptions({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto" className="text-xs">
-                  Read from its name
+                  Read from the column
                 </SelectItem>
                 <SelectItem value="sum" className="text-xs">
                   Added up
                 </SelectItem>
                 <SelectItem value="running" className="text-xs">
-                  A running total: each one's latest
+                  A running total or a level: each one's latest
                 </SelectItem>
                 <SelectItem value="average" className="text-xs">
                   An average or rate: averaged

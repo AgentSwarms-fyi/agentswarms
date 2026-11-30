@@ -645,8 +645,9 @@ export function GenerateDashboardDialog({
                           <span className="font-mono">{d.name}</span>
                           {/* A warehouse table is queried live and its row
                               count is not known here; printing "0 rows" would
-                              read as an empty table. */}
-                          {!gen.warehouse && (
+                              read as an empty table. Nor is a local one's
+                              before its rows are loaded (R566). */}
+                          {!gen.warehouse && d.row_count !== null && (
                             <span className="ml-1.5 text-muted-foreground">
                               · {d.row_count.toLocaleString()} rows
                             </span>

@@ -109,6 +109,224 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-11-30 — R571: a table added up eighteen months of headcount
+
+**Why this round.** Left open by R570's UI test, on the People sample's "Headcount by department".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A level counted at each date was added up across dates | S4 | **Seen on 8080.** Explore data's totals row read HEADCOUNT 6.0k (6,001) under hr_dept_monthly: 18 months × 6 departments of about 340 people. HIRES 102 and EXITS 59 are right. |
+| The AI's facts offered the same sum | S3 | **Found looking for every place that adds a column up, as in R570.** `describeResultFacts` would write "Headcount: total=6001" into the block the write-up treats as computed truth. The latest month's figure, 344, appeared nowhere. |
+| A pivot and a ranked narrative did the same | S4 | **Same search.** A pivot of headcount by department × month totalled each department's row across months. "Top departments by headcount" ranked each department by eighteen months added together, with shares of a 6,001 total. |
+| The pivot's empty cell gave the wrong reason | S4 | **Found wiring the pivot.** Its tooltip read "averages, rates and percentages do not add up" for every empty cell; for headcount it would have named the wrong cause. |
+
+**What changed.**
+- **One rule** (`stockColumns` in `biColumnKinds`). A level needs both of these:
+  - **the name says so** (`namesAStock`): the last word is headcount, fte, balance, inventory, stock, on hand, backlog, population, aum or outstanding, also with a unit or a total after it (`population_m`, `balance_usd`, `inventory_value`), or the first word is open, active or outstanding (`open_tickets`, `activeUsers`) unless the rest is time spent (`active_minutes`);
+  - **the same thing appears at more than one date** (`periodColumn`). A column dates the rows when every value is an ISO date or month, or its name's last word says so (month, date, year, fy, snapshot…) and its values are whole numbers or labels. The rest of the row, less its amounts (numbers whose names do not say id, rank and the like), says what the thing is.
+- **As for years and rates, both and not either.** By name alone, one month's departments would lose the company's headcount, and accounts each opened on their own date would lose their balances' total. By the rows alone, hires by month would lose theirs.
+- **Where it applies:**
+  - **The table's totals row** leaves it blank.
+  - **The AI's facts** give the latest date's total and the average, with "sum omitted — a level at each Month".
+  - **The pivot** totals it only within one date. With months as columns, a month's column total is summed and a department's row total is empty; with months down the side, the other way round; one level down, a month's sites add up and the group's line does not. With the date on neither side, rows that meet are not combined. The empty cell's tooltip now says which reason applies (`whyBlank`).
+  - **A top or bottom narrative** reads it as "each one's latest", the running-total reading. That reading now takes the latest date from the dating column when its values sort, adding up the rows at that date, instead of the last row in the query's order. The option reads "A running total or a level: each one's latest".
+
+**Checked and sound.**
+- **Against the samples.** Two of the 119 numeric sample columns are levels across dates: hr_dept_monthly `Headcount` (by Month) and world_health_indicators `population_m` (by year, per country), both caught. No other sample column's name says level.
+- **The latest month, recomputed from the CSV:** 344 people in 2026-06 (Engineering 135, Sales 67, Support 42, Finance 38, Marketing 37, People 25). The peak month is 2026-01 with 352.
+- **A duration is not a date:** `lap_time` 72.689 is not read as one, nor a fraction under a date-like name.
+- **23 mutants killed:**
+  - the name rule: no head-count join, no leading words, leading words over time spent, no unit tails, never yes;
+  - the dates: fractions allowed, ids counted as amounts, the same date twice read as two dates, no stocks returned;
+  - the table, the facts' latest and its line, and the pivot's six within-one-date answers and its stock check;
+  - the narrative's kind, its dated reading, its order check and its adding up at one date.
+
+### 2026-11-30 — R570: a table, a pivot and the AI's facts added up discount rates
+
+**Why this round.** Left open by R569's UI test, under the sales sample's "Largest orders".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A rate whose name allows an amount was added up | S4 | **Seen on 8080.** Explore data's totals row read DISCOUNT 162.68 under 1,000 order lines, each 0 to 0.8 off. The table skipped columns named as rates (rate, ratio, pct, share, margin) or formatted as Percent, and "discount" names $20 off as often as 20% off. |
+| The AI's facts offered the same sum as authoritative | S3 | **Found looking for every place that adds a column up.** `describeResultFacts` wrote "Discount: total=162.68" into the block the write-up and the self-check treat as computed truth. That is the R498 mistake, where six averages summed to a salary eight times too high, for a column whose name does not say average. |
+| A pivot and a ranked narrative did the same | S4 | **Same search.** A pivot of discount by region summed each cell's order lines. "Top products by discount" ranked products by the sum of their lines' discounts, so the product sold most often came first. |
+| R569 counted `num` as an id | S4 | **Found checking the word list against the samples.** All three sample columns ending in `num` are a yes or no written as a number: `Exited Num` (0/1), `On Time Num` and `Damaged Num` (0/100). The people sample's semantic model counts exits as the SUM of `Exited Num`, and R569 left that sum out of a table's totals. |
+| A rate named with spaces was added up | S4 | **Seen on 8080, in this round's UI test.** The People sample's monthly table totalled ATTRITION PCT as 110.6. `isPreAggregated` lowercased the name and looked for pct, rate, avg… between underscores only, so "Attrition Pct", the carrier scorecard's "On Time Pct", "Damage Pct" and "Avg Transit Days", and any camelCase name (`winPct`) were read as amounts, in tables, pivots, the AI's facts and narratives. This has been true since R498. |
+
+**What changed.**
+- **One rule** (`rateColumns` in `biColumnKinds`). A rate needs both of these:
+  - the name's last word is one that can mean a rate or an amount: discount, markdown, commission, tax, vat, churn, attrition, conversion, retention, utilisation, occupancy, yield, growth, return, roi, interest, apr, apy, accuracy, precision, recall, coverage, completion or efficiency;
+  - every present value is a fraction from -1 to 1 (`readsAsRatios`, R512's reading of a Percent column).
+
+  As for years, both and not either. By name alone, a discount of $20 an order loses the money given away. By values alone, a small table of fractional amounts loses its total.
+- **Where it applies:** the table's totals row, the AI's facts (average only, "sum omitted — adding up a rate is not meaningful"), the pivot (no total where rows meet, as for an average), and a top or bottom narrative (ranked by its average, with no share of a total). "The measure is" still wins, and its automatic choice now reads "Read from the column".
+- **`num` is out of the not-an-amount list.** `number`, `no` and `nr` stay.
+- **`isPreAggregated` reads the name word by word,** as R569's name rules do: spaces, dashes and a lower-to-upper case change all split words. The pivot passed it a lowercased name, which would have lost `onTimePct`, and now passes the name as written.
+
+**Checked and sound.**
+- **Word list against the samples.** Of the 119 numeric columns in the bundled sample CSVs, two hold fractions from -1 to 1: saas_sales `Discount`, caught now, and `fraud_score`, already caught by "score". `Discount` is also the only sample column whose name ends in one of the words, so no other sample column changes.
+- **A rate written as a percentage** (20 for 20%) still reads as an amount. The values cannot tell it from $20, and only a Percent format can.
+- **`isIdentifierColumn` keeps `num`.** It matches only after an underscore at the end of the name, and the agent's facts are their own change (R569).
+- **14 mutants killed:**
+  - the name rule never saying yes, reading the whole name, or reading any word;
+  - `discount` or `tax` left out;
+  - the rule ignoring the values, or ignoring the name;
+  - `num` back in the id list;
+  - the table, the facts or the pivot adding rates up;
+  - the narrative's kind ignoring the values, the ranked narrative passing no rows, and the values overruling the author's "The measure is".
+- **2 more for the word-by-word read:** `isPreAggregated` lowercasing again (13 tests fail), and the pivot passing the lowercased name (`onTimePct` summed).
+- **The words now matched across a space, checked against the samples.** The newly caught sample columns are `Attrition Pct`, `On Time Pct`, `Damage Pct` and `Avg Transit Days`, all rates or averages. `Freight Cost`, `Shipments`, `Tenure Months` and `Exited Num` are still totalled. A camelCase name can split where nobody meant a word (`SharePoint Files` reads "share"); no sample column does, and the cost is a missing total, not a wrong one.
+
+**On the 8080 stack** (rebuilt with the rate rule, before the word-by-word fix):
+- **Sales sample, "Largest orders", Explore data:** the totals row reads SALES 241.1k, QUANTITY 3.8k and PROFIT 18.7k, and DISCOUNT is blank (it was 162.68).
+- **People sample, "Gender mix by department", Explore data:** EXITED NUM is totalled (0, since the widget keeps active staff only), so `num` counts again.
+- **People sample, "Headcount by department", Explore data:** ATTRITION PCT totalled 110.6. That is the word-by-word finding above. It is fixed in the source and needs the next rebuild to show.
+
+**Left open.**
+- **A stock summed over time** (taken up in R571, above). The same monthly table totals HEADCOUNT as 6.0k, eighteen months of headcount added together. Headcount adds up across departments in one month, but not across months. Neither the name nor the values tell a stock (headcount, balance, inventory) from a flow (hires, exits), and the row's other columns would have to say which is the time column.
+- **Ratings summed.** The roster's PERFORMANCE (1 to 5) totals 1.1k and ENGAGEMENT (0 to 10) totals 2.8k. Both names mean an amount as often as a score.
+
+### 2026-11-30 — R569: a table totalled a race's rounds, places and car numbers
+
+**Why this round.** Seen in R567's UI test, under the same Explore data that printed the season as "2.0k".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A table's totals row added up numbers that are not amounts | S4 | **Seen on 8080.** Under 22 rows of one Grand Prix it read ROUND 440, FINISH_POSITION 253, GRID 253, car NUMBER 718, FASTEST_LAP_RANK 231 and FASTEST_LAP_NUMBER "1.0k". The table skipped averages, rates and percentages (R498), and from R567 years, and nothing else. |
+| The narratives knew this, by a list the table never used | S4 | **Found looking for the rule.** `NOT_A_MEASURE` in `biInsights` had kept ranks and rounds out of narratives since R500, but whole names only. `fastest_lap`, `start_grid` or `race_round` passed it, so a standings table could be "ranked" by fastest-lap number. The AI agent's facts have a third list (`isIdentifierColumn`, ids and codes only). |
+| An id printed as "12.3k" | S4 | **Found with the year fix.** The same short form that wrote 2026 as "2.0k" writes an order id of 12345 as "12.3k", in every grid R567 covered. |
+
+**What changed.**
+- **One rule** (`namesNotAnAmount` in `biColumnKinds`). The last word of the name decides, as for years:
+  - ids, keys and codes;
+  - positions, ranks, rounds, laps and grid slots;
+  - sequence and row numbers;
+  - the parts of a date (a `month` of 1 to 12 totalled 78).
+
+  The plural is a count and still adds up: `laps`, `days`, `hours`, and `positions_gained` is a change that adds up. `index` counts only on its own: `price_index` is a measure, and already kept out of totals as a pre-aggregate.
+- **`wholeColumns`** (the years, plus these columns) is what every grid writes whole and the table leaves out of its totals. R567's `yearText` and `keepsYear` became `wholeText` and `keepsWhole`.
+- **The narratives use the same rule**, so their list and the table's can no longer drift.
+
+**Checked and sound.**
+- **The narratives' existing tests** (standings, running points, KPIs, the race dashboard render) pass on the shared rule: 192 tests across the eight files that touch narratives or the table.
+- **`isIdentifierColumn` stays as it is.** It labels a column "identifier" in the facts the agent's self-check reads, and folding ranks into that label would misname them. Making that reading share the rule is its own change.
+- **15 mutants killed:**
+  - the rule never saying no, reading the whole name, or reading any word;
+  - `index` dropped, or read as a last word;
+  - `lap` or `month` left out; no camelCase split;
+  - the whole columns ignoring the names or the years;
+  - the totals adding them up; the cells written short or ignoring the format;
+  - the narratives taking any number, or going back to their old list.
+
+**On the 8080 stack.**
+- **The Grand Prix "Final result"** in Explore data totals POINTS 101, LAPS 1.4k and POSITIONS_GAINED 10, and leaves the round, places, grid, car number and both fastest-lap columns blank.
+- **The sales sample's order rows** write DATE_KEY 20241109 and CUSTOMER_ID 1017 whole, not "20.2M" and "1.0k", and leave them out of the totals.
+- **Left open:** the same row sums DISCOUNT, a rate from 0 to 0.8, to 162.68. The name "discount" says amount as often as rate, so the fix has to read the values too. Filed as its own task.
+
+### 2026-11-30 — R568: the assistant could not read a third of the handbook's lists
+
+**Why this round.** Writing R567's docs, the new sentence under "Totals row" on `/docs/bi` never reached the assistant's handbook text, though `docs:index` ran clean.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every list given to a component as a prop was missing from the assistant's handbook | S3 | **Found tracing that sentence.** `scripts/build-docs-text.mjs` read a self-closing element for its title, label and caption only. So `<FieldList items>` (32), `<Steps items>` (61) and `<CardGrid items>` (4) left no words, and a section made only of one was dropped as empty. Most how-tos, use cases and worked examples are steps. "How do I link a knowledge collection to an agent" found nothing that answered it. |
+| The twelve connector sections on `/docs/data` did not exist | S3 | **Found listing the components with array props.** Each is drawn by `<Connector id title rows>`, a component of that page that renders its own H3 and its own field table. The generator saw neither, so "what does a Snowflake connection need" could not land on Snowflake. |
+| 50 sections lost their ends at 2,400 characters | S4 | **Measured once the lists were read.** Already 45, before the lists added 5 more. The ceiling was there so that the tool "quotes, it does not reprint", but search already quotes only around the words it matched, at 1,400 or 450 characters. The ceiling only hid the end of a long section from search. Seen before in R564, and fixed then by trimming one sentence. |
+| An entity the generator could not decode | S4 | **Caught by the existing markup test** once the lists were read: a field on `/docs/dashboard` writes `&ge;n`. |
+
+**What changed.**
+- **Lists are read as they read on the page:**
+  - a field as "name: what it says";
+  - a step as "1. Title. What to do";
+  - a card as "title: what it says", without its address.
+- **A connector starts its own section** under its heading, then its field table as rows, "Field — Required — Example / notes". The header line is the one the component draws.
+- **The ceiling is 12,000** (the longest section is about 9,000; 62 KB more, server-only). A test fails when any section is cut, so a long section can no longer lose its end without notice.
+- `ge`, `le`, `ne` and `minus` are decoded.
+- 715 → 772 sections; 50 cut → 0.
+
+**Checked and sound.**
+- **Every list in the handbook is written inline** (scanned with the parser), so none is out of the generator's reach.
+- **The existing search tests still land** on the same sections with 57 more in the index.
+- **New tests fail on the old index:** 10 of 11. The 11th passed by looping over no connectors at all, and now checks it has some.
+- **12 mutants killed:**
+  - each list kind not read; steps unnumbered; a field without its name; a step without its body; card titles read as field names;
+  - a connector starting no section, or losing its rows, its header or its whole branch;
+  - the old ceiling.
+- **On the 8080 stack:** asked "What does a Snowflake connection need?", the assistant answered from `/docs/data#c-snowflake` and linked it. Its fields matched the page.
+
+### 2026-11-30 — R567: a season of 2026 printed as "2.0k"
+
+**Why this round.** Seen in R566's UI test: Explore data on the Grand Prix dashboard printed the 2026 season as "2.0k".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A data table printed a year as a quantity, "2.0k" | S4 | **Seen on 8080, then traced.** The table writes every number of 1,000 or more in the short form a chart axis uses (1.2k, 3.4M), and nothing told it a column held years. The paginated report already knew (R508), and so did the narratives' facts: neither reached the table. |
+| The table's totals row added the years up | S4 | **Found reading the table.** Every numeric column not named as a rate or average got a total, so 22 rows of the 2026 season would total "44.6k". |
+| The same in Visual BI's data in chat, data prep's preview, the visual builder's raw rows and a metric's preview | S4 | **Found by the grep for every grid that formats numbers.** Each called the same short form per cell. Data prep's column profile read "2.0k – 2.0k", with the average year as its tooltip. The workbench, ETL and the analyst's step tables print a whole number as it came, and were already right. |
+
+**What changed.**
+- **One reading of a year column** (`yearColumns` in `biColumnKinds`): its name says it holds years, and every value present is a whole number from 1000 to 9999.
+  - **The name:** the last word decides, as for personal data (R558): `season`, `order_year`, `modelYear`, `fy`, `vintage`. A few names lead with the year: `year_built`, `year_of_birth`, and `year(order_date)` written without an alias. `season_points` and `yr_sales` name measures.
+  - **Both, not either.** By values alone, a "revenue by region" table with every figure in the thousands would lose its short form and its total. By name alone, a `year` column of offsets (1, 2, 3) would read as dates.
+- **The table** writes a year column whole and leaves it out of the totals. A currency, percent or decimals format chosen for the column still wins. Dashboard PDFs draw the same table, so they follow.
+- **The other grids** use the same reading: chat's data, data prep's preview, the builder's raw rows and the metric preview. **Data prep's profile** reads "2019 – 2026" and gives no average.
+
+**Checked and sound.**
+- **The paginated report** keeps its own values-only reading (R508). There a false positive costs only a thousands separator, since a report table writes every number in full and has no totals.
+- **Charts** were not touched: a category axis writes its labels as they come.
+- **26 mutants killed:**
+  - the name or the values ignored; either bound moved; fractions allowed; a bad value skipped rather than disqualifying; an empty column counted;
+  - any word deciding; the `year_built` forms, the `…year` words or the camelCase split dropped; a year written untrimmed;
+  - the format check ignoring currency, percent or decimals;
+  - the table cell not told, not writing the year, or ignoring the format; the totals adding years;
+  - each other grid writing the short form; the profile never marking a year, writing its range short, or keeping the average.
+- One pin was too weak at first: it checked the year range was written, not that it was chosen by `p.year`. It now pins the whole condition.
+- **On the 8080 stack:**
+  - The same Explore data read 2026 in every row, with no "2.0k" or "44.6k".
+  - The electricity dashboard's year axes read 1990, 1991… as written; the short forms were on value axes only.
+
+### 2026-11-30 — R566: opening a data page downloaded every dataset
+
+**Why this round.** After R565, every request the main pages make on a full load was listed on the 8080 stack, with the machine idle. Most pages made 19 to 41 requests. The AI Analyst and the Data Catalog made 244 each, most of them on `user_data_rows`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Opening the AI Analyst read every row of every dataset into the browser before anything was asked | S3 | **Measured.** 50 requests counting rows and 54 reading pages of 1,000, across all 50 datasets the account can see: 36,894 rows, 13 MB of row JSON (read-only size query), about 45 s of request time, the slowest 2.8 s. The page needed the names for its picker; a question needs the datasets in the analyst's scope. |
+| The same on the Data Catalog, the workbench, a dashboard (for its owner), the report designer, data prep, Visual BI in chat and document generation | S3 | **Found reading the callers.** Each called the one function that loads everything, to show a list. The workbench showed its table list only once every row had arrived. It grows with the account: a few hundred thousand rows would be hundreds of MB in each tab, on each open. |
+| After the fix, the analyst still read its dataset's rows as the page opened | S4 | **Found in this round's UI test.** An analyst with nothing asked yet is offered starter questions. They are written from the columns, but they resolved the analyst's scope the way a question does, which now loads its rows: 11 requests for `saas_sales`' 9,994 rows on open, with nothing asked. |
+| Opening an analyst with past analyses asked the model for starter questions it never showed | S4 | **Found re-testing the fix above.** The starters wait for an analyst with nothing asked, read as "no analysis open". But no analysis is open for any analyst until its past analyses are read, so the request went out on every open: one model call (3.1 s on `/api/bi`), billed to the account's AI credits, for questions the page then hid behind the last analysis. Before this round it also read the rows, which is how the finding above showed it. |
+
+**What changed.**
+- **Pages list** (`listDatasets`): names, columns and owners, no rows. It starts the engine download as before, so a first query does not wait for it.
+- **A query loads what it names.** `runQuery` and `runQueryUnlimited` load the datasets whose names appear in the SQL (`datasetsNamedIn`: whole words, any case, quoted or qualified) before they run. It errs towards reading: a column or a string of the same name counts.
+- **Once per page visit, afresh on the next.** Each list starts a new generation, and a dataset loaded in an earlier one is read again the first time a query needs it after that. So rows are read no earlier than the page opened, which is how fresh loading everything on open was. Not `data_loaded_at`: no trigger sets it, and about a dozen server writers would each have to remember to.
+- **One load of a table at a time.** A load waits for the one before it on the same table, then does nothing more if that one loaded it in this generation. A load holds other queries while it runs, as a full load did (R210).
+- **The analyst** loads its scope's datasets before a question, with their counts for the plan's prompt, and starts when the question box is focused. Its starter questions resolve the scope without rows (`schemaOnly`); asking, re-running a step and charting still load them. They are worked out only once the analyst's past analyses are read and none is open, so an analyst with history never asks for them.
+- **A dataset saved in the tab** is not read back; **a deleted one** is forgotten.
+- **Row counts** are `null` until a dataset's rows are loaded. The workbench, data prep and the dashboard generator leave the count out until then rather than print 0.
+
+**Checked and sound.**
+- **The engine is still the only reader of the browser's tables**, apart from `/engine-check`, which registers its own. So loading inside `runQuery` covers every surface.
+- **A list that cannot be read** before a query lets the query run on what is here; **a dataset that cannot be read** fails the query with its reason, as a failed load did.
+- **Shared datasets** are listed with the columns their mask leaves, as the database gave them, and loaded through the same functions as before.
+- **23 mutants killed:**
+  - either query function loading nothing first;
+  - a list starting no new generation, or not starting the engine;
+  - a load not waiting for the one before, reusing an older generation's rows, holding no queries, or not starting the engine;
+  - a failed list stopping the query, or a failed dataset being skipped;
+  - unknown names asked for; a list claiming a count;
+  - a save read back; a delete not forgotten; the full load loading nothing;
+  - the name matcher taking part of a word (either side), looking at the first occurrence only, deciding by case, or giving a name twice;
+  - the analyst planning over the list or not warming on focus; the workbench loading everything on open.
+- One mutant was equivalent: an early return for a dataset loaded in this generation repeated a check the load makes after waiting. It is removed.
+- **3 more for the starter questions:** the starters loading rows, `schemaOnly` ignored, and a question resolved without rows.
+- **3 for when they are asked for:** no wait for the past analyses; the wait without re-running when they land (no suggestions ever); and waiting on the loading flag instead, which the first render reads before the load has set it.
+- **On the 8080 stack** (row requests counted from the page's own request timings, per dataset):
+  - The workbench opened with no row requests and one list read in 229 ms. `SELECT count(*) AS n FROM saas_sales` answered 9994 after 11 requests, all for `saas_sales` (1.8 s); run again, 13 ms and no request.
+  - A dashboard opened with no row requests, its visuals from their stored results. Explore data on one widget read only its dataset (`gp_race_results`, 2 requests, 22 rows).
+  - The report designer opened with no row requests; Run report read only `saas_sales`.
+  - The first analyst finding above, on the first build. On the second, "saas_sales analyst" opened with no row requests; focusing the question box read only `saas_sales` (11 requests, 1.9 s). The second finding was seen there. On the third, the same analyst opened with no row requests, no model call and one list read; New analysis offered four starter questions from one model call with no rows read.
+
 ### 2026-11-29 — R565: Monitoring misread a slow service and a stopped one
 
 **Why this round.** Checking the scheduler's row during R564's UI test, the same page called the notebook gateway "Down" at `127.0.0.1:8090` and the egress proxy uncheckable "because this app is running outside the Compose network". The app runs in Compose. Both containers were up, and both answered in under 0.4 s from inside the app's container. The next check showed both healthy: one slow check had been read as an outage.
@@ -150,6 +368,7 @@ Never infer it from what rendered.
   - With the gateway paused, its row read Degraded, "No answer within 2.5 s. Its name resolves on this network…", at `http://notebook-gateway:8090`. Before, it read Down at `127.0.0.1:8090`.
   - With the egress proxy stopped, its row read Down, "Not running…", with `docker compose up -d notebook-egress`. Before, it read "Can't check from here". The command names the right service: the container's Compose label says `notebook-egress`.
   - Every other row stayed Healthy throughout, and both read Healthy again once restored.
+  - After a rebuild with `BacktickText`, the paused gateway's two commands are inline code and no backtick is left in the text.
   - See [UI test results](./UI_TEST_RESULTS.md).
 
 ### 2026-11-29 — R564: a page load ran everyone's scheduled work

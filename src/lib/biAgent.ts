@@ -37,7 +37,13 @@ import type { ScenarioParameter } from "@/lib/analystScenario";
 import { computeInsightFacts, formatInsightFacts, queryRowLimit } from "@/lib/biInsightFacts";
 import { unsupportedFigures, valuesStatedIn, verifyClaims } from "@/lib/biNumericClaims";
 import { parseCompare, parseInsightKind } from "@/lib/biGeneratedShape";
-import { isPreAggregated } from "@/lib/biColumnKinds";
+import {
+  isPreAggregated,
+  latestPeriod,
+  periodOrder,
+  rateColumns,
+  stockColumns,
+} from "@/lib/biColumnKinds";
 import { humanizeField } from "@/lib/biInsights";
 import {
   SHARED_OPTION_LINE,
@@ -1383,6 +1389,12 @@ export function describeResultFacts(result: QueryResult): string {
     }
   }
   const labelCol = labels[0];
+  const rates = rateColumns(rows, numeric);
+  // A level repeated across dates (R571): its latest period's total is the
+  // figure, the sum across periods counts the same people again.
+  const { stocks, period } = stockColumns(rows, numeric);
+  const latest = period && stocks.size > 0 ? latestPeriod(rows, period) : undefined;
+  const latestAt = latest === undefined ? null : periodOrder(latest);
 
   const lines: string[] = [];
   if (truncated) lines.push(truncated.trim());
@@ -1402,6 +1414,7 @@ export function describeResultFacts(result: QueryResult): string {
     let min = Infinity;
     let maxLabel = "";
     let minLabel = "";
+    let latestSum = 0;
     for (const r of rows) {
       const raw = r[c];
       // Number(null) is 0 and Number("") is 0, both finite — so a finiteness
@@ -1412,6 +1425,7 @@ export function describeResultFacts(result: QueryResult): string {
       if (!Number.isFinite(n)) continue;
       sum += n;
       count++;
+      if (period && latestAt !== null && periodOrder(r[period]) === latestAt) latestSum += n;
       if (n > max) {
         max = n;
         maxLabel = labelCol ? String(r[labelCol] ?? "") : "";
@@ -1439,9 +1453,18 @@ export function describeResultFacts(result: QueryResult): string {
     // supports, so that is what gets offered. Naming the omission matters too
     // — a fact block that silently lacks a total invites the model to derive
     // one.
+    //
+    // A rate the name alone cannot tell from an amount is read from its values
+    // too (R570): 1,000 order lines' discounts, 0 to 0.8 each, offered as
+    // "total=162.68".
     const stats = isPreAggregated(c)
       ? `avg=${round(mean)} (sum omitted — adding up an average is not meaningful)`
-      : `total=${round(sum)} avg=${round(mean)}`;
+      : rates.has(c)
+        ? `avg=${round(mean)} (sum omitted — adding up a rate is not meaningful)`
+        : stocks.has(c)
+          ? `${latestAt !== null ? `latest=${round(latestSum)} (${period} ${String(latest)}) ` : ""}` +
+            `avg=${round(mean)} (sum omitted — a level at each ${period}; adding it up across ${period} values is not meaningful)`
+          : `total=${round(sum)} avg=${round(mean)}`;
     lines.push(
       `${c}: ${stats} max=${round(max)}${maxLabel ? ` (${maxLabel})` : ""} ` +
         `min=${round(min)}${minLabel ? ` (${minLabel})` : ""}`,

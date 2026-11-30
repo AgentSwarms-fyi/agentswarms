@@ -8,7 +8,15 @@ import { fmtBiValue, toBiNumber } from "@/components/bi/biChartData";
 import { COND_ICONS } from "@/components/bi/biCondIcons";
 import type { BiColumnFormat } from "@/lib/biAgent";
 import { condColorHex, condFill, firstMatchingRule, ruleFill } from "@/lib/biChartMath";
-import { isPreAggregated, readsAsRatios } from "@/lib/biColumnKinds";
+import {
+  isPreAggregated,
+  keepsWhole,
+  rateColumns,
+  readsAsRatios,
+  stockColumns,
+  wholeColumns,
+  wholeText,
+} from "@/lib/biColumnKinds";
 import { safeImageSrc, safeLinkHref } from "@/lib/safeUrl";
 import { cn } from "@/lib/utils";
 
@@ -27,12 +35,15 @@ function TableCell({
   format,
   stats,
   numeric,
+  whole = false,
   onActivate,
 }: {
   value: unknown;
   format?: BiColumnFormat;
   stats?: ColumnStats;
   numeric: boolean;
+  /** The column holds years, ids, ranks or the like (R567, R569, `wholeColumns`). */
+  whole?: boolean;
   /** What choosing this cell does (R503): filter by it, or its click action.
    *  The cell's text becomes a button, so a keyboard reaches it too. */
   onActivate?: () => void;
@@ -45,8 +56,16 @@ function TableCell({
     );
   }
   const n = toBiNumber(value);
+  // A year or an id is written whole (R567, R569): Explore data printed the
+  // 2026 season as "2.0k". A currency, percent or decimals the author chose
+  // still wins.
+  const asWritten = whole && keepsWhole(format);
   const text = `${format?.prefix ?? ""}${
-    typeof value === "number" ? fmtBiValue(value, format) : String(value)
+    typeof value === "number"
+      ? asWritten
+        ? wholeText(value)
+        : fmtBiValue(value, format)
+      : String(value)
   }${format?.suffix ?? ""}`;
   // First matching rule — numeric or text ("is" / "contains") — or a scale.
   const rule = firstMatchingRule(value, format?.cond);
@@ -191,6 +210,23 @@ export function WidgetDataTable({
   const numeric = new Set(
     columns.filter((c) => toBiNumber(rows.find((r) => r[c] != null)?.[c]) !== null),
   );
+  // Over every row, like the totals: a column is years or it is not.
+  // A column named as an id or a rank needs no rows to say so.
+  const whole = useMemo(
+    () => wholeColumns(rows, columns),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, columns.join("|")],
+  );
+  const rates = useMemo(
+    () => rateColumns(rows, columns),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, columns.join("|")],
+  );
+  const stocks = useMemo(
+    () => stockColumns(rows, columns).stocks,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, columns.join("|")],
+  );
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -213,6 +249,16 @@ export function WidgetDataTable({
       // 2.8% is not a margin of 32.1%. FOUND IN R498's UI test, under a
       // margin column drawn as data bars. Those columns get no total.
       if (isPreAggregated(c) || columnFormats?.[c]?.format === "percent") continue;
+      // Nor do years, ids, ranks or rounds: 22 rows of one Grand Prix
+      // totalled the 2026 season "44.6k", its round 440 and the car numbers
+      // 718 (R567, R569).
+      if (whole.has(c)) continue;
+      // Nor does a rate whose name allows an amount: the sales sample's
+      // discounts, 0 to 0.8 off each line, totalled "162.68" (R570).
+      if (rates.has(c)) continue;
+      // Nor does a level repeated across dates: the People sample's monthly
+      // table totalled HEADCOUNT "6.0k", eighteen months of ~340 people (R571).
+      if (stocks.has(c)) continue;
       t.set(
         c,
         rows.reduce((a, r) => a + (toBiNumber(r[c]) ?? 0), 0),
@@ -220,7 +266,7 @@ export function WidgetDataTable({
     }
     return t;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, columns.join("|"), columnFormats]);
+  }, [rows, columns.join("|"), columnFormats, whole, rates, stocks]);
   // Columns whose matching rule tints the whole row (R498): the first one
   // that matches wins, in column order, so the result does not depend on
   // which cell happened to be drawn last.
@@ -306,6 +352,7 @@ export function WidgetDataTable({
                     format={columnFormats?.[c]}
                     stats={stats.get(c)}
                     numeric={numeric.has(c)}
+                    whole={whole.has(c)}
                     // Text cells name something; a number is a measure.
                     onActivate={
                       onCellClick && !numeric.has(c) && row[c] !== null && row[c] !== undefined

@@ -149,7 +149,7 @@ import { listPrepFlows } from "@/lib/dataPrep";
 import { fetchWarehouseSchema, runWarehouseQuery, runBiDirectQuery } from "@/lib/warehouseClient";
 import type { DirectFilter } from "@/lib/biDirectQuery";
 import {
-  hydrateFromSupabase,
+  listDatasets,
   runQueryUnlimited,
   type DatasetMeta,
   type QueryResult,
@@ -617,7 +617,8 @@ function BiProjectPage() {
     if (!isOwner || !user?.id) return;
     (async () => {
       try {
-        const tables = await hydrateFromSupabase();
+        // The list only. A widget's query loads the datasets it names (R566).
+        const tables = await listDatasets();
         setDatasets(tables);
         setDatasetsError(null);
         const [sem, mets] = await Promise.all([

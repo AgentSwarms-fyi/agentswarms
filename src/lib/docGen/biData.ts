@@ -15,7 +15,7 @@ import {
   type BiPlan,
 } from "@/lib/biAgent";
 import {
-  hydrateFromSupabase,
+  listDatasets,
   runQuery,
   runQueryUnlimited,
   type DatasetMeta,
@@ -287,7 +287,8 @@ export async function materializePptxWithBI(
 
   let datasets: DatasetMeta[] = [];
   try {
-    datasets = await hydrateFromSupabase();
+    // The list only; each chart's query loads what it names (R566).
+    datasets = await listDatasets();
   } catch (e) {
     // MEASURED with the table list rejected: this answered { visuals: 0,
     // filled: 0 } — the report a plan with no charts gets — and the deck

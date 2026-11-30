@@ -22,7 +22,16 @@ import { forecastValues } from "@/lib/mlForecast";
 import { MIN_FORECAST_POINTS, readSeries, MIN_SERIES_POINTS } from "@/lib/analystSeries";
 import { nextBucketLabel, type DateGrain } from "@/lib/biChartMath";
 import type { BiInsightKind, BiMeasureIs, ChartSpec } from "@/lib/biAgent";
-import { isPreAggregated, isRunningTotal } from "@/lib/biColumnKinds";
+import {
+  isPreAggregated,
+  isRunningTotal,
+  latestPeriod,
+  namesNotAnAmount,
+  periodColumn,
+  periodOrder,
+  rateColumns,
+  stockColumns,
+} from "@/lib/biColumnKinds";
 import { numericColumns } from "@/lib/biChartFields";
 import {
   comparePeriods,
@@ -180,18 +189,35 @@ function toNumber(v: unknown): number | null {
  * column's name — a running total, an average or rate, or something to add up.
  * The Grand Prix points race ranked drivers by the SUM of their running points
  * over twenty rounds; a column of averages was summed the same way.
+ *
+ * Given the rows, a rate the name alone cannot tell from an amount is read
+ * from its values too (R570): "top products by discount" added up each
+ * product's order-line discounts, 0 to 0.8 apiece.
+ *
+ * A level repeated across dates is read like a running total (R571): each
+ * department's headcount is its latest month's, not eighteen months added.
  */
-export function measureKindFor(spec: InsightSpec, f: InsightFormat): BiMeasureIs {
+export function measureKindFor(
+  spec: InsightSpec,
+  f: InsightFormat,
+  rows?: Record<string, unknown>[],
+): BiMeasureIs {
   if (spec.measureIs) return spec.measureIs;
   if (isRunningTotal(spec.valueField)) return "running";
   if (isPreAggregated(spec.valueField) || f.percentMeasure) return "average";
+  if (rows && rateColumns(rows, [spec.valueField]).size > 0) return "average";
+  if (rows && stockColumns(rows, [spec.valueField]).stocks.size > 0) return "running";
   return "sum";
 }
 
 /**
  * The measure per category, first-seen order kept for ties: added up, the
- * latest row's value of a running total (rows in their query's order), or the
- * average of an average.
+ * latest value of a running total or a level, or the average of an average.
+ *
+ * The latest is read from the column that dates the rows when its values sort
+ * (R571), adding up the rows of a category's latest date: a department's
+ * headcount over its locations. Otherwise it is the category's last row, in
+ * the query's order.
  */
 function totalsByCategory(
   rows: Record<string, unknown>[],
@@ -199,13 +225,23 @@ function totalsByCategory(
   valueField: string,
   kind: BiMeasureIs = "sum",
 ): { label: string; value: number }[] {
-  const acc = new Map<string, { value: number; count: number }>();
+  const period = kind === "running" ? periodColumn(rows) : null;
+  const dated = period !== null && latestPeriod(rows, period) !== undefined ? period : null;
+  const acc = new Map<string, { value: number; count: number; at?: number | string | null }>();
   for (const r of rows) {
     const v = toNumber(r?.[valueField]);
     if (v === null) continue;
     const raw = r?.[categoryField];
     const label = raw === null || raw === undefined || raw === "" ? "(blank)" : String(raw);
     const cur = acc.get(label) ?? { value: 0, count: 0 };
+    if (dated) {
+      const at = periodOrder(r?.[dated]);
+      if (at === null) continue;
+      if (cur.at !== undefined && cur.at !== null && at < cur.at) continue;
+      const same = cur.at === at;
+      acc.set(label, { value: same ? cur.value + v : v, count: cur.count + 1, at });
+      continue;
+    }
     acc.set(label, { value: kind === "running" ? v : cur.value + v, count: cur.count + 1 });
   }
   return [...acc.entries()].map(([label, a]) => ({
@@ -371,7 +407,7 @@ function ranked(
   measure: string,
 ): Internal {
   if (!spec.categoryField) return { ok: false, reason: "Pick the column to rank." };
-  const kind = measureKindFor(spec, f);
+  const kind = measureKindFor(spec, f, rows);
   const members = totalsByCategory(rows, spec.categoryField, spec.valueField, kind);
   if (members.length === 0) {
     return { ok: false, reason: `No ${spec.categoryField} has a number to rank.` };
@@ -750,13 +786,11 @@ type InsightChart = Extract<ChartSpec, { type: "insight" }>;
 
 export type NarrativeSuggestion = { spec: InsightChart; title: string; text: string };
 
-/**
- * Numbers that are not amounts: a rank, a round, a sequence or an id. Summed,
- * they made sentences like "the top 3 given names by position are: George 3
- * (50.0%)" — FOUND IN R500's UI test on a standings table.
- */
-const NOT_A_MEASURE =
-  /^(id|.+_id|pos|position|.+_position|rank|ranking|.+_rank|round|lap|grid|seq|sequence|index|idx|no|number|.+_number|year)$/i;
+// Numbers that are not amounts (a rank, a round, a sequence or an id) are
+// never a narrative's measure. Summed, they made sentences like "the top 3
+// given names by position are: George 3 (50.0%)", FOUND IN R500's UI test on
+// a standings table. The rule is `namesNotAnAmount`, shared with the table's
+// totals row since R569.
 
 /** Pictures, links and colours are columns of a row, not names for it. */
 const NOT_A_LABEL = /^(data:|https?:\/\/|#[0-9a-f]{3,8}$)/i;
@@ -782,7 +816,7 @@ export function suggestNarratives(
   if (!rows.length) return [];
   const dates = dateLikeColumns(columns, rows);
   const allNums = [...numericColumns(columns, rows)].filter((c) => !dates.includes(c));
-  const nums = allNums.filter((c) => !NOT_A_MEASURE.test(c));
+  const nums = allNums.filter((c) => !namesNotAnAmount(c));
   const cats = columns.filter(
     (c) => !dates.includes(c) && !allNums.includes(c) && isLabelColumn(c, rows),
   );

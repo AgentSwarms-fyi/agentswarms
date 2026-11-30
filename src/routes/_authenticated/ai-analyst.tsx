@@ -143,7 +143,7 @@ import {
   type BiWidgetSource,
 } from "@/lib/biDashboards";
 import { exportAnalysisPdf } from "@/lib/biPdf";
-import { hydrateFromSupabase, type DatasetMeta, type QueryResult } from "@/lib/sqlEngine";
+import { listDatasets, loadDatasets, type DatasetMeta, type QueryResult } from "@/lib/sqlEngine";
 import { useSingleFlight } from "@/lib/singleFlight";
 import {
   fetchWarehouseSchema,
@@ -305,7 +305,8 @@ function AiAnalystPage() {
     if (!user?.id) return;
     (async () => {
       try {
-        const tables = await hydrateFromSupabase();
+        // The list only: an analyst's rows load when it is asked something (R566).
+        const tables = await listDatasets();
         setDatasets(tables);
         const [sem, mets] = await Promise.all([
           loadSemantics(tables.map((d) => d.id)),
@@ -461,70 +462,103 @@ function AiAnalystPage() {
     source: BiWidgetSource;
   };
 
-  const resolveScope = useCallback(async (): Promise<Scope | null> => {
-    if (!selected || !user?.id) return null;
-    if (selected.source.kind === "warehouse") {
-      if (!token) {
-        toast.error("Not signed in");
-        return null;
-      }
-      const connId = selected.source.connection_id;
-      const conn = warehouses.find((w) => w.id === connId);
-      if (!conn) {
-        toast.error("This analyst's warehouse connection is gone — recreate it.");
-        return null;
-      }
-      try {
-        let tables = whSchemaCache.current.get(connId);
-        if (!tables) {
-          tables = await fetchWarehouseSchema(token, connId);
-          whSchemaCache.current.set(connId, tables);
+  /**
+   * `schemaOnly` is for work that reads the tables' columns and never their
+   * rows, such as suggesting questions: it skips loading the rows.
+   */
+  const resolveScope = useCallback(
+    async ({ schemaOnly = false } = {}): Promise<Scope | null> => {
+      if (!selected || !user?.id) return null;
+      if (selected.source.kind === "warehouse") {
+        if (!token) {
+          toast.error("Not signed in");
+          return null;
         }
-        return {
-          datasets: warehouseTablesAsDatasets(connId, tables, user.id),
-          semantics: new Map(),
-          metrics: [],
-          execute: (sql: string) => runWarehouseQuery(token, connId, sql),
-          dialect: WAREHOUSE_LABELS[conn.provider],
-          source: {
-            kind: "warehouse",
-            connection_id: connId,
-            connection_name: conn.name,
-            provider: conn.provider,
-          },
-        };
+        const connId = selected.source.connection_id;
+        const conn = warehouses.find((w) => w.id === connId);
+        if (!conn) {
+          toast.error("This analyst's warehouse connection is gone — recreate it.");
+          return null;
+        }
+        try {
+          let tables = whSchemaCache.current.get(connId);
+          if (!tables) {
+            tables = await fetchWarehouseSchema(token, connId);
+            whSchemaCache.current.set(connId, tables);
+          }
+          return {
+            datasets: warehouseTablesAsDatasets(connId, tables, user.id),
+            semantics: new Map(),
+            metrics: [],
+            execute: (sql: string) => runWarehouseQuery(token, connId, sql),
+            dialect: WAREHOUSE_LABELS[conn.provider],
+            source: {
+              kind: "warehouse",
+              connection_id: connId,
+              connection_name: conn.name,
+              provider: conn.provider,
+            },
+          };
+        } catch (e) {
+          toast.error(`Could not load the warehouse schema: ${(e as Error).message}`);
+          return null;
+        }
+      }
+      const wanted = selected.source.tables;
+      // Datasets are listed asynchronously, so `datasets` is EMPTY for the first
+      // moments after the page opens. Reading it then and reporting what we
+      // found was how an analyst scoped to a dataset that plainly exists got
+      // told, on every load, that its data had been deleted — a false alarm
+      // about the one thing that would make the analyst useless. So the list is
+      // read here when it has not arrived yet.
+      let available: DatasetMeta[];
+      try {
+        available = datasets.length > 0 ? datasets : await listDatasets();
       } catch (e) {
-        toast.error(`Could not load the warehouse schema: ${(e as Error).message}`);
+        toast.error(`Could not load local datasets: ${(e as Error).message}`);
         return null;
       }
-    }
+      const scoped =
+        wanted.length === 0 ? available : available.filter((d) => wanted.includes(d.name));
+      if (scoped.length === 0) {
+        toast.error(
+          wanted.length === 0
+            ? "No local datasets yet — upload data on the Data Catalog page first."
+            : `The dataset "${wanted[0]}" no longer exists.`,
+        );
+        return null;
+      }
+      // The rows of the datasets in scope, and no others (R566). Opening the
+      // page used to read every dataset's rows. The plan's prompt counts each
+      // table's rows, so it gets the loaded ones, counts and all.
+      let inScope: DatasetMeta[] = scoped;
+      try {
+        if (!schemaOnly) inScope = await loadDatasets(scoped.map((d) => d.name));
+      } catch (e) {
+        toast.error(`Could not load this analyst's data: ${(e as Error).message}`);
+        return null;
+      }
+      const ids = new Set(inScope.map((d) => d.id));
+      return {
+        datasets: inScope,
+        semantics: new Map([...semantics].filter(([id]) => ids.has(id))),
+        metrics,
+        source: { kind: "local" },
+      };
+    },
+    [selected, user?.id, token, warehouses, datasets, semantics, metrics],
+  );
+
+  // A head start: the rows a question will need start loading when the
+  // question box is focused rather than when Ask is pressed (R566). A failure
+  // waits for the question, which says what it was.
+  const warmScope = useCallback(() => {
+    if (!selected || selected.source.kind === "warehouse" || datasets.length === 0) return;
     const wanted = selected.source.tables;
-    // Datasets hydrate asynchronously, so `datasets` is EMPTY for the first
-    // moments after the page opens. Reading it then and reporting what we
-    // found was how an analyst scoped to a dataset that plainly exists got
-    // told, on every load, that its data had been deleted — a false alarm
-    // about the one thing that would make the analyst useless. Hydration is
-    // coordinated (an in-flight call is shared), so awaiting it here costs
-    // nothing when it has already run.
-    const available = datasets.length > 0 ? datasets : await hydrateFromSupabase();
-    const scoped =
-      wanted.length === 0 ? available : available.filter((d) => wanted.includes(d.name));
-    if (scoped.length === 0) {
-      toast.error(
-        wanted.length === 0
-          ? "No local datasets yet — upload data on the Data Catalog page first."
-          : `The dataset "${wanted[0]}" no longer exists.`,
-      );
-      return null;
-    }
-    const ids = new Set(scoped.map((d) => d.id));
-    return {
-      datasets: scoped,
-      semantics: new Map([...semantics].filter(([id]) => ids.has(id))),
-      metrics,
-      source: { kind: "local" },
-    };
-  }, [selected, user?.id, token, warehouses, datasets, semantics, metrics]);
+    void loadDatasets(wanted.length === 0 ? datasets.map((d) => d.name) : wanted).catch(
+      () => undefined,
+    );
+  }, [selected, datasets]);
 
   /** Persist a thread's turns, creating the thread on the first answer. */
   const persistTurns = useCallback(
@@ -871,11 +905,19 @@ function AiAnalystPage() {
 
   useEffect(() => {
     if (!selected || thread || liveTurn || busy) return;
+    // "Nothing asked yet" is known only once this analyst's analyses are read.
+    // Before that `thread` is empty for every analyst, and the suggestions were
+    // asked of the model on each open of one with past analyses, then never
+    // shown (R566, measured on 8080).
+    if (threadsOwner !== selected.id) return;
     if (startersFor.current === selected.id) return;
     startersFor.current = selected.id;
     setStarters("loading");
     (async () => {
-      const scope = await resolveScope();
+      // The suggestions are written from the columns, so the rows wait for a
+      // question. Loading them here read every row of an analyst with nothing
+      // asked yet as its page opened (R566, measured on 8080).
+      const scope = await resolveScope({ schemaOnly: true });
       if (!scope) return setStarters(null);
       try {
         setStarters(
@@ -892,7 +934,7 @@ function AiAnalystPage() {
         setStarters(null);
       }
     })();
-  }, [selected, thread, liveTurn, busy, resolveScope]);
+  }, [selected, thread, threadsOwner, liveTurn, busy, resolveScope]);
 
   // ── Analyst CRUD ────────────────────────────────────────────────────
   const [createOpen, setCreateOpen] = useState(false);
@@ -1522,6 +1564,7 @@ function AiAnalystPage() {
                 <Input
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
+                  onFocus={warmScope}
                   placeholder={
                     busy ? STATUS_LABEL[liveTurn?.status ?? "planning"] : "Ask the analyst…"
                   }

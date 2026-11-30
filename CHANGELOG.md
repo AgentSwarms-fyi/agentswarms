@@ -162,6 +162,26 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **Opening a page no longer downloads every dataset** (R566). The AI
+  Analyst, the Data Catalog, the workbench, a dashboard (for its owner), the
+  report designer, data prep, Visual BI in chat and document generation each
+  read every row of every dataset into the browser before doing anything
+  with them. On the test stack, opening the AI Analyst with nothing asked
+  read all 50 datasets: 36,894 rows, 13 MB of row JSON, in 104 requests,
+  the slowest 2.8 s. The workbench showed its table list only once all of
+  it had arrived.
+  - Pages now read the dataset list only: names and columns.
+  - A query loads the datasets it names, once per page visit, and no
+    others. An analyst loads the datasets in its scope when it is asked
+    something, starting when the question box is focused.
+  - Each page visit reads the rows it queries afresh, as before. Two loads
+    of one dataset never run at once.
+  - A dataset's row count shows once its rows are loaded, and is left out
+    before then rather than shown as 0.
+  - Opening an analyst with past analyses no longer asks the model for
+    starter questions. They were requested on every open and then hidden
+    behind the last analysis, one model call each time.
+
 - **Data science follows the work** (R539). The menu reads in the order a
   model is made, under three named steps:
   - **Develop:** Developer workspace, Feature views, Experiments.
@@ -1081,6 +1101,97 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **Headcount is not added up across months** (R571). Explore data on the
+  People sample's monthly table totalled HEADCOUNT as 6.0k: eighteen months
+  of about 340 people added together. A column is now read as a level
+  counted at each date when two things hold:
+  - its name says so: headcount, fte, balance, inventory, stock, on hand,
+    backlog, population, aum or outstanding, also with a unit after it
+    (`population_m`, `balance_usd`), or open, active or outstanding before
+    what is counted (`open_tickets`, `active_users`);
+  - the same thing appears at more than one date in the rows. A column dates
+    the rows when its values are ISO dates or months, or its name says so
+    (month, date, year, fy, snapshot…). The rest of the row, less its
+    amounts, says what the thing is. Accounts each opened on their own date
+    keep their balances' total.
+
+  Such a column gets no total in a table's totals row. A pivot totals it
+  within one date and not across dates: with months as the columns, each
+  month's column total is the company's headcount, and a department's row
+  total is empty, with a tooltip that says why. The AI's facts give its
+  latest date's total and its average ("latest=344 (Month 2026-06)").
+  A top or bottom narrative ranks each department by its latest month,
+  whatever the rows' order. Hires and exits are still added up.
+
+- **A discount rate is not added up** (R570). The sales sample's Explore
+  data totalled DISCOUNT, 0 to 0.8 off each order line, as 162.68, and the
+  AI analyst's facts offered the same sum as "total=162.68". A column is now
+  read as a rate when two things hold:
+  - its name's last word can mean a rate or an amount, such as discount,
+    tax, commission, churn, yield, growth or return;
+  - every value is a fraction from -1 to 1.
+
+  A rate gets no total in a table's totals row or a pivot. The facts give its
+  average, and a top or bottom narrative ranks by its average. A discount of
+  $20 an order is still added up.
+
+  R569 also counted a name ending in `num` as an id. The samples write a
+  yes or no as a number under that name (`Exited Num`, `On Time Num`), and
+  the leavers are the sum of `Exited Num`, so those columns are totalled
+  again.
+
+  The words that always name a rate or an average (pct, rate, share, avg,
+  per…) were only found between underscores. The People sample's monthly
+  table totalled ATTRITION PCT as 110.6, and the carrier scorecard's
+  `On Time Pct`, `Damage Pct` and `Avg Transit Days` were added up the same
+  way. A name is now read word by word, so `Attrition Pct`, `attrition_pct`
+  and `attritionPct` are the same name, in tables, pivots, the facts and
+  narratives.
+
+- **A table totals amounts, not ranks and rounds** (R569). Explore data on
+  the Grand Prix dashboard totalled one race's round (440), finishing
+  positions (253), grid slots (253) and car numbers (718). A column whose
+  name's last word marks it as one of these is now left out of the totals
+  and printed whole, so an order id reads 12345 rather than 12.3k:
+  - ids, keys and codes;
+  - positions, ranks, rounds, laps and grid slots;
+  - sequence and row numbers;
+  - the parts of a date.
+
+  `laps` and `positions_gained` are still totalled, since a count and a
+  change add up. It is the rule the suggested narratives already used, now
+  shared, so a narrative no longer ranks drivers by their fastest lap's
+  number.
+
+- **The assistant reads the whole handbook** (R568). Its docs search kept
+  only the paragraphs and tables of each page. Lists the page builds from a
+  component never reached it, and neither did the end of any section over
+  2,400 characters:
+  - the 32 field lists, such as what a table's totals row leaves out;
+  - the 61 step lists, which hold most how-tos, use cases and worked
+    examples;
+  - the 4 card grids;
+  - the 12 connector sections on the data page, with the fields each
+    connection needs;
+  - the end of 50 long sections.
+
+  57 sections were missing entirely and are now found, and no section is
+  cut. A test fails if one is.
+
+- **Years read as years in data tables** (R567). Explore data on the Grand
+  Prix dashboard printed the 2026 season as "2.0k", the short form a chart
+  uses for a quantity, and a table's totals row added the seasons up. A
+  column named as a year (year, season, order_year, fy, year_built) whose
+  values are all whole numbers from 1000 to 9999 now prints 2026 and is
+  left out of the totals.
+  - The same in dashboard tables and their PDFs, Visual BI's data in chat,
+    data prep's preview, the visual builder's and a metric's previews.
+  - Data prep's column profile reads "2019 – 2026" and gives no average.
+  - It takes the name and the values both: "revenue by region", every
+    figure in the thousands, keeps its short form and its total.
+  - A currency, percent or decimals format chosen for the column still
+    applies.
 
 - **Monitoring called a slow service down, and a stopped one uncheckable**
   (R565). Admin → Monitoring read any timeout or failed lookup on a

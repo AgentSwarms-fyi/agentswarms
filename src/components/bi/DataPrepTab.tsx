@@ -94,6 +94,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { fmtBiNumber } from "@/components/bi/biChartData";
+import { wholeColumns, wholeText } from "@/lib/biColumnKinds";
 import { ResultValue } from "@/components/data/ResultValue";
 import {
   addTableToFlow,
@@ -141,8 +142,8 @@ import {
 } from "@/lib/dataPrep";
 import { BROWSER_SQL_DIALECT } from "@/lib/browserDuckdb";
 import {
+  listDatasets,
   deleteDataset,
-  hydrateFromSupabase,
   runQueryUnlimited,
   safeTableName,
   saveDataset,
@@ -291,6 +292,11 @@ export function DataPrepTab() {
     reason?: string;
   } | null>(null);
   const [preview, setPreview] = useState<PreviewState>({ kind: "empty" });
+  // A season of 2026 reads 2026 in the preview and an id 12345, not "2.0k" or "12.3k" (R567, R569).
+  const previewWhole = useMemo(
+    () => (preview.kind === "ok" ? wholeColumns(preview.rows, preview.columns) : new Set<string>()),
+    [preview],
+  );
   const [runBusy, setRunBusy] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [showSql, setShowSql] = useState(false);
@@ -418,7 +424,8 @@ export function DataPrepTab() {
 
   const reloadDatasets = useCallback(async () => {
     try {
-      setDatasets(await hydrateFromSupabase());
+      // The list only; a step's query loads the datasets it names (R566).
+      setDatasets(await listDatasets());
       setDatasetsError(null);
     } catch (e) {
       // A failed reload is not an empty account: the last good list stays.
@@ -1088,7 +1095,8 @@ export function DataPrepTab() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-mono font-medium">{d.name}</p>
                       <p className="truncate text-[10px] text-muted-foreground">
-                        {d.columns.length} cols · {d.row_count.toLocaleString()} rows
+                        {d.columns.length} cols
+                        {d.row_count === null ? "" : ` · ${d.row_count.toLocaleString()} rows`}
                         {fromWarehouse ? ` · from ${fromWarehouse}` : ""}
                       </p>
                     </div>
@@ -1833,7 +1841,7 @@ export function DataPrepTab() {
                               >
                                 <ResultValue
                                   value={row[c]}
-                                  formatNumber={fmtBiNumber}
+                                  formatNumber={previewWhole.has(c) ? wholeText : fmtBiNumber}
                                   nullLabel="—"
                                 />
                               </td>
@@ -2087,9 +2095,12 @@ function ProfileChips({ p }: { p?: PrepColProfile }) {
       {p.numeric && p.min !== undefined && p.max !== undefined && (
         <span
           className="rounded bg-muted px-1 py-0.5 text-[9px] tabular-nums text-muted-foreground"
-          title={p.avg !== undefined ? `avg ${fmtBiNumber(p.avg)}` : undefined}
+          // The average year is not a fact about anything (R567).
+          title={p.avg !== undefined && !p.year ? `avg ${fmtBiNumber(p.avg)}` : undefined}
         >
-          {fmtBiNumber(p.min)} – {fmtBiNumber(p.max)}
+          {p.year
+            ? `${wholeText(p.min)} – ${wholeText(p.max)}`
+            : `${fmtBiNumber(p.min)} – ${fmtBiNumber(p.max)}`}
         </span>
       )}
     </div>

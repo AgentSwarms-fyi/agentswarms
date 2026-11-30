@@ -17,6 +17,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import { AI_SQL_DETAIL_LABELS, type AiSqlFunction } from "@/utils/aiSql/core";
 import type { ColumnDef } from "@/lib/sqlEngine";
+import { yearColumns } from "@/lib/biColumnKinds";
 
 export const PREP_SAVE_ROW_CAP = 5000;
 
@@ -1364,6 +1365,8 @@ export type PrepColProfile = {
   min?: number;
   max?: number;
   avg?: number;
+  /** The column holds years (R567, `yearColumns`): its range reads "2019 – 2026". */
+  year?: true;
 };
 
 export function profilePrepColumns(
@@ -1399,6 +1402,7 @@ export function profilePrepColumns(
       distinct: seen.size,
       numeric,
       ...(numeric && n > 0 ? { min, max, avg: sum / n } : {}),
+      ...(numeric && n > 0 && yearColumns(rows, [c.name]).size > 0 ? { year: true as const } : {}),
     };
   }
   return out;

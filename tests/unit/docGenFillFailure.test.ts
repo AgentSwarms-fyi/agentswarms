@@ -16,7 +16,8 @@ const engine = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/sqlEngine", () => ({
-  hydrateFromSupabase: () => engine.hydrate(),
+  // R566: the filler lists the datasets; each chart's query loads its own.
+  listDatasets: () => engine.hydrate(),
   runQuery: vi.fn(),
   runQueryUnlimited: vi.fn(),
 }));

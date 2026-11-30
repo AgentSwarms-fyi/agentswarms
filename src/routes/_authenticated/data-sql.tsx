@@ -69,7 +69,7 @@ import {
   type WarehouseTable,
 } from "@/utils/warehouse/types";
 import {
-  hydrateFromSupabase,
+  listDatasets,
   runQuery,
   deleteDataset,
   PLAYGROUND_ROW_CAP,
@@ -685,9 +685,8 @@ function DataSqlPage({
       try {
         let r: QueryResult;
         if (seed.dataSource === "local") {
-          // The workbench may mount straight into a seeded query, before
-          // its own load effect has hydrated the in-browser engine.
-          await hydrateFromSupabase();
+          // The query loads the datasets it names, even when the workbench
+          // mounts straight into it (R566).
           r = await runQuery(seed.sql);
           auditLocalQuery(seed.sql);
         } else {
@@ -755,8 +754,9 @@ function DataSqlPage({
     (async () => {
       setLoadingTables(true);
       try {
-        // Load existing tables first so the UI is interactive ASAP.
-        let tables = await hydrateFromSupabase();
+        // The list first, so the page is usable at once. A table's rows load
+        // when a query names it (R566): this used to read every dataset's rows.
+        let tables = await listDatasets();
         setDatasets(tables);
         setTablesError(null);
         if (tables.length > 0) {
@@ -769,7 +769,7 @@ function DataSqlPage({
           const seeded = await ensureSampleDataset(user.id);
           if (seeded) {
             toast.success("Loaded sample datasets");
-            tables = await hydrateFromSupabase();
+            tables = await listDatasets();
             setDatasets(tables);
             setActiveTable(SAMPLE_TABLE_NAME);
           }
@@ -801,7 +801,9 @@ function DataSqlPage({
     // deliberately left untouched here: a failed refresh is not an empty
     // account, and the list on screen is still the last good read.
     try {
-      const tables = await hydrateFromSupabase();
+      // A new list, and a new generation: each table's rows are read again
+      // the next time a query names it (R566).
+      const tables = await listDatasets();
       setDatasets(tables);
       setTablesError(null);
     } catch (e) {
@@ -1357,9 +1359,11 @@ function DataSqlPage({
                           </span>
                         </div>
                       ))}
-                      <p className="text-[9px] text-slate-400 dark:text-muted-foreground mt-1">
-                        {d.row_count.toLocaleString()} rows
-                      </p>
+                      {d.row_count !== null && (
+                        <p className="text-[9px] text-slate-400 dark:text-muted-foreground mt-1">
+                          {d.row_count.toLocaleString()} rows
+                        </p>
+                      )}
                     </div>
                   </CollapsibleContent>
                 </Collapsible>

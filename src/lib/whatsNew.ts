@@ -23,6 +23,30 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "assistant-reads-whole-handbook",
+    date: "2026-11-30",
+    title: "The assistant reads the whole handbook",
+    body: "Step-by-step guides, field references and each connector's settings now reach the assistant, so it can answer from them and link the section.",
+    link: { to: "/docs/dashboard" },
+    cta: "About the assistant",
+  },
+  {
+    id: "years-read-as-years",
+    date: "2026-11-30",
+    title: "Tables total only what adds up",
+    body: "Years, ids and ranks print whole (2026, not 2.0k) in tables and data prep. A totals row, pivot or AI summary no longer adds them up, nor a rate such as a 0.2 discount, nor headcount across months.",
+    link: { to: "/docs/bi" },
+    cta: "How tables read numbers",
+  },
+  {
+    id: "datasets-load-when-queried",
+    date: "2026-11-30",
+    title: "Data pages open without downloading your data",
+    body: "The AI Analyst, the Data Catalog, dashboards and reports list your datasets when they open, and a dataset's rows load only when a query uses it.",
+    link: { to: "/docs/data" },
+    cta: "How local queries run",
+  },
+  {
     id: "monitoring-slow-or-stopped",
     date: "2026-11-29",
     title: "Monitoring tells slow from stopped",

@@ -1,7 +1,7 @@
 // The pivot (matrix) widget's arithmetic (R506): rows × column values ×
 // measures, with an optional second row level, and the totals each measure
 // can honestly have. Pure, so the rule is tested where it lives.
-import { isPreAggregated } from "@/lib/biColumnKinds";
+import { isPreAggregated, rateColumns, stockColumns } from "@/lib/biColumnKinds";
 
 /**
  * How a measure's cells combine into a total.
@@ -18,7 +18,7 @@ export type PivotTotal = "sum" | "min" | "max" | "none";
 
 export function pivotTotalKind(column: string, format?: string): PivotTotal {
   const c = column.toLowerCase();
-  if (isPreAggregated(c) || format === "percent") return "none";
+  if (isPreAggregated(column) || format === "percent") return "none";
   if (/^distinct_|(^|_)distinct($|_)/.test(c)) return "none";
   if (/^min_/.test(c)) return "min";
   if (/^max_/.test(c)) return "max";
@@ -62,6 +62,8 @@ export type PivotModel = {
   grand: (m: string) => PivotValue;
   /** Each measure's lowest and highest finest cell, for a colour scale. */
   extent: (m: string) => { min: number; max: number };
+  /** Why a measure's cell is left empty where rows meet: the words for its tooltip. */
+  whyBlank: (m: string) => string;
 };
 
 /** Row values kept, and column values: a pivot is read, not scrolled through. */
@@ -87,7 +89,34 @@ export function buildPivot(
     if (rows.length > 0 && !rows.some((r) => m in r)) continue;
     measures.push(m);
   }
-  const kinds = new Map(measures.map((m) => [m, pivotTotalKind(m, f.formatOf?.(m))]));
+  // A rate the name alone cannot tell from an amount, read from its values
+  // (R570): order lines' discounts summed into a region's "discount".
+  const rates = rateColumns(rows, measures);
+  const kinds = new Map(
+    measures.map((m) => [m, rates.has(m) ? "none" : pivotTotalKind(m, f.formatOf?.(m))]),
+  );
+  // A level repeated across dates (R571), such as headcount by month, adds
+  // up within one date and not across dates: a month's departments make the
+  // company's headcount, a department's months count the same people again.
+  // Which of a pivot's sums stay within one date depends on where the date
+  // column sits: c is a cell, l a second-level cell, r a row's total, t a
+  // second-level row's total, k a column's total, g the grand total.
+  const { stocks, period } = stockColumns(rows, measures);
+  const onRow = period === f.rowField;
+  const onCol = period === f.colField;
+  const onSub = sub !== undefined && period === sub;
+  const withinOneDate: Record<string, boolean> = {
+    c: onRow || onCol,
+    l: onRow || onCol || onSub,
+    r: onRow,
+    t: onRow || onSub,
+    k: onCol,
+    g: false,
+  };
+  const kindAt = (m: string, key: string): PivotTotal => {
+    const kind = kinds.get(m) ?? "sum";
+    return kind === "sum" && stocks.has(m) && !withinOneDate[key[0]] ? "none" : kind;
+  };
 
   const rowKeys: string[] = [];
   const colKeys: string[] = [];
@@ -131,7 +160,7 @@ export function buildPivot(
     });
   }
 
-  const get = (m: string, key: string) => read(kinds.get(m) ?? "sum", acc.get(key));
+  const get = (m: string, key: string) => read(kindAt(m, key), acc.get(key));
   const extents = new Map<string, { min: number; max: number }>();
   for (const m of measures) {
     let min = Infinity;
@@ -139,7 +168,7 @@ export function buildPivot(
     const prefix = sub ? "l\0" : "c\0";
     for (const [key, a] of acc) {
       if (!key.startsWith(prefix) || !key.endsWith(`\0${m}`)) continue;
-      const v = read(kinds.get(m) ?? "sum", a);
+      const v = read(kindAt(m, key), a);
       if (typeof v !== "number") continue;
       if (v < min) min = v;
       if (v > max) max = v;
@@ -159,5 +188,9 @@ export function buildPivot(
     colTotal: (c, m) => get(m, `k\0${c}\0${m}`),
     grand: (m) => get(m, `g\0${m}`),
     extent: (m) => extents.get(m) ?? { min: 0, max: 0 },
+    whyBlank: (m) =>
+      stocks.has(m) && kinds.get(m) === "sum"
+        ? `Not totalled: ${m} is a level at each ${period}, so adding ${period} values together counts it again`
+        : "Not totalled: averages, rates and percentages do not add up",
   };
 }

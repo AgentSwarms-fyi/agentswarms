@@ -60,7 +60,7 @@ import {
   type SemanticEntry,
 } from "@/lib/biAgent";
 import {
-  hydrateFromSupabase,
+  listDatasets,
   runQueryUnlimited,
   type DatasetMeta,
   type QueryResult,
@@ -198,7 +198,8 @@ function ReportDesigner() {
     if (!user?.id) return;
     void (async () => {
       try {
-        const tables = await hydrateFromSupabase();
+        // The list only. Generation's queries load the datasets they name (R566).
+        const tables = await listDatasets();
         setDatasets(tables);
         setDatasetsError(null);
         const [sem, mets] = await Promise.all([

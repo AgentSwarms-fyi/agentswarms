@@ -42,6 +42,7 @@ import {
   sharedColumns,
 } from "@/lib/sharedDatasetList";
 import { isLocalReadOnlySql } from "@/lib/sqlSafety";
+import { datasetsNamedIn } from "@/lib/namedDatasets";
 import {
   dropBrowserTable,
   isBrowserTableRegistered,
@@ -63,7 +64,11 @@ export type DatasetMeta = {
   // administrator shared with them (read-only via IAM grants).
   user_id: string | null;
   columns: ColumnDef[];
-  row_count: number;
+  /**
+   * How many rows it has, once they are loaded in this tab; null before
+   * (R566). A page that only lists datasets has not read their rows.
+   */
+  row_count: number | null;
   /**
    * When this dataset's rows were last written.
    *
@@ -143,48 +148,54 @@ export function isTableRegistered(name: string): boolean {
 }
 
 /**
- * The hydration currently in flight, shared by every concurrent caller.
+ * A dataset's rows come into this tab when a query names it (R566).
  *
- * DuckDB-Wasm's database lives for the whole TAB, and several surfaces
- * hydrate independently — the catalog, the workbench, Visual BI in chat — so
- * two of them mounting together ran two hydrations over one database. Each
- * materialise() is `DROP TABLE IF EXISTS` then `CREATE TABLE`, which is
- * idempotent alone but not against a second copy of itself: A's CREATE lands
- * between B's DROP and CREATE and DuckDB answers
- *   Catalog Error: Table with name "f1_world_champions" already exists!
- * That aborts the losing hydration midway, so tables after the collision are
- * never created — the catalog's own error was `saas_sales does not exist`
- * moments later. The Workbench looked fine because it had hydrated first and
- * won; the agent looked fine because it queries server-side.
+ * MEASURED on the 8080 stack: opening the AI Analyst page, with nothing asked
+ * yet, read every row of all 50 datasets the account can see into the
+ * browser: 36,894 rows, 13 MB of row JSON, in 104 requests, the slowest 2.8 s.
+ * The Data Catalog, the workbench, a dashboard and the report designer did the
+ * same each time they opened. They show the LIST: names and columns. A query
+ * needs the rows of the tables it names, and no others.
  *
- * AlaSQL had no persistent per-tab database, so this could not happen before
- * 92686b1. Sharing the promise makes a concurrent call wait for the first
- * rather than fight it.
+ * So pages call listDatasets(), and runQuery and runQueryUnlimited load the
+ * datasets their SQL names before they run. hydrateFromSupabase() still loads
+ * every one, for a caller that wants them all.
+ *
+ * FRESHNESS. Each listDatasets() starts a new generation, and a dataset loaded
+ * in an earlier one is read again the first time a query needs it after that.
+ * Pages list when they open, so the rows a page queries are read no earlier
+ * than it opened: as fresh as loading everything on open was. Not
+ * `data_loaded_at`: no trigger sets it, and one server writer that forgot it
+ * would leave old rows here for as long as the tab stayed open.
+ *
+ * ONE LOAD OF A TABLE AT A TIME. Each materialise() is DROP TABLE IF EXISTS
+ * then CREATE TABLE, and two over one name collide (see hydrationInFlight).
+ * A load of a table waits for the one before it, and does nothing more when
+ * that one loaded it in this generation.
  */
-let hydrationInFlight: Promise<DatasetMeta[]> | null = null;
+type ListedDataset = {
+  id: string;
+  name: string;
+  source_filename: string | null;
+  columns: unknown;
+  is_sample: boolean;
+  user_id: string | null;
+  data_loaded_at: string | null;
+  parquet_bytes: number | null;
+  rows_sealed?: boolean;
+  columnsMasked?: true;
+};
 
-// Fetch the user's persisted datasets and materialise every row in the browser
-// DuckDB. Safe to call from several surfaces at once — concurrent callers
-// share one hydration.
-export async function hydrateFromSupabase(): Promise<DatasetMeta[]> {
-  if (hydrationInFlight) return hydrationInFlight;
-  hydrationInFlight = hydrateFromSupabaseUncoordinated().finally(() => {
-    hydrationInFlight = null;
-  });
-  // The whole hydration, the row fetches before any table exists included,
-  // holds queries: one run meanwhile waits rather than finding no table (R210).
-  holdQueriesUntil(hydrationInFlight);
-  return hydrationInFlight;
-}
+let generation = 0;
+/** The last list read, by lower-cased name. Null until something lists. */
+let listed: Map<string, ListedDataset> | null = null;
+/** Who that list was read for: a dataset is shared with them or not. */
+let listedFor: string | null = null;
+const loaded = new Map<string, { generation: number; meta: DatasetMeta }>();
+const loading = new Map<string, Promise<DatasetMeta>>();
+const keyOf = (name: string) => name.toLowerCase();
 
-async function hydrateFromSupabaseUncoordinated(): Promise<DatasetMeta[]> {
-  // Start fetching the WebAssembly engine BEFORE the rows, so the ~8 MB
-  // download overlaps the Supabase round trips instead of following them.
-  // Hydration needs the engine regardless — this only moves it earlier — and
-  // doing it here covers every surface (workbench, BI, catalog, prep flows)
-  // rather than relying on each to remember.
-  prewarmBrowserEngine();
-
+async function readDatasetList(): Promise<ListedDataset[]> {
   const [{ data: direct, error }, shares] = await Promise.all([
     supabase
       .from("user_data_tables")
@@ -209,13 +220,47 @@ async function hydrateFromSupabaseUncoordinated(): Promise<DatasetMeta[]> {
   // `columnsMasked` marks a row whose columns the database put through the
   // mask. A share without it came from the direct read of a database that
   // predates shared_datasets(), and its columns are the owner's.
-  const tables = mergeSharedDatasets(
+  return mergeSharedDatasets(
     direct,
     shares
       ?.filter((s) => !s.name.startsWith(STAGING_PREFIX))
       .map((s) => ({ ...s, columnsMasked: true as const })) ?? null,
   ).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
 
+/**
+ * A listed dataset as the pages show it. A list starts a new generation, so
+ * none of its rows are loaded yet and the count is unknown.
+ */
+function listedMeta(t: ListedDataset): DatasetMeta {
+  const cols = (Array.isArray(t.columns) ? t.columns : []) as ColumnDef[];
+  return {
+    id: t.id,
+    name: t.name,
+    source_filename: t.source_filename,
+    is_sample: t.is_sample,
+    user_id: t.user_id,
+    // A share's columns are the ones its mask leaves, as the database listed
+    // them. Without that (a database from before 20261115000000) none can be
+    // named until its rows show which came back.
+    columns: isSharedWith(t, listedFor) ? sharedColumns(cols, [], t.columnsMasked === true) : cols,
+    row_count: null,
+    data_loaded_at: t.data_loaded_at,
+    parquet_bytes: t.parquet_bytes,
+  };
+}
+
+/**
+ * Every dataset this user can query, without their rows.
+ *
+ * What a page calls when it opens. A query that names one of them loads it.
+ */
+export async function listDatasets(): Promise<DatasetMeta[]> {
+  // The engine starts as the page opens, so a first query does not wait for
+  // its download (the docs promise this). It is one file the browser caches;
+  // the rows were the cost, and they wait for a query.
+  prewarmBrowserEngine();
+  const tables = await readDatasetList();
   // Who we are decides HOW rows are read: own/sample tables come straight
   // from user_data_rows, while a dataset SHARED with us goes through the
   // shared_dataset_rows() function so the grant's row filter and column mask
@@ -224,110 +269,206 @@ async function hydrateFromSupabaseUncoordinated(): Promise<DatasetMeta[]> {
   // From the session (R298): asked of the auth server, a failed request made
   // this null, and a dataset shared with the caller was read as their own -
   // which RLS no longer serves - so it registered empty without a word.
-  const myId = (await sessionUser())?.id ?? null;
+  listedFor = (await sessionUser())?.id ?? null;
+  generation += 1;
+  listed = new Map(tables.map((t) => [keyOf(t.name), t]));
+  return tables.map(listedMeta);
+}
 
-  // Hydrate every table in parallel — and within each table, fetch row pages
-  // in parallel batches as well. Big speedup vs. the old serial loop.
-  const PAGE = 1000;
-  const PARALLEL_PAGES = 5;
+// Row pages in parallel within a table.
+const PAGE = 1000;
+const PARALLEL_PAGES = 5;
 
-  async function loadShared(tableId: string): Promise<Record<string, unknown>[]> {
-    const { data, error: rpcErr } = await supabase.rpc("shared_dataset_rows", {
-      _table_id: tableId,
-    });
-    // A failed read is not an empty dataset. Returning [] here registered the
-    // table with no rows, so a query against it answered "no results" — which
-    // is also exactly what an empty dataset answers, and nothing on screen
-    // separated the two.
-    if (rpcErr) throw new Error(`could not read shared dataset: ${rpcErr.message}`);
-    if (!Array.isArray(data)) throw new Error("shared dataset returned no row array");
-    return data as Record<string, unknown>[];
-  }
+async function loadShared(tableId: string): Promise<Record<string, unknown>[]> {
+  const { data, error: rpcErr } = await supabase.rpc("shared_dataset_rows", {
+    _table_id: tableId,
+  });
+  // A failed read is not an empty dataset. Returning [] here registered the
+  // table with no rows, so a query against it answered "no results" — which
+  // is also exactly what an empty dataset answers, and nothing on screen
+  // separated the two.
+  if (rpcErr) throw new Error(`could not read shared dataset: ${rpcErr.message}`);
+  if (!Array.isArray(data)) throw new Error("shared dataset returned no row array");
+  return data as Record<string, unknown>[];
+}
 
-  async function loadOne(t: {
-    id: string;
-    name: string;
-    source_filename: string | null;
-    columns: unknown;
-    is_sample: boolean;
-    user_id: string | null;
-    data_loaded_at: string | null;
-    parquet_bytes: number | null;
-    rows_sealed?: boolean;
-    columnsMasked?: true;
-  }): Promise<DatasetMeta> {
-    const cols = (Array.isArray(t.columns) ? t.columns : []) as ColumnDef[];
-    const shared = isSharedWith(t, myId);
-    // Rows of a user under a customer key come through the server, which holds
-    // the key (R452). The browser holds none, so it cannot read them itself.
-    const throughServer = t.rows_sealed === true;
-    if (shared) {
-      const rows = throughServer ? await sharedDatasetRows(t.id) : await loadShared(t.id);
-      const visible = sharedColumns(cols, rows, t.columnsMasked === true);
-      if (visible.length === 0) {
-        // DuckDB has no table without a column, and nothing here may be
-        // named. A query against it says the table does not exist.
-        await dropBrowserTable(t.name);
-      } else {
-        await registerTable(t.name, rows, visible);
-      }
-      return {
-        id: t.id,
-        name: t.name,
-        source_filename: t.source_filename,
-        is_sample: t.is_sample,
-        user_id: t.user_id,
-        columns: visible,
-        row_count: rows.length,
-        data_loaded_at: t.data_loaded_at,
-        parquet_bytes: t.parquet_bytes,
-      };
+async function loadOne(t: ListedDataset, viewer: string | null): Promise<DatasetMeta> {
+  const cols = (Array.isArray(t.columns) ? t.columns : []) as ColumnDef[];
+  const shared = isSharedWith(t, viewer);
+  // Rows of a user under a customer key come through the server, which holds
+  // the key (R452). The browser holds none, so it cannot read them itself.
+  const throughServer = t.rows_sealed === true;
+  if (shared) {
+    const rows = throughServer ? await sharedDatasetRows(t.id) : await loadShared(t.id);
+    const visible = sharedColumns(cols, rows, t.columnsMasked === true);
+    if (visible.length === 0) {
+      // DuckDB has no table without a column, and nothing here may be
+      // named. A query against it says the table does not exist.
+      await dropBrowserTable(t.name);
+    } else {
+      await registerTable(t.name, rows, visible);
     }
-    // Windows in parallel, sized to what the server gives, checked at the end.
-    // The loop this replaces is described in selectAllWindows' header; the
-    // short version is that it read the rows a SQL query answers from, and a
-    // single failed request out of five registered the table anyway.
-    const allRows = await selectAllWindows<Record<string, unknown>>({
-      label: t.name,
-      concurrency: PARALLEL_PAGES,
-      pageSize: PAGE,
-      count: async () => {
-        const { count, error } = await supabase
-          .from("user_data_rows")
-          .select("id", { count: "exact", head: true })
-          .eq("table_id", t.id);
-        if (error) throw new Error(`could not count rows of "${t.name}": ${error.message}`);
-        return count ?? 0;
-      },
-      fetchWindow: async (from, size) => {
-        if (throughServer) return datasetWindow(t.id, from, size);
-        const { data, error } = await supabase
-          .from("user_data_rows")
-          .select("row")
-          .eq("table_id", t.id)
-          // Concurrent offset windows are a partition of nothing without a
-          // unique order: two of them can return the same row and miss another.
-          .order("id", { ascending: true })
-          .range(from, from + size - 1);
-        if (error) throw new Error(`could not read "${t.name}": ${error.message}`);
-        return (data ?? []).map((c) => c.row as Record<string, unknown>);
-      },
-    });
-    await registerTable(t.name, allRows, cols);
     return {
       id: t.id,
       name: t.name,
       source_filename: t.source_filename,
       is_sample: t.is_sample,
       user_id: t.user_id,
-      columns: cols,
-      row_count: allRows.length,
+      columns: visible,
+      row_count: rows.length,
       data_loaded_at: t.data_loaded_at,
       parquet_bytes: t.parquet_bytes,
     };
   }
+  // Windows in parallel, sized to what the server gives, checked at the end.
+  // The loop this replaces is described in selectAllWindows' header; the
+  // short version is that it read the rows a SQL query answers from, and a
+  // single failed request out of five registered the table anyway.
+  const allRows = await selectAllWindows<Record<string, unknown>>({
+    label: t.name,
+    concurrency: PARALLEL_PAGES,
+    pageSize: PAGE,
+    count: async () => {
+      const { count, error } = await supabase
+        .from("user_data_rows")
+        .select("id", { count: "exact", head: true })
+        .eq("table_id", t.id);
+      if (error) throw new Error(`could not count rows of "${t.name}": ${error.message}`);
+      return count ?? 0;
+    },
+    fetchWindow: async (from, size) => {
+      if (throughServer) return datasetWindow(t.id, from, size);
+      const { data, error } = await supabase
+        .from("user_data_rows")
+        .select("row")
+        .eq("table_id", t.id)
+        // Concurrent offset windows are a partition of nothing without a
+        // unique order: two of them can return the same row and miss another.
+        .order("id", { ascending: true })
+        .range(from, from + size - 1);
+      if (error) throw new Error(`could not read "${t.name}": ${error.message}`);
+      return (data ?? []).map((c) => c.row as Record<string, unknown>);
+    },
+  });
+  await registerTable(t.name, allRows, cols);
+  return {
+    id: t.id,
+    name: t.name,
+    source_filename: t.source_filename,
+    is_sample: t.is_sample,
+    user_id: t.user_id,
+    columns: cols,
+    row_count: allRows.length,
+    data_loaded_at: t.data_loaded_at,
+    parquet_bytes: t.parquet_bytes,
+  };
+}
 
-  return Promise.all(tables.map(loadOne));
+/** Load one listed dataset, unless this generation has it already. */
+function loadListed(key: string): Promise<DatasetMeta> {
+  const gen = generation;
+  const before = loading.get(key);
+  const load = (async () => {
+    if (before) await before.catch(() => undefined);
+    const now = loaded.get(key);
+    if (now && now.generation >= gen) return now.meta;
+    const t = listed?.get(key);
+    if (!t) throw new Error(`"${key}" is not among your datasets`);
+    // Asked for here too, so the ~8 MB engine download overlaps the row reads
+    // of a load that no page's list started.
+    prewarmBrowserEngine();
+    const meta = await loadOne(t, listedFor);
+    loaded.set(key, { generation: gen, meta });
+    return meta;
+  })();
+  loading.set(key, load);
+  // The row reads, before the table exists, hold queries too (R210).
+  holdQueriesUntil(load);
+  const settle = () => {
+    if (loading.get(key) === load) loading.delete(key);
+  };
+  load.then(settle, settle);
+  return load;
+}
+
+/**
+ * Load these datasets' rows into the tab, by name, and say what they hold.
+ *
+ * Names this user has no dataset by are left out. Lists first when nothing
+ * has been listed yet.
+ */
+export async function loadDatasets(names: Iterable<string>): Promise<DatasetMeta[]> {
+  if (!listed) await listDatasets();
+  const keys = [...new Set([...names].map(keyOf))].filter((k) => listed?.has(k));
+  return Promise.all(keys.map(loadListed));
+}
+
+/**
+ * Load the datasets a statement names, before it runs.
+ *
+ * A list that cannot be read leaves the query to run on what is here: a
+ * table that is missing then says so in DuckDB's words. A dataset that
+ * cannot be read says why.
+ */
+async function loadNamedIn(sql: string): Promise<void> {
+  if (!listed) {
+    try {
+      await listDatasets();
+    } catch {
+      return;
+    }
+  }
+  const named = datasetsNamedIn(sql, listed?.keys() ?? []);
+  if (named.length > 0) await loadDatasets(named);
+}
+
+/**
+ * The hydration currently in flight, shared by every concurrent caller.
+ *
+ * DuckDB-Wasm's database lives for the whole TAB, and several surfaces
+ * hydrate independently — the catalog, the workbench, Visual BI in chat — so
+ * two of them mounting together ran two hydrations over one database. Each
+ * materialise() is `DROP TABLE IF EXISTS` then `CREATE TABLE`, which is
+ * idempotent alone but not against a second copy of itself: A's CREATE lands
+ * between B's DROP and CREATE and DuckDB answers
+ *   Catalog Error: Table with name "f1_world_champions" already exists!
+ * That aborts the losing hydration midway, so tables after the collision are
+ * never created — the catalog's own error was `saas_sales does not exist`
+ * moments later. The Workbench looked fine because it had hydrated first and
+ * won; the agent looked fine because it queries server-side.
+ *
+ * AlaSQL had no persistent per-tab database, so this could not happen before
+ * 92686b1. Sharing the promise makes a concurrent call wait for the first
+ * rather than fight it. Since R566 each table's load is also one at a time.
+ */
+let hydrationInFlight: Promise<DatasetMeta[]> | null = null;
+
+// List the user's datasets and load every row of every one into the browser
+// DuckDB. Safe to call from several surfaces at once — concurrent callers
+// share one hydration. A page that only shows the list calls listDatasets().
+export async function hydrateFromSupabase(): Promise<DatasetMeta[]> {
+  if (hydrationInFlight) return hydrationInFlight;
+  hydrationInFlight = hydrateFromSupabaseUncoordinated().finally(() => {
+    hydrationInFlight = null;
+  });
+  // The whole hydration, the row fetches before any table exists included,
+  // holds queries: one run meanwhile waits rather than finding no table (R210).
+  holdQueriesUntil(hydrationInFlight);
+  return hydrationInFlight;
+}
+
+async function hydrateFromSupabaseUncoordinated(): Promise<DatasetMeta[]> {
+  // The list starts the engine download before any rows are asked for.
+  const all = await listDatasets();
+  await loadDatasets(all.map((d) => d.name));
+  // In the list's order, each with what was loaded for it. Two datasets of
+  // one name share one table, and only one of them is in it.
+  return all.map(listedMetaById);
+}
+
+function listedMetaById(d: DatasetMeta): DatasetMeta {
+  const done = loaded.get(keyOf(d.name));
+  return done && done.meta.id === d.id ? done.meta : d;
 }
 
 // Persist a parsed dataset to Supabase AND register it in the engine.
@@ -371,7 +512,7 @@ export async function saveDataset(args: {
   columns: ColumnDef[];
   /** What is doing the overwrite, recorded on the version. */
   versionReason?: "upload" | "prep_run" | "overwrite";
-}): Promise<DatasetMeta> {
+}): Promise<DatasetMeta & { row_count: number }> {
   const safeName = safeTableName(args.tableName);
 
   // Upsert by (user_id, name) for THIS user only — never touches shared samples.
@@ -459,7 +600,7 @@ export async function saveDataset(args: {
 
   await registerTable(safeName, args.rows, args.columns);
 
-  return {
+  const meta = {
     id: tableId,
     // The rows were written immediately above, so "now" is the truth here —
     // unlike the catalog, which was stamping now onto data it had only read.
@@ -472,6 +613,11 @@ export async function saveDataset(args: {
     columns: args.columns,
     row_count: args.rows.length,
   };
+  // The tab holds these rows already: a query that names it now runs on them
+  // rather than reading them back (R566).
+  listed?.set(keyOf(safeName), { ...meta, columns: args.columns });
+  loaded.set(keyOf(safeName), { generation, meta });
+  return meta;
 }
 
 /**
@@ -495,6 +641,8 @@ export async function deleteDataset(tableId: string, tableName: string): Promise
       `"${tableName}" was not deleted: it is not yours to delete, or it was already gone. Reload to see the current list.`,
     );
   }
+  listed?.delete(keyOf(tableName));
+  loaded.delete(keyOf(tableName));
   await dropBrowserTable(tableName);
 }
 
@@ -512,6 +660,7 @@ export async function runQuery(sql: string): Promise<QueryResult> {
       "Only read-only SELECT (or WITH … SELECT) queries are allowed in the playground.",
     );
   }
+  await loadNamedIn(sql);
   const t0 = performance.now();
   const result = await runBrowserSql(sql);
   const t1 = performance.now();
@@ -546,6 +695,7 @@ export async function runQueryUnlimited(
   if (!isLocalReadOnlySql(sql)) {
     throw new Error("Only read-only SELECT (or WITH … SELECT) queries are allowed.");
   }
+  await loadNamedIn(sql);
   const result = await runBrowserSql(sql);
   const capped = result.rows.length > maxRows;
   const rows = capped ? result.rows.slice(0, maxRows) : result.rows;

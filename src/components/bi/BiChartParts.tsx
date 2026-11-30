@@ -484,9 +484,7 @@ export function MatrixTable({
         <td
           key={key}
           className={cn(numCell, edge, strong)}
-          title={
-            v === null ? "Not totalled: averages, rates and percentages do not add up" : undefined
-          }
+          title={v === null ? pv.whyBlank(m) : undefined}
         >
           {v === undefined && <span className="text-muted-foreground/50">—</span>}
         </td>

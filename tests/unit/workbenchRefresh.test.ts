@@ -36,9 +36,10 @@ function refreshHandler(): string {
 }
 
 describe("the workbench refresh under a failed read", () => {
-  it("wraps the hydration in a try, not a bare await", () => {
+  it("wraps the list read in a try, not a bare await", () => {
     const h = refreshHandler();
-    expect(h).toMatch(/try \{\s*const tables = await hydrateFromSupabase\(\);/);
+    // Comment lines may sit between the two (R566 explains the generation there).
+    expect(h).toMatch(/try \{\s*(?:\/\/[^\n]*\n\s*)*const tables = await listDatasets\(\);/);
   });
 
   it("tells the user the refresh failed", () => {

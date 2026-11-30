@@ -77,9 +77,7 @@ describe("the Data Prep tab, when its reload fails", () => {
   });
 
   it("clears the error on a successful reload", () => {
-    expect(reload()).toMatch(
-      /setDatasets\(await hydrateFromSupabase\(\)\);\s*setDatasetsError\(null\);/,
-    );
+    expect(reload()).toMatch(/setDatasets\(await listDatasets\(\)\);\s*setDatasetsError\(null\);/);
   });
 
   it("says the load failed before it would ever say the account is empty", () => {
@@ -103,10 +101,10 @@ describe("the Workbench sidebar, when the list cannot be read", () => {
       /toast\.error\(`Could not refresh datasets: \$\{\(e as Error\)\.message\}`\);\s*setTablesError\(\(e as Error\)\.message\);/,
     );
     expect(WB).toMatch(
-      /let tables = await hydrateFromSupabase\(\);\s*setDatasets\(tables\);\s*setTablesError\(null\);/,
+      /let tables = await listDatasets\(\);\s*setDatasets\(tables\);\s*setTablesError\(null\);/,
     );
     expect(WB).toMatch(
-      /const tables = await hydrateFromSupabase\(\);\s*setDatasets\(tables\);\s*setTablesError\(null\);/,
+      /const tables = await listDatasets\(\);\s*setDatasets\(tables\);\s*setTablesError\(null\);/,
     );
   });
 

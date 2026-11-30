@@ -25,7 +25,7 @@ import { WidgetDataTable } from "@/components/bi/BiDataTable";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { downloadCsv, downloadXlsx } from "@/lib/exportData";
-import { hydrateFromSupabase, isTableRegistered, runQueryUnlimited } from "@/lib/sqlEngine";
+import { runQueryUnlimited } from "@/lib/sqlEngine";
 import { runWarehouseQuery } from "@/lib/warehouseClient";
 import {
   buildDrillThroughSql,
@@ -94,10 +94,10 @@ export function BiExploreDialog({
         if (!token) throw new Error("Sign in to query the warehouse.");
         return await runWarehouseQuery(token, widget.source.connection_id, sql);
       }
-      if (table && !isTableRegistered(table)) await hydrateFromSupabase();
+      // The query loads the datasets it names (R566).
       return await runQueryUnlimited(sql, cap);
     },
-    [widget, table, tokenRef],
+    [widget, tokenRef],
   );
 
   const load = useCallback(async () => {

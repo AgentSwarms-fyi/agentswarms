@@ -3,7 +3,7 @@
 // user actually generates a document.
 import type { Cell, SheetData } from "write-excel-file/browser";
 
-import { hydrateFromSupabase, runQueryUnlimited } from "@/lib/sqlEngine";
+import { listDatasets, runQueryUnlimited } from "@/lib/sqlEngine";
 import { materializePptxWithBI } from "./biData";
 import { chartToSvg, svgToDataUri } from "./chartSvg";
 import { diagramToSvg } from "./diagramSvg";
@@ -960,7 +960,8 @@ export async function materializeXlsxPlan(
   const hasData = (plan.sheets ?? []).some(isXlsxDataSheet);
   if (hasData) {
     try {
-      await hydrateFromSupabase();
+      // A new list, so each sheet's query reads its datasets afresh (R566).
+      await listDatasets();
     } catch {
       /* queries will surface a clear per-sheet note if tables are missing */
     }

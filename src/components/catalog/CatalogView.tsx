@@ -127,7 +127,7 @@ import { crawlFailures } from "@/lib/catalogCrawlFailures";
 import { listSaasConnections, setSaasSchedule, syncSaasConnection } from "@/utils/saas.functions";
 import { SAAS_LABELS } from "@/utils/saas/types";
 import type { SaasConnectionSummary, SyncSchedule } from "@/utils/saas/types";
-import { hydrateFromSupabase } from "@/lib/sqlEngine";
+import { listDatasets } from "@/lib/sqlEngine";
 import { objectSqlName } from "@/lib/objectSqlName";
 import {
   catalogCrawlSource,
@@ -281,7 +281,8 @@ export function CatalogView({
     // on the token, and the mount effect runs again with it.
     if (!token) return [];
     try {
-      const tables = await hydrateFromSupabase();
+      // The list only (R566): the catalog shows datasets, it does not query them.
+      const tables = await listDatasets();
       // WHERE A SYNCED DATASET CAME FROM.
       //
       // Connector-synced tables live in user_data_tables like any upload —

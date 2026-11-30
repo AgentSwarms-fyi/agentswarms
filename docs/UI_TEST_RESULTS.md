@@ -15,6 +15,58 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-30 — R569: tables total only what adds up
+
+Driven on the 8080 stack, signed in as the owner, on R569's build, in a tab watched in the Browser pane.
+- **Before (R568's build, the same morning).** The same totals row read ROUND 440, FINISH_POSITION 253, GRID 253 and car NUMBER 718.
+- **No fixtures.**
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Grand Prix Results dashboard, Explore data on "Final result" | Opened, the totals row read from the DOM | 22 rows. The totals row reads "Total" under SEASON and leaves ROUND, FINISH_POSITION, GRID, NUMBER, FASTEST_LAP_RANK and FASTEST_LAP_NUMBER blank. POINTS 101, LAPS 1.4k and POSITIONS_GAINED 10 are still totalled. Row 1 reads round 20, car number 1 |
+| Revenue Command Center dashboard, Explore data on "Largest orders" | Opened, the first page and the totals row read | 1,000 of 9,994 rows. DATE_KEY reads 20241109 and CUSTOMER_ID 1017, written whole, where the short form would have written "20.2M" and "1.0k". ROW_ID, DATE_KEY and CUSTOMER_ID have no total. SALES 241.1k, QUANTITY 3.8k and PROFIT 18.7k are totalled |
+
+**Seen on the way:** the same row totals DISCOUNT as 162.68, a sum of rates from 0 to 0.8. The table leaves out a column whose name says rate, ratio or share, but "discount" names an amount as often as a rate, so the name cannot decide. Filed as its own task.
+
+## 2026-11-30 — R567 and R568: years read as years, and the assistant reads the whole handbook
+
+Driven on the 8080 stack, signed in as the owner, on R568's build, in a tab watched in the Browser pane.
+- **Before (R566's build, the same morning).** Explore data on the Grand Prix dashboard's "Final result": SEASON read "2.0k" in all 22 rows, and the totals row read "44.6k" under it.
+- **No fixtures.** The assistant's conversation lasts until the tab is closed and was not saved.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Grand Prix Results dashboard, Explore data on "Final result" | Opened | "22 matching rows"; SEASON reads 2026 in every row. The totals row carries its "Total" label where the season's sum was. No "2.0k" and no "44.6k" anywhere in the dialog |
+| Global Electricity Transition dashboard | A full load | The year axes read 1990, 1991… as written. The only short forms are on value axes (0, 400, 800, 1.2k; 0, 2.5k, 5.0k): charts were never part of the bug |
+| The assistant, on that dashboard | Asked "What does a Snowflake connection need?" | Read the handbook and answered: account identifier, programmatic access token, warehouse and database, with schema and role optional, matching the page. It linked `/docs/data#c-snowflake`, a section the assistant's handbook did not have before R568 |
+
+**Seen on the way:** the same totals row adds up ROUND (440), FINISH_POSITION (253), GRID (253) and the car NUMBER (718). The narratives already refuse to sum those columns, and the table does not. Done as R569, in the section above.
+
+## 2026-11-30 — R566: data pages open without downloading the data
+
+Driven on the 8080 stack, signed in as the owner, on R566's build, in a tab watched in the Browser pane. Each page was a full load. Row requests were counted from the page's own request timings and grouped by dataset; no row was read from the database for the test.
+- **Before.** The AI Analyst and the Data Catalog each made 244 requests on open, 104 of them reading the rows of all 50 datasets (36,894 rows).
+- **No fixtures.** The report run was not saved, and the new analysis stored nothing, since nothing was asked.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Data Catalog | A full load | No row requests; one list read in 229 ms |
+| Same, the workbench | Opened | The table list with its sample badges in 205 ms, then four suggested questions; still no row requests |
+| Same | `SELECT count(*) AS n FROM saas_sales`, Run query | 9994. 11 requests, all for `saas_sales`: one count and ten pages, 1.8 s |
+| Same | Run query again | 9994 in 13 ms, no request |
+| Grand Prix Results dashboard | A full load | No row requests; one list read in 210 ms; the visuals from their stored results |
+| Same, Explore data on "Final result" | Opened | "22 matching rows" of `gp_race_results`, from 2 requests for that dataset only |
+| R508 purchase order report | A full load | No row requests; one list read in 203 ms; the saved preview |
+| Same | Run report | The same purchase order; 11 requests, all for `saas_sales` |
+| AI Analyst, "saas_sales analyst" (one past analysis) | A full load | **Found:** 11 requests for `saas_sales` with nothing asked. The starter questions loaded the rows, though they read only columns |
+| Same, on the second build | A full load | No row requests; the last analysis and its three "Ask next" questions. **Found:** one model call (3.1 s on `/api/bi`) for starter questions the page did not show |
+| Same | Focused the question box | 11 requests, all for `saas_sales`, 1.9 s; nothing asked |
+| Same, on the third build | A full load | No row requests and no model call; one list read instead of two; the last analysis and its "Ask next" questions |
+| Same | New analysis | Four starter questions from one model call (3.2 s); still no row requests |
+| Same | Focused the question box | 11 requests, all for `saas_sales`, 2.1 s; nothing asked |
+
+**Seen on the way:** Explore data prints the 2026 season as "2.0k", and running a report marks it "Unsaved changes".
+
 ## 2026-11-30 — R565: Monitoring tells slow from stopped
 
 Driven on the 8080 stack, signed in as the owner, on R565's build, in a tab watched in the Browser pane. Admin → Monitoring, its Refresh button pressed after each change. R564's round saw the gateway read "Down" at `127.0.0.1:8090` after one slow check, and the egress proxy read "Can't check from here", with both containers up.
@@ -28,6 +80,7 @@ Driven on the 8080 stack, signed in as the owner, on R565's build, in a tab watc
 | Same, the gateway unpaused and the egress proxy stopped | Refresh | "1 needing attention". The gateway Healthy again in 3 ms. The proxy reads Down at `http://notebook-egress:3128`: "Not running: its name is not on this app's network…", with `docker compose up -d notebook-egress` and `docker compose ps notebook-egress`. Before: "Can't check from here". The container's Compose label is `notebook-egress`, so the command starts the right one |
 | Same, the proxy started again | Refresh | "No problems detected"; all 13 rows Healthy, the proxy in 35 ms |
 | Same, the hints' commands | Read on the page | **Found:** printed with their backticks, as plain amber text, in the new messages and the old ones alike |
+| Same, after a rebuild with `BacktickText`, the gateway paused again | A fresh load | `docker compose logs notebook-gateway` and `docker compose restart notebook-gateway` are inline code, and no backtick is left in the text. Unpaused: "No problems detected" |
 | Refused the connection | | Not driven: a container whose port is closed while its name resolves cannot be made without changing one. Covered by unit tests, against a real closed port |
 
 ## 2026-11-29 — R564: no page load runs the scheduler

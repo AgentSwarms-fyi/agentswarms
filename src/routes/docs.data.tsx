@@ -1114,9 +1114,14 @@ ORDER  BY 1;`}</Code>
           usually finishes while you are still choosing a table.
         </li>
         <li>
-          Your datasets are loaded into it the same way. A query run before they are all in waits
-          for them, so it answers over every row rather than the ones loaded so far, and never says
-          a table that is on its way does not exist. Its time includes that wait.
+          A dataset&apos;s rows are loaded into it the first time a query names that dataset, and
+          only that dataset&apos;s. Opening a page lists your datasets without reading their rows. A
+          query waits for the datasets it names, so it answers over every row rather than the ones
+          loaded so far. Its time includes that wait.
+        </li>
+        <li>
+          Each page you open reads them afresh: the rows a query uses were read no earlier than you
+          opened the page.
         </li>
         <li>
           It downloads <strong>once per browser</strong>, not per query, per dataset or per tab.

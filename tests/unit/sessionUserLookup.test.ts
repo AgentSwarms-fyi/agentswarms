@@ -66,7 +66,7 @@ describe("the browser code that asked the auth server", () => {
 
   it("the SQL engine takes the caller's id from the session", () => {
     expect(read("src/lib/sqlEngine.ts")).toContain(
-      "const myId = (await sessionUser())?.id ?? null;",
+      "listedFor = (await sessionUser())?.id ?? null;",
     );
   });
 
