@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-01 — R571: headcount is not added up across months
+
+Driven on the 8080 stack, signed in as the owner, on R571's build, in a tab watched in the Browser pane.
+- **Before (R570's build, the same evening).** The People sample's totals row read HEADCOUNT 6.0k.
+- **Fixture:** a BI project, "R571 levels across dates", with two widgets over `SELECT * FROM hr_dept_monthly` (108 rows). It is kept for review, as earlier rounds' test projects are.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| People Analytics dashboard, Explore data on "Headcount by department" | Opened, the totals row read from the DOM | HEADCOUNT is blank. HIRES 102 and EXITS 59 are totalled; ATTRITION PCT is blank (R570) |
+| New BI project → Add a chart → Matrix, SQL mode | Query run; the matrix picked Month down the side and Department across, Headcount as its value | Each month's TOTAL is summed: 2026-06 reads 135, 67, 37, 42, 38, 25 and 344. The Total row along the bottom is empty under every department and under TOTAL. Each empty cell's tooltip reads "Not totalled: Headcount is a level at each Month, so adding Month values together counts it again" |
+| The same matrix, Hires added under More values, then added to the dashboard | Read on the dashboard after saving | The Total row reads Hires 31, 30, 9, 12, 16 and 4, and 102 overall; Headcount's cells beside them stay empty |
+| Add a chart → Narrative, Top ranked, measure Headcount, ranked by Department | The preview read, "The measure is" menu opened and closed | "The top 3 departments by headcount (of 6) are: Engineering 135 (39.2%), Sales 67 (19.5%), Support 42 (12.2%)", each department's June 2026 figure. The menu reads Read from the column (chosen), Added up, "A running total or a level: each one's latest", and "An average or rate: averaged" |
+
+**Also seen:** the matrix's suggested narratives read "Headcount for Jun 2026 decreased by 0.9% (−3) from 347 to 344", which sums the departments within each month, as it should.
+
 ## 2026-11-30 — R570: a discount rate is not added up
 
 Driven on the 8080 stack, signed in as the owner, on R570's first build (the rate rule, before the word-by-word fix), in a tab watched in the Browser pane.

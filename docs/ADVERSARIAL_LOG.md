@@ -140,6 +140,12 @@ Never infer it from what rendered.
   - the dates: fractions allowed, ids counted as amounts, the same date twice read as two dates, no stocks returned;
   - the table, the facts' latest and its line, and the pivot's six within-one-date answers and its stock check;
   - the narrative's kind, its dated reading, its order check and its adding up at one date.
+- **CI's full run** on the pushed commit: 1,004 test files passed and 4 skipped, on Node 20.19 and 22, with the build and the browser tests.
+
+**On the 8080 stack** (R571's build):
+- **People sample, Explore data:** HEADCOUNT is blank, HIRES 102 and EXITS 59 are totalled.
+- **A matrix of headcount by month and department:** each month's total is summed (344 for 2026-06); the Total row is empty under Headcount, with the new tooltip, and reads 102 under Hires.
+- **A top-3 narrative:** Engineering 135, Sales 67, Support 42, each department's latest month.
 
 ### 2026-11-30 — R570: a table, a pivot and the AI's facts added up discount rates
 
