@@ -180,7 +180,7 @@ Never infer it from what rendered.
 **On the 8080 stack** (rebuilt with the rate rule, before the word-by-word fix):
 - **Sales sample, "Largest orders", Explore data:** the totals row reads SALES 241.1k, QUANTITY 3.8k and PROFIT 18.7k, and DISCOUNT is blank (it was 162.68).
 - **People sample, "Gender mix by department", Explore data:** EXITED NUM is totalled (0, since the widget keeps active staff only), so `num` counts again.
-- **People sample, "Headcount by department", Explore data:** ATTRITION PCT totalled 110.6. That is the word-by-word finding above. It is fixed in the source and needs the next rebuild to show.
+- **People sample, "Headcount by department", Explore data:** ATTRITION PCT totalled 110.6. That is the word-by-word finding above. On the rebuild with the fix, ATTRITION PCT is blank, and HIRES 102 and EXITS 59 are still totalled.
 
 **Left open.**
 - **A stock summed over time** (taken up in R571, above). The same monthly table totals HEADCOUNT as 6.0k, eighteen months of headcount added together. Headcount adds up across departments in one month, but not across months. Neither the name nor the values tell a stock (headcount, balance, inventory) from a flow (hires, exits), and the row's other columns would have to say which is the time column.

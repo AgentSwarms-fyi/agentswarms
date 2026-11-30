@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-11-30 — R570: a discount rate is not added up
+
+Driven on the 8080 stack, signed in as the owner, on R570's first build (the rate rule, before the word-by-word fix), in a tab watched in the Browser pane.
+- **Before (R569's build).** The sales sample's totals row read DISCOUNT 162.68.
+- **No fixtures.**
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Revenue Command Center dashboard, Explore data on "Largest orders" | Opened, the totals row read from the DOM, the table scrolled to its last columns | 1,000 of 9,994 rows. The totals row reads SALES 241.1k, QUANTITY 3.8k and PROFIT 18.7k, and DISCOUNT is blank. Row 1 reads DISCOUNT 0 |
+| People Analytics dashboard, Explore data on "Gender mix by department" | Opened, the totals row read | EXITED NUM is totalled again (0: the widget keeps active staff only). TENURE MONTHS 13.0k and SALARY USD 46.29M are totalled |
+| People Analytics dashboard, Explore data on "Headcount by department" | Opened, the totals row read | HIRES 102 and EXITS 59 are totalled. **ATTRITION PCT read 110.6**: a percentage named with a space was missed by the rate words, which were matched between underscores only. Fixed in the same round, see the next row |
+| The same, on R570's second build (names read word by word) | Reopened after the rebuild, the totals row read | ATTRITION PCT is blank. HIRES 102 and EXITS 59 are still totalled. HEADCOUNT still reads 6.0k on this build (R571) |
+
+**Seen on the way:** the same table totals HEADCOUNT as 6.0k, eighteen months of about 340 people added together (taken up in R571), and the roster totals PERFORMANCE (1 to 5) as 1.1k and ENGAGEMENT as 2.8k (logged, not yet taken up).
+
 ## 2026-11-30 — R569: tables total only what adds up
 
 Driven on the 8080 stack, signed in as the owner, on R569's build, in a tab watched in the Browser pane.
@@ -152,13 +167,13 @@ Driven on the 8080 stack, signed in as the owner, on three builds: R561's code (
 
 ## 2026-11-29 — R560: sealed values stay on the server
 
-Driven on the 8080 stack, signed in as the owner, twice: on a build with the first half of R560 (the three sealed columns, secrets and catalog sources written by the server), then on a build with all of it (every stored value opened as its row owner's, key rotation). Migration `20261214000000` was applied on the project before either run, so every check below ran against the closed columns. The database was read as names, flags, counts and privileges only, never a value. Fixture: one secret, `R560_UI_CHECK`, with a dummy value; deleted at the end with the user's OK.
+Driven on the 8080 stack, signed in as the owner, twice: on a build with the first half of R560 (the three sealed columns, secrets and catalog sources written by the server), then on a build with all of it (every stored value opened as its row owner's, key rotation). Migration `20261214000000` was applied on the project before either run, so every check below ran against the closed columns. The database was read as names, flags, counts and privileges only, never a value. Fixture: one secret named R560_UI_CHECK, with a dummy value; deleted at the end with the user's OK.
 
 | Surface | What was driven | Result |
 | --- | --- | --- |
 | The database, before and after the migration | Section 16 of the schema audit: which browser role can read or write a sealed column | Before: 12 rows (signed-in users could read, insert and update all three columns; signed-out users could read them). After: none |
 | The database, after | Every other column of the three tables, for both browser roles | Signed-in users lack no right on any of them; signed-out users lack only writes, as before |
-| Secrets → New secret | Create `R560_UI_CHECK`, saved through the server | "Secret R560_UI_CHECK saved, encrypted"; listed as Yours, Only you. In the database: sealed under the owner's own key; the audit trail has `secret.create` |
+| Secrets → New secret | Create a secret named R560_UI_CHECK, saved through the server | "Secret R560_UI_CHECK saved, encrypted"; listed as Yours, Only you. In the database: sealed under the owner's own key; the audit trail has `secret.create` |
 | Secrets → edit the same secret | Replace its value | Saved, dialog closed; sealed under the owner's own key, `secret.update` audited after the create |
 | Secrets → Delete | Delete the fixture (the user's OK) | "Secret deleted"; gone from the list |
 | Data Catalog → MinIO local etl demo → Re-crawl | Crawl read as the caller, the credentials read by the server for the owner | `ready`, 12 assets, 85 columns, no error |
