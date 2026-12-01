@@ -146,10 +146,12 @@ function BiPage() {
         fails says so, and the write-up is told the step did not fail. A scored step&apos;s rows are
         quoted to the write-up in full (up to the fifty the model scored) — summarised, fifteen
         scored orders became &quot;order_id total=22104&quot; and a findings table built from it —
-        and an identifier column is never totalled in the facts at all. Nor is an average, or a rate
-        such as order lines&apos; discounts of 0 to 0.8: the facts give its average instead. A level
-        counted at each date, such as headcount by month, is given as its latest date&apos;s total
-        and its average, never its dates added together.
+        and an identifier column is never totalled in the facts at all. Nor is an average, a rate
+        such as order lines&apos; discounts of 0 to 0.8, a rating such as an engagement score out of
+        10, or a column the step&apos;s own query computes with AVG, MEDIAN, MIN, MAX or a distinct
+        count, whatever it is called: the facts give its average instead. A level counted at each
+        date, such as headcount by month, is given as its latest date&apos;s total and its average,
+        never its dates added together.
       </P>
       <H3 id="analyst-what-if">What-if scenarios</H3>
       <P>
@@ -524,7 +526,7 @@ function BiPage() {
           },
           {
             name: "Totals row",
-            body: "On by default. Turn it off where adding the column up means nothing, such as distinct counts. Columns formatted as Percent, and columns whose names mark them as averages, rates or margins (avg_profit, margin, conversion_rate, Attrition Pct, onTimePct), are never totalled either way. Some words name a rate as often as an amount (discount, tax, commission, churn, yield, growth, return): such a column is left out when every value is a fraction from -1 to 1, so discounts of 0.2 off each line get no total and a discount of $20 an order does. Nor is a level counted at each date (headcount, balance, inventory, population, open tickets) when the same department or account appears at more than one date: one month's departments add up to the company's headcount, but a department's months count the same people again. Hires and exits happen within the month and are totalled. Nor are numbers that name or order things rather than measure them, judged by the column name's last word: ids, keys and codes (order_id, zip_code), positions, ranks, rounds, laps and grid slots (finish_position, fastest_lap), and the parts of a date (month, quarter, season). The plural is a count and is totalled: laps, days, hours. Years are recognised by their values too: a column named as one (year, season, order_year, fy, year_built) whose values are all whole numbers from 1000 to 9999. All of these print whole, 2026 and 12345 rather than 2.0k and 12.3k, unless you give the column a currency, percent or decimals format.",
+            body: "On by default. Turn it off where adding the column up means nothing, such as distinct counts. Columns formatted as Percent, and columns whose names mark them as averages, rates or margins (avg_profit, margin, conversion_rate, Attrition Pct, onTimePct, Win %, credit_rating), are never totalled either way. Nor is a column the widget's own query computes with AVG, MEDIAN, MIN, MAX, a distinct count or a ratio of two totals, whatever it is called: ROUND(AVG(infant_mortality_per_1k), 1) AS \"Infant Mortality\" gets no total. A column the query only renames keeps what its old name says, so physicians_per_1k AS \"Physicians/1k\" is a rate. A shared or embedded dashboard reads these the same way without receiving the query. Some words name a rate as often as an amount (discount, tax, commission, churn, yield, growth, return): such a column is left out when every value is a fraction from -1 to 1, so discounts of 0.2 off each line get no total and a discount of $20 an order does. Likewise a word that can mean a rating or an amount (performance, engagement, satisfaction, quality, grade) is left out when every value is from 0 to 10, so performance scores of 2 to 4 out of 5 get no total and a post's 1,200 engagements do. Nor is a level counted at each date (headcount, balance, inventory, population, open tickets) when the same department or account appears at more than one date: one month's departments add up to the company's headcount, but a department's months count the same people again. Hires and exits happen within the month and are totalled. Nor are numbers that name or order things rather than measure them, judged by the column name's last word: ids, keys and codes (order_id, zip_code), positions, ranks, rounds, laps and grid slots (finish_position, fastest_lap), and the parts of a date (month, quarter, season). The plural is a count and is totalled: laps, days, hours. Years are recognised by their values too: a column named as one (year, season, order_year, fy, year_built) whose values are all whole numbers from 1000 to 9999. All of these print whole, 2026 and 12345 rather than 2.0k and 12.3k, unless you give the column a currency, percent or decimals format.",
           },
         ]}
       />
@@ -697,6 +699,51 @@ LIMIT 1000`}</Code>
         freshness, and each widget shows when it was last computed.
       </Callout>
 
+      <H3 id="combine-rows">Rows that share a bar or a period</H3>
+      <P>
+        A chart draws one bar, slice or point per category, and a KPI tile or a period narrative one
+        value per period. When the rows hold more than one value for a category or a period, they
+        are combined the way the column says. The column is read as a table&apos;s totals row reads
+        it: the widget&apos;s own query first, then the column&apos;s name, then its values.
+      </P>
+      <Table
+        headers={["The column holds", "Its rows are", "For example"]}
+        rows={[
+          ["An amount or a count", "Added up", "Hires by department: every month's hires together"],
+          [
+            "An average, a rate or a rating: AVG, MEDIAN, a percentile or a distinct count in the query, or a name such as avg_, _pct, per_1k, margin or score",
+            "Averaged",
+            "Infant mortality by region: the average over the years, not the years added together",
+          ],
+          [
+            "MIN or MAX in the query",
+            "The lowest or the highest",
+            "The fastest lap by driver over several races",
+          ],
+          [
+            "A level at each date, such as headcount, balance, inventory or population, or a running total",
+            "The latest date's rows, added up",
+            "Headcount by department: June's, not eighteen months of the same people",
+          ],
+        ]}
+      />
+      <P>
+        Pointing at a value made from several such rows says how: <em>48.57 (average of 6)</em>,{" "}
+        <em>135 (latest, 2026-06)</em>. A query that already returns one row per bar shows exactly
+        its own numbers. A Pareto chart and a pictogram keep adding up, because both show parts of a
+        whole. Heatmaps, filled and bubble maps, bar races and rose charts combine their own rows by
+        the same rule.
+      </P>
+      <P>
+        To choose for yourself, set <strong>Combine rows</strong> in the builder: <em>Add up</em>,{" "}
+        <em>Average</em>, <em>Lowest</em>, <em>Highest</em> or <em>Latest date</em>.{" "}
+        <em>Automatic</em>, the default, names what it reads the column as (&ldquo;Automatic ·
+        average&rdquo;). Your choice outranks the query, the name and the values, and{" "}
+        <a href="#pushdown">Aggregate in SQL</a> follows it. Use it for what Automatic cannot see,
+        such as a file of averages uploaded under a plain name and charted with a plain{" "}
+        <C>SELECT</C>.
+      </P>
+
       <H3 id="row-cap">The row cap, and the totals it can quietly break</H3>
       <P>
         A snapshot holds at most <strong>500 rows</strong>. That is fine for a chart of twelve
@@ -727,6 +774,13 @@ GROUP BY region`}</Code>
         Supported aggregates are <C>sum</C> (the default), <C>avg</C>, <C>min</C>, <C>max</C>,{" "}
         <C>count</C> and <C>count_distinct</C>. Wrapping SQL that already aggregates is harmless —
         grouping rows whose key is already unique returns them unchanged.
+      </P>
+      <P>
+        Each measure takes the aggregate the chart would combine its rows with (see{" "}
+        <a href="#combine-rows">Rows that share a bar or a period</a>): <C>AVG</C> for an average or
+        a rate, <C>MIN</C> or <C>MAX</C> where the query uses them, <C>SUM</C> for the rest. A level
+        such as headcount goes to the database only when its date is on the chart, where each group
+        has one date to add up. Otherwise the chart combines the rows itself.
       </P>
       <P>
         It applies to the charts that add up rows sharing a key: columns, bars and their stacks,
@@ -907,10 +961,15 @@ GROUP BY region`}</Code>
         the cell is left empty and says why when you point at it. The same goes for a group&apos;s
         row when its children are averages. A pivot with one value follows the same rule. A value
         whose name can mean a rate or an amount, such as discount or tax, counts as a rate when
-        every value is a fraction from -1 to 1, as in the table&apos;s totals row. A level counted
-        at each date, such as headcount by month, adds up within one date and not across dates: with
-        months as the columns, each month&apos;s column total is the company&apos;s headcount and a
-        department&apos;s row total is left empty.
+        every value is a fraction from -1 to 1, as in the table&apos;s totals row, and one that can
+        mean a rating, such as engagement or performance, counts as a rating when every value is
+        from 0 to 10: a matrix of average engagement by department and level totals no department. A
+        level counted at each date, such as headcount by month, adds up within one date and not
+        across dates: with months as the columns, each month&apos;s column total is the
+        company&apos;s headcount and a department&apos;s row total is left empty. The widget&apos;s
+        own query decides first: a value it computes with AVG, a percentile, a distinct count or a
+        ratio of two totals is not totalled whatever its name, and one it computes with MIN or MAX
+        totals as the lowest or the highest.
       </P>
 
       <H3 id="ch-single">Single value</H3>
@@ -942,10 +1001,13 @@ GROUP BY region`}</Code>
         costs, churn and defects.
       </P>
       <P>
-        <strong>Period</strong> decides what one period is. <em>As the rows are</em> keeps each row
-        as its own period, so a rate or an average per month is never added up; picking a month,
-        week, quarter or year adds the rows inside each one together. Quarter labels such as{" "}
-        <C>2026-Q3</C> and week labels such as <C>2026-W05</C> are read as dates.
+        <strong>Period</strong> decides what one period is. <em>As the rows are</em> keeps each date
+        as its own period; picking a month, week, quarter or year puts the rows inside each one
+        together. Rows that share a period combine as the column says (see{" "}
+        <a href="#combine-rows">Rows that share a bar or a period</a>): an average per region and
+        month is averaged across the regions, a headcount by quarter is the quarter&apos;s last
+        month, and an amount is added up. Quarter labels such as <C>2026-Q3</C> and week labels such
+        as <C>2026-W05</C> are read as dates.
       </P>
       <Callout kind="warn" title="A missing month is said, not skipped">
         When the period being compared with has no row — November against an October the query did
@@ -1020,11 +1082,21 @@ GROUP BY region`}</Code>
       <P>
         <strong>Top</strong> and <strong>bottom</strong> add their measure up per item. A running
         total, or a level counted at each date such as headcount by month, is ranked by each
-        item&apos;s latest value, and an average or rate by its average, with no share of a total.
-        These are read from the column: its name, for a word that can mean a rate or an amount, such
-        as discount, its values (fractions from -1 to 1 are a rate), and for a level, whether the
-        same department or account appears at more than one date. <strong>The measure is</strong>{" "}
-        says which when the column does not.
+        item&apos;s latest value, and an average, rate or rating by its average, with no share of a
+        total. These are read from the widget&apos;s query first, so a column it computes with AVG,
+        MEDIAN, MIN, MAX or a distinct count is ranked by its average whatever it is called, and
+        otherwise from the column: its name, for a word that can mean a rate or an amount, such as
+        discount, its values (fractions from -1 to 1 are a rate), for a word that can mean a rating,
+        such as engagement, its values (0 to 10), and for a level, whether the same department or
+        account appears at more than one date. <strong>The measure is</strong> says which when the
+        column does not.
+      </P>
+      <P>
+        <strong>Change</strong>, <strong>growth</strong>, <strong>forecast</strong>,{" "}
+        <strong>anomaly</strong> and <strong>movers</strong> read the same way where several rows
+        share a period. Infant mortality per region and year, compared year on year, is each
+        year&apos;s average across the regions, and headcount by department, compared quarter on
+        quarter, is each quarter&apos;s last month.
       </P>
       <Callout kind="why" title="Narrative or AI insight?">
         <strong>AI insight</strong> writes a paragraph about one snapshot, the way a person would;
@@ -2198,8 +2270,10 @@ ORDER BY dayofweek(ride_date)`}</Code>
           Delivered in-app and by email.
         </li>
         <li>
-          <strong>Scheduled refresh</strong> — rebuild imported data on a cadence so the dashboard
-          isn't stale. It refreshes the widgets on every page, and checks their alerts.
+          <strong>Scheduled refresh</strong> — rebuild imported data on a cadence, from every 5
+          minutes to weekly, so the dashboard isn&apos;t stale. It refreshes the widgets on every
+          page, and checks their alerts. See{" "}
+          <DocLink to="/docs/bi#keep-current">keeping a dashboard current</DocLink>.
         </li>
         <li>
           <strong>Incremental refresh</strong> — re-query only a recent window instead of the whole
@@ -2214,6 +2288,32 @@ ORDER BY dayofweek(ride_date)`}</Code>
           <DocLink to="/docs/bi#report-schedule">sending a report on a schedule</DocLink>.
         </li>
       </UL>
+      <H3 id="keep-current">Keeping a dashboard current</H3>
+      <P>
+        <strong>Schedule</strong>, in the dashboard&apos;s toolbar, refreshes its data on the server
+        every 5, 15 or 30 minutes, hourly, daily or weekly, with the dashboard open or not. A
+        schedule every few minutes refreshes the data and checks alerts; the &ldquo;what
+        changed&rdquo; note and the e-mailed report come with hourly, daily or weekly refreshes,
+        where one per run is worth reading.
+      </P>
+      <P>
+        An open dashboard takes new data by itself. The editor, a viewer, a shared link and an
+        embedded dashboard ask when the data last changed as they open, then once a minute while on
+        screen, and take the new rows when it has: within a minute of a refresh, without a reload,
+        with filters, the page you are on and any unsaved edit left as they were. A tab in the
+        background asks again when you come back to it. If a shared link is switched off, or an
+        embed&apos;s key is disabled or expires, while it is open, it keeps what it shows and says
+        it is no longer updating.
+        <strong> Refresh</strong> in the toolbar runs the queries of the page in front of you now,
+        and <strong>Refresh</strong> in a widget&apos;s menu runs just that one.
+      </P>
+      <P>
+        The toolbar, and the header of a shared link, say how old the data is, as it ages:{" "}
+        <em>Data as of 3m ago · every 5 min</em>. The oldest widget decides, since a dashboard is
+        only as current as its stalest tile; the tooltip gives that widget&apos;s time and the next
+        refresh. A refresh that lands while someone is editing keeps both: their edit, and the new
+        rows.
+      </P>
       <H3 id="dashboard-schedule">Sending a dashboard on a schedule</H3>
       <P>
         <strong>Export</strong>, then <strong>Email on a schedule</strong>, sends the saved

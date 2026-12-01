@@ -19,6 +19,7 @@ import {
 import { ResponsiveContainer } from "@/components/bi/biChartBox";
 
 import { PIE_COLORS, fmtBiValue } from "@/components/bi/biChartData";
+import type { Combiner } from "@/lib/biCombine";
 import {
   calendarCells,
   paretoRows,
@@ -160,13 +161,16 @@ const WEEKDAYS = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 export function BiCalendar({
   chart,
   rows,
+  combiner,
 }: {
   chart: CalendarChart;
   rows: Record<string, unknown>[];
+  /** How a day's rows combine when they do not add up (R574). */
+  combiner?: Combiner;
 }) {
   const { cells, weeks, months } = useMemo(
-    () => calendarCells(rows, chart.dateField, chart.valueField),
-    [rows, chart.dateField, chart.valueField],
+    () => calendarCells(rows, chart.dateField, chart.valueField, undefined, combiner),
+    [rows, chart.dateField, chart.valueField, combiner],
   );
   const [hover, setHover] = useState<string | null>(null);
   if (cells.length === 0) return <Empty text="No dates to place on the calendar." />;
@@ -264,9 +268,12 @@ type SmallMultiplesChart = Extract<ChartSpec, { type: "smallmultiples" }>;
 export function BiSmallMultiples({
   chart,
   rows,
+  combiner,
 }: {
   chart: SmallMultiplesChart;
   rows: Record<string, unknown>[];
+  /** How a panel's rows combine when they do not add up (R574). */
+  combiner?: Combiner;
 }) {
   // Each panel adds up rows that share an x value, as a line or a column
   // chart does (R507). It plotted them one by one, so rows of orders drew a
@@ -274,7 +281,10 @@ export function BiSmallMultiples({
   // groups by x is unchanged by it, which is what lets the panels aggregate
   // in SQL.
   // One scale for every panel: comparing panels is the point.
-  const { groups, max } = useMemo(() => smallMultipleGroups(rows, chart), [rows, chart]);
+  const { groups, max } = useMemo(
+    () => smallMultipleGroups(rows, chart, combiner),
+    [rows, chart, combiner],
+  );
   if (groups.length === 0) return <Empty text="No rows to split." />;
   const cols = smallMultipleColumns(groups.length);
   return (

@@ -12,11 +12,13 @@ import {
   isPreAggregated,
   keepsWhole,
   rateColumns,
+  ratingColumns,
   readsAsRatios,
   stockColumns,
   wholeColumns,
   wholeText,
 } from "@/lib/biColumnKinds";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import { safeImageSrc, safeLinkHref } from "@/lib/safeUrl";
 import { cn } from "@/lib/utils";
 
@@ -178,11 +180,17 @@ export function WidgetDataTable({
   totals: showTotals = true,
   striped = false,
   onCellClick,
+  queryColumns,
 }: {
   columns: string[];
   rows: Record<string, unknown>[];
   /** Per-column display formats configured in the builder. */
   columnFormats?: Record<string, BiColumnFormat>;
+  /**
+   * What the widget's query says each column is (R573): one it computes
+   * with AVG, MEDIAN, MIN, MAX, a distinct count or a ratio has no total.
+   */
+  queryColumns?: QueryColumns;
   /** false hides the totals row (R499). */
   totals?: boolean;
   /** Shade alternate rows (R500). */
@@ -222,6 +230,11 @@ export function WidgetDataTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, columns.join("|")],
   );
+  const ratings = useMemo(
+    () => ratingColumns(rows, columns),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, columns.join("|")],
+  );
   const stocks = useMemo(
     () => stockColumns(rows, columns).stocks,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -256,9 +269,17 @@ export function WidgetDataTable({
       // Nor does a rate whose name allows an amount: the sales sample's
       // discounts, 0 to 0.8 off each line, totalled "162.68" (R570).
       if (rates.has(c)) continue;
+      // Nor does a rating: the People roster's performance, 2 to 4 out of 5,
+      // totalled "1.1k" (R572).
+      if (ratings.has(c)) continue;
       // Nor does a level repeated across dates: the People sample's monthly
       // table totalled HEADCOUNT "6.0k", eighteen months of ~340 people (R571).
       if (stocks.has(c)) continue;
+      // Nor does a column the query computes as an average under a plain
+      // name: the Global Health sample's AVG(life_expectancy) AS "Life
+      // Expectancy" reads like an amount and holds values like one (R573).
+      const q = queryColumns?.get(c);
+      if (q && q.kind !== "sum") continue;
       t.set(
         c,
         rows.reduce((a, r) => a + (toBiNumber(r[c]) ?? 0), 0),
@@ -266,7 +287,7 @@ export function WidgetDataTable({
     }
     return t;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, columns.join("|"), columnFormats, whole, rates, stocks]);
+  }, [rows, columns.join("|"), columnFormats, whole, rates, ratings, stocks, queryColumns]);
   // Columns whose matching rule tints the whole row (R498): the first one
   // that matches wins, in column order, so the result does not depend on
   // which cell happened to be drawn last.

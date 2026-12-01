@@ -23,6 +23,38 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "dashboards-keep-up",
+    date: "2026-12-01",
+    title: "Dashboards keep up with their data",
+    body: "Schedule a refresh every 5, 15 or 30 minutes. Open dashboards, shared links and embeds take new data within a minute, without a reload, and show how old it is as it ages.",
+    link: { to: "/docs/bi" },
+    cta: "Keeping a dashboard current",
+  },
+  {
+    id: "chart-combine-rows-setting",
+    date: "2026-12-01",
+    title: "Choose how a chart combines rows",
+    body: "Combine rows, in the builder, sets how rows that share a bar or a period become one value: add up, average, lowest, highest or the latest date. Automatic still reads the column.",
+    link: { to: "/docs/bi" },
+    cta: "Combine rows",
+  },
+  {
+    id: "charts-combine-by-column",
+    date: "2026-12-01",
+    title: "Charts average what doesn't add up",
+    body: "Where rows share a bar or a period, charts, KPI tiles and period narratives now average an average or a rate and take a headcount's latest month, instead of adding them up.",
+    link: { to: "/docs/bi" },
+    cta: "How charts combine rows",
+  },
+  {
+    id: "query-averages-not-totalled",
+    date: "2026-12-01",
+    title: "Averages stay averages",
+    body: "A column your query computes with AVG, MEDIAN, MIN, MAX or a distinct count is no longer added up in a table, pivot, narrative or AI summary, whatever it is called, nor a rate it renames.",
+    link: { to: "/docs/bi" },
+    cta: "How tables read numbers",
+  },
+  {
     id: "assistant-reads-whole-handbook",
     date: "2026-11-30",
     title: "The assistant reads the whole handbook",
@@ -34,7 +66,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "years-read-as-years",
     date: "2026-11-30",
     title: "Tables total only what adds up",
-    body: "Years, ids and ranks print whole (2026, not 2.0k) in tables and data prep. A totals row, pivot or AI summary no longer adds them up, nor a rate such as a 0.2 discount, nor headcount across months.",
+    body: "Years, ids and ranks print whole (2026, not 2.0k) in tables and data prep. A totals row, pivot or AI summary no longer adds them up, nor a rate, a rating or headcount across months.",
     link: { to: "/docs/bi" },
     cta: "How tables read numbers",
   },

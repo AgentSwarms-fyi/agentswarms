@@ -10,6 +10,7 @@ import type { Json } from "@/integrations/supabase/types";
 import type { BiTurn, ChartSpec } from "@/lib/biAgent";
 import { isAggregatableChart } from "@/lib/biAggregate";
 import { semanticChartSpec } from "@/lib/biSemanticCharts";
+import { widgetQueryColumns, type QueryColumn } from "@/lib/biQueryColumns";
 import { restateWidgetNarrative } from "@/lib/biNumericClaims";
 import { restateWidgetNote } from "@/lib/biTitleClaims";
 import type { ComparePeriod, SemanticFilter, TimeGrain } from "@/lib/semanticLayer";
@@ -131,6 +132,13 @@ export type BiWidget = {
   chart?: ChartSpec;
   columns?: string[];
   rows?: Record<string, unknown>[];
+  /**
+   * What `sql` says each column is, kept in its place on a public payload
+   * (R573): "Life Expectancy" is computed with AVG, so it gets no total.
+   * Only columns that do not add up are listed. Set by
+   * sanitizePublicWidgets; a widget with its `sql` reads that instead.
+   */
+  query_columns?: Record<string, QueryColumn>;
   /**
    * Data mode (warehouse-backed widgets): "import" renders the cached `rows`
    * snapshot (fast, sampled); "direct" re-runs `sql` live against
@@ -255,6 +263,13 @@ export function sanitizePublicWidgets(widgets: unknown): Record<string, unknown>
     const safe: Record<string, unknown> = {};
     for (const f of PUBLIC_WIDGET_FIELDS) {
       if (w[f] !== undefined) safe[f] = w[f];
+    }
+    // The query stays behind; what it says about each column comes along
+    // (R573), so a shared table leaves the same averages untotalled as the
+    // owner's. Column names and function names only: both are on the page.
+    if (typeof w.sql === "string") {
+      const kinds = widgetQueryColumns({ sql: w.sql, columns: w.columns, rows: w.rows });
+      if (kinds.size > 0) safe.query_columns = Object.fromEntries(kinds);
     }
     return safe;
   });
@@ -1506,6 +1521,22 @@ export async function syncWidgetResults(dashboardId: string, widgets: BiWidget[]
   );
   if (error) throw new Error(error.message);
   for (const w of dirty) syncedResultAt.set(`${dashboardId}:${w.id}`, w.refreshed_at ?? "");
+}
+
+/**
+ * Record rows that came FROM the store as already synced (R576): an open
+ * dashboard that took a scheduled refresh's rows must not upload them back on
+ * its next autosave.
+ */
+export function markResultsSynced(
+  dashboardId: string,
+  widgets: { id: string; kind?: string; refreshed_at?: string | null }[],
+): void {
+  for (const w of widgets) {
+    if (w.kind === "chart" && w.refreshed_at) {
+      syncedResultAt.set(`${dashboardId}:${w.id}`, w.refreshed_at);
+    }
+  }
 }
 
 export async function createDashboard(args: {

@@ -29,6 +29,8 @@ import {
   wordCloudTerms,
 } from "@/components/bi/biDrawHelpers";
 import { toBiNumber } from "@/components/bi/biChartData";
+import { chartCombine, measureCombiner } from "@/lib/biCombine";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import type { ChartSpec } from "@/lib/biAgent";
 import { resolvePercentOf } from "@/lib/biChartFields";
 import { cardLine, cardLines, type CardSegment } from "@/lib/biCardTemplate";
@@ -67,6 +69,8 @@ export type PrintInput = {
   tiles?: PrintTile[];
   /** The credit the tile server asks for. */
   mapCredit?: string;
+  /** What the widget's query says each column is (R573); panels combine by it (R574). */
+  queryColumns?: QueryColumns;
 };
 
 /**
@@ -723,7 +727,9 @@ type SmallMultiplesChart = Extract<ChartSpec, { type: "smallmultiples" }>;
 
 function printSmallMultiples(p: PrintInput, chart: SmallMultiplesChart): string {
   const { width: w, height: h, measure: m } = p;
-  const { groups, max } = smallMultipleGroups(p.rows, chart);
+  // A panel's rows combine as on screen (R574): an average is averaged.
+  const combiner = measureCombiner(p.rows, chartCombine(chart, p.queryColumns));
+  const { groups, max } = smallMultipleGroups(p.rows, chart, combiner);
   if (groups.length === 0) return message(w, h, "No rows to split.");
   const cols = smallMultipleColumns(groups.length);
   const rowsN = Math.ceil(groups.length / cols);
@@ -771,7 +777,14 @@ type BarRaceChart = Extract<ChartSpec, { type: "barrace" }>;
 function printBarRace(p: PrintInput, chart: BarRaceChart): string {
   const { width: w, height: h, measure: m } = p;
   const topN = chart.topN ?? 12;
-  const frames = raceFrames(p.rows, chart.xField, chart.yField, chart.timeField, topN);
+  const frames = raceFrames(
+    p.rows,
+    chart.xField,
+    chart.yField,
+    chart.timeField,
+    topN,
+    measureCombiner(p.rows, chartCombine(chart, p.queryColumns)),
+  );
   if (frames.length === 0) return message(w, h, "No values to plot.");
   // Paper cannot play it: the last frame, where the race ends.
   const cur = frames[frames.length - 1];

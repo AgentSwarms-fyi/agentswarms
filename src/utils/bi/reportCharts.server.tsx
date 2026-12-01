@@ -12,6 +12,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { ChartSpec } from "@/lib/biAgent";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import type { ServerVisual } from "@/lib/biReportCharts";
 
 /** Fetches a picture for a printed visual; the scheduled run passes its SSRF-guarded one. */
@@ -54,7 +55,7 @@ async function printedMarkup(
   chart: ChartSpec,
   rows: Record<string, unknown>[],
   size: { width: number; height: number },
-  opts: { fetchPicture?: PictureFetch },
+  opts: { fetchPicture?: PictureFetch; queryColumns?: QueryColumns },
 ): Promise<string> {
   const { printMapTiles, printPictureUrls, printVisualSvg } =
     await import("@/components/bi/biPrintVisuals");
@@ -100,6 +101,7 @@ async function printedMarkup(
     pictures,
     tiles,
     mapCredit,
+    queryColumns: opts.queryColumns,
   });
 }
 
@@ -109,7 +111,11 @@ export async function renderVisualMarkup(
   size: { width: number; height: number },
   /** The widget's columns, in order; a data table shows exactly these. */
   columns?: string[],
-  opts: { fetchPicture?: PictureFetch } = {},
+  opts: {
+    fetchPicture?: PictureFetch;
+    /** What the widget's query says each column is (R573): an average gets no total on paper either. */
+    queryColumns?: QueryColumns;
+  } = {},
 ): Promise<ServerVisual> {
   try {
     // A percent format's scale, read from the rows as on screen (R512): the
@@ -121,7 +127,7 @@ export async function renderVisualMarkup(
       return { kind: "markup", html: await printedMarkup(chart, rows, size, opts) };
     if (chart.type === "kpi") {
       const { kpiFigures } = await import("@/components/bi/biKpiFigures");
-      return { kind: "kpi", figures: kpiFigures(chart, rows) };
+      return { kind: "kpi", figures: kpiFigures(chart, rows, opts.queryColumns) };
     }
     if (chart.type === "table") {
       // The card's own table (R510): its formats, rules and totals. It shows
@@ -134,6 +140,7 @@ export async function renderVisualMarkup(
           columnFormats: chart.columnFormats,
           totals: chart.totals !== false,
           striped: chart.striped === true,
+          queryColumns: opts.queryColumns,
         }),
       );
       return { kind: "markup", html, bodyRows: rows.length };
@@ -149,7 +156,12 @@ export async function renderVisualMarkup(
       createElement(
         FixedChartSize.Provider,
         { value: size },
-        createElement(BiChartRender, { chart: printed, rows, fill: true }),
+        createElement(BiChartRender, {
+          chart: printed,
+          rows,
+          fill: true,
+          queryColumns: opts.queryColumns,
+        }),
       ),
     );
     return { kind: "markup", html };

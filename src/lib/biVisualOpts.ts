@@ -9,6 +9,7 @@ import type {
   BiPictogramIcon,
   ChartSpec,
 } from "@/lib/biAgent";
+import { isCombine, type Combine } from "@/lib/biCombine";
 
 export type VisualBand = { from: string; to: string; label: string };
 /** A note as the builder holds it: the x value as typed, and its text (R505). */
@@ -68,6 +69,8 @@ export type VisualOpts = {
   stackBars: boolean;
   linesLeft: boolean;
   region: "auto" | "world" | "us";
+  // R575: how rows that share a bar or a period combine; "auto" reads the column.
+  combine: "auto" | Combine;
 };
 
 export const VISUAL_OPTS_DEFAULT: VisualOpts = {
@@ -115,6 +118,7 @@ export const VISUAL_OPTS_DEFAULT: VisualOpts = {
   stackBars: false,
   linesLeft: false,
   region: "auto",
+  combine: "auto",
 };
 
 /** Visual types whose fields live in these options rather than the pane's. */
@@ -143,6 +147,33 @@ export const LEGEND_VISUALS = new Set([
   "pie",
   "combo",
   "radar",
+]);
+/**
+ * Types that combine rows sharing a bar, a slice, a cell, a place or a period
+ * (R574), and so take a "Combine rows" setting (R575). A Pareto chart and a
+ * pictogram show parts of a whole and always add up.
+ */
+export const COMBINE_VISUALS = new Set([
+  "bar",
+  "scolumn",
+  "hbar",
+  "shbar",
+  "line",
+  "area",
+  "pie",
+  "nightingale",
+  "funnel",
+  "waterfall",
+  "combo",
+  "treemap",
+  "radar",
+  "heatmap",
+  "map",
+  "bubblemap",
+  "barrace",
+  "calendar",
+  "smallmultiples",
+  "kpi",
 ]);
 /** Types that take notes pinned to an x value (R505). */
 export const NOTE_VISUALS = new Set(["line", "area", "bar", "scolumn"]);
@@ -241,6 +272,7 @@ export function visualOptsFrom(c: ChartSpec): VisualOpts {
     o.region = c.region === "us" || c.region === "world" ? c.region : "auto";
   }
   o.percentStack = c.percentStack === true;
+  o.combine = isCombine(c.combine) ? c.combine : "auto";
   o.legend = c.legend ?? "bottom";
   o.notes = (c.annotations ?? []).map((n) => ({ x: String(n.x), text: n.text }));
   if (c.type === "table") o.striped = c.striped === true;
@@ -416,6 +448,8 @@ export function visualAnalytics(
     out.percentStack = true;
   }
   if (LEGEND_VISUALS.has(type) && o.legend !== "bottom") out.legend = o.legend;
+  // "auto" is not a way to combine, so Automatic writes nothing.
+  if (COMBINE_VISUALS.has(type) && isCombine(o.combine)) out.combine = o.combine;
   if (NOTE_VISUALS.has(type)) {
     const notes = o.notes
       .filter((n) => n.x.trim() !== "" && n.text.trim() !== "")

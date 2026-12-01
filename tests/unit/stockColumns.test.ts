@@ -228,7 +228,7 @@ describe("a pivot", () => {
     expect(pv.whyBlank("Headcount")).toBe(
       "Not totalled: Headcount is a level at each Month, so adding Month values together counts it again",
     );
-    expect(pv.whyBlank("Hires")).toMatch(/averages, rates and percentages/);
+    expect(pv.whyBlank("Hires")).toMatch(/averages, rates, ratings and percentages/);
   });
 
   it("the same with months down the side", () => {

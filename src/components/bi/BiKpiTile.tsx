@@ -15,6 +15,7 @@ import { ResponsiveContainer } from "@/components/bi/biChartBox";
 import { kpiFigures, type KpiSpec } from "@/components/bi/biKpiFigures";
 import { prettyPeriod } from "@/lib/biPeriods";
 import { fmtBiValue } from "@/components/bi/biChartData";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 
 const GOOD = "text-emerald-600 dark:text-emerald-400";
 const BAD = "text-red-600 dark:text-red-400";
@@ -24,15 +25,18 @@ export function BiKpiTile({
   rows,
   large = false,
   fill = false,
+  queryColumns,
 }: {
   chart: KpiSpec;
   rows: Record<string, unknown>[];
   large?: boolean;
   fill?: boolean;
+  /** What the widget's query says each column is (R573); periods combine by it (R574). */
+  queryColumns?: QueryColumns;
 }) {
   const gradientId = useId().replace(/:/g, "");
   const fmt = (v: unknown) => fmtBiValue(v, chart);
-  const f = useMemo(() => kpiFigures(chart, rows), [chart, rows]);
+  const f = useMemo(() => kpiFigures(chart, rows, queryColumns), [chart, rows, queryColumns]);
   const centered = large || fill;
   const change = f.change;
 

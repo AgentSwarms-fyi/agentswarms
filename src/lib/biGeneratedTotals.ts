@@ -15,6 +15,8 @@
 // render, a failed query or an empty answer leaves the widget as it was —
 // still marked Partial, which is true.
 import { aggregationPlan, renderAggregateClauses } from "@/lib/biAggregate";
+import { chartCombine, measureCombiner } from "@/lib/biCombine";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { buildDirectQuerySql } from "@/lib/biDirectQuery";
 import type { BiWidget } from "@/lib/biDashboards";
 import type { SqlDialect } from "@/lib/semanticLayer";
@@ -33,7 +35,13 @@ export async function aggregateCappedWidget(args: {
   const w = args.widget;
   if (!w.truncated || !w.agg_pushdown || !w.sql || !w.chart) return false;
   const columns = w.columns ?? [];
-  const plan = aggregationPlan(w.chart);
+  // Each measure combined as the chart would (R574), read from the capped rows.
+  const plan = aggregationPlan(w.chart, {
+    combiner: measureCombiner(
+      Array.isArray(w.rows) ? w.rows : [],
+      chartCombine(w.chart, widgetQueryColumns(w)),
+    ),
+  });
   if (!plan || !renderAggregateClauses(plan, columns, args.dialect)) return false;
   const sql = buildDirectQuerySql({
     baseSql: w.sql,

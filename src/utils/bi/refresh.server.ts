@@ -55,6 +55,9 @@ import { restateWidgetNote } from "@/lib/biTitleClaims";
 import { restateWidgetNarrative } from "@/lib/biNumericClaims";
 import { STAGING_PREFIX } from "@/lib/datasetParse";
 import { kpiHeadlineValue } from "@/lib/biPeriods";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
+import { isFrequentCadence, nextRunAfter } from "@/lib/biScheduleCadence";
+import { chartCombine, measureCombiner } from "@/lib/biCombine";
 import { localEngineName } from "@/utils/data/localEngine.server";
 import { scanDatasetRows } from "@/utils/data/datasetRows.server";
 import type { QueryVia } from "@/lib/queryLog";
@@ -414,7 +417,10 @@ function widgetQuerySql(
 ): string {
   const sql = w.sql!;
   const chart = w.chart as ChartSpec | undefined;
-  const plan = w.agg_pushdown ? aggregationPlan(chart, { preserve }) : null;
+  // The database combines each measure as the chart would (R574).
+  const plan = w.agg_pushdown
+    ? aggregationPlan(chart, { preserve, combiner: widgetCombiner(w, chart) })
+    : null;
   if (!plan && !incremental) return sql;
   return buildDirectQuerySql({
     baseSql: sql,
@@ -429,6 +435,17 @@ function widgetQuerySql(
     dialect,
     rowCap: WIDGET_ROW_CAP,
   });
+}
+
+/**
+ * How a widget's measures combine, read from its query and its last snapshot
+ * (R574). The snapshot is what the rows looked like; the query is what they are.
+ */
+function widgetCombiner(w: WidgetJson, chart: ChartSpec | undefined) {
+  return measureCombiner(
+    Array.isArray(w.rows) ? w.rows : [],
+    chartCombine(chart, widgetQueryColumns(w)),
+  );
 }
 
 /** The incremental window for a widget, or undefined for a full refresh. */
@@ -630,6 +647,11 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
   failures: string[];
   /** Human-readable "what changed vs the previous snapshots" lines. */
   changes: string[];
+  /**
+   * Someone saved the dashboard while it refreshed, so its document was left
+   * alone (R576). The data still landed in the results store.
+   */
+  documentSkipped: boolean;
 }> {
   // `updated_at` is read as an optimistic-concurrency token: the editor
   // autosaves the whole widgets array from browser state, so without a guard a
@@ -700,10 +722,15 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
     .eq("updated_at", readUpdatedAt)
     .select("id");
   if (upErr) throw new Error(upErr.message);
-  if (!written || written.length === 0) {
-    throw new Error(
-      "Dashboard changed while refreshing (concurrent edit) — skipped this cycle to avoid " +
-        "overwriting it; the next scheduled refresh will retry.",
+  // Lost the race to an edit: the edit is kept, and so is the data, which
+  // landed above. Until R576 this failed the whole refresh with a
+  // notification, though every number had already been stored; a schedule
+  // every five minutes beside an open editor reported a failure each time.
+  // Open views read the new rows from the results store (biDashboardDataStamp).
+  const documentSkipped = !written || written.length === 0;
+  if (documentSkipped) {
+    console.info(
+      `[bi-refresh] dashboard ${dashboardId} was saved while refreshing; its rows landed, its document was left as saved.`,
     );
   }
 
@@ -719,6 +746,7 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
     shown,
     failures,
     changes: computeSnapshotChanges(withTokensFilled(before, atDefaults), shown),
+    documentSkipped,
   };
 }
 
@@ -758,8 +786,10 @@ export function computeSnapshotChanges(before: WidgetJson[], after: WidgetJson[]
     const title = w.title ?? "Widget";
 
     if (chart.type === "kpi" && chart.valueField) {
-      const a = Number(kpiHeadlineValue(chart, oldRows));
-      const b = Number(kpiHeadlineValue(chart, newRows));
+      // Both read by the current query (R574): what the column is did not change.
+      const kinds = widgetQueryColumns(w);
+      const a = Number(kpiHeadlineValue(chart, oldRows, kinds));
+      const b = Number(kpiHeadlineValue(chart, newRows, kinds));
       if (Number.isFinite(a) && Number.isFinite(b) && a !== b) {
         const pct = a !== 0 ? ((b - a) / Math.abs(a)) * 100 : null;
         if (pct === null || Math.abs(pct) >= 2) {
@@ -967,7 +997,7 @@ export function buildReportDigest(
   const kpiCells = kpis
     .slice(0, 6)
     .map((w) => {
-      const v = kpiHeadlineValue(w.chart as ChartFields | undefined, w.rows);
+      const v = kpiHeadlineValue(w.chart as ChartFields | undefined, w.rows, widgetQueryColumns(w));
       return `<td style="padding:10px 14px;border:1px solid #e5e7eb;border-radius:8px">
         <div style="font-size:11px;color:#6b7280">${w.title ?? ""}</div>
         <div style="font-size:20px;font-weight:600">${fmtNum(v)}</div></td>`;
@@ -998,7 +1028,11 @@ export function buildReportDigest(
     (changes.length ? `What changed:\n${changes.join("\n")}\n\n` : "") +
     kpis
       .map((w) => {
-        const v = kpiHeadlineValue(w.chart as ChartFields | undefined, w.rows);
+        const v = kpiHeadlineValue(
+          w.chart as ChartFields | undefined,
+          w.rows,
+          widgetQueryColumns(w),
+        );
         return `${w.title}: ${fmtNum(v)}`;
       })
       .join("\n") +
@@ -1310,24 +1344,13 @@ export async function evaluateAlerts(
 
 // ── Schedule processing ──────────────────────────────────────────────────
 
-/** Next run after `from`, in UTC. Pure — exported for tests. */
+/**
+ * Next run after `from`, in UTC. Pure — exported for tests. Since R576 a
+ * schedule can run every 5, 15 or 30 minutes (lib/biScheduleCadence, which the
+ * schedule dialog shares).
+ */
 export function computeNextRun(cadence: string, atHour: number, weekday: number, from: Date): Date {
-  const next = new Date(from.getTime());
-  if (cadence === "hourly") {
-    next.setUTCMinutes(0, 0, 0);
-    next.setUTCHours(next.getUTCHours() + 1);
-    return next;
-  }
-  next.setUTCHours(atHour, 0, 0, 0);
-  if (cadence === "daily") {
-    if (next <= from) next.setUTCDate(next.getUTCDate() + 1);
-    return next;
-  }
-  // weekly
-  const delta = (weekday - next.getUTCDay() + 7) % 7;
-  next.setUTCDate(next.getUTCDate() + delta);
-  if (next <= from) next.setUTCDate(next.getUTCDate() + 7);
-  return next;
+  return nextRunAfter(cadence, atHour, weekday, from);
 }
 
 let lastProcessed = 0;
@@ -1362,8 +1385,12 @@ export async function processDueSchedules(force = false): Promise<number> {
           () => 0,
         );
         await evaluateAlerts(s.dashboard_id, res.name, res.userId, res.widgets);
+        // A schedule every few minutes (R576) keeps the data current and
+        // still checks alerts, but a note or an e-mail per run would be a
+        // message every five minutes.
+        const frequent = isFrequentCadence(s.cadence);
         // Insight digest: notify what moved since the previous snapshots.
-        if (res.changes.length > 0) {
+        if (!frequent && res.changes.length > 0) {
           await notify(
             res.userId,
             `What changed — "${res.name}"`,
@@ -1373,7 +1400,7 @@ export async function processDueSchedules(force = false): Promise<number> {
           );
         }
         // Scheduled email report: digest of the freshly refreshed snapshots.
-        if (s.email_report) {
+        if (s.email_report && !frequent) {
           const to = await ownerEmail(res.userId);
           if (to) {
             const digest = buildReportDigest(res.name, res.shown, res.changes);

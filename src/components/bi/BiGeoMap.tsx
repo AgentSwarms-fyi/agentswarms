@@ -12,6 +12,8 @@
 // between. Unmatched rows are counted and surfaced, never silently dropped.
 import { useMemo, useRef, useState } from "react";
 import { fmtBiNumber } from "@/components/bi/biChartData";
+import type { Combiner } from "@/lib/biCombine";
+import { placeValues, type PlaceValue } from "./biGeoValues";
 import { resolveCountry } from "@/lib/countryMatch";
 import { chooseMapRegion, resolveUsState, type MapRegion } from "@/lib/usStateMatch";
 import { COUNTRY_INDEX, COUNTRY_SHAPES, VIEW_H, VIEW_W, type GeoShape } from "./countryAtlas";
@@ -45,10 +47,13 @@ export function BiGeoMap({
   region,
   onElementClick,
   selectedValue,
+  combiner,
 }: {
   rows: Record<string, unknown>[];
   locationField: string;
   valueField: string;
+  /** How rows for one place combine when they do not add up (R575). */
+  combiner?: Combiner;
   mode: "fill" | "bubble";
   /** Countries or US states; unset chooses from the values (R506). */
   region?: MapRegion;
@@ -104,27 +109,13 @@ export function BiGeoMap({
     });
   }
 
-  const { values, unmatched, max } = useMemo(() => {
-    const values = new Map<string, { shape: GeoShape; value: number; raw: string }>();
-    let unmatched = 0;
-    if (typeof atlas === "string") return { values, unmatched, max: 0 };
-    for (const row of rows) {
-      const shape = atlas.lookup(row[locationField]);
-      const v = Number(row[valueField]);
-      if (!shape || !Number.isFinite(v)) {
-        unmatched++;
-        continue;
-      }
-      const prev = values.get(shape.key);
-      values.set(shape.key, {
-        shape,
-        value: (prev?.value ?? 0) + v,
-        raw: prev?.raw ?? String(row[locationField]),
-      });
-    }
-    const max = Math.max(...[...values.values()].map((e) => e.value), 0);
-    return { values, unmatched, max };
-  }, [atlas, rows, locationField, valueField]);
+  const { values, unmatched, max } = useMemo(
+    () =>
+      typeof atlas === "string"
+        ? { values: new Map<string, PlaceValue>(), unmatched: 0, max: 0 }
+        : placeValues(rows, atlas.lookup, locationField, valueField, combiner),
+    [atlas, rows, locationField, valueField, combiner],
+  );
 
   // Atlas key of the cross-filtered place (if any), so we can outline it.
   const selectedKey = useMemo(

@@ -13,6 +13,7 @@ import { visualFields } from "@/components/bi/biDrawHelpers";
 import type { ChartSpec } from "@/lib/biAgent";
 import { resolvePercentOf } from "@/lib/biChartFields";
 import { suggestNarratives } from "@/lib/biInsights";
+import { queryNotAdditive } from "@/lib/biQueryColumns";
 import { snapshotRows, type BiWidget } from "@/lib/biDashboards";
 import { toast } from "sonner";
 
@@ -46,8 +47,10 @@ export function BiSuggestedNarratives({
       stated,
       3,
       visualFields(chart),
+      // An average under a plain name is ranked as one (R573).
+      queryNotAdditive(base.sql, columns),
     );
-  }, [columns, rows, chart]);
+  }, [columns, rows, chart, base.sql]);
   if (list.length === 0) return null;
   return (
     <div className="space-y-1.5 rounded-lg border border-border/60 p-2">

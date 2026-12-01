@@ -91,6 +91,7 @@ import { resolvePercentOf, unshownRows } from "@/lib/biChartFields";
 import { measureDisplayName } from "@/lib/biFieldQuery";
 import { isOntologySpec } from "@/lib/biOntology";
 import type { BiNumberFormat, BiRefLine, ChartSpec } from "@/lib/biAgent";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import {
   autoDateGrain,
   bucketRowsX,
@@ -117,8 +118,10 @@ import {
   seriesColors,
   scaleSpokes,
   aggregateByField,
+  combinedNoteOf,
   toBiNumber,
 } from "./biChartData";
+import { ADD_UP, PERIOD_AT, chartCombine, measureCombiner, type Combiner } from "@/lib/biCombine";
 
 /** Y position for a configured reference line (null = don't draw). For an
  *  "avg" line we average across every value key, so a multi-series (pivoted)
@@ -217,6 +220,8 @@ function BiChartRenderInner({
   fill = false,
   onElementClick,
   selectedValue,
+  queryColumns,
+  combiner = ADD_UP,
 }: {
   chart: ChartSpec;
   rows: Record<string, unknown>[];
@@ -228,6 +233,13 @@ function BiChartRenderInner({
   onElementClick?: (column: string, value: string) => void;
   /** Currently cross-filtered value — used by the map to outline the pick. */
   selectedValue?: string | null;
+  /** What the widget's query says each column is (R573). */
+  queryColumns?: QueryColumns;
+  /**
+   * How each measure's rows combine where several share a bar, a slice or a
+   * point (R574), read from every row of the widget, not just a drill's.
+   */
+  combiner?: Combiner;
 }) {
   const gradientId = useId();
   // The chart's measured width (R505), so category labels are judged against
@@ -273,7 +285,17 @@ function BiChartRenderInner({
   const primaryStroke = "var(--primary)";
   const tick = { fontSize: tickSize, fill: axisStroke } as const;
   const fmt = (v: unknown) => fmtBiValue(v, chart);
-  const tooltipFmt = (v: unknown) => fmt(v);
+  // A value made from several rows that do not add up says how (R574):
+  // "24.5 (average of 23)", "344 (latest, 2025-06-01)".
+  const withNote = (text: string, item?: { payload?: unknown; dataKey?: unknown }) => {
+    const note = combinedNoteOf(item?.payload, String(item?.dataKey ?? ""));
+    return note ? `${text} (${note})` : text;
+  };
+  const tooltipFmt = (
+    v: unknown,
+    _name?: unknown,
+    item?: { payload?: unknown; dataKey?: unknown },
+  ) => withNote(fmt(v), item);
   const clickable = Boolean(onElementClick);
   // More measures as their own series (R499); only names, de-duplicated.
   const extra = (Array.isArray(chart.extraMeasures) ? chart.extraMeasures : []).filter(
@@ -358,11 +380,21 @@ function BiChartRenderInner({
 
   if (chart.type === "kpi") {
     // Plain, or the latest period against the one before (R498).
-    return <BiKpiTile chart={chart} rows={rows} large={large} fill={fill} />;
+    return (
+      <BiKpiTile chart={chart} rows={rows} large={large} fill={fill} queryColumns={queryColumns} />
+    );
   }
 
   if (chart.type === "insight") {
-    return <BiInsightBody chart={chart} rows={rows} large={large} fill={fill} />;
+    return (
+      <BiInsightBody
+        chart={chart}
+        rows={rows}
+        large={large}
+        fill={fill}
+        queryColumns={queryColumns}
+      />
+    );
   }
 
   // R500: cards, start→finish ranges, radial bars, rank over time.
@@ -405,14 +437,14 @@ function BiChartRenderInner({
   if (chart.type === "calendar") {
     return (
       <div className={`${heightClass} w-full`}>
-        <BiCalendar chart={chart} rows={rows} />
+        <BiCalendar chart={chart} rows={rows} combiner={combiner} />
       </div>
     );
   }
   if (chart.type === "smallmultiples") {
     return (
       <div className={`${heightClass} w-full`}>
-        <BiSmallMultiples chart={chart} rows={rows} />
+        <BiSmallMultiples chart={chart} rows={rows} combiner={combiner} />
       </div>
     );
   }
@@ -472,6 +504,7 @@ function BiChartRenderInner({
         valueField={chart.valueField}
         onElementClick={onElementClick}
         scale={chart.scale}
+        combiner={combiner}
       />
     );
   }
@@ -504,6 +537,7 @@ function BiChartRenderInner({
         condFormat={chart.condFormat}
         columnFormats={chart.columnFormats}
         format={chart}
+        queryColumns={queryColumns}
       />
     );
   }
@@ -520,6 +554,7 @@ function BiChartRenderInner({
           onElementClick ? (value) => onElementClick(chart.locationField, value) : undefined
         }
         selectedValue={selectedValue}
+        combiner={combiner}
       />
     );
   }
@@ -528,11 +563,13 @@ function BiChartRenderInner({
     const seriesField = "seriesField" in chart ? chart.seriesField : undefined;
     const stacked = chart.type === "scolumn" ? true : chart.stacked;
     const pivoted = seriesField
-      ? pivotSeries(rows, chart.xField, chart.yField, seriesField)
+      ? pivotSeries(rows, chart.xField, chart.yField, seriesField, undefined, combiner)
       : extra.length
-        ? measureSeries(rows, chart.xField, [chart.yField, ...extra])
+        ? measureSeries(rows, chart.xField, [chart.yField, ...extra], combiner)
         : null;
-    const barAgg = pivoted ? pivoted.data : aggregateByField(rows, chart.xField, [chart.yField]);
+    const barAgg = pivoted
+      ? pivoted.data
+      : aggregateByField(rows, chart.xField, [chart.yField], combiner);
     // R505: a 100% stack draws each part as its share of the column.
     const barPct = Boolean(chart.percentStack && stacked && pivoted);
     const barRaw = barPct && pivoted ? percentShares(barAgg, pivoted.series) : barAgg;
@@ -717,7 +754,7 @@ function BiChartRenderInner({
   }
 
   if (chart.type === "hbar") {
-    const hbarData = aggregateByField(rows, chart.xField, [chart.yField]);
+    const hbarData = aggregateByField(rows, chart.xField, [chart.yField], combiner);
     const handleClick = onElementClick
       ? (data: { payload?: Record<string, unknown> }) => {
           const v = data?.payload?.[chart.xField];
@@ -788,12 +825,15 @@ function BiChartRenderInner({
           chart.yField,
           chart.seriesField,
           chart.colorField ? 40 : undefined,
+          combiner,
         )
       : extra.length
-        ? measureSeries(rows, chart.xField, [chart.yField, ...extra])
+        ? measureSeries(rows, chart.xField, [chart.yField, ...extra], combiner)
         : null;
     // Analytics overlays apply to single-series lines only.
-    let data = pivoted ? pivoted.data : aggregateByField(rows, chart.xField, [chart.yField]);
+    let data = pivoted
+      ? pivoted.data
+      : aggregateByField(rows, chart.xField, [chart.yField], combiner);
     let hasForecast = false;
     if (!pivoted) {
       if (chart.running) data = cumulative(data, chart.yField);
@@ -1090,13 +1130,15 @@ function BiChartRenderInner({
 
   if (chart.type === "area") {
     const pivoted = chart.seriesField
-      ? pivotSeries(rows, chart.xField, chart.yField, chart.seriesField)
+      ? pivotSeries(rows, chart.xField, chart.yField, chart.seriesField, undefined, combiner)
       : extra.length
-        ? measureSeries(rows, chart.xField, [chart.yField, ...extra])
+        ? measureSeries(rows, chart.xField, [chart.yField, ...extra], combiner)
         : null;
     // Analytics overlays apply to single-series areas only (mirrors the line
     // chart) — running total and the prior-period/-year comparison.
-    let data = pivoted ? pivoted.data : aggregateByField(rows, chart.xField, [chart.yField]);
+    let data = pivoted
+      ? pivoted.data
+      : aggregateByField(rows, chart.xField, [chart.yField], combiner);
     if (!pivoted) {
       if (chart.running) data = cumulative(data, chart.yField);
       if (chart.compare === "prior_period") {
@@ -1237,7 +1279,7 @@ function BiChartRenderInner({
   }
 
   if (chart.type === "pie") {
-    const pieData = aggregateByField(rows, chart.nameField, [chart.valueField]);
+    const pieData = aggregateByField(rows, chart.nameField, [chart.valueField], combiner);
     return (
       <div className={`${heightClass} w-full`}>
         <ResponsiveContainer width="100%" height="100%">
@@ -1288,7 +1330,7 @@ function BiChartRenderInner({
     // itself from the SAME rows the bars use — computing it twice would let
     // the labels and the bars disagree.
     const { bars: comboBars, lines: comboLines } = comboSeries(chart, rows);
-    const comboData = aggregateByField(rows, chart.xField, [...comboBars, ...comboLines]);
+    const comboData = aggregateByField(rows, chart.xField, [...comboBars, ...comboLines], combiner);
     const comboCat = catAxis(comboData, chart.xField);
     const linesLeft = chart.lineAxis === "left";
     const lineKeys = new Set(comboLines);
@@ -1343,8 +1385,15 @@ function BiChartRenderInner({
               itemStyle={labelStyle}
               // Lines on their own axis are another unit (a count beside
               // revenue), so they are not given the bars' currency.
-              formatter={(v: unknown, _n: unknown, item: { dataKey?: unknown }) =>
-                !linesLeft && lineKeys.has(String(item?.dataKey)) ? fmtBiNumber(v) : fmt(v)
+              formatter={(
+                v: unknown,
+                _n: unknown,
+                item: { dataKey?: unknown; payload?: unknown },
+              ) =>
+                withNote(
+                  !linesLeft && lineKeys.has(String(item?.dataKey)) ? fmtBiNumber(v) : fmt(v),
+                  item,
+                )
               }
             />
             {[
@@ -1458,7 +1507,7 @@ function BiChartRenderInner({
   }
 
   if (chart.type === "funnel") {
-    const funnelData = aggregateByField(rows, chart.nameField, [chart.valueField]);
+    const funnelData = aggregateByField(rows, chart.nameField, [chart.valueField], combiner);
     return (
       <div className={`${heightClass} w-full`}>
         <ResponsiveContainer width="100%" height="100%">
@@ -1503,7 +1552,7 @@ function BiChartRenderInner({
 
   if (chart.type === "waterfall") {
     let cum = 0;
-    const wf = aggregateByField(rows, chart.xField, [chart.yField]).map((r) => {
+    const wf = aggregateByField(rows, chart.xField, [chart.yField], combiner).map((r) => {
       const v = Number(r[chart.yField]) || 0;
       const base = v >= 0 ? cum : cum + v;
       cum += v;
@@ -1566,6 +1615,7 @@ function BiChartRenderInner({
       rows,
       chart.nameField,
       tileMeasure ? [chart.valueField, tileMeasure] : [chart.valueField],
+      combiner,
     )
       .map((r) => ({
         name: String(r[chart.nameField] ?? "—"),
@@ -1640,7 +1690,14 @@ function BiChartRenderInner({
   }
 
   if (chart.type === "shbar") {
-    const pivoted = pivotSeries(rows, chart.xField, chart.yField, chart.seriesField);
+    const pivoted = pivotSeries(
+      rows,
+      chart.xField,
+      chart.yField,
+      chart.seriesField,
+      undefined,
+      combiner,
+    );
     // R505: each bar as 100%, split into its parts' shares.
     const shPct = chart.percentStack === true;
     const shData = shPct ? percentShares(pivoted.data, pivoted.series) : pivoted.data;
@@ -1725,7 +1782,7 @@ function BiChartRenderInner({
     const pivoted = spokes
       ? spokes
       : chart.seriesField
-        ? pivotSeries(rows, chart.xField, chart.yField, chart.seriesField)
+        ? pivotSeries(rows, chart.xField, chart.yField, chart.seriesField, undefined, combiner)
         : null;
     const angleKey = spokes ? spokes.spokeKey : chart.xField;
     // Measures as spokes are different units, so each spoke is on its own
@@ -1736,7 +1793,7 @@ function BiChartRenderInner({
         ? scaleSpokes(spokes.data, spokes.series)
         : pivoted
           ? pivoted.data
-          : aggregateByField(rows, chart.xField, [chart.yField])
+          : aggregateByField(rows, chart.xField, [chart.yField], combiner)
     ).slice(0, 12);
     const radarTooltip = spokes
       ? (v: unknown, name: unknown, item: { payload?: Record<string, unknown> }) =>
@@ -1844,6 +1901,7 @@ function BiChartRenderInner({
         format={chart}
         onElementClick={onElementClick}
         topN={chart.topN}
+        combiner={combiner}
       />
     );
   }
@@ -1856,6 +1914,7 @@ function BiChartRenderInner({
         valueField={chart.valueField}
         format={chart}
         onElementClick={onElementClick}
+        combiner={combiner}
       />
     );
   }
@@ -2101,11 +2160,17 @@ export function BiChartRender({
   onElementClick,
   onDrillChange,
   selectedValue,
+  queryColumns,
 }: {
   chart: ChartSpec;
   rows: Record<string, unknown>[];
   large?: boolean;
   fill?: boolean;
+  /**
+   * What the widget's query says each column is (R573): a matrix leaves an
+   * average's totals empty, and a ranked narrative ranks by its average.
+   */
+  queryColumns?: QueryColumns;
   onElementClick?: (column: string, value: string) => void;
   /** Currently cross-filtered value — used by the map to outline the pick. */
   selectedValue?: string | null;
@@ -2122,6 +2187,14 @@ export function BiChartRender({
 }) {
   const [drillPath, setDrillPath] = useState<DrillEntry[]>([]);
   const [grainOverride, setGrainOverride] = useState<"auto" | DateGrain | null>(null);
+  // How each measure combines (R574), read from every row: a drill into one
+  // region must not turn an average into an amount.
+  // The chart's own "Combine rows" setting outranks the rules (R575).
+  const combiner = useMemo(
+    () => measureCombiner(rows, chartCombine(chart, queryColumns)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, queryColumns, chart.format, chart.combine],
+  );
 
   const drillFields = (chart.drillFields ?? []).filter(Boolean);
   const drillable =
@@ -2166,7 +2239,14 @@ export function BiChartRender({
           : ({ ...chart, xField: f } as ChartSpec);
     }
     const regroups = isTime && xKey && showGrainToggle && grain !== "auto";
+    // A level read at its latest date needs the date the axis is about to
+    // relabel: March, not "2025-Q1", is the quarter's latest (R574).
+    const keepWhen = (list: Record<string, unknown>[]) =>
+      xKey && combiner.period() === xKey
+        ? list.map((row) => (PERIOD_AT in row ? row : { ...row, [PERIOD_AT]: row[xKey] }))
+        : list;
     if (regroups) {
+      r = keepWhen(r);
       r = bucketRowsX(r, xKey, grain as DateGrain);
     } else if (xKey && (grain === "auto" || !isTime)) {
       // Auto: make the axis readable without changing what it reports. This
@@ -2175,13 +2255,13 @@ export function BiChartRender({
       // stored on a chart that cannot regroup by one (a combo, small
       // multiples) is not a reason to leave its timestamps raw (R507).
       const auto = autoDateGrain(r, xKey);
-      if (auto) r = labelRowsX(r, xKey, auto);
+      if (auto) r = labelRowsX(keepWhen(r), xKey, auto);
     }
     // A percent format's scale is read from every row (R512), so a drill
     // into one region cannot flip 14% to 0.14%.
     return { effChart: resolvePercentOf(c, rows), effRows: r };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chart, rows, drillable, drillPath, drillKey, isTime, xKey, showGrainToggle, grain]);
+  }, [chart, rows, drillable, drillPath, drillKey, isTime, xKey, showGrainToggle, grain, combiner]);
 
   const drillClick = drillable
     ? (column: string, value: string) => {
@@ -2202,6 +2282,8 @@ export function BiChartRender({
       fill={fill}
       onElementClick={drillable || onElementClick ? drillClick : undefined}
       selectedValue={selectedValue}
+      queryColumns={queryColumns}
+      combiner={combiner}
     />
   );
   if (!hasControls) return inner;

@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 
 import { BiChartRender } from "@/components/bi/BiChartRender";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { fmtBiValue } from "@/components/bi/biChartData";
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
 import { ShareAnalystDialog } from "@/components/bi/ShareAnalystDialog";
@@ -2316,7 +2317,11 @@ function TurnView({
                     data-analysis-chart={`${index}-${i}`}
                     className="rounded-lg border border-border/60 bg-card p-2"
                   >
-                    <BiChartRender chart={s.chart} rows={s.rows} />
+                    <BiChartRender
+                      chart={s.chart}
+                      rows={s.rows}
+                      queryColumns={widgetQueryColumns(s)}
+                    />
                   </div>
                 )}
                 <div className="max-h-44 overflow-auto rounded border border-border/50">

@@ -55,6 +55,7 @@ import { askedVisualsForSteps } from "@/lib/analystVisuals";
 import { reconcileChartFields } from "@/lib/biChartFields";
 import { readableCell, readableDecimals } from "@/lib/readableNumbers";
 import type { DatasetMeta, QueryResult } from "@/lib/sqlEngine";
+import { widgetQueryColumns, type QueryColumn } from "@/lib/biQueryColumns";
 import type { SemanticFilter, SemanticQuery, TimeGrain } from "@/lib/semanticLayer";
 import type { MetricDelta, ScenarioChange, ScenarioParameter } from "@/lib/analystScenario";
 import type { TurnVerification } from "@/lib/analystVerification";
@@ -111,6 +112,11 @@ export type ScoreRank = { by: string; desc: boolean; limit?: number };
 export type AnalystStep = {
   goal: string;
   sql?: string;
+  /**
+   * What `sql` says each column is, in its place on a public embed (R573),
+   * so an average is no more totalled there than on the owner's screen.
+   */
+  query_columns?: Record<string, QueryColumn>;
   columns?: string[];
   /** Trimmed result sample (ANALYST_ROW_CAP rows) — the trace, not a store. */
   rows?: Record<string, unknown>[];
@@ -669,7 +675,10 @@ export function sanitizePublicTurn(turn: AnalystTurn): AnalystTurn {
     ...turn,
     steps: turn.steps.map((s) => {
       const { sql: _sql, semantic: _semantic, ...safe } = s;
-      return safe;
+      // What the query says about each column stays (R573): column and
+      // function names only, both already on the page.
+      const kinds = widgetQueryColumns(s);
+      return kinds.size > 0 ? { ...safe, query_columns: Object.fromEntries(kinds) } : safe;
     }),
   };
 }
@@ -1694,6 +1703,8 @@ export function describeStepResult(
   maxRows = QUOTE_ROWS_UP_TO,
   /** Columns a trained model added to the rows — listed as estimates, never fed to the arithmetic. */
   estimates: string[] = [],
+  /** The step's query, read for its averages (R573). */
+  sql?: string,
 ): string {
   // Two shapes get arithmetic attached before the model ever sees them, so
   // the write-up cites computed values instead of eyeballing columns: a
@@ -1723,7 +1734,7 @@ export function describeStepResult(
     ? `\nMODEL ESTIMATES (added to the rows after the query; in no table): ${estimated.join(", ")}`
     : "";
   if (result.rows.length === 0 || result.rows.length > maxRows) {
-    return describeResultFacts(result) + estimateNote + extra;
+    return describeResultFacts(result, sql) + estimateNote + extra;
   }
   const cell = (v: unknown) => {
     if (v === null || v === undefined) return "null";
@@ -1760,7 +1771,10 @@ export function scoredLabel(s: ScoredDisclosure): string {
  * arithmetic. One helper so the three prompts that read a result cannot
  * disagree about which columns the SQL produced.
  */
-export function stepFacts(result: QueryResult | null, step: Pick<AnalystStep, "scored">): string {
+export function stepFacts(
+  result: QueryResult | null,
+  step: Pick<AnalystStep, "scored" | "sql">,
+): string {
   // A scored step's rows ARE the answer — up to the scoring cap, they are
   // quoted in full. Measured live: fifteen scored orders were summarised
   // (rows > QUOTE_ROWS_UP_TO), so the write-up saw "order_id total=22104"
@@ -1770,6 +1784,7 @@ export function stepFacts(result: QueryResult | null, step: Pick<AnalystStep, "s
         result,
         step.scored ? Math.max(QUOTE_ROWS_UP_TO, ANALYST_SCORE_CAP) : QUOTE_ROWS_UP_TO,
         step.scored?.columns ?? [],
+        step.sql,
       )
     : "(no result)";
 }

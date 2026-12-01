@@ -1,4 +1,5 @@
 import type { BiNumberFormat } from "@/lib/biAgent";
+import { Combined, PERIOD_AT, combinedNote, type Combine, type Combiner } from "@/lib/biCombine";
 
 /**
  * XAxis props for a CATEGORY axis, so labels are never silently dropped.
@@ -169,16 +170,26 @@ export function fmtBiValue(v: unknown, opts?: BiNumberFormat | BiFormatOptions):
 }
 
 /**
- * Group rows by a category field, SUMMING the given value fields — so a
+ * Group rows by a category field, combining the given value fields — so a
  * result with repeated categories (e.g. two "EU" rows) renders one slice /
  * bar / stage per category instead of duplicates. Value fields are coerced
  * to numbers; first-seen category order is preserved.
+ *
+ * Rows are ADDED UP unless the combiner says a measure is something else
+ * (R574): an average is averaged, a MIN or MAX keeps the lowest or highest,
+ * and a level takes its latest date. Infant mortality by region, an average
+ * per region and year, added twenty-three years of averages together.
  */
 export function aggregateByField(
   rows: Record<string, unknown>[],
   keyField: string,
   valueFields: string[],
+  combiner?: Combiner,
 ): Record<string, unknown>[] {
+  const hows = valueFields.map((f) => combiner?.how(f) ?? "sum");
+  if (combiner && hows.some((h) => h !== "sum")) {
+    return combineRows(rows, (r) => String(r[keyField]), valueFields, hows, combiner);
+  }
   const order: string[] = [];
   const byKey = new Map<string, Record<string, unknown>>();
   for (const r of rows) {
@@ -204,8 +215,106 @@ export function aggregateByField(
 }
 
 /**
+ * The key a combined value's note is kept under, for the tooltip: "average of
+ * 23", "latest, 2025-06-01". Added-up values have none.
+ */
+export const combinedNoteKey = (key: string) => `__how:${key}`;
+
+/** The note a tooltip shows beside a value, read from its chart row. */
+export function combinedNoteOf(row: unknown, key: string): string {
+  if (!row || typeof row !== "object") return "";
+  const r = row as Record<string, unknown>;
+  const note =
+    r[combinedNoteKey(key)] ??
+    (r.payload as Record<string, unknown> | undefined)?.[combinedNoteKey(key)];
+  return typeof note === "string" ? note : "";
+}
+
+/**
+ * The rows a "latest" measure is ordered by: the date a relabelled axis kept
+ * (PERIOD_AT), else the column that dates the rows.
+ */
+export function whenOf(r: Record<string, unknown>, period: string | null): unknown {
+  if (period === null) return undefined;
+  return PERIOD_AT in r ? r[PERIOD_AT] : r[period];
+}
+
+function combineRows(
+  rows: Record<string, unknown>[],
+  keyOf: (r: Record<string, unknown>) => string,
+  valueFields: string[],
+  hows: Combine[],
+  combiner: Combiner,
+): Record<string, unknown>[] {
+  const period = hows.includes("latest") ? combiner.period() : null;
+  const order: string[] = [];
+  const byKey = new Map<string, { row: Record<string, unknown>; acc: Combined[] }>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    let g = byKey.get(k);
+    if (!g) {
+      g = { row: { ...r }, acc: hows.map((h) => new Combined(h, period !== null)) };
+      byKey.set(k, g);
+      order.push(k);
+    }
+    const when = whenOf(r, period);
+    for (let i = 0; i < valueFields.length; i++) {
+      const v = toBiNumber(r[valueFields[i]]);
+      if (v !== null) g.acc[i].add(v, when);
+    }
+  }
+  return order.map((k) => {
+    const { row, acc } = byKey.get(k)!;
+    valueFields.forEach((f, i) => writeCombined(row, f, acc[i]));
+    return row;
+  });
+}
+
+/** A combined value onto its row, with what the tooltip says about it. */
+function writeCombined(row: Record<string, unknown>, key: string, acc: Combined): void {
+  const v = acc.value;
+  if (v === null) return;
+  row[key] = v;
+  const note = combinedNote(acc.how, acc.n, acc.spanned ? acc.atRaw : undefined);
+  if (note) row[combinedNoteKey(key)] = note;
+}
+
+/**
+ * One value per key for a measure that does not add up (R575): a heatmap's
+ * cells, a map's places, a race's frames, a rose's petals. These visuals
+ * group rows themselves; null when the combiner adds the measure up, so each
+ * keeps its own sum exactly as it was.
+ */
+export function combinedByKey(
+  rows: Record<string, unknown>[],
+  keyOf: (r: Record<string, unknown>) => string | null,
+  valueField: string,
+  combiner?: Combiner,
+): Map<string, number> | null {
+  const how = combiner?.how(valueField) ?? "sum";
+  if (how === "sum") return null;
+  const period = how === "latest" ? combiner!.period() : null;
+  const acc = new Map<string, Combined>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    const v = toBiNumber(r[valueField]);
+    if (k === null || v === null) continue;
+    let a = acc.get(k);
+    if (!a) acc.set(k, (a = new Combined(how, period !== null)));
+    a.add(v, whenOf(r, period));
+  }
+  const out = new Map<string, number>();
+  for (const [k, a] of acc) {
+    const v = a.value;
+    if (v !== null) out.set(k, v);
+  }
+  return out;
+}
+
+/**
  * Pivot long-format rows (x, series, value) into recharts' wide format:
- * one object per x with a numeric key per series (values summed).
+ * one object per x with a numeric key per series (values summed, or combined
+ * as the measure says: R574).
  */
 export function pivotSeries(
   rows: Record<string, unknown>[],
@@ -215,9 +324,13 @@ export function pivotSeries(
   /** More than the default 12 where each series is told apart by its own
    *  colour (R500): a race's twenty drivers, a season's teams. */
   maxSeries = MAX_SERIES,
+  combiner?: Combiner,
 ): { data: Record<string, unknown>[]; series: string[] } {
+  const how = combiner?.how(yField) ?? "sum";
+  const period = how === "latest" ? combiner!.period() : null;
   const series: string[] = [];
   const byX = new Map<string, Record<string, unknown>>();
+  const cells = new Map<Record<string, unknown>, Map<string, Combined>>();
   const xOrder: string[] = [];
   for (const r of rows) {
     const s = String(r[seriesField] ?? "—");
@@ -231,9 +344,20 @@ export function pivotSeries(
       xOrder.push(xKey);
     }
     const entry = byX.get(xKey)!;
-    const v = Number(r[yField]);
-    entry[s] = (Number(entry[s]) || 0) + (Number.isFinite(v) ? v : 0);
+    if (how === "sum") {
+      const v = Number(r[yField]);
+      entry[s] = (Number(entry[s]) || 0) + (Number.isFinite(v) ? v : 0);
+      continue;
+    }
+    // Combined: a missing value is a gap, not a zero to average in.
+    let byS = cells.get(entry);
+    if (!byS) cells.set(entry, (byS = new Map()));
+    let acc = byS.get(s);
+    if (!acc) byS.set(s, (acc = new Combined(how, period !== null)));
+    const v = toBiNumber(r[yField]);
+    if (v !== null) acc.add(v, whenOf(r, period));
   }
+  for (const [entry, byS] of cells) for (const [s, acc] of byS) writeCombined(entry, s, acc);
   return { data: xOrder.map((x) => byX.get(x)!), series };
 }
 
@@ -241,18 +365,22 @@ export function pivotSeries(
  * Several measures over one category, each drawn as its own series (R499):
  * "Sales and Profit by month" as two lines, the way a visual takes two
  * fields in its Value slot. The rows are already wide, so the measures are
- * the series; duplicate categories are summed like every other chart here.
+ * the series; duplicate categories combine like every other chart here.
  * Measures the rows do not carry are left out rather than drawn as zeros.
  */
 export function measureSeries(
   rows: Record<string, unknown>[],
   xField: string,
   measures: string[],
+  combiner?: Combiner,
 ): { data: Record<string, unknown>[]; series: string[] } {
   const present = measures.filter(
     (m, i) => measures.indexOf(m) === i && rows.some((r) => r && m in r),
   );
-  return { data: aggregateByField(rows, xField, present), series: present.slice(0, MAX_SERIES) };
+  return {
+    data: aggregateByField(rows, xField, present, combiner),
+    series: present.slice(0, MAX_SERIES),
+  };
 }
 
 /**

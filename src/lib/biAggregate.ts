@@ -23,6 +23,7 @@
 // existing un-aggregated path. Nothing is ever interpolated unchecked, and the
 // aggregate function comes from a fixed map, never from input.
 import type { ChartSpec } from "@/lib/biAgent";
+import type { Combiner } from "@/lib/biCombine";
 import type { SqlDialect } from "@/lib/semanticLayer";
 
 export type MeasureAgg = "sum" | "avg" | "min" | "max" | "count" | "count_distinct";
@@ -108,7 +109,15 @@ export function isAggregatableChart(chart: ChartSpec | null | undefined): boolea
  */
 export function aggregationPlan(
   chart: ChartSpec | null | undefined,
-  opts?: { preserve?: string[] },
+  opts?: {
+    preserve?: string[];
+    /**
+     * How each measure's rows combine (R574), so the database does what the
+     * chart would: AVG for an average, MIN and MAX for those. Without it,
+     * everything is summed, as before.
+     */
+    combiner?: Combiner;
+  },
 ): AggPlan | null {
   if (!chart || !AGGREGATABLE.has(chart.type)) return null;
 
@@ -179,7 +188,41 @@ export function aggregationPlan(
   // A field used as both a dimension and a measure cannot be both grouped and
   // aggregated; refuse rather than emit SQL the database will reject.
   if (measures.some((m) => dims.includes(m.field))) return null;
-  return { dims, measures };
+  return combinePlan({ dims, measures }, chart, isMeasureAgg(c.measureAgg), opts?.combiner);
+}
+
+/**
+ * The aggregate each measure takes in SQL, as the chart would combine it
+ * (R574). Over `AVG(infant_mortality_per_1k) AS mortality` per region and
+ * year, a bar per region summed the years in the database: the builder's
+ * preview averaged them, and the widget showed them added up once refreshed.
+ *
+ * A level such as headcount needs its latest date's rows, which a GROUP BY
+ * cannot pick. With the date among the groups every group has one date and
+ * adds up; without it the plan is refused and the chart combines the rows.
+ *
+ * A Pareto chart and a pictogram show parts of a whole and keep adding up, as
+ * they do on screen. An aggregate the spec names itself is left as it is.
+ */
+function combinePlan(
+  plan: AggPlan,
+  chart: ChartSpec,
+  named: boolean,
+  combiner: Combiner | undefined,
+): AggPlan | null {
+  if (!combiner || named || chart.type === "pareto" || chart.type === "pictogram") return plan;
+  const measures: AggPlan["measures"] = [];
+  for (const m of plan.measures) {
+    const how = combiner.how(m.field);
+    if (how === "latest") {
+      const period = combiner.period();
+      if (period === null || !plan.dims.includes(period)) return null;
+      measures.push(m);
+    } else {
+      measures.push({ field: m.field, agg: how === "mean" ? "avg" : how });
+    }
+  }
+  return { dims: plan.dims, measures };
 }
 
 /**

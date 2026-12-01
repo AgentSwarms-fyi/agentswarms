@@ -37,6 +37,8 @@ import {
   type DirectRowFilter,
 } from "@/lib/biDirectQuery";
 import { aggregationPlan } from "@/lib/biAggregate";
+import { chartCombine, measureCombiner } from "@/lib/biCombine";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { applyColumnMask, intersectColumnMasks, mergeGrantRowFilters } from "@/lib/biDashboards";
 import {
   defaultParamValues,
@@ -80,6 +82,7 @@ type WidgetLike = {
   sql?: string;
   query_mode?: string;
   columns?: unknown;
+  rows?: unknown;
   source?: { kind?: string; connection_id?: string };
   chart?: unknown;
   agg_pushdown?: boolean;
@@ -278,6 +281,14 @@ export const Route = createFileRoute("/api/bi/direct-query")({
           const aggPlan = widget.agg_pushdown
             ? aggregationPlan(widget.chart as ChartSpec | undefined, {
                 preserve: usableFilters.map((f) => f.column),
+                // Each measure combined as the chart would (R574): AVG for an average.
+                combiner: measureCombiner(
+                  Array.isArray(widget.rows) ? (widget.rows as Record<string, unknown>[]) : [],
+                  chartCombine(
+                    widget.chart as { format?: unknown; combine?: unknown } | undefined,
+                    widgetQueryColumns(widget),
+                  ),
+                ),
               })
             : null;
           // The driver clamps to the deployment's ceiling, so that — not the

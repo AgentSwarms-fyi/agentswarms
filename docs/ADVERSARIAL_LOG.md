@@ -109,6 +109,215 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-01 — R576: an open dashboard never took new data, and hourly was the most often it refreshed
+
+**Why this round.** Asked for by the owner: dashboard refresh the user can configure, as BI tools have, tested by pushing data into a lakehouse table without stopping.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Nothing open ever updated | S2 | **Found reading the pages.** The editor, a viewer, a shared link and an embed showed what they loaded until someone reloaded, however often the data was refreshed behind them. A wall screen showed the morning's numbers all day. |
+| Hourly was the most often | S3 | **Found reading the schedule.** Schedule & alerts offered hourly, daily and weekly, and the database refused anything else. |
+| A card's age stood still | S2 | **Found reading the card.** "Updated just now" was worked out when the card was drawn and stayed until the page was, so an hour-old card said "just now". |
+| A refresh beside an open editor was reported as failed | S2 | **Found writing the five-minute schedule.** A scheduled refresh that landed while the owner had the dashboard open lost its race with the autosave and was reported as failed, with a notification, though its rows were stored. Every five minutes beside an open editor, it would have failed every time. |
+| R576's first build opened every dashboard on "Something went wrong" | S2 | **Found on 8080 this round, before any release.** The clock behind "Data as of 3m ago" handed React a new subscribe function on each render; React subscribed again after every render, and each subscribe restarted the clock from the current time, a new value, so the page drew until React stopped it ("maximum update depth exceeded"). |
+| The toolbar named a schedule a minute late | S3 | **Found on 8080.** After Schedule & alerts stored "every 5 minutes", the toolbar still said "No refresh schedule" until the page's next check. A shared link opened onto the same dashboard said so for its first minute. |
+| An embed's checks would have used up its first loads | S3 | **Found adding live data to the key-based embed.** Its reload went through `resolve`, which counts a view each time and shares one budget of 60 a minute per key: an embed left open on more than 60 screens would have turned new visitors away with "Rate limited". |
+| A view switched off while open kept naming its schedule | S3 | **Found on 8080.** A shared link left open after its link was switched off kept the data it had, rightly, but still said "daily at 06:00 UTC", and nothing said it had stopped updating. A key embed would have done the same, and worse: each refused check is audited against the owner's key, so a screen left open after its key was disabled would have logged a denial every minute. |
+
+**What changed.**
+- **Refresh every 5, 15 or 30 minutes**, beside hourly, daily and weekly (migration `20261216000000`). Minute schedules run on the clock's marks. A run every few minutes refreshes and checks alerts; the "what changed" note and the e-mailed report stay with the slower schedules.
+- **Open views take new data.** The editor, a viewer, a shared link and the key-based embed ask when the data last changed (`dashboardDataStamp`: two small reads) as they open and then once a minute while on screen. They fetch rows only when the answer has moved past what they show, compared as instants. An editor keeps its unsaved edits, filters and drills; only rows, columns and refresh times change. Times are compared as instants: the server writes "+00:00", the browser "Z".
+- **Who may ask.** The editor's check reads the caller's access as opening the dashboard does, and says so when that read fails. A shared link's check needs it published. An embed's `stamp` goes through the key, origin and signed-viewer checks of `resolve`, refuses a viewer `resolve` would refuse, and has its own rate-limit bucket (600 a minute per key); its quiet reload has another (60), apart from first loads.
+- **A view refused for good says so.** When the link is switched off, or the embed's key is disabled or expires, or the dashboard is deleted (a 403 or 404 for an embed; "no longer published" for a link), the open view keeps what it shows, drops the schedule it named, says "No longer updating" and why, and stops asking. A failed read, a 429 or a 503 is asked again next minute.
+- **Reloads for new data are not views**, on a shared link or an embed, and do not touch the embed key.
+- **The age moves.** The toolbar and a shared link's header read "Data as of 3m ago · every 5 min", with the next refresh in the tooltip; cards' ages tick. One clock per period serves every card (`nowStore`), and React gets the store's own functions.
+- **Refresh one widget** from its menu.
+- **A refresh during an edit** keeps both, and records a normal run.
+
+**Checked and sound.**
+- **67 mutants killed:** the cadences and their clock marks, the poll's visibility and one-at-a-time rules, the start check and its coalescing with a focus event, newer-data comparison, the merge (charts only, newer only, columns kept when absent), the stamp's error and disabled-schedule handling, the minute schedules' skipped note and e-mail, the freshness pill; the clock store (one per period, catch-up only after a whole period, one timer, stopped with its last subscriber); the schedule dialog's hand-off (after the write, `null` when switched off or removed); the embed's stamp (dashboards only, the owner, a refused viewer, the document time), its quiet reload (no view, no key touch, only `true`), its buckets, and the page's quiet reload after a moved stamp or document; the stopped view (403 and 404 for good and nothing else, the reason kept, `gone` only for an unpublished link and not a failed read, the schedule dropped, the note, and the stop in both views).
+- **One mutant survived at first:** a failed read reported as gone. The test read past the end of the link's stamp function into the next one, where an unchanged line still matched; it now reads that function alone, and the mutant is killed.
+- **One equivalent guard removed** from the code: "no time at all" read as never, which the comparison already did.
+- **The loop, reproduced in a test.** A reduced model of React's store subscription settles in two renders with the new store, and never settles with the first build's.
+- **The full unit suite:** 1,011 test files passed and 4 skipped (16,486 tests). One timed out, `semanticMeasure`, waiting 20 s for an import under the suite's load in code this round did not touch; it passes alone (22 tests).
+
+**On the 8080 stack:** see the UI test results. While a workflow wrote three rows a run into `live_test.readings`, the open editor went 285 → 288 → … → 300 and its bars 96 → 97 a site, each within a minute of the refresh and without a reload; the scheduler ran the five-minute schedule on the mark; one widget's Refresh rewrote only its own row; a shared link went 300 → 303 quietly, and its view count did not move. The fixed build named its schedule as it opened, and a shared link switched off while open said it was no longer updating and stopped asking.
+
+**Left open.**
+- **Widgets refresh one at a time against a table that keeps changing.** Seen on 8080: bars refreshed at 13:18:39.8 counted 288 rows and the KPI half a second later 291, because the feed wrote between them. Each is right for its moment; reading every widget at one snapshot of the lake would need the engine's snapshot reads.
+- **A browser that freezes a background tab** (as the pane does) asks nothing until the tab runs again, and then catches up in one step.
+- **An embed shown on more than 60 screens at once** takes a few minutes for all of them to reload after new data, as the reload bucket allows 60 a minute per key.
+
+**Not driven in a browser:** the key embed, since a test needs an embed key, which is an access key. Its checks, quiet reloads, rate buckets and stop are covered by the tests (17).
+
+### 2026-12-01 — R575: a chart could not be told how to combine rows, and four visuals added up
+
+**Why this round.** Asked for by the owner after R574: a per-chart setting for what the rules cannot see.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| No way to say a column is an average | S3 | **Left open by R574.** A file of averages uploaded under a plain name and charted with a plain `SELECT` says nothing to the query, name or value rules; a region's three yearly averages of about 51 were drawn as 153.0. |
+| Four visuals added up whatever the column was | S3 | **Found adding the setting.** The heatmap, the filled and bubble maps, the bar race and the rose chart group their own rows. Over the raw health table, Africa's heatmap cell for 2000 read 337.5, five countries' rates added. A bar race by quarter raced three months of headcount added together. |
+| The builder named the wrong column for a heatmap | S4 | **Found on 8080 this round.** "Combine rows" read "Automatic · add up" on a heatmap that averaged: the label read the heatmap's rows (region), its `yField`, before its value. |
+
+**What changed.**
+- **Combine rows**, in the builder, for every chart that combines rows: Automatic, Add up, Average, Lowest, Highest, Latest date. Automatic names what it reads the column as. A Pareto chart and a pictogram do not offer it.
+- **The setting outranks the rules** (`chartCombine`, `CombineOptions.fixed`). The chart, its KPI and digest figures, the deck, the PDF's small multiples and bar race, and Aggregate in SQL follow it. A stored spec is read only when it holds one of the five values.
+- **The four visuals** take the widget's combiner (`combinedByKey`, `placeValues`) and keep their own sums for what adds up.
+- **The builder's label** reads the chart's value first (`measureFieldOf`). Shipped in R576's build.
+
+**Checked and sound.**
+- **15 mutants killed** across the setting, its stored-value guard, the builder's offer, the shared grouping helper, the heatmap, rose, bar race and map. One equivalent (a check `isCombine` already makes) was removed from the code.
+- **The full unit suite:** 1,007 test files passed and 4 skipped (16,425 tests); one file timed out under load and passes alone (22/22).
+
+**On the 8080 stack** (R575's build): see the UI test results. Combine rows reads "Automatic · latest date" on headcount by department; Add up gives Engineering 2,371, Average 131.72, Automatic 135; the raw-table heatmap reads Africa 2000 at 67.5.
+
+**Left open.**
+- **One setting per chart.** A combo drawing an amount and a rate side by side takes one choice for both; Automatic still reads each measure on its own.
+
+### 2026-12-01 — R574: charts, period narratives and KPI tiles added up averages and levels
+
+**Why this round.** Left open by R573: tables, pivots and ranked narratives read what a column is, but charts and periods still added every row up.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A chart added up averages | S3 | **Seen on 8080 (R573's build) this round.** In the builder, "Infant mortality by region over time" drawn as a column chart by Region read Africa 291.4: six yearly averages added together. The widget's query says `AVG(infant_mortality_per_1k)`. |
+| A chart added up a level across dates | S3 | **Seen on 8080 the same way.** The R571 test project's monthly People rollup, as a column chart of Headcount by Department, read Engineering 2.4k: eighteen months of the same 122 to 135 people. Hires beside it (31) were right. |
+| Period narratives and KPI tiles compared sums | S3 | **Found from the sample CSVs.** Over the same infant mortality rows, a "change" narrative or a KPI tile by year read 2022 as 65.6, the five regions added up. A quarterly headcount KPI read Q2 2026 as 1,037 for a company of 344. The e-mailed digest and the deck export read the same numbers. |
+| "Aggregate in SQL" summed an average in the database | S3 | **Found writing the docs.** New widgets have it on by default, and every measure was pushed down as `SUM`. Over `AVG(infant_mortality_per_1k) AS mortality` per region and year, a bar per region would preview as an average in the builder and read as six years added up after its first refresh. |
+| Population is a level | S4 | **Found by the new tests.** In the raw health table, `population_m` repeats for each country over 23 years, so it now takes its latest year where rows share a bar, as headcount does. |
+
+**What changed.**
+- **One rule for how rows combine** (`biCombine`), read as a table's totals row reads a column: the widget's query first, then the column's name, then its values.
+  - An average, a rate or a rating is averaged.
+  - MIN and MAX keep the lowest and the highest.
+  - A level or a running total takes its latest date's rows, added up. The date a grouped axis relabels (a month into its quarter) is kept for this.
+  - Everything else adds up through the old code path, unchanged.
+- **Where it applies:**
+  - every chart that groups rows: bar, column, line, area, pie, funnel, waterfall, combo, treemap, radar and stacked charts;
+  - small multiples and the calendar, on screen and in scheduled PDFs;
+  - the change, growth, forecast, anomaly and movers narratives;
+  - KPI tiles, the digest's figures and the deck export.
+- **Aggregate in SQL** pushes each measure down with the aggregate the chart would use: `AVG`, `MIN`, `MAX` or `SUM`. A level is pushed down only when its date is a group. Otherwise the plan is refused and the chart combines the rows.
+- **Tooltips** say how a combined value was made: "48.57 (average of 6)", "135 (latest, 2026-06)". Added-up values say nothing new.
+- **Ranked narratives** read the same rule, so a chart and the sentence under it agree.
+
+**Checked and sound.**
+- **Figures recomputed from the CSVs:**
+  - infant mortality by region: Africa 48.57 as an average (291.4 if added); 2000 across the five regions 24.52 (122.6 if added);
+  - in the raw table, Africa's five countries in 2000: 67.5 (337.5 if added);
+  - People: June 2026 headcount 344, Engineering 135 (2,371 if added), hires 102 and 31, unchanged.
+- **Additive columns** come out identical, compared value for value with the old code path, across `aggregateByField`, `pivotSeries` and `periodSeries`.
+- **51 mutants killed:**
+  - each rule and its order, the period guard, the latest-date arithmetic, its "spanned" flag and the tooltip words;
+  - the chart helpers' switch to the old path, the kept relabelled date, the gap left for a missing value;
+  - the period buckets, the narrative's word over the column's, each member of a movers narrative;
+  - the KPI, the deck's KPI and narrative, the calendar and small multiples;
+  - Aggregate in SQL's AVG, MIN and MAX, its refusal for a level, the Pareto and pictogram exceptions, a named aggregate, and the generator's capped widgets.
+- **One equivalent mutant**, the combine rule on a movers narrative's overall series, of which only the period labels are read. The argument was dropped.
+- **A source check** fails if a new chart call site groups rows without the widget's combiner.
+- **The full unit suite:** 1,005 test files passed and 4 skipped (16,397 tests). Two files timed out under the parallel load (a DuckLake commit and a 20-second limit), import none of this round's code, and pass alone (38/38).
+
+**On the 8080 stack** (R574's build):
+- **Infant mortality by region**, as a column chart in the builder: Africa reads 48.57, "average of 6" in its tooltip (291.4 before).
+- **By year**: 2000 reads 24.52, "average of 5" (122.6 before).
+- **Headcount by department**: Engineering 135, "latest, 2026-06" (2.4k before); hires still add up.
+
+**Left open.**
+- **Four visuals group their own rows** and still added them up: the heatmap, the filled and bubble maps, the bar race and the rose chart. Found starting R575; done there.
+- **Nothing lets the user choose** where the rules cannot see an average. R575.
+- **The KPI tile and the period narratives** were not driven in the browser this round (the pane hid the page); the unit tests cover them from the same data.
+
+### 2026-12-01 — R573: tables added up what their own query averaged
+
+**Why this round.** Left open by R572: averages under plain names that no name or value rule can see.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An average under a plain name was added up | S3 | **Left open by R572; seen on 8080 (R572's build) this round.** The samples run `AVG(infant_mortality_per_1k) AS "Infant Mortality"`, `AVG(health_spend_pct_gdp) AS "Health Spend"` and `AVG(pts_per_game) AS "League PPG"`. Drawn as a table in the builder, "Regional gains · 2000 vs 2022" totalled ten regional averages of life expectancy as 736.7. |
+| A renamed rate was added up | S3 | **Seen on 8080 starting this round.** The Global Health sample's "Country scorecard · 2022" selects `physicians_per_1k AS [Physicians/1k]`, `infant_mortality_per_1k AS [Infant Mortality/1k]` and `health_spend_per_capita_usd AS [Spend/Capita USD]`. Its totals row read PHYSICIANS/1K 112.04, INFANT MORTALITY/1K 444, SPEND/CAPITA USD 146.7k and LIFE EXPECTANCY 3.5k, for 45 countries. Only POPULATION M (5.7k) adds up. |
+| A shared view would have disagreed with its owner | S4 | **Found wiring the dashboard card.** Shared dashboards and analysis embeds never receive a widget's SQL, so a rule that only read the query would have left their totals where the owner's are blank. |
+
+**What changed.**
+- **The query is read** (`biQueryColumns`), in the browser and over any quoting (double quotes, brackets, backticks), past comments and strings. For each result column it says:
+  - `average`: AVG, MEDIAN, a percentile, a spread or another statistic, or MIN and MAX together;
+  - `distinct`: COUNT(DISTINCT …);
+  - `ratio`: divided by an aggregate, a CTE's total or a subquery (`revenue / 1000` still scales an amount);
+  - `min` / `max`: only MIN or only MAX;
+  - `sum`: only SUM and COUNT.
+- **A renamed column keeps its old name's meaning.** When no aggregate decides, a column that is only selected, rounded or cast under a new name is judged by its source's name. `physicians_per_1k` is a rate under any alias.
+- **Followed through CTEs and subqueries in FROM**, including stars, qualified names and CTE column lists. Names are matched case aside; an unnamed expression is matched by position when the counts agree.
+- **Left to the existing rules:** window functions (a running total, a share, a rank), and a row-level `amount / fx_rate`.
+- **Where it applies:**
+  - a table's totals row, on screen and in scheduled PDFs;
+  - a pivot: no total, a tooltip naming the function, MIN and MAX totalled as the lowest and highest;
+  - a top or bottom narrative, ranked by the average, in the builder's suggestions too;
+  - the AI's facts, in chat and in each analyst step.
+- **Shared and embedded views** carry `query_columns` (column and function names, and a renamed column's source) in place of the SQL.
+- **One name rule:** `expectancy` is an average, so a raw life expectancy column is not totalled either.
+
+**Checked and sound.**
+- **Against the samples.** 13 of the bundled widget queries read as expected, in both the old bracket quoting and the current double quotes.
+- **Figures recomputed from the CSV:**
+  - infant mortality by region and year: 30 cells, Africa 67.5 in 2000 and 40 in 2022, 291.4 over six years if added;
+  - the 2022 scorecard: 45 countries, physicians 112.04 and population 5,662.83 million if added, matching 8080.
+- **38 mutants killed:**
+  - the aggregate table, WITHIN GROUP, FILTER and DISTINCT;
+  - the alias after AS and an implicit one, and END not taken for one;
+  - CTE scope, resolution, the ratio's two divisor rules, windows;
+  - matching by position and through stars, the not-additive filter, a payload's reading and its `from`;
+  - the renamed-source rule, its function list and CAST's `AS`, the `expectancy` word, the two reason phrasings;
+  - the table, the pivot's MIN/MAX, its blank totals and tooltip, the narrative, the facts, and both sanitisers.
+- **The full unit suite:** 1,006 test files passed and 4 skipped (16,341 tests).
+
+**On the 8080 stack** (R573's build):
+- **Country scorecard:** the five rates are blank; POPULATION M reads 5.7k.
+- **Infant mortality in the builder:** as a Table its total is blank; as a Matrix (region × year) every total is empty, with the tooltip naming AVG.
+- **The suggested narratives** rank years by their average across regions: 2000 at 24.52, with no share.
+- **The public link** leaves the same totals blank. Its payload carries `query_columns` and no `sql`.
+- **People's engagement matrix** now names AVG in its tooltip. R571's headcount matrix is unchanged.
+
+**Left open.**
+- **Charts and period narratives add rows up too.** A bar chart sums rows that share a category, and a period-over-period narrative sums each period's rows. Infant mortality by region would read as one figure per year summed across regions. This holds for rates, ratings and levels as well, so it is its own task.
+- **Year headers read "2000.0"** in the sample's infant mortality heatmap, from `CAST(year AS STRING)` of a decimal year column. Seen on the way.
+
+### 2026-12-01 — R572: a table and a sample matrix added up ratings
+
+**Why this round.** Left open by R570's UI test, on the People sample's roster.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A rating was added up | S4 | **Seen on 8080 in R570.** Explore data on the roster totalled PERFORMANCE, 2 to 4 out of 5, as 1.1k and ENGAGEMENT, 5.2 to 8.8 out of 10, as 2.8k. |
+| A bundled sample's matrix added up averages | S3 | **Seen on 8080 starting this round.** "Engagement · department × level" runs `ROUND(AVG(Engagement),1) AS "Engagement"`. Under a plain name the averages were summed: Engineering's TOTAL read 53.5, the Total row 46.2 for IC1, and the grand total 322.3, on a sample every new user opens. |
+| A `%` in a name was invisible | S4 | **Found listing every AVG alias in the sample dashboards.** "Win %", "OTIF %" and "Damage %" are averages, and the word-by-word reading drops the sign, so no rule saw them. |
+| The AI's facts and narratives did the same | S4 | **Same search as R570.** The facts would give "Engagement: total=3117.9", and "top departments by engagement" would rank by the sum, the biggest department first. |
+
+**What changed.**
+- **One rule** (`ratingColumns` in `biColumnKinds`). A rating needs both of these:
+  - the name's last word can mean a rating or an amount: performance, engagement, satisfaction, sentiment, csat, quality, grade, happiness, morale, wellbeing or mood;
+  - every present value is from 0 to 10, and not only 0s and 1s (`readsAsScale`). A yes or no adds up to how many said yes.
+- **As for rates, both and not either.** By name alone, a post's 1,200 engagements would lose their total. By values alone, a column of quantities from 1 to 9 would.
+- **Two name rules that need no values** (`isPreAggregated`): a `%` anywhere in the name, and the word `rating` (`credit_rating`, `Star Rating`; `ratings` is a count).
+- **Where it applies:** the table's totals row, the AI's facts ("sum omitted — adding up a rating is not meaningful"), the pivot (no total where rows meet; its tooltip now names ratings), and a top or bottom narrative (ranked by the average).
+
+**Checked and sound.**
+- **Against the samples.** Of the bundled CSVs' numeric columns, only hr_roster `Performance` and `Engagement` become ratings. The new name rules catch the sample dashboards' "Win %", "OTIF %" and "Damage %" aliases, and nothing in the CSVs.
+- **The roster's numbers, recomputed from the CSV:** 420 employees, 59 leavers, salaries 55,165,531, average engagement 7.42 (People highest at 7.52, Engineering 7.50), average performance 2.98.
+- **11 mutants killed:**
+  - the `%` rule and the `rating` word;
+  - `performance` left out, and the name rule never saying yes;
+  - the scale's bounds (both, and the lower alone) and its yes-or-no exclusion;
+  - the table, the facts, the pivot and the narrative each ignoring ratings.
+- **The full unit suite:** 1,005 test files passed and 4 skipped (16,255 tests).
+
+**On the 8080 stack** (R572's build):
+- **People sample, Explore data on the roster:** PERFORMANCE and ENGAGEMENT are blank; EXITED NUM, TENURE MONTHS 13.0k and SALARY USD 46.29M are totalled.
+- **"Engagement · department × level":** the cells read as before, and the TOTAL column and Total row are empty, with the tooltip naming ratings. The Engagement card still reads 7.6.
+- **R571's test matrix** is unchanged: 344 for 2026-06, Hires 102, Headcount's Total row empty.
+
+**Left open.**
+- **Averages under neutral names.** The samples also run `AVG(life_expectancy) AS "Life Expectancy"`, `AVG(infant_mortality_per_1k) AS "Infant Mortality"`, `AVG(health_spend_pct_gdp) AS "Health Spend"` and `AVG(pts_per_game) AS "League PPG"`. No name or value rule can tell those from amounts. The widget's own query can: it says AVG. Filed as its own task.
+
 ### 2026-11-30 — R571: a table added up eighteen months of headcount
 
 **Why this round.** Left open by R570's UI test, on the People sample's "Headcount by department".

@@ -11,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { dashboardDataStamp, type DashboardDataStamp } from "@/utils/bi/dataStamp.server";
 import {
   applyColumnMask,
   applyRowFilters,
@@ -103,7 +104,15 @@ export type PublicDashboard = {
 
 /** Anonymous fetch of a published dashboard by its unguessable slug. */
 export const biGetPublicDashboard = createServerFn({ method: "POST" })
-  .validator((input: unknown) => z.object({ slug: z.string().min(8).max(64) }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({
+        slug: z.string().min(8).max(64),
+        // A page that is already open reloading new data (R576): not a view.
+        quiet: z.boolean().optional(),
+      })
+      .parse(input),
+  )
   .handler(
     async ({
       data,
@@ -121,11 +130,14 @@ export const biGetPublicDashboard = createServerFn({ method: "POST" })
           return { ok: false, error: "This dashboard does not exist or is no longer published." };
         }
         // Usage analytics: anonymous public views are stamped with the
-        // service role (bi_touch_view trusts service-role callers).
-        void supabaseAdmin
-          .rpc("bi_touch_view", { _dashboard_id: row.id })
-          .then(() => {})
-          .then(undefined, () => {});
+        // service role (bi_touch_view trusts service-role callers). An open
+        // page picking up new data is the same view, not another (R576).
+        if (!data.quiet) {
+          void supabaseAdmin
+            .rpc("bi_touch_view", { _dashboard_id: row.id })
+            .then(() => {})
+            .then(undefined, () => {});
+        }
         // Row snapshots live in bi_widget_results; anonymous viewers have no
         // session for its RLS, so hydrate with the service role BEFORE the
         // sanitiser strips everything a public payload must not carry.
@@ -140,6 +152,83 @@ export const biGetPublicDashboard = createServerFn({ method: "POST" })
           pages: sanitizePublicPages(rest.pages) as Json,
         };
         return { ok: true, dashboard };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Failed" };
+      }
+    },
+  );
+
+export type { DashboardDataStamp };
+
+/** The data stamp of a dashboard the caller owns or has been granted (R576). */
+export const biDashboardDataStamp = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), dashboard_id: z.string().uuid() }).parse(input),
+  )
+  .handler(
+    async ({
+      data,
+    }): Promise<{ ok: true; stamp: DashboardDataStamp } | { ok: false; error: string }> => {
+      try {
+        const userId = await requireUserId(data.access_token);
+        const { data: dash, error } = await supabaseAdmin
+          .from("bi_dashboards")
+          .select("id, user_id, updated_at")
+          .eq("id", data.dashboard_id)
+          .maybeSingle();
+        if (error || !dash) return { ok: false, error: "Dashboard not found" };
+        if (dash.user_id !== userId) {
+          // R239: a grant read that fails is said, never read as "not shared".
+          let applicable;
+          try {
+            applicable = await readApplicableGrants(supabaseAdmin, userId, "bi_dashboard", [
+              data.dashboard_id,
+            ]);
+          } catch (e) {
+            return {
+              ok: false,
+              error: `Could not read your access to this dashboard: ${
+                e instanceof Error ? e.message : String(e)
+              }`,
+            };
+          }
+          if (applicable.length === 0) {
+            return { ok: false, error: "This dashboard is not shared with you" };
+          }
+        }
+        return { ok: true, stamp: await dashboardDataStamp(dash.id, dash.updated_at) };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Failed" };
+      }
+    },
+  );
+
+/** The data stamp of a published dashboard, by its link (R576). Not a view. */
+export const biPublicDashboardStamp = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ slug: z.string().min(8).max(64) }).parse(input))
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; stamp: DashboardDataStamp } | { ok: false; error: string; gone?: true }
+    > => {
+      try {
+        const { data: row, error } = await supabaseAdmin
+          .from("bi_dashboards")
+          .select("id, updated_at, published")
+          .eq("public_slug", data.slug)
+          .maybeSingle();
+        if (error) return { ok: false, error: error.message };
+        // `gone`: an open view stops asking and says so. A failed read above
+        // is not gone, and is asked again next minute.
+        if (!row || !row.published) {
+          return {
+            ok: false,
+            error: "This dashboard does not exist or is no longer published.",
+            gone: true,
+          };
+        }
+        return { ok: true, stamp: await dashboardDataStamp(row.id, row.updated_at) };
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Failed" };
       }

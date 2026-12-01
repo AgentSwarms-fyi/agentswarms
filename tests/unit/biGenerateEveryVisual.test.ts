@@ -774,9 +774,10 @@ describe("found generating a dashboard in the browser", () => {
   it("adds up each small multiple's rows by x, as a line chart does", () => {
     // In the helpers since R511, which the card and the PDF both use.
     const src = read("src/components/bi/biDrawHelpers.ts");
-    expect(src).toContain("rows: aggregateByField(g.rows, chart.xField, [chart.yField])");
+    // Combined as the measure says since R574: an average is averaged.
+    expect(src).toContain("rows: aggregateByField(g.rows, chart.xField, [chart.yField], combiner)");
     expect(read("src/components/bi/BiBreadthCharts.tsx")).toContain(
-      "smallMultipleGroups(rows, chart)",
+      "smallMultipleGroups(rows, chart, combiner)",
     );
   });
 

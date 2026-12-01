@@ -8,6 +8,11 @@
 //   ask — BI dashboards only (and only when the key has allow_ai): answer a
 //     viewer question over the dashboard's stored widget snapshots, using
 //     the OWNER's provider credentials and the dashboard's reader model.
+//   stamp — BI dashboards only: when the data last changed, and how often it
+//     refreshes (R576). An open embed asks this once a minute and resolves
+//     again, with `quiet`, only when it has moved. A quiet resolve is the same
+//     view, not another, and both draw on their own rate-limit buckets, so
+//     embeds left open never use up the first loads of new visitors.
 //
 // Auth is the embed key itself (a capability token scoped to one resource +
 // domain allow-list) — see src/utils/embed.server.ts.
@@ -33,6 +38,7 @@ import { resolveDeployedGraph } from "@/lib/swarmPublish";
 import { decideViewerScope } from "@/utils/embedViewer.server";
 import { touchEmbedKey, validateEmbedKey } from "@/utils/embed.server";
 import { rateLimitedGlobal } from "@/utils/rateLimit.server";
+import { dashboardDataStamp } from "@/utils/bi/dataStamp.server";
 import { budgetMessage, getBudgetDecision } from "@/utils/budgetGuard.server";
 import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
 import { recordGatewayCall, extractUsage } from "@/utils/observability/recordGatewayUsage.server";
@@ -90,6 +96,21 @@ function sanitizeSwarmNodes(nodes: unknown): Record<string, unknown>[] {
   });
 }
 
+/**
+ * Each action's rate-limit bucket per embed key, per minute. An open embed's
+ * minute checks and quiet reloads count apart from first loads (R576): one
+ * bucket for all three would let a page left open on many screens turn new
+ * visitors away. A stamp is two small reads, so it is allowed the most.
+ */
+function embedRateLimit(
+  action: "resolve" | "ask" | "stamp",
+  quiet: boolean,
+): { bucket: string; perMinute: number } {
+  if (action === "ask") return { bucket: "ask", perMinute: 10 };
+  if (action === "stamp") return { bucket: "stamp", perMinute: 600 };
+  return quiet ? { bucket: "refetch", perMinute: 60 } : { bucket: "resolve", perMinute: 60 };
+}
+
 export const Route = createFileRoute("/api/embed")({
   server: {
     handlers: {
@@ -103,17 +124,16 @@ export const Route = createFileRoute("/api/embed")({
           question?: string;
           /** Host-minted, HMAC-signed token naming the viewer. */
           viewerToken?: string;
+          /** An open embed reloading new data: not another view (R576). */
+          quiet?: boolean;
         };
 
-        if (body.action !== "resolve" && body.action !== "ask") {
+        if (body.action !== "resolve" && body.action !== "ask" && body.action !== "stamp") {
           return json({ error: "Unknown action" }, 400);
         }
-        if (
-          await rateLimitedGlobal(
-            `${body.action}:${body.key ?? "?"}`,
-            body.action === "ask" ? 10 : 60,
-          )
-        ) {
+        const quiet = body.quiet === true;
+        const limit = embedRateLimit(body.action, quiet);
+        if (await rateLimitedGlobal(`${limit.bucket}:${body.key ?? "?"}`, limit.perMinute)) {
           return json({ error: "Rate limited — please slow down." }, 429);
         }
 
@@ -128,9 +148,28 @@ export const Route = createFileRoute("/api/embed")({
         if (!v.ok) return json({ error: v.error }, v.status);
         const keyRow = v.row;
 
+        // ── stamp (BI dashboards) ──────────────────────────────────────
+        if (body.action === "stamp") {
+          if (keyRow.resource_type !== "bi_dashboard") {
+            return json({ error: "Only a dashboard embed has data to check." }, 400);
+          }
+          const { data: dash } = await supabaseAdmin
+            .from("bi_dashboards")
+            .select("id, updated_at, user_id")
+            .eq("id", keyRow.resource_id)
+            .maybeSingle();
+          if (!dash || dash.user_id !== keyRow.user_id) {
+            return json({ error: "The embedded dashboard no longer exists." }, 404);
+          }
+          // A viewer refused the dashboard is refused its timings too.
+          const decision = await decideViewerScope(keyRow, body.viewerToken);
+          if (decision.kind === "refused") return json({ error: decision.message }, 403);
+          return json({ stamp: await dashboardDataStamp(dash.id, dash.updated_at) });
+        }
+
         // ── resolve ────────────────────────────────────────────────────
         if (body.action === "resolve") {
-          touchEmbedKey(keyRow, clientIp(request));
+          if (!quiet) touchEmbedKey(keyRow, clientIp(request));
 
           if (keyRow.resource_type === "agent") {
             const { data: agent } = await supabaseAdmin
@@ -210,10 +249,13 @@ export const Route = createFileRoute("/api/embed")({
             return json({ error: "The embedded dashboard no longer exists." }, 404);
           }
           // Usage analytics: embed views are stamped with the service role.
-          void supabaseAdmin
-            .rpc("bi_touch_view", { _dashboard_id: dash.id })
-            .then(() => {})
-            .then(undefined, () => {});
+          // An open embed taking new data is the same view (R576).
+          if (!quiet) {
+            void supabaseAdmin
+              .rpc("bi_touch_view", { _dashboard_id: dash.id })
+              .then(() => {})
+              .then(undefined, () => {});
+          }
           // Hydrate row snapshots from the results store (anonymous viewers
           // have no session for its RLS), then sanitise as before.
           const { hydrateDashboardAdmin } = await import("@/utils/bi/results.server");

@@ -6,10 +6,13 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
 import { type BiFormatOptions } from "@/components/bi/biChartData";
 import { fmtBiNumber, fmtBiValue, toBiNumber } from "@/components/bi/biChartData";
+import { combinedByKey } from "@/components/bi/biChartData";
+import type { Combiner } from "@/lib/biCombine";
 import { condColorHex, condFill, firstMatchingRule, ruleFill } from "@/lib/biChartMath";
 import { useRacePlayback } from "@/lib/racePlayback";
 import type { BiColumnFormat, BiCondFormat, BiNumberFormat } from "@/lib/biAgent";
 import { buildPivot, type PivotValue } from "@/lib/biPivot";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import { measureDisplayName } from "@/lib/biFieldQuery";
 import { COND_ICONS } from "@/components/bi/biCondIcons";
 import { colorForKey, gaugeReading, PART_COLORS, raceFrames } from "@/components/bi/biDrawHelpers";
@@ -130,6 +133,7 @@ export function HeatmapGrid({
   valueField,
   onElementClick,
   scale = "sequential",
+  combiner,
 }: {
   rows: Record<string, unknown>[];
   xField: string;
@@ -139,6 +143,8 @@ export function HeatmapGrid({
   onElementClick?: (column: string, value: string) => void;
   /** "diverging": below zero green, above it red, by distance from zero (R500). */
   scale?: "sequential" | "diverging";
+  /** How rows that share a cell combine when they do not add up (R575). */
+  combiner?: Combiner;
 }) {
   const { xs, ys, cell, min, max, maxAbs } = useMemo(() => {
     const xs: string[] = [];
@@ -154,6 +160,14 @@ export function HeatmapGrid({
       const k = `${y}\u0000${x}`;
       cell.set(k, (cell.get(k) ?? 0) + v);
     }
+    // An average per cell is averaged, a level read at its latest date (R575).
+    const combined = combinedByKey(
+      rows,
+      (r) => `${String(r[yField] ?? "—")}\u0000${String(r[xField] ?? "—")}`,
+      valueField,
+      combiner,
+    );
+    if (combined) for (const k of cell.keys()) cell.set(k, combined.get(k) ?? 0);
     const all = [...cell.values()];
     return {
       // A race has 50-78 laps; 40 columns cut the last third off (R500).
@@ -164,7 +178,7 @@ export function HeatmapGrid({
       max: Math.max(...all, 1e-9),
       maxAbs: Math.max(...all.map((v) => Math.abs(v)), 1e-9),
     };
-  }, [rows, xField, yField, valueField]);
+  }, [rows, xField, yField, valueField, combiner]);
   // Past ~24 columns a number no longer fits a cell: the colour carries it,
   // and the tooltip still gives the value.
   const dense = xs.length > 24;
@@ -409,6 +423,7 @@ export function MatrixTable({
   condFormat,
   columnFormats,
   format,
+  queryColumns,
 }: {
   rows: Record<string, unknown>[];
   rowField: string;
@@ -424,6 +439,8 @@ export function MatrixTable({
   /** Each measure's header, number format, colours and icons (R506). */
   columnFormats?: Record<string, BiColumnFormat>;
   format?: BiNumberFormat | BiFormatOptions;
+  /** What the widget's query says each measure is (R573). */
+  queryColumns?: QueryColumns;
 }) {
   const subField = rowSubField && rowSubField !== rowField ? rowSubField : undefined;
   // Expanded groups (hierarchy mode). Stale keys after data changes are harmless.
@@ -439,8 +456,19 @@ export function MatrixTable({
         rowSubField: subField,
         extraMeasures,
         formatOf: (m) => columnFormats?.[m]?.format ?? chartFormat,
+        queryColumns,
       }),
-    [rows, rowField, colField, valueField, subField, extraMeasures, columnFormats, chartFormat],
+    [
+      rows,
+      rowField,
+      colField,
+      valueField,
+      subField,
+      extraMeasures,
+      columnFormats,
+      chartFormat,
+      queryColumns,
+    ],
   );
   const { rowKeys, colKeys, measures, children } = pv;
   const multi = measures.length > 1;
@@ -673,6 +701,7 @@ export function BarRace({
   onElementClick,
   topN = 12,
   frameMs = 1100,
+  combiner,
 }: {
   rows: Record<string, unknown>[];
   xField: string;
@@ -682,10 +711,12 @@ export function BarRace({
   onElementClick?: (column: string, value: string) => void;
   topN?: number;
   frameMs?: number;
+  /** How a frame's rows for one bar combine when they do not add up (R575). */
+  combiner?: Combiner;
 }) {
   const frames = useMemo(
-    () => raceFrames(rows, xField, yField, timeField, topN),
-    [rows, xField, yField, timeField, topN],
+    () => raceFrames(rows, xField, yField, timeField, topN, combiner),
+    [rows, xField, yField, timeField, topN, combiner],
   );
 
   const { idx, playing, setIdx, setPlaying } = useRacePlayback(frames, frameMs);
@@ -804,14 +835,18 @@ export function NightingaleChart({
   valueField,
   format,
   onElementClick,
+  combiner,
 }: {
   rows: Record<string, unknown>[];
   nameField: string;
   valueField: string;
   format?: BiNumberFormat | BiFormatOptions;
   onElementClick?: (column: string, value: string) => void;
+  /** How rows that share a petal combine when they do not add up (R575). */
+  combiner?: Combiner;
 }) {
   const data = useMemo(() => {
+    const combined = combinedByKey(rows, (r) => String(r[nameField] ?? "—"), valueField, combiner);
     const agg = new Map<string, number>();
     const order: string[] = [];
     for (const r of rows) {
@@ -825,10 +860,10 @@ export function NightingaleChart({
       agg.set(k, agg.get(k)! + v);
     }
     return order
-      .map((k) => ({ name: k, value: agg.get(k)! }))
+      .map((k) => ({ name: k, value: combined ? (combined.get(k) ?? 0) : agg.get(k)! }))
       .filter((d) => d.value > 0)
       .slice(0, 12);
-  }, [rows, nameField, valueField]);
+  }, [rows, nameField, valueField, combiner]);
 
   if (data.length === 0) return <NoNumericData />;
 

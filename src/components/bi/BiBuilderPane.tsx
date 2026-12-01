@@ -119,6 +119,8 @@ import {
 import { BiChatMessage } from "@/components/data-sql/BiChatMessage";
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { fmtBiValue } from "@/components/bi/biChartData";
+import { chartCombine, combineOf, measureFieldOf } from "@/lib/biCombine";
+import { queryNotAdditive } from "@/lib/biQueryColumns";
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
 import {
   keyFromSource,
@@ -1157,6 +1159,20 @@ export function BiBuilderPane({
     matRules,
   ]);
 
+  // What "Combine rows: Automatic" reads the chart's value as (R575), from the
+  // preview's rows and the query, as the chart itself will.
+  const autoCombine = useMemo(() => {
+    if (!chartSpec || !preview) return undefined;
+    const c = chartSpec as unknown as Record<string, unknown>;
+    const field = measureFieldOf(c);
+    if (!field) return undefined;
+    return combineOf(
+      field,
+      preview.rows,
+      chartCombine({ format: c.format }, queryNotAdditive(sql, preview.columns)),
+    );
+  }, [chartSpec, preview, sql]);
+
   // Columns whose sampled values parse as dates — the only valid incremental
   // keys. Sampled from the preview so the offer matches this query's shape.
   const dateColumns = useMemo(() => {
@@ -2021,6 +2037,7 @@ export function BiBuilderPane({
                               extraMeasures,
                             })}
                             extras={extraMeasures}
+                            autoCombine={autoCombine}
                           />
                           {chartType === "insight" && (
                             <>
@@ -2092,6 +2109,7 @@ export function BiBuilderPane({
                           chartType={chartType}
                           preview={preview}
                           colFormats={colFormats}
+                          sql={sql}
                         />
                         {chartType !== "insight" && (
                           <BiSuggestedNarratives

@@ -1,7 +1,8 @@
 // The pivot (matrix) widget's arithmetic (R506): rows × column values ×
 // measures, with an optional second row level, and the totals each measure
 // can honestly have. Pure, so the rule is tested where it lives.
-import { isPreAggregated, rateColumns, stockColumns } from "@/lib/biColumnKinds";
+import { isPreAggregated, rateColumns, ratingColumns, stockColumns } from "@/lib/biColumnKinds";
+import { queryWhyBlank, type QueryColumns } from "@/lib/biQueryColumns";
 
 /**
  * How a measure's cells combine into a total.
@@ -80,6 +81,8 @@ export function buildPivot(
     extraMeasures?: unknown;
     /** A measure's number format: a percentage is never totalled. */
     formatOf?: (m: string) => string | undefined;
+    /** What the widget's query says each column is (R573). */
+    queryColumns?: QueryColumns;
   },
 ): PivotModel {
   const sub = f.rowSubField && f.rowSubField !== f.rowField ? f.rowSubField : undefined;
@@ -92,9 +95,19 @@ export function buildPivot(
   // A rate the name alone cannot tell from an amount, read from its values
   // (R570): order lines' discounts summed into a region's "discount".
   const rates = rateColumns(rows, measures);
-  const kinds = new Map(
-    measures.map((m) => [m, rates.has(m) ? "none" : pivotTotalKind(m, f.formatOf?.(m))]),
-  );
+  // And a rating (R572): the People sample's matrix of average engagement
+  // added seven levels' 7.6s into a department total of 53.5.
+  const ratings = ratingColumns(rows, measures);
+  // And what the query says (R573), which outranks a guess from the name or
+  // the values: a column it computes with MIN or MAX totals as the lowest or
+  // highest, and one it averages, counts distinct or divides has no total.
+  const kindOf = (m: string): PivotTotal => {
+    const q = f.queryColumns?.get(m);
+    if (q?.kind === "min" || q?.kind === "max") return q.kind;
+    if (q && q.kind !== "sum") return "none";
+    return rates.has(m) || ratings.has(m) ? "none" : pivotTotalKind(m, f.formatOf?.(m));
+  };
+  const kinds = new Map(measures.map((m) => [m, kindOf(m)]));
   // A level repeated across dates (R571), such as headcount by month, adds
   // up within one date and not across dates: a month's departments make the
   // company's headcount, a department's months count the same people again.
@@ -188,9 +201,12 @@ export function buildPivot(
     colTotal: (c, m) => get(m, `k\0${c}\0${m}`),
     grand: (m) => get(m, `g\0${m}`),
     extent: (m) => extents.get(m) ?? { min: 0, max: 0 },
-    whyBlank: (m) =>
-      stocks.has(m) && kinds.get(m) === "sum"
+    whyBlank: (m) => {
+      const q = f.queryColumns?.get(m);
+      if (q && q.kind !== "sum" && q.kind !== "min" && q.kind !== "max") return queryWhyBlank(m, q);
+      return stocks.has(m) && kinds.get(m) === "sum"
         ? `Not totalled: ${m} is a level at each ${period}, so adding ${period} values together counts it again`
-        : "Not totalled: averages, rates and percentages do not add up",
+        : "Not totalled: averages, rates, ratings and percentages do not add up";
+    },
   };
 }

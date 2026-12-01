@@ -2,9 +2,9 @@
 // No sign-in required: the dashboard is fetched server-side by its
 // unguessable slug (only if published) and rendered from stored snapshots.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { BarChart3, Clock } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { BiFilterBar } from "@/components/bi/BiFilterBar";
@@ -26,9 +26,19 @@ import {
   type BiCrossFilter,
   type BiFilterState,
 } from "@/lib/biDashboards";
-import { dashboardFreshness } from "@/lib/biFreshness";
+import {
+  biGetPublicDashboard,
+  biPublicDashboardStamp,
+  type PublicDashboard,
+} from "@/utils/bi.functions";
+import {
+  BiDataFreshness,
+  BiStoppedUpdating,
+  type FreshnessSchedule,
+} from "@/components/bi/BiDataFreshness";
+import { useDataPoll } from "@/hooks/use-data-poll";
 import { cn } from "@/lib/utils";
-import { biGetPublicDashboard, type PublicDashboard } from "@/utils/bi.functions";
+import { hasNewerData } from "@/lib/biLiveData";
 
 export const Route = createFileRoute("/share/bi/$slug")({
   head: () => ({
@@ -61,6 +71,39 @@ function PublicBiDashboardPage() {
       } else setError(res.error);
     });
   }, [slug, fetchFn]);
+
+  // New data while open (R576): once a minute while on screen, ask when the
+  // data or the dashboard last changed; reload it, quietly (not another
+  // view), only when it has. The reader's filters and page stay as they are.
+  const stampFn = useServerFn(biPublicDashboardStamp);
+  const [schedule, setSchedule] = useState<FreshnessSchedule>(null);
+  // Switched off while open: what is shown stays, the schedule it named no
+  // longer reaches this page, and it stops asking.
+  const [stopped, setStopped] = useState(false);
+  const dashboardRef = useRef<PublicDashboard | null>(null);
+  dashboardRef.current = dashboard;
+  const pullNewData = useCallback(async () => {
+    const shown = dashboardRef.current;
+    if (!shown) return;
+    const res = await stampFn({ data: { slug } });
+    if (!res.ok) {
+      if (res.gone) {
+        setSchedule(null);
+        setStopped(true);
+      }
+      return;
+    }
+    setSchedule(res.stamp.schedule);
+    const top = parseWidgets(shown.widgets);
+    const shownWidgets = parsePages(shown.pages, top, parseLayout(shown.layout, top)).flatMap(
+      (p) => p.widgets,
+    );
+    const docMoved = Boolean(res.stamp.doc_at) && res.stamp.doc_at !== shown.updated_at;
+    if (!docMoved && !hasNewerData(res.stamp.data_at, shownWidgets)) return;
+    const next = await fetchFn({ data: { slug, quiet: true } });
+    if (next.ok) setDashboard(next.dashboard);
+  }, [slug, stampFn, fetchFn]);
+  useDataPoll(pullNewData, dashboard !== null && !stopped);
 
   if (error) {
     return (
@@ -143,7 +186,7 @@ function PublicBiDashboardPage() {
 
   // Freshness is computed from EVERY widget on the dashboard, not just the
   // active page — a viewer switching pages shouldn't see the claim change.
-  const freshness = dashboardFreshness(pages.flatMap((p) => p.widgets));
+  const allWidgets = pages.flatMap((p) => p.widgets).filter((w) => w.kind === "chart");
 
   return (
     <div className={isEmbed ? "min-h-screen bg-background" : "min-h-screen bg-muted/30"}>
@@ -166,18 +209,11 @@ function PublicBiDashboardPage() {
                 dashboard whose numbers were months old could claim to be
                 current. The oldest widget decides: a dashboard is only as
                 fresh as its stalest tile. */}
-            <p
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs",
-                freshness?.stale
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                  : "border-border/60 bg-muted/50 text-muted-foreground",
-              )}
-              title={freshness ? `Oldest widget refreshed ${freshness.absolute}` : undefined}
-            >
-              <Clock className="h-3 w-3" />
-              {freshness ? `Data as of ${freshness.relative}` : "Data not refreshed yet"}
-            </p>
+            <BiDataFreshness
+              className="px-3 py-1 text-xs"
+              widgets={allWidgets}
+              schedule={schedule}
+            />
           </div>
         </header>
       )}
@@ -194,6 +230,9 @@ function PublicBiDashboardPage() {
           ...dashSurfaceStyle(theme),
         }}
       >
+        {stopped && (
+          <BiStoppedUpdating className="mb-3" reason="The owner stopped sharing this dashboard." />
+        )}
         {pages.length > 1 && (
           <div className="mb-3 flex items-center gap-1 overflow-x-auto pb-1">
             {pages.map((p, i) => (

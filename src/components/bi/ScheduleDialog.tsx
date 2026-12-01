@@ -28,7 +28,15 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { BiViewContext } from "@/components/bi/biParamContext";
 import type { BiWidget } from "@/lib/biDashboards";
+import type { FreshnessSchedule } from "@/components/bi/BiDataFreshness";
 import { fillAtDefaults } from "@/lib/biInteract";
+import {
+  CADENCES,
+  CADENCE_LABELS,
+  cadenceMinutes,
+  isFrequentCadence,
+  nextRunAfter,
+} from "@/lib/biScheduleCadence";
 
 type ScheduleRow = {
   id: string;
@@ -69,24 +77,9 @@ const OPERATORS = [
 ];
 const AGGREGATIONS = ["first", "sum", "avg", "min", "max", "count"];
 
-/** Client-side mirror of the server's next-run math (UTC). */
+/** The server's next-run math (UTC), shared with it since R576. */
 function nextRunIso(cadence: string, atHour: number, weekday: number): string {
-  const from = new Date();
-  const next = new Date(from.getTime());
-  if (cadence === "hourly") {
-    next.setUTCMinutes(0, 0, 0);
-    next.setUTCHours(next.getUTCHours() + 1);
-    return next.toISOString();
-  }
-  next.setUTCHours(atHour, 0, 0, 0);
-  if (cadence === "daily") {
-    if (next <= from) next.setUTCDate(next.getUTCDate() + 1);
-    return next.toISOString();
-  }
-  const delta = (weekday - next.getUTCDay() + 7) % 7;
-  next.setUTCDate(next.getUTCDate() + delta);
-  if (next <= from) next.setUTCDate(next.getUTCDate() + 7);
-  return next.toISOString();
+  return nextRunAfter(cadence, atHour, weekday, new Date()).toISOString();
 }
 
 export function ScheduleDialog({
@@ -95,12 +88,18 @@ export function ScheduleDialog({
   dashboardId,
   userId,
   widgets,
+  onScheduleChange,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   dashboardId: string;
   userId: string;
   widgets: BiWidget[];
+  /**
+   * Each stored change, so the toolbar's "every 5 min" follows at once
+   * rather than at the page's next check a minute later (R576).
+   */
+  onScheduleChange?: (s: FreshnessSchedule) => void;
 }) {
   const view = useContext(BiViewContext);
   const [loading, setLoading] = useState(false);
@@ -142,6 +141,14 @@ export function ScheduleDialog({
       ...patch,
     };
     const next_run_at = nextRunIso(merged.cadence, merged.at_hour, merged.weekday);
+    const told: FreshnessSchedule = merged.enabled
+      ? {
+          cadence: merged.cadence,
+          at_hour: merged.at_hour,
+          weekday: merged.weekday,
+          next_run_at,
+        }
+      : null;
     if (schedule) {
       const { error } = await supabase
         .from("bi_schedules")
@@ -149,6 +156,7 @@ export function ScheduleDialog({
         .eq("id", schedule.id);
       if (error) return toast.error(error.message);
       setSchedule({ ...schedule, ...merged });
+      onScheduleChange?.(told);
     } else {
       const { data, error } = await supabase
         .from("bi_schedules")
@@ -157,6 +165,7 @@ export function ScheduleDialog({
         .single();
       if (error) return toast.error(error.message);
       setSchedule(data as ScheduleRow);
+      onScheduleChange?.(told);
     }
   }
 
@@ -184,6 +193,7 @@ export function ScheduleDialog({
       return;
     }
     setSchedule(null);
+    onScheduleChange?.(null);
   }
 
   async function addAlert() {
@@ -272,7 +282,8 @@ export function ScheduleDialog({
           </DialogTitle>
           <DialogDescription className="text-xs">
             Refresh this dashboard's data on a schedule (server-side, no browser needed) and get
-            notified when a metric crosses a threshold. Times are UTC.
+            notified when a metric crosses a threshold. Open views, shared links included, show new
+            data within a minute of a refresh. Times are UTC.
           </DialogDescription>
         </DialogHeader>
 
@@ -301,19 +312,15 @@ export function ScheduleDialog({
                     value={schedule.cadence}
                     onValueChange={(v) => void upsertSchedule({ cadence: v })}
                   >
-                    <SelectTrigger className="h-8 w-28 text-xs">
+                    <SelectTrigger className="h-8 w-40 text-xs" aria-label="How often">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="hourly" className="text-xs">
-                        Hourly
-                      </SelectItem>
-                      <SelectItem value="daily" className="text-xs">
-                        Daily
-                      </SelectItem>
-                      <SelectItem value="weekly" className="text-xs">
-                        Weekly
-                      </SelectItem>
+                      {CADENCES.map((c) => (
+                        <SelectItem key={c} value={c} className="text-xs">
+                          {CADENCE_LABELS[c]}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   {schedule.cadence === "weekly" && (
@@ -333,7 +340,7 @@ export function ScheduleDialog({
                       </SelectContent>
                     </Select>
                   )}
-                  {schedule.cadence !== "hourly" && (
+                  {schedule.cadence !== "hourly" && cadenceMinutes(schedule.cadence) === null && (
                     <Select
                       value={String(schedule.at_hour)}
                       onValueChange={(v) => void upsertSchedule({ at_hour: Number(v) })}
@@ -358,7 +365,15 @@ export function ScheduleDialog({
                   )}
                 </div>
               )}
-              {schedule?.enabled && (
+              {schedule?.enabled && isFrequentCadence(schedule.cadence) && (
+                // R576: a run every few minutes keeps the data current and
+                // checks alerts; a report or a note per run would be noise.
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Every few minutes the data is refreshed and alerts are checked. Reports by email
+                  and &ldquo;what changed&rdquo; notes come with hourly, daily or weekly refreshes.
+                </p>
+              )}
+              {schedule?.enabled && !isFrequentCadence(schedule.cadence) && (
                 <Label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-normal">
                   <Switch
                     checked={Boolean(schedule.email_report)}

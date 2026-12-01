@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { Lightbulb } from "lucide-react";
 import type { ChartSpec } from "@/lib/biAgent";
 import { computeInsight, type InsightPart } from "@/lib/biInsights";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import { fmtBiValue } from "@/components/bi/biChartData";
 import { hexColor } from "@/lib/biDashboards";
 import { cn } from "@/lib/utils";
@@ -37,11 +38,14 @@ export function BiInsightBody({
   rows,
   large = false,
   fill = false,
+  queryColumns,
 }: {
   chart: InsightChart;
   rows: Record<string, unknown>[];
   large?: boolean;
   fill?: boolean;
+  /** What the widget's query says each column is (R573). */
+  queryColumns?: QueryColumns;
 }) {
   const result = useMemo(
     () =>
@@ -63,9 +67,10 @@ export function BiInsightBody({
         {
           value: (n) => fmtBiValue(n, chart),
           percentMeasure: chart.format === "percent",
+          queryColumns,
         },
       ),
-    [chart, rows],
+    [chart, rows, queryColumns],
   );
 
   if (!result.ok) {

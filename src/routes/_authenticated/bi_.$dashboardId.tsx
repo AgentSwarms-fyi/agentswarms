@@ -88,7 +88,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRecordOpened } from "@/hooks/use-object-marks";
 import { supabase } from "@/integrations/supabase/client";
 import { saveFailureText, useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
-import { biGetSharedWidgetResults } from "@/utils/bi.functions";
+import { biDashboardDataStamp, biGetSharedWidgetResults } from "@/utils/bi.functions";
+import { BiDataFreshness, type FreshnessSchedule } from "@/components/bi/BiDataFreshness";
+import { useDataPoll } from "@/hooks/use-data-poll";
+import { hasNewerData, mergeNewerResults } from "@/lib/biLiveData";
 import type { Json } from "@/integrations/supabase/types";
 import {
   generateWidgetInsight,
@@ -118,6 +121,8 @@ import {
   pushDown,
   maskWidgets,
   mergeWidgetResults,
+  fetchWidgetResults,
+  markResultsSynced,
   saveDashboardVersion,
   syncWidgetResults,
   snapshotRows,
@@ -371,6 +376,12 @@ function BiProjectPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sweepOpen, setSweepOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
+  refreshingRef.current = refreshing;
+  const widgetsRef = useRef<BiWidget[]>([]);
+  widgetsRef.current = widgets;
+  // How often the dashboard refreshes on its own, for the freshness pill (R576).
+  const [liveSchedule, setLiveSchedule] = useState<FreshnessSchedule>(null);
   const [exporting, setExporting] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const [insightBusyId, setInsightBusyId] = useState<string | null>(null);
@@ -571,6 +582,68 @@ function BiProjectPage() {
   }, [dashboardId]);
 
   useEffect(() => loadDashboard(), [loadDashboard]);
+
+  // ── New data while open (R576) ──────────────────────────────────────
+  // Once a minute while the page is on screen, ask when the data last
+  // changed; when it is newer than anything shown, take the new rows into
+  // every page, and nothing else: unsaved edits, filters and drills stay.
+  // A refresh this page is running itself is left to finish first.
+  const loaded = row !== null && row !== "missing";
+  const ownerId = loaded ? row.user_id : null;
+  const pullNewData = useCallback(async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    const me = sessionData.session?.user.id;
+    if (!accessToken || !ownerId) return;
+    const res = await biDashboardDataStamp({
+      data: { access_token: accessToken, dashboard_id: dashboardId },
+    });
+    if (!res.ok) return;
+    setLiveSchedule(res.stamp.schedule);
+    if (refreshingRef.current) return;
+    const shown = [
+      ...pagesRef.current.flatMap((p) => (p.id === activePageIdRef.current ? [] : p.widgets)),
+      ...widgetsRef.current,
+    ];
+    if (!hasNewerData(res.stamp.data_at, shown)) return;
+    let results;
+    let mask: string[] = [];
+    if (me === ownerId) {
+      results = await fetchWidgetResults(dashboardId);
+    } else {
+      // A grantee's rows come filtered and masked, as when the page opened.
+      const shared = await biGetSharedWidgetResults({
+        data: { access_token: accessToken, dashboard_id: dashboardId },
+      });
+      if (!shared.ok) return;
+      results = shared.results;
+      mask = shared.masked_columns;
+    }
+    if (refreshingRef.current) return;
+    const took = new Set<string>();
+    const take = (list: BiWidget[]): BiWidget[] => {
+      const m = mergeNewerResults(list, results);
+      if (m.changed.length === 0) return list;
+      for (const id of m.changed) took.add(id);
+      return mask.length ? (maskWidgets(m.widgets, mask) as BiWidget[]) : m.widgets;
+    };
+    const nextActive = take(widgetsRef.current);
+    const nextPages = pagesRef.current.map((p) =>
+      p.id === activePageIdRef.current
+        ? { ...p, widgets: nextActive }
+        : { ...p, widgets: take(p.widgets) },
+    );
+    pagesRef.current = nextPages;
+    setPages(nextPages);
+    if (nextActive !== widgetsRef.current) setWidgets(nextActive);
+    // These rows came from the store: an autosave has nothing of them to send.
+    // Only these: a widget this page refreshed itself still has its rows to send.
+    markResultsSynced(
+      dashboardId,
+      nextPages.flatMap((p) => p.widgets).filter((w) => took.has(w.id)),
+    );
+  }, [dashboardId, ownerId]);
+  useDataPoll(pullNewData, loaded);
 
   // Seed the snapshot throttle from the newest stored version so frequent
   // short sessions don't each mint a version.
@@ -1129,8 +1202,11 @@ function BiProjectPage() {
     }
   };
 
-  async function refreshAll() {
-    const chartWidgets = widgets.filter((w) => w.kind === "chart" && w.sql);
+  // `onlyId` refreshes one widget, from its menu (R576).
+  async function refreshAll(onlyId?: string) {
+    const chartWidgets = widgets.filter(
+      (w) => w.kind === "chart" && w.sql && (onlyId === undefined || w.id === onlyId),
+    );
     if (chartWidgets.length === 0) return toast.info("No chart widgets to refresh");
     setRefreshing(true);
     let failures = 0;
@@ -1181,7 +1257,13 @@ function BiProjectPage() {
     }
     persist(next, layout);
     setRefreshing(false);
-    if (failures === 0) toast.success("All widget data refreshed");
+    if (failures === 0) {
+      toast.success(
+        onlyId === undefined
+          ? "All widget data refreshed"
+          : `Refreshed "${shownTitle(chartWidgets[0].title)}"`,
+      );
+    }
   }
 
   function editWidget(w: BiWidget) {
@@ -1659,6 +1741,15 @@ function BiProjectPage() {
           published at all on a laptop, with nothing on screen saying why.
         */}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-x-0.5 gap-y-1">
+              {/* R576: how old the data is, moving, and how often it refreshes. */}
+              <BiDataFreshness
+                className="mr-2"
+                widgets={[
+                  ...pages.flatMap((p) => (p.id === activePageId ? [] : p.widgets)),
+                  ...widgets,
+                ].filter((w) => w.kind === "chart" && w.sql)}
+                schedule={liveSchedule}
+              />
               {!readOnly && (
                 <span
                   className="mr-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"
@@ -1968,6 +2059,14 @@ function BiProjectPage() {
                                       <Pencil className="mr-2 h-3.5 w-3.5" /> Edit
                                     </DropdownMenuItem>
                                   )}
+                                  {w.kind === "chart" && w.sql && (
+                                    <DropdownMenuItem
+                                      disabled={refreshing}
+                                      onClick={() => void refreshAll(w.id)}
+                                    >
+                                      <RefreshCw className="mr-2 h-3.5 w-3.5" /> Refresh
+                                    </DropdownMenuItem>
+                                  )}
                                   {w.source?.kind === "semantic" &&
                                     w.source.params &&
                                     Object.keys(w.source.params).length > 0 && (
@@ -2148,6 +2247,7 @@ function BiProjectPage() {
                   dashboardId={row.id}
                   userId={user.id}
                   widgets={widgets}
+                  onScheduleChange={setLiveSchedule}
                 />
               )}
               <InsightSweepDialog open={sweepOpen} onOpenChange={setSweepOpen} widgets={widgets} />

@@ -17,12 +17,20 @@
  * Read word by word (R570): "Attrition Pct", `onTimePct` and attrition_pct
  * are one name. Only underscores used to count, and the bundled samples'
  * "Attrition Pct", "On Time Pct" and "Avg Transit Days" were totalled.
+ *
+ * A `%` anywhere is a percentage (R572): the samples' "Win %" and "OTIF %"
+ * are averages, and the word reading drops the sign. A `rating` is never an
+ * amount, where `ratings` counts them.
+ *
+ * An `expectancy` is an average by definition (R573): the Global Health
+ * sample's country table totalled 45 countries' life expectancy as 3.5k.
  */
 export function isPreAggregated(column: string): boolean {
+  if (column.includes("%")) return true;
   const c = snakeName(column);
   return (
-    /(^|_)(avg|average|mean|median)($|_)/.test(c) ||
-    /(^|_)(rate|ratio|pct|percent|percentage|share|margin|score|index)($|_)/.test(c) ||
+    /(^|_)(avg|average|mean|median|expectancy)($|_)/.test(c) ||
+    /(^|_)(rate|ratio|pct|percent|percentage|share|margin|score|rating|index)($|_)/.test(c) ||
     /_per_/.test(c) ||
     /(^|_)per_/.test(c)
   );
@@ -237,6 +245,67 @@ export function namesARate(column: string): boolean {
 export function rateColumns(rows: Record<string, unknown>[], columns: string[]): Set<string> {
   const out = new Set<string>();
   for (const c of columns) if (namesARate(c) && readsAsRatios(rows, [c])) out.add(c);
+  return out;
+}
+
+/**
+ * The last word of a column that holds a rating as often as an amount (R572):
+ * a `performance` of 3 out of 5 or a quarter's sales performance, an
+ * `engagement` score of 7.4 or a post's 1,200 engagements. Words that only
+ * ever name one (rating, score) are `isPreAggregated`'s.
+ */
+const RATING_WORDS = new Set([
+  "performance",
+  "engagement",
+  "satisfaction",
+  "sentiment",
+  "csat",
+  "quality",
+  "grade",
+  "happiness",
+  "morale",
+  "wellbeing",
+  "mood",
+]);
+
+/** Does the column's NAME allow a rating (R572)? The last word decides. */
+export function namesARating(column: string): boolean {
+  return RATING_WORDS.has(lastWord(snakeName(column)));
+}
+
+/**
+ * Every present value on a rating scale: a number from 0 to 10, and not only
+ * 0s and 1s, which are a yes or no and add up to how many said yes.
+ */
+function readsAsScale(rows: Record<string, unknown>[], column: string): boolean {
+  let seen = false;
+  let between = false;
+  for (const r of rows) {
+    const v = r[column];
+    if (v === null || v === undefined || v === "") continue;
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+    if (!Number.isFinite(n) || n < 0 || n > 10) return false;
+    seen = true;
+    if (n !== 0 && n !== 1) between = true;
+  }
+  return seen && between;
+}
+
+/**
+ * The columns that hold ratings (R572): named as one that can be
+ * (`namesARating`), and every value on a scale from 0 to 10 (`readsAsScale`).
+ * The People sample's roster totalled PERFORMANCE, 2 to 4 out of 5, as 1.1k
+ * and ENGAGEMENT, 5.2 to 8.8 out of 10, as 2.8k; its matrix of average
+ * engagement by department and level added seven averages of about 7.6 into
+ * a department total of 53.5.
+ *
+ * Both, not either, as for rates. A post's engagements in the hundreds add
+ * up, and by values alone a column of quantities from 1 to 9 would lose its
+ * total.
+ */
+export function ratingColumns(rows: Record<string, unknown>[], columns: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const c of columns) if (namesARating(c) && readsAsScale(rows, c)) out.add(c);
   return out;
 }
 

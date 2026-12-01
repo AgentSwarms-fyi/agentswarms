@@ -249,7 +249,7 @@ describe("a single-value chart drawing one row of several", () => {
       "const ofRows = period ? null : unshownRows(rows, chart.valueField);",
     );
     expect(kpi).toMatch(/1 of \{f\.ofRows\} rows/);
-    expect(render).toContain("<BiKpiTile chart={chart} rows={rows}");
+    expect(render).toMatch(/<BiKpiTile\s+chart=\{chart\}\s+rows=\{rows\}/);
     expect(render).toContain("const gaugeOf = unshownRows(rows, chart.valueField);");
     expect(render).toMatch(/caveat=\{gaugeOf !== null \? `1 of \$\{gaugeOf\} rows` : undefined\}/);
     // And the gauge has to actually render what it is handed.

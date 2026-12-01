@@ -421,10 +421,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "LANG",
       "LIMIT",
       "LOCAL_ENGINE=alasql",
+      "MAX",
+      "MIN",
       "NY",
       "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "REPORT_EMAIL_DOMAINS",
       "RESEND_API_KEY",
+      "SELECT",
       "SMTP_HOST",
       "SUM",
       "US-NY",
@@ -632,6 +635,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "data-mode",
         "text": "How a widget gets its data",
         "level": 2
+      },
+      {
+        "id": "combine-rows",
+        "text": "Rows that share a bar or a period",
+        "level": 3
       },
       {
         "id": "row-cap",
@@ -872,6 +880,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "alerts",
         "text": "Alerts and scheduled reports",
         "level": 2
+      },
+      {
+        "id": "keep-current",
+        "text": "Keeping a dashboard current",
+        "level": 3
       },
       {
         "id": "dashboard-schedule",

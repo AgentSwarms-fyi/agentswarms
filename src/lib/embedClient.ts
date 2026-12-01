@@ -7,6 +7,7 @@
 // only — that is how the /dashboard preview links work.
 
 import { supabase } from "@/integrations/supabase/client";
+import { refusedForGood } from "@/lib/biLiveData";
 import type { Citation } from "@/utils/tools/kb.server";
 
 export function getParentOrigin(): string | null {
@@ -65,6 +66,8 @@ export async function resolveEmbed(
   key: string,
   preview: boolean,
   viewerToken?: string,
+  /** An open embed reloading new data: not counted as another view (R576). */
+  quiet = false,
 ): Promise<{ ok: true; data: EmbedResolve } | { ok: false; error: string }> {
   const res = await fetch("/api/embed", {
     method: "POST",
@@ -75,6 +78,7 @@ export async function resolveEmbed(
       parentOrigin: getParentOrigin(),
       previewToken: await getPreviewToken(preview),
       viewerToken,
+      ...(quiet ? { quiet: true } : {}),
     }),
   });
   const body = (await res.json().catch(() => ({}))) as EmbedResolve & { error?: string };
@@ -82,6 +86,40 @@ export async function resolveEmbed(
     return { ok: false, error: body.error ?? `Embed error (${res.status})` };
   }
   return { ok: true, data: body };
+}
+
+/** When an embedded dashboard's data last changed (R576). */
+export type EmbedStamp = {
+  data_at: string | null;
+  doc_at: string | null;
+  schedule: { cadence: string; at_hour: number; weekday: number; next_run_at: string } | null;
+};
+
+export async function embedStamp(
+  key: string,
+  preview: boolean,
+  viewerToken?: string,
+): Promise<{ ok: true; stamp: EmbedStamp } | { ok: false; error: string; gone: boolean }> {
+  const res = await fetch("/api/embed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "stamp",
+      key,
+      parentOrigin: getParentOrigin(),
+      previewToken: await getPreviewToken(preview),
+      viewerToken,
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { stamp?: EmbedStamp; error?: string };
+  if (!res.ok || body.error || !body.stamp) {
+    return {
+      ok: false,
+      error: body.error ?? `Embed error (${res.status})`,
+      gone: refusedForGood(res.status),
+    };
+  }
+  return { ok: true, stamp: body.stamp };
 }
 
 export async function askEmbedDashboard(args: {

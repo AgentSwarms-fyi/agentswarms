@@ -17,6 +17,7 @@ import { PDFDocument } from "pdf-lib";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { reconcileChartFields } from "@/lib/biChartFields";
 import type { BiWidget } from "@/lib/biDashboards";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { substituteParams, type BiParamConfig, type BiParamValues } from "@/lib/biParams";
 import { buildReportPdfBytes } from "@/lib/biReportPdf";
 import { resolveReportImages } from "@/lib/biReportImages";
@@ -244,7 +245,9 @@ export async function runReport(opts: {
     now,
     clock: runClock(now, tz),
     renderVisual: (block) => (size) =>
-      renderVisualMarkup(block.widget.chart!, block.widget.rows ?? [], size),
+      renderVisualMarkup(block.widget.chart!, block.widget.rows ?? [], size, undefined, {
+        queryColumns: widgetQueryColumns(block.widget),
+      }),
   });
   const pages = (await PDFDocument.load(bytes)).getPageCount();
   return {

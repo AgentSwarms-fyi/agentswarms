@@ -296,6 +296,10 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
             "Which version runs",
             "For an embedded SWARM, the published snapshot — not your working canvas. Creating the embed key publishes the current graph, and later edits stay private until you press Publish in the Deploy dialog.",
           ],
+          [
+            "New data",
+            "An embedded DASHBOARD takes new data while it is open: when it opens and then once a minute on screen, it asks when the data last changed, and loads it again only when it has, keeping the visitor's filters and page. That reload is not counted as another view. If the key is disabled or expires, or the dashboard is deleted, while it is open, it keeps what it shows, says it is no longer updating, and stops asking.",
+          ],
         ]}
       />
       <P>
@@ -473,6 +477,11 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
           ["Chat requests", "30 per minute → 429", "Per embed key"],
           ["Dashboard “Ask AI” requests", "10 per minute → 429", "Per embed key"],
           ["Resolve (widget load)", "60 per minute", "Per embed key"],
+          [
+            "An open dashboard's check for new data, and its reload",
+            "600 and 60 per minute, apart from first loads",
+            "Per embed key",
+          ],
           ["Messages in one conversation", "60", "Per request"],
           ["Conversation size", "200,000 characters", "Per request"],
           [

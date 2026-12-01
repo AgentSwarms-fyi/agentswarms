@@ -22,17 +22,10 @@ import { forecastValues } from "@/lib/mlForecast";
 import { MIN_FORECAST_POINTS, readSeries, MIN_SERIES_POINTS } from "@/lib/analystSeries";
 import { nextBucketLabel, type DateGrain } from "@/lib/biChartMath";
 import type { BiInsightKind, BiMeasureIs, ChartSpec } from "@/lib/biAgent";
-import {
-  isPreAggregated,
-  isRunningTotal,
-  latestPeriod,
-  namesNotAnAmount,
-  periodColumn,
-  periodOrder,
-  rateColumns,
-  stockColumns,
-} from "@/lib/biColumnKinds";
+import { latestPeriod, namesNotAnAmount, periodColumn, periodOrder } from "@/lib/biColumnKinds";
+import { combineOf, type Combine } from "@/lib/biCombine";
 import { numericColumns } from "@/lib/biChartFields";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import {
   comparePeriods,
   comparisonLabel,
@@ -79,6 +72,11 @@ export type InsightFormat = {
   /** The measure is already a percentage, so a change is in points. */
   percentMeasure?: boolean;
   locale?: string;
+  /**
+   * What the query that made the rows says each column is (R573): a column
+   * it computes with AVG under a plain name is ranked by its average.
+   */
+  queryColumns?: QueryColumns;
 };
 
 export const INSIGHT_KINDS: { value: BiInsightKind; label: string; needs: string }[] = [
@@ -196,6 +194,10 @@ function toNumber(v: unknown): number | null {
  *
  * A level repeated across dates is read like a running total (R571): each
  * department's headcount is its latest month's, not eighteen months added.
+ *
+ * The query outranks the name (R573): AVG(life_expectancy) AS "Life
+ * Expectancy" is an average whatever it is called. The rules are biCombine's
+ * (R574), the ones charts and period narratives combine rows by.
  */
 export function measureKindFor(
   spec: InsightSpec,
@@ -203,11 +205,31 @@ export function measureKindFor(
   rows?: Record<string, unknown>[],
 ): BiMeasureIs {
   if (spec.measureIs) return spec.measureIs;
-  if (isRunningTotal(spec.valueField)) return "running";
-  if (isPreAggregated(spec.valueField) || f.percentMeasure) return "average";
-  if (rows && rateColumns(rows, [spec.valueField]).size > 0) return "average";
-  if (rows && stockColumns(rows, [spec.valueField]).stocks.size > 0) return "running";
-  return "sum";
+  const c = combineOf(spec.valueField, rows ?? [], {
+    queryColumns: f.queryColumns,
+    percent: f.percentMeasure,
+  });
+  return c === "sum" ? "sum" : c === "latest" ? "running" : "average";
+}
+
+/**
+ * How a period narrative combines the rows that share a period (R574): the
+ * spec's word, else the column's. Infant mortality per region and year is
+ * averaged across the regions; MIN and MAX keep the lowest and highest; a
+ * level takes the period's latest date.
+ */
+export function periodCombineFor(
+  spec: InsightSpec,
+  f: InsightFormat,
+  rows: Record<string, unknown>[],
+): Combine {
+  if (spec.measureIs === "average") return "mean";
+  if (spec.measureIs === "running") return "latest";
+  if (spec.measureIs === "sum") return "sum";
+  return combineOf(spec.valueField, rows, {
+    queryColumns: f.queryColumns,
+    percent: f.percentMeasure,
+  });
 }
 
 /**
@@ -469,7 +491,13 @@ function overTime(
   grainSel: "auto" | DateGrain,
 ): Internal {
   if (!spec.dateField) return { ok: false, reason: "Pick the date column." };
-  const series = periodSeries(rows, spec.dateField, spec.valueField, grainSel);
+  const series = periodSeries(
+    rows,
+    spec.dateField,
+    spec.valueField,
+    grainSel,
+    periodCombineFor(spec, f, rows),
+  );
   const pts = series.points;
   if (pts.length === 0) {
     return { ok: false, reason: `No row has both a ${spec.dateField} date and a number.` };
@@ -701,14 +729,18 @@ function movers(
     if (list) list.push(r);
     else byMember.set(key, [r]);
   }
+  // Only the latest period's label is read from all the rows together.
   const all = periodSeries(rows, dateField, spec.valueField, grain);
   const latest = all.points[all.points.length - 1]?.label;
+  // Each member's periods combine as the measure does (R574): a department's
+  // headcount for the quarter is its last month's, not three months added.
+  const combine = periodCombineFor(spec, f, rows);
   if (!latest) return { ok: false, reason: "No row has both a date and a number." };
   const prevLabel = comparisonLabel(latest, grain, "previous");
   const moves: { label: string; cur: number; prev: number; change: number; pct: number | null }[] =
     [];
   for (const [label, list] of byMember) {
-    const s = periodSeries(list, dateField, spec.valueField, grain).points;
+    const s = periodSeries(list, dateField, spec.valueField, grain, combine).points;
     const cur = s.find((x) => x.label === latest)?.value ?? 0;
     const prev = s.find((x) => x.label === prevLabel)?.value ?? 0;
     if (cur === 0 && prev === 0) continue;
@@ -812,6 +844,8 @@ export function suggestNarratives(
   max = 3,
   /** The visual's own measure and category, used first when they qualify. */
   prefer: { measure?: string; category?: string } = {},
+  /** What the query says each column is (R573), so a suggestion ranks an average as one. */
+  queryColumns?: QueryColumns,
 ): NarrativeSuggestion[] {
   if (!rows.length) return [];
   const dates = dateLikeColumns(columns, rows);
@@ -872,7 +906,11 @@ export function suggestNarratives(
       dateField: p.dateField,
       ...fmt,
     };
-    const r = computeInsight(spec, rows, { value, percentMeasure: format.format === "percent" });
+    const r = computeInsight(spec, rows, {
+      value,
+      percentMeasure: format.format === "percent",
+      queryColumns,
+    });
     if (!r.ok) continue;
     const text = [r.lead, ...(r.items ?? [])]
       .map((parts) => parts.map((x) => x.text).join(""))

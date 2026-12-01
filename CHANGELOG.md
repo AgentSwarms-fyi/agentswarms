@@ -16,6 +16,14 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **Apply migration `20261216000000`** (R576) so a dashboard can refresh
+  every 5, 15 or 30 minutes. It widens what the schedule's cadence accepts;
+  every existing schedule keeps its value. Until it is applied, choosing a
+  minute cadence in Schedule & alerts is refused with the database's message,
+  and hourly, daily and weekly work as before. The previous release reads a
+  minute cadence as daily, so roll back with the schedule set to hourly or
+  slower.
+
 - **Apply migration `20261215000000`** (R561) so a row can point only at
   what its owner may use. It changes what six tables accept from a user's own
   token, not what anyone can read, and clears any pointer already written to
@@ -392,6 +400,46 @@ development branch and may be ahead of the latest tag.
   `scripts/buildGrandPrixSample.mjs` rebuilds it for any race.
 
 ### Added
+
+- **Dashboards keep up with their data** (R576). Before, an open dashboard
+  showed what it loaded until someone reloaded the page, and hourly was the
+  most often a schedule could refresh it.
+  - **Refresh every 5, 15 or 30 minutes.** Schedule & alerts offers them
+    beside hourly, daily and weekly. Each run refreshes the data on the
+    server and checks alerts. A run every few minutes sends no "what
+    changed" note or e-mailed report; those come with the slower schedules.
+  - **Open views pick up new data.** The editor, a viewer, a shared link and
+    an embedded dashboard ask when the data last changed as they open, then
+    once a minute while on screen. They take the new rows when it has,
+    without a reload. Filters, the page, drills and unsaved edits stay as
+    they are. A hidden tab asks again when it comes back. A shared link's or
+    an embed's reload does not count as another view, and an embed's checks
+    have their own rate limit, so embeds left open never use up the first
+    loads of new visitors.
+  - **Says when it stops.** If a shared link is switched off, or an embed's
+    key is disabled or expires, while the view is open, the view keeps what
+    it shows and says it is no longer updating, and why. It stops asking, so
+    a screen left open does not log a refused embed every minute.
+  - **How old the data is, as it ages.** The editor's toolbar now shows "Data
+    as of 3m ago · every 5 min", as shared links do, with the next refresh
+    in its tooltip. Each widget's age label moves too: "just now" no longer
+    stays on a card for an hour.
+  - **Refresh one widget** from its menu, as well as the whole page from the
+    toolbar.
+
+- **Choose how a chart combines rows** (R575). Charts, KPI tiles and the
+  visuals below have a **Combine rows** setting in the builder: Add up,
+  Average, Lowest, Highest or Latest date. **Automatic**, the default, reads
+  the column as R574 does and names what it chose ("Automatic · average").
+  - **Why.** Automatic cannot see an average that nothing marks as one. For
+    example, a file of regional averages uploaded as `Mortality` and charted
+    with a plain `SELECT` was still added up: Africa read 153.0 for three
+    years that average 51.0.
+  - **What it overrides.** The setting outranks the query, the name and the
+    values. "Aggregate in SQL" and the e-mailed digest's KPI figures follow
+    it.
+  - **Where it is not offered.** A Pareto chart and a pictogram keep adding
+    up, because both show parts of a whole.
 
 - **The catalog follows the personal-data rules when they change** (R559).
   The catalog stores what each column holds, and kept the verdict of the
@@ -1101,6 +1149,102 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **A scheduled refresh no longer fails when someone is editing** (R576).
+  A refresh that landed while the owner had the dashboard open lost its race
+  with the autosave, and was reported as failed with a notification, though
+  its rows were already stored. It now keeps the edit and the rows, and
+  records a normal run. A schedule every five minutes beside an open editor
+  would have reported a failure every time.
+
+- **Heatmaps, maps, bar races and rose charts combine rows as the column
+  says** (R575). These four group their own rows, and R574 missed them.
+  - **Heatmap.** Over the raw health table, by region and year, Africa's
+    cell for 2000 read 337.5, five countries' rates added up. It now reads
+    67.5.
+  - **Bar race.** By quarter over the People rollup, it raced three months
+    of headcount added together. It now races each quarter's last month.
+  - **Filled and bubble maps.** These, and the rose chart, take the same
+    rule.
+
+- **Charts, period narratives and KPI tiles combine rows as the column
+  says** (R574). Where several rows share a bar, a slice, a point or a
+  period, they used to be added up whatever the column was.
+  - **Global Health sample.** The "Infant Mortality" widget is an average
+    per region and year. Charted by region, Africa read 291.4: six years'
+    averages added together. By year, 2000 read 122.6: five regions added
+    together. A "change" narrative or a KPI tile over it compared those sums.
+  - **People sample.** Headcount by department added eighteen months of the
+    same people, so Engineering read 2,371. A quarterly headcount KPI read
+    1,037 for a company of 344.
+  - **The rule.** A column is read as the table's totals row reads it: the
+    widget's own query first, then its name, then its values. Then:
+    - an average, a rate or a rating is averaged (Africa 48.57; 2000 24.52);
+    - MIN and MAX keep the lowest and the highest;
+    - a level (headcount, a balance, a population) or a running total takes
+      its latest date's rows, added up (Engineering 135, the quarter 344);
+    - everything else adds up exactly as before.
+  - **Where it applies.**
+    - Bar, column, line, area, pie, funnel, waterfall, combo, treemap,
+      radar and stacked charts.
+    - Small multiples and the calendar, on screen and in scheduled PDFs.
+    - The change, growth, forecast, anomaly and movers narratives.
+    - KPI tiles, the e-mailed digest's figures and the deck export.
+  - **What a tooltip says.** A bar made from several rows that do not add
+    up says how: "48.57 (average of 6)", "135 (latest, 2026-06)".
+  - **What it leaves alone.**
+    - A Pareto chart and a pictogram still add up: both show parts of a
+      whole.
+    - A query that already returns one row per bar shows exactly what it
+      did.
+
+- **A column the widget's query averages is not added up** (R573). The
+  sample dashboards run `AVG(infant_mortality_per_1k) AS "Infant Mortality"`,
+  `AVG(health_spend_pct_gdp) AS "Health Spend"` and
+  `AVG(pts_per_game) AS "League PPG"`. Those names read like amounts and
+  the values look like amounts, so no name or value rule could tell. Drawn
+  as a table, "Regional gains · 2000 vs 2022" totalled ten regional
+  averages of life expectancy as 736.7. The Global Health "Country
+  scorecard · 2022" renames `physicians_per_1k AS [Physicians/1k]` and
+  three more rates, and its totals row read 112.04 physicians per 1,000
+  people and a life expectancy of 3.5k.
+  - **The query decides.** Each widget's SQL is now read for what it does
+    to each column: AVG, MEDIAN, a percentile or another statistic, MIN,
+    MAX, a distinct count, or a ratio of two totals. A column read through
+    a CTE or a subquery in FROM counts too.
+  - **A renamed column keeps its meaning.** A column only selected,
+    rounded or cast under a new name is judged by the name it came from,
+    so `physicians_per_1k` is a rate under any alias. And `expectancy` is
+    now an average by name.
+  - **Where it applies.** Such a column gets no total in a table's totals
+    row, on screen and in scheduled PDFs. A pivot leaves its totals empty,
+    with a tooltip naming the function, while a MIN or MAX totals as the
+    lowest or highest. A top or bottom narrative ranks by its average. The
+    AI's facts give its average and say the query computes it that way.
+  - **Shared and embedded views.** These never receive the SQL. They carry
+    only which columns it averages (`query_columns`: column and function
+    names, and a renamed column's source), so they total exactly what the
+    owner's view does.
+  - **What it leaves alone.** A window function's result, and a row-level
+    `amount / fx_rate`, are left to the existing rules.
+
+- **A rating is not added up** (R572). The People sample's roster totalled
+  PERFORMANCE, 2 to 4 out of 5, as 1.1k and ENGAGEMENT, 5.2 to 8.8 out of
+  10, as 2.8k. Its matrix "Engagement · department × level", which averages
+  engagement under the plain name "Engagement", added seven levels'
+  averages of about 7.6 into a department total of 53.5 and a grand total
+  of 322.3. A column is now read as a rating when two things hold:
+  - its name's last word can mean a rating or an amount: performance,
+    engagement, satisfaction, sentiment, csat, quality, grade, happiness,
+    morale, wellbeing or mood;
+  - every value is from 0 to 10, and not only 0s and 1s.
+
+  A rating gets no total in a table's totals row or a pivot, with the
+  pivot's tooltip naming ratings. The AI's facts give its average, and a
+  top or bottom narrative ranks by its average. A post's 1,200 engagements
+  still add up. Two name rules that need no values: a `%` anywhere in a
+  name ("Win %", "OTIF %", averages in the sample dashboards) and the word
+  `rating` (`credit_rating`; `ratings` counts them).
 
 - **Headcount is not added up across months** (R571). Explore data on the
   People sample's monthly table totalled HEADCOUNT as 6.0k: eighteen months

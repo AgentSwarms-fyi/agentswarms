@@ -7,6 +7,8 @@
 import type { ChartSpec } from "@/lib/biAgent";
 import { unshownRows } from "@/lib/biChartFields";
 import { comparePeriods, periodSeries, prettyPeriod } from "@/lib/biPeriods";
+import { chartCombine, combineOf } from "@/lib/biCombine";
+import type { QueryColumns } from "@/lib/biQueryColumns";
 import { fmtBiValue, toBiNumber } from "@/components/bi/biChartData";
 
 export type KpiSpec = Extract<ChartSpec, { type: "kpi" }>;
@@ -51,21 +53,43 @@ export type KpiFigures = {
   ofRows: number | null;
 };
 
-export function kpiFigures(chart: KpiSpec, rows: Record<string, unknown>[]): KpiFigures {
+/**
+ * `queryColumns` is what the widget's query says each column is (R573). A
+ * period's rows combine as the measure does (R574): an average per region
+ * and month is averaged across the regions, a level takes the latest date.
+ */
+export function kpiFigures(
+  chart: KpiSpec,
+  rows: Record<string, unknown>[],
+  queryColumns?: QueryColumns,
+): KpiFigures {
   const fmt = (v: unknown) => fmtBiValue(v, chart);
+  const combine = (field: string) => combineOf(field, rows, chartCombine(chart, queryColumns));
   let period: {
     series: ReturnType<typeof periodSeries>;
     cmp: ReturnType<typeof comparePeriods> | null;
     target: number | undefined;
   } | null = null;
   if (chart.dateField) {
-    const series = periodSeries(rows, chart.dateField, chart.valueField, chart.dateGrain ?? "auto");
+    const series = periodSeries(
+      rows,
+      chart.dateField,
+      chart.valueField,
+      chart.dateGrain ?? "auto",
+      combine(chart.valueField),
+    );
     if (series.points.length > 0) {
       const compareTo = chart.compareTo ?? "previous";
       const cmp = compareTo === "none" ? null : comparePeriods(series, compareTo);
       let target: number | undefined;
       if (chart.targetField) {
-        const t = periodSeries(rows, chart.dateField, chart.targetField, series.grain);
+        const t = periodSeries(
+          rows,
+          chart.dateField,
+          chart.targetField,
+          series.grain,
+          combine(chart.targetField),
+        );
         const last = series.points[series.points.length - 1].label;
         target = t.points.find((p) => p.label === last)?.value;
       }

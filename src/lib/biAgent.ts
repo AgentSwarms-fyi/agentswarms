@@ -13,6 +13,7 @@
 // We keep the LLM calls small and JSON-only so they're fast and cheap.
 
 import type { ForecastSetting } from "./mlForecast";
+import type { Combine } from "./biCombine";
 import { supabase } from "@/integrations/supabase/client";
 // TYPE-ONLY, deliberately. sqlEngine pulls in lib/browserDuckdb, which imports
 // `duckdb-mvp.wasm?url` — a Vite-only specifier. A value import here made this
@@ -42,8 +43,10 @@ import {
   latestPeriod,
   periodOrder,
   rateColumns,
+  ratingColumns,
   stockColumns,
 } from "@/lib/biColumnKinds";
+import { queryNotAdditive, queryReason } from "@/lib/biQueryColumns";
 import { humanizeField } from "@/lib/biInsights";
 import {
   SHARED_OPTION_LINE,
@@ -160,6 +163,12 @@ export type BiChartAnalytics = {
   movingAverage?: number;
   /** Log scale on the value axis (R502); values of zero or less are left out. */
   logScale?: boolean;
+  /**
+   * How rows that share a bar, a slice, a point or a period combine (R575):
+   * added up, averaged, the lowest, the highest or the latest date's. Unset
+   * reads the column (R574): the widget's query, its name, then its values.
+   */
+  combine?: Combine;
   /** A range slider under the x axis to zoom into part of a long series (R502). */
   zoomBar?: boolean;
   /**
@@ -1364,7 +1373,11 @@ export function isIdentifierColumn(column: string): boolean {
   return /(^|_)(id|ids|key|code|uuid|guid|number|no|nr|num)$/i.test(column.trim());
 }
 
-export function describeResultFacts(result: QueryResult): string {
+export function describeResultFacts(
+  result: QueryResult,
+  /** The query that made the rows: a column it computes with AVG is not totalled (R573). */
+  sql?: string,
+): string {
   const rows = result.rows ?? [];
   if (rows.length === 0) return "";
 
@@ -1389,7 +1402,11 @@ export function describeResultFacts(result: QueryResult): string {
     }
   }
   const labelCol = labels[0];
+  // What the query says each column is (R573): AVG(life_expectancy) AS
+  // "Life Expectancy" is an average whatever the name or the values suggest.
+  const fromQuery = queryNotAdditive(sql, result.columns);
   const rates = rateColumns(rows, numeric);
+  const ratings = ratingColumns(rows, numeric);
   // A level repeated across dates (R571): its latest period's total is the
   // figure, the sum across periods counts the same people again.
   const { stocks, period } = stockColumns(rows, numeric);
@@ -1457,14 +1474,19 @@ export function describeResultFacts(result: QueryResult): string {
     // A rate the name alone cannot tell from an amount is read from its values
     // too (R570): 1,000 order lines' discounts, 0 to 0.8 each, offered as
     // "total=162.68".
-    const stats = isPreAggregated(c)
-      ? `avg=${round(mean)} (sum omitted — adding up an average is not meaningful)`
-      : rates.has(c)
-        ? `avg=${round(mean)} (sum omitted — adding up a rate is not meaningful)`
-        : stocks.has(c)
-          ? `${latestAt !== null ? `latest=${round(latestSum)} (${period} ${String(latest)}) ` : ""}` +
-            `avg=${round(mean)} (sum omitted — a level at each ${period}; adding it up across ${period} values is not meaningful)`
-          : `total=${round(sum)} avg=${round(mean)}`;
+    const q = fromQuery.get(c);
+    const stats = q
+      ? `avg=${round(mean)} (sum omitted — ${queryReason(q)}; adding it up across rows is not meaningful)`
+      : isPreAggregated(c)
+        ? `avg=${round(mean)} (sum omitted — adding up an average is not meaningful)`
+        : rates.has(c)
+          ? `avg=${round(mean)} (sum omitted — adding up a rate is not meaningful)`
+          : ratings.has(c)
+            ? `avg=${round(mean)} (sum omitted — adding up a rating is not meaningful)`
+            : stocks.has(c)
+              ? `${latestAt !== null ? `latest=${round(latestSum)} (${period} ${String(latest)}) ` : ""}` +
+                `avg=${round(mean)} (sum omitted — a level at each ${period}; adding it up across ${period} values is not meaningful)`
+              : `total=${round(sum)} avg=${round(mean)}`;
     lines.push(
       `${c}: ${stats} max=${round(max)}${maxLabel ? ` (${maxLabel})` : ""} ` +
         `min=${round(min)}${minLabel ? ` (${minLabel})` : ""}`,
@@ -1484,6 +1506,8 @@ export async function summarizeResult(args: {
   plan: BiPlan;
   docs?: BiDocExcerpt[];
   model?: string;
+  /** The query that made the result, read for its averages (R573). */
+  sql?: string;
 }): Promise<string> {
   const hasDocs = Boolean(args.docs?.length);
   if (args.result.row_count === 0 && !hasDocs) return "The query returned no rows.";
@@ -1497,7 +1521,7 @@ export async function summarizeResult(args: {
   // count, and asked to "lead with the headline number". Any total it produced
   // was either invented or extrapolated from a prefix — the same shape as the
   // snapshot-cap bug, in words instead of a bar.
-  const facts = describeResultFacts(args.result);
+  const facts = describeResultFacts(args.result, args.sql);
   const docBlock = hasDocs ? `\n\n${describeDocs(args.docs!)}` : "";
   const out = await llmJson<{ summary: string }>({
     model: args.model,
@@ -1799,6 +1823,7 @@ export async function runBiTurn(args: {
         plan: turn.plan,
         docs: docExcerpts,
         model: args.model,
+        sql: turn.sql,
       }),
     ]);
     turn.chart = chart;

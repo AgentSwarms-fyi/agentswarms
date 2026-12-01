@@ -10,6 +10,13 @@
 // from here, so the sentence under a chart and the arrow on a tile cannot
 // disagree about what "last month" was.
 import { bucketDate, nextBucketLabel, parseDateValue, type DateGrain } from "@/lib/biChartMath";
+import {
+  Combined,
+  chartCombine,
+  combineOf,
+  type Combine,
+  type CombineOptions,
+} from "@/lib/biCombine";
 
 export type PeriodPoint = { label: string; value: number };
 
@@ -71,14 +78,21 @@ export function inferGrain(dates: Date[]): DateGrain {
  * One value per period, oldest first.
  *
  * Values in the same bucket are SUMMED. With an explicit grain coarser than
- * the rows that is the point (daily orders into months); with "auto" each row
- * is its own bucket and nothing is added together.
+ * the rows that is the point (daily orders into months); with "auto" each date
+ * is its own bucket, and the rows that share one are those of a breakdown
+ * (each region's figure for the year).
+ *
+ * `combine` says otherwise for a measure that does not add up (R574): an
+ * average per region and year is averaged across the regions, a MIN or MAX
+ * keeps the lowest or highest, and a level takes the bucket's latest date
+ * (March's headcount for the quarter, its departments added up).
  */
 export function periodSeries(
   rows: Record<string, unknown>[],
   dateField: string,
   valueField: string,
   grain: DateGrain | "auto" = "auto",
+  combine: Combine = "sum",
 ): PeriodSeries {
   const parsed: { date: Date; value: number }[] = [];
   let dropped = 0;
@@ -93,17 +107,19 @@ export function periodSeries(
     parsed.push({ date: d, value: v });
   }
   const g: DateGrain = grain === "auto" ? inferGrain(parsed.map((p) => p.date)) : grain;
-  const sums = new Map<string, number>();
+  const buckets = new Map<string, Combined>();
   for (const p of parsed) {
     const label = bucketDate(p.date, g);
     if (label === null) {
       dropped++;
       continue;
     }
-    sums.set(label, (sums.get(label) ?? 0) + p.value);
+    let acc = buckets.get(label);
+    if (!acc) buckets.set(label, (acc = new Combined(combine, true)));
+    acc.add(p.value, p.date.getTime());
   }
-  const points = [...sums.entries()]
-    .map(([label, value]) => ({ label, value }))
+  const points = [...buckets.entries()]
+    .map(([label, acc]) => ({ label, value: acc.value ?? 0 }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return { grain: g, points, dropped };
 }
@@ -195,15 +211,30 @@ export function prettyPeriod(label: string | null | undefined, locale?: string):
  * what the card says, not the value of whichever month sorted first.
  */
 export function kpiHeadlineValue(
-  chart: { valueField?: string; dateField?: string; dateGrain?: string } | undefined,
+  chart:
+    | {
+        valueField?: string;
+        dateField?: string;
+        dateGrain?: string;
+        format?: string;
+        combine?: string;
+      }
+    | undefined,
   rows: Record<string, unknown>[] | undefined,
+  queryColumns?: CombineOptions["queryColumns"],
 ): unknown {
   if (!chart?.valueField || !Array.isArray(rows) || rows.length === 0) return undefined;
   if (chart.dateField) {
     const grain = (["day", "week", "month", "quarter", "year"] as const).find(
       (g) => g === chart.dateGrain,
     );
-    const s = periodSeries(rows, chart.dateField, chart.valueField, grain ?? "auto");
+    const s = periodSeries(
+      rows,
+      chart.dateField,
+      chart.valueField,
+      grain ?? "auto",
+      combineOf(chart.valueField, rows, chartCombine(chart, queryColumns)),
+    );
     if (s.points.length > 0) return s.points[s.points.length - 1].value;
   }
   return rows[0]?.[chart.valueField];

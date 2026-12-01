@@ -11,6 +11,7 @@ import { PDFDocument } from "pdf-lib";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildDashboardPdfBytes } from "@/lib/biDashboardPdf";
 import { parseLayout, parsePages, parseWidgets, type BiWidget } from "@/lib/biDashboards";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { withTokensFilled } from "@/lib/biInteract";
 import { parseParams } from "@/lib/biParams";
 import { resolveReportImages } from "@/lib/biReportImages";
@@ -89,7 +90,10 @@ export async function runDashboard(opts: {
     name: row.name,
     pages: printed,
     clock: runClock(now, tz),
-    renderVisual: (w) => (size) => renderVisualMarkup(w.chart!, w.rows ?? [], size, w.columns),
+    renderVisual: (w) => (size) =>
+      renderVisualMarkup(w.chart!, w.rows ?? [], size, w.columns, {
+        queryColumns: widgetQueryColumns(w),
+      }),
     images,
     failures: failed,
     valuesLine: params.length ? valuesSummary(params, values) : undefined,

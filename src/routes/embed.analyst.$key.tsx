@@ -24,6 +24,7 @@ import { BrainCircuit, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { WidgetDataTable } from "@/components/bi/BiDataTable";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import type { AnalystStep, AnalystTurn } from "@/lib/aiAnalyst";
 import { EmbedErrorCard } from "@/routes/embed.agent.$key";
@@ -71,11 +72,16 @@ function StepView({ step, n }: { step: AnalystStep; n: number }) {
         <p className="text-[11px] text-muted-foreground">No rows matched.</p>
       ) : step.chart && step.chart.type !== "table" ? (
         <div className="h-56">
-          <BiChartRender chart={step.chart} rows={rows} fill />
+          <BiChartRender
+            chart={step.chart}
+            rows={rows}
+            fill
+            queryColumns={widgetQueryColumns(step)}
+          />
         </div>
       ) : (
         <div className="max-h-56 overflow-auto">
-          <WidgetDataTable columns={columns} rows={rows} />
+          <WidgetDataTable columns={columns} rows={rows} queryColumns={widgetQueryColumns(step)} />
         </div>
       )}
       {typeof step.rowCount === "number" && step.rowCount > rows.length && (

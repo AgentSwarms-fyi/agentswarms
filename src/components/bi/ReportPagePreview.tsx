@@ -5,6 +5,7 @@
 // is a break that happens. A preview that flowed differently would be a
 // picture of a document nobody receives, which is worse than no preview.
 import { BiChartRender } from "@/components/bi/BiChartRender";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import {
   ReportBarcodeView,
   ReportFieldsView,
@@ -205,7 +206,12 @@ function PreviewItem({
               designer was looking at rather than a second, redrawn one. */}
           <div data-chart-block={drawable ? block.id : undefined} style={{ height: px(h, scale) }}>
             {spec ? (
-              <BiChartRender chart={spec} rows={block.widget.rows ?? []} fill />
+              <BiChartRender
+                chart={spec}
+                rows={block.widget.rows ?? []}
+                fill
+                queryColumns={widgetQueryColumns(block.widget)}
+              />
             ) : (
               <div
                 className="flex h-full items-center justify-center border border-dashed border-black/20 text-muted-foreground"

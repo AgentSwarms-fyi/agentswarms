@@ -30,6 +30,7 @@ import { BiChartRender } from "@/components/bi/BiChartRender";
 import { fmtBiNumber } from "@/components/bi/biChartData";
 import { ResultValue } from "@/components/data/ResultValue";
 import { wholeColumns, wholeText } from "@/lib/biColumnKinds";
+import { queryNotAdditive } from "@/lib/biQueryColumns";
 
 function statusLabel(s: BiTurn["status"]): string {
   switch (s) {
@@ -70,6 +71,11 @@ export function BiChatMessage({
   const whole = useMemo(
     () => (turn.result ? wholeColumns(turn.result.rows, turn.result.columns) : new Set<string>()),
     [turn.result],
+  );
+  // What the answer's query says each column is (R573).
+  const queryColumns = useMemo(
+    () => queryNotAdditive(turn.sql, turn.result?.columns ?? []),
+    [turn.sql, turn.result],
   );
 
   return (
@@ -161,7 +167,7 @@ export function BiChatMessage({
               </Button>
             </div>
           </div>
-          <BiChartRender chart={turn.chart} rows={turn.result.rows} />
+          <BiChartRender chart={turn.chart} rows={turn.result.rows} queryColumns={queryColumns} />
         </div>
       )}
 
@@ -179,7 +185,12 @@ export function BiChatMessage({
               </DialogTitle>
             </DialogHeader>
             <div className="w-full">
-              <BiChartRender chart={turn.chart} rows={turn.result.rows} large />
+              <BiChartRender
+                chart={turn.chart}
+                rows={turn.result.rows}
+                large
+                queryColumns={queryColumns}
+              />
             </div>
             {turn.narrative && (
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mt-2">

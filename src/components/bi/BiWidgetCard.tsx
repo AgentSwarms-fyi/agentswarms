@@ -21,6 +21,8 @@ import { BiTextBlock } from "@/components/bi/BiTextBlock";
 import { BiViewContext } from "@/components/bi/biParamContext";
 import { PAGE_LINK_PREFIX, fillTextTokens, type TextTokenState } from "@/lib/biInteract";
 import { describeFreshness } from "@/lib/biFreshness";
+import { useNow } from "@/hooks/use-data-poll";
+import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { WidgetDataTable } from "@/components/bi/BiDataTable";
 import { cn } from "@/lib/utils";
 
@@ -105,10 +107,19 @@ export function BiWidgetCard({
   // Ontology widgets render from the spec inside `chart` — no row snapshot —
   // and so do Controls (R501), which hold the dashboard's parameters.
   const isOntology = chart.type === "ontology" || chart.type === "controls";
+  // What the widget's query says each column is (R573), or what a public
+  // payload carries in place of the query: an average is not totalled.
+  const queryColumns = useMemo(
+    () => widgetQueryColumns(widget),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [widget.sql, widget.query_columns, widget.columns, widget.rows],
+  );
   // Text and image tiles have no queried data, so an age would be meaningless.
+  // The age moves as time passes (R576): "just now" an hour later read as a lie.
+  const now = useNow(60_000);
   const freshness = useMemo(
-    () => (isText || isImage ? null : describeFreshness(widget.refreshed_at)),
-    [isText, isImage, widget.refreshed_at],
+    () => (isText || isImage ? null : describeFreshness(widget.refreshed_at, now)),
+    [isText, isImage, widget.refreshed_at, now],
   );
   const Icon = isImage
     ? ImageIcon
@@ -282,6 +293,7 @@ export function BiWidgetCard({
             totals={chart.type === "table" ? chart.totals !== false : true}
             striped={chart.type === "table" && chart.striped === true}
             onCellClick={onElementClick}
+            queryColumns={queryColumns}
           />
         ) : (
           <BiChartRender
@@ -291,6 +303,7 @@ export function BiWidgetCard({
             onElementClick={onElementClick}
             onDrillChange={onDrillChange}
             selectedValue={selectedValue}
+            queryColumns={queryColumns}
           />
         )}
       </div>

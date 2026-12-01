@@ -4,7 +4,8 @@
 // labels and shaded bands, the heatmap's diverging scale, striped tables;
 // since R505 a 100% stack, where the legend sits, notes pinned to points and
 // a treemap coloured by a second measure; since R506 a combo's measures as
-// bars or lines, and a map of countries or US states.
+// bars or lines, and a map of countries or US states; since R575 how rows
+// that share a bar or a period combine.
 // Templates take their {{column}} values from a menu, as other templates do.
 // Owns no state.
 import type { ReactNode } from "react";
@@ -24,8 +25,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { TemplateText, type TemplateToken } from "@/components/templates/TemplateInsert";
 import type { BiParamConfig } from "@/lib/biParams";
+import { COMBINE_LABELS, isCombine, type Combine } from "@/lib/biCombine";
 import {
   COLOR_FIELD_VISUALS,
+  COMBINE_VISUALS,
   LEGEND_VISUALS,
   MAX_NOTES,
   NOTE_CHARS,
@@ -85,6 +88,7 @@ export function BiVisualOptions({
   params = [],
   stacks = false,
   extras = [],
+  autoCombine,
 }: {
   type: string;
   opts: VisualOpts;
@@ -96,6 +100,8 @@ export function BiVisualOptions({
   stacks?: boolean;
   /** The chart's extra measures: a combo draws each as bars or a line (R506). */
   extras?: string[];
+  /** What "Automatic" combines the chart's value by, read from its rows (R575). */
+  autoCombine?: Combine;
 }) {
   const set = (patch: Partial<VisualOpts>) => setOpts({ ...opts, ...patch });
   const tokens: TemplateToken[] = columns.flatMap((c) => [
@@ -888,6 +894,42 @@ export function BiVisualOptions({
         <Checkbox checked={opts.striped} onCheckedChange={(v) => set({ striped: v === true })} />
         Shade alternate rows
       </Label>,
+    );
+  }
+
+  // R575: how rows that share a bar, a slice or a period become one value.
+  if (COMBINE_VISUALS.has(type)) {
+    const auto = autoCombine
+      ? `Automatic · ${COMBINE_LABELS[autoCombine].toLowerCase()}`
+      : "Automatic";
+    parts.push(
+      <div key="combine" className="col-span-2 space-y-1">
+        <Label className={small}>Combine rows</Label>
+        <Select
+          value={opts.combine}
+          onValueChange={(v) => set({ combine: isCombine(v) ? v : "auto" })}
+        >
+          <SelectTrigger className="h-8 text-xs" aria-label="Combine rows">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto" className="text-xs">
+              {auto}
+            </SelectItem>
+            {(Object.keys(COMBINE_LABELS) as Combine[]).map((c) => (
+              <SelectItem key={c} value={c} className="text-xs">
+                {COMBINE_LABELS[c]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-[10px] leading-snug text-muted-foreground">
+          {type === "kpi"
+            ? "When several rows fall in one period."
+            : "When several rows share a bar, a slice or a point."}{" "}
+          Automatic reads the query, then the column&apos;s name and values.
+        </p>
+      </div>,
     );
   }
 

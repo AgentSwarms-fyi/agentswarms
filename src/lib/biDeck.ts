@@ -22,6 +22,8 @@ import type { BiWidget } from "./biDashboards";
 import type { DocChart, DocTable, PptxKpi, PptxPlan, PptxSlide } from "./docGen/types";
 import { computeInsight } from "./biInsights";
 import { comparePeriods, periodSeries, prettyPeriod } from "./biPeriods";
+import { chartCombine, combineOf } from "./biCombine";
+import { widgetQueryColumns } from "./biQueryColumns";
 
 /**
  * Deck accent, as pptxgenjs wants it: hex, no leading "#".
@@ -189,7 +191,9 @@ export function kpiFromWidget(widget: BiWidget): PptxKpi | null {
   // one it is compared with — the same arithmetic the card runs, so the deck
   // and the dashboard cannot disagree about which month is "this month".
   if (spec.dateField) {
-    const series = periodSeries(rows, spec.dateField, field, spec.dateGrain ?? "auto");
+    // A period's rows combine as the measure does (R574), as on the card.
+    const combine = combineOf(field, rows, chartCombine(spec, widgetQueryColumns(widget)));
+    const series = periodSeries(rows, spec.dateField, field, spec.dateGrain ?? "auto", combine);
     const last = series.points[series.points.length - 1];
     if (last) {
       const compareTo = spec.compareTo ?? "previous";
@@ -220,6 +224,7 @@ export function insightBullets(widget: BiWidget): string[] | null {
     value: formatCompact,
     percentMeasure: spec.format === "percent",
     locale: "en-US",
+    queryColumns: widgetQueryColumns(widget),
   });
   if (!r.ok) return null;
   const text = (parts: { text: string }[]) => parts.map((p) => p.text).join("");

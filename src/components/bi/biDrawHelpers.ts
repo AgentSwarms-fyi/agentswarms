@@ -3,9 +3,12 @@
 import {
   PIE_COLORS,
   aggregateByField,
+  combinedByKey,
   toBiNumber,
+  whenOf,
   type BiFormatOptions,
 } from "@/components/bi/biChartData";
+import { ADD_UP, Combined, type Combiner } from "@/lib/biCombine";
 import type {
   BiAnnotation,
   BiLegendPlacement,
@@ -362,16 +365,28 @@ export function calendarCells(
   dateField: string,
   valueField: string,
   maxDays = 400,
+  /** How a day's rows combine when they do not add up (R574). */
+  combiner: Combiner = ADD_UP,
 ): { cells: CalendarCell[]; weeks: number; months: { week: number; label: string }[] } {
+  const how = combiner.how(valueField);
+  const period = how === "latest" ? combiner.period() : null;
   const byDay = new Map<string, number>();
+  const combined = new Map<string, Combined>();
   for (const r of rows) {
     const raw = r[dateField];
     const d = raw instanceof Date ? raw : new Date(String(raw ?? "").slice(0, 10) + "T00:00:00Z");
     if (Number.isNaN(d.getTime())) continue;
     const key = d.toISOString().slice(0, 10);
     const v = toBiNumber(r[valueField]);
-    byDay.set(key, (byDay.get(key) ?? 0) + (v ?? 0));
+    if (how === "sum") {
+      byDay.set(key, (byDay.get(key) ?? 0) + (v ?? 0));
+      continue;
+    }
+    let acc = combined.get(key);
+    if (!acc) combined.set(key, (acc = new Combined(how, period !== null)));
+    if (v !== null) acc.add(v, whenOf(r, period));
   }
+  for (const [key, acc] of combined) byDay.set(key, acc.value ?? 0);
   const days = [...byDay.keys()].sort();
   if (days.length === 0) return { cells: [], weeks: 0, months: [] };
   // The last maxDays days, so a long history shows its latest year.
@@ -667,10 +682,12 @@ export function pictogramData(
 export function smallMultipleGroups(
   rows: Record<string, unknown>[],
   chart: { splitField: string; xField: string; yField: string },
+  /** How a panel's rows combine when they do not add up (R574). */
+  combiner?: Combiner,
 ): { groups: { key: string; rows: Record<string, unknown>[] }[]; max: number } {
   const groups = splitRows(rows, chart.splitField, 12, chart.yField).map((g) => ({
     ...g,
-    rows: aggregateByField(g.rows, chart.xField, [chart.yField]),
+    rows: aggregateByField(g.rows, chart.xField, [chart.yField], combiner),
   }));
   const max = Math.max(
     0,
@@ -778,7 +795,15 @@ export function raceFrames(
   yField: string,
   timeField: string,
   topN: number,
+  /** How a frame's rows for one bar combine when they do not add up (R575). */
+  combiner?: Combiner,
 ): RaceFrame[] {
+  const combined = combinedByKey(
+    rows,
+    (r) => `${String(r[timeField] ?? "")}\u0000${String(r[xField] ?? "—")}`,
+    yField,
+    combiner,
+  );
   const byFrame = new Map<string, Map<string, number>>();
   const order: string[] = [];
   for (const r of rows) {
@@ -791,7 +816,7 @@ export function raceFrames(
       order.push(f);
     }
     const m = byFrame.get(f)!;
-    m.set(c, (m.get(c) ?? 0) + v);
+    m.set(c, combined ? (combined.get(`${f}\u0000${c}`) ?? 0) : (m.get(c) ?? 0) + v);
   }
   order.sort(compareFrames);
   return order.slice(0, 400).map((f) => ({

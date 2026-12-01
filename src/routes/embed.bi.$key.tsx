@@ -4,12 +4,13 @@
 // answers server-side from the stored dashboard using the owner's
 // credentials and the publisher's reader model.
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Send, ShieldCheck, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import { BiFilterBar } from "@/components/bi/BiFilterBar";
+import { BiStoppedUpdating } from "@/components/bi/BiDataFreshness";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BiViewContext, type BiViewState } from "@/components/bi/biParamContext";
 import { pageIndexFor, resolveClick } from "@/lib/biInteract";
@@ -31,7 +32,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { Json } from "@/integrations/supabase/types";
 import { EmbedErrorCard } from "@/routes/embed.agent.$key";
-import { askEmbedDashboard, resolveEmbed, type EmbedResolve } from "@/lib/embedClient";
+import { askEmbedDashboard, embedStamp, resolveEmbed, type EmbedResolve } from "@/lib/embedClient";
+import { useDataPoll } from "@/hooks/use-data-poll";
+import { hasNewerData } from "@/lib/biLiveData";
 
 export const Route = createFileRoute("/embed/bi/$key")({
   head: () => ({ meta: [{ title: "Dashboard — AgentSwarms embed" }] }),
@@ -76,6 +79,36 @@ function EmbedBiPage() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [turns]);
+
+  // New data while open (R576), as on a shared link: ask when the data or the
+  // dashboard last changed, and resolve again, quietly (not another view),
+  // only when it has. The viewer's filters, page and questions stay.
+  const cfgRef = useRef(cfg);
+  cfgRef.current = cfg;
+  // Refused for good while open (key switched off or expired, dashboard
+  // gone): what is shown stays, the page says why, and it stops asking, as
+  // each refused ask is audited against the owner's key.
+  const [stoppedReason, setStoppedReason] = useState<string | null>(null);
+  const pullNewData = useCallback(async () => {
+    const shown = cfgRef.current;
+    if (!shown) return;
+    const res = await embedStamp(key, isPreview, vt);
+    if (!res.ok) {
+      if (res.gone) setStoppedReason(res.error);
+      return;
+    }
+    const top = parseWidgets(shown.widgets as Json);
+    const shownWidgets = parsePages(
+      shown.pages as Json,
+      top,
+      parseLayout(shown.layout as Json, top),
+    ).flatMap((p) => p.widgets);
+    const docMoved = Boolean(res.stamp.doc_at) && res.stamp.doc_at !== shown.updated_at;
+    if (!docMoved && !hasNewerData(res.stamp.data_at, shownWidgets)) return;
+    const next = await resolveEmbed(key, isPreview, vt, true);
+    if (next.ok && next.data.type === "bi_dashboard") setCfg(next.data);
+  }, [key, isPreview, vt]);
+  useDataPoll(pullNewData, cfg !== null && stoppedReason === null);
 
   async function ask() {
     const q = question.trim();
@@ -172,6 +205,7 @@ function EmbedBiPage() {
   return (
     <div className="min-h-screen bg-background">
       <main className={cn("p-3", dashSurfaceClass(theme))} style={dashSurfaceStyle(theme)}>
+        {stoppedReason && <BiStoppedUpdating className="mb-3" reason={stoppedReason} />}
         {pages.length > 1 && (
           <div className="mb-3 flex items-center gap-1 overflow-x-auto pb-1">
             {pages.map((p, i) => (

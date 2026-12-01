@@ -15,6 +15,93 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-01 — R576: dashboards keep up with data pushed into the lake
+
+Driven on the 8080 stack, signed in as the owner, in tabs in the Browser pane, while a workflow kept writing rows into a lakehouse table.
+- **The feed.** Workflow "R576 live readings feed", every minute: insert three rows into `live_test.readings` (one per site), then refresh the dashboard "R576 live readings" in the R576 project. Runs took about a minute, so one began every one to two minutes. Its two widgets: "Readings by site" (bars, a count per site) and "Readings so far" (a KPI, the count).
+- **The pane showed the page as visible** this time. A tab in the background is frozen rather than hidden: it reports "visible" and runs no timers.
+- **Fixtures kept for review:** the schema `live_test`, the R576 project and its dashboard, and the workflow, switched off after the test. The dashboard's public link was switched off and its schedule removed.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| R576's first build, any dashboard | Opened | **"Something went wrong"** on every dashboard: React's "maximum update depth exceeded". The "Data as of …" clock handed React a new subscribe function on each render, and each subscribe restarted it from the current time, a new value. Fixed (`nowClock`), rebuilt; logged under R576 |
+| The editor, open, never reloaded (a value set on the page survived every change) | Watched while the feed ran | KPI **285 → 288** at 13:17:54Z, a minute after the 13:16:55Z refresh; then 291, 294, 297 and 300 at 13:18:54, 13:21:54, 13:22:54 and 13:24:54. Bars 96, 96, 96 → **97, 97, 97** at 13:20:54. Each read matched the stored result row |
+| The same refresh, bars and KPI side by side | Stored rows read | Bars 96 × 3 = 288 (13:18:39.8Z) beside a KPI of 291 (13:18:40.3Z): the feed's next run wrote three rows between the two widgets' queries, half a second apart. The page drew what was stored. Each widget queries the table when it refreshes; see the log |
+| Schedule & alerts | Switched on, then "Every 5 minutes" | The menu offers Every 5, 15 and 30 minutes, Hourly, Daily and Weekly. With a minute cadence the hour and e-mail controls go, and a note says reports and "what changed" notes come with the slower schedules. Stored: `cadence 5min`, next run 13:20:00Z |
+| The scheduler | Waited | Ran at 13:20: widgets refreshed at 13:20:34Z. The toolbar: **"Data as of 1m ago · every 5 min"**, tooltip "Refreshes every 5 min · Next refresh 05:25 PM" |
+| The toolbar after saving the schedule | Read at once | Still "No refresh schedule" until the page's next check, up to a minute later. Fixed: the dialog hands the page each stored change |
+| "Readings so far" menu → Refresh | Clicked; stored rows read | Only that widget's result was rewritten (13:24:05Z); the bars kept 13:22:39Z. Its card read "just now", the bars' "1m ago" |
+| Publish & share → Public link, opened in a second tab | Read; watched without reloading | 300, "Data as of just now". **300 → 303** at 13:26:49Z, no reload; then "every 5 min · Next refresh 05:30 PM" |
+| The shared link's views | `view_count` read | 4 → 5 for the open at 13:25:48Z; unchanged by the quiet reload at 13:26:49Z |
+| The shared link on opening | Tooltip read | "No refresh schedule" for its first minute, though the dashboard refreshed every five. Fixed: a view checks once as it opens |
+| The editor, left in a background tab | Fronted again after four minutes | Frozen at 300 from 13:24:54Z while in the background; caught up **300 → 306** in one step at 13:28:56Z, the moment it ran again |
+| The fixed build, the editor opened | Read 4 s after opening | **"Data as of just now · every 5 min"**, tooltip "Refreshes every 5 min · Next refresh 07:00 PM": named at once, not a minute later. KPI 414 |
+| Schedule & alerts → Every 15 minutes | Toolbar read at once | **"every 15 min"**, next refresh 07:00 PM, the next quarter-hour mark |
+| The schedule switched off → "Remove this schedule?" → Remove schedule | Toolbar read at once | "No refresh schedule" |
+| Switched on again (daily, the default); the shared link opened in a second tab | Read 5 s after loading | **"Data as of just now · daily at 06:00 UTC"**, tooltip "Refreshes daily at 06:00 UTC · Next refresh 10:00 AM" |
+| The shared link, watched on the fixed build | Not reloaded (a value set on the page survived) | **417 → 420** after the 15:01:46Z refresh |
+| The feed while 8080 was rebuilt | Runs read | One run failed with "fetch failed" at 14:49:35Z while the app was being replaced; the runs before and after it succeeded |
+| The shared link, open, after its public link was switched off | Read a minute later | Kept 420, which is right, but still said **"daily at 06:00 UTC"** though the schedule had been removed, and nothing said it had stopped updating. Fixed: it says "No longer updating. The owner stopped sharing this dashboard." and stops asking; logged under R576 |
+| The fixed build: the shared link open, its public link switched off in the editor at 16:28:21Z | Watched without reloading | **"No longer updating. The owner stopped sharing this dashboard."** at the view's next check, 63 s after it opened. It kept 423 and named no schedule (none was set). It asked nothing more: no request at the 123 s and 183 s marks |
+
+## 2026-12-01 — R575: a chart's own "Combine rows" setting, and four visuals that added up
+
+Driven on the 8080 stack, signed in as the owner, on R575's build, in a tab in the Browser pane.
+- **The pane reported the page hidden** throughout: animations did not run, so menus were driven from the keyboard, values were read from the DOM and the chart's own data, and a menu left stuck by a frozen closing animation was released by hand.
+- **No fixtures.** The builder was closed without saving; the R571 test widget reads as before.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| R571 test project, "Headcount and hires by month" opened in the builder, visual Column, X Department, Value Headcount | Combine rows read; the chart's data read | **Combine rows: Automatic · latest date**. Engineering 135 "(latest, 2026-06)", Sales 67, Marketing 37, Support 42, Finance 38, People 25 (344 together); Hires beside them 31, 30, 9, 12, 16, 4 (added up). On R573's build Engineering read 2.4k |
+| The same, Combine rows set to Add up | Data read | Engineering 2,371, Sales 1,168: eighteen months added, with no tooltip note. The choice is the user's to make |
+| The same, Combine rows set to Average | Data read | Engineering 131.72 "(average of 18)", People 25.28 |
+| The same builder, SQL `SELECT region, CAST(year AS INTEGER) AS year, infant_mortality_per_1k FROM world_health_indicators WHERE year IN (2000, 2010)`, visual Heatmap (columns year, rows region) | 90 rows; cells read from their tooltips | Africa · 2000: 67.5, Africa · 2010: 47, Europe · 2000: 6.91. Added up, Africa 2000 was 337.5 |
+| The same heatmap's Combine rows | Read | **"Automatic · add up"**, though the heatmap averaged: the label read the heatmap's rows (region), not its value. Fixed in R576's build (`measureFieldOf`); logged under R575 |
+
+## 2026-12-01 — R574: charts and periods combine rows as the column says
+
+Driven on the 8080 stack, signed in as the owner, on R574's build, in a tab in the Browser pane.
+- **Before (R573's build, the same day).** In the builder, "Infant mortality by region over time" drawn as a column chart by Region read Africa 291.4; the R571 test project's Headcount by Department read Engineering 2.4k.
+- **No fixtures.** The builder was closed without saving each time.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Global Health, "Infant mortality by region over time" in the builder, Column, X Region, Value Infant Mortality | Africa's bar hovered; the chart's data read | Tooltip **"Africa · Infant Mortality : 48.57 (average of 6)"**; the axis runs 0 to 60, not 0 to 300. Americas 11.42, Asia-Pacific 13.82, Europe 4.65, Middle East 6.83, each "average of 6" |
+| The same, X Year | Data read | 2000 24.52, 2005 20.3, 2010 16.8, 2015 14.54, 2020 13.06, 2022 13.12, each "average of 5" (added up, 2000 was 122.6) |
+| R571 test project, Headcount by Department (read on R575's build, which carries R574 unchanged) | Data read | Engineering 135 "(latest, 2026-06)"; Hires 31, added up |
+
+**Not driven in the browser:** the KPI tile and the period narratives. The pane hid the page and the KPI switch could not be reached through a stuck menu; both are covered by the unit tests from the same CSVs.
+
+## 2026-12-01 — R573: a column the query averages is not added up
+
+Driven on the 8080 stack, signed in as the owner, on R573's build, in a tab watched in the Browser pane.
+- **Before (R572's build, the same day).** In the builder, "Regional gains · 2000 vs 2022" drawn as a Table totalled LIFE EXPECTANCY as 736.7. The "Country scorecard · 2022" table's totals row read LIFE EXPECTANCY 3.5k, SPEND/CAPITA USD 146.7k, PHYSICIANS/1K 112.04, INFANT MORTALITY/1K 444 and POPULATION M 5.7k.
+- **No fixtures.** The builder was closed without saving each time, and the sample's widgets read as before.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Global Health Outcomes dashboard, "Country scorecard · 2022" | Totals row read from the DOM | 45 rows. LIFE EXPECTANCY, SPEND % GDP, SPEND/CAPITA USD, PHYSICIANS/1K and INFANT MORTALITY/1K are blank; POPULATION M reads 5.7k |
+| "Infant mortality by region over time" opened in the builder, visual switched to Table | Preview's totals row read | 30 rows; INFANT MORTALITY is blank. No name rule covers that name: the query's `AVG(infant_mortality_per_1k)` decides |
+| The same, switched to Matrix, Rows Region, Columns Year | Preview read from the DOM | Cells as in the sample (Africa 67.5 in 2000, 40 in 2022). The TOTAL column and Total row are empty; each empty cell's tooltip reads "Not totalled: the query computes Infant Mortality with AVG, which does not add up across rows" |
+| The same builder's suggested narratives | Read | "The top 3 years by infant mortality (of 6) are: 2000.0 24.52 2005.0 20.3 2010.0 16.8", each year's average across the five regions (2000: 122.6 ÷ 5), with no share of a total. The bottom 3 read 2020.0 13.06, 2022.0 13.12, 2015.0 14.54 |
+| The dashboard's public link, opened in the same tab | Totals row read, and the dashboard request's response read | The scorecard's totals row reads as the owner's: the five rates blank, POPULATION M 5.7k. Each widget in the response carries `query_columns` (for example `Countries: distinct, COUNT(DISTINCT)` and `Avg Life Expectancy: average, AVG`) and no `sql` |
+| People Analytics, "Engagement · department × level" | Read from the DOM | TOTAL column and Total row empty; the tooltip now reads "Not totalled: the query computes Engagement with AVG, which does not add up across rows" |
+| "R571 levels across dates" test project | Reopened | Unchanged: 2026-06 reads 344, Hires totals 102, Headcount's Total row empty with its "level at each Month" tooltip |
+
+**Seen on the way:** the infant mortality heatmap and matrix label the years "2000.0", "2005.0": `CAST(year AS STRING)` of a decimal year column. Logged, not taken up.
+
+## 2026-12-01 — R572: a rating is not added up
+
+Driven on the 8080 stack, signed in as the owner, on R572's build, in a tab watched in the Browser pane.
+- **Before (R571's build).** The People sample's roster totals read PERFORMANCE 1.1k and ENGAGEMENT 2.8k. The "Engagement · department × level" matrix read Engineering's TOTAL as 53.5, IC1's Total as 46.2 and the grand total as 322.3, each a sum of averages near 7.6.
+- **No fixtures.**
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| People Analytics dashboard, Explore data on "Gender mix by department" | Opened, the totals row read from the DOM, the table scrolled to its last columns | 361 matching rows, all Active. PERFORMANCE and ENGAGEMENT are blank. EXITED NUM 0, TENURE MONTHS 13.0k and SALARY USD 46.29M are totalled. Row values are unchanged (performance 2 to 4, engagement 7.2 to 7.9) |
+| The same dashboard, "Engagement · department × level" matrix | Read from the DOM and the screen | Every cell reads as before (Engineering IC1 7.6, People IC2 8.7). The TOTAL column and the Total row are empty, and each empty cell's tooltip reads "Not totalled: averages, rates, ratings and percentages do not add up". The Engagement card still reads 7.6 |
+| "R571 levels across dates" test project, the Month × Department matrix | Reopened on this build | Unchanged: 2026-06 reads 344, Hires totals 102, and Headcount's Total row stays empty with its "level at each Month" tooltip |
+
 ## 2026-12-01 — R571: headcount is not added up across months
 
 Driven on the 8080 stack, signed in as the owner, on R571's build, in a tab watched in the Browser pane.
