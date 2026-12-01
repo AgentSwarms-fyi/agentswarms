@@ -55,21 +55,54 @@ export type CombineOptions = {
    * a column of averages uploaded under a plain name says nothing to them.
    */
   fixed?: Combine;
+  /**
+   * Each measure's own setting, where a chart draws several (R577). It
+   * outranks `fixed`: a combo of sales and a column of averages adds up one
+   * and averages the other.
+   */
+  fixedBy?: ReadonlyMap<string, Combine>;
 };
 
 /**
+ * One measure's own "Combine rows" (R577), as a chart stores it. A list, not
+ * an object keyed by column: a column may be called "constructor".
+ */
+export type MeasureCombine = { field: string; combine: Combine };
+
+/**
+ * The measures' own settings from a stored spec, which may carry anything.
+ * An entry without a column or a known way is left out; the first entry for
+ * a column stands.
+ */
+export function combineByOf(v: unknown): Map<string, Combine> {
+  const out = new Map<string, Combine>();
+  if (!Array.isArray(v)) return out;
+  for (const e of v) {
+    if (!e || typeof e !== "object") continue;
+    const { field, combine } = e as { field?: unknown; combine?: unknown };
+    if (typeof field !== "string" || field === "" || !isCombine(combine)) continue;
+    if (!out.has(field)) out.set(field, combine);
+  }
+  return out;
+}
+
+/**
  * The options a chart's own spec gives: its Percent format and its "Combine
- * rows" setting, which a stored spec may carry as anything (R575).
+ * rows" setting, which a stored spec may carry as anything (R575), for the
+ * chart and for each of its measures (R577).
  */
 export function chartCombine(
-  chart: { format?: unknown; combine?: unknown } | null | undefined,
+  chart: { format?: unknown; combine?: unknown; combineBy?: unknown } | null | undefined,
   queryColumns?: QueryColumns,
 ): CombineOptions {
-  return {
+  const opts: CombineOptions = {
     queryColumns,
     percent: chart?.format === "percent",
     fixed: isCombine(chart?.combine) ? chart.combine : undefined,
   };
+  const by = combineByOf(chart?.combineBy);
+  if (by.size > 0) opts.fixedBy = by;
+  return opts;
 }
 
 /**
@@ -89,17 +122,35 @@ export function measureFieldOf(chart: Record<string, unknown> | null | undefined
 }
 
 /**
- * How a measure's rows combine: the chart's own setting, then the query's
- * aggregate, then the column's name, then its values. The same order
- * `measureKindFor` ranks a narrative by, so a chart and the sentence under it
- * cannot disagree about what the column is.
+ * Every measure whose rows a chart combines, in the order the builder lists
+ * them (R577): the value, a combo's line, then the measures drawn beside
+ * them. A spec carries `extraMeasures` only where they are drawn.
+ */
+export function measureFieldsOf(chart: Record<string, unknown> | null | undefined): string[] {
+  if (!chart) return [];
+  const out: string[] = [];
+  const add = (f: unknown) => {
+    if (typeof f === "string" && f !== "" && !out.includes(f)) out.push(f);
+  };
+  add(measureFieldOf(chart));
+  if (chart.type === "combo") add(chart.lineField);
+  if (Array.isArray(chart.extraMeasures)) chart.extraMeasures.forEach(add);
+  return out;
+}
+
+/**
+ * How a measure's rows combine: the measure's own setting, then the chart's,
+ * then the query's aggregate, then the column's name, then its values. The
+ * same order `measureKindFor` ranks a narrative by, so a chart and the
+ * sentence under it cannot disagree about what the column is.
  */
 export function combineOf(
   field: string,
   rows: Record<string, unknown>[],
   opts: CombineOptions = {},
 ): Combine {
-  if (opts.fixed) return opts.fixed;
+  const own = opts.fixedBy?.get(field) ?? opts.fixed;
+  if (own) return own;
   const q = opts.queryColumns?.get(field);
   if (q?.kind === "min") return "min";
   if (q?.kind === "max") return "max";

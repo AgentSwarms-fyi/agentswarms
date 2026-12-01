@@ -1123,12 +1123,18 @@ async function lakehouseDriverQuery(
   sql: string,
   maxRows: number,
   log?: WarehouseQueryLog,
+  asOfSnapshot?: string,
 ): Promise<DriverResult> {
   if (!config.user_id) throw new Error("Lakehouse connection is missing its owner — re-save it");
   const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
   const res = await runLakehouseStatement(config.user_id, sql, {
     rowCap: maxRows,
     auditVia: "warehouse-connection",
+    // One moment of the lake for a whole dashboard refresh (R578). A widget
+    // that names the live lake (lake.schema.table) cannot follow it and reads
+    // as it is, as every widget did before.
+    asOfSnapshot: asOfSnapshot ?? null,
+    namedLive: "live",
     // The lakehouse records its own statements (what its ai_* calls cost is
     // known there); it is told what this one was for.
     log: { via: log?.via ?? "app", actorUserId: log?.actorUserId },
@@ -1154,8 +1160,22 @@ export async function executeWarehouseQuery(
    * with no `userId` (a catalog crawl, a connection test) is housekeeping and
    * goes into nobody's.
    */
-  opts: { userId?: string; timeoutMs?: number; log?: WarehouseQueryLog } = {},
+  opts: {
+    userId?: string;
+    timeoutMs?: number;
+    log?: WarehouseQueryLog;
+    /**
+     * Read the built-in lakehouse as it was at this snapshot (R578): every
+     * lake-backed widget of one dashboard refresh reads the same moment. Only
+     * the lakehouse keeps snapshots; any other provider refuses it rather
+     * than answer as of now while the caller believes otherwise.
+     */
+    asOfSnapshot?: string;
+  } = {},
 ): Promise<WarehouseQueryResult> {
+  if (opts.asOfSnapshot !== undefined && config.provider !== "lakehouse") {
+    throw new Error(`${config.provider} keeps no snapshots to read a moment from`);
+  }
   const safeSql = assertReadOnlySql(sql);
   const cappedRows = Math.min(Math.max(1, maxRows ?? warehouseMaxRows()), warehouseAbsMaxRows());
   // Reset once a slot is held: time queued behind other queries is not this
@@ -1166,7 +1186,7 @@ export async function executeWarehouseQuery(
     // The built-in lakehouse routes through its own governed chokepoint —
     // schema grants, audit and history apply to BI exactly as to the UI.
     if (config.provider === "lakehouse") {
-      return lakehouseDriverQuery(config, safeSql, cappedRows, opts.log);
+      return lakehouseDriverQuery(config, safeSql, cappedRows, opts.log, opts.asOfSnapshot);
     }
     // Before any connection is opened: the always-refused addresses for a wire
     // protocol (its driver bypasses safeFetch), and the connection's own

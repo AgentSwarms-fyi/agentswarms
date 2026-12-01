@@ -249,7 +249,10 @@ describe("an alert on a widget whose snapshot is a prefix", () => {
     const src = fs.readFileSync("src/utils/bi/refresh.server.ts", "utf8");
     // Refuses to fire on a prefix...
     expect(src).toContain("const partial = widget.truncated === true;");
-    expect(src).toContain("await exactAlertValue(widget, userId, a.column_name, a.aggregation)");
+    // At the refresh's moment of the lake (R578).
+    expect(src).toContain(
+      "await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake)",
+    );
     // ...including for a forecast, which fitted to a prefix is no better.
     expect(src).toContain(
       '    const value = partial\n      ? basis === "forecast"\n        ? null',

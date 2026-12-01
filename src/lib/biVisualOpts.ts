@@ -9,7 +9,7 @@ import type {
   BiPictogramIcon,
   ChartSpec,
 } from "@/lib/biAgent";
-import { isCombine, type Combine } from "@/lib/biCombine";
+import { combineByOf, isCombine, type Combine, type MeasureCombine } from "@/lib/biCombine";
 
 export type VisualBand = { from: string; to: string; label: string };
 /** A note as the builder holds it: the x value as typed, and its text (R505). */
@@ -71,6 +71,9 @@ export type VisualOpts = {
   region: "auto" | "world" | "us";
   // R575: how rows that share a bar or a period combine; "auto" reads the column.
   combine: "auto" | Combine;
+  // R577: each measure's own way, where a chart draws several. It outranks
+  // `combine` for the measures it names.
+  combineBy: MeasureCombine[];
 };
 
 export const VISUAL_OPTS_DEFAULT: VisualOpts = {
@@ -119,6 +122,7 @@ export const VISUAL_OPTS_DEFAULT: VisualOpts = {
   linesLeft: false,
   region: "auto",
   combine: "auto",
+  combineBy: [],
 };
 
 /** Visual types whose fields live in these options rather than the pane's. */
@@ -273,6 +277,7 @@ export function visualOptsFrom(c: ChartSpec): VisualOpts {
   }
   o.percentStack = c.percentStack === true;
   o.combine = isCombine(c.combine) ? c.combine : "auto";
+  o.combineBy = [...combineByOf(c.combineBy)].map(([field, combine]) => ({ field, combine }));
   o.legend = c.legend ?? "bottom";
   o.notes = (c.annotations ?? []).map((n) => ({ x: String(n.x), text: n.text }));
   if (c.type === "table") o.striped = c.striped === true;
@@ -479,4 +484,71 @@ export function visualAnalytics(
     if (bands.length) out.xBands = bands;
   }
   return out;
+}
+
+/**
+ * What "Combine rows" shows for one measure (R577): its own way, else the
+ * chart's. Choosing for one measure of several writes every measure's way,
+ * and choosing for a chart of one measure clears that measure's own, so the
+ * two never disagree.
+ */
+export function combineChoice(o: VisualOpts, field: string | undefined): "auto" | Combine {
+  const own = field === undefined ? undefined : o.combineBy.find((e) => e.field === field);
+  return own ? own.combine : o.combine;
+}
+
+/**
+ * Choosing one measure's way on a chart that draws several (R577). Every
+ * measure's way is written, so the others keep what they showed while the
+ * chart's own way stood for them, and the chart's own is cleared.
+ */
+export function chooseMeasureCombine(
+  o: VisualOpts,
+  measures: string[],
+  field: string,
+  v: "auto" | Combine,
+): Pick<VisualOpts, "combine" | "combineBy"> {
+  return {
+    combine: "auto",
+    combineBy: measures.flatMap((m) => {
+      const c = m === field ? v : combineChoice(o, m);
+      return isCombine(c) ? [{ field: m, combine: c }] : [];
+    }),
+  };
+}
+
+/**
+ * Choosing the way of a chart that draws one measure: the chart's own, with
+ * that measure's own cleared so it cannot outrank the choice (R577).
+ */
+export function chooseChartCombine(
+  o: VisualOpts,
+  field: string | undefined,
+  v: "auto" | Combine,
+): Pick<VisualOpts, "combine" | "combineBy"> {
+  return { combine: v, combineBy: o.combineBy.filter((e) => e.field !== field) };
+}
+
+/**
+ * The Combine rows fields a saved chart carries for its measures (R577).
+ * With one measure, its way is the chart's `combine`, so a combo turned into
+ * a bar chart keeps what its bars were set to. With several, each measure's
+ * own way, for the measures the chart still draws.
+ */
+export function measureCombineFields(
+  type: string,
+  measures: string[],
+  o: VisualOpts,
+): Pick<BiChartAnalytics, "combine" | "combineBy"> {
+  if (!COMBINE_VISUALS.has(type) || measures.length === 0) return {};
+  if (measures.length === 1) {
+    const c = combineChoice(o, measures[0]);
+    return isCombine(c) ? { combine: c } : {};
+  }
+  const combineBy: MeasureCombine[] = [];
+  for (const field of measures) {
+    const e = o.combineBy.find((x) => x.field === field);
+    if (e) combineBy.push({ field, combine: e.combine });
+  }
+  return combineBy.length ? { combineBy } : {};
 }

@@ -23,6 +23,22 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "refresh-one-moment",
+    date: "2026-12-01",
+    title: "A refresh reads the lake at one moment",
+    body: "Every lakehouse widget on a dashboard reads the same snapshot when it refreshes, so a count and a breakdown of the same rows agree while new rows keep landing.",
+    link: { to: "/docs/bi" },
+    cta: "Keeping a dashboard current",
+  },
+  {
+    id: "combine-each-measure",
+    date: "2026-12-01",
+    title: "Combine each measure its own way",
+    body: "A combo, or a chart with more values beside the first, sets Combine rows for each measure: hires added up beside an average headcount. A measure's own choice outranks the chart's.",
+    link: { to: "/docs/bi" },
+    cta: "Combine rows",
+  },
+  {
     id: "dashboards-keep-up",
     date: "2026-12-01",
     title: "Dashboards keep up with their data",

@@ -77,6 +77,7 @@ import {
   VISUAL_OPTS_DEFAULT,
   comboShape,
   mapRegion,
+  measureCombineFields,
   stacksParts,
   treemapColor,
   visualAnalytics,
@@ -119,7 +120,7 @@ import {
 import { BiChatMessage } from "@/components/data-sql/BiChatMessage";
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { fmtBiValue } from "@/components/bi/biChartData";
-import { chartCombine, combineOf, measureFieldOf } from "@/lib/biCombine";
+import { chartCombine, combineOf, measureFieldsOf } from "@/lib/biCombine";
 import { queryNotAdditive } from "@/lib/biQueryColumns";
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
 import {
@@ -1112,6 +1113,15 @@ export function BiBuilderPane({
     if (extraMeasures.length > 0 && takesExtraMeasures(spec.type, seriesField)) {
       analytics.extraMeasures = extraMeasures;
     }
+    // R577: each measure's own Combine rows, for the measures the chart draws.
+    Object.assign(
+      analytics,
+      measureCombineFields(
+        spec.type,
+        measureFieldsOf({ ...spec, ...analytics } as Record<string, unknown>),
+        vizOpts,
+      ),
+    );
     // Safe: spec is a valid member and analytics only adds wrapper fields.
     return { ...spec, format, ...analytics } as ChartSpec;
   }, [
@@ -1159,18 +1169,19 @@ export function BiBuilderPane({
     matRules,
   ]);
 
-  // What "Combine rows: Automatic" reads the chart's value as (R575), from the
-  // preview's rows and the query, as the chart itself will.
-  const autoCombine = useMemo(() => {
-    if (!chartSpec || !preview) return undefined;
+  // The chart's measures, each with what "Combine rows: Automatic" reads it
+  // as (R575, each on its own since R577), from the preview's rows and the
+  // query, as the chart itself will.
+  const combineMeasures = useMemo(() => {
+    if (!chartSpec) return [];
     const c = chartSpec as unknown as Record<string, unknown>;
-    const field = measureFieldOf(c);
-    if (!field) return undefined;
-    return combineOf(
+    const rules = preview
+      ? chartCombine({ format: c.format }, queryNotAdditive(sql, preview.columns))
+      : null;
+    return measureFieldsOf(c).map((field) => ({
       field,
-      preview.rows,
-      chartCombine({ format: c.format }, queryNotAdditive(sql, preview.columns)),
-    );
+      auto: preview && rules ? combineOf(field, preview.rows, rules) : undefined,
+    }));
   }, [chartSpec, preview, sql]);
 
   // Columns whose sampled values parse as dates — the only valid incremental
@@ -2037,7 +2048,7 @@ export function BiBuilderPane({
                               extraMeasures,
                             })}
                             extras={extraMeasures}
-                            autoCombine={autoCombine}
+                            combineMeasures={combineMeasures}
                           />
                           {chartType === "insight" && (
                             <>

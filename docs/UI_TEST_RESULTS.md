@@ -15,6 +15,36 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-01 — R578: one refresh, one moment of a lake that keeps filling
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the R576 live readings dashboard ("Readings by site", then "Readings so far", both on the built-in lakehouse) with readings added from the Lakehouse SQL editor in a second tab.
+- **How the gap was widened.** In the editor's refresh, a recorder in the page held the second widget's request back by 20 seconds. On the server, "Readings by site" was given a slow extra column for the length of the test.
+- **Fixtures left:** `live_test.readings` holds 534 rows (111 added here). The widget's query is back as it was (read back from the database), the test schedule was removed ("No refresh schedule"), and the R576 feed workflow is still off.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Editor, Refresh | Both requests and responses recorded in the page | The first sent **`lake_pin: "new"`** and got back a signed pin for **snapshot 944**; the second sent that pin back and read **snapshot 944**. By site 141 × 3, so far **423** |
+| Editor, Refresh, the second request held 20 s; three readings inserted from the Lakehouse editor in the gap (`Count 3`) | Both widgets read | The second, sent after the insert, still read **snapshot 944: 423**, equal to the bars (141 × 3). The table itself then held **426** |
+| Editor, Refresh again | Both widgets read | **Snapshot 945** for both: **142 × 3 = 426** |
+| Editor, Refresh, the second request's pin pointed at snapshot 900 with its signature kept | Response and toast read | **Refused (400)**: "'Readings so far': This refresh's moment of the lake could not be read back. Refresh again." The widget kept **426** |
+| Schedule & alerts, Scheduled refresh on, **Every 5 minutes**; "Readings by site" given a slow column; three readings inserted every 5 s from 21:39:40 to 21:42:40 UTC (36 inserts) | The 21:40 run's decision record, audit rows and stored results read back (read-only) | The decision row named **snapshot 960**; "Readings by site" read 21:40:53.6–56.4 **at 960**, "Readings so far" at 21:40:56.7 **at 960**; both stored **471**. An insert committed at **21:40:56.004**, between the two reads; without one moment the second would have read **474**. The schedule dialog read "Last run … — ok" |
+| Lakehouse editor, `ducklake_snapshots('lake')` | Run | Refused: "ducklake_snapshots() is not available here", as it should be; the commit times above came from the audit rows instead |
+| After the test: original query saved, schedule removed, Refresh | Both widgets read | **178 × 3 = 534**, the table's count |
+
+## 2026-12-01 — R577: a combo adds up hires beside an average headcount
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R577's first build and then on the fixed one.
+- **No fixtures.** The builder was closed without saving both times; the R571 test widget reads as before.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| R571 test project, "Headcount and hires by month" opened in the builder, visual Combo, X Department, bars Hires, line Headcount | Combine rows read; the chart's tooltip read | **Two menus**, "Combine rows: Hires" = **Automatic · add up** and "Combine rows: Headcount" = **Automatic · latest date**, and the note "Each measure on its own." Engineering: Hires 31, Headcount 135 "(latest, 2026-06)" |
+| The same, Headcount's menu set to Average | Tooltip read | Hires stayed "Automatic · add up", but the tooltip still read **Headcount : 135 (latest, 2026-06)**. The chart's combiner was kept while only one measure's way changed. Fixed (`combineByKey`), rebuilt; logged under R577 |
+| The fixed build, the same steps | Tooltip read | **Hires : 31, Headcount : 131.72 (average of 18)**: hires added up beside an average headcount, in one combo |
+| The same, visual switched to Column | Fields and menus read | Value carried over as Hires, with one menu, **"Combine rows" = Automatic · add up**: Hires had no way of its own |
+| Value set to Headcount | Menus read | Two menus, **Headcount = Average** and Hires = Automatic · add up: the widget's earlier table had Hires among its More values, so the column draws both |
+| Hires taken out of More values | Menu, note and tooltip read | One menu, **"Combine rows" = Average**, kept from the combo; the note without "Each measure on its own."; Engineering **131.72 (average of 18)** |
+
 ## 2026-12-01 — R576: dashboards keep up with data pushed into the lake
 
 Driven on the 8080 stack, signed in as the owner, in tabs in the Browser pane, while a workflow kept writing rows into a lakehouse table.

@@ -401,6 +401,40 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **A dashboard refresh reads the lake at one moment** (R578). Before, each
+  widget over lakehouse tables read them as they were when its own query ran.
+  With rows landing all the time, a row count and a breakdown of the same
+  rows on one dashboard could disagree, one counting rows the other had not
+  seen.
+  - **One snapshot per refresh.** Every lakehouse widget reads the snapshot
+    that was current when the first of them asked. This holds for a
+    schedule, an e-mailed dashboard and the toolbar's Refresh. Alerts checked
+    after a scheduled refresh read it too.
+  - **The record matches.** The refresh's record names the snapshot its
+    widgets read, not one read beside them, so a replay reads what the
+    refresh read.
+  - **The editor's Refresh.** It runs from the browser, which hands back a
+    pin the server signed for that person. The pin stands for half an hour,
+    so a browser can read only a recent moment chosen for it. An older
+    snapshot still holds rows deleted since, which is why it can't ask for
+    any it likes.
+  - **What reads as it is.** Other databases keep no snapshots and are read
+    widget by widget, as before. A query that names the lake's catalog
+    (`lake.sales.orders`) is read as it is; a replay of one is refused
+    instead of comparing today's rows with the record.
+
+- **Combine each measure its own way** (R577). A chart that draws several
+  measures, such as a combo's bars and line or more values beside the first,
+  has a **Combine rows** menu for each. Before, one choice covered them all:
+  a combo of hires as bars beside headcount as a line could not average the
+  headcount without averaging the hires too, so Engineering's 31 hires over
+  eighteen months read 1.72.
+  - **Which choice wins.** A measure's own choice outranks the chart's, which
+    outranks Automatic. "Aggregate in SQL" pushes each measure down with its
+    own aggregate.
+  - **Changing the visual.** A chart turned into one that draws a single
+    measure keeps the choice that measure had.
+
 - **Dashboards keep up with their data** (R576). Before, an open dashboard
   showed what it loaded until someone reloaded the page, and hourly was the
   most often a schedule could refresh it.

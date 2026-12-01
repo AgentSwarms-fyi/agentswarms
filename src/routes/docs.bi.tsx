@@ -741,7 +741,9 @@ LIMIT 1000`}</Code>
         average&rdquo;). Your choice outranks the query, the name and the values, and{" "}
         <a href="#pushdown">Aggregate in SQL</a> follows it. Use it for what Automatic cannot see,
         such as a file of averages uploaded under a plain name and charted with a plain{" "}
-        <C>SELECT</C>.
+        <C>SELECT</C>. A chart that draws several measures, such as a combo&apos;s bars and line,
+        has a menu for each, so hires can add up beside an average headcount. A measure&apos;s own
+        choice outranks the chart&apos;s.
       </P>
 
       <H3 id="row-cap">The row cap, and the totals it can quietly break</H3>
@@ -2313,6 +2315,15 @@ ORDER BY dayofweek(ride_date)`}</Code>
         only as current as its stalest tile; the tooltip gives that widget&apos;s time and the next
         refresh. A refresh that lands while someone is editing keeps both: their edit, and the new
         rows.
+      </P>
+      <P>
+        A refresh reads the built-in lakehouse at one moment. Rows keep landing while it runs, so
+        every widget over lakehouse tables reads the snapshot that was current when the first of
+        them asked, on a schedule and from the toolbar alike: a row count and a breakdown of the
+        same rows agree. Alerts checked after a scheduled refresh read that moment too, and the
+        refresh&apos;s record names it, so a replay reads what the refresh read. Other databases
+        keep no snapshots and are read widget by widget, as is a query that names the lake&apos;s
+        catalog (<C>lake.sales.orders</C>); write it <C>sales.orders</C> to read the moment.
       </P>
       <H3 id="dashboard-schedule">Sending a dashboard on a schedule</H3>
       <P>

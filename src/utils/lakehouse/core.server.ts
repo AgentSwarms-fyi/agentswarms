@@ -855,6 +855,33 @@ export async function selectReferencedTables(
 }
 
 /**
+ * Whether a SELECT names the live lake by its catalog: `lake.sales.orders`.
+ *
+ * A read at a snapshot attaches the past under a name of its own and makes
+ * it the default, so `sales.orders` reads the past. A name that says `lake.`
+ * still reads the lake as it is now. FOUND BUILDING R578: a replay "as of"
+ * the snapshot a decision saw, of a query written `lake.sales.orders`, read
+ * today's rows and compared them with the record.
+ *
+ * Read by DuckDB's own parser, so a string or a column that says "lake" is
+ * not a catalog. Only a statement the parser reads is checked: one it cannot
+ * read is refused further on.
+ */
+export async function namesLiveCatalog(c: DuckDBConnection, sql: string): Promise<boolean> {
+  const cleaned = stripSqlComments(sql).replace(/;\s*$/, "");
+  try {
+    // A statement the parser cannot read comes back as an error with no
+    // tables in it, and so names no catalog.
+    const rows = await (await c.run(`SELECT json_serialize_sql(${sq(cleaned)})`)).getRows();
+    const refs: AstRef[] = [];
+    walkAst(JSON.parse(String(rows[0][0])), refs, new Set(), []);
+    return refs.some((r) => r.catalog === LAKE_CATALOG);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Every schema a SELECT reads, resolved through DuckDB's own parser. CTE
  * names are excluded; unqualified real tables and table functions are
  * refused — governance needs to know exactly what a query touches.
@@ -1324,6 +1351,14 @@ export async function runLakehouseStatement(
     /** Read the lake as it was at this snapshot instead of as it is now. */
     asOfSnapshot?: string | null;
     /**
+     * What a read at a snapshot does with a statement that names the live
+     * catalog (`lake.sales.orders`), which cannot follow the snapshot (R578):
+     * "refuse", the default, for a replay that must not answer with today's
+     * rows; "live" for a dashboard refresh, which read it as it is before
+     * there was one moment to read, and still does.
+     */
+    namedLive?: "refuse" | "live";
+    /**
      * For the query log (R531): what the statement was for, when the caller
      * knows better than its audit label, and who caused it when that is not
      * `userId`.
@@ -1340,6 +1375,8 @@ export async function runLakehouseStatement(
     // here makes the reason legible instead of surfacing a DuckDB error.
     throw new Error("Only a SELECT can be run as of a snapshot");
   }
+  /** The snapshot this statement reads at: none when it names the live lake. */
+  let asOf = opts?.asOfSnapshot ?? null;
   const allowed = await accessibleSchemas(userId);
   /** Tables whose security policy was applied to this statement. */
   let policyTables: string[] = [];
@@ -1390,7 +1427,7 @@ export async function runLakehouseStatement(
         rows: rowCount ?? undefined,
         duration_ms: Date.now() - started,
         via: opts?.auditVia,
-        as_of_snapshot: opts?.asOfSnapshot ?? undefined,
+        as_of_snapshot: asOf ?? undefined,
         cached: extra?.cached ? true : undefined,
         retries: extra?.retries || undefined,
         policies_applied: policyTables.length ? policyTables : undefined,
@@ -1517,7 +1554,15 @@ export async function runLakehouseStatement(
     // stale snapshot that just lost would simply lose again.
     for (let attempt = 0; ; attempt++) {
       c = await lakehouseConnection();
-      if (opts?.asOfSnapshot) await attachAsOf(c, opts.asOfSnapshot);
+      if (asOf && (await namesLiveCatalog(c, sql))) {
+        if (opts?.namedLive !== "live") {
+          throw new Error(
+            "This statement names the live lake (lake.schema.table), so it cannot be read at an earlier snapshot. Write the table as schema.table.",
+          );
+        }
+        asOf = null;
+      }
+      if (asOf) await attachAsOf(c, asOf);
       let cacheSlot: { key: string; snapshot: string } | null = null;
       // Security policies rewrite the statement; everything downstream must
       // run the rewritten text, while history and the cache key keep the SQL
@@ -1537,11 +1582,7 @@ export async function runLakehouseStatement(
         // the first run's time for ten minutes, and a TODAY() column would
         // have said yesterday. A statement that reads the clock or a random
         // source is run every time.
-        if (
-          opts?.useCache !== false &&
-          !opts?.asOfSnapshot &&
-          !callsVolatileFunction(effectiveSql)
-        ) {
+        if (opts?.useCache !== false && !asOf && !callsVolatileFunction(effectiveSql)) {
           const snapshot = await currentSnapshotId(c);
           // The key is per user already, so a policy rewrite cannot leak
           // across readers; including it keeps a policy edit from being

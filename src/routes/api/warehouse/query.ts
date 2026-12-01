@@ -10,6 +10,7 @@ import { extractTableRefs } from "@/lib/sqlRefs";
 import { loadWarehouseConnection } from "@/utils/warehouse/connections.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { lakePinFor } from "@/utils/lakehouse/lakeMoment.server";
 
 function getServerSupabase(authToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/warehouse/query")({
           });
         }
 
-        let body: { connection_id?: string; sql?: string; max_rows?: number };
+        let body: { connection_id?: string; sql?: string; max_rows?: number; lake_pin?: unknown };
         try {
           body = await request.json();
         } catch {
@@ -64,11 +65,16 @@ export const Route = createFileRoute("/api/warehouse/query")({
             { connectionId: body.connection_id },
             userId,
           );
+          const moment = await lakePinFor(body.lake_pin, conn.provider, userId);
           const result = await executeWarehouseQuery(
             conn.config,
             body.sql,
             typeof body.max_rows === "number" ? body.max_rows : undefined,
-            { userId, log: { via: "workbench", connection: conn } },
+            {
+              userId,
+              log: { via: "workbench", connection: conn },
+              ...(moment.asOfSnapshot ? { asOfSnapshot: moment.asOfSnapshot } : {}),
+            },
           );
           auditEvent({
             userId,
@@ -81,9 +87,15 @@ export const Route = createFileRoute("/api/warehouse/query")({
               rows: result.row_count,
               duration_ms: result.duration_ms,
               sql: body.sql.slice(0, 200),
+              ...(moment.asOfSnapshot ? { as_of_snapshot: moment.asOfSnapshot } : {}),
             },
           });
-          return json(200, { ...result, connection: conn.name, provider: conn.provider });
+          return json(200, {
+            ...result,
+            connection: conn.name,
+            provider: conn.provider,
+            ...(moment.pin ? { lake_pin: moment.pin, as_of_snapshot: moment.asOfSnapshot } : {}),
+          });
         } catch (e) {
           const message = e instanceof Error ? e.message : "Query failed";
           // AUDIT THE REFUSALS TOO.

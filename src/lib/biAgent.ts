@@ -13,7 +13,7 @@
 // We keep the LLM calls small and JSON-only so they're fast and cheap.
 
 import type { ForecastSetting } from "./mlForecast";
-import type { Combine } from "./biCombine";
+import type { Combine, MeasureCombine } from "./biCombine";
 import { supabase } from "@/integrations/supabase/client";
 // TYPE-ONLY, deliberately. sqlEngine pulls in lib/browserDuckdb, which imports
 // `duckdb-mvp.wasm?url` — a Vite-only specifier. A value import here made this
@@ -169,6 +169,12 @@ export type BiChartAnalytics = {
    * reads the column (R574): the widget's query, its name, then its values.
    */
   combine?: Combine;
+  /**
+   * Each measure's own way, where a chart draws several (R577): a combo's
+   * bars of sales added up beside a line of averages averaged. It outranks
+   * `combine` for the measures it names.
+   */
+  combineBy?: MeasureCombine[];
   /** A range slider under the x axis to zoom into part of a long series (R502). */
   zoomBar?: boolean;
   /**

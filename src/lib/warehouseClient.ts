@@ -72,10 +72,18 @@ export async function fetchWarehouseSchema(
   return j.tables ?? [];
 }
 
+/**
+ * One dashboard refresh's moment of the lake (R578), carried from query to
+ * query: no pin before the refresh's first lake query, then the one the
+ * server signed for it, so every lake-backed widget reads the same snapshot.
+ */
+export type LakePin = { pin: string | null };
+
 export async function runWarehouseQuery(
   accessToken: string,
   connectionId: string,
   sql: string,
+  lake?: LakePin,
 ): Promise<QueryResult> {
   const resp = await fetch("/api/warehouse/query", {
     method: "POST",
@@ -83,7 +91,11 @@ export async function runWarehouseQuery(
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ connection_id: connectionId, sql }),
+    body: JSON.stringify({
+      connection_id: connectionId,
+      sql,
+      ...(lake ? { lake_pin: lake.pin ?? "new" } : {}),
+    }),
   });
   const j = (await resp.json()) as {
     columns?: { name: string }[];
@@ -91,10 +103,12 @@ export async function runWarehouseQuery(
     row_count?: number;
     truncated?: boolean;
     duration_ms?: number;
+    lake_pin?: string;
     message?: string;
     error?: string;
   };
   if (!resp.ok) throw new Error(j.message || j.error || "Warehouse query failed");
+  if (lake && typeof j.lake_pin === "string") lake.pin = j.lake_pin;
   return {
     columns: (j.columns ?? []).map((c) => c.name),
     rows: j.rows ?? [],

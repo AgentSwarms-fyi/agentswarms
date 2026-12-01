@@ -48,6 +48,7 @@ import { fetchWidgetResultsAdmin, upsertWidgetResultsAdmin } from "@/utils/bi/re
 import { sendMail } from "@/lib/email/mailer.server";
 import { loadWarehouseConnectionForUser } from "@/utils/warehouse/connections.server";
 import { executeWarehouseQuery } from "@/utils/warehouse/drivers.server";
+import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 import { parsePrepConfig } from "@/lib/dataPrepCore";
 import { assertLocalReadOnlySql } from "@/lib/sqlSafety";
 import { namesMentioned } from "@/lib/sqlRefs";
@@ -539,8 +540,14 @@ export async function runDashboardWidgets(args: {
   incremental: boolean;
   /** Told which widget failed and why, for a caller that shows it in place. */
   onFailure?: (widget: WidgetJson, message: string) => void;
+  /**
+   * The moment of the lake every lake-backed widget reads (R578); one of its
+   * own when the caller has none to share.
+   */
+  lake?: LakeMoment;
 }): Promise<string[]> {
   const { userId, widgets } = args;
+  const lake = args.lake ?? lakeMoment();
   // Columns aggregation must not collapse away: every dashboard filter narrows
   // widgets client-side by column name, and filterWidgetRows SKIPS a column it
   // cannot find — so grouping one away would silently stop that filter from
@@ -611,9 +618,13 @@ export async function runDashboardWidgets(args: {
           conn.config.provider as SqlDialect,
           inc,
         );
+        // Every lake-backed widget reads one snapshot (R578): rows landing
+        // mid-refresh cannot be in one widget and not the next.
+        const asOf = conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
         const res = await executeWarehouseQuery(conn.config, sql, WIDGET_ROW_CAP, {
           userId,
           log: { via: "dashboard", connection: conn },
+          ...(asOf ? { asOfSnapshot: asOf } : {}),
         });
         result = { columns: res.columns.map((c) => c.name), rows: res.rows };
       } else {
@@ -652,6 +663,8 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
    * alone (R576). The data still landed in the results store.
    */
   documentSkipped: boolean;
+  /** The moment of the lake the widgets read (R578), for the alerts after. */
+  lake: LakeMoment;
 }> {
   // `updated_at` is read as an optimistic-concurrency token: the editor
   // autosaves the whole widgets array from browser state, so without a guard a
@@ -669,7 +682,15 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
   // current, which is the one fact that cannot be reconstructed afterwards.
   // Widget-level stamping follows once semantic queries write audit rows;
   // until then the refresh's own decision row (and its snapshot) is the record.
-  beginDecision({ userId: dash.user_id, kind: "dashboard_refresh", rootRef: dash.id });
+  // The decision records the snapshot the widgets read, not one read beside
+  // them (R578): one moment, so a replay reads what the refresh read.
+  const lake = lakeMoment();
+  beginDecision({
+    userId: dash.user_id,
+    kind: "dashboard_refresh",
+    rootRef: dash.id,
+    snapshot: lake.snapshot,
+  });
 
   // Parameters (R501): titles in the messages are filled at their defaults.
   const params = parseParams(dash.filters);
@@ -696,6 +717,7 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
     widgets,
     filters: dash.filters,
     incremental: true,
+    lake,
   });
 
   // Data lands in the results store FIRST and unconditionally — per-widget
@@ -747,6 +769,7 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
     failures,
     changes: computeSnapshotChanges(withTokensFilled(before, atDefaults), shown),
     documentSkipped,
+    lake,
   };
 }
 
@@ -1167,6 +1190,7 @@ async function exactAlertValue(
   userId: string,
   columnName: string,
   aggregation: string,
+  lake?: LakeMoment,
 ): Promise<number | null> {
   try {
     if (w.source?.kind === "warehouse" && w.source.connection_id) {
@@ -1177,9 +1201,13 @@ async function exactAlertValue(
       );
       const sql = alertAggregateSql(w, columnName, aggregation, conn.config.provider as SqlDialect);
       if (!sql) return null;
+      // At the moment the refresh read (R578): the alert's total is over the
+      // rows the widget shows, not over rows that landed since.
+      const asOf = lake && conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
       const res = await executeWarehouseQuery(conn.config, sql, 1, {
         userId,
         log: { via: "dashboard", connection: conn },
+        ...(asOf ? { asOfSnapshot: asOf } : {}),
       });
       return scalarFrom(res.rows);
     }
@@ -1203,6 +1231,8 @@ export async function evaluateAlerts(
   dashboardName: string,
   userId: string,
   widgets: WidgetJson[],
+  /** The refresh's moment of the lake (R578), for a total asked of the database. */
+  lake?: LakeMoment,
 ): Promise<void> {
   // Scoped to the dashboard's OWNER.
   //
@@ -1261,7 +1291,7 @@ export async function evaluateAlerts(
     const value = partial
       ? basis === "forecast"
         ? null
-        : await exactAlertValue(widget, userId, a.column_name, a.aggregation)
+        : await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake)
       : basis === "forecast"
         ? forecastAlertValue(widget, {
             column_name: a.column_name,
@@ -1384,7 +1414,7 @@ export async function processDueSchedules(force = false): Promise<number> {
         await syncForecastVersions(res.widgets as Array<{ chart?: unknown }>, res.userId).catch(
           () => 0,
         );
-        await evaluateAlerts(s.dashboard_id, res.name, res.userId, res.widgets);
+        await evaluateAlerts(s.dashboard_id, res.name, res.userId, res.widgets, res.lake);
         // A schedule every few minutes (R576) keeps the data current and
         // still checks alerts, but a note or an e-mail per run would be a
         // message every five minutes.

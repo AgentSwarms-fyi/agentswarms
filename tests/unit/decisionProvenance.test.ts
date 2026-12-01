@@ -78,7 +78,8 @@ describe("minting", () => {
     // reproducible after.
     const d = code(decision);
     const insertAt = d.indexOf("lakehouse_snapshot_id: null");
-    const readAt = d.indexOf("await lakehouseSnapshotId()");
+    // The snapshot a caller pins (a dashboard refresh, R578), else the current one.
+    const readAt = d.indexOf("await (args.snapshot ?? lakehouseSnapshotId)()");
     expect(insertAt).toBeGreaterThan(-1);
     expect(readAt).toBeGreaterThan(-1);
     expect(insertAt, "the insert must come before the snapshot read").toBeLessThan(readAt);

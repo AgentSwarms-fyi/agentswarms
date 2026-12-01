@@ -187,7 +187,7 @@ describe("the builder", () => {
           opts: VISUAL_OPTS_DEFAULT,
           setOpts: () => {},
           columns: [],
-          autoCombine: "mean",
+          combineMeasures: [{ field: "Mortality", auto: "mean" }],
         }),
       );
     expect(html("bar")).toContain('aria-label="Combine rows"');
@@ -215,7 +215,7 @@ describe("the builder", () => {
     expect(measureFieldOf({ type: "bar", yField: "" })).toBeNull();
     expect(measureFieldOf(null)).toBeNull();
     expect(fs.readFileSync("src/components/bi/BiBuilderPane.tsx", "utf8")).toContain(
-      "const field = measureFieldOf(c);",
+      "return measureFieldsOf(c).map((field) => ({",
     );
   });
 
@@ -224,7 +224,7 @@ describe("the builder", () => {
     expect(src).toContain(
       "chartCombine({ format: c.format }, queryNotAdditive(sql, preview.columns))",
     );
-    expect(src).toContain("autoCombine={autoCombine}");
+    expect(src).toContain("combineMeasures={combineMeasures}");
   });
 });
 
@@ -335,7 +335,7 @@ describe("BiChartRender", () => {
 
   it("builds it from the chart's own setting", () => {
     expect(src).toContain("measureCombiner(rows, chartCombine(chart, queryColumns))");
-    expect(src).toMatch(/\[rows, queryColumns, chart\.format, chart\.combine\]/);
+    expect(src).toMatch(/\[rows, queryColumns, chart\.format, chart\.combine, combineByKey\]/);
   });
 
   it("and so do the PDF's bar race and small multiples", () => {

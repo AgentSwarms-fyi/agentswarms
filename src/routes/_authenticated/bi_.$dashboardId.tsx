@@ -151,7 +151,12 @@ import { exportDashboardPdf } from "@/lib/biPdf";
 import { BiDeckDialog } from "@/components/bi/BiDeckDialog";
 import { downloadCsv, downloadXlsx } from "@/lib/exportData";
 import { listPrepFlows } from "@/lib/dataPrep";
-import { fetchWarehouseSchema, runWarehouseQuery, runBiDirectQuery } from "@/lib/warehouseClient";
+import {
+  fetchWarehouseSchema,
+  runWarehouseQuery,
+  runBiDirectQuery,
+  type LakePin,
+} from "@/lib/warehouseClient";
 import type { DirectFilter } from "@/lib/biDirectQuery";
 import {
   listDatasets,
@@ -740,13 +745,13 @@ function BiProjectPage() {
   );
 
   const runSql = useCallback(
-    async (source: BiWidgetSource, rawSql: string): Promise<QueryResult> => {
+    async (source: BiWidgetSource, rawSql: string, lake?: LakePin): Promise<QueryResult> => {
       // {{parameters}} run at their defaults (R501): what a refresh stores.
       const ps = paramConfigsRef.current;
       const sql = substituteParams(rawSql, ps, defaultParamValues(ps));
       if (source.kind === "warehouse") {
         if (!token) throw new Error("Not signed in");
-        return runWarehouseQuery(token, source.connection_id, sql);
+        return runWarehouseQuery(token, source.connection_id, sql, lake);
       }
       // NOT `runQuery` — that applies PLAYGROUND_ROW_CAP (50), which is a
       // preview cap for the workbench, not a widget cap. A widget snapshot is
@@ -1211,9 +1216,12 @@ function BiProjectPage() {
     setRefreshing(true);
     let failures = 0;
     const next = [...widgets];
+    // One moment of the lake for the whole refresh (R578): the first lake
+    // query is answered at the snapshot then current, and the rest read it.
+    const lake: LakePin = { pin: null };
     for (const w of chartWidgets) {
       try {
-        const res = await runSql(w.source ?? { kind: "local" }, w.sql!);
+        const res = await runSql(w.source ?? { kind: "local" }, w.sql!, lake);
         const idx = next.findIndex((x) => x.id === w.id);
         const rows = snapshotRows(res.rows);
         const capped = res.capped || res.rows.length > widgetRowCap();

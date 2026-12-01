@@ -30,6 +30,9 @@ import {
   COLOR_FIELD_VISUALS,
   COMBINE_VISUALS,
   LEGEND_VISUALS,
+  chooseChartCombine,
+  chooseMeasureCombine,
+  combineChoice,
   MAX_NOTES,
   NOTE_CHARS,
   NOTE_VISUALS,
@@ -88,7 +91,7 @@ export function BiVisualOptions({
   params = [],
   stacks = false,
   extras = [],
-  autoCombine,
+  combineMeasures = [],
 }: {
   type: string;
   opts: VisualOpts;
@@ -100,8 +103,11 @@ export function BiVisualOptions({
   stacks?: boolean;
   /** The chart's extra measures: a combo draws each as bars or a line (R506). */
   extras?: string[];
-  /** What "Automatic" combines the chart's value by, read from its rows (R575). */
-  autoCombine?: Combine;
+  /**
+   * The chart's measures, each with what "Automatic" combines it by, read
+   * from its rows (R575). With more than one, each gets its own (R577).
+   */
+  combineMeasures?: { field: string; auto?: Combine }[];
 }) {
   const set = (patch: Partial<VisualOpts>) => setOpts({ ...opts, ...patch });
   const tokens: TemplateToken[] = columns.flatMap((c) => [
@@ -898,36 +904,75 @@ export function BiVisualOptions({
   }
 
   // R575: how rows that share a bar, a slice or a period become one value.
+  // R577: each measure on its own, where the chart draws several.
   if (COMBINE_VISUALS.has(type)) {
-    const auto = autoCombine
-      ? `Automatic · ${COMBINE_LABELS[autoCombine].toLowerCase()}`
-      : "Automatic";
+    const menu = (
+      value: "auto" | Combine,
+      onChange: (v: "auto" | Combine) => void,
+      ariaLabel: string,
+      auto: Combine | undefined,
+      className?: string,
+    ) => (
+      <Select value={value} onValueChange={(v) => onChange(isCombine(v) ? v : "auto")}>
+        <SelectTrigger className={cn("h-8 text-xs", className)} aria-label={ariaLabel}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="auto" className="text-xs">
+            {auto ? `Automatic · ${COMBINE_LABELS[auto].toLowerCase()}` : "Automatic"}
+          </SelectItem>
+          {(Object.keys(COMBINE_LABELS) as Combine[]).map((c) => (
+            <SelectItem key={c} value={c} className="text-xs">
+              {COMBINE_LABELS[c]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+    const several = combineMeasures.length > 1;
+    const first = combineMeasures[0];
     parts.push(
       <div key="combine" className="col-span-2 space-y-1">
         <Label className={small}>Combine rows</Label>
-        <Select
-          value={opts.combine}
-          onValueChange={(v) => set({ combine: isCombine(v) ? v : "auto" })}
-        >
-          <SelectTrigger className="h-8 text-xs" aria-label="Combine rows">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="auto" className="text-xs">
-              {auto}
-            </SelectItem>
-            {(Object.keys(COMBINE_LABELS) as Combine[]).map((c) => (
-              <SelectItem key={c} value={c} className="text-xs">
-                {COMBINE_LABELS[c]}
-              </SelectItem>
+        {several ? (
+          <div className="space-y-1.5">
+            {combineMeasures.map((m) => (
+              <div key={m.field} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-xs" title={m.field}>
+                  {m.field}
+                </span>
+                {menu(
+                  combineChoice(opts, m.field),
+                  (v) =>
+                    set(
+                      chooseMeasureCombine(
+                        opts,
+                        combineMeasures.map((x) => x.field),
+                        m.field,
+                        v,
+                      ),
+                    ),
+                  `Combine rows: ${m.field}`,
+                  m.auto,
+                  "w-44 shrink-0",
+                )}
+              </div>
             ))}
-          </SelectContent>
-        </Select>
+          </div>
+        ) : (
+          menu(
+            combineChoice(opts, first?.field),
+            (v) => set(chooseChartCombine(opts, first?.field, v)),
+            "Combine rows",
+            first?.auto,
+          )
+        )}
         <p className="text-[10px] leading-snug text-muted-foreground">
           {type === "kpi"
             ? "When several rows fall in one period."
-            : "When several rows share a bar, a slice or a point."}{" "}
-          Automatic reads the query, then the column&apos;s name and values.
+            : "When several rows share a bar, a slice or a point."}
+          {several ? " Each measure on its own." : ""} Automatic reads the query, then the
+          column&apos;s name and values.
         </p>
       </div>,
     );

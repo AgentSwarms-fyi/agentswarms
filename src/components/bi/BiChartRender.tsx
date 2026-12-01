@@ -2189,11 +2189,16 @@ export function BiChartRender({
   const [grainOverride, setGrainOverride] = useState<"auto" | DateGrain | null>(null);
   // How each measure combines (R574), read from every row: a drill into one
   // region must not turn an average into an amount.
-  // The chart's own "Combine rows" setting outranks the rules (R575).
+  // The chart's own "Combine rows" setting outranks the rules (R575), and a
+  // measure's own outranks the chart's (R577). That one is a list the
+  // builder makes anew on every change, so it is keyed by what it says.
+  // FOUND IN R577's UI test: keyed on the chart's setting alone, the
+  // builder's preview kept the old way when one measure's changed.
+  const combineByKey = JSON.stringify(chart.combineBy ?? null);
   const combiner = useMemo(
     () => measureCombiner(rows, chartCombine(chart, queryColumns)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, queryColumns, chart.format, chart.combine],
+    [rows, queryColumns, chart.format, chart.combine, combineByKey],
   );
 
   const drillFields = (chart.drillFields ?? []).filter(Boolean);

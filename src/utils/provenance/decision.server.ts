@@ -43,6 +43,12 @@ export function beginDecision(args: {
   /** Reuse a domain id as the decision id when it is a uuid. */
   id?: string | null;
   rootRef?: string | null;
+  /**
+   * The snapshot the decision reads, when the caller pins one (R578): a
+   * dashboard refresh records the snapshot its widgets read, not one read
+   * beside them while rows were landing.
+   */
+  snapshot?: () => Promise<string | null>;
 }): string {
   const id = args.id && UUID_RE.test(args.id) ? args.id : randomUUID();
   void (async () => {
@@ -71,7 +77,7 @@ export function beginDecision(args: {
       // snapshot this answer saw. Failing here leaves the row NULL, which the
       // passport renders honestly as "recorded, not reproducible".
       if (!lakehouseEnabled()) return;
-      const snapshot = await lakehouseSnapshotId();
+      const snapshot = await (args.snapshot ?? lakehouseSnapshotId)();
       if (!snapshot) return;
       await (supabaseAdmin.from("decisions" as never) as any)
         .update({ lakehouse_snapshot_id: snapshot } as never)

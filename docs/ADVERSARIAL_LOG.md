@@ -109,6 +109,55 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-01 — R578: a refresh read each widget at a different moment of the lake
+
+**Why this round.** Left open by R576: a dashboard refreshed every few minutes over a table that never stops growing.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| One refresh, several moments | S2 | **Left open by R576.** Each lakehouse widget read its tables when its own query ran. With rows landing all the time, the R576 dashboard's "Readings by site" and "Readings so far" could disagree after one refresh: the second counted rows the first had not seen. Alerts checked after a scheduled refresh asked the database again, later still. |
+| The record named a different moment | S3 | A refresh's decision row read the current snapshot beside the refresh, in the background, so a replay "as of" it could read rows the widgets never saw, or miss some they did. |
+| A replay "as of" a snapshot read today's rows | S2 | **Found building this round.** A read at a snapshot attaches the past under its own name and makes it the default; a statement written `lake.sales.orders` still read the live catalog. A replay of such a query compared today's rows with the record and could call a faithful record wrong. |
+
+**What changed.**
+- **One moment per refresh** (`lakeMoment`): the snapshot current when the first lake-backed widget asks, read once, shared by every lakehouse widget, the refresh's decision row and the alerts after it. A dashboard with no lakehouse widget never asks. A delivery (a dashboard sent on a schedule) gets one of its own.
+- **The editor's Refresh all** runs from the browser. Its first lake query asks for a pin (`lake_pin: "new"`); the server reads the snapshot, answers at it and returns the pin, signed for that user under a key of its own (`agentswarms/lake-pin/v1`). The rest of the refresh sends it back. A pin stands for 30 minutes; an older one is replaced by a new moment, and one signed for someone else, or changed, is refused. **Why signed:** a snapshot is a way into the past, where rows deleted since are still kept; a browser can read only a recent moment the server chose for it.
+- **A database without snapshots refuses a moment** (`executeWarehouseQuery`) rather than answer as of now while the caller believes otherwise.
+- **A statement that names the live lake** (`namesLiveCatalog`, read by DuckDB's own parser): a replay refuses it; a dashboard reads it as it is, as before. The audit and the result cache follow what the statement actually read.
+
+**Limits, said in the docs.** Other databases are read widget by widget. A semantic (governed metric) widget runs through its own engine and is not pinned. A shared view's Direct query runs each widget on its own request, so it reads the lake as it is.
+
+**Checked and sound.**
+- **44 mutants killed:** the moment read once and shared, a failed read meaning none; the pin's age limit, its clock-drift allowance, what it is signed over (the user and the snapshot), the signature check, its own key, the snapshot-id check, a missing secret; the editor's query reading a pin only from the lakehouse, refusing a pin signed for someone else, keeping its pin, asking for a moment only once; the browser asking, keeping and sending back the pin, one per refresh; the drivers refusing a moment without snapshots and passing it on; the server reading it only for lakehouse widgets, giving a delivery its own, sharing it with the decision row and the alerts; the live catalog check, a replay refusing, a dashboard reading as it is, and the audit and cache following what was read.
+- **Two lines removed that changed nothing** (their mutants survived): stripping DESCRIBE before parsing, which DuckDB reads itself, and an early return on a parse error, which holds no tables anyway.
+- **Parser cases:** `lake.sales.orders`, a quoted or upper-case `"lake"`, a join, a subquery, a CTE body and `DESCRIBE SELECT` name the live lake; a string, a comment, a column of an alias called `lake`, a CTE called `lake`, another catalog and unparseable text do not.
+- **Full suite:** 1,004 files, 16,167 tests pass, 71 skipped. Two older source checks named the calls this round changed (the alert's database total and the decision's snapshot read) and were moved to the new ones.
+
+**On the 8080 stack:** see the UI test results. In the editor, three readings inserted while the second widget's request was held back 20 seconds left both widgets at snapshot 944 (423 = 141 × 3); the next refresh read 945 (426). A pin pointed at another snapshot was refused. A scheduled refresh every five minutes, with readings landing every five seconds, recorded snapshot 960 on its decision row and on both widgets' reads: an insert committed between the two reads, and both stored 471.
+
+### 2026-12-01 — R577: a combo could not add up one measure and average the other
+
+**Why this round.** Left open by R575: Combine rows was one setting per chart.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| One choice covered every measure | S3 | **Left open by R575.** A combo of the People rollup, hires as bars beside headcount as a line, could average the headcount only by averaging the hires too: Engineering's 31 hires over eighteen months read 1.72. Automatic already read each measure on its own; the user's choice could not. |
+| The preview kept the old way | S3 | **Found in this round's UI test.** In the builder, choosing Average for the combo's headcount left the preview at `Headcount : 135 (latest, 2026-06)`. The chart rebuilt its combiner when the chart's own way changed, not when one measure's did. Fixed: keyed on what the measures' ways say (`combineByKey`). |
+
+**What changed.**
+- **A Combine rows menu per measure** where a chart draws several: a combo's bars and line, and the values drawn beside the first (`measureFieldsOf`). A chart with one measure keeps the single menu.
+- **Stored as a list** (`combineBy`: column and way), not an object keyed by column, so a column called "constructor" cannot collide with an object's own keys. A stored entry without a column or a known way is left out; the first entry for a column stands (`combineByOf`).
+- **Which wins:** the measure's own way, then the chart's, then Automatic (`combineOf`). Every reader goes through `chartCombine`, so charts, KPI figures, the deck, PDFs, shared and embedded views and Aggregate in SQL follow it. Aggregate in SQL pushes each measure down with its own aggregate.
+- **Choosing one measure's way writes every measure's**, so the others keep what they showed while the chart's way stood for them (`chooseMeasureCombine`). Choosing for a chart of one measure clears that measure's own (`chooseChartCombine`). A chart turned into one that draws a single measure keeps that measure's way as the chart's (`measureCombineFields`).
+
+**Checked and sound.**
+- **Figures recomputed from the CSV:** Engineering hires 31 added up, headcount 131.72 averaged (`average of 18`), side by side in one combo; with one Average for the chart, hires read 1.72.
+- **28 mutants killed:** the order of precedence, the stored list's checks (an entry that is not an object, no column, an empty column, an unknown way, the first entry standing, a value that is not a list), the options carrying the list only when it has one, the measures of a chart (a combo's line, only on a combo; the extra measures; no repeats; no empty names), the menu's shown value, both choice rules, the saved fields (one measure, several, the visuals that combine), the reading back of a saved chart, the per-measure menus and their note, the builder assigning the fields to the chart it saves, and the chart redrawing when one measure's way changes (left out of its keys, or keyed on how many there are).
+- **One equivalent guard removed** from the code: a check that each saved entry holds a known way, which both writers already make.
+- **Full suite, run with R578:** 1,004 files, 16,167 tests pass, 71 skipped.
+
+**On the 8080 stack:** see the UI test results. The combo read Hires 31 beside Headcount 131.72 (average of 18) once headcount was set to Average, on the fixed build; turned into a column of headcount alone, it kept Average.
+
 ### 2026-12-01 — R576: an open dashboard never took new data, and hourly was the most often it refreshed
 
 **Why this round.** Asked for by the owner: dashboard refresh the user can configure, as BI tools have, tested by pushing data into a lakehouse table without stopping.
