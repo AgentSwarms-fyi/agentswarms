@@ -581,7 +581,9 @@ describe("where it is wired", () => {
     const at = page.indexOf("if (id === selectedId) {");
     expect(at).toBeGreaterThan(0);
     const branch = page.slice(at, at + 500);
-    expect(branch).toContain('await mayDiscard("Reading it again replaces them.")');
+    expect(branch).toContain(
+      'await mayDiscard("Reading it again replaces them.", "Save and reload")',
+    );
     expect(branch).toContain("setLoadNonce((n) => n + 1);");
   });
 

@@ -69,7 +69,7 @@ describe("the editor", () => {
 
   it("asks only when something is unsaved, and a cancel keeps the open workflow", () => {
     expect(src).toMatch(
-      /async function mayDiscard\(what: string\): Promise<boolean> \{\s*if \(!unsaved\) return true;[^]*?return Boolean\(\s*await confirmAsk\(/,
+      /async function mayDiscard\(what: string, saveLabel = "Save and leave"\): Promise<boolean> \{\s*if \(!unsaved\) return true;[^]*?const choice = await chooseAsk\([^]*?return choice === "action";/,
     );
     expect(src).toMatch(
       /async function pick\(id: string\) \{\s*if \(id === selectedId\) return;\s*if \(!\(await mayDiscard\([^)]*\)\)\) return;\s*setSelectedId\(id\);/,
@@ -77,7 +77,7 @@ describe("the editor", () => {
   });
 
   it("names the workflow by its saved name, not the edited one", () => {
-    expect(src).toContain('title: `Discard the changes to "${savedName}"?`,');
+    expect(src).toContain('title: `Save the changes to "${savedName}"?`,');
     expect(src).toContain("workflows.find((w) => w.id === selectedId)?.name");
   });
 
