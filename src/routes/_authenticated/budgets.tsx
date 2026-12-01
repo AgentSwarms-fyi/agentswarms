@@ -484,7 +484,7 @@ function BudgetsPage() {
             calls.
           </p>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 @container">
           {loading ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Loading agents…</p>
           ) : agents.length === 0 ? (
@@ -495,31 +495,53 @@ function BudgetsPage() {
               No agents yet. Create one in the Agent Builder first.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
+            // FOUND FROM THE UI. One agent named with a single 120-character
+            // word (the longest name the database allows) was wider than the
+            // page, so the whole table scrolled sideways, the two columns on
+            // the right were squeezed until the amount box was too narrow to
+            // show its number, and their headers broke over four lines. A
+            // fixed layout keeps the right columns at their widths whatever
+            // the names are, and a long name is cut with "…" (full name on
+            // hover).
+            //
+            // On a phone the same fixed columns leave no room for the name,
+            // and a table that scrolls sideways hides which agent each row
+            // is. So when the card itself is narrower than 36rem (a phone,
+            // or a small window with the sidebar open), each agent becomes
+            // two lines: the name, then its two settings, each labelled.
+            <Table className="table-fixed @max-xl:block">
+              <TableHeader className="@max-xl:hidden">
                 <TableRow>
                   <TableHead>Agent</TableHead>
                   <TableHead className="w-[180px]">Max spend / day</TableHead>
                   <TableHead className="w-[200px] text-center">Auto-disable on limit</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="@max-xl:block">
                 {agents.map((a) => {
                   const lim = limits[a.id];
                   return (
-                    <TableRow key={a.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{a.name}</span>
+                    <TableRow
+                      key={a.id}
+                      className="@max-xl:grid @max-xl:grid-cols-[minmax(0,1fr)_auto] @max-xl:items-center @max-xl:gap-x-3"
+                    >
+                      <TableCell className="@max-xl:col-span-2 @max-xl:pb-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="min-w-0 truncate font-medium text-sm" title={a.name}>
+                            {a.name}
+                          </span>
                           {a.is_active ? (
                             <Badge
                               variant="outline"
-                              className="text-[10px] text-emerald-400 border-emerald-500/30"
+                              className="shrink-0 text-[10px] text-emerald-400 border-emerald-500/30"
                             >
                               Active
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 text-[10px] text-muted-foreground"
+                            >
                               Inactive
                             </Badge>
                           )}
@@ -527,6 +549,14 @@ function BudgetsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
+                          {/* The header row is hidden on a phone, so each
+                              setting says what it is there. */}
+                          <span
+                            aria-hidden="true"
+                            className="hidden shrink-0 text-xs text-muted-foreground @max-xl:inline"
+                          >
+                            Max / day
+                          </span>
                           <span className="text-xs text-muted-foreground">$</span>
                           <AmountInput
                             min={0}
@@ -534,14 +564,24 @@ function BudgetsPage() {
                             value={Number(lim?.max_spend_per_day_usd ?? 10)}
                             onAmount={(n) => upsertLimit(a.id, { max_spend_per_day_usd: n })}
                             className="h-8 font-mono"
+                            aria-label={`Max spend per day for ${a.name}`}
                           />
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
-                        <Switch
-                          checked={lim?.auto_disable_on_limit ?? false}
-                          onCheckedChange={(v) => upsertLimit(a.id, { auto_disable_on_limit: v })}
-                        />
+                        <div className="flex items-center justify-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="hidden text-xs text-muted-foreground @max-xl:inline"
+                          >
+                            Auto-disable
+                          </span>
+                          <Switch
+                            checked={lim?.auto_disable_on_limit ?? false}
+                            onCheckedChange={(v) => upsertLimit(a.id, { auto_disable_on_limit: v })}
+                            aria-label={`Auto-disable ${a.name} on limit`}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
