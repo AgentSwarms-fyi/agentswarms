@@ -199,6 +199,14 @@ function BiPage() {
         would have copied. A total whose figure disagrees with a breakdown is not fixed by turning
         it into the breakdown: the disagreement is the finding, and it stays in view.
       </P>
+      <P>
+        <strong>Sums are checked, not judged.</strong> When one step&apos;s rows add up exactly to
+        another step&apos;s single figure (readings by site to the total), the platform works that
+        out from the rows and tells the self-check and the write-up. A concern that those figures
+        disagree is overruled, and the step&apos;s note says what its rows add up to. Only an exact
+        sum counts: a breakdown of averages, or a step with its own filter, need not add up to
+        anything, so a sum that misses is left to the self-check.
+      </P>
       <H3 id="analyst-charts">Charts, pinning and computed reasoning</H3>
       <P>
         <strong>Every step that has something to show gets its own chart</strong>, so a three-query

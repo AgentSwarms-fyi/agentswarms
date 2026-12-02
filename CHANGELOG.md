@@ -1217,6 +1217,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Figures that add up are never flagged as disagreeing** (R584). An
+  analyst's self-check flagged a count by site of 186 + 186 + 183 because "the
+  total count of readings (555) does not match the sum of readings by site
+  (555)", and the findings repeated it as a caveat. When one step's rows add up
+  exactly to another step's single figure, the platform now works that out
+  from the rows and tells both the self-check and the write-up. A concern that
+  the two disagree is overruled: the step keeps its result, and the note says
+  what the rows add up to. A breakdown that misses its total is left to the
+  self-check as before, since averages and filtered steps need not add up.
+
 - **The self-check never turns one step into another** (R583). An analyst's
   self-check could "correct" a step by replacing its query with another
   step's. On the 8080 stack, before R581, a total of 543 beside a breakdown

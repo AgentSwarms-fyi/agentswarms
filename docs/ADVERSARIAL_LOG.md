@@ -109,6 +109,32 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-03 — R584: figures that added up were flagged as disagreeing
+
+**Why this round.** The finding R583 left open. A total and a count by group are checked against each other by the model reading them, and it misreads them often: on R583's build it flagged 555 against 186 + 186 + 183 in both runs, and the findings repeat a flagged note without checking it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The review flagged figures that agree | S3 | The model's own review marked the by-site step "suspect": "the total count of readings (555) does not match the sum of readings by site (555)". Nothing in its prompt said what the rows add up to; it was left to the model's arithmetic. |
+| The findings repeated a flagged note unchecked | S3 | Given a note that the total does not match the sum by site, the findings said "the total of 555 does not match the sum of readings by site, which is 555 (186 + 186 + 183 = 555), indicating a potential issue": the writer did the sum, then reported the opposite. A reader is told the data is inconsistent when it is not. |
+
+**What changed.**
+- **The sum is computed, not judged:** `stepsThatAddUp` pairs each step with a single row against each step with two or more, and adds up the numeric columns by name (case ignored), or the one number each has when neither names the other's. When the parts sum to the total within a billionth, both the review and the write-up get an "ADDS UP" line on the breakdown's step, and a rule: never flag those two steps for disagreeing.
+- **A concern that they disagree is overruled:** if the review still flags or corrects either step with a note that they don't add up, the step keeps its result and passes, with a note saying what the rows add up to. A note written before the review (a governed fallback) is kept, so that step stays flagged. Other concerns are untouched.
+- **Only agreement is reported.** A breakdown of averages, a step with its own filter, or one over another period need not add up to anything, so a sum that misses says nothing and the review judges it as before.
+- **What is never added up:** a result capped or cut short by its own LIMIT, a model's estimates (scored columns), a forecast, a failed step, a column with a gap, and a total of zero.
+- **The rewrite path too:** rewriting the findings from a stored analysis passes the same line, from the stored rows; a stored sample (fewer rows than the step returned) is never added up.
+
+**Checked and sound.**
+- **35 mutants, 32 killed.** The three that live, and why:
+  - forecast steps not set aside when adding up: equivalent today, since a forecast's projected columns are recorded as its estimates, which are already never added up (with both guards removed, the forecast test fails). Setting the forecast aside is kept in case a forecast ever returns another numeric column;
+  - a step paired with itself: equivalent, since one result cannot have both one row and two or more;
+  - a "pass" with a disagreeing note overruled too: left as a judgment. A passing step is not flagged, and the write-up's rule ("whatever a CHECK note says") already covers its note, so overruling it would only reword it.
+- **36 tests** in `analystAddsUp.test.ts`, run through `runAnalystTurn` and `resynthesizeTurn` with a scripted model, plus one in `analystMlSession.test.ts` (a forecast's periods are never added up against another step). The other analyst suites pass unchanged: 24 files, 500 tests.
+- **Full suite, after this round's build:** 1,029 files and 16,734 tests passed, 71 skipped (four files that need live services not running here, as in every round). Two files timed out in the full run (a DuckDB setup hook at 60 s, one analyst test at 20 s) and passed when re-run alone, 23 of 23.
+
+**On the 8080 stack:** with nothing replaced, this round's build gave the review the ADDS UP line and the model passed both steps. With the review's reply replaced by the false concern, step 2 passed with "add up to 555, exactly step 1's reading_rows, checked from the rows", and the findings carried no caveat. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-02 — R583: the self-check could turn one step into another
 
 **Why this round.** R581's test before its build showed the self-check replacing a correct total with the by-site step's query. R581 removed what provoked it (figures read at different moments), but nothing stopped the same rewrite whenever two steps' figures seem to disagree.

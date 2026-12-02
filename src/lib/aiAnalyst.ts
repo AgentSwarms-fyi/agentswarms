@@ -1007,6 +1007,122 @@ export function repeatedCorrectionNote(at: number, self: number, goal: string | 
         `"${goal ?? `step ${at + 1}`}" rather than this step's goal; the original result above stands.)`;
 }
 
+/**
+ * One step's rows that add up exactly to another step's single figure (R584).
+ *
+ * R583's control run on the 8080 stack: a total of 555 and a count by site of
+ * 186 + 186 + 183, and the review flagged the breakdown because "the total
+ * readings count does not match the sum of readings by site (555 vs 555)".
+ * The write-up then repeats a flagged note as a caveat. Adding a column up is
+ * arithmetic, not judgement, so it is done here, from the rows, and handed to
+ * the review and the write-up as a fact.
+ *
+ * Only agreement is reported. A breakdown of averages or rates need not sum
+ * to anything, and filters may differ, so a sum that misses says nothing a
+ * reader can rely on; a sum that lands exactly on the other step's figure is
+ * a fact whatever the columns measure.
+ */
+export type StepsAddUp = {
+  /** The step with one row. */
+  total: number;
+  /** The step whose rows add up to it. */
+  parts: number;
+  totalColumn: string;
+  partsColumn: string;
+  value: number;
+  rows: number;
+};
+
+export function stepsThatAddUp(
+  steps: Array<{
+    result: QueryResult | null;
+    sql?: string;
+    /** Columns a trained model added after the query: estimates, never added up. */
+    estimates?: string[];
+  }>,
+): StepsAddUp[] {
+  const num = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : typeof v === "bigint" ? Number(v) : null;
+  // Every row the query matched: not capped, and no LIMIT that may have cut.
+  const whole = (s: (typeof steps)[number]): QueryResult | null => {
+    const r = s.result;
+    if (!r || r.capped || r.rows.length === 0) return null;
+    if (s.sql && trailingLimit(s.sql) !== null && !limitCutNothing(s.sql, r.rows.length)) {
+      return null;
+    }
+    return r;
+  };
+  const numericColumns = (r: QueryResult, estimates: string[]) =>
+    r.columns.filter((c) => !estimates.includes(c) && r.rows.every((row) => num(row[c]) !== null));
+  const out: StepsAddUp[] = [];
+  steps.forEach((t, ti) => {
+    const total = whole(t);
+    if (!total || total.rows.length !== 1) return;
+    const totalCols = numericColumns(total, t.estimates ?? []);
+    steps.forEach((p, pi) => {
+      if (pi === ti) return;
+      const parts = whole(p);
+      if (!parts || parts.rows.length < 2) return;
+      const partsCols = numericColumns(parts, p.estimates ?? []);
+      // The same column by name; or, when each step has one number, those two.
+      const pairs: Array<[string, string]> = totalCols
+        .map((c) => [c, partsCols.find((d) => d.toLowerCase() === c.toLowerCase())])
+        .filter((pair): pair is [string, string] => typeof pair[1] === "string");
+      if (pairs.length === 0 && totalCols.length === 1 && partsCols.length === 1) {
+        pairs.push([totalCols[0], partsCols[0]]);
+      }
+      for (const [tc, pc] of pairs) {
+        const value = num(total.rows[0][tc])!;
+        if (value === 0) continue;
+        const sum = parts.rows.reduce((acc, row) => acc + num(row[pc])!, 0);
+        if (Math.abs(sum - value) <= 1e-9 * Math.max(1, Math.abs(value))) {
+          out.push({
+            total: ti,
+            parts: pi,
+            totalColumn: tc,
+            partsColumn: pc,
+            value,
+            rows: parts.rows.length,
+          });
+        }
+      }
+    });
+  });
+  return out;
+}
+
+const shown = (v: number) => String(Number(v.toFixed(4)));
+
+/** The line the review and the write-up read on the step whose rows add up. */
+export function addsUpLine(a: StepsAddUp): string {
+  return (
+    `ADDS UP: its ${a.rows} rows of ${a.partsColumn} sum to ${shown(a.value)}, exactly ` +
+    `step ${a.total + 1}'s ${a.totalColumn}; computed from the rows, so these two steps agree.`
+  );
+}
+
+/**
+ * A self-check note that says two figures disagree: a word for disagreeing
+ * beside a word for adding up. "Does not match the date range" is not one.
+ */
+export function claimsFiguresDisagree(note: string | undefined): boolean {
+  const n = note ?? "";
+  return (
+    /(?:n[o']t|never)\s+(?:match|add|agree|reconcile|sum|equal|tally)|mismatch|discrepan|inconsisten|disagree/i.test(
+      n,
+    ) && /\bsums?\b|\bsummed\b|\badd(?:s|ed|ing)?\s+up\b|\btall(?:y|ies)\b/i.test(n)
+  );
+}
+
+/** What the step keeps when the rows disprove a "they do not add up" concern. */
+export function addsUpCheckNote(a: StepsAddUp, self: number): string {
+  const sum =
+    self === a.parts
+      ? `This step's ${a.rows} rows of ${a.partsColumn} add up to ${shown(a.value)}, exactly step ${a.total + 1}'s ${a.totalColumn}`
+      : `Step ${a.parts + 1}'s ${a.rows} rows of ${a.partsColumn} add up to ${shown(a.value)}, exactly this step's ${a.totalColumn}`;
+  return `${sum}, checked from the rows; the self-review's concern that they disagree does not hold.`;
+}
+
 /** How the note a governed step gets when the compiler cut its result begins. */
 export const GOVERNED_PARTIAL_NOTE_START = "Partial: the governed model returned the first ";
 
@@ -1075,7 +1191,10 @@ export function buildCheckPrompt(args: {
   catalog?: GovernedModelFields[];
   /** Today and the data's date ranges (describeDates). */
   dates?: string;
+  /** Steps whose rows add up exactly to another step's figure (stepsThatAddUp). */
+  addsUp?: StepsAddUp[];
 }): { systemPrompt: string; userPrompt: string } {
+  const addsUp = args.addsUp ?? [];
   // A scored step's facts carry the model's columns beside the SQL's, and
   // nothing said which was which. Measured live: the reviewer "corrected"
   // a scored step with `SELECT order_id, prediction, probability, …` and
@@ -1136,9 +1255,20 @@ export function buildCheckPrompt(args: {
             `; there is no SQL to correct. If the goal asks for a different period (months when ` +
             `each row is a week) or a different horizon, say so in the note.\n`
           : "") +
+        addsUp
+          .filter((a) => a.parts === i)
+          .map((a) => `${addsUpLine(a)}\n`)
+          .join("") +
         (s.error ? `ENGINE ERROR: ${s.error}` : `RESULT FACTS: ${s.facts}`),
     )
     .join("\n\n");
+  // R583's control run: the review flagged a breakdown that summed exactly to
+  // the total ("555 vs 555"). The sum is computed, so the review is told.
+  const addsUpRule = addsUp.length
+    ? "\n\nA step marked ADDS UP was checked by the platform from its rows: they sum exactly " +
+      "to the figure of the step it names. Never flag or correct those two steps for " +
+      "disagreeing with each other."
+    : "";
   return {
     systemPrompt:
       "You are the same analyst REVIEWING YOUR OWN WORK before presenting it. For each step, " +
@@ -1160,7 +1290,8 @@ export function buildCheckPrompt(args: {
       "name the number or shape that concerns you. Never invent data. Judge dates against " +
       "TODAY and the data's own range below, never your own sense of the date." +
       modelsAreNotTables +
-      scoredRule,
+      scoredRule +
+      addsUpRule,
     userPrompt:
       `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}QUESTION: ${args.question}\n\n${stepBlocks}\n\n` +
       `Return JSON: { "checks": [ { "verdict": "pass|suspect", "note": "one sentence", ` +
@@ -1192,12 +1323,19 @@ export function buildSynthesisPrompt(args: {
   dates?: string;
   /** Visuals the question asked for that no step is drawn as. */
   undrawn?: string[];
+  /** Steps whose rows add up exactly to another step's figure (stepsThatAddUp). */
+  addsUp?: StepsAddUp[];
 }): { systemPrompt: string; userPrompt: string } {
+  const addsUp = args.addsUp ?? [];
   const stepBlocks = args.steps
     .map(
       (s, i) =>
         `STEP ${i + 1}: ${s.goal}\n` +
         (s.visual && !s.error ? `SHOWN AS: ${s.visual}, drawn beside the findings\n` : "") +
+        addsUp
+          .filter((a) => a.parts === i && !s.error)
+          .map((a) => `${addsUpLine(a)}\n`)
+          .join("") +
         (s.error
           ? `FAILED: ${s.error}`
           : `RESULT: ${s.facts}${
@@ -1249,7 +1387,13 @@ export function buildSynthesisPrompt(args: {
       " A CHECK: refined note gives the reason a step was corrected, which was a flaw of its " +
       "FIRST run; the step's rows and facts are the corrected result's, and the note's last " +
       "sentence says what the correction returned. Never repeat a flaw a correction fixed as " +
-      "a caveat.",
+      "a caveat." +
+      // R583: the write-up repeated a flagged note's "does not match the sum"
+      // as a caveat, over rows that add up exactly.
+      (addsUp.length
+        ? " A step marked ADDS UP sums exactly to the figure of the step it names, computed " +
+          "from the rows: never write that those two figures disagree, whatever a CHECK note says."
+        : ""),
     userPrompt:
       `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}${args.prior}QUESTION: ${args.question}\nAPPROACH: ${args.approach}\n\n${stepBlocks}\n\n` +
       (args.undrawn?.length
@@ -2453,6 +2597,15 @@ export async function runAnalystTurn(args: {
       if (s.status === "done") s.status = "checking";
     });
     emit();
+    // Read from the current rows each time: a correction replaces a step's.
+    const addsUpNow = () =>
+      stepsThatAddUp(
+        turn.steps.map((s, i) => ({
+          result: s.status === "error" || s.forecast ? null : results[i],
+          sql: s.sql,
+          estimates: s.scored?.columns ?? [],
+        })),
+      );
     const checkPrompt = buildCheckPrompt({
       question: args.question,
       steps: turn.steps.map((s, i) => ({
@@ -2483,6 +2636,7 @@ export async function runAnalystTurn(args: {
       })),
       catalog,
       dates,
+      addsUp: addsUpNow(),
     });
     let headline = 0;
     try {
@@ -2517,6 +2671,11 @@ export async function runAnalystTurn(args: {
         const repeats = c.refined_sql
           ? correctionRepeats(sqlForEngine(c.refined_sql, { dialect: args.dialect }), turn.steps)
           : null;
+        // A "they do not add up" concern over rows that do (stepsThatAddUp).
+        const agrees =
+          (c.refined_sql || c.verdict === "suspect") && claimsFiguresDisagree(c.note)
+            ? addsUpNow().find((a) => a.total === i || a.parts === i)
+            : undefined;
         if (c.refined_sql && step.forecast) {
           step.check = {
             verdict: c.verdict,
@@ -2546,6 +2705,13 @@ export async function runAnalystTurn(args: {
           const fact =
             `All ${n} row${n === 1 ? "" : "s"} came back — the LIMIT of ` +
             `${trailingLimit(step.sql ?? "")} cut nothing, so the result stands as it ran.`;
+          step.check = pre
+            ? { verdict: "suspect", note: `${pre.note} ${fact}` }
+            : { verdict: "pass", note: fact };
+        } else if (agrees) {
+          // Disproved by the sum, as a needless LIMIT is by the row count:
+          // the step stands as it ran, and the note says why.
+          const fact = addsUpCheckNote(agrees, i);
           step.check = pre
             ? { verdict: "suspect", note: `${pre.note} ${fact}` }
             : { verdict: "pass", note: fact };
@@ -2680,6 +2846,7 @@ export async function runAnalystTurn(args: {
       })),
       dates,
       undrawn: visuals.unplaced.map((v) => v.phrase),
+      addsUp: addsUpNow(),
     });
     const [synth] = await Promise.all([
       ask<unknown>({ ...synthPrompt, model: args.model, maxTokens: ANALYST_TOKENS.synthesis }),
@@ -2808,6 +2975,14 @@ export async function resynthesizeTurn(args: {
       // rewrite works from the stored trace.
       dates: describeDates(todayIso(), []),
       undrawn: visuals.unplaced.map((v) => v.phrase),
+      // From the stored rows; a sample cut short is capped and never adds up.
+      addsUp: stepsThatAddUp(
+        turn.steps.map((s, i) => ({
+          result: s.error || s.forecast ? null : results[i],
+          sql: s.sql,
+          estimates: s.scored?.columns ?? [],
+        })),
+      ),
     });
     const [synth] = await Promise.all([
       ask<unknown>({ ...prompt, model: args.model, maxTokens: ANALYST_TOKENS.synthesis }),

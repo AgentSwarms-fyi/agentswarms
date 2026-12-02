@@ -15,6 +15,19 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R584: figures that add up are never flagged as disagreeing
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R583's) and on this round's build.
+- **Analyst and question:** the same as R583: the "Lakehouse analyst" (gpt-4o-mini), asked "In live_test.readings, how many readings are there in total, and how many readings does each site have?". It planned a total (`SELECT COUNT(*) … LIMIT 2`, 555) and a count by site (East 186, South 186, North 183).
+- **How the false alarm was produced:** the model raises it often but not every time (2 of 2 runs on R583's build, 0 of 2 on this one). So a wrapper in the page replaced the self-check's reply for step 2 with "suspect" and a stand-in note ("the total does not match the sum by site"). It kept the model's real reply for the record, read the prompts the page sent, and was removed afterwards.
+- **Fixtures left:** three new analyses on the Lakehouse analyst: before, after, and a control with nothing replaced.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Ask, **before this round's build**, review reply replaced | The answer read | The model's own review had **flagged** step 2 already: "the total count of readings (555) does not match the sum of readings by site (555)". With the stand-in note, step 2 was flagged and the findings said "the total of 555 does not match the sum of readings by site, which is 555 (186 + 186 + 183 = 555), indicating a potential issue". The review prompt carried no sum |
+| Ask, this round's build, nothing replaced (control) | The prompts read, then the answer | The review and the write-up prompts both carried, on step 2: "ADDS UP: its 3 rows of reading_rows sum to 555, exactly step 1's reading_rows; computed from the rows, so these two steps agree", and each its rule. The model **passed** both steps. Findings: total 555; East 186, South 186, North 183; no caveat |
+| Ask, this round's build, review reply replaced | The answer read | The concern was **overruled**. Step 2: "**Check passed.** This step's 3 rows of reading_rows add up to 555, exactly step 1's reading_rows, checked from the rows; the self-review's concern that they disagree does not hold." The write-up received that note and the ADDS UP line; the findings carried **no caveat** |
+
 ## 2026-12-02 — R583: the self-check never turns one step into another
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R582's) and on this round's build.

@@ -665,6 +665,31 @@ describe("the loop, on what the session found", () => {
     );
   });
 
+  // R584: the platform adds up a breakdown against a total, from the rows.
+  // A forecast's periods are a model's estimates, never parts of an observed
+  // total, even when a step's figure happens to equal their sum.
+  it("never adds a forecast's periods up against another step's figure", async () => {
+    const w = world({
+      plan: {
+        approach: "a figure, then the forecast",
+        steps: [{ goal: "the figure" }, { goal: "next", forecast: { model: forecaster.name } }],
+      },
+      rows: [{ forecast: 303 }],
+      check: {
+        checks: [
+          { verdict: "pass", note: "ok" },
+          { verdict: "suspect", note: "The forecast does not add up to the sum in step 1." },
+        ],
+        headline: 0,
+      },
+    });
+    const turn = await runAnalystTurn(w.args("the figure, and what comes next"));
+    expect(turn.steps[1].rows?.reduce((a, r) => a + Number(r.forecast), 0)).toBe(303);
+    expect(w.prompts.find((p) => p.kind === "check")!.text).not.toMatch(/ADDS UP/);
+    expect(w.prompts.find((p) => p.kind === "synthesis")!.text).not.toMatch(/ADDS UP/);
+    expect(turn.steps[1].check?.note).toBe("The forecast does not add up to the sum in step 1.");
+  });
+
   it("a forecast step that cannot run is a failed step, not a table of nothing", async () => {
     const w = world({
       plan: { approach: "f", steps: [{ goal: "next", forecast: { model: forecaster.name } }] },
