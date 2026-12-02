@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   ML_CANARY_MAX_PERCENT,
   pickPlaceholder,
+  stepLabelAfterPick,
   type MlDeployMode,
   type WorkflowNode,
 } from "@/lib/workflows";
@@ -59,21 +60,31 @@ export function MlDeliveryFields({
           value={node.targetId ?? ""}
           onValueChange={(v) => {
             const picked = candidates.mlModels.find((m) => m.id === v);
-            onChange({ targetId: v, label: node.label || `${verb} ${picked?.name ?? "model"}` });
+            // Renamed with the model it now promotes or deploys, unless
+            // somebody typed the step's name (src/lib/workflows.ts).
+            onChange({
+              targetId: v,
+              label: stepLabelAfterPick(
+                node.label,
+                candidates.mlModels.map((m) => `${verb} ${m.name}`),
+                `${verb} ${picked?.name ?? "model"}`,
+              ),
+            });
           }}
         >
           <SelectTrigger className="h-7 text-xs" aria-label="Model">
             <SelectValue placeholder={pickPlaceholder("Model")} />
           </SelectTrigger>
-          <SelectContent>
+          {/* A long name is cut, with the whole name on hover. */}
+          <SelectContent className="max-w-80">
             {candidates.mlModels.length === 0 ? (
               <SelectItem value="__none" disabled>
                 You have no ML models yet
               </SelectItem>
             ) : null}
             {candidates.mlModels.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {m.name}
+              <SelectItem key={m.id} value={m.id} title={m.name}>
+                <span className="block max-w-64 truncate">{m.name}</span>
               </SelectItem>
             ))}
           </SelectContent>

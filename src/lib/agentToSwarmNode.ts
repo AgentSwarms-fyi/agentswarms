@@ -26,6 +26,7 @@
 // So this returns what it dropped, and the caller shows it.
 //
 // Pure and exported so the dialog and the tests read the same function.
+import { autoLabel } from "./autoLabel";
 import type { SwarmGuardrails, SwarmNodeData, SwarmToolConfigs, SwarmToolId } from "./swarmRuntime";
 
 /** Every tool id a swarm node can run. Mirrors SwarmToolId exactly. */
@@ -195,7 +196,8 @@ export function agentToNodePatch(agent: ImportableAgentRow): AgentImport {
   const rerankModel = typeof reranker.model === "string" ? reranker.model : "";
 
   const patch: Partial<SwarmNodeData> = {
-    label: agent.name,
+    // At most 20 characters, the rest on hover (src/lib/autoLabel.ts).
+    label: autoLabel(agent.name),
     systemPrompt: agent.system_prompt || "",
     provider: agent.llm_provider,
     model: agent.llm_model,

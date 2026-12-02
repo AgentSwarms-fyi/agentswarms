@@ -178,7 +178,9 @@ function WorkflowFlowNode({ data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "min-w-48 rounded-lg border-2 bg-card px-3 py-2 shadow-sm",
+        // At most 16rem wide: a long name is cut, the whole on hover. A step
+        // took the width of its name, so a long one went across the canvas.
+        "min-w-48 max-w-64 rounded-lg border-2 bg-card px-3 py-2 shadow-sm",
         run ? run.ring : kind.ring,
         selected && "ring-2 ring-primary",
       )}
@@ -189,7 +191,10 @@ function WorkflowFlowNode({ data, selected }: NodeProps) {
           <Icon className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-medium">
+          <div
+            className="truncate text-xs font-medium"
+            title={node.label || NODE_KIND_LABEL[node.kind]}
+          >
             {node.label || NODE_KIND_LABEL[node.kind]}
           </div>
           <div className="truncate text-[10px] text-muted-foreground">
