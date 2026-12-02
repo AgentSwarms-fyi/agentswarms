@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import * as chatHistory from "@/lib/chatHistory";
 import { useAuth } from "@/hooks/use-auth";
+import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -39,6 +40,7 @@ import {
   Sparkles,
   Code2,
   ArrowUpRight,
+  ArrowDown,
   AlertTriangle,
   CheckCircle2,
   Copy,
@@ -290,7 +292,10 @@ function PlaygroundPage() {
       /* private mode */
     }
   }, [inspectorOpen]);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // The chat follows new text only while the reader is at the bottom
+  // (use-stick-to-bottom.ts): scrolling up to read is not undone.
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const { atBottom, jumpToLatest } = useStickToBottom(scrollAreaRef);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -464,9 +469,10 @@ function PlaygroundPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConvo]);
 
+  // Opening a conversation starts at its newest message.
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, thinking]);
+    jumpToLatest();
+  }, [activeConvo, jumpToLatest]);
 
   // Poll approvals for the selected agent so the guided tour can tick its
   // approval-related checkpoints in near-real-time.
@@ -1136,6 +1142,8 @@ function PlaygroundPage() {
     modelOverride?: string;
   }) {
     const agent = agents.find((a) => a.id === selectedAgent);
+    // Sending, editing or regenerating: the reader wants to see the reply.
+    jumpToLatest();
     const result = await runChatRequest(opts);
     if (!result.ok) {
       if (result.reason === "rate_limit" || result.reason === "credits") {
@@ -1345,6 +1353,7 @@ function PlaygroundPage() {
         created_at: new Date().toISOString(),
         metadata: { docRequest: fmt },
       };
+      jumpToLatest();
       setMessages((prev) => [...prev, docPrompt]);
       if (activeConvo && user) {
         await persistMessage(docPrompt.id, {
@@ -1733,7 +1742,10 @@ function PlaygroundPage() {
 
         {/* Messages area */}
         <div className="relative flex-1 min-w-0 overflow-hidden bg-background">
-          <ScrollArea className="relative h-full w-full [&>[data-radix-scroll-area-viewport]>div]:!block [&>[data-radix-scroll-area-viewport]]:!w-full">
+          <ScrollArea
+            ref={scrollAreaRef}
+            className="relative h-full w-full [&>[data-radix-scroll-area-viewport]>div]:!block [&>[data-radix-scroll-area-viewport]]:!w-full"
+          >
             <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-8">
               {messages.length === 0 && !messagesLoaded && !thinking && activeConvo && (
                 <div
@@ -1823,9 +1835,24 @@ function PlaygroundPage() {
               ))}
 
               {thinking && <ThinkingIndicator agent={currentAgent} />}
-              <div ref={scrollRef} />
             </div>
           </ScrollArea>
+
+          {/* Back to the newest message, shown once the reader has scrolled
+              up. New text keeps arriving below while they read. */}
+          {!atBottom && messages.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => jumpToLatest("smooth")}
+              aria-label="Jump to the latest message"
+              title="Jump to latest"
+              className="absolute bottom-4 left-1/2 z-10 h-9 w-9 -translate-x-1/2 rounded-full bg-background/95 shadow-md backdrop-blur"
+            >
+              <ArrowDown className="h-4 w-4" />
+            </Button>
+          )}
 
           {/* Guided tour overlay (template-provisioned agents only) */}
           <TemplateTour
