@@ -1,4 +1,5 @@
-// Where a node added from the palette lands on the swarm canvas.
+// Where a node added from the palette lands on the swarm canvas and the
+// workflow canvas.
 //
 // A node clicked in from the palette was put at a random spot in a fixed area
 // of the canvas's own coordinates (x 200-500, y 100-400), wherever the canvas
@@ -39,4 +40,29 @@ export function clickedNodeCorner(center: Point, taken: readonly Point[]): Point
     spot = { x: spot.x + STACK_STEP, y: spot.y + STACK_STEP };
   }
   return spot;
+}
+
+/** What a placement needs from a React Flow instance. */
+export type PlacementFlow = {
+  screenToFlowPosition: (p: Point) => Point;
+  getNodes: () => readonly { position: Point }[];
+};
+
+/**
+ * The top-left for a node clicked in: the middle of `area` (the canvas as it
+ * sits on screen), turned into canvas coordinates so pan and zoom are
+ * counted, moved a step down-right past any node already there.
+ */
+export function clickedNodeCornerInView(
+  area: { left: number; top: number; width: number; height: number },
+  flow: PlacementFlow,
+): Point {
+  const center = flow.screenToFlowPosition({
+    x: area.left + area.width / 2,
+    y: area.top + area.height / 2,
+  });
+  return clickedNodeCorner(
+    center,
+    flow.getNodes().map((n) => n.position),
+  );
 }
