@@ -12,7 +12,7 @@
 // "connection timed out" rather than "you need to configure a proxy".
 //
 // Node 24 can do this natively with --use-env-proxy, but the Docker image is
-// node:22-slim and `engines` allows >=20.19, so the native flag would silently
+// node:22-slim and `engines` allows >=22.13, so the native flag would silently
 // do nothing for most deployments. undici's ProxyAgent works across the whole
 // supported range, which is why it is an explicit dependency rather than
 // something we hope is present transitively.

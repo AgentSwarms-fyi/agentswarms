@@ -42,7 +42,7 @@ function Warn($m) { Write-Host "! $m" -ForegroundColor Yellow }
 function Die($m)  { Write-Host "x $m" -ForegroundColor Red; exit 1 }
 
 # ── 1. prerequisites ──────────────────────────────────────────────────────────
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Die "Node.js 20.19+ is required - https://nodejs.org" }
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Die "Node.js 22.13+ is required - https://nodejs.org" }
 if (-not $Dev) {
   if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Die "Docker is required (or use -Dev)" }
 }
