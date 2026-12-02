@@ -25,6 +25,7 @@ import {
   threadWhere,
 } from "@/utils/chat/sealedThreads.server";
 import { computeNextRun, runLocalSqlForUser } from "@/utils/bi/refresh.server";
+import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 
 /** How many schedules one pass will process. */
 const SCHEDULES_PER_RUN = 10;
@@ -34,8 +35,16 @@ let processing = false;
 let lastProcessed = 0;
 const MIN_PROCESS_INTERVAL_MS = 30_000;
 
-/** Run one step's SQL against whatever the analyst is scoped to. */
-async function runStepSql(userId: string, source: AnalystSource, sql: string): Promise<StepResult> {
+/**
+ * Run one step's SQL against whatever the analyst is scoped to; over the
+ * lakehouse, at the refresh's one moment (R581).
+ */
+async function runStepSql(
+  userId: string,
+  source: AnalystSource,
+  sql: string,
+  lake: LakeMoment,
+): Promise<StepResult> {
   try {
     if (source.kind === "warehouse") {
       const { loadWarehouseConnectionForUser } =
@@ -46,9 +55,11 @@ async function runStepSql(userId: string, source: AnalystSource, sql: string): P
         { connectionId: source.connection_id },
         userId,
       );
+      const asOf = conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
       const res = await executeWarehouseQuery(conn.config, sql, ROW_CAP, {
         userId,
         log: { via: "schedule", connection: conn },
+        ...(asOf ? { asOfSnapshot: asOf } : {}),
       });
       return {
         columns: res.columns.map((c) => c.name),
@@ -103,9 +114,14 @@ export async function refreshAnalysisServer(threadId: string): Promise<{
   const index = turns.length - 1;
   const before = turns[index];
 
+  // One moment of the lake for the refresh (R581): the steps run one after
+  // another, and a total refreshed before rows landed must not sit beside a
+  // breakdown refreshed after. "What changed since last time" then compares
+  // two moments, not a mixture.
+  const lake = lakeMoment();
   const results: StepResult[] = [];
   for (const s of pinnedSteps(before)) {
-    results.push(await runStepSql(thread.user_id, source, s.sql ?? ""));
+    results.push(await runStepSql(thread.user_id, source, s.sql ?? "", lake));
   }
 
   const after = refreshedTurn(before, results);

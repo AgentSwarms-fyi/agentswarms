@@ -109,6 +109,39 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-02 — R581: an analyst's answer read the lake query by query
+
+**Why this round.** R578 and R579 held dashboards and reports to one snapshot; their notes named the next multi-query surfaces. The AI Analyst answers with several queries side by side.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| One answer, several moments | S2 | An answer runs up to four queries, three at a time, then a self-check that may run corrections. Over the lakehouse each read the table as it was when its own query ran. On the 8080 stack, with three readings landing between the total and the breakdown, one answer said **543** in total and **182 × 3 = 546** by site. |
+| The self-check "corrected" the right step | S2 | **Shown on the 8080 stack, before this round's build.** Faced with figures that could not both be true, the self-check judged the total wrong and replaced its query with the by-site one. The step titled "total readings" then showed a table by site, marked "Self-corrected". Mixed moments make the checker damage correct work. |
+| A schedule's "what changed" compared mixtures | S3 | A scheduled run and **Run now** re-ran the steps one after another, each reading the lake as it then was, so the run compared against last time was itself a mixture of moments. |
+| A pin handed along would not have been enough | S2 | **Found building this round.** Dashboards and reports carry one pin from query to query, one query at a time. Three analyst steps start together, so each would have sent "new" before the first answer came back, and read its own moment. |
+
+**What changed.**
+- **The page:** `sharedLakePin()`. The first lake query of an answer asks for the moment, and the steps beside it wait for the pin it brings back.
+  - If that first query fails, the next one asks.
+  - A query over another database skips the gate.
+  - A governed step goes through `runIfLake`. Its answer without a pin means only that its model is not on the lake, so the moment is not given up.
+- **The server:** one `lakeMoment()` per answer for the embedded analyst and the channel analyst, and one per scheduled run or **Run now**.
+- **Still read as they are:** other databases, and one edited step re-run on its own.
+
+**Checked and sound.**
+- **23 mutants; 22 killed, 1 line removed.**
+  - The gate: it waits, waits again until a pin or none, a governed step does not end the moment, the asker is let go, and `run` and `runIfLake` each settle (or not) correctly.
+  - The page: lake SQL through the gate, other SQL around it, a governed step's pin sent and kept, the pin handed to the query route, one edited step outside it.
+  - The embedded analyst and the schedule: the moment sent, one per answer or run, read only over the lakehouse.
+- **The removed line:** the survivor was `|| noMoment` in the gate's early return. The loop above it already lets everything through once there is no moment, so it changed nothing.
+- **A mutant that hangs:** one that never lets the asker go spins on a settled promise. That microtask loop starves the test runner's own timeout, so the run hangs rather than fails. It was stopped by hand and counted as killed. The real code clears the asker in `finally`.
+- **The page test** drives the real query client and the real analysis loop against a stand-in query route that hands out signed moments while rows land between requests: one snapshot with the gate, three without it.
+
+**On the 8080 stack:**
+- **The page:** the total read snapshot 992 (549). The by-site step waited for its pin and, sent after three more readings landed, still read 992 (184 + 183 + 182 = 549). Both checks passed.
+- **Run now:** with an insert committed during its slow first step, both steps read snapshot 993 (552); the table by then held 555.
+- The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-02 — R580: the schema check logged a 401 on every page
 
 **Why this round.** Seen on every page during R579's UI test and filed then.

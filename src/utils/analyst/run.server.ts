@@ -36,6 +36,7 @@ import { parseModelChoice } from "@/utils/providers/modelChoice";
 import { llmJsonServer } from "@/utils/bi/llmJson.server";
 import { runLocalSqlForUser } from "@/utils/bi/refresh.server";
 import { runSemanticQuery } from "@/utils/semantic/query.server";
+import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 import {
   forecastForAnalyst,
   scorableModelsForUser,
@@ -102,10 +103,15 @@ async function datasetsForSource(ownerId: string, source: AnalystSource): Promis
   return wanted.length === 0 ? all : all.filter((d) => wanted.includes(d.name));
 }
 
-/** Execute one step's SQL against whatever the analyst is scoped to. */
+/**
+ * Execute one step's SQL against whatever the analyst is scoped to.
+ *
+ * Over the lakehouse every step reads `lake`, the answer's one moment (R581).
+ */
 async function executorFor(
   ownerId: string,
   source: AnalystSource,
+  lake: LakeMoment,
 ): Promise<{ execute?: (sql: string) => Promise<QueryResult>; dialect?: string }> {
   if (source.kind !== "warehouse") {
     // Local datasets: the same server-side engine the scheduled refresh uses.
@@ -135,9 +141,11 @@ async function executorFor(
   return {
     dialect: conn.config.provider,
     execute: async (sql: string) => {
+      const asOf = conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
       const res = await executeWarehouseQuery(conn.config, sql, ROW_CAP, {
         userId: ownerId,
         log: { via: "analyst", connection: conn },
+        ...(asOf ? { asOfSnapshot: asOf } : {}),
       });
       return {
         columns: res.columns.map((c) => c.name),
@@ -209,9 +217,14 @@ export async function runAnalystTurnServer(args: {
     return res.result as T;
   };
 
+  // One moment of the lake for the whole answer (R581): every step and the
+  // self-check's re-runs read the snapshot current when the first of them
+  // asked, so the figures a visitor is given agree with each other while
+  // rows keep landing. Read only if one asks.
+  const lake = lakeMoment();
   let executor: { execute?: (sql: string) => Promise<QueryResult>; dialect?: string };
   try {
-    executor = await executorFor(args.ownerId, source);
+    executor = await executorFor(args.ownerId, source, lake);
   } catch (e) {
     return {
       ok: false,

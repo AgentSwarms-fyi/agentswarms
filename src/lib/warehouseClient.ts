@@ -79,6 +79,55 @@ export async function fetchWarehouseSchema(
  */
 export type LakePin = { pin: string | null };
 
+/**
+ * One moment of the lake for queries that run side by side (R581).
+ *
+ * A `LakePin` handed along a loop is enough when the queries run one after
+ * another, as a dashboard's Refresh all does. An analyst's steps run up to
+ * three at a time: each would send "new" before the first answer came back,
+ * and each would read a moment of its own. Here the first query asks for the
+ * moment and the others wait for the pin it brings back; if it fails, the
+ * next one asks.
+ *
+ * - `run`: a query over the lakehouse. Back without a pin means this server
+ *   signs none, so there is no moment to share and the rest run as they come.
+ * - `runIfLake`: a query that reads the lake only sometimes (a governed
+ *   metric, whose model may sit on another database). Back without a pin
+ *   says only that it was not a lake query, so the next query still asks.
+ */
+export function sharedLakePin(): {
+  lake: LakePin;
+  run<T>(query: (lake: LakePin) => Promise<T>): Promise<T>;
+  runIfLake<T>(query: (lake: LakePin) => Promise<T>): Promise<T>;
+} {
+  const lake: LakePin = { pin: null };
+  let asking: Promise<unknown> | null = null;
+  let noMoment = false;
+  async function ask<T>(query: (lake: LakePin) => Promise<T>, settles: boolean): Promise<T> {
+    while (lake.pin === null && !noMoment && asking) {
+      await asking.then(
+        () => undefined,
+        () => undefined,
+      );
+    }
+    if (lake.pin !== null) return query(lake);
+    const mine = query(lake);
+    asking = mine;
+    try {
+      const out = await mine;
+      if (lake.pin === null && settles) noMoment = true;
+      return out;
+    } finally {
+      if (asking === mine) asking = null;
+    }
+  }
+  return {
+    lake,
+    run: (query) => ask(query, true),
+    runIfLake: (query) => ask(query, false),
+  };
+}
+
 export async function runWarehouseQuery(
   accessToken: string,
   connectionId: string,

@@ -1370,12 +1370,12 @@ describe("governed steps — the compiler writes the SQL, not the model", () => 
     const { readFileSync } = await import("node:fs");
     const page = readFileSync("src/routes/_authenticated/ai-analyst.tsx", "utf8");
     expect(page).toContain("runSemantic:");
-    // The catalog is the one RESOLVED at load, after ensureGovernedCatalog().
-    // This used to read the module cache at call time, which handed a cold
-    // first question an empty catalog — nothing could be governed and nothing
+    // The catalog is the asking analyst's own (R582), read after
+    // ensureGovernedCatalog() has filled the cache. Read before, a cold first
+    // question got an empty catalog — nothing could be governed and nothing
     // said why. See the scenario suite for the race itself.
     expect(page).toMatch(/^\s*catalog,$/m);
-    expect(page).toContain("setCatalog(governedCatalogFor(tables))");
+    expect(page).toContain("const catalog = governedCatalogFor(scope.datasets);");
     expect(page).toContain("s.governed.model");
     // The rollup and the row filter change what the number MEANS, so they
     // are VISIBLE TEXT rather than a tooltip. Asserting the rendered wording,
@@ -1411,7 +1411,7 @@ describe("governed steps — the compiler writes the SQL, not the model", () => 
         metrics: [{ name: "cost", type: "sum", sql: "salary" }],
       },
     ] as unknown as Parameters<typeof governedCatalogFrom>[1];
-    const scoped = governedCatalogFrom([{ name: "saas_sales" }] as never, rows);
+    const scoped = governedCatalogFrom([{ id: "ds-sales", name: "saas_sales" }] as never, rows);
     expect(scoped.map((m) => m.name)).toEqual(["sales"]);
     expect(scoped[0].metrics).toEqual(["revenue"]);
     expect(scoped[0].timeDimensions).toEqual(["order_date"]);

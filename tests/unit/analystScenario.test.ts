@@ -225,7 +225,7 @@ describe("the assumptions have to reach the UI at all", () => {
         parameters: [{ name: "commission_rate", type: "number", default: 0.1 }],
       },
     ] as unknown as Parameters<typeof governedCatalogFrom>[1];
-    const [model] = governedCatalogFrom([{ name: "saas_sales" }] as never, rows);
+    const [model] = governedCatalogFrom([{ id: "ds-sales", name: "saas_sales" }] as never, rows);
     expect(model.parameters).toEqual([{ name: "commission_rate", type: "number", default: 0.1 }]);
   });
 
@@ -240,7 +240,9 @@ describe("the assumptions have to reach the UI at all", () => {
         metrics: [],
       },
     ] as unknown as Parameters<typeof governedCatalogFrom>[1];
-    expect(governedCatalogFrom([{ name: "t" }] as never, rows)[0].parameters).toEqual([]);
+    expect(governedCatalogFrom([{ id: "ds-t", name: "t" }] as never, rows)[0].parameters).toEqual(
+      [],
+    );
   });
 });
 
@@ -312,9 +314,17 @@ describe("the catalog has to be loaded before it is read", () => {
     const effect = page.slice(page.indexOf("const tables = await listDatasets();"));
     const body = effect.slice(0, effect.indexOf("} catch (e) {"));
     expect(body).toContain("ensureGovernedCatalog()");
-    expect(body).toContain("setCatalog(governedCatalogFor(tables))");
+    expect(body).toContain("setKnownModels(governedModelsKnown())");
     expect(body.indexOf("ensureGovernedCatalog()")).toBeLessThan(
-      body.indexOf("setCatalog(governedCatalogFor(tables))"),
+      body.indexOf("setKnownModels(governedModelsKnown())"),
+    );
+    // And a question's own catalog (R582) is read only after the cache is
+    // filled, for the same reason.
+    const ask = page.slice(page.indexOf("const askQuestion = useSingleFlight"));
+    const askBody = ask.slice(0, ask.indexOf("const ask = useCallback"));
+    expect(askBody).toContain("await ensureGovernedCatalog();");
+    expect(askBody.indexOf("await ensureGovernedCatalog();")).toBeLessThan(
+      askBody.indexOf("const catalog = governedCatalogFor(scope.datasets);"),
     );
   });
 
@@ -322,17 +332,15 @@ describe("the catalog has to be loaded before it is read", () => {
     // A memo keyed on `datasets` computes once, against whatever the cache
     // held at that moment, and never recomputes when the cache later fills.
     expect(page).toMatch(
-      /const \[catalog, setCatalog\] = useState<GovernedModelFields\[\]>\(\[\]\)/,
+      /const \[knownModels, setKnownModels\] = useState<GovernedModelFields\[\]>\(\[\]\)/,
     );
-    expect(page).not.toMatch(/const catalog = useMemo\(\(\) => governedCatalogFor/);
+    expect(page).not.toMatch(/useMemo\(\(\) => governed(CatalogFor|ModelsKnown)/);
   });
 
-  it("passes that resolved catalog to the loop and the scenario runner", () => {
-    // Re-reading the cache at call time reintroduces the race for a cold
-    // first question.
-    expect(page).not.toMatch(/catalog: governedCatalogFor\(scope\.datasets\)/);
+  it("looks a step's model up in the loaded list for the scenario runner", () => {
     expect(page).toMatch(
-      /const model = catalog\.find\(\(m\) => m\.name === step\.governed\?\.model\)/,
+      /const model = knownModels\.find\(\(m\) => m\.name === step\.governed\?\.model\)/,
     );
+    expect(page).toContain("catalog={knownModels}");
   });
 });

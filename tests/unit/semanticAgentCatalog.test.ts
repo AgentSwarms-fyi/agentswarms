@@ -262,18 +262,26 @@ describe("governedLinesFor — the BI analyst's governed context", () => {
     metrics: [{ name: "revenue", agg: "sum", sql: "amount" }],
     ...over,
   });
-  const datasets = [{ name: "ANALYTICS.ORDERS", columns: [] }] as never;
+  // A warehouse table as the app lists it: `connectionId:schema.table` (R582).
+  const datasets = [
+    { id: "conn-1:ANALYTICS.ORDERS", name: "ANALYTICS.ORDERS", columns: [] },
+  ] as never;
+  const local = [{ id: "ds-orders", name: "orders", columns: [] }] as never;
 
   it("WAREHOUSE-backed models now contribute — the old kind filter dropped them", () => {
     const lines = governedLinesFor(datasets, [
-      mkRow({ source_kind: "warehouse", source_table: "ANALYTICS.ORDERS" }),
+      mkRow({
+        source_kind: "warehouse",
+        source_table: "ANALYTICS.ORDERS",
+        connection_id: "conn-1",
+      }),
     ]);
     expect(lines.join("\n")).toMatch(/MODEL m over TABLE ANALYTICS\.ORDERS:/);
     expect(lines.join("\n")).toMatch(/revenue = SUM\(amount\)/);
   });
 
   it("metric descriptions ride along", () => {
-    const lines = governedLinesFor([{ name: "orders", columns: [] }] as never, [
+    const lines = governedLinesFor(local, [
       mkRow({
         metrics: [{ name: "revenue", agg: "sum", sql: "amount", description: "net of refunds" }],
       }),
@@ -287,15 +295,13 @@ describe("governedLinesFor — the BI analyst's governed context", () => {
       agg: "sum" as const,
       sql: "amount",
     }));
-    const lines = governedLinesFor([{ name: "orders", columns: [] }] as never, [
-      mkRow({ metrics: many }),
-    ]);
+    const lines = governedLinesFor(local, [mkRow({ metrics: many })]);
     expect(lines.join("\n")).toMatch(/… 4 more metric\(s\) not shown/);
   });
 
   it("the model cap DISCLOSES what it dropped", () => {
     const rows = Array.from({ length: 10 }, (_, i) => mkRow({ name: `model_${i}` }));
-    const lines = governedLinesFor([{ name: "orders", columns: [] }] as never, rows);
+    const lines = governedLinesFor(local, rows);
     expect(lines.join("\n")).toMatch(/… 2 more governed model\(s\) not shown/);
   });
 });

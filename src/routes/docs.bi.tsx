@@ -84,6 +84,14 @@ function BiPage() {
         the result, the step says so in words. Past analyses are all reachable from the picker
         beside <strong>New analysis</strong>.
       </P>
+      <P>
+        <strong>An analyst plans with the models over its own data.</strong> A model counts when it
+        is built over a table the analyst reads, on the same source: a local model over one of the
+        analyst&apos;s datasets, a warehouse model over a table of the analyst&apos;s connection. A
+        model over another dataset, or over a table of the same name somewhere else, is not offered,
+        so a step never answers from data outside the analyst&apos;s scope. An analyst over a
+        warehouse or the built-in lakehouse plans with the models over its tables there.
+      </P>
       <H3 id="analyst-predictions">Predictions from trained models</H3>
       <P>
         <strong>Scored steps predict; the analyst never estimates.</strong> When a question asks
@@ -224,6 +232,17 @@ function BiPage() {
         query, so two steps asking the same thing at the same moment share one round-trip. It is
         never carried across questions, because between two questions the data can move and a cached
         row served later is a number that is no longer true.
+      </P>
+      <P>
+        <strong>One answer, one moment of the lake.</strong> An analyst over the built-in lakehouse
+        reads it at one moment per answer: every step, the self-check&apos;s corrections and a
+        governed step over the lakehouse read the snapshot that was current when the first of them
+        asked. A total and the breakdown beside it agree while rows keep landing, as on{" "}
+        <DocLink to="/docs/bi#keep-current">a dashboard&apos;s refresh</DocLink>. An embedded
+        analyst does the same. A scheduled run and <strong>Run now</strong> take one moment per run,
+        so what moved since last time compares two moments, not a mixture. Re-running one edited
+        step reads the lake as it is then. Other databases keep no snapshots and are read step by
+        step, as is a query that names the lake&apos;s catalog (<C>lake.sales.orders</C>).
       </P>
       <P>
         <strong>Schedule</strong> re-runs an analysis hourly, daily or weekly — and it re-runs{" "}

@@ -680,11 +680,43 @@ export type GovernedModelRow = {
   label: string | null;
   source_kind: string;
   source_table: string;
+  /** The local dataset a `data_table` model is built over. */
+  table_id?: string | null;
+  /** The connection a `warehouse` model reads. */
+  connection_id?: string | null;
   dimensions: SemanticDimension[];
   metrics: SemanticMetric[];
   /** Declared assumptions — what a what-if scenario is allowed to vary. */
   parameters?: ScenarioParameter[];
 };
+
+/**
+ * Whether a governed model is built over this dataset: the same table on the
+ * same source (R582).
+ *
+ * Matching by table name alone let a model stand for any table that shared
+ * its name. A warehouse model over `public.orders` on one connection was
+ * offered for `public.orders` on another, and a model over one local
+ * `saas_sales` for another dataset called `saas_sales`. Compiled, such a step
+ * answered from the model's table, not the one the analyst was asked about.
+ *
+ * A warehouse table's dataset id is `connectionId:schema.table`
+ * (warehouseTablesAsDatasets); a local dataset's is its row id, which has no
+ * colon. A local model names its dataset by id; one that names none is
+ * matched to a local dataset by name.
+ */
+export function governedModelIsOver(model: GovernedModelRow, dataset: DatasetMeta): boolean {
+  if (model.source_kind === "warehouse") {
+    return (
+      dataset.id.toLowerCase() ===
+      `${model.connection_id ?? ""}:${model.source_table}`.toLowerCase()
+    );
+  }
+  if (dataset.id.includes(":")) return false;
+  return model.table_id
+    ? model.table_id === dataset.id
+    : model.source_table.toLowerCase() === dataset.name.toLowerCase();
+}
 
 let governedCache: { at: number; rows: GovernedModelRow[] } | null = null;
 const GOVERNED_TTL_MS = 60_000;
@@ -695,7 +727,9 @@ export async function ensureGovernedCatalog(): Promise<void> {
   try {
     const { data } = await supabase
       .from("semantic_models")
-      .select("name, label, source_kind, source_table, dimensions, metrics, parameters");
+      .select(
+        "name, label, source_kind, source_table, table_id, connection_id, dimensions, metrics, parameters",
+      );
     governedCache = {
       at: Date.now(),
       rows: (data ?? []).map((r) => ({
@@ -703,6 +737,8 @@ export async function ensureGovernedCatalog(): Promise<void> {
         label: r.label,
         source_kind: r.source_kind,
         source_table: r.source_table,
+        table_id: r.table_id,
+        connection_id: r.connection_id,
         dimensions: Array.isArray(r.dimensions) ? (r.dimensions as SemanticDimension[]) : [],
         metrics: Array.isArray(r.metrics) ? (r.metrics as SemanticMetric[]) : [],
         parameters: Array.isArray(r.parameters) ? (r.parameters as ScenarioParameter[]) : [],
@@ -718,19 +754,19 @@ export async function ensureGovernedCatalog(): Promise<void> {
  * Governed definitions for the tables in context. Exported for tests (the
  * cache-fed wrapper below is what prompts call).
  *
- * Matches models to context tables BY SOURCE TABLE NAME regardless of source
- * kind — the old `source_kind === "data_table"` filter meant WAREHOUSE-backed
- * models contributed nothing at all, so the analyst improvised formulas for
- * exactly the tables where a wrong formula is most expensive. A warehouse
- * model's `schema.table` and a local dataset's bare name cannot collide.
+ * Matches warehouse-backed models as well as local ones — the old
+ * `source_kind === "data_table"` filter meant WAREHOUSE-backed models
+ * contributed nothing at all, so the analyst improvised formulas for exactly
+ * the tables where a wrong formula is most expensive. Each model is matched to
+ * the table it is built over on its own source (`governedModelIsOver`), not to
+ * any table of the same name.
  *
  * Every cap DISCLOSES what it dropped: a silently truncated list of governed
  * definitions reads as a complete one, and the analyst then treats an omitted
  * metric as fair game to reinvent.
  */
 export function governedLinesFor(datasets: DatasetMeta[], rows: GovernedModelRow[]): string[] {
-  const tables = new Set(datasets.map((d) => d.name.toLowerCase()));
-  const matched = rows.filter((m) => tables.has(m.source_table.toLowerCase()));
+  const matched = rows.filter((m) => datasets.some((d) => governedModelIsOver(m, d)));
   const lines: string[] = [];
   const MODEL_CAP = 8;
   const FIELD_CAP = 16;
@@ -783,22 +819,32 @@ export function governedCatalogFrom(
   // cannot see must not appear in its vocabulary: the plan would name it, the
   // compile would run against data outside the analyst's scope, and the step
   // would answer from somewhere the reader never agreed to.
-  const tables = new Set(datasets.map((d) => d.name.toLowerCase()));
-  return rows
-    .filter((m) => tables.has(m.source_table.toLowerCase()))
-    .map((m) => ({
-      name: m.name,
-      label: m.label ?? undefined,
-      table: m.source_table,
-      metrics: m.metrics.map((x) => x.name).filter(Boolean),
-      dimensions: m.dimensions.map((x) => x.name).filter(Boolean),
-      timeDimensions: m.dimensions.filter((x) => x.type === "time").map((x) => x.name),
-      parameters: m.parameters ?? [],
-    }));
+  return rows.filter((m) => datasets.some((d) => governedModelIsOver(m, d))).map(governedFields);
+}
+
+function governedFields(m: GovernedModelRow): GovernedModelFields {
+  return {
+    name: m.name,
+    label: m.label ?? undefined,
+    table: m.source_table,
+    metrics: m.metrics.map((x) => x.name).filter(Boolean),
+    dimensions: m.dimensions.map((x) => x.name).filter(Boolean),
+    timeDimensions: m.dimensions.filter((x) => x.type === "time").map((x) => x.name),
+    parameters: m.parameters ?? [],
+  };
 }
 
 export function governedCatalogFor(datasets: DatasetMeta[]): GovernedModelFields[] {
   return governedCatalogFrom(datasets, governedCache?.rows ?? []);
+}
+
+/**
+ * Every governed model this session can read, for looking one up by name
+ * (a step's model, to read its declared parameters). Never a plan's
+ * vocabulary: that is `governedCatalogFor` the tables in scope.
+ */
+export function governedModelsKnown(): GovernedModelFields[] {
+  return (governedCache?.rows ?? []).map(governedFields);
 }
 
 // ── Schema description for the LLM ────────────────────────────────────────

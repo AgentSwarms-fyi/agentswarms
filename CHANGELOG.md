@@ -401,6 +401,22 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **An analyst's answer reads the lake at one moment** (R581). An AI Analyst
+  answer runs up to four queries, three at a time, then a self-check that may
+  correct some. Over the lakehouse each read the table as it was when its own
+  query ran, so a total and the breakdown beside it could disagree in one
+  answer while rows landed.
+  - **On the page.** The first query of an answer asks for the moment; the
+    steps running beside it wait for the pin it brings back (dashboards hand
+    a pin along a loop, one query at a time, which side-by-side steps would
+    miss). The self-check's corrections and governed steps over the lakehouse
+    read it too.
+  - **Embedded, and in channels.** One moment per answer on the server.
+  - **Scheduled runs and Run now.** One moment per run, so what moved since
+    last time compares two moments rather than a mixture.
+  - **Still read as they are:** other databases, and one edited step re-run
+    on its own.
+
 - **Reports and governed metrics read the lake at one moment** (R579).
   R578 held a dashboard's widgets to one snapshot; reports and metric
   widgets still read the lake query by query.
@@ -1200,6 +1216,24 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **Each analyst plans with the governed models over its own tables** (R582).
+  The AI Analyst page offered every analyst the governed models over every
+  local dataset, whatever the analyst was scoped to, and matched a model to a
+  table by name alone.
+  - **What went wrong.** An analyst scoped to one dataset could compile a
+    step over another. A warehouse analyst was offered local models and none
+    over its own tables, so a governed step answered from local data. A model
+    over `public.orders` on one connection stood for `public.orders` on any
+    other, and a model over one local `saas_sales` for another dataset of
+    that name.
+  - **Now.** A model counts when it is built over a table the analyst reads,
+    on the same source: a local model by the dataset it names, a warehouse
+    model by its connection and table (`governedModelIsOver`). Each question's
+    catalog comes from the asking analyst's tables. The governed definitions
+    written into other AI prompts (dashboards, decks) follow the same rule.
+  - **New for warehouse analysts:** an analyst over a warehouse or the
+    built-in lakehouse now plans governed steps over its own tables.
 
 - **No 401 in the console on every page** (R580). The startup schema check
   read the trash table with the publishable key, and that table is closed to

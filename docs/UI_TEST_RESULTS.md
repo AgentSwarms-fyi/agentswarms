@@ -15,6 +15,28 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-02 — R581: an analyst's answer reads the lake at one moment
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round and on this round's build.
+- **Analyst:** the "Lakehouse analyst" (gpt-4o-mini) over the built-in lakehouse, asked "In live_test.readings, how many readings are there in total, and how many readings does each site have?". It planned two steps: a total, then a count by site.
+- **Readings** were added from the Lakehouse SQL editor in a second tab.
+  - The table is filled one reading per site, so before this round its sites were always equal.
+  - On this round's build, readings were added unevenly first (two East, one North), so the answer's own figures differ by site.
+- **How the gap was widened.**
+  - In the page, a recorder held every lake query after the first until it was released, while readings were inserted. It logged only the snapshot number of each pin, never the signed pin.
+  - On the server, **Run now** had a slow first step: an always-true `range(10000000000)` condition, added with the step's own **Edit** control. A single edited step reads the lake as it is.
+- **Moments** were read back from the `lakehouse.select` audit rows (read-only).
+- **Fixtures left:**
+  - `live_test.readings` holds 555 rows (East 186, North 183, South 186; 12 added here).
+  - Two new analyses on the Lakehouse analyst: the one from before this round, and the one from after with its first step edited (slow condition) and its findings marked for a rewrite.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Ask, **before this round's build**; three readings inserted after the total ran (`lakehouse.dml` 08:51:32.9) | Requests and the answer read | The total read 08:51:22.98, **no snapshot: 543**. The by-site step, released after the insert, read 08:51:43.63, no snapshot: **182 × 3 = 546**. The findings gave both. The self-check called the tie "unusual given the total of 543" and **"Self-corrected" step 1**: the right total was replaced by the by-site query, so "total readings" showed a table by site |
+| Ask, this round's build (sites 184 / 183 / 182 = 549); three readings inserted while the by-site step was held (`lakehouse.dml` 10:35:31.1) | Requests and the answer read | The total sent **`lake_pin: "new"`** and read **snapshot 992: 549**. The by-site step was sent only after that answer came back, with the pin for **992**; released after the insert, it read **992: East 184, North 183, South 182 = 549**. Both checks passed; nothing was corrected; the findings agree |
+| One step's SQL edited and run on its own | Audit row read | Read the lake as it is (no snapshot), 9.3 s: **552** |
+| Schedule → **Run now** (server); three readings inserted during the slow first step | Audit rows and the refreshed steps read | Step 1 read **at 993**, 9.5 s to 10:37:29.58. The insert committed at **10:37:23.72**, during it. Step 2 read at 10:37:30.04, **at 993: 185 + 184 + 183 = 552**, equal to step 1. The table then held 555 (East 186, South 186) |
+
 ## 2026-12-02 — R580: no 401 from the schema check on every page
 
 Driven on the 8080 stack in a fronted tab in the Browser pane, on the build before this round and on this round's build.

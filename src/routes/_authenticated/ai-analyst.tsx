@@ -124,6 +124,7 @@ import {
   ensureGovernedCatalog,
   generateSuggestedQuestions,
   governedCatalogFor,
+  governedModelsKnown,
   loadSavedMetrics,
   loadSemantics,
   type SavedMetric,
@@ -149,7 +150,9 @@ import { useSingleFlight } from "@/lib/singleFlight";
 import {
   fetchWarehouseSchema,
   runWarehouseQuery,
+  sharedLakePin,
   warehouseTablesAsDatasets,
+  type LakePin,
 } from "@/lib/warehouseClient";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
 import { WAREHOUSE_LABELS, type WarehouseTable } from "@/utils/warehouse/types";
@@ -259,17 +262,20 @@ function AiAnalystPage() {
   // ── Data the analysts can be scoped to ──────────────────────────────
   const [datasets, setDatasets] = useState<DatasetMeta[]>([]);
   /**
-   * Governed models over the datasets in scope — their declared parameters
-   * are what a what-if scenario is allowed to vary.
+   * Every governed model this session can read, to look up the one a step
+   * compiled against: its declared parameters are what a what-if scenario is
+   * allowed to vary. What a QUESTION may plan with is narrower, the models
+   * over the asking analyst's own tables, and is worked out when it is asked
+   * (R582).
    *
-   * STATE, not a memo over `datasets`. governedCatalogFor reads a module-level
-   * cache that `ensureGovernedCatalog()` fills asynchronously, so a memo keyed
-   * on datasets alone computed once against an EMPTY cache and never
-   * recomputed. Measured live: a model declaring commission_rate showed
-   * "declares no parameters", which is the one thing the empty state must
-   * never say wrongly — it reads as a fact about the model.
+   * STATE, not a memo. governedModelsKnown reads a module-level cache that
+   * `ensureGovernedCatalog()` fills asynchronously, so a memo computed once
+   * against an EMPTY cache never recomputed. Measured live: a model declaring
+   * commission_rate showed "declares no parameters", which is the one thing
+   * the empty state must never say wrongly — it reads as a fact about the
+   * model.
    */
-  const [catalog, setCatalog] = useState<GovernedModelFields[]>([]);
+  const [knownModels, setKnownModels] = useState<GovernedModelFields[]>([]);
   const [semantics, setSemantics] = useState<Map<string, SemanticEntry>>(new Map());
   const [metrics, setMetrics] = useState<SavedMetric[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseConnectionSummary[]>([]);
@@ -318,7 +324,7 @@ function AiAnalystPage() {
         ]);
         setSemantics(sem);
         setMetrics(mets);
-        setCatalog(governedCatalogFor(tables));
+        setKnownModels(governedModelsKnown());
       } catch (e) {
         toast.error(`Could not load local datasets: ${(e as Error).message}`);
       }
@@ -458,7 +464,8 @@ function AiAnalystPage() {
     datasets: DatasetMeta[];
     semantics: Map<string, SemanticEntry>;
     metrics: SavedMetric[];
-    execute?: (sql: string) => Promise<QueryResult>;
+    /** With `lake`, a lakehouse query reads that moment (R581); without, the lake as it is. */
+    execute?: (sql: string, lake?: LakePin) => Promise<QueryResult>;
     dialect?: string;
     source: BiWidgetSource;
   };
@@ -491,7 +498,7 @@ function AiAnalystPage() {
             datasets: warehouseTablesAsDatasets(connId, tables, user.id),
             semantics: new Map(),
             metrics: [],
-            execute: (sql: string) => runWarehouseQuery(token, connId, sql),
+            execute: (sql: string, lake?: LakePin) => runWarehouseQuery(token, connId, sql, lake),
             dialect: WAREHOUSE_LABELS[conn.provider],
             source: {
               kind: "warehouse",
@@ -614,7 +621,24 @@ function AiAnalystPage() {
 
     setQuestion("");
     setBusy(true);
+    // One moment of the lake for the whole answer (R581): its steps, the
+    // self-check's re-runs and its governed steps read the same snapshot, so
+    // a total and the breakdown beside it cannot disagree over rows that
+    // landed while the analyst worked. Steps run side by side, hence the
+    // shared pin rather than one handed along.
+    const moment = sharedLakePin();
+    const execute = scope.execute;
+    const lakeSql = scope.source.kind === "warehouse" && scope.source.provider === "lakehouse";
     try {
+      // What the plan may compile against: the governed models over THIS
+      // analyst's tables, on its own source (R582). Every model the user can
+      // read used to be offered to every analyst, so a step could answer
+      // from a table outside the analyst's scope, or from a local table for
+      // a warehouse question. Read after the cache is filled: a cold first
+      // question reading it empty could govern no step, and nothing would
+      // say why.
+      await ensureGovernedCatalog();
+      const catalog = governedCatalogFor(scope.datasets);
       const turn = await runAnalystTurn({
         question: q,
         datasets: scope.datasets,
@@ -622,12 +646,13 @@ function AiAnalystPage() {
         metrics: scope.metrics,
         priorTurns: thread?.turns ?? [],
         model: selected.model,
-        execute: scope.execute,
+        // Another database's SQL runs as it comes: it has no moment to share.
+        execute: execute
+          ? lakeSql
+            ? (sql) => moment.run((lake) => execute(sql, lake))
+            : (sql) => execute(sql)
+          : undefined,
         dialect: scope.dialect,
-        // The catalog resolved at load, AFTER ensureGovernedCatalog(). Read
-        // straight from the cache here and a cold first question gets an
-        // empty catalog — no step could be governed, and nothing would say
-        // why.
         catalog,
         // Trained models the plan may score with, and the scoring itself —
         // server-side, under this session, like governed compilation.
@@ -657,7 +682,15 @@ function AiAnalystPage() {
           : undefined,
         runSemantic: token
           ? async (query) => {
-              const res = await runSemanticFn({ data: { accessToken: token, query } });
+              // A model over the lakehouse reads the answer's moment; any
+              // other model ignores the pin.
+              const res = await moment.runIfLake(async (lake) => {
+                const r = (await runSemanticFn({
+                  data: { accessToken: token, query, lakePin: lake.pin ?? "new" },
+                })) as Awaited<ReturnType<typeof runSemanticFn>> & { lake_pin?: string };
+                if (typeof r.lake_pin === "string") lake.pin = r.lake_pin;
+                return r;
+              });
               return {
                 sql: res.sql,
                 columns: res.columns,
@@ -729,7 +762,7 @@ function AiAnalystPage() {
       if (!turn || !step?.semantic || !step.governed || !token) return;
       const scope = await resolveScope();
       if (!scope) return;
-      const model = catalog.find((m) => m.name === step.governed?.model);
+      const model = knownModels.find((m) => m.name === step.governed?.model);
       const plan = buildScenario({
         baseline: step.semantic,
         parameters: model?.parameters ?? [],
@@ -768,11 +801,11 @@ function AiAnalystPage() {
         toast.error(`The scenario could not be compiled: ${(e as Error).message}`);
       }
     },
-    // FOUND IN R272: `catalog` was missing (and four values it never reads were
-    // listed), so a thread opened before the catalog arrived kept the empty one:
+    // FOUND IN R272: the model list was missing (and four values it never reads
+    // were listed), so a thread opened before the list arrived kept the empty one:
     // its model had no parameters, and varying an assumption was "Nothing
     // changed".
-    [thread, resolveScope, persistTurns, runSemanticFn, catalog, token],
+    [thread, resolveScope, persistTurns, runSemanticFn, knownModels, token],
   );
 
   /** Record a human verdict on a finished analysis. */
@@ -1518,7 +1551,7 @@ function AiAnalystPage() {
                     onAsk={(q) => void askQuestion(q)}
                     onScenario={runScenarioAt}
                     onVerify={verifyTurn}
-                    catalog={catalog}
+                    catalog={knownModels}
                     upstream={{
                       index: lineageIndex,
                       edges: catalogEdges,

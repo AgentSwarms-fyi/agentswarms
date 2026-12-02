@@ -23,6 +23,22 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "analyst-own-governed-models",
+    date: "2026-12-02",
+    title: "Each analyst uses the governed metrics over its own data",
+    body: "An analyst over a warehouse or the lakehouse now compiles governed steps over its own tables, and no analyst is offered a model over data outside its scope.",
+    link: { to: "/docs/bi" },
+    cta: "Governed steps",
+  },
+  {
+    id: "analyst-one-moment",
+    date: "2026-12-02",
+    title: "An analyst's answer reads the lake at one moment",
+    body: "Every step of an AI Analyst answer over the lakehouse reads the same snapshot, on the page, embedded or on a schedule, so the figures in one answer agree while new rows land.",
+    link: { to: "/docs/bi" },
+    cta: "Concurrency and schedules",
+  },
+  {
     id: "reports-one-moment",
     date: "2026-12-02",
     title: "Reports read the lake at one moment",
