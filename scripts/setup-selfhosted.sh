@@ -70,7 +70,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required — https://docs.do
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
 docker info >/dev/null 2>&1 || die "Docker daemon is not running — start Docker Desktop / dockerd first"
 command -v git  >/dev/null 2>&1 || die "git is required"
-command -v node >/dev/null 2>&1 || die "Node.js 20.19+ is required — https://nodejs.org"
+command -v node >/dev/null 2>&1 || die "Node.js 22.13+ is required — https://nodejs.org"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 
 gen_hex() {

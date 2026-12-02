@@ -8,13 +8,13 @@ storage), configuring environment variables, and running the app.
 
 ## 1. Prerequisites
 
-| Requirement                                   | Version              | Why                                                                                                                                    |
-| --------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Node.js**                                   | `20.19+` or `22.12+` | Required by Vite 7. Older Node 18 will fail to start the dev server.                                                                   |
-| **npm** (bundled with Node) or **Bun** `1.1+` | —                    | `package-lock.json` is the one lockfile (CI, the Docker build and the audits use it). Bun converts it on its first install; see below. |
-| **Git**                                       | any recent           | to clone the repo                                                                                                                      |
-| **A Supabase account**                        | free tier is enough  | [supabase.com](https://supabase.com) — this is your database, auth, and file storage                                                   |
-| **Supabase CLI**                              | `2.x`                | _(recommended, not strictly required)_ — the fastest way to apply the project's SQL migrations (over two hundred) in one command       |
+| Requirement                                   | Version             | Why                                                                                                                                    |
+| --------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Node.js**                                   | `22.13+`            | Node 22, 24 or 26 (the supported LTS lines). Node 20 is end of life and no longer works.                                               |
+| **npm** (bundled with Node) or **Bun** `1.1+` | —                   | `package-lock.json` is the one lockfile (CI, the Docker build and the audits use it). Bun converts it on its first install; see below. |
+| **Git**                                       | any recent          | to clone the repo                                                                                                                      |
+| **A Supabase account**                        | free tier is enough | [supabase.com](https://supabase.com) — this is your database, auth, and file storage                                                   |
+| **Supabase CLI**                              | `2.x`               | _(recommended, not strictly required)_ — the fastest way to apply the project's SQL migrations (over two hundred) in one command       |
 
 Optional, but needed for a fully working app:
 
@@ -88,7 +88,7 @@ that WSL shell. Clone the repo and run everything (`npm install`, `npm run
 dev`, etc.) from within WSL, not from Windows PowerShell.
 
 **If you'd rather stay on native Windows** (no WSL): install Node from
-[nodejs.org](https://nodejs.org) (LTS ≥20.19) and Git from
+[nodejs.org](https://nodejs.org) (LTS ≥22.13) and Git from
 [git-scm.com](https://git-scm.com), and install the Supabase CLI via
 `scoop install supabase` ([scoop.sh](https://scoop.sh)) or by downloading
 the Windows binary from the

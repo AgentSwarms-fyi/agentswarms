@@ -52,7 +52,7 @@ warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31m✗ %s\033[0m\n' "$*"; exit 1; }
 
 # ── 1. prerequisites ─────────────────────────────────────────────────────────
-command -v node >/dev/null 2>&1 || die "Node.js 20.19+ is required — https://nodejs.org"
+command -v node >/dev/null 2>&1 || die "Node.js 22.13+ is required — https://nodejs.org"
 if [ "$MODE" = "docker" ]; then
   command -v docker >/dev/null 2>&1 || die "Docker is required for --docker mode (or use --dev)"
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"

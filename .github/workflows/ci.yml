@@ -25,11 +25,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The README advertises Node >= 20.19, so the floor is tested and not
-        # merely claimed. Testing only the newest version means the supported
-        # range is a guess. `fail-fast: false` so one version's failure still
-        # reports the other's result.
-        node: ["20.19", "22"]
+        # Every Node.js line that is still supported, the floor first. The
+        # README and package.json say Node >= 22.13, so the floor is tested
+        # and not merely claimed; testing only the newest version would make
+        # the supported range a guess. tests/unit/nodeVersions.test.ts keeps
+        # this list, package.json, the README, INSTALL.md and the setup
+        # scripts saying the same thing.
+        #
+        # 22.13, not 22.0: the lockfile's eslint-visitor-keys needs ^22.13
+        # and Vite 7 needs 22.12. Node 20 is end of life (April 2026), and
+        # supabase-js 2.117 no longer starts on it without a WebSocket
+        # transport, which is what turned this leg red. 22 is supported until
+        # April 2027, 24 until April 2028, and 26 (LTS since October 2026)
+        # until April 2029: drop 22 and raise the floor when it ends.
+        # `fail-fast: false` so one version's failure still reports the
+        # others'.
+        node: ["22.13", "24", "26"]
     name: verify (node ${{ matrix.node }})
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +72,7 @@ jobs:
       # 4 GB of heap, as `npm run build` gets 6: the project's types outgrew
       # Node 20's default (about 2 GB) in R489, and tsc died at 2,034 MB on
       # the Node 20.19 leg while Node 22, which sizes its heap differently,
-      # passed.
+      # passed. Kept on every leg, so no version depends on its default.
       - name: Typecheck
         run: npx tsc --noEmit -p tsconfig.json
         env:
