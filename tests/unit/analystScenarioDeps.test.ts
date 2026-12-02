@@ -2,6 +2,8 @@
 // arrives (R272). It read `catalog` without listing it, so a thread opened
 // before the catalog had loaded kept the empty one: the step's model had no
 // parameters, and varying an assumption was refused as "Nothing changed".
+// The list it reads is `knownModels` since R582 (every governed model the
+// session can read, for looking up a step's model).
 // The page is not rendered in unit tests; this reads its source, as the other
 // wiring tests do.
 import { readFileSync } from "node:fs";
@@ -30,9 +32,9 @@ function callback(name: string): { body: string; deps: string[] } {
 describe("runScenarioAt", () => {
   const { body, deps } = callback("runScenarioAt");
 
-  it("lists the catalog it reads", () => {
-    expect(body).toContain("catalog.find(");
-    expect(deps).toContain("catalog");
+  it("lists the model list it reads", () => {
+    expect(body).toContain("knownModels.find(");
+    expect(deps).toContain("knownModels");
   });
 
   it("lists every value of the page it reads, and nothing it does not", () => {
@@ -42,7 +44,7 @@ describe("runScenarioAt", () => {
       "resolveScope",
       "persistTurns",
       "runSemanticFn",
-      "catalog",
+      "knownModels",
     ]) {
       expect(body, name).toMatch(new RegExp(`\\b${name}\\b`));
       expect(deps, name).toContain(name);

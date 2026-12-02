@@ -109,6 +109,46 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-02 — R582: every analyst was offered every local model
+
+**Why this round.** Found reading the analyst page during R581, filed as a task, and taken up in the same session at the owner's request.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An analyst answered from data outside its scope | S2 | The page built one governed catalog from **every** local dataset and gave it to whichever analyst was asked. On the 8080 stack the analyst scoped to `saas_sales`, asked for headcount by department, compiled a governed step over `hr_roster_model` and answered from `hr_roster`, with "Check passed". The comment on `governedCatalogFrom` already said a model outside the analyst's scope must not be offered; the page never passed it the scope. |
+| A warehouse analyst could not use its own models | S2 | The catalog was built from local dataset names, so an analyst over a warehouse or the lakehouse was offered local models (all three, on the stack) and none over its own tables. Asked to use `live_readings`, the lakehouse analyst wrote plain SQL. |
+| A model stood for any table of its name | S3 | Models were matched to tables by name alone: a model over `public.orders` on one connection for `public.orders` on another, a model over one local `saas_sales` for another dataset of that name. The governed lines written into other AI prompts (dashboards, decks) used the same rule. |
+
+**What changed.**
+- **One rule, `governedModelIsOver`:**
+  - A warehouse model is over `connectionId:schema.table`, the id the app gives a warehouse table.
+  - A local model is over the dataset its `table_id` names, or one of its name when it names none, and never over a warehouse table.
+  - The prompt lines and the compilable catalog both use it, and the cache now reads `table_id` and `connection_id`.
+- **The page:** each question's catalog comes from the asking analyst's scope, read after the cache is filled. The page keeps every model only to look up the one a step used, for its parameters.
+- **Decided, not changed:** a scheduled run re-runs a governed step's compiled SQL, as it does every step (the analyst's pinned methodology). With the catalog scoped, that SQL is always for the analyst's own source.
+
+**Checked and sound.**
+- **15 mutants killed:**
+  - the warehouse match by connection and case;
+  - a local model by its dataset and never a warehouse table;
+  - name case;
+  - the prompt lines and the catalog keeping the old rule;
+  - the cache reading `table_id` and `connection_id`;
+  - the known-model list;
+  - the page planning with its own scope, after the cache is filled;
+  - the parameter lookup.
+- **Older tests moved, intent kept:** eleven tests in three suites built datasets without ids, a warehouse model without a connection, or read the old page wiring. They now pin the same intents (parameters reach the UI, the cache is filled before it is read, the list is state, warehouse models contribute, caps disclose what they drop) on the new shapes.
+- **Every place that builds datasets checked:** local datasets carry their row ids, and warehouse tables are built as `connectionId:schema.table` (in `warehouseTablesAsDatasets` and in the SQL page). So no prompt loses governed lines it should have.
+- **Full suite, after this round's build (with R581):** 1,019 files and 16,607 tests passed, 71 skipped.
+  - One file failed: `analystScenarioDeps`, R272's check that the what-if runner lists the list it reads, still named `catalog`.
+  - It now names `knownModels` and passes.
+  - The search for affected tests had looked for the catalog functions, not for the renamed variable; this one reads it by name.
+
+**On the 8080 stack:**
+- **saas_sales analyst:** this round's build offered it only `saas_sales_model`; it asked what "departments" meant in its own data.
+- **Lakehouse analyst:** offered only `live_readings`, it compiled a governed step badged `live_readings` (East 186, South 186, North 183). That step read snapshot 996, the answer's moment from R581.
+- The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-02 — R581: an analyst's answer read the lake query by query
 
 **Why this round.** R578 and R579 held dashboards and reports to one snapshot; their notes named the next multi-query surfaces. The AI Analyst answers with several queries side by side.
@@ -136,6 +176,7 @@ Never infer it from what rendered.
 - **The removed line:** the survivor was `|| noMoment` in the gate's early return. The loop above it already lets everything through once there is no moment, so it changed nothing.
 - **A mutant that hangs:** one that never lets the asker go spins on a settled promise. That microtask loop starves the test runner's own timeout, so the run hangs rather than fails. It was stopped by hand and counted as killed. The real code clears the asker in `finally`.
 - **The page test** drives the real query client and the real analysis loop against a stand-in query route that hands out signed moments while rows land between requests: one snapshot with the gate, three without it.
+- **Full suite:** run once after R582's build, with both rounds in place (see R582 for the numbers and the one test moved).
 
 **On the 8080 stack:**
 - **The page:** the total read snapshot 992 (549). The by-site step waited for its pin and, sent after three more readings landed, still read 992 (184 + 183 + 182 = 549). Both checks passed.

@@ -15,6 +15,27 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-02 — R582: each analyst plans with the governed models over its own tables
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R581's) and on this round's build.
+- **The analysts:**
+  - the "saas_sales analyst" (gpt-4o-mini), scoped to the `saas_sales` dataset;
+  - the "Lakehouse analyst" (gpt-4o-mini) over the built-in lakehouse.
+- **The governed models this owner has:**
+  - `saas_sales_model` (local, names its dataset);
+  - `hr_roster_model` and `supply_shipments_model` (local, matched by name);
+  - `live_readings` (on the lakehouse connection, over `live_test.readings`).
+- **How the offer was read:** a recorder in the page noted which of the four model names the plan's request to the analyst's model carried.
+- **The governed step's moment** was read from the `lakehouse.select` audit rows (read-only).
+- **Fixtures left:** four new analyses, a before and an after on each analyst.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| saas_sales analyst, **before**: "What is the headcount in each department, for all departments?", then **Go with the assumption** | Plan request and the answer read | The plan request carried **`hr_roster_model`** and **`supply_shipments_model`**, over datasets outside the analyst's scope, as well as `saas_sales_model`. The answer was a governed step **badged `hr_roster_model`**, `SELECT "Department" … FROM hr_roster`: Engineering 153, Sales 88, Support 63, Marketing 44, Finance 43, People 29. "Check passed" |
+| Lakehouse analyst, **before**: "Using the governed live_readings model, how many reading rows does each site have?" | Plan request and the step read | The plan request carried **the three local models**. `live_readings` was described, but the analyst could not compile with it: the step was written SQL with **no governed badge** |
+| saas_sales analyst, this round's build, the same question | Plan request and the answer read | The plan request carried **only `saas_sales_model`**. The analyst asked whether "departments" meant the segments or industries in its own data; nothing was answered from `hr_roster` |
+| Lakehouse analyst, this round's build, the same question | Plan request, the step and the audit row read | The plan request carried **only `live_readings`**. The step is **governed, badged `live_readings`**, compiled `SELECT site AS "site", COUNT(*) AS "reading_rows" FROM live_test.readings …`: East 186, South 186, North 183, the table's counts. It read the lake **at snapshot 996** (audit 11:55:16.75): the answer's moment (R581), through the metric runner |
+
 ## 2026-12-02 — R581: an analyst's answer reads the lake at one moment
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round and on this round's build.
