@@ -1,12 +1,14 @@
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useId, useMemo, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import * as chatHistory from "@/lib/chatHistory";
+import { CHAT_SEARCH_MAX, groupChatsByDate, markChatUsed, searchChats } from "@/lib/chatList";
 import { useAuth } from "@/hooks/use-auth";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -49,6 +51,7 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  Search,
   Square,
   Globe,
   Table2,
@@ -131,6 +134,8 @@ type Conversation = {
   title: string;
   agent_id: string;
   created_at: string;
+  /** When it was last used: a message saved, or a rename. The list groups by it. */
+  updated_at?: string;
   /** Why its title cannot be read, when its key is gone (R446). */
   unreadable?: string | null;
 };
@@ -338,7 +343,14 @@ function PlaygroundPage() {
       return null;
     }
     dbIdMap.current.set(localId, data.id);
+    noteChatUsed(row.conversation_id);
     return data.id;
+  }
+
+  // The server marked the conversation used when it saved the message; the
+  // list moves it to the top as well, rather than only after a reload.
+  function noteChatUsed(id: string) {
+    setConversations((cs) => markChatUsed(cs, id, new Date().toISOString()));
   }
 
   // Aborts the in-flight /api/chat stream when the user hits "Stop".
@@ -598,7 +610,15 @@ function PlaygroundPage() {
       toast.error(`Could not rename chat: ${error.message}`);
       return;
     }
-    setConversations((cs) => cs.map((c) => (c.id === id ? { ...c, title: t } : c)));
+    // The database moves updated_at on every update of the row, a rename too,
+    // so the renamed chat is the last used one after a reload; the list agrees.
+    setConversations((cs) =>
+      markChatUsed(
+        cs.map((c) => (c.id === id ? { ...c, title: t } : c)),
+        id,
+        new Date().toISOString(),
+      ),
+    );
   }
 
   async function deleteConversation(id: string) {
@@ -1297,7 +1317,10 @@ function PlaygroundPage() {
           content: `Here's your ${DOC_FORMAT_LABEL[format]} — **${built.filename}**`,
           metadata: { doc: docMeta } as unknown as Json,
         });
-        if (savedDoc?.id) dbIdMap.current.set(docId, savedDoc.id);
+        if (savedDoc?.id) {
+          dbIdMap.current.set(docId, savedDoc.id);
+          noteChatUsed(activeConvo);
+        }
         if (saveErr) {
           toast.warning("Document built, but not saved to this conversation", {
             description: `${saveErr.message}. Download it now — it won't be here after a reload.`,
@@ -2883,79 +2906,154 @@ function ChatSidebar({
     if (editingId && draft.trim()) onRename(editingId, draft);
     setEditingId(null);
   };
+  // Search over the titles, and the list in groups by when each chat was last
+  // used, the way most chat apps show theirs. Titles only: a message is
+  // sealed on the server, so its words are not here to search.
+  const [query, setQuery] = useState("");
+  const groups = useMemo(
+    () => groupChatsByDate(searchChats(conversations, query)),
+    [conversations, query],
+  );
+  const searching = query.trim() !== "";
+  const found = groups.reduce((n, g) => n + g.chats.length, 0);
+  // Two lists are on the page at once (the desktop one and the mobile sheet),
+  // so the headings' ids must differ between them.
+  const idBase = useId();
   return (
     <div className="flex flex-col h-full">
-      <div className="p-3 border-b border-border">
+      <div className="space-y-2 border-b border-border p-3">
         <Button variant="outline" size="sm" className="w-full" onClick={onNew}>
           <Plus className="h-3 w-3 mr-1" /> New chat
         </Button>
+        <div role="search" className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Escape empties the search first, and goes no further.
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+            maxLength={CHAT_SEARCH_MAX}
+            placeholder="Search chats"
+            aria-label="Search chats by title"
+            enterKeyHint="search"
+            className="h-8 pl-8 pr-8"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <p className="sr-only" aria-live="polite">
+          {searching ? `${found} ${found === 1 ? "chat" : "chats"} found` : ""}
+        </p>
       </div>
       <ScrollArea className="flex-1">
-        <div className="p-2 space-y-1">
-          {conversations.map((c) => (
-            <div
-              key={c.id}
-              className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-md py-1 pl-3 pr-1 text-sm cursor-pointer transition-colors ${
-                activeConvo === c.id
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-              onClick={() => onSelect(c.id)}
-            >
-              {editingId === c.id ? (
-                <input
-                  autoFocus
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  onBlur={commit}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") commit();
-                    if (e.key === "Escape") setEditingId(null);
-                  }}
-                  maxLength={80}
-                  aria-label={`Rename ${c.title}`}
-                  className="min-w-0 rounded border border-border bg-background px-1.5 py-0.5 text-sm text-foreground outline-none focus:border-primary"
-                />
-              ) : (
-                <span className="min-w-0 truncate" title={c.title}>
-                  {c.title}
-                </span>
-              )}
-              <div className="flex shrink-0 items-center">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Rename ${c.title}`}
-                  title="Rename chat"
-                  className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-muted hover:text-foreground"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingId(c.id);
-                    setDraft(c.title);
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${c.title}`}
-                  title="Delete chat"
-                  // Quiet until the row is pointed at, as Rename is; a touch
-                  // screen has no pointing, so there it always shows.
-                  className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(c.id);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+        <div className="p-2">
+          {searching && found === 0 && (
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+              <p className="[overflow-wrap:anywhere]">No chats match “{query.trim()}”</p>
+              <Button
+                variant="link"
+                size="sm"
+                className="mt-1 h-auto p-0"
+                onClick={() => setQuery("")}
+              >
+                Clear search
+              </Button>
             </div>
+          )}
+          {groups.map((g, gi) => (
+            <section key={g.label} aria-labelledby={`${idBase}-g${gi}`} className="pb-2">
+              <h3
+                id={`${idBase}-g${gi}`}
+                className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground"
+              >
+                {g.label}
+              </h3>
+              <div className="space-y-1">
+                {g.chats.map((c) => (
+                  <div
+                    key={c.id}
+                    className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-md py-1 pl-3 pr-1 text-sm cursor-pointer transition-colors ${
+                      activeConvo === c.id
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted"
+                    }`}
+                    onClick={() => onSelect(c.id)}
+                  >
+                    {editingId === c.id ? (
+                      <input
+                        autoFocus
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={commit}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commit();
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
+                        maxLength={80}
+                        aria-label={`Rename ${c.title}`}
+                        className="min-w-0 rounded border border-border bg-background px-1.5 py-0.5 text-sm text-foreground outline-none focus:border-primary"
+                      />
+                    ) : (
+                      <span className="min-w-0 truncate" title={c.title}>
+                        {c.title}
+                      </span>
+                    )}
+                    <div className="flex shrink-0 items-center">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Rename ${c.title}`}
+                        title="Rename chat"
+                        className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-muted hover:text-foreground"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingId(c.id);
+                          setDraft(c.title);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${c.title}`}
+                        title="Delete chat"
+                        // Quiet until the row is pointed at, as Rename is; a touch
+                        // screen has no pointing, so there it always shows.
+                        className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(c.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </ScrollArea>

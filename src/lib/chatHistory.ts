@@ -32,7 +32,7 @@ export async function withToken<T>(
   }
 }
 
-/** The signed-in user's conversations with an agent, newest first. */
+/** The signed-in user's conversations with an agent, last used first. */
 export async function conversationsOf(agentId: string): Promise<Result<ConversationView[]>> {
   const r = await withToken((t) =>
     listConversations({ data: { access_token: t, agent_id: agentId } }),

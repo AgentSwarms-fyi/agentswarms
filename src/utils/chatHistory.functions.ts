@@ -64,7 +64,7 @@ async function openConversation(row: {
   return { ...row, title: t.title, unreadable: t.unreadable };
 }
 
-/** The caller's conversations with one agent, newest first, titles opened. */
+/** The caller's conversations with one agent, last used first, titles opened. */
 export const listConversations = createServerFn({ method: "POST" })
   .validator((v: unknown) => z.object({ access_token: token, agent_id: id }).parse(v))
   .handler(async ({ data }): Promise<{ ok: true; conversations: ConversationView[] } | Fail> => {
@@ -190,5 +190,14 @@ export const saveMessage = createServerFn({ method: "POST" })
       metadata: (sealed.metadata ?? {}) as never,
     });
     if (error) return { ok: false, error: error.message };
+    // The chat list is ordered and grouped by when a chat was last used
+    // (src/lib/chatList.ts), so a new message marks its conversation used now.
+    // If this fails, only the chat's place in the list is stale: the message
+    // itself is saved, so it is not reported as a failure.
+    await supabaseAdmin
+      .from("conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", data.conversation_id)
+      .eq("user_id", user);
     return { ok: true, id: messageId };
   });

@@ -268,6 +268,32 @@ describe("the chat page's server functions", () => {
     });
   });
 
+  it("mark a conversation used when a message is saved, so the list puts it first", async () => {
+    const first = await aliceConversation();
+    const second = await aliceConversation();
+    const row = (id: string) => fake.tables.conversations.find((c) => c.id === id)!;
+    row(first).updated_at = "2020-01-01T10:00:00.000Z";
+    row(second).updated_at = "2020-06-01T10:00:00.000Z";
+    const before = Date.now();
+    ok(
+      await saveMessage({
+        data: { access_token: "alice-token", conversation_id: first, role: "user", content: "hi" },
+      }),
+    );
+    expect(Date.parse(row(first).updated_at as string)).toBeGreaterThanOrEqual(before);
+    expect(row(second).updated_at).toBe("2020-06-01T10:00:00.000Z");
+    const list = ok(
+      await listConversations({ data: { access_token: "alice-token", agent_id: AGENT } }),
+    );
+    expect(list.conversations.map((c) => c.id)).toEqual([first, second]);
+    // Someone else's message into it is refused, and does not move it.
+    const moved = row(first).updated_at;
+    await saveMessage({
+      data: { access_token: "bob-token", conversation_id: first, role: "user", content: "x" },
+    });
+    expect(row(first).updated_at).toBe(moved);
+  });
+
   it("name a conversation sealed, and list it opened", async () => {
     const convo = await aliceConversation();
     ok(
