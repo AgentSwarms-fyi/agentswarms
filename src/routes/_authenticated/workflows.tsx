@@ -75,7 +75,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { confirmAsk } from "@/components/ui/confirm-dialog";
+import { chooseAsk, confirmAsk } from "@/components/ui/confirm-dialog";
 import { StarButton } from "@/components/StarButton";
 import { AlertTriggerFields } from "@/components/workflows/AlertTriggerFields";
 import { StepInspector } from "@/components/workflows/StepInspector";
@@ -472,10 +472,14 @@ function WorkflowsPage() {
     }));
   };
 
-  async function save(overwrite = false) {
-    if (!selectedId) return;
+  /** Save the open workflow; true when it was saved (a leave waits on it). */
+  async function save(overwrite = false): Promise<boolean> {
+    if (!selectedId) return false;
     const invalid = validateWorkflow({ name: settings.name, graph });
-    if (invalid) return toast.error(invalid);
+    if (invalid) {
+      toast.error(invalid);
+      return false;
+    }
     // What this save sends: an edit made while it is in flight stays unsaved.
     const sent = savedForm(settings, graph);
     setSaving(true);
@@ -506,15 +510,18 @@ function WorkflowsPage() {
       if (!res.ok) {
         if (res.stale) setStale(true);
         toast.error(res.error);
+        return false;
       } else {
         versionRef.current = res.updatedAt;
         setStale(false);
         setSavedAs(sent);
         toast.success("Saved");
         void reload();
+        return true;
       }
     } catch (e) {
       reportFailure("save the workflow", e);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -537,18 +544,26 @@ function WorkflowsPage() {
     }
   }
 
-  /** Ask before something replaces unsaved edits in the editor; true when it may go ahead. */
-  async function mayDiscard(what: string): Promise<boolean> {
+  /**
+   * Ask before something replaces unsaved edits in the editor; true when it may
+   * go ahead. Saving is offered beside discarding, as on the swarm canvas: the
+   * question used to offer only Discard changes or Cancel, so keeping the edits
+   * meant cancelling, finding the Save button and leaving again. A save that
+   * fails (a step left unset, a change made in another tab) keeps the workflow
+   * open, with its reason in a toast.
+   */
+  async function mayDiscard(what: string, saveLabel = "Save and leave"): Promise<boolean> {
     if (!unsaved) return true;
     // By the name it is saved under: the name in the editor may be one of the changes.
     const savedName = workflows.find((w) => w.id === selectedId)?.name ?? settings.name;
-    return Boolean(
-      await confirmAsk({
-        title: `Discard the changes to "${savedName}"?`,
-        body: `They are not saved. ${what}`,
-        actionLabel: "Discard changes",
-      }),
-    );
+    const choice = await chooseAsk({
+      title: `Save the changes to "${savedName}"?`,
+      body: `They are not saved. ${what}`,
+      actionLabel: "Discard changes",
+      alternativeLabel: saveLabel,
+    });
+    if (choice === "alternative") return save();
+    return choice === "action";
   }
 
   // Leaving the page by a link asks as picking another workflow does, and
@@ -592,7 +607,8 @@ function WorkflowsPage() {
       if (id === selectedId) {
         void recordOpened("workflow", id);
         void (async () => {
-          if (!(await mayDiscard("Reading it again replaces them."))) return;
+          // Saving first stays on this workflow, so the button says reload.
+          if (!(await mayDiscard("Reading it again replaces them.", "Save and reload"))) return;
           setLoadNonce((n) => n + 1);
           void reload();
         })();
