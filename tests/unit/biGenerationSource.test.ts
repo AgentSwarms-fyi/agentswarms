@@ -219,7 +219,8 @@ describe("the routes that host the generators", () => {
     expect(src).not.toMatch(/ensureSchema:\s*\(\)\s*=>\s*\{\}/);
     expect(src).not.toMatch(/throw new Error\("A report generates from local datasets"\)/);
     // And it must actually reach a warehouse, not just stop throwing.
-    expect(src).toContain("runWarehouseQuery(token, source.connection_id, sql)");
+    // (R579: Run report hands every block the same moment of the lake.)
+    expect(src).toContain("runWarehouseQuery(token, source.connection_id, sql, lake)");
     expect(src).toContain("fetchWarehouseSchema(token, connId)");
     expect(src).toContain("listWarehouseConnections");
   });

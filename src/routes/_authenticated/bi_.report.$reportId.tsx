@@ -82,7 +82,7 @@ import {
   ReportRunBar,
 } from "@/components/bi/ReportDesignerParts";
 import { blockNeedsRun, newQueryWidget, paramTokens, valuesRead } from "@/lib/biReportDesign";
-import { fetchWarehouseSchema, runWarehouseQuery } from "@/lib/warehouseClient";
+import { fetchWarehouseSchema, runWarehouseQuery, type LakePin } from "@/lib/warehouseClient";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
 import type { WarehouseConnectionSummary, WarehouseTable } from "@/utils/warehouse/types";
 import {
@@ -252,10 +252,10 @@ function ReportDesigner() {
   );
 
   const runSql = useCallback(
-    async (source: BiWidgetSource, sql: string): Promise<QueryResult> => {
+    async (source: BiWidgetSource, sql: string, lake?: LakePin): Promise<QueryResult> => {
       if (source.kind === "warehouse") {
         if (!token) throw new Error("Not signed in");
-        return runWarehouseQuery(token, source.connection_id, sql);
+        return runWarehouseQuery(token, source.connection_id, sql, lake);
       }
       // widgetRowCap(), not the workbench's preview cap: a report block is a
       // widget, and its snapshot has to hold the same rows the dashboard's
@@ -328,9 +328,9 @@ function ReportDesigner() {
 
   /** One block's query, with the values filled; the block's new widget, or null. */
   const runWidget = useCallback(
-    async (widget: BiWidget, vals: BiParamValues): Promise<BiWidget> => {
+    async (widget: BiWidget, vals: BiParamValues, lake?: LakePin): Promise<BiWidget> => {
       const sql = substituteParams(widget.sql ?? "", params, vals);
-      const res = await runSql(widget.source ?? { kind: "local" }, sql);
+      const res = await runSql(widget.source ?? { kind: "local" }, sql, lake);
       const next: BiWidget = {
         ...widget,
         columns: res.columns,
@@ -389,13 +389,16 @@ function ReportDesigner() {
     setRunningIds(new Set(ids));
     const failed: string[] = [];
     const next: ReportBlock[] = [];
+    // One moment of the lake for the whole report (R579): a total and the
+    // rows behind it, on different pages, read the same snapshot.
+    const lake: LakePin = { pin: null };
     for (const b of report.blocks) {
       if (!("widget" in b) || !b.widget.sql?.trim()) {
         next.push(b);
         continue;
       }
       try {
-        const widget = await runWidget(b.widget, effectiveValues);
+        const widget = await runWidget(b.widget, effectiveValues, lake);
         const ranWith = valuesRead(widget.sql, params, effectiveValues);
         next.push({ ...b, widget, ranWith } as ReportBlock);
       } catch (e) {
@@ -835,6 +838,7 @@ function ReportDesigner() {
             running={runningIds.size > 0}
             stale={staleValues}
             ranOnce={staleChanged}
+            queries={report.blocks.filter((b) => "widget" in b && b.widget.sql?.trim()).length}
           />
           <ReportPagePreview
             report={report}

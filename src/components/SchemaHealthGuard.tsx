@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   checkSchemaHealth,
   installSchemaHealthFetchInterceptor,
+  watchSignedInSchemaHealth,
   type SchemaIssue,
 } from "@/lib/schemaHealthCheck";
 import { SchemaHealthModal } from "@/components/SchemaHealthModal";
@@ -47,6 +49,17 @@ export function SchemaHealthGuard() {
     // Proactive layer: catches the curated list immediately, without
     // waiting for the user to navigate into whatever feature uses it.
     void checkSchemaHealth().then((found) => found.forEach(addIssue));
+
+    // The rest of the list asks functions only a signed-in person may call,
+    // so it waits for a session. A signed-out visitor sends nothing that the
+    // database is bound to refuse.
+    let stop: (() => void) | undefined;
+    try {
+      stop = watchSignedInSchemaHealth(supabase.auth, addIssue);
+    } catch {
+      // Supabase not configured yet: the probes above found nothing to check either.
+    }
+    return () => stop?.();
   }, [addIssue]);
 
   if (issues.length === 0 || dismissed) return null;

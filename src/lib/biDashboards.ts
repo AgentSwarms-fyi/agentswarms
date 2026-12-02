@@ -13,7 +13,7 @@ import { semanticChartSpec } from "@/lib/biSemanticCharts";
 import { widgetQueryColumns, type QueryColumn } from "@/lib/biQueryColumns";
 import { restateWidgetNarrative } from "@/lib/biNumericClaims";
 import { restateWidgetNote } from "@/lib/biTitleClaims";
-import type { ComparePeriod, SemanticFilter, TimeGrain } from "@/lib/semanticLayer";
+import type { ComparePeriod, SemanticFilter, SemanticQuery, TimeGrain } from "@/lib/semanticLayer";
 import { publicConfig } from "@/lib/publicConfig";
 import { isMissingFunction } from "@/lib/sharedDatasetList";
 
@@ -98,6 +98,30 @@ export type BiWidgetSource =
 
 /** How a governed query orders its rows. */
 export type SemanticOrder = Array<{ field: string; dir?: "asc" | "desc" }>;
+
+/**
+ * The governed query a metric widget re-runs on refresh, with every part it
+ * was built with (R579). The editor's Refresh used to run the SQL the query
+ * was once compiled to, in the browser: a metric over a warehouse failed
+ * there, and one whose definition had changed kept its old formula until the
+ * next scheduled refresh.
+ */
+export function metricWidgetQuery(
+  source: Extract<BiWidgetSource, { kind: "semantic" }>,
+  limit: number,
+): SemanticQuery {
+  return {
+    model: source.model,
+    metrics: source.metrics ?? [],
+    dimensions: source.dimensions ?? [],
+    filters: source.filters,
+    grains: source.grains,
+    compare: source.compare,
+    params: source.params,
+    orderBy: source.orderBy,
+    limit,
+  };
+}
 
 /**
  * Oldest first on the first dimension rolled up by a time grain, which is the

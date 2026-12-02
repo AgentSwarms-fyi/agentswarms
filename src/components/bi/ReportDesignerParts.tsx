@@ -220,6 +220,7 @@ export function ReportRunBar({
   running,
   stale,
   ranOnce,
+  queries,
 }: {
   params: BiParamConfig[];
   values: BiParamValues;
@@ -230,8 +231,14 @@ export function ReportRunBar({
   stale: boolean;
   /** A block that needs a run ran before with other values. */
   ranOnce: boolean;
+  /**
+   * How many blocks have a query. A report without parameters still gets
+   * Run report (R579): run block by block, its blocks held rows from
+   * whenever each was last run, and its PDF printed them side by side.
+   */
+  queries: number;
 }) {
-  if (!params.length) return null;
+  if (!params.length && queries === 0) return null;
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-background px-3 py-2"

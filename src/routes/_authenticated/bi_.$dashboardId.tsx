@@ -118,6 +118,7 @@ import {
   parsePages,
   parseWidgets,
   makeEmptyPage,
+  metricWidgetQuery,
   pushDown,
   maskWidgets,
   mergeWidgetResults,
@@ -807,15 +808,25 @@ function BiProjectPage() {
   }, [token, listModelsFn]);
 
   const runMetric = useCallback(
-    async (query: SemanticQuery) => {
+    async (query: SemanticQuery, lake?: LakePin) => {
       if (!token) throw new Error("Not signed in");
-      return (await runMetricFn({ data: { accessToken: token, query } })) as {
+      const res = (await runMetricFn({
+        data: {
+          accessToken: token,
+          query,
+          ...(lake ? { lakePin: lake.pin ?? "new" } : {}),
+        },
+      })) as {
         columns: string[];
         rows: Record<string, unknown>[];
         sql: string;
+        truncated?: boolean;
         rollup?: string;
         access_note?: string;
+        lake_pin?: string;
       };
+      if (lake && typeof res.lake_pin === "string") lake.pin = res.lake_pin;
+      return res;
     },
     [token, runMetricFn],
   );
@@ -1210,7 +1221,10 @@ function BiProjectPage() {
   // `onlyId` refreshes one widget, from its menu (R576).
   async function refreshAll(onlyId?: string) {
     const chartWidgets = widgets.filter(
-      (w) => w.kind === "chart" && w.sql && (onlyId === undefined || w.id === onlyId),
+      (w) =>
+        w.kind === "chart" &&
+        (w.sql || w.source?.kind === "semantic") &&
+        (onlyId === undefined || w.id === onlyId),
     );
     if (chartWidgets.length === 0) return toast.info("No chart widgets to refresh");
     setRefreshing(true);
@@ -1221,7 +1235,16 @@ function BiProjectPage() {
     const lake: LakePin = { pin: null };
     for (const w of chartWidgets) {
       try {
-        const res = await runSql(w.source ?? { kind: "local" }, w.sql!, lake);
+        // A governed metric re-runs its query against the model as it is now
+        // (R579), as the scheduled refresh does; the SQL it was compiled to
+        // once is only a record of that run.
+        const metric =
+          w.source?.kind === "semantic"
+            ? await runMetric(metricWidgetQuery(w.source, widgetRowCap()), lake)
+            : null;
+        const res: Pick<QueryResult, "columns" | "rows" | "capped"> = metric
+          ? { columns: metric.columns, rows: metric.rows, capped: metric.truncated ?? false }
+          : await runSql(w.source ?? { kind: "local" }, w.sql!, lake);
         const idx = next.findIndex((x) => x.id === w.id);
         const rows = snapshotRows(res.rows);
         const capped = res.capped || res.rows.length > widgetRowCap();
@@ -1231,7 +1254,7 @@ function BiProjectPage() {
         // on which button the owner pressed.
         const restated = restateWidgetNote({
           title: next[idx].title,
-          sql: w.sql,
+          sql: metric?.sql ?? w.sql,
           chart: next[idx].chart,
           reconcile_note: next[idx].reconcile_note,
           rows,
@@ -1250,6 +1273,7 @@ function BiProjectPage() {
           ...next[idx],
           ...(restated ? { title: restated.title, reconcile_note: restated.reconcile_note } : {}),
           ...(staleProse ? { narrative: undefined } : {}),
+          ...(metric ? { sql: metric.sql } : {}),
           columns: res.columns,
           rows,
           // Carry the engine's own verdict. Refreshing used to clear nothing

@@ -714,7 +714,8 @@ describe("the builder's governed-metric source", () => {
     // SAME server functions the Semantic Layer runner uses.
     const page = readFileSync("src/routes/_authenticated/bi_.$dashboardId.tsx", "utf8");
     expect(page).toContain("useServerFn(semanticListModels)");
-    expect(page).toContain("runMetricFn({ data: { accessToken: token, query } })");
+    // (R579: a refresh also hands over its moment of the lake, when it has one.)
+    expect(page).toMatch(/runMetricFn\(\{\s*data: \{\s*accessToken: token,\s*query,/);
     expect(page).toMatch(/listMetricModels,\s*runMetric,\s*\}\)/);
 
     const pane = readFileSync("src/components/bi/BiBuilderPane.tsx", "utf8");

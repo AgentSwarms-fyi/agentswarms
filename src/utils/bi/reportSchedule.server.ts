@@ -42,6 +42,7 @@ import {
   type ReportCadence,
 } from "@/lib/biReportSchedule";
 import { fillParamTokens } from "@/lib/biReports";
+import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 
 /** A schedule row as stored. */
 export type ReportScheduleRow = {
@@ -140,6 +141,7 @@ async function runBlockWidget(
   userId: string,
   local: () => Promise<Runner>,
   rowCap: number,
+  lake: LakeMoment,
 ): Promise<BiWidget> {
   const source = widget.source ?? { kind: "local" as const };
   let res: { columns: string[]; rows: Record<string, unknown>[] };
@@ -153,9 +155,14 @@ async function runBlockWidget(
       { connectionId: source.connection_id },
       userId,
     );
+    // Every lake-backed block reads one snapshot (R579): a total on page one
+    // and the rows behind it on page three cannot disagree over rows that
+    // landed while the report ran.
+    const asOf = conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
     const out = await executeWarehouseQuery(conn.config, sql, rowCap, {
       userId,
       log: { via: "report", connection: conn },
+      ...(asOf ? { asOfSnapshot: asOf } : {}),
     });
     res = { columns: out.columns.map((c) => c.name), rows: out.rows };
   } else if (source.kind === "semantic") {
@@ -194,8 +201,11 @@ export async function runReport(opts: {
   stored: Record<string, string>;
   timezone: string;
   now?: Date;
+  /** The moment of the lake its blocks read; one of its own when not given. */
+  lake?: LakeMoment;
 }): Promise<ReportRun> {
   const now = opts.now ?? new Date();
+  const lake = opts.lake ?? lakeMoment();
   const report = await loadReport(opts.userId, opts.reportId);
   const params = reportParams(report.page);
   const tz = isValidTimeZone(opts.timezone) ? opts.timezone : "UTC";
@@ -225,7 +235,7 @@ export async function runReport(opts: {
     queried++;
     const sql = substituteParams(b.widget.sql, params, values);
     try {
-      const widget = await runBlockWidget(b.widget, sql, opts.userId, local, rowCap);
+      const widget = await runBlockWidget(b.widget, sql, opts.userId, local, rowCap, lake);
       if ((widget.rows ?? []).length > 0) withRows++;
       blocks.push({ ...b, widget } as ReportBlock);
     } catch (e) {

@@ -24,6 +24,7 @@ import {
 import { runLocalSqlForUser } from "@/utils/bi/refresh.server";
 import { loadWarehouseConnection } from "@/utils/warehouse/connections.server";
 import { executeWarehouseQuery } from "@/utils/warehouse/drivers.server";
+import type { LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 
 type Sb = SupabaseClient<Database>;
 export type SemanticModelRow = Database["public"]["Tables"]["semantic_models"]["Row"];
@@ -148,6 +149,11 @@ export async function runSemanticQuery(opts: {
   grantedModelIds?: string[];
   query: SemanticQuery;
   maxRows?: number;
+  /**
+   * The moment of the lake a dashboard refresh reads (R579), so a metric over
+   * the lakehouse agrees with the widgets beside it. Unset: the lake as it is.
+   */
+  lake?: LakeMoment;
 }): Promise<SemanticResult> {
   const loaded = await loadSemanticModel(opts.sb, opts.query.model, {
     requesterId: opts.userId,
@@ -236,9 +242,12 @@ export async function runSemanticQuery(opts: {
     // is exactly the shape that convention exists for, and without a tenant the
     // governor applies no per-user gate at all
     // (`userId ? gateFor(userId) : null`), only the global one.
+    const asOf =
+      opts.lake && conn.config.provider === "lakehouse" ? await opts.lake.snapshot() : null;
     const res = await executeWarehouseQuery(conn.config, compiled.sql, plan.fetch, {
       userId: ownerId,
       log: { via: "metric", connection: conn },
+      ...(asOf ? { asOfSnapshot: asOf } : {}),
     });
     const cut = semanticTrim(res.rows, plan.cap);
     return {

@@ -109,6 +109,31 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-02 — R579: reports and governed metrics read the lake query by query
+
+**Why this round.** R578 held a dashboard refresh to one snapshot and said what it left out: governed metrics, and everything that is not a dashboard. Reports were the next place where several queries print side by side.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A report read each block at its own moment | S2 | A scheduled report, its Send now and its preview ran every block's query on the server one after another, each reading the lakehouse as it was then. A total on page one and the rows behind it on page three could disagree in the PDF that was sent. **Run report** in the designer did the same from the browser. |
+| A report without parameters had no Run report | S3 | The run bar, and its button, showed only beside parameters. A report without any could run its blocks only one by one, so its preview and its PDF printed rows from whenever each block had last been run, minutes or days apart. |
+| The editor's Refresh ran a metric's old SQL in the browser | S2 | **Found reading the code for this round, then shown on the 8080 stack.** Refresh all sent a governed metric widget's stored SQL, the statement the metric had once compiled to, to the browser's local engine. A metric over the lakehouse failed there ("schema live_test does not exist"). A metric over a local dataset ran its old formula: a definition corrected in the Semantic Layer kept the old numbers on that widget until a scheduled refresh, which does re-run the metric, so the widget told two stories depending on which ran last. |
+| A metric widget did not read the refresh's moment | S3 | **Left open by R578.** A scheduled refresh's metric widgets ran through the metric runner, which read the lakehouse as it was. |
+
+**What changed.**
+- **Reports:** `runReport` takes one `LakeMoment` for the run (each run, Send now and preview its own) and every lakehouse block reads it. The designer's **Run report** (and the run an export does first) carries one pin for every block, as the dashboard editor's Refresh all does. A single block's **Run** reads the lake as it is.
+- **Run report without parameters:** the bar shows whenever a block has a query; with no parameters it holds just the button.
+- **Metric widgets in the editor:** Refresh all re-runs the governed query (`metricWidgetQuery`: model, metrics, dimensions, filters, grains, comparison, parameters and order, at the widget's row cap) through the metric runner, stores the SQL it compiled to now, and keeps the runner's truncated flag.
+- **Metrics at the refresh's moment:** `runSemanticQuery` takes a `lake` and reads it only when the model's connection is the lakehouse. The server refresh passes its moment; the metric server function takes the editor's pin (`lakePin`) and hands one back, refusing one signed for someone else.
+
+**Limits, said in the docs.** Other databases are read block by block. A single block or widget run on its own reads the lake as it is. A shared view's Direct query is unchanged. A metric widget refreshed from the editor is cut at the runner's 1,000 rows, as a parameter change already was.
+
+**Checked and sound.**
+- **36 mutants killed:** the report run reading one moment, read once, only for lakehouse blocks, passed to every block, a run's own when none is handed; the metric runner asking only for a lakehouse model and passing the moment on; the server refresh handing its moment to metric widgets; the metric server function reading the pin it was sent and handing one back; the editor sending metric widgets to the runner (and only them), with every part of the stored query, the pin, the new SQL and the runner's truncated flag; the designer's Run report holding one pin for every block, a single block's Run holding none; the run bar shown for queries without parameters and hidden when nothing would run.
+- **One guard removed that changed nothing** (its mutant survived): the metric server function skipped the moment when no pin was sent, which the pin reader already does.
+
+**On the 8080 stack:** Refresh all now runs the metric widget; on the build before it failed with the schema error above. With three readings inserted while the refresh was held, both SQL widgets and the metric read snapshot 983 (534; 178 a site), and the next refresh read 984 (537; 179). Run report with an insert between its blocks read 984 for both. A server **Preview PDF** with an insert committed between its two blocks read both at 985 (audit rows). The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-01 — R578: a refresh read each widget at a different moment of the lake
 
 **Why this round.** Left open by R576: a dashboard refreshed every few minutes over a table that never stops growing.

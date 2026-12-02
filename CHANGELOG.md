@@ -401,6 +401,23 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Reports and governed metrics read the lake at one moment** (R579).
+  R578 held a dashboard's widgets to one snapshot; reports and metric
+  widgets still read the lake query by query.
+  - **Reports.** A scheduled report, its Send now and its preview read every
+    block over the lakehouse at one snapshot, and so does **Run report** in
+    the designer (and the run an export does first). A total on page one and
+    the rows behind it on page three agree while rows keep landing.
+  - **Run report without parameters.** The button was shown only beside
+    parameters, so a report without any could run its blocks only one by
+    one, and its PDF printed rows from whenever each had last run. It now
+    has the bar too, with just Run report.
+  - **Governed metrics.** A metric widget over the lakehouse reads the moment
+    of the dashboard refresh it is part of, on a schedule and from the
+    toolbar. Its record names that moment with the rest.
+  - **Still read as they are:** other databases, a single block or widget
+    refreshed on its own, and a shared view's Direct query.
+
 - **A dashboard refresh reads the lake at one moment** (R578). Before, each
   widget over lakehouse tables read them as they were when its own query ran.
   With rows landing all the time, a row count and a breakdown of the same
@@ -1183,6 +1200,23 @@ development branch and may be ahead of the latest tag.
   difference, two of them open emulator issues (aws/aws-emulator#46, #56).
 
 ### Fixed
+
+- **No 401 in the console on every page** (R580). The startup schema check
+  read the trash table with the publishable key, and that table is closed to
+  every client role by design, so every page load, signed in or not, logged a
+  refused request. A check on such a table now names a function from the same
+  migration (`rpc` in `REQUIRED_SCHEMA_CHECKS`) and runs once someone is
+  signed in, as them; a missing trash migration is still reported.
+  [docs/SCHEMA_HEALTH_CHECK.md](docs/SCHEMA_HEALTH_CHECK.md) says when to use
+  it.
+
+- **Refresh in the editor runs a governed metric again** (R579). The
+  toolbar's Refresh ran the SQL a metric widget had once been compiled to,
+  in the browser, while a scheduled refresh re-ran the metric against the
+  model. A metric over a warehouse or the lakehouse failed with a missing
+  table, and a metric whose definition had been corrected kept the old
+  formula until the next scheduled refresh, so the same widget told two
+  stories depending on which ran last. Both now run the metric.
 
 - **A scheduled refresh no longer fails when someone is editing** (R576).
   A refresh that landed while the owner had the dashboard open lost its race

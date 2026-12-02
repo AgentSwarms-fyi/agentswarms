@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "reports-one-moment",
+    date: "2026-12-02",
+    title: "Reports read the lake at one moment",
+    body: "A report's run and a governed metric on a dashboard read the same snapshot as the rest of their run, so a total and the rows behind it agree while new rows land.",
+    link: { to: "/docs/bi" },
+    cta: "Report parameters and runs",
+  },
+  {
     id: "refresh-one-moment",
     date: "2026-12-01",
     title: "A refresh reads the lake at one moment",

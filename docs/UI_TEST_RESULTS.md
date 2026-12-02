@@ -15,6 +15,36 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-02 — R579: reports and governed metrics read the lake at one moment
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane. Readings were added from the Lakehouse SQL editor in a second tab, three at a time.
+- **Dashboard:** the R576 live readings dashboard, with "Readings by site" and "Readings so far" (SQL on the built-in lakehouse) and "Readings by site (metric)", a governed metric over the `live_readings` model on the same table.
+- **Report:** the "R579 live readings report", with two table blocks, "Readings so far" and "Readings by site".
+- **How the gap was widened.**
+  - In the browser, a recorder in the page held every pinned request back by 20 seconds.
+  - On the server, the report's first block was given a slow condition for the length of the test.
+  - The moments each query read were read back from the `lakehouse.select` audit rows (read-only).
+- **Fixtures left for review:**
+  - the `live_readings` model;
+  - the metric widget on the dashboard;
+  - the R579 report, with its query back as it was and no schedule.
+  - `live_test.readings` holds 543 rows (9 added here).
+- **Console:** two errors show on every page load, and neither comes from this round:
+  - a 401 from the startup schema check's anonymous probe of `trash_items`, which by design treats a permission denial as no schema problem (filed to quiet);
+  - the Browser pane declining the service worker (`/sw.js` is served 200).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Editor, Refresh, **before this round's build** | Toast read | **Failed:** "'Readings by site (metric)': Catalog Error: Table with name "live_test.readings" does not exist because schema "live_test" does not exist", the metric's stored SQL run in the browser |
+| Editor, Refresh | Requests and responses recorded in the page | The first SQL sent **`lake_pin: "new"`** and read **snapshot 983**; the second sent that pin and read **983: 534**. The metric sent **`lakePin`** for 983 and got the same pin back. No toast; the metric's bars 178 × 3, the same as the SQL chart |
+| Editor, Refresh, pinned requests held 20 s; three readings inserted in the gap (`lakehouse.dml` 01:08:39) | All three widgets read | The SQL count, sent 01:08:53, read **983: 534**. The metric, sent 01:09:13, read **983**: its bars measure 296.667 px of a 300 px axis to 180, **178 × 3** (179 would draw 298.3) |
+| Editor, Refresh again | All three widgets read | **Snapshot 984** for all: **179 × 3 = 537**, the metric 179 × 3 |
+| Report designer, a report without parameters | The page read | The run bar shows with just **Run report** (before this round it showed only beside parameters) |
+| Run report, the second block held 20 s; three readings inserted in the gap (`lakehouse.dml` 01:10:22) | Both blocks read | The first sent "new" and read **984: 537**; the second, sent 01:10:37, read **984: 179 × 3** |
+| Run report again | Both blocks read | **Snapshot 985: 540** and **180 × 3** |
+| Schedule, **Preview PDF** (server), "Readings so far" given a slow condition; three readings inserted during it | Audit rows read back (read-only); the PDF caught in the page, not saved | "Readings so far" ran 2,219 ms to 01:12:13.958 **at 985**; the insert committed at **01:12:13.150**; "Readings by site" started after it and read **at 985**. Without one moment it would have read 181 × 3 |
+| After the test: query restored and saved, Run report | Both blocks read | **543** and **181 × 3**, the table's count |
+
 ## 2026-12-01 — R578: one refresh, one moment of a lake that keeps filling
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the R576 live readings dashboard ("Readings by site", then "Readings so far", both on the built-in lakehouse) with readings added from the Lakehouse SQL editor in a second tab.

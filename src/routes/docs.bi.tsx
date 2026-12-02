@@ -2320,10 +2320,16 @@ ORDER BY dayofweek(ride_date)`}</Code>
         A refresh reads the built-in lakehouse at one moment. Rows keep landing while it runs, so
         every widget over lakehouse tables reads the snapshot that was current when the first of
         them asked, on a schedule and from the toolbar alike: a row count and a breakdown of the
-        same rows agree. Alerts checked after a scheduled refresh read that moment too, and the
-        refresh&apos;s record names it, so a replay reads what the refresh read. Other databases
-        keep no snapshots and are read widget by widget, as is a query that names the lake&apos;s
-        catalog (<C>lake.sales.orders</C>); write it <C>sales.orders</C> to read the moment.
+        same rows agree. A governed metric over the lakehouse reads it too. Alerts checked after a
+        scheduled refresh read that moment, and the refresh&apos;s record names it, so a replay
+        reads what the refresh read. Other databases keep no snapshots and are read widget by
+        widget, as is a query that names the lake&apos;s catalog (<C>lake.sales.orders</C>); write
+        it <C>sales.orders</C> to read the moment.
+      </P>
+      <P>
+        A widget built from a governed metric runs the metric&apos;s query again on every refresh,
+        against the model as it is now, from the toolbar as on a schedule. A metric whose definition
+        was corrected shows the corrected numbers at the next refresh, whichever button ran it.
       </P>
       <H3 id="dashboard-schedule">Sending a dashboard on a schedule</H3>
       <P>
@@ -2534,10 +2540,15 @@ ORDER BY dayofweek(ride_date)`}</Code>
         with the report, so the bar asks for a run only while a block that reads a parameter shows
         rows for other values; changing a parameter no block reads asks for nothing. Export runs the
         report first when one does, so a PDF never prints one order&apos;s lines under
-        another&apos;s number. A parameter also fills text, headings, the header and footer (from
-        the <strong>Parameter</strong> part of the Token menu) and barcodes. In text, a List
-        parameter prints its label; a barcode always encodes the value itself, because that is what
-        gets scanned.
+        another&apos;s number. A report without parameters has the bar too, holding just{" "}
+        <strong>Run report</strong>, so its blocks can be brought up to date together rather than
+        one by one. A run reads the built-in lakehouse at one moment, as{" "}
+        <DocLink to="/docs/bi#keep-current">a dashboard&apos;s refresh</DocLink> does: a total on
+        the first page and the rows behind it on the third agree, while rows keep landing. A
+        parameter also fills text, headings, the header and footer (from the{" "}
+        <strong>Parameter</strong> part of the Token menu) and barcodes. In text, a List parameter
+        prints its label; a barcode always encodes the value itself, because that is what gets
+        scanned.
       </P>
       <Callout kind="info" title="How a value reaches SQL">
         As a literal, never as SQL: text is quoted with its quotes doubled (<C>{"O'Brien"}</C>{" "}
@@ -2687,16 +2698,17 @@ ORDER BY dayofweek(ride_date)`}</Code>
       </P>
       <P>
         A scheduled run is you running the report. Every block&apos;s query runs again on the server
-        with your access, so recipients get the numbers you can see. A date parameter can hold a
-        relative date, worked out on the day it runs in the schedule&apos;s time zone: the day it
-        runs or the day before, Monday or Sunday of last week, or the first or last day of this or
-        last month, quarter or year. A saved value the report no longer accepts runs at its default,
-        and the delivery says so. In the subject, <C>{"{{date}}"}</C> is the day it runs and a
-        parameter&apos;s <C>{"{{name}}"}</C> prints the value it ran with. The PDF&apos;s header and
-        footer print <C>{"{{date}}"}</C> and <C>{"{{time}}"}</C> as the schedule&apos;s time zone
-        reads them, such as 2026-11-18 and 08:00, so the subject, the file name and the page agree
-        on the day. Numbers in the PDF are grouped the way the server&apos;s locale groups them (its{" "}
-        <C>LANG</C>), since a scheduled run has no viewer: Export PDF in the designer uses yours.
+        with your access, so recipients get the numbers you can see, and every block over the
+        lakehouse reads the same moment of it. A date parameter can hold a relative date, worked out
+        on the day it runs in the schedule&apos;s time zone: the day it runs or the day before,
+        Monday or Sunday of last week, or the first or last day of this or last month, quarter or
+        year. A saved value the report no longer accepts runs at its default, and the delivery says
+        so. In the subject, <C>{"{{date}}"}</C> is the day it runs and a parameter&apos;s{" "}
+        <C>{"{{name}}"}</C> prints the value it ran with. The PDF&apos;s header and footer print{" "}
+        <C>{"{{date}}"}</C> and <C>{"{{time}}"}</C> as the schedule&apos;s time zone reads them,
+        such as 2026-11-18 and 08:00, so the subject, the file name and the page agree on the day.
+        Numbers in the PDF are grouped the way the server&apos;s locale groups them (its <C>LANG</C>
+        ), since a scheduled run has no viewer: Export PDF in the designer uses yours.
       </P>
       <UL>
         <li>

@@ -62,6 +62,18 @@ add one entry to `REQUIRED_SCHEMA_CHECKS` in `schemaHealthCheck.ts`:
 Omit `column` to check that the table itself exists instead of one column
 on it (see the `slack_workspaces` entry for an example).
 
+**A table no client role may read** (the migration revokes it from `anon`
+and `authenticated`, and clients reach it only through functions) needs an
+`rpc` as well: a function from the same migration that takes no arguments,
+is `IMMUTABLE` or `STABLE`, and is granted to `authenticated`. Reading such
+a table is refused even when it exists, so without one the check would log
+a 401 on every page and prove nothing. A check with an `rpc` runs once per
+page load, when someone is first signed in, as them; a signed-out visitor
+never sends it. A `PGRST202` ("function not found") reports the table as
+missing. See the `trash_items` entry. A unit test
+(`tests/unit/schemaHealthSignedIn.test.ts`) reads the migrations and fails
+if a check without an `rpc` names a table closed to `anon`.
+
 **Keep this list short.** It's a deliberately curated set of "known
 landmines," not a mirror of every migration the project has ever shipped —
 anything you don't add still gets caught by the reactive fetch interceptor
@@ -89,12 +101,11 @@ code mismatch is the first thing to check.
 
 ## Limitations (by design)
 
-- **RLS-locked tables can produce false negatives.** If the `anon`/
-  `authenticated` role has no `GRANT` at all on a table, Postgres may
-  reject the query on permission grounds before it would have reported a
-  missing column, so that specific check just won't fire. This is an
-  accepted trade-off for a lightweight, no-auth-required startup check
-  rather than something the tool tries to work around.
+- **Tables closed to client roles need an `rpc`.** If the `anon`/
+  `authenticated` role has no `GRANT` at all on a table, Postgres rejects
+  the read on permission grounds, so a plain check on it can only pass, and
+  logs a 401 doing so. Give such a check an `rpc` (see above); it then runs
+  only for someone signed in.
 - **The curated list only covers what maintainers remember to add.**
   That's what the reactive fetch interceptor is for — treat the proactive
   list as "catch the common ones immediately," not as exhaustive coverage.

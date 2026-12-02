@@ -33,6 +33,17 @@ export type SchemaCheck = {
   table: string;
   /** Omit to check that the table itself exists, rather than one column on it. */
   column?: string;
+  /**
+   * For a table no client role may read (clients reach it only through
+   * functions): a function from the same migration, called with no
+   * arguments, whose absence means the table is missing too. Reading such a
+   * table is refused with a 401 even when it exists — on every page load, for
+   * every visitor — and proves nothing. The function is granted to signed-in
+   * people only, so this check runs once someone is signed in
+   * (`checkSignedInSchemaHealth`) and never for a signed-out visitor. Pick
+   * one that is cheap and changes nothing.
+   */
+  rpc?: string;
   /** Migration filename this shipped in — shown in the modal so a
    * contributor can see exactly how far behind their schema is. */
   migration: string;
@@ -74,7 +85,10 @@ export const REQUIRED_SCHEMA_CHECKS: SchemaCheck[] = [
   },
   {
     // Every delete on a list page moves the thing here; without it nothing can be deleted.
+    // The table is closed to every client role (the trash is reached through
+    // its functions), so the check asks for one of those functions instead.
     table: "trash_items",
+    rpc: "trash_retention",
     migration: "20261122000000_trash.sql",
     description: "The trash: deleting keeps a thing for 30 days so it can be restored.",
   },
@@ -98,6 +112,10 @@ const MISSING_COLUMN = "42703";
 // verified against a live project rather than assumed.
 const MISSING_TABLE = "42P01";
 const MISSING_TABLE_POSTGREST = "PGRST205";
+// PostgREST's "Could not find the function ... in the schema cache". Only an
+// `rpc` check reads it, and only for a function it calls with no arguments,
+// so it cannot be the "exists, but with other parameters" case.
+const MISSING_FUNCTION_POSTGREST = "PGRST202";
 
 // Mirrors the resolution in src/integrations/supabase/client.ts (which is
 // generated and shouldn't be hand-edited) rather than importing from it, so
@@ -127,12 +145,37 @@ function getProbeClient() {
   if (probeClient === undefined) {
     const url = resolveSupabaseUrl();
     const key = resolveSupabaseKey();
+    // It never signs in (a signed-in check sends the person's token on the
+    // one request), so it keeps no session and runs no refresh timer.
     probeClient =
       url && key
-        ? createClient(url, key, withNulSafeFetch({ auth: { persistSession: false } }))
+        ? createClient(
+            url,
+            key,
+            withNulSafeFetch({ auth: { persistSession: false, autoRefreshToken: false } }),
+          )
         : null;
   }
   return probeClient;
+}
+
+async function probeFunction(
+  check: SchemaCheck,
+  rpc: string,
+  accessToken: string,
+): Promise<SchemaIssue | null> {
+  const client = getProbeClient();
+  if (!client) return null;
+  // The signed-in person's token, not the publishable key the client would
+  // send by default (supabase-js keeps an Authorization header that is
+  // already set): the function is granted to signed-in people only.
+  const { error } = await client.rpc(rpc).setHeader("Authorization", `Bearer ${accessToken}`);
+  if (error?.code === MISSING_FUNCTION_POSTGREST) {
+    // The function and the table come from one migration: no function, no table.
+    return { table: check.table, kind: "missing_table", check };
+  }
+  // Refused, expired token, network — not a schema problem.
+  return null;
 }
 
 async function probe(check: SchemaCheck): Promise<SchemaIssue | null> {
@@ -164,15 +207,66 @@ async function probe(check: SchemaCheck): Promise<SchemaIssue | null> {
 }
 
 /**
- * Runs every registered check in parallel and returns every issue found
- * (usually none). Each check fetches at most zero rows (`.limit(0)`), so
- * this is cheap enough to run on every app load.
+ * Runs every registered check that needs no session, in parallel, and
+ * returns every issue found (usually none). Each check fetches at most zero
+ * rows (`.limit(0)`), so this is cheap enough to run on every app load.
+ * Checks with an `rpc` are left to `checkSignedInSchemaHealth`.
  */
 export async function checkSchemaHealth(
   checks: SchemaCheck[] = REQUIRED_SCHEMA_CHECKS,
 ): Promise<SchemaIssue[]> {
-  const results = await Promise.all(checks.map(probe));
+  const results = await Promise.all(checks.filter((c) => !c.rpc).map(probe));
   return results.filter((r): r is SchemaIssue => r !== null);
+}
+
+/**
+ * Runs the checks that need a signed-in session (those with an `rpc`) as the
+ * person `accessToken` belongs to. Run it once per page load, when a session
+ * first appears — not on every token refresh.
+ */
+export async function checkSignedInSchemaHealth(
+  accessToken: string,
+  checks: SchemaCheck[] = REQUIRED_SCHEMA_CHECKS,
+): Promise<SchemaIssue[]> {
+  if (!accessToken) return [];
+  const results = await Promise.all(
+    checks.flatMap((c) => (c.rpc ? [probeFunction(c, c.rpc, accessToken)] : [])),
+  );
+  return results.filter((r): r is SchemaIssue => r !== null);
+}
+
+/** The part of the Supabase auth client this needs; passed in so this module stays free of it. */
+export type AuthEvents = {
+  onAuthStateChange(callback: (event: string, session: { access_token?: string } | null) => void): {
+    data: { subscription: { unsubscribe: () => void } };
+  };
+};
+
+// Once per page load, not per mount: a remount (StrictMode, HMR) must not
+// run the checks twice.
+let signedInChecksStarted = false;
+
+/**
+ * Runs `checkSignedInSchemaHealth` once, when the first session appears —
+ * at once for someone already signed in, or on sign-in. Never again on a
+ * token refresh or a second sign-in: the schema belongs to the database, not
+ * to whoever is signed in. Returns the unsubscribe.
+ */
+export function watchSignedInSchemaHealth(
+  auth: AuthEvents,
+  onIssue: (issue: SchemaIssue) => void,
+): () => void {
+  const { subscription } = auth.onAuthStateChange((_event, session) => {
+    const token = session?.access_token;
+    if (!token || signedInChecksStarted) return;
+    signedInChecksStarted = true;
+    // Deferred: a Supabase call awaited inside this callback can stall the
+    // auth client.
+    setTimeout(() => {
+      void checkSignedInSchemaHealth(token).then((found) => found.forEach(onIssue));
+    }, 0);
+  }).data;
+  return () => subscription.unsubscribe();
 }
 
 let interceptorInstalled = false;

@@ -602,6 +602,8 @@ export async function runDashboardWidgets(args: {
             orderBy: w.source.orderBy,
           },
           maxRows: WIDGET_ROW_CAP,
+          // A metric over the lakehouse reads the refresh's moment too (R579).
+          lake,
         });
         // The runner knows whether it cut (it fetched one past the cap);
         // the SQL paths below still infer it from the row count.

@@ -22,6 +22,7 @@ import {
   type SqlDialect,
 } from "@/lib/semanticLayer";
 import { runSemanticQuery } from "@/utils/semantic/query.server";
+import { lakePinFor, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
 import { fingerprintOf } from "@/lib/definitionFingerprint";
 import { semanticModelDefinition } from "@/lib/semanticLayer";
 import {
@@ -526,10 +527,32 @@ export const semanticDeleteModel = createServerFn({ method: "POST" })
 type Cell = string | number | boolean | null;
 
 export const semanticRunQuery = createServerFn({ method: "POST" })
-  .validator((d: { accessToken: string; query: SemanticQuery }) => d)
+  .validator(
+    (d: {
+      accessToken: string;
+      query: SemanticQuery;
+      /**
+       * The editor's Refresh all (R579): "new" for its first lake query, then
+       * the pin handed back, so a metric over the lakehouse reads the moment
+       * the dashboard's other widgets read.
+       */
+      lakePin?: string;
+    }) => d,
+  )
   .handler(async ({ data }) => {
     const { sb, userId } = await requireUser(data.accessToken);
-    const res = await runSemanticQuery({ sb, userId, query: data.query, maxRows: 1000 });
+    // Asked only when the model reads the lakehouse. No pin reads the lake
+    // as it is; a pin this server did not give this user is refused, as on
+    // the warehouse query route.
+    let pin: string | undefined;
+    const lake: LakeMoment = {
+      snapshot: async () => {
+        const moment = await lakePinFor(data.lakePin, "lakehouse", userId);
+        pin = moment.pin;
+        return moment.asOfSnapshot ?? null;
+      },
+    };
+    const res = await runSemanticQuery({ sb, userId, query: data.query, maxRows: 1000, lake });
     // Coerce cells to serializable primitives (Dates → strings, etc.).
     const rows: Record<string, Cell>[] = res.rows.map((r) => {
       const out: Record<string, Cell> = {};
@@ -553,6 +576,7 @@ export const semanticRunQuery = createServerFn({ method: "POST" })
       cap: res.cap,
       access_note: res.access_note,
       rollup: res.rollup,
+      ...(pin ? { lake_pin: pin } : {}),
     };
   });
 
