@@ -192,6 +192,13 @@ function BiPage() {
         Analyses persist per analyst, follow-up questions see the earlier answers, and the whole
         trace exports as a <strong>PDF</strong>.
       </P>
+      <P>
+        <strong>A correction answers its own step.</strong> When the self-check proposes, as a
+        step&apos;s correction, the query another step already runs, or the step&apos;s own query
+        unchanged, the step keeps its result and is shown flagged, with the concern and the step it
+        would have copied. A total whose figure disagrees with a breakdown is not fixed by turning
+        it into the breakdown: the disagreement is the finding, and it stays in view.
+      </P>
       <H3 id="analyst-charts">Charts, pinning and computed reasoning</H3>
       <P>
         <strong>Every step that has something to show gets its own chart</strong>, so a three-query

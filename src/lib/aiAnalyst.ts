@@ -969,6 +969,44 @@ export function needlessLimitCorrection(args: {
   );
 }
 
+/**
+ * The step whose query a self-check correction would repeat, or null (R583).
+ *
+ * Shown on the 8080 stack (before R581's fix): rows landed between a total and
+ * its breakdown, the review saw 543 beside 182 × 3, and "corrected" the total
+ * into the breakdown's own query. The step titled "total readings" then
+ * showed readings by site, marked "Self-corrected", and nothing said one step
+ * had become a copy of another. A correction answers its own step's goal: one
+ * that is another step's query answers that step's goal, already on the page,
+ * and one that is the step's own query changes nothing. Both are refused here,
+ * where every step's query is known, and the original result stands.
+ *
+ * Compared as the engine would run them: spacing, a trailing semicolon and the
+ * case of everything outside quoted text do not make a query different. A
+ * LIMIT does: raising one that cut a ranking short is a real correction.
+ */
+export function correctionRepeats(refined: string, steps: { sql?: string }[]): number | null {
+  const key = sameQueryKey(refined);
+  const at = steps.findIndex((s) => typeof s.sql === "string" && sameQueryKey(s.sql) === key);
+  return at < 0 ? null : at;
+}
+
+function sameQueryKey(sql: string): string {
+  return sql
+    .replace(/'(?:[^']|'')*'|[^']+/g, (part) => (part.startsWith("'") ? part : part.toLowerCase()))
+    .replace(/;\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** What a refused repeating correction leaves in the step's note. */
+export function repeatedCorrectionNote(at: number, self: number, goal: string | undefined): string {
+  return at === self
+    ? "(the proposed correction is this step's query as it ran, so nothing was changed.)"
+    : `(the proposed correction is step ${at + 1}'s query, which answers ` +
+        `"${goal ?? `step ${at + 1}`}" rather than this step's goal; the original result above stands.)`;
+}
+
 /** How the note a governed step gets when the compiler cut its result begins. */
 export const GOVERNED_PARTIAL_NOTE_START = "Partial: the governed model returned the first ";
 
@@ -1116,7 +1154,9 @@ export function buildCheckPrompt(args: {
       "flag the concern in the note). If a step is WRONG and you can fix it, return " +
       '"refined_sql" with a corrected single SELECT statement — it will be re-executed and ' +
       "replace the result. A correction keeps what the original got right — its ORDER BY, " +
-      "its filters, its grain — and changes only what your note names. Be specific in notes: " +
+      "its filters, its grain — and changes only what your note names. A correction answers " +
+      "ITS OWN step's goal: never return another step's query, or the step's query unchanged; " +
+      "when two steps' figures disagree, say so in a note instead. Be specific in notes: " +
       "name the number or shape that concerns you. Never invent data. Judge dates against " +
       "TODAY and the data's own range below, never your own sense of the date." +
       modelsAreNotTables +
@@ -2472,6 +2512,11 @@ export async function runAnalystTurn(args: {
         const touches = c.refined_sql
           ? (step.scored?.columns ?? []).filter((col) => namesModel(c.refined_sql!, col))
           : [];
+        // A correction that is a step's query already (another step's, or
+        // this one's as it ran) is not a correction (correctionRepeats).
+        const repeats = c.refined_sql
+          ? correctionRepeats(sqlForEngine(c.refined_sql, { dialect: args.dialect }), turn.steps)
+          : null;
         if (c.refined_sql && step.forecast) {
           step.check = {
             verdict: c.verdict,
@@ -2504,6 +2549,14 @@ export async function runAnalystTurn(args: {
           step.check = pre
             ? { verdict: "suspect", note: `${pre.note} ${fact}` }
             : { verdict: "pass", note: fact };
+        } else if (repeats !== null) {
+          // The concern stays in the open; the step keeps its own query.
+          step.check = {
+            verdict: "suspect",
+            note:
+              `${pre ? `${pre.note} ` : ""}${c.note || "Self-review proposed a correction"} ` +
+              repeatedCorrectionNote(repeats, i, turn.steps[repeats]?.goal),
+          };
         } else if (c.refined_sql) {
           try {
             // In the engine's quoting, as generated SQL is: the R512 UI test's

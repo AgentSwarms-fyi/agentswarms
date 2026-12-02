@@ -109,6 +109,38 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-02 — R583: the self-check could turn one step into another
+
+**Why this round.** R581's test before its build showed the self-check replacing a correct total with the by-site step's query. R581 removed what provoked it (figures read at different moments), but nothing stopped the same rewrite whenever two steps' figures seem to disagree.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A correction could be another step's query | S2 | The self-check applied any correction it proposed. Given step 2's query as step 1's correction, step 1 ("total readings") showed readings by site, marked "Self-corrected". Shown on the 8080 stack, before this round's build, with the review's reply replaced in the page; the findings still cited step 1 for the total. |
+| A correction could be the step's own query | S3 | A correction identical to the query that ran was applied, re-ran the same query and marked the step "Self-corrected" with nothing changed. A governed step also lost its badge, as any corrected step does. |
+| Open: the review flags figures that agree | S3 | **Found testing this round, not fixed.** With nothing replaced, the model's own review flagged the by-site step: "does not match the sum … (555 vs 555)". And the findings writer repeats a flagged note as a caveat without checking it: the after-run's findings said the total "does not match the sum by site", from the test's stand-in note, although 186 + 186 + 183 = 555. A total against a sum by group can be checked from the steps' own rows rather than left to the model. |
+
+**What changed.**
+- **The refusal:** `correctionRepeats` compares the correction with every step's query, the step's own included. If it matches one, the correction is refused, the step keeps its result, and it is flagged with a note that names the step it repeats and says the original result stands.
+- **What counts as the same query:** compared after the engine's own quoting (`sqlForEngine`; local steps store backticks as double quotes), ignoring spacing, a trailing `;` and the case of everything outside quoted text.
+- **Decided, not changed:** a trailing LIMIT still counts. Raising a LIMIT is a real correction (a top-N cut short), so a correction that differs only in its LIMIT is applied. On the stack both steps' stored queries carry the LIMIT they ran with, so the match held.
+- **The review's instructions** now say a correction answers its own step's goal, and that it never returns another step's query or the step's query unchanged; disagreeing figures go in a note instead.
+
+**Checked and sound.**
+- **12 mutants, all killed:**
+  - no refusal;
+  - comparing before the engine's quoting (needed a local-data test: on the lakehouse the quoting already matches);
+  - case outside quotes counting, and quoted text lowercased too;
+  - a trailing `;` counting, and spacing counting;
+  - only other steps compared;
+  - the wrong step number in the note, and the step's own query called another's;
+  - the reviewer's concern dropped from the note;
+  - the refusal marked "pass";
+  - no prompt rule.
+- **11 tests** in `analystCheckRepeats.test.ts`; the other 23 analyst suites (462 tests) pass unchanged.
+- **Full suite, after this round's build (with the six upstream commits):** 1,024 files and 16,640 tests passed, 71 skipped (four files that need live services not running here, as in every round).
+
+**On the 8080 stack:** with the same replaced reply, this round's build refused the correction. Step 1 kept 555 and its own query, flagged with "the proposed correction is step 2's query …". The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-02 — R582: every analyst was offered every local model
 
 **Why this round.** Found reading the analyst page during R581, filed as a task, and taken up in the same session at the owner's request.

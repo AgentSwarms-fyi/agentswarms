@@ -15,6 +15,22 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-02 — R583: the self-check never turns one step into another
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R582's) and on this round's build.
+- **Analyst:** the "Lakehouse analyst" (gpt-4o-mini), asked "In live_test.readings, how many readings are there in total, and how many readings does each site have?". It planned two governed steps over `live_readings`: a total, then a count by site.
+- **How the bad correction was produced:** a model will not propose it on demand, so a wrapper in the page replaced the self-check's reply.
+  - For the request whose system prompt reviews the analyst's own work, it copied step 2's SQL from the request and returned it as step 1's correction, with the verdict "suspect" and a stand-in note ("the total does not match the sum by site").
+  - It kept the model's real reply for the record. On both builds that reply had **passed** step 1.
+  - The wrapper was removed afterwards.
+- **Fixtures left:** three new analyses on the Lakehouse analyst: before, after, and a control with nothing replaced.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Ask, **before this round's build**, review reply replaced | The answer read | The correction was applied. Step 1, titled "total readings", **became step 2's query** and showed readings by site, marked "Self-corrected" and "no longer compiled from live_readings". The findings still cited step 1 for the total of 555 |
+| Ask, this round's build, review reply replaced | The answer read | The correction was **refused**. Step 1 kept `SELECT COUNT(*) … LIMIT 2` and **555**, flagged: "(the proposed correction is step 2's query, which answers "readings by site in live_test.readings" rather than this step's goal; the original result above stands.)". Step 2: East 186, South 186, North 183. The findings repeated the stand-in note's false claim as a caveat ("do not match the sum by site"); that claim was written by the test, see the R583 log entry |
+| Ask, this round's build, nothing replaced (control) | The answer read | Step 1: **Check passed**, 555. Step 2: the same counts, but the model's own review **flagged** it: "the total readings count does not match the sum of readings by site (555 vs 555)". The findings were right, with no caveat. Filed as open in the R583 log entry |
+
 ## 2026-12-02 — R582: each analyst plans with the governed models over its own tables
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R581's) and on this round's build.

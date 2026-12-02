@@ -1217,6 +1217,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The self-check never turns one step into another** (R583). An analyst's
+  self-check could "correct" a step by replacing its query with another
+  step's. On the 8080 stack, before R581, a total of 543 beside a breakdown
+  adding up to 546 was "Self-corrected" into the breakdown's own query, so the
+  step titled "total readings" showed readings by site. A correction that is
+  another step's query, or the step's own query unchanged, is now refused:
+  the step keeps its result, flagged, and the note says which step it would
+  have copied. The review's instructions say the same.
+
 - **Each analyst plans with the governed models over its own tables** (R582).
   The AI Analyst page offered every analyst the governed models over every
   local dataset, whatever the analyst was scoped to, and matched a model to a
