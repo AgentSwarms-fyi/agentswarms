@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
-import { type WorkflowNode, type WorkflowParam } from "@/lib/workflows";
+import { stepLabelAfterPick, type WorkflowNode, type WorkflowParam } from "@/lib/workflows";
 import type { KubeflowPipeline, KubeflowVersion } from "@/utils/ml/kubeflowClient.server";
 import {
   kubeflowConnectionsList,
@@ -159,11 +159,14 @@ export function KubeflowStepFields({
           <SelectTrigger className="h-7 text-xs">
             <SelectValue placeholder={connections ? "Pick a connection…" : "Loading…"} />
           </SelectTrigger>
-          <SelectContent>
+          {/* Long names are cut, with the whole name on hover. */}
+          <SelectContent className="max-w-80">
             {(connections ?? []).map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-                {c.active ? "" : " (off)"}
+              <SelectItem key={c.id} value={c.id} title={c.name}>
+                <span className="block max-w-64 truncate">
+                  {c.name}
+                  {c.active ? "" : " (off)"}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -176,8 +179,12 @@ export function KubeflowStepFields({
             value={kf.pipelineId || undefined}
             onValueChange={(v) => {
               const p = pipelines?.find((x) => x.id === v);
+              // Renamed with the pipeline it now runs, unless somebody typed
+              // the step's name (src/lib/workflows.ts).
+              const listed = (pipelines ?? []).map((x) => x.name);
+              if (kf.pipelineName) listed.push(kf.pipelineName);
               onChange({
-                label: node.label || p?.name || "",
+                label: stepLabelAfterPick(node.label, listed, p?.name ?? ""),
                 kubeflow: {
                   integrationId: kf.integrationId,
                   pipelineId: v,
@@ -196,15 +203,15 @@ export function KubeflowStepFields({
                 {kf.pipelineName ?? undefined}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-80">
               {pipelines && pipelines.length === 0 ? (
                 <SelectItem value="__none" disabled>
                   The server has no pipelines yet
                 </SelectItem>
               ) : null}
               {(pipelines ?? []).map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
+                <SelectItem key={p.id} value={p.id} title={p.name}>
+                  <span className="block max-w-64 truncate">{p.name}</span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -230,12 +237,14 @@ export function KubeflowStepFields({
                 {kf.versionId ? (kf.versionName ?? kf.versionId) : "Newest when the step runs"}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-80">
               <SelectItem value={NEWEST}>Newest when the step runs</SelectItem>
               {(versions ?? []).map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.name}
-                  {v.createdAt ? ` · ${new Date(v.createdAt).toLocaleDateString()}` : ""}
+                <SelectItem key={v.id} value={v.id} title={v.name}>
+                  <span className="block max-w-64 truncate">
+                    {v.name}
+                    {v.createdAt ? ` · ${new Date(v.createdAt).toLocaleDateString()}` : ""}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

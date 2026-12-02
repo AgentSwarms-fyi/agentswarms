@@ -3328,13 +3328,14 @@ function McpServerSelect({
         <SelectTrigger className="h-8 text-xs" aria-label="MCP server">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        {/* A long name is cut, with the whole name on hover. */}
+        <SelectContent className="max-w-80">
           <SelectItem value={NONE} className="text-xs">
             Pick a connected server
           </SelectItem>
           {servers.map((sv) => (
-            <SelectItem key={sv.id} value={sv.name} className="text-xs">
-              {sv.name}
+            <SelectItem key={sv.id} value={sv.name} className="text-xs" title={sv.name}>
+              <span className="block max-w-64 truncate">{sv.name}</span>
             </SelectItem>
           ))}
           {value && !listed ? (
@@ -3524,13 +3525,18 @@ function ToolPanel({
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            {/* FOUND FROM THE UI. An ML model's name is not bounded, and the
+                list was as wide as the longest one, past the inspector and off
+                the screen. Now a long name is cut, with the whole on hover. */}
+            <SelectContent className="max-w-80">
               <SelectItem value="__none__">Pick a model (required)</SelectItem>
               {mlModels
                 .filter((m) => m.production_version_id)
                 .map((m) => (
-                  <SelectItem key={m.id} value={m.name}>
-                    {m.name} · {m.task}
+                  <SelectItem key={m.id} value={m.name} title={`${m.name} · ${m.task}`}>
+                    <span className="block max-w-64 truncate">
+                      {m.name} · {m.task}
+                    </span>
                   </SelectItem>
                 ))}
             </SelectContent>

@@ -215,7 +215,9 @@ describe("the copy stays a copy", () => {
 
   it("copies the identity fields", () => {
     const { patch } = agentToNodePatch(agent);
-    expect(patch.label).toBe("Demo · Friendly Assistant");
+    // The name, at most 20 characters (src/lib/autoLabel.ts): a long agent
+    // name used to go across the canvas.
+    expect(patch.label).toBe("Demo · Friendly Ass…");
     expect(patch.model).toBe("moonshotai/kimi-k3");
     expect(patch.temperature).toBe(0.4);
     expect(patch.knowledgeBaseId).toBe("kb-primary");

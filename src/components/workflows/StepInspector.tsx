@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import {
   NODE_KIND_LABEL,
   pickPlaceholder,
+  STEP_LABEL_MAX,
+  stepLabelAfterPick,
   TRIGGER_RULES,
   TRIGGER_RULE_LABEL,
   type WorkflowNode,
@@ -70,6 +72,7 @@ export function StepInspector({
           className="h-7 text-xs"
           placeholder={NODE_KIND_LABEL[node.kind]}
           value={node.label}
+          maxLength={STEP_LABEL_MAX}
           onChange={(e) => onChange({ label: e.target.value })}
         />
       </Field>
@@ -167,26 +170,36 @@ function Picker({
   label: string;
   value: string;
   options: { value: string; label: string }[];
-  onChange: (value: string, label: string) => void;
+  /** The picked value and its name, and the names of everything listed. */
+  onChange: (value: string, label: string, listed: string[]) => void;
 }) {
   return (
     <Field label={label}>
       <Select
         value={value}
-        onValueChange={(v) => onChange(v, options.find((o) => o.value === v)?.label ?? "")}
+        onValueChange={(v) =>
+          onChange(
+            v,
+            options.find((o) => o.value === v)?.label ?? "",
+            options.map((o) => o.label),
+          )
+        }
       >
         <SelectTrigger className="h-7 text-xs">
           <SelectValue placeholder={pickPlaceholder(label)} />
         </SelectTrigger>
-        <SelectContent>
+        {/* A long name is cut, with the whole name on hover. The list used to
+            be as wide as its longest name, past the panel and off the screen
+            (a notebook's title had no limit). */}
+        <SelectContent className="max-w-80">
           {options.length === 0 ? (
             <SelectItem value="__none" disabled>
               You have none yet
             </SelectItem>
           ) : null}
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
+            <SelectItem key={o.value} value={o.value} title={o.label}>
+              <span className="block max-w-64 truncate">{o.label}</span>
             </SelectItem>
           ))}
         </SelectContent>
@@ -207,7 +220,10 @@ function WhatItRuns({
   params: WorkflowParam[];
   onChange: Patch;
 }) {
-  const name = (v: string, label: string) => onChange({ targetId: v, label: node.label || label });
+  // The step is named after what it runs, and renamed when that changes,
+  // unless somebody typed its name (src/lib/workflows.ts).
+  const name = (v: string, label: string, listed: string[]) =>
+    onChange({ targetId: v, label: stepLabelAfterPick(node.label, listed, label) });
 
   switch (node.kind) {
     case "pipeline":

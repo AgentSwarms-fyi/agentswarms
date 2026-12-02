@@ -19,9 +19,53 @@
 // database. That is what lets the same decisions be tested exhaustively and
 // re-used by the runner, the editor and the run view without drifting.
 
+import { autoLabel } from "@/lib/autoLabel";
 import { normaliseAlertTrigger, type AlertTrigger } from "@/lib/workflowAlerts";
 
 export const WORKFLOW_NAME_MAX = 120;
+
+/**
+ * The longest name a step may have, in characters: the same 120 as a
+ * workflow, an agent or a swarm node.
+ *
+ * FOUND FROM THE UI. The step's Label box took any length, and a step named
+ * after what it runs took the whole name of that notebook or pipeline, which
+ * nothing bounded either.
+ */
+export const STEP_LABEL_MAX = 120;
+
+/** `label` cut to STEP_LABEL_MAX characters, never through the middle of an emoji. */
+export function clampStepLabel(label: string): string {
+  const chars = Array.from(label);
+  return chars.length > STEP_LABEL_MAX ? chars.slice(0, STEP_LABEL_MAX).join("") : label;
+}
+
+/**
+ * A step's name after a different notebook, swarm, pipeline (and so on) is
+ * picked for it: the new one's name, at most 20 characters (autoLabel),
+ * unless the step carries a name somebody typed.
+ *
+ * FOUND FROM THE UI. A pick only named the step while its name was empty, so
+ * the first pick named it and every later one kept the first name: a step
+ * that ran notebook B stayed called after notebook A. And it took the whole
+ * name, so a long notebook title went across the canvas.
+ *
+ * A name counts as typed when it is not empty and is not a name the picker
+ * gave (now, or as a whole or 120-character name before names were cut to
+ * 20) to anything it lists, the one it ran before included.
+ */
+export function stepLabelAfterPick(
+  current: string,
+  listedNames: readonly string[],
+  picked: string,
+): string {
+  const typed = current.trim();
+  const fromList = listedNames.some(
+    (name) =>
+      autoLabel(name) === typed || clampStepLabel(name).trim() === typed || name.trim() === typed,
+  );
+  return !typed || fromList ? autoLabel(picked) : current;
+}
 export const MAX_NODES = 60;
 
 /**
@@ -768,6 +812,9 @@ export function validateWorkflow(w: { name: string; graph: WorkflowGraph }): str
     seen.add(n.id);
     if (!NODE_KINDS.includes(n.kind)) return `Unknown step type ${n.kind}`;
     const named = n.label || NODE_KIND_LABEL[n.kind];
+    if (Array.from(n.label ?? "").length > STEP_LABEL_MAX) {
+      return `A step's name is at most ${STEP_LABEL_MAX} characters: "${Array.from(n.label).slice(0, 40).join("")}…" is longer`;
+    }
     if ((n.retries ?? 0) < 0 || (n.retries ?? 0) > MAX_RETRIES) {
       return `"${named}" asks for more than ${MAX_RETRIES} retries`;
     }
