@@ -66,8 +66,8 @@ on it (see the `slack_workspaces` entry for an example).
 and `authenticated`, and clients reach it only through functions) needs an
 `rpc` as well: a function from the same migration that takes no arguments,
 is `IMMUTABLE` or `STABLE`, and is granted to `authenticated`. Reading such
-a table is refused even when it exists, so without one the check would log
-a 401 on every page and prove nothing. A check with an `rpc` runs once per
+a table is refused whenever it is there, so without one the check logs a
+401 in the console on every page of a healthy install. A check with an `rpc` runs once per
 page load, when someone is first signed in, as them; a signed-out visitor
 never sends it. A `PGRST202` ("function not found") reports the table as
 missing. See the `trash_items` entry. A unit test
@@ -102,10 +102,13 @@ code mismatch is the first thing to check.
 ## Limitations (by design)
 
 - **Tables closed to client roles need an `rpc`.** If the `anon`/
-  `authenticated` role has no `GRANT` at all on a table, Postgres rejects
-  the read on permission grounds, so a plain check on it can only pass, and
-  logs a 401 doing so. Give such a check an `rpc` (see above); it then runs
-  only for someone signed in.
+  `authenticated` role has no `GRANT` at all on a table, the read is
+  refused whenever the table is there, and the browser logs a 401 on every
+  page load. A missing table or column is still named before the
+  permission check (`PGRST205`, `42703`), so a plain check is not blind,
+  only noisy. Give such a check an `rpc` (see above); it then runs only for
+  someone signed in, so a signed-out visitor no longer finds that table
+  missing.
 - **The curated list only covers what maintainers remember to add.**
   That's what the reactive fetch interceptor is for — treat the proactive
   list as "catch the common ones immediately," not as exhaustive coverage.

@@ -109,6 +109,48 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-02 — R580: the schema check logged a 401 on every page
+
+**Why this round.** Seen on every page during R579's UI test and filed then.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A 401 in the console on every page | S3 | The startup schema check reads each table on its curated list with the publishable key. `trash_items` is revoked from `anon` and `authenticated` by design (the trash is reached only through its functions), so on every healthy install, every page load, signed in or not, was refused with 401 `42501`. The check reads a permission error as no schema problem, so nothing broke, but a refused request on every page reads as a broken install and buries real errors. |
+| The round's own docs overstated it | S3 | **Found writing up this round, before the push.** This round's first docs said a plain check on such a table "can only pass" and proves nothing. On the gateway, with the publishable key alone, a missing table answers **404 `PGRST205`** and a missing column **400 `42703`**: both are named before the permission check. So the old check did find a missing trash migration; only the noise had to go. The docs and the code comment now say so. |
+
+**What changed.**
+- **A check on a table closed to client roles names a function** from the same migration (`rpc` in `REQUIRED_SCHEMA_CHECKS`; for the trash, `trash_retention()`, which only returns its 30 days).
+- **When it runs:** once per page load, after someone signs in, with their token. The signed-out pass skips it, so a signed-out visitor sends nothing the database must refuse. It runs from a timer outside the sign-in callback, because a call made inside that callback can stall the auth client. A token refresh or a second sign-in does not repeat it.
+- **What counts as missing:** `PGRST202` ("function not found") reports the table missing. A refusal or a dropped connection reports nothing, as with the table checks.
+- **The probe client** never holds a session, so it no longer starts a token-refresh timer.
+
+**Trade-off, said in the docs.** A signed-out visitor no longer finds a missing trash migration; the first signed-in page does.
+
+**Checked and sound.**
+- **Guard test:** `tests/unit/schemaHealthSignedIn.test.ts` replays every migration's `REVOKE` and `GRANT`, and fails if a check without an `rpc` names a table `anon` may not read. It also checks that each `rpc` function:
+  - takes no arguments and is `IMMUTABLE` or `STABLE`;
+  - is granted to `authenticated`;
+  - is created in the migration that creates its table.
+- **12 mutants killed.** Each mutant did one of these:
+  - dropped the trash check's `rpc`;
+  - ran rpc checks while signed out, or for a signed-out event;
+  - sent the call without the person's token;
+  - read any error as a missing function;
+  - never marked the checks started, or dropped the empty-token guard;
+  - called from inside the sign-in callback;
+  - let the probe client refresh tokens;
+  - dropped the unsubscribe;
+  - left the guard not watching;
+  - sent an rpc check down the table path.
+- **One survived at first:** calling from inside the callback. The test then asserted only after timers; it now runs every promise job first and requires that no request has started.
+
+**On the 8080 stack:**
+- **Signed in:** this round's build sends no `trash_items` request and calls `rpc/trash_retention` once (200). A page change inside the app does not repeat the call.
+- **Signed out:** only the four table checks run.
+- **Console:** neither load added a 401.
+
+The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-02 — R579: reports and governed metrics read the lake query by query
 
 **Why this round.** R578 held a dashboard refresh to one snapshot and said what it left out: governed metrics, and everything that is not a dashboard. Reports were the next place where several queries print side by side.

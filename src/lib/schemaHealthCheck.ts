@@ -37,8 +37,11 @@ export type SchemaCheck = {
    * For a table no client role may read (clients reach it only through
    * functions): a function from the same migration, called with no
    * arguments, whose absence means the table is missing too. Reading such a
-   * table is refused with a 401 even when it exists — on every page load, for
-   * every visitor — and proves nothing. The function is granted to signed-in
+   * table is refused with a 401 whenever it is there, so on a healthy install
+   * every page load, for every visitor, logged one. (A missing table or column
+   * is still named before the permission check — `PGRST205`, `42703` — so the
+   * plain read did find a missing migration; it was the noise that had to
+   * go.) The function is granted to signed-in
    * people only, so this check runs once someone is signed in
    * (`checkSignedInSchemaHealth`) and never for a signed-out visitor. Pick
    * one that is cheap and changes nothing.

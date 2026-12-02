@@ -15,6 +15,25 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-02 — R580: no 401 from the schema check on every page
+
+Driven on the 8080 stack in a fronted tab in the Browser pane, on the build before this round and on this round's build.
+- **How requests were read:** from the page's own resource timings (`performance.getEntriesByType('resource')`, with each response's status), which keep every request of a load. The pane's network log drops entries.
+- **Signed out:** `http://127.0.0.1:8080`, a different origin from `localhost:8080`, so it holds no session and nobody was signed out.
+- **Console:** the pane keeps errors from earlier loads, so 401 lines were counted before and after each load.
+- **Gateway answers:** read from the page with the session's token or the publishable key; neither was printed.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Signed in, `/my-work`, **before this round's build** | Page loaded, requests read | `trash_items?select=*&limit=0` **401**. The other four checks (`user_data_tables` twice, `slack_workspaces`, `object_marks`) 200 |
+| Signed out, `127.0.0.1:8080/`, **before** | The same | The same five requests; `trash_items` **401** |
+| The trash function, signed in | `POST rpc/trash_retention` from the page | **200** `"30 days"`. A function that does not exist: **404 `PGRST202`** "Could not find the function public.… without parameters in the schema cache". The trash function with the publishable key alone: **401 `42501`** |
+| A plain read with the publishable key, this round's build | `trash_items`, a table that does not exist, and a column that does not exist on `trash_items` | **401 `42501`**, **404 `PGRST205`**, **400 `42703`**: a missing table or column is named before the permission check |
+| Signed in, `/my-work`, this round's build | Page loaded, requests read | The four table checks 200; **no `trash_items` request**; `POST rpc/trash_retention` **once, 200**; no response of 400 or more |
+| Signed in, to **Runs** from the sidebar | Requests read | Still **one** `rpc/trash_retention`: a page change inside the app does not repeat it. No 401 |
+| Signed in, `/my-work` reloaded | Requests read; console 401 lines counted | No `trash_items`, one function call (200), nothing of 400 or more. Console 401 lines **8 before, 8 after**: none new |
+| Signed out, `127.0.0.1:8080/`, this round's build | Requests read; console 401 lines counted | Only the four table checks, all 200; **no `trash_items`, no function call**, nothing of 400 or more. Console 401 lines **1 before, 1 after** |
+
 ## 2026-12-02 — R579: reports and governed metrics read the lake at one moment
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane. Readings were added from the Lakehouse SQL editor in a second tab, three at a time.
