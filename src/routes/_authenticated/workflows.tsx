@@ -12,7 +12,7 @@
 // working the moment there were more than about six kinds — fifteen buttons
 // wrapped over three lines, pushed the canvas down the screen, and said
 // nothing about which of them belonged together.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -31,7 +31,9 @@ import {
   type Node as FlowNode,
   type NodeChange,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
+import { clickedNodeCornerInView } from "@/lib/canvasPlacement";
 import "@xyflow/react/dist/style.css";
 import {
   CheckCircle2,
@@ -438,7 +440,20 @@ function WorkflowsPage() {
   const declared = graph.params ?? [];
   const undeclared = referencedParams(graph).filter((p) => !declared.some((d) => d.name === p));
 
+  // FOUND FROM THE UI. A step clicked in from the palette went to a fixed spot
+  // that moved right with every step (x 60 + 40 per step), wherever the
+  // canvas was panned or zoomed. On a moved or zoomed canvas it appeared out
+  // of sight and had to be scrolled to. Now it lands in the middle of what
+  // you can see (the canvas works it out, src/lib/canvasPlacement.ts, the
+  // same as the swarm canvas), a step down-right past any step already there.
+  const placeNewStep = useRef<(() => { x: number; y: number } | null) | null>(null);
+
   const addNode = (kind: WorkflowNodeKind) => {
+    // The old spot only while the canvas is not ready to say where it is.
+    const spot = placeNewStep.current?.() ?? {
+      x: 60 + graph.nodes.length * 40,
+      y: 60 + (graph.nodes.length % 5) * 90,
+    };
     const n: WorkflowNode = {
       id: newNodeId(),
       kind,
@@ -457,8 +472,8 @@ function WorkflowsPage() {
           : kind === "ml_deploy"
             ? { mode: "production" }
             : undefined,
-      x: 60 + graph.nodes.length * 40,
-      y: 60 + (graph.nodes.length % 5) * 90,
+      x: spot.x,
+      y: spot.y,
     };
     setGraph((g) => ({ ...g, nodes: [...g.nodes, n] }));
     setNodeId(n.id);
@@ -877,6 +892,7 @@ function WorkflowsPage() {
                 onSelect={setNodeId}
                 states={statesByNode}
                 showingRun={openRun?.run.state ?? null}
+                placeNewStep={placeNewStep}
               />
             </>
           ) : (
@@ -1135,6 +1151,7 @@ function WorkflowCanvas({
   onSelect,
   states,
   showingRun,
+  placeNewStep,
 }: {
   graph: WorkflowGraph;
   onChange: (g: WorkflowGraph) => void;
@@ -1142,9 +1159,26 @@ function WorkflowCanvas({
   onSelect: (id: string | null) => void;
   states: Record<string, { state: WorkflowNodeState; attempt: number }>;
   showingRun: string | null;
+  /** Set here, read by the palette: where a clicked step should go. */
+  placeNewStep: RefObject<(() => { x: number; y: number } | null) | null>;
 }) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
+
+  // The middle of the visible canvas, in canvas coordinates, so pan and
+  // zoom are counted; null until React Flow is ready.
+  const areaRef = useRef<HTMLDivElement | null>(null);
+  const flowRef = useRef<ReactFlowInstance | null>(null);
+  useEffect(() => {
+    placeNewStep.current = () => {
+      const area = areaRef.current?.getBoundingClientRect();
+      const flow = flowRef.current;
+      return area && flow ? clickedNodeCornerInView(area, flow) : null;
+    };
+    return () => {
+      placeNewStep.current = null;
+    };
+  }, [placeNewStep]);
 
   // Node state lives here and the graph is synced FROM it, because ReactFlow
   // stores measured dimensions on the node objects and rebuilding them every
@@ -1256,8 +1290,11 @@ function WorkflowCanvas({
   );
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
+    <div ref={areaRef} className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
       <ReactFlow
+        onInit={(instance) => {
+          flowRef.current = instance;
+        }}
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
