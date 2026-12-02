@@ -1,12 +1,15 @@
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useState, useRef } from "react";
+import { useEffect, useId, useMemo, useState, useRef, type Ref } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import * as chatHistory from "@/lib/chatHistory";
 import { CHAT_SEARCH_MAX, groupChatsByDate, markChatUsed, searchChats } from "@/lib/chatList";
+import { CHAT_SIDEBAR_MIN } from "@/lib/chatSidebarPane";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useChatSidebarPane } from "@/hooks/use-chat-sidebar-pane";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,6 +63,7 @@ import {
 } from "lucide-react";
 import { parseFileToText } from "@/lib/fileParsers";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
+import { ChatRail } from "@/components/playground/ChatRail";
 import { ExcelIcon, PptIcon, WordIcon } from "@/components/playground/FileTypeIcons";
 import { DocGenBar } from "@/components/playground/DocGenBar";
 import { AdhocToolsMenu } from "@/components/playground/AdhocToolsMenu";
@@ -281,6 +285,8 @@ function PlaygroundPage() {
   const gatherDocContextFn = useServerFn(gatherDocContext);
   const dataScopeRef = useRef<DocScope>("sample");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The desktop chat list: dragged wider or narrower, or folded to a rail.
+  const chatPane = useChatSidebarPane();
   // Developer inspector (request/tools/trace) — collapsed by default so the
   // chat is the star; the choice is remembered per browser.
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(() => {
@@ -1636,15 +1642,46 @@ function PlaygroundPage() {
         </SheetContent>
       </Sheet>
 
-      {/* Desktop sidebar */}
-      <div className="hidden md:flex w-64 flex-col border-r border-border bg-card/50">
-        <ChatSidebar
-          conversations={conversations}
-          activeConvo={activeConvo}
-          onSelect={setActiveConvo}
-          onNew={createConversation}
-          onDelete={deleteConversation}
-          onRename={renameConversation}
+      {/* Desktop sidebar: drag its right edge to resize it, or to fold it to
+          a rail of chat icons; a click on the edge, or the keyboard there,
+          folds and opens it too. */}
+      <div
+        ref={chatPane.paneRef}
+        style={{ width: chatPane.width }}
+        className={cn(
+          "relative hidden shrink-0 flex-col border-r border-border bg-card/50 md:flex",
+          !chatPane.dragging &&
+            "transition-[width] duration-200 ease-out motion-reduce:transition-none",
+        )}
+      >
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
+          {chatPane.pane.collapsed ? (
+            <ChatRail
+              conversations={conversations}
+              activeConvo={activeConvo}
+              onSelect={setActiveConvo}
+              onNew={createConversation}
+              onSearch={chatPane.expandToSearch}
+            />
+          ) : (
+            // At least the narrowest width, so while it opens the list is
+            // uncovered as the edge moves, rather than squeezed.
+            <div className="flex h-full flex-col" style={{ minWidth: CHAT_SIDEBAR_MIN }}>
+              <ChatSidebar
+                conversations={conversations}
+                activeConvo={activeConvo}
+                onSelect={setActiveConvo}
+                onNew={createConversation}
+                onDelete={deleteConversation}
+                onRename={renameConversation}
+                searchRef={chatPane.searchRef}
+              />
+            </div>
+          )}
+        </div>
+        <div
+          {...chatPane.handleProps}
+          className="absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-primary/40 focus-visible:after:bg-primary data-[dragging]:after:bg-primary"
         />
       </div>
 
@@ -2890,6 +2927,7 @@ function ChatSidebar({
   onNew,
   onDelete,
   onRename,
+  searchRef,
 }: {
   conversations: Conversation[];
   activeConvo: string;
@@ -2897,6 +2935,7 @@ function ChatSidebar({
   onNew: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  searchRef?: Ref<HTMLInputElement>;
 }) {
   // Inline rename: a pencil turns the title into an input in place. Enter or
   // blur saves, Escape abandons. Nothing modal for a two-word edit.
@@ -2931,6 +2970,7 @@ function ChatSidebar({
             className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
           />
           <Input
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
