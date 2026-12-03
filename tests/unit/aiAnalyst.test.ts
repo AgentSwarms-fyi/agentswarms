@@ -157,7 +157,9 @@ describe("plan parsing", () => {
 });
 
 describe("self-check parsing", () => {
-  it("aligns checks to steps, defaults to pass, keeps only real refinements", () => {
+  // R585: a step with no verdict used to default to "pass" — a green "Check
+  // passed" that nothing had checked. It is now marked unreviewed.
+  it("aligns checks to steps, never passes one without a verdict, keeps only real refinements", () => {
     const out = parseCheckResponse(
       {
         checks: [
@@ -174,8 +176,8 @@ describe("self-check parsing", () => {
       note: "empty result",
       refined_sql: "SELECT 2",
     });
-    expect(out.checks[1]).toEqual({ verdict: "pass", note: "" });
-    expect(out.checks[2]).toEqual({ verdict: "pass", note: "" });
+    expect(out.checks[1]).toEqual({ verdict: "suspect", note: "", unreviewed: true });
+    expect(out.checks[2]).toEqual({ verdict: "suspect", note: "", unreviewed: true });
     expect(out.headline).toBe(1);
   });
 

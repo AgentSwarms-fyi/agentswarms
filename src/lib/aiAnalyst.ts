@@ -1294,9 +1294,11 @@ export function buildCheckPrompt(args: {
       addsUpRule,
     userPrompt:
       `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}QUESTION: ${args.question}\n\n${stepBlocks}\n\n` +
-      `Return JSON: { "checks": [ { "verdict": "pass|suspect", "note": "one sentence", ` +
+      `Return JSON: { "checks": [ { "step": 1, "verdict": "pass|suspect", "note": "one sentence", ` +
       `"refined_sql": "SELECT ... (only when correcting)" } ], ` +
-      `"headline": <index of the step whose result best answers the question, 0-based> }`,
+      `"headline": <index of the step whose result best answers the question, 0-based> }\n` +
+      `"checks" has one entry for EVERY step, ${args.steps.length} in all, in step order, each ` +
+      `with its step number; a step that passes still gets its entry.`,
   };
 }
 
@@ -1819,24 +1821,67 @@ export function parseSynthesisReply(raw: unknown): { answer: string; followUps: 
   return { answer, followUps };
 }
 
+/** One step's verdict from the self-check's reply (parseCheckResponse). */
+export type ParsedCheck = {
+  verdict: "pass" | "suspect";
+  note: string;
+  refined_sql?: string;
+  /** The reply gave this step no verdict: nothing reviewed it. */
+  unreviewed?: true;
+};
+
+/**
+ * Said on a step the self-check gave no verdict for. A note the reply wrote
+ * without a verdict is not repeated: unjudged, it may be the very false alarm
+ * the write-up would then carry as a caveat (R584).
+ */
+export const UNREVIEWED_NOTE = "The self-check gave no verdict for this step — not self-checked.";
+
 export function parseCheckResponse(
   raw: unknown,
   stepCount: number,
 ): {
-  checks: Array<{ verdict: "pass" | "suspect"; note: string; refined_sql?: string }>;
+  checks: ParsedCheck[];
   headline: number;
 } {
   const o = (raw ?? {}) as { checks?: unknown; headline?: unknown };
   const list = Array.isArray(o.checks) ? o.checks : [];
-  const checks = Array.from({ length: stepCount }, (_, i) => {
-    const c = (list[i] ?? {}) as { verdict?: unknown; note?: unknown; refined_sql?: unknown };
-    const verdict = c.verdict === "suspect" ? ("suspect" as const) : ("pass" as const);
-    const note = typeof c.note === "string" ? c.note.trim() : "";
+  // Each entry names its step (the prompt asks for it); one that does not is
+  // read by its position. A reply that skips a step used to shift every
+  // later verdict onto the wrong step, and the step left over passed.
+  const stepOf = (c: unknown): number | null => {
+    const s = (c as { step?: unknown }).step;
+    const n = typeof s === "number" ? s : typeof s === "string" && /^\s*\d+\s*$/.test(s) ? +s : NaN;
+    return Number.isInteger(n) ? n : null;
+  };
+  const entries = list.filter((c): c is object => !!c && typeof c === "object");
+  // The same reply's headline is 0-based: a model that numbers its steps from
+  // 0 too is read that way, rather than losing its first entry.
+  const fromZero = entries.some((c) => stepOf(c) === 0);
+  const slots: Array<Record<string, unknown> | undefined> = Array.from({ length: stepCount });
+  list.forEach((c, p) => {
+    if (!c || typeof c !== "object") return;
+    const s = stepOf(c);
+    const at = s === null ? p : fromZero ? s : s - 1;
+    if (at >= 0 && at < stepCount && slots[at] === undefined) {
+      slots[at] = c as Record<string, unknown>;
+    }
+  });
+  const checks = slots.map((c): ParsedCheck => {
+    const v = typeof c?.verdict === "string" ? c.verdict.trim().toLowerCase() : "";
+    const note = typeof c?.note === "string" ? c.note.trim() : "";
     const refined =
-      typeof c.refined_sql === "string" && c.refined_sql.trim().length > 0
+      typeof c?.refined_sql === "string" && c.refined_sql.trim().length > 0
         ? c.refined_sql.trim()
         : undefined;
-    return { verdict, note, ...(refined ? { refined_sql: refined } : {}) };
+    const base = { note, ...(refined ? { refined_sql: refined } : {}) };
+    if (v === "pass" || v === "suspect") return { verdict: v, ...base };
+    // A correction says there was a concern, whatever the verdict field held.
+    if (refined) return { verdict: "suspect", ...base };
+    // NO VERDICT IS NOT A PASS. Measured on the 8080 stack: the review
+    // answered one entry for a two-step analysis, and the second step showed
+    // a green "Check passed" that nothing had checked.
+    return { verdict: "suspect", ...base, unreviewed: true };
   });
   const h = typeof o.headline === "number" ? Math.trunc(o.headline) : 0;
   const headline = h >= 0 && h < stepCount ? h : 0;
@@ -2673,7 +2718,9 @@ export async function runAnalystTurn(args: {
           : null;
         // A "they do not add up" concern over rows that do (stepsThatAddUp).
         const agrees =
-          (c.refined_sql || c.verdict === "suspect") && claimsFiguresDisagree(c.note)
+          !c.unreviewed &&
+          (c.refined_sql || c.verdict === "suspect") &&
+          claimsFiguresDisagree(c.note)
             ? addsUpNow().find((a) => a.total === i || a.parts === i)
             : undefined;
         if (c.refined_sql && step.forecast) {
@@ -2800,6 +2847,12 @@ export async function runAnalystTurn(args: {
                 `${(e as Error).message} — so the original result above stands.)`,
             };
           }
+        } else if (c.unreviewed) {
+          // Said, as "Self-check unavailable" is when the whole call fails.
+          step.check = {
+            verdict: "suspect",
+            note: pre ? `${pre.note} ${UNREVIEWED_NOTE}` : UNREVIEWED_NOTE,
+          };
         } else {
           step.check = pre
             ? {

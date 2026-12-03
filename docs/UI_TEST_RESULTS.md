@@ -15,17 +15,31 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R585: "Check passed" only when the self-check gave a verdict
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane. The "before" row is R584's control run, on R584's build; the rest are on this round's build.
+- **Analyst and question:** the same as R583 and R584: the "Lakehouse analyst" (gpt-4o-mini), asked "In live_test.readings, how many readings are there in total, and how many readings does each site have?". It planned a total (555) and a count by site (East 186, South 186, North 183).
+- **What was read:** a wrapper in the page saved the self-check's raw reply and the prompts the page sent, so each row below says what the model answered, not only what the badge showed. In one run it also cut the reply down to its first entry, the shape R584 measured. It was removed afterwards.
+- **Fixtures left:** three new analyses on the Lakehouse analyst.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Ask, **R584's build**, nothing replaced (R584's control run) | The raw reply, then the answer | The reply held **one** entry for two steps: `{ verdict: "pass", note: "" }`, with no step number. Step 2 showed "**Check passed.**", a verdict nobody gave |
+| Ask, this round's build, nothing replaced | The review prompt, the raw reply, the answer | The prompt ended "`"checks"` has one entry for EVERY step, 2 in all, in step order, each with its step number; a step that passes still gets its entry". The reply held **two** entries, `step: 1` and `step: 2`, both pass. Both steps showed "Check passed", each from its own verdict. Findings: total 555; East 186, South 186, North 183 |
+| Ask again, this round's build, nothing replaced | The raw reply, the answer | The same: two numbered entries, both pass; both steps "Check passed" |
+| Ask, this round's build, reply cut to its first entry | The answer, then the write-up prompt | Step 1: "Check passed." Step 2: "**Flagged.** The self-check gave no verdict for this step — not self-checked." The write-up prompt carried "CHECK: suspect — The self-check gave no verdict for this step — not self-checked." beside the ADDS UP line on step 2. Findings unchanged: total 555; East 186, South 186, North 183; no caveat |
+
 ## 2026-12-03 — R584: figures that add up are never flagged as disagreeing
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R583's) and on this round's build.
 - **Analyst and question:** the same as R583: the "Lakehouse analyst" (gpt-4o-mini), asked "In live_test.readings, how many readings are there in total, and how many readings does each site have?". It planned a total (`SELECT COUNT(*) … LIMIT 2`, 555) and a count by site (East 186, South 186, North 183).
-- **How the false alarm was produced:** the model raises it often but not every time (2 of 2 runs on R583's build, 0 of 2 on this one). So a wrapper in the page replaced the self-check's reply for step 2 with "suspect" and a stand-in note ("the total does not match the sum by site"). It kept the model's real reply for the record, read the prompts the page sent, and was removed afterwards.
+- **How the false alarm was produced:** the model raised it in 2 of 2 runs on R583's build. On this round's build it gave step 2 **no verdict at all** in both runs (corrected in R585: this entry first read that as a pass). So a wrapper in the page replaced the self-check's reply for step 2 with "suspect" and a stand-in note ("the total does not match the sum by site"). It kept the model's real reply for the record, read the prompts the page sent, and was removed afterwards.
 - **Fixtures left:** three new analyses on the Lakehouse analyst: before, after, and a control with nothing replaced.
 
 | Surface | What was driven | Result |
 | --- | --- | --- |
 | Ask, **before this round's build**, review reply replaced | The answer read | The model's own review had **flagged** step 2 already: "the total count of readings (555) does not match the sum of readings by site (555)". With the stand-in note, step 2 was flagged and the findings said "the total of 555 does not match the sum of readings by site, which is 555 (186 + 186 + 183 = 555), indicating a potential issue". The review prompt carried no sum |
-| Ask, this round's build, nothing replaced (control) | The prompts read, then the answer | The review and the write-up prompts both carried, on step 2: "ADDS UP: its 3 rows of reading_rows sum to 555, exactly step 1's reading_rows; computed from the rows, so these two steps agree", and each its rule. The model **passed** both steps. Findings: total 555; East 186, South 186, North 183; no caveat |
+| Ask, this round's build, nothing replaced (control) | The prompts read, then the answer | The review and the write-up prompts both carried, on step 2: "ADDS UP: its 3 rows of reading_rows sum to 555, exactly step 1's reading_rows; computed from the rows, so these two steps agree", and each its rule. The model's reply held **one** entry, a pass for step 1, and nothing for step 2; the page filled the gap with "Check passed" (corrected in R585, which fixes that). Findings: total 555; East 186, South 186, North 183; no caveat |
 | Ask, this round's build, review reply replaced | The answer read | The concern was **overruled**. Step 2: "**Check passed.** This step's 3 rows of reading_rows add up to 555, exactly step 1's reading_rows, checked from the rows; the self-review's concern that they disagree does not hold." The write-up received that note and the ADDS UP line; the findings carried **no caveat** |
 
 ## 2026-12-02 — R583: the self-check never turns one step into another

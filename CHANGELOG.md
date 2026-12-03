@@ -1217,6 +1217,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **"Check passed" only when the self-check gave a verdict** (R585). The
+  self-check's reply was read by position, and a step it left out was
+  filled in as passed. On the 8080 stack the review answered one entry for a
+  two-step analysis, twice, and the second step showed a green "Check
+  passed" that nothing had checked (R584's record first read it as a pass,
+  and has been corrected). The review is now asked for one numbered entry
+  per step, entries land on the step they name (numbered from 1 or from 0),
+  and a step without a verdict is shown flagged as "not self-checked". A note
+  written without a verdict is not repeated, so the write-up never carries an
+  unjudged concern as a caveat.
+
 - **Figures that add up are never flagged as disagreeing** (R584). An
   analyst's self-check flagged a count by site of 186 + 186 + 183 because "the
   total count of readings (555) does not match the sum of readings by site

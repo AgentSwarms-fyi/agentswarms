@@ -109,6 +109,39 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-03 — R585: "Check passed" on a step nothing had checked
+
+**Why this round.** Found reading R584's own UI test. In both runs on R584's build, the review's reply held one entry for a two-step analysis, and step 2 still showed "Check passed". R584's record took that badge for the model's verdict and said so; it has been corrected.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A step without a verdict passed | S2 | `parseCheckResponse` filled every step the reply left out, and every unrecognised verdict, with "pass". On the 8080 stack the by-site step showed a green "Check passed" that nothing had judged. The same file already refused this when the whole check call fails ("never silently pretend they passed"); a short reply slipped past it. |
+| A skipped step shifted the others | S3 | Entries were read by position only, so a reply that left out step 1 gave step 1 the verdict meant for step 2, and step 2 the one meant for step 3. Nothing in the reply said which step an entry judged. |
+| A record read the badge, not the reply | S3 | R584's control row said "the model passed both steps", from the page. The wrapper had saved the raw reply, which showed one entry; it was not read. Corrected in both logs. |
+
+**What changed.**
+- **The review is asked for every step:** one entry per step, each with its step number, with the count stated ("3 in all"), and a passing step still gets its entry.
+- **Entries land on the step they name**, numbered from 1, or from 0 if any entry says 0 (the same reply's headline is 0-based). A number given as text counts. An entry for a step that does not exist, or a second one for the same step, is dropped. An entry with no number is read by its position.
+- **No verdict is not a pass.** A step without an entry, or with neither a recognised verdict (any case) nor a correction, is shown flagged with "The self-check gave no verdict for this step — not self-checked.", after any note written before the check. A correction without a verdict counts as a concern.
+- **An unjudged note is not repeated.** A note the reply gave without a verdict may be the very false alarm R584 overrules, and the write-up would carry it as a caveat; the sum check does not pass such a step either.
+- **Decided, not changed:** no new verdict value. "Flagged" with that note follows "Edited and re-run by hand — not self-checked." and "Self-check unavailable for this run.", so the badge, the PDF and the exports read it as they already do. The missing step is not asked again: a second review call is a cost on every short reply, and the numbered format is meant to make one rare.
+
+**Checked and sound.**
+- **15 mutants, all killed:**
+  - no verdict defaulting to pass, or flagged without saying it was unreviewed;
+  - entries placed by position only;
+  - steps never, or always, read as numbered from 0;
+  - a later entry overwriting an earlier one, and step numbers not range-checked;
+  - step numbers given as text ignored, and verdicts read with their case;
+  - a correction without a verdict treated as unreviewed;
+  - the sum check passing an unjudged note;
+  - no "not self-checked" branch, and the earlier note dropped;
+  - the prompt without step numbers, or without the every-step line.
+- **16 tests** in `analystCheckEveryStep.test.ts`, run through the parser, the prompt and `runAnalystTurn` with a scripted model, including the measured one-entry reply. One test in `aiAnalyst.test.ts` that pinned the old default ("defaults to pass") was changed to the new rule. The other analyst suites pass unchanged: 25 files, 516 tests.
+- **Full suite, after this round's build:** 1,030 files and 16,750 tests passed, 71 skipped (four files that need live services not running here, as in every round). Nothing timed out.
+
+**On the 8080 stack:** asked for the readings in total and by site, with nothing replaced, the model now answered both steps by number (`step: 1`, `step: 2`, both pass) in 2 of 2 runs, where R584's build had drawn one unnumbered entry in 2 of 2. With the reply cut to its first entry, step 2 showed "Flagged. The self-check gave no verdict for this step — not self-checked.", the write-up was told the same, and the findings were unchanged. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-03 — R584: figures that added up were flagged as disagreeing
 
 **Why this round.** The finding R583 left open. A total and a count by group are checked against each other by the model reading them, and it misreads them often: on R583's build it flagged 555 against 186 + 186 + 183 in both runs, and the findings repeat a flagged note without checking it.
@@ -133,7 +166,7 @@ Never infer it from what rendered.
 - **36 tests** in `analystAddsUp.test.ts`, run through `runAnalystTurn` and `resynthesizeTurn` with a scripted model, plus one in `analystMlSession.test.ts` (a forecast's periods are never added up against another step). The other analyst suites pass unchanged: 24 files, 500 tests.
 - **Full suite, after this round's build:** 1,029 files and 16,734 tests passed, 71 skipped (four files that need live services not running here, as in every round). Two files timed out in the full run (a DuckDB setup hook at 60 s, one analyst test at 20 s) and passed when re-run alone, 23 of 23.
 
-**On the 8080 stack:** with nothing replaced, this round's build gave the review the ADDS UP line and the model passed both steps. With the review's reply replaced by the false concern, step 2 passed with "add up to 555, exactly step 1's reading_rows, checked from the rows", and the findings carried no caveat. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+**On the 8080 stack:** with nothing replaced, this round's build gave the review and the write-up the ADDS UP line, and the findings carried no caveat. (Corrected in R585: this entry first said the model passed both steps. Its reply held one entry, for step 1, and the page showed "Check passed" on step 2 for a verdict that was never given.) With the review's reply replaced by the false concern, step 2 passed with "add up to 555, exactly step 1's reading_rows, checked from the rows", and the findings carried no caveat. The full table is in [UI test results](./UI_TEST_RESULTS.md).
 
 ### 2026-12-02 — R583: the self-check could turn one step into another
 

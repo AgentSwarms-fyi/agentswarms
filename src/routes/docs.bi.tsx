@@ -207,6 +207,13 @@ function BiPage() {
         sum counts: a breakdown of averages, or a step with its own filter, need not add up to
         anything, so a sum that misses is left to the self-check.
       </P>
+      <P>
+        <strong>&ldquo;Check passed&rdquo; means a verdict was given.</strong> The self-check
+        answers each step by its number. A step its reply leaves out, or answers with no verdict, is
+        shown flagged as <em>not self-checked</em>, as a step you edited by hand is, never as
+        passed; a note it wrote without a verdict is not repeated, so the write-up never carries an
+        unjudged concern as a caveat.
+      </P>
       <H3 id="analyst-charts">Charts, pinning and computed reasoning</H3>
       <P>
         <strong>Every step that has something to show gets its own chart</strong>, so a three-query
