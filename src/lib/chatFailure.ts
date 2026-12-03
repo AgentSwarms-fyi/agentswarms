@@ -18,6 +18,17 @@ export const PLATFORM_REFUSALS = [
   "conversation_too_large",
 ] as const;
 
+/**
+ * The route's refusals that carry their sentence in `error` and a code in
+ * `code`: an agent's input guardrails (422). FOUND WHILE DOCUMENTING THE
+ * AGENT FORM: the sentence was read as a provider's, so a refusal was shown
+ * as "openrouter: Input was blocked…", and one quoting a restricted topic
+ * such as "credit cards" or "rate limits" matched the credit or rate-limit
+ * test and opened the pick-another-model dialog, every model in which the
+ * same guardrail refuses.
+ */
+export const PLATFORM_REFUSAL_CODES = ["GUARDRAIL_INPUT_BLOCKED"] as const;
+
 export type ChatFailureReason = "rate_limit" | "credits" | "platform" | "error";
 
 export function classifyChatFailure(
@@ -30,6 +41,13 @@ export function classifyChatFailure(
       ? (body as { error: string }).error
       : null;
   if (code && (PLATFORM_REFUSALS as readonly string[]).includes(code)) return "platform";
+  const refusalCode =
+    body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
+      ? (body as { code: string }).code
+      : null;
+  if (refusalCode && (PLATFORM_REFUSAL_CODES as readonly string[]).includes(refusalCode)) {
+    return "platform";
+  }
   if (status === 429) return "rate_limit";
   if (status === 402 || /credit|payment required|insufficient/i.test(message)) return "credits";
   if (/rate limit|too many requests/i.test(message)) return "rate_limit";

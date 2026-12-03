@@ -59,6 +59,28 @@ describe("classifyChatFailure", () => {
     expect(classifyChatFailure(500, "not json", "Request failed (500)")).toBe("error");
   });
 
+  it("names an agent's guardrail refusal as the platform's, whatever its sentence says", () => {
+    // FOUND WHILE DOCUMENTING THE AGENT FORM: a refusal quoting a restricted
+    // topic read as a provider's credit or rate-limit failure.
+    for (const sentence of [
+      `This agent isn't allowed to discuss "credit cards".`,
+      `This agent isn't allowed to discuss "rate limits".`,
+      "Input was blocked by a prompt-injection guardrail. Rephrase and try again.",
+    ]) {
+      expect(
+        classifyChatFailure(422, { error: sentence, code: "GUARDRAIL_INPUT_BLOCKED" }, sentence),
+        sentence,
+      ).toBe("platform");
+    }
+    // The route sends exactly this code.
+    const route = readFileSync("src/routes/api/chat.ts", "utf8");
+    expect(route).toContain('code: "GUARDRAIL_INPUT_BLOCKED",');
+    // And only an exact code counts.
+    expect(
+      classifyChatFailure(500, { error: "credit", code: "GUARDRAIL_INPUT_BLOCKED_X" }, "credit"),
+    ).toBe("credits");
+  });
+
   it("does not take a provider's message in `error` for a platform code", () => {
     // An upstream failure carries its sentence in `error`; only an exact
     // code is the platform's.

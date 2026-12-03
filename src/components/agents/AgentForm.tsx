@@ -70,7 +70,12 @@ import { ModelCombobox } from "@/components/models/ModelCombobox";
 import { PromptLibraryPicker } from "@/components/prompts/PromptLibraryPicker";
 import { SkillPicker } from "@/components/skills/SkillPicker";
 import { isImageModelId } from "@/lib/providerSupport";
-import { PII_ENTITIES, PII_ENTITY_LABELS, type PiiEntity } from "@/utils/guardrails";
+import {
+  PII_ENTITIES,
+  PII_ENTITY_LABELS,
+  blockedPatternProblems,
+  type PiiEntity,
+} from "@/utils/guardrails";
 import { snapshotAgentVersion, toSnapshot } from "@/lib/agentVersions";
 
 type BuiltInTool = {
@@ -600,6 +605,13 @@ type Guardrails = {
   piiApplyTo: "input" | "output" | "both";
 };
 
+/** Why a blocked input pattern cannot be used, as the form says it. */
+function patternProblemText(p: { line: number; reason: "invalid" | "slow" }): string {
+  return p.reason === "slow"
+    ? `Blocked input pattern on line ${p.line} could take too long to check: it repeats a group that itself repeats. Simplify it.`
+    : `Blocked input pattern on line ${p.line} is not a valid regular expression, so it would block nothing.`;
+}
+
 const defaultGuardrails: Guardrails = {
   enableInputFilters: false,
   enableOutputFilters: false,
@@ -737,7 +749,7 @@ export function AgentForm({
     setProvider(instanceDefault.provider);
     setModel(instanceDefault.model);
   }, [instanceDefault]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [temperature, setTemperature] = useState(agent?.temperature || 0.7);
+  const [temperature, setTemperature] = useState(agent?.temperature ?? 0.7);
   const [maxTokens, setMaxTokens] = useState(agent?.max_tokens || 4096);
   const [n8nWebhook, setN8nWebhook] = useState(agent?.n8n_webhook_url || "");
   const [useN8n, setUseN8n] = useState(!!agent?.n8n_webhook_url);
@@ -1311,6 +1323,13 @@ export function AgentForm({
       null;
     if (lengthError) {
       toast.error(lengthError);
+      return;
+    }
+    // A pattern the engine cannot use is skipped there without a word, so an
+    // agent would look protected and block nothing. Refused here instead.
+    const badPattern = blockedPatternProblems(guardrails.blockedPatterns)[0];
+    if (badPattern) {
+      toast.error(patternProblemText(badPattern));
       return;
     }
     setLoading(true);
@@ -2454,6 +2473,15 @@ export function AgentForm({
                 <p className="text-xs text-muted-foreground">
                   Regex patterns to reject from user input (prompt injection defense).
                 </p>
+                {blockedPatternProblems(guardrails.blockedPatterns).map((p) => (
+                  <p
+                    key={p.line}
+                    className="text-[11px] text-amber-600 dark:text-amber-400"
+                    data-pattern-problem
+                  >
+                    {patternProblemText(p)}
+                  </p>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -3110,6 +3138,15 @@ export function AgentForm({
                 <p className="text-xs text-muted-foreground">
                   Connect open-source and hosted workflow engines. Open-source options are
                   highlighted.
+                </p>
+                {/* The same honesty as the guardrails panel: only n8n has a
+                    tool that calls it; the rest are kept with the agent and
+                    listed in its exported code. tests/unit/agentWorkflows. */}
+                <p className="mt-1 text-xs text-muted-foreground" data-workflows-disclosure>
+                  <span className="font-medium text-foreground">Called when the agent runs:</span>{" "}
+                  n8n, through the n8n workflow tool above.{" "}
+                  <span className="font-medium text-foreground">Saved, not yet called:</span> the
+                  others, which are kept with the agent and listed when it is exported as code.
                 </p>
               </div>
               <Badge variant="outline" className="text-xs">

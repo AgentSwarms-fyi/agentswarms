@@ -699,6 +699,9 @@ function PlaygroundPage() {
     let firstTokenReceived = false;
     let citations: Citation[] = [];
     let sources: Source[] = [];
+    // What the agent's output guardrails said about this answer (a missing
+    // citation, a redaction), shown under it and kept with it.
+    let guardrailWarnings: string[] = [];
 
     const startedAt = Date.now();
     // Ad-hoc tools for THIS conversation. The diagram "tool" is client-side
@@ -939,6 +942,17 @@ function PlaygroundPage() {
         );
       };
 
+      const applyGuardrailWarnings = (warnings: string[]) => {
+        guardrailWarnings = warnings;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, metadata: { ...(m.metadata || {}), guardrailWarnings: warnings } }
+              : m,
+          ),
+        );
+      };
+
       const applyCitations = (cits: Citation[]) => {
         citations = cits;
         setMessages((prev) =>
@@ -997,6 +1011,14 @@ function PlaygroundPage() {
             }
             if (currentEvent === "sources") {
               if (Array.isArray(parsed?.sources)) applySources(parsed.sources as Source[]);
+              continue;
+            }
+            if (currentEvent === "guardrail_warning") {
+              if (Array.isArray(parsed?.warnings)) {
+                applyGuardrailWarnings(
+                  (parsed.warnings as unknown[]).filter((w): w is string => typeof w === "string"),
+                );
+              }
               continue;
             }
             if (currentEvent === "tool") {
@@ -1059,6 +1081,7 @@ function PlaygroundPage() {
         metadata: {
           ...(citations.length > 0 ? { citations } : {}),
           ...(sources.length > 0 ? { sources } : {}),
+          ...(guardrailWarnings.length > 0 ? { guardrailWarnings } : {}),
         } as unknown as Json,
       });
 
@@ -1096,6 +1119,7 @@ function PlaygroundPage() {
             metadata: {
               ...(citations.length > 0 ? { citations } : {}),
               ...(sources.length > 0 ? { sources } : {}),
+              ...(guardrailWarnings.length > 0 ? { guardrailWarnings } : {}),
             } as unknown as Json,
           });
         } else {
@@ -3136,6 +3160,11 @@ function MessageBubble({
         detail: c.knowledgeBaseName,
         snippet: c.snippet,
       }));
+  const guardrailWarnings: string[] = Array.isArray(message.metadata?.guardrailWarnings)
+    ? (message.metadata.guardrailWarnings as unknown[]).filter(
+        (w): w is string => typeof w === "string",
+      )
+    : [];
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
@@ -3291,6 +3320,18 @@ function MessageBubble({
           <MemoryChip items={memoryUsed.items} summaryUsed={memoryUsed.summaryUsed} />
         )}
         {!isUser && sources.length > 0 && <Sources sources={sources} />}
+        {!isUser && guardrailWarnings.length > 0 && (
+          <ul className="mt-2 space-y-0.5" data-guardrail-warnings>
+            {guardrailWarnings.map((w) => (
+              <li
+                key={w}
+                className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400"
+              >
+                Guardrail: {w}
+              </li>
+            ))}
+          </ul>
+        )}
         {!isUser &&
           (() => {
             const widgets = parseWidgets(message.metadata?.widgets ?? []).filter(

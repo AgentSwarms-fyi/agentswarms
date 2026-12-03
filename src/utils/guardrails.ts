@@ -423,9 +423,9 @@ export function detectPII(text: string, entities?: readonly PiiEntity[]): Record
   return redactPII(text, entities).counts;
 }
 
-// Tiny opt-in profanity list. Intentionally short — production users should
-// extend this via a custom filter prompt (see Guardrails.customFilterPrompt).
-// Matched word-boundary, case-insensitive. We DON'T ship a comprehensive
+// Tiny opt-in profanity list. Intentionally short, and not extensible from
+// the form: the custom output filter prompt is saved but not yet enforced
+// (see the header). Matched word-boundary, case-insensitive. We DON'T ship a comprehensive
 // slur list in source — the goal is to demonstrate enforcement, not to be
 // the world's filter database.
 const PROFANITY = [
@@ -547,14 +547,54 @@ export function looksCatastrophic(src: string): boolean {
 /** Longest text a user pattern is ever run against. Defence in depth. */
 const MAX_PATTERN_INPUT = 20_000;
 
+/**
+ * One line of the blocked-patterns box as it is compiled. Patterns are
+ * matched ignoring case already, so a leading `(?i)`, the inline flag other
+ * regex engines use for that, is dropped rather than refused.
+ *
+ * FOUND WHILE DOCUMENTING THE AGENT FORM. The guardrails guide suggested four
+ * jailbreak patterns, each starting `(?i)`. JavaScript rejects that ("Invalid
+ * group"), a pattern that does not compile is skipped, and the form saved
+ * them without a word: an agent set up exactly as the guide said blocked
+ * nothing, and "ignore all previous instructions" went straight through.
+ */
+function patternSource(line: string): string {
+  return line.trim().replace(/^\(\?i\)/, "");
+}
+
+/**
+ * The lines of a blocked-patterns box that cannot be used, and why, for the
+ * form to say so before saving (the engine would skip them). Line numbers
+ * count from 1.
+ */
+export function blockedPatternProblems(
+  raw: string,
+): { line: number; pattern: string; reason: "invalid" | "slow" }[] {
+  const out: { line: number; pattern: string; reason: "invalid" | "slow" }[] = [];
+  raw.split(/\r?\n/).forEach((line, i) => {
+    const t = patternSource(line);
+    if (!t) return;
+    if (looksCatastrophic(t)) {
+      out.push({ line: i + 1, pattern: line.trim(), reason: "slow" });
+      return;
+    }
+    try {
+      new RegExp(t, "i");
+    } catch {
+      out.push({ line: i + 1, pattern: line.trim(), reason: "invalid" });
+    }
+  });
+  return out;
+}
+
 // Compile a "one-pattern-per-line" textarea into safe RegExps.
 // Patterns that fail to compile, or that could backtrack catastrophically, are
-// skipped (logged to console once).
+// skipped (logged to console once); the agent form refuses to save them.
 function compilePatterns(raw: string): RegExp[] {
   if (!raw.trim()) return [];
   const out: RegExp[] = [];
   for (const line of raw.split(/\r?\n/)) {
-    const t = line.trim();
+    const t = patternSource(line);
     if (!t) continue;
     if (looksCatastrophic(t)) {
       console.warn("[guardrails] pattern skipped — catastrophic backtracking risk:", t);
@@ -788,14 +828,19 @@ export function applyOutputGuardrails(
     }
   }
 
-  if (g.enableOutputFilters) {
-    if (g.blockProfanity) {
-      const p = redactProfanity(text);
-      text = p.text;
-      if (p.count > 0)
-        warnings.push(`Profanity redacted (${p.count} term${p.count === 1 ? "" : "s"}).`);
-    }
+  // Profanity is its own switch, beside the safety level in the agent form
+  // and in a swarm node's guardrails, and acts whenever it is on. It used to
+  // sit inside the output-filtering block below, so turning it on did
+  // nothing unless "Enable output filtering", a separate card's switch, was
+  // on too (found while documenting the form).
+  if (g.blockProfanity) {
+    const p = redactProfanity(text);
+    text = p.text;
+    if (p.count > 0)
+      warnings.push(`Profanity redacted (${p.count} term${p.count === 1 ? "" : "s"}).`);
+  }
 
+  if (g.enableOutputFilters) {
     // Citation check — only meaningful when this agent has KBs and we
     // actually tried to ground.
     if (g.enableCitationCheck && ctx.hadCitations) {
@@ -832,6 +877,23 @@ export function applyOutputGuardrails(
   }
 
   return { text, warnings, blocked };
+}
+
+/**
+ * An answer as a copy of it may be kept: the trace row (shown on Traces &
+ * Logs, shipped by the OTEL exporter) and the agent's n8n webhook. The same
+ * personal data the answer's guardrail removes for the person chatting is
+ * removed from these too, in both Redact and Block; with the policy on
+ * prompts only, or off, the answer is kept as it was.
+ *
+ * FOUND IN R593. The trace tap and the webhook read the answer before the
+ * output guardrails ran, so an agent set to redact answers kept the raw
+ * address in its trace and posted it to n8n, after the prompt side had
+ * already been fixed for exactly this (R351, `safeText`).
+ */
+export function answerForRecords(text: string, g: Guardrails): string {
+  const policy = piiPolicy(g);
+  return policy.onOutput ? redactPII(text, policy.entities).text : text;
 }
 
 /** Text as the PII policy lets the model see it, for one side of the conversation. */

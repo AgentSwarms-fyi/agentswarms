@@ -109,6 +109,35 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-04 — R593: settings on the agent form that did nothing, found by documenting it
+
+**Why this round.** The Agent Builder guide was rewritten as task pages that state every field's default, limits and effect. Each statement was checked against the form and against the server path that reads the field, and seven of them were false in the product, not only in the docs. Two were driven on 8080 before the fix (UI_TEST_RESULTS R593).
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Output guardrails never reached the screen | S1 | `/api/chat` streamed the model's text as it came and sent the checked text afterwards as a `guardrail_rewrite` event. No client read it: Agent Chat, the swarm canvas, scheduled and deployed swarms (`readChatStream`), the assistant; the AI Gateway filed it under extras. An agent set to redact personal data in answers showed "Contact jane.doe@example.com for refunds." while the server had computed "Contact [REDACTED_EMAIL] for refunds."; Block the turn and a content-safety level were as ineffective. Only embeds, which check the whole answer first, were right. |
+| The guide's blocked patterns blocked nothing | S1 | The guardrails guide printed four jailbreak patterns starting `(?i)`. JavaScript rejects that group, the engine skips a pattern it cannot compile, and the form saved them without a word: "ignore all previous instructions" went through an agent configured as the guide said. |
+| Answers kept raw in traces and the n8n webhook | S2 | The trace tap and the post-turn webhook read the answer before the output guardrails ran, so the trace row (Traces & Logs, OTEL) kept the address the answer redacted, and n8n was posted it. R351 had fixed exactly this on the prompt side. |
+| Temperature and Max tokens ignored in Agent Chat | S2 | Agent Chat sent the agent's model and prompt, not these two; the route read them from the request only. Every agent ran at the call's defaults there while its embed used its own: the probe agent at 0 and 300 tokens traced `"temperature": null, "maxTokens": null`. |
+| A saved temperature of 0 reopened as 0.7 | S2 | `useState(agent?.temperature \|\| 0.7)`. Saving the agent again for any reason wrote 0.7 over the 0 the docs recommend for extraction. |
+| A guardrail refusal read as a provider failure | S3 | The 422's sentence went through the provider-error classifier: "openrouter: Input was blocked…", and a refusal quoting a restricted topic like "credit cards" or "rate limits" opened the pick-another-model dialog. |
+| Block profanity needed another card's switch | S3 | It sits beside the safety level and is listed as enforced, but only acted inside the `enableOutputFilters` block. |
+| Nine of ten workflow engines are never called | S3 | The Tools tab offers ten engines with switches and settings; only n8n has a tool. Disclosed in the tab, as the Guardrails tab does for its four unenforced settings. |
+
+**What changed.**
+- **`utils/guardrailStream.ts`.** When a guardrail can change the text (`outputMayChange`: personal data on answers, Block profanity, a safety level), the body is held, checked once, and the content deltas replaced by one checked delta (`replaceSseText`); citations, tools, sources and cost keep their places. Checks that only warn still stream. The route's own wrapper moved here.
+- **Agent Chat** reads `guardrail_warning`, keeps it on the message (`metadata.guardrailWarnings`) and shows it under the answer.
+- **`answerForRecords`** gives the trace preview and the n8n payload the answer as the output PII policy allows; redacted before truncation. Usage is still estimated from the raw text.
+- **`effectiveSampling`**: the request's temperature and reply cap, else the agent's (a swarm node's own still wins). The form reads `?? 0.7`.
+- **`patternSource`** drops a leading `(?i)`; **`blockedPatternProblems`** names an invalid or catastrophic line; the form refuses to save it and shows it under the box.
+- **`chatFailure`**: `code: GUARDRAIL_INPUT_BLOCKED` is the platform's refusal.
+- **Docs:** the guardrails guide's other errors went with it: topics apply without input filtering and match as substrings (a restricted "art" refuses "start"); the citation and hallucination checks warn, they never replace; the four unenforced settings are listed with what to use today; a swarm node runs its own copy of the agent's guardrails. And on the Tools page, an empty Allowed tables or MCP servers list means everything, not nothing.
+
+**Checked and sound.**
+- **New tests:** the stream wrapper read through the same reader swarm runs use, cut into 7-byte chunks (17), the guide's patterns and the form's refusal (6), the trace and webhook copies (8), Block profanity and the warning-only checks (5), the sampling rule and the form's 0 (8), the refusal classing (7), the workflow disclosure (3). The existing guardrail, gateway, config-gate and docs suites pass; typecheck clean.
+- **9 mutants on the sampling rule and its use, all killed:** zero dropped, no upper bound, a fractional or zero cap, the agent's value beating the request's, the agent's cap ignored, the form's `||`, the agent row read without the two settings, the plain stream reading the request's.
+- **To follow with the round's 8080 build** (a build was running, and mutants never run beside one): 20 mutants over the held stream, the patterns, the stored copies, the refusal classing and the form, and the after-test of both probes on 8080.
+
 ### 2026-12-03 — R589: the browser's engine read time spans, lists and records as raw data
 
 **Why this round.** R587 found the browser's engine reading decimals wrong at the top of a result. This round asked what else it reads differently from the server: a probe ran 27 expressions on both engines (the wasm build the browser loads, and the server's), over every DuckDB type a query can return.

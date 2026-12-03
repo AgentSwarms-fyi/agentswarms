@@ -190,7 +190,9 @@ describe("the chat route's trace tap", () => {
   const CHAT = readFileSync("src/routes/api/chat.ts", "utf8");
   const tap = CHAT.slice(
     CHAT.indexOf("function withTraceTap("),
-    CHAT.indexOf("// Wrap an SSE stream so the assistant's accumulated text"),
+    // The output-guardrail wrapper that followed it now lives in
+    // utils/guardrailStream; the chat turn itself is next.
+    CHAT.indexOf("/** The chat turn itself; POST below may send its headers early (R481). */"),
   );
 
   it("is handed the turn's request at both of its call sites", () => {

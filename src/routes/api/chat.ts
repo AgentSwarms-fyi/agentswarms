@@ -23,14 +23,15 @@ import {
   evaluateInputGuardrails,
   piiRedactorFor,
   redactHistoryPII,
-  applyOutputGuardrails,
-  type OutputDecision,
+  answerForRecords,
 } from "@/utils/guardrails";
 import {
   agentConfigRefusal,
   failedRead,
   type AgentConfigRead,
 } from "@/utils/agents/agentConfigGate";
+import { effectiveSampling } from "@/utils/agents/agentSampling";
+import { withOutputGuardrails } from "@/utils/guardrailStream";
 import { budgetMessage, getBudgetDecision } from "@/utils/budgetGuard.server";
 import { internalSecretMatches } from "@/utils/internalOrigin.server";
 import { withSseHeartbeat } from "@/utils/sse.server";
@@ -485,6 +486,13 @@ type TraceContext = {
   promptTokensApprox: number;
   startedAt: number;
   requestPayload?: Record<string, unknown>;
+  /**
+   * The answer as the trace row and the n8n webhook may keep it: with the
+   * personal data the agent's answer guardrail removes, removed
+   * (answerForRecords). Set once the turn's guardrails are known; usage is
+   * still estimated from the raw text, which is what the model produced.
+   */
+  redactAnswer?: (text: string) => string;
   // Optional post-turn n8n notify config. Fires once after the assistant
   // reply finishes streaming, so workflows can log/route/react to the turn.
   n8nNotify?: {
@@ -588,6 +596,9 @@ async function recordTrace(opts: {
   loopUsage?: { tokensIn: number; tokensOut: number };
 }) {
   const { trace, status, errorMessage, assistantText, skipResponsePayload } = opts;
+  // Redacted before it is cut to the preview's length, so a cut cannot leave
+  // half an address the detector no longer recognises.
+  const keptAnswer = trace.redactAnswer ? trace.redactAnswer(assistantText) : assistantText;
   const userId = trace.userId;
   if (!userId) {
     console.log("[trace] skipped — no userId (anonymous request)");
@@ -730,7 +741,7 @@ async function recordTrace(opts: {
       // {} and not null: the column is NOT NULL, so a null refused the whole
       // row, and with it the cost of a generated image.
       response_payload: bodyJson(
-        skipResponsePayload ? {} : { preview: sanitizeTraceValue(assistantText.slice(0, 2000)) },
+        skipResponsePayload ? {} : { preview: sanitizeTraceValue(keptAnswer.slice(0, 2000)) },
       ),
       // The turn's tool calls, where the Traces page reads them (R354).
       tool_calls: bodyJson(traceToolCalls(safePayload.toolEvents)),
@@ -965,7 +976,10 @@ function withTraceTap(
             model: trace.model,
             userId: trace.userId,
             prompt: trace.promptText.slice(0, 4000),
-            response: assistantText.slice(0, 8000),
+            response: (trace.redactAnswer
+              ? trace.redactAnswer(assistantText)
+              : assistantText
+            ).slice(0, 8000),
             latencyMs: Date.now() - trace.startedAt,
             timestamp: new Date().toISOString(),
           },
@@ -974,96 +988,6 @@ function withTraceTap(
           console.warn("[n8n notify] failed:", result.detail || result.status);
         }
       }
-    },
-  });
-}
-
-// Wrap an SSE stream so the assistant's accumulated text is evaluated against
-// output guardrails when the stream ends. Behavior:
-//   - If the response is BLOCKED by safety: cancel the upstream and emit a
-//     replacement assistant chunk + a `guardrail_warning` event.
-//   - If only warnings/redactions apply: pass tokens through, then emit a
-//     trailing `guardrail_warning` event (and, when the redacted final text
-//     differs from the streamed text, a `guardrail_rewrite` event with the
-//     full clean replacement so the UI can swap it in).
-function withOutputGuardrails(
-  upstream: ReadableStream<Uint8Array> | null,
-  guardrails: Guardrails,
-  citationsAvailable: boolean,
-): ReadableStream<Uint8Array> | null {
-  if (!upstream) return upstream;
-  if (!isAnyGuardrailActive(guardrails)) return upstream;
-
-  const reader = upstream.getReader();
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let textBuffer = "";
-  let assistantText = "";
-
-  const consumeLine = (line: string) => {
-    if (!line.startsWith("data: ")) return;
-    const payload = line.slice(6).trim();
-    if (!payload || payload === "[DONE]") return;
-    try {
-      const parsed = JSON.parse(payload) as {
-        choices?: { delta?: { content?: string }; message?: { content?: string } }[];
-      };
-      const delta =
-        parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.message?.content ?? "";
-      if (typeof delta === "string") assistantText += delta;
-    } catch {
-      /* ignore */
-    }
-  };
-
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (!value) continue;
-          // Pass through all chunks live (preserves streaming UX).
-          controller.enqueue(value);
-          textBuffer += decoder.decode(value, { stream: true });
-          let idx: number;
-          while ((idx = textBuffer.indexOf("\n")) !== -1) {
-            let line = textBuffer.slice(0, idx);
-            textBuffer = textBuffer.slice(idx + 1);
-            if (line.endsWith("\r")) line = line.slice(0, -1);
-            consumeLine(line);
-          }
-        }
-        if (textBuffer.trim()) consumeLine(textBuffer.trim());
-
-        const decision: OutputDecision = applyOutputGuardrails(assistantText, guardrails, {
-          hadCitations: citationsAvailable,
-        });
-
-        if (decision.blocked || decision.text !== assistantText) {
-          // Emit a full-text replacement so the client can render the
-          // sanitized version in place of the streamed (raw) text.
-          controller.enqueue(
-            encoder.encode(
-              `event: guardrail_rewrite\ndata: ${JSON.stringify({ text: decision.text, blocked: decision.blocked })}\n\n`,
-            ),
-          );
-        }
-        if (decision.warnings.length > 0) {
-          controller.enqueue(
-            encoder.encode(
-              `event: guardrail_warning\ndata: ${JSON.stringify({ warnings: decision.warnings, blocked: decision.blocked })}\n\n`,
-            ),
-          );
-        }
-      } catch (err) {
-        controller.error(err);
-        return;
-      }
-      controller.close();
-    },
-    cancel(reason) {
-      reader.cancel(reason).catch(() => {});
     },
   });
 }
@@ -1351,6 +1275,9 @@ async function chatPost(request: Request): Promise<Response> {
     } = {};
     let agentSkillIds: string[] = [];
     let agentGuardrails: Guardrails = parseGuardrails(undefined);
+    // The agent's saved Temperature and Max tokens; the request's own values
+    // win over them (see effectiveSampling).
+    let agentSampling: { temperature?: unknown; max_tokens?: unknown } | null = null;
     if (body.agentId && authToken) {
       const sb = getServerSupabase(authToken);
       let read: AgentConfigRead = null;
@@ -1358,7 +1285,7 @@ async function chatPost(request: Request): Promise<Response> {
         try {
           read = await sb
             .from("agents")
-            .select("name, tools, n8n_webhook_url")
+            .select("name, tools, n8n_webhook_url, temperature, max_tokens")
             .eq("id", body.agentId)
             .maybeSingle();
         } catch (e) {
@@ -1376,8 +1303,11 @@ async function chatPost(request: Request): Promise<Response> {
         name?: string | null;
         tools?: unknown;
         n8n_webhook_url?: string | null;
+        temperature?: unknown;
+        max_tokens?: unknown;
       };
       if (a?.name) agentName = a.name;
+      agentSampling = { temperature: a?.temperature, max_tokens: a?.max_tokens };
       const tools = (a?.tools ?? {}) as {
         routeThroughGateway?: unknown;
         builtInTools?: Record<string, unknown>;
@@ -1597,6 +1527,10 @@ async function chatPost(request: Request): Promise<Response> {
       }
     }
 
+    // The temperature and reply length this turn runs with: the request's,
+    // else the agent's saved settings (Agent Chat sends neither).
+    const sampling = effectiveSampling(body, agentSampling);
+
     const lastUserForTrace = [...body.messages].reverse().find((m) => m.role === "user");
     const promptText = lastUserForTrace ? messageText(lastUserForTrace.content).trim() : "";
     const traceId = crypto.randomUUID();
@@ -1636,8 +1570,8 @@ async function chatPost(request: Request): Promise<Response> {
         model,
         ...(modelFallback ? { model_fallback: modelFallback } : {}),
         agentId: body.agentId ?? null,
-        temperature: body.temperature ?? null,
-        maxTokens: body.maxTokens ?? null,
+        temperature: sampling.temperature ?? null,
+        maxTokens: sampling.maxTokens ?? null,
         systemPrompt: body.systemPrompt ?? null,
         messages: body.messages,
         gatewayRouted: !!gatewayOverride,
@@ -1665,6 +1599,9 @@ async function chatPost(request: Request): Promise<Response> {
     const effectiveGuardrails: Guardrails = body.guardrails
       ? parseGuardrails({ ...agentGuardrails, ...body.guardrails })
       : agentGuardrails;
+    // The trace and the n8n webhook keep a copy of the answer; they keep it
+    // as the answer's personal-data guardrail lets it out (R593).
+    trace.redactAnswer = (text) => answerForRecords(text, effectiveGuardrails);
 
     // The prompt as the guardrail lets it leave this server: the
     // knowledge-base search, the memory recall and the memory written
@@ -2417,8 +2354,8 @@ async function chatPost(request: Request): Promise<Response> {
                 scopeUserId: toolScopeUserId,
                 decisionId: trace.decisionId,
               },
-              temperature: body.temperature,
-              maxTokens: body.maxTokens,
+              temperature: sampling.temperature,
+              maxTokens: sampling.maxTokens,
               endpointUrl: tr.endpointUrl,
               extraHeaders: tr.extraHeaders,
               organizationId: tr.organizationId,
@@ -2532,8 +2469,8 @@ async function chatPost(request: Request): Promise<Response> {
         modelId: model,
         systemPrompt: effectiveSystemPrompt,
         messages: providerMessages,
-        temperature: body.temperature,
-        maxTokens: body.maxTokens,
+        temperature: sampling.temperature,
+        maxTokens: sampling.maxTokens,
         gateway: gatewayOverride,
       });
       const tapped = withTraceTap(upstream.body, trace, { signal: request.signal });

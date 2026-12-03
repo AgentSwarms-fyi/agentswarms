@@ -1257,6 +1257,67 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An agent's answer is checked before any of it is sent** (R593). An
+  agent's output guardrails (personal data on answers, Block profanity, a
+  content-safety level) did not apply in Agent Chat, in swarm runs on the
+  canvas, on a schedule or through an endpoint, in the assistant, or
+  through the AI Gateway. The server streamed the model's text as it came,
+  then sent the checked text afterwards as an event no client read. Driven
+  on 8080: an agent set to redact personal data in answers repeated
+  "Contact jane.doe@example.com for refunds." word for word in Agent Chat,
+  while the server had worked out "Contact [REDACTED_EMAIL] for refunds."
+  and sent it after the answer, unread. Embeds were right: they already
+  checked the whole answer first.
+  - When a check can change the answer, the answer is now held until it is
+    complete, checked, and sent once. The raw text never reaches the
+    browser, so such an answer appears in one piece rather than word by
+    word. Citations, tool calls, sources and cost keep their places.
+  - The citation check and the hallucination check only warn, so with just
+    those on, answers still stream. Their warnings, and a note of what was
+    redacted, now show under the answer in Agent Chat, starting
+    "Guardrail:", and are kept with the conversation.
+  - The copies of an answer kept elsewhere leave out the same personal
+    data: the answer in the turn's trace (Traces & Logs, and what the OTEL
+    exporter ships) and the one posted to the agent's n8n webhook. Both were
+    read before the output guardrails ran, so they kept the raw address,
+    as the prompt side did until R351.
+
+- **The blocked-input patterns the guardrails guide suggested now block**
+  (R593). The guide's four jailbreak patterns each began `(?i)`, the
+  "ignore case" flag of other regex engines. JavaScript rejects it, the
+  engine skipped a pattern it could not compile, and the form saved them
+  without a word, so an agent set up exactly as the guide said let "ignore
+  all previous instructions" through. A leading `(?i)` is now accepted
+  (matching ignores case already), the agent form refuses to save a pattern
+  that is not a valid regular expression or that could take too long to
+  check, naming the line under the box, and the guide prints patterns that
+  work.
+
+- **An agent's temperature and reply length apply in Agent Chat** (R593).
+  Agent Chat sent an agent's model and system prompt but not its
+  Temperature or Max tokens, and the chat route took both from the request
+  alone, so every agent ran there at the call's defaults while its embed
+  used its own. An agent saved at temperature 0 and 300 tokens recorded
+  `"temperature": null, "maxTokens": null` on its trace. The route now
+  reads both from the agent; a swarm node's own temperature still wins.
+  And the form reopened an agent saved at temperature 0 at 0.7, so saving
+  it again for any other reason wrote 0.7 over the 0.
+
+- **Block profanity works on its own** (R593). It sits beside the safety
+  level and is listed as enforced, but only acted when "Enable output
+  filtering", a switch in another card, was also on.
+
+- **A guardrail refusal reads as the agent's** (R593). Agent Chat took the
+  refusal's sentence for a provider's error ("openrouter: Input was
+  blocked…"), and one quoting a restricted topic such as "credit cards"
+  opened the "AI credits exhausted, pick another model" dialog, every model
+  in which the same guardrail refuses.
+
+- **The Tools tab says which workflow engines an agent calls** (R593). It
+  offers ten, each with a switch and settings; only n8n is called when the
+  agent runs. The other nine are saved with the agent and listed when it is
+  exported as code, and the tab now says so.
+
 - **Every value reads the same in the browser as on the server** (R589).
   The DuckDB engine in your browser handed back time spans, times of day,
   bytes, lists, records and maps as raw data. Over the SaaS sales sample,

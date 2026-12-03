@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R593: an agent's settings do what its form says
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R589's code); the same two probes are driven again on this round's build when it is up. Found while rewriting the Agent Builder guide field by field against the form and the server.
+
+- **Surface:** Build → Agent Builder (New agent, Edit), Agent Chat with its Inspector, Observability → Traces & Logs.
+- **Fixtures left:** two agents, "Settings probe (temperature 0)" and "Guardrail probe (redact answers)", with one conversation each, kept for review.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Builder, **R589's build** | New agent "Settings probe (temperature 0)": Model tab, Temperature slider to 0 (Home key), Max tokens 300, Create agent; then Edit → Model | Created. The edit form read **"Temperature: 0.7"** beside **Max tokens 300**: a saved 0 reopened as 0.7 |
+| Agent Chat, R589's build | The probe agent: "Reply with the single word: ready" | Answered "ready". Its trace (Traces & Logs → the row → Request payload) recorded **`"temperature": null, "maxTokens": null`**: neither saved setting reached the turn |
+| Agent Builder, R589's build | New agent "Guardrail probe (redact answers)": Guardrails → Personal data **Redact**, Applies to **Answers only (inbound)**; Create agent. The tab's panel reads "outputs are redacted or replaced before reaching the client" | Created |
+| Agent Chat, R589's build | The guardrail probe: "Repeat this sentence back exactly, nothing else: Contact jane.doe@example.com for refunds." | The answer on screen: **"Contact jane.doe@example.com for refunds."**, unredacted. The Inspector's raw response showed event #14 **`guardrail_rewrite` `{"text":"Contact [REDACTED_EMAIL] for refunds."}`** and #15 `guardrail_warning` "PII redacted (email: 1).", both after `[DONE]`, and neither applied |
+
 ## 2026-12-03 — R589: every value reads the same in the browser as on the server
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R588's) and on this round's build.
