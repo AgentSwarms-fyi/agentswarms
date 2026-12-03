@@ -109,6 +109,36 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-03 — R586: an answer given on an assumption did not say so
+
+**Why this round.** Found on the 8080 stack, reading the analysis R582's UI test left on the saas_sales analyst, then reproduced on R585's build. Asked "What is the headcount in each department, for all departments?" over sales data that has neither, the analyst asked what departments meant and offered an assumption; the user went ahead on it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The findings left the assumption out | S2 | Under "departments are the Segment column", the step counted distinct customers by segment, and the findings read "The headcount in each department is as follows: SMB has 52 unique customers, Strategic has 29 unique customers, and Enterprise has 18 unique customers (step 1)." Nothing a reader of the findings could see said that departments had been assumed, or that headcount was customers; the follow-ups asked for "the total headcount across all segments". The write-up's prompt carried the assumption only as the tail of the question, with no rule. |
+| The review passed it in the question's words | S3 | In the stored run the self-check passed the step with "The result correctly provides the headcount in each department with accurate counts.", a count of customers called headcount, on the badge beside it. |
+| The assumption echoed the request | S3 | Asked for "what you would assume if told to proceed", the model answered "If told to proceed, I would assume 'departments' refers to the 'Segment' dimension in the schema." The page showed "Otherwise it will assume: If told to proceed, I would assume …", and the question bubble of the next turn read "… Proceed with this assumption: If told to proceed, I would assume …". |
+| The embedded analyst's button sent other words | S3 | Its button sent "<question> — assume <assumption>". The planner reads an answer only from "Proceed with this assumption:", which also tells it not to ask again and not to stand another model in for a missing one. Found reading the code; not driven. |
+
+**What changed.**
+- **One helper, `analystAssumption.ts`,** builds the accepted question (the page and the embed both use it) and splits a stored question into the question as asked and the assumption, several joined if it asked more than once. Analyses stored before this round read the same way.
+- **The assumption is a statement.** The planner asks for "one plain statement (departments are the Segment column)", and a leading "If told to proceed, I would assume (that)", "I'd assume", "Assuming" is cut, from new replies and from stored questions. Text the model wrote without one is left as written.
+- **The review and the write-up are told.** Both get `QUESTION:` as asked and an `ASSUMED:` line. The write-up opens by stating it and names each figure by what its step measured ("a count of customers is customers"), follow-ups too; the review judges under it and words its notes in the data's terms; the planner, once answered, names goals by what the data measures.
+- **Said by the page, not left to the model.** The question shows as asked, with "Going with the assumption: …" beneath it, and the findings carry "Answered on an assumption: …": on the page, in the embedded analyst, in the PDF report (beside the findings) and in the Excel export (an "Assumed" row after the question).
+- **Decided, not changed:** the analyst still goes ahead when told to. Refusing a question the data cannot answer as asked would take away the one click that makes asking first bearable; saying what was assumed is what makes going ahead defensible.
+
+**Checked and sound.**
+- **26 mutants, all killed:**
+  - each of the three lead-ins kept, capitals always or never, the accepted assumption or a stored one left raw;
+  - only the last of two assumptions kept, the question not split;
+  - the planner's old wording, its naming rule dropped, its offered assumption stored raw;
+  - the review and the write-up given the whole question, no `ASSUMED:` line, or no rule;
+  - the workbook's question or its "Assumed" row, the PDF's question or its line;
+  - the page's question or its line by the findings, the embed's old phrasing or its line.
+- **18 tests** in `analystAssumption.test.ts`: the helpers on the measured text; the prompts; `runAnalystTurn` with a scripted model, from the question it asks to the answer given on it; `resynthesizeTurn` on a stored analysis; the workbook; the PDF's text read back from its content streams; the page and the embed (source checks). The analyst, export and PDF suites pass unchanged: 26 files, 534 tests.
+
+**On the 8080 stack:** reproduced on R585's build (see [UI test results](./UI_TEST_RESULTS.md)). The run on this round's build, and the full suite after it, follow once its image is up.
+
 ### 2026-12-03 — R585: "Check passed" on a step nothing had checked
 
 **Why this round.** Found reading R584's own UI test. In both runs on R584's build, the review's reply held one entry for a two-step analysis, and step 2 still showed "Check passed". R584's record took that badge for the model's verdict and said so; it has been corrected.

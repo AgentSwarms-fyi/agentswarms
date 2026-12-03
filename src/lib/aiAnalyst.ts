@@ -52,6 +52,7 @@ import {
 import { describeSeries, forecastSeries, readSeries, seriesFrom } from "@/lib/analystSeries";
 import { describeDates, readDateSpans, todayIso, type DateSpan } from "@/lib/analystDates";
 import { askedVisualsForSteps } from "@/lib/analystVisuals";
+import { plainAssumption, splitAssumption } from "@/lib/analystAssumption";
 import { reconcileChartFields } from "@/lib/biChartFields";
 import { readableCell, readableDecimals } from "@/lib/readableNumbers";
 import type { DatasetMeta, QueryResult } from "@/lib/sqlEngine";
@@ -841,7 +842,8 @@ export function buildAnalysisPlanPrompt(args: {
   const answeredRule = /Proceed with this assumption:/.test(args.question)
     ? '\n\nTHE USER HAS ANSWERED. The question ends with "Proceed with this assumption: …" — ' +
       "that is the answer to whatever you would have asked. Plan under that assumption; do " +
-      "NOT return clarify again."
+      "NOT return clarify again. Name each goal by what the data measures (its columns), " +
+      "never by a word of the question the data does not hold."
     : "";
   const scoreRule = scorable
     ? "\n\nADD A SCORED STEP when the question asks which rows are LIKELY something, for a " +
@@ -908,8 +910,9 @@ export function buildAnalysisPlanPrompt(args: {
       "the schema defines two plausible ways, or a metric the schema does not have under any " +
       "name. Do NOT ask about things you can decide sensibly yourself — sort order, chart type, " +
       "row limits, which of two equivalent columns to group by. When you must ask, return " +
-      '{ "clarify": "one specific question", "assumption": "what you would assume if told to ' +
-      'proceed" } and NOTHING else.' +
+      '{ "clarify": "one specific question", "assumption": "the assumption you would make if ' +
+      'told to go ahead, as one plain statement (departments are the Segment column)" } ' +
+      "and NOTHING else." +
       governedRule +
       scoreRule +
       answeredRule,
@@ -1269,6 +1272,14 @@ export function buildCheckPrompt(args: {
       "to the figure of the step it names. Never flag or correct those two steps for " +
       "disagreeing with each other."
     : "";
+  // R586: under "departments are the Segment column" the review passed a count
+  // of customers as "the headcount in each department with accurate counts".
+  const { asked, assumed } = splitAssumption(args.question);
+  const assumedRule = assumed
+    ? "\n\nThe QUESTION was answered on the ASSUMED line, which the user told the analyst to " +
+      "go ahead on. Judge each step under it. Write every note in the data's own terms (the " +
+      "result's column names), never with a word of the question the data does not hold."
+    : "";
   return {
     systemPrompt:
       "You are the same analyst REVIEWING YOUR OWN WORK before presenting it. For each step, " +
@@ -1291,9 +1302,11 @@ export function buildCheckPrompt(args: {
       "TODAY and the data's own range below, never your own sense of the date." +
       modelsAreNotTables +
       scoredRule +
-      addsUpRule,
+      addsUpRule +
+      assumedRule,
     userPrompt:
-      `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}QUESTION: ${args.question}\n\n${stepBlocks}\n\n` +
+      `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}QUESTION: ${asked}\n` +
+      `${assumed ? `ASSUMED: ${assumed}\n` : ""}\n${stepBlocks}\n\n` +
       `Return JSON: { "checks": [ { "step": 1, "verdict": "pass|suspect", "note": "one sentence", ` +
       `"refined_sql": "SELECT ... (only when correcting)" } ], ` +
       `"headline": <index of the step whose result best answers the question, 0-based> }\n` +
@@ -1354,6 +1367,7 @@ export function buildSynthesisPrompt(args: {
     )
     .join("\n\n");
   const anyScored = args.steps.some((s) => s.scored);
+  const { asked, assumed } = splitAssumption(args.question);
   return {
     systemPrompt:
       "You are a senior data analyst writing up findings. Answer the question using ONLY the " +
@@ -1395,9 +1409,20 @@ export function buildSynthesisPrompt(args: {
       (addsUp.length
         ? " A step marked ADDS UP sums exactly to the figure of the step it names, computed " +
           "from the rows: never write that those two figures disagree, whatever a CHECK note says."
+        : "") +
+      // R586: under "departments are the Segment column" the findings read
+      // "The headcount in each department is as follows: SMB has 52 unique
+      // customers…", and nothing said departments had been assumed.
+      (assumed
+        ? " The analyst asked what the QUESTION meant and the user told it to go ahead on the " +
+          "ASSUMED line. Open the answer by stating that assumption in one plain sentence. " +
+          "Name every figure by what its step measured (its column names), never by a word " +
+          "of the question the data does not hold: a count of customers is customers, " +
+          "whatever the question called them. Word the follow-ups the same way."
         : ""),
     userPrompt:
-      `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}${args.prior}QUESTION: ${args.question}\nAPPROACH: ${args.approach}\n\n${stepBlocks}\n\n` +
+      `${args.dates ? `${args.dates.trimStart()}\n\n` : ""}${args.prior}QUESTION: ${asked}\n` +
+      `${assumed ? `ASSUMED: ${assumed}\n` : ""}APPROACH: ${args.approach}\n\n${stepBlocks}\n\n` +
       (args.undrawn?.length
         ? `NOT DRAWN: the question also asked for visuals no step was drawn as ` +
           `(${args.undrawn.join(", ")}) — say so in one short caveat.\n\n`
@@ -1685,7 +1710,7 @@ export function parseAnalysisPlan(
       approach: "",
       steps: [],
       clarify,
-      assumption: typeof o.assumption === "string" ? o.assumption.trim() : "",
+      assumption: typeof o.assumption === "string" ? plainAssumption(o.assumption) : "",
     };
   }
   if (steps.length === 0) {

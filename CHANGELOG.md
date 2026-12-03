@@ -1217,6 +1217,20 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An answer given on an assumption says so** (R586). Asked for "the
+  headcount in each department" over sales data with neither, an analyst
+  asked what departments meant; going ahead on its assumption (departments
+  are the Segment column), the findings read "The headcount in each
+  department is as follows: SMB has 52 unique customers…" with no word of
+  the assumption. The question now shows as asked, with the assumption
+  beneath it, and the findings carry "Answered on an assumption: …" on the
+  page, the embedded analyst, the PDF report and the Excel export. The
+  self-check and the write-up get the assumption on its own line and are told
+  to name figures by what the data measured. The assumption reads as a plain
+  statement, without the "If told to proceed, I would assume" the model
+  echoed. The embedded analyst's button now sends the words the planner reads
+  as the user's answer; its own phrasing ("— assume …") carried none of them.
+
 - **"Check passed" only when the self-check gave a verdict** (R585). The
   self-check's reply was read by position, and a step it left out was
   filled in as passed. On the 8080 stack the review answered one entry for a

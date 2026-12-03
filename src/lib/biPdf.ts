@@ -10,6 +10,7 @@ import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf
 
 import { AGENTSWARMS_LOGO_BASE64 } from "@/assets/agentswarms-logo-base64";
 import type { AnalystTurn } from "@/lib/aiAnalyst";
+import { splitAssumption } from "@/lib/analystAssumption";
 import { describeVerification, verificationStatus } from "@/lib/analystVerification";
 import { readableCell } from "@/lib/readableNumbers";
 
@@ -427,7 +428,7 @@ export async function buildAnalysisPdfBytes(args: {
   // once cut short. Print the COMPLETE question as the title instead and
   // skip the duplicate band below.
   const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
-  const firstQ = args.turns[0]?.question ?? "";
+  const firstQ = splitAssumption(args.turns[0]?.question ?? "").asked;
   const titleIsFirstQuestion =
     firstQ.length > 0 && norm(firstQ).startsWith(norm(args.title).replace(/…$/, ""));
   wrapped(titleIsFirstQuestion ? firstQ : args.title, { font: bold, size: 15, leading: 19 });
@@ -644,8 +645,8 @@ export async function buildAnalysisPdfBytes(args: {
     }
 
     // Question band (skipped for the first turn when the title already is it)
-    const qLines =
-      ti === 0 && titleIsFirstQuestion ? [] : wrapText(turn.question, bold, 11, contentW - 20);
+    const { asked, assumed } = splitAssumption(turn.question);
+    const qLines = ti === 0 && titleIsFirstQuestion ? [] : wrapText(asked, bold, 11, contentW - 20);
     const qh = qLines.length === 0 ? 0 : qLines.length * 15 + 12;
     if (qh > 0) {
       ensure(qh);
@@ -759,6 +760,11 @@ export async function buildAnalysisPdfBytes(args: {
     if (turn.answer) {
       gap(2);
       label("Findings");
+      // A circulated report is read without the question the analyst asked.
+      if (assumed) {
+        wrapped(`Answered on an assumption: ${assumed}`, { size: 9, color: MUTED, leading: 13 });
+        gap(4);
+      }
       findings(turn.answer);
       gap(6);
     }

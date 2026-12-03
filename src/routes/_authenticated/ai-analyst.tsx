@@ -99,6 +99,7 @@ import {
   type ScorableModel,
 } from "@/lib/aiAnalyst";
 import { analystWorkbook, workbookFilename } from "@/lib/analystExport";
+import { plainAssumption, splitAssumption, withAcceptedAssumption } from "@/lib/analystAssumption";
 import { describeLineage, stepLineage } from "@/lib/analystLineage";
 import {
   loadCatalogLineage,
@@ -1902,11 +1903,18 @@ function TurnView({
   const [paramDraft, setParamDraft] = useState<Record<string, string>>({});
   const [filterDraft, setFilterDraft] = useState<Record<string, string>>({});
   const [scenarioRunning, setScenarioRunning] = useState(false);
+  // The question as asked, and what the user told the analyst to assume.
+  const { asked, assumed } = splitAssumption(turn.question);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
       <div className="rounded-lg bg-primary/10 px-3 py-2">
-        <p className="text-sm font-medium">{turn.question}</p>
+        <p className="text-sm font-medium">{asked}</p>
+        {assumed && (
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            Going with the assumption: {assumed}
+          </p>
+        )}
       </div>
 
       {turn.approach && (
@@ -2399,7 +2407,7 @@ function TurnView({
           </p>
           {turn.assumption && (
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Otherwise it will assume: {turn.assumption}
+              Otherwise it will assume: {plainAssumption(turn.assumption)}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -2429,9 +2437,7 @@ function TurnView({
                 variant="ghost"
                 className="h-7 px-2 text-xs"
                 disabled={busy}
-                onClick={() =>
-                  onAsk(`${turn.question}\n\nProceed with this assumption: ${turn.assumption}`)
-                }
+                onClick={() => onAsk(withAcceptedAssumption(turn.question, turn.assumption!))}
               >
                 Go with the assumption
               </Button>
@@ -2479,6 +2485,13 @@ function TurnView({
               </>
             )}
           </div>
+          {/* Said by the page, not left to the write-up: the reader of the
+              findings may never have seen the question the analyst asked. */}
+          {assumed && (
+            <p className="mt-1.5 rounded-md border border-sky-500/30 bg-sky-500/5 px-2 py-1 text-[11px] leading-relaxed">
+              Answered on an assumption: {assumed}
+            </p>
+          )}
           <div className="mt-1.5 text-sm">
             <MarkdownMessage content={turn.answer} />
           </div>

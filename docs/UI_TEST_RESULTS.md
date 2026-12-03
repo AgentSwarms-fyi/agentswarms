@@ -15,6 +15,19 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R586: an answer given on an assumption says so
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R585's). The run on this round's build follows once its image is up.
+- **Analyst and question:** the "saas_sales analyst" (gpt-4o-mini), scoped to `saas_sales`, asked "What is the headcount in each department, for all departments?", then **Go with the assumption**.
+- **What was read:** a recorder in the page saved the plan, review and write-up replies, and the write-up's prompt. It changed nothing, and was removed afterwards.
+- **Fixtures left:** one new analysis on the saas_sales analyst; the one R582's test left there was read, not changed.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| R582's analysis, as stored | Read | After **Go with the assumption**: the step counted `COUNT(DISTINCT "Customer ID")` by `Segment` (SMB 52, Strategic 29, Enterprise 18); "Check passed. The result correctly provides the headcount in each department with accurate counts."; findings "The headcount in each department is as follows: SMB has 52 unique customers, Strategic has 29 unique customers, and Enterprise has 18 unique customers (step 1)." |
+| Ask, **R585's build** | The clarify box read | "What do you mean by 'departments'? Are you referring to specific segments or industries in the data?" and "Otherwise it will assume: **If told to proceed, I would assume** 'departments' refers to the 'Segment' dimension in the schema." |
+| Go with the assumption, R585's build | The question bubble, the write-up prompt and the answer read | The bubble: "… for all departments? Proceed with this assumption: If told to proceed, I would assume …". The write-up's prompt carried the assumption only as the tail of `QUESTION:`. The review passed the step with no note. Findings, word for word as stored: "The headcount in each department is as follows: SMB has 52 unique customers…", **no word of the assumption**; follow-ups "What is the total headcount across all segments?", "How does the headcount compare to previous periods?" |
+
 ## 2026-12-03 — R585: "Check passed" only when the self-check gave a verdict
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane. The "before" row is R584's control run, on R584's build; the rest are on this round's build.

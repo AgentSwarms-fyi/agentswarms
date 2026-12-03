@@ -20,6 +20,7 @@
 import { safeSheetName, type XlsxSheet } from "@/lib/exportData";
 import { describeVerification, verificationStatus } from "@/lib/analystVerification";
 import type { AnalystTurn } from "@/lib/aiAnalyst";
+import { splitAssumption } from "@/lib/analystAssumption";
 
 /**
  * Make every sheet name unique AFTER truncation.
@@ -62,7 +63,9 @@ export function summarySheet(args: {
   args.turns.forEach((t, i) => {
     const status = verificationStatus(t);
     rows.push({ Field: "", Value: "" });
-    rows.push({ Field: `Q${i + 1}`, Value: t.question });
+    const { asked, assumed } = splitAssumption(t.question);
+    rows.push({ Field: `Q${i + 1}`, Value: asked });
+    if (assumed) rows.push({ Field: "Assumed", Value: assumed });
     if (t.approach) rows.push({ Field: "Approach", Value: t.approach });
     if (t.answer) rows.push({ Field: "Findings", Value: t.answer });
     if (t.answerStale) {

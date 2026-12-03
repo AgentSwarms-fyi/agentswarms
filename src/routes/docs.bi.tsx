@@ -241,7 +241,12 @@ function BiPage() {
         less history it refuses to extrapolate at all. And when a question genuinely cannot be
         answered without knowing something — an unstated time range, a word your schema defines two
         ways — it <strong>asks before querying</strong>, offering the assumption it would otherwise
-        make so accepting takes one click.
+        make so accepting takes one click. An answer given on that assumption{" "}
+        <strong>says so</strong>: the findings carry &quot;Answered on an assumption&quot; on the
+        page, in an embedded analyst, in the PDF report and in the Excel export. The self-check and
+        the write-up are told the assumption too, and to name each figure by what the data measured:
+        going ahead on &quot;departments are segments&quot; for a headcount by department over sales
+        data counts customers by segment, and they are called customers, not headcount.
       </P>
       <H3 id="analyst-runs">Concurrency and schedules</H3>
       <P>

@@ -27,6 +27,7 @@ import { WidgetDataTable } from "@/components/bi/BiDataTable";
 import { widgetQueryColumns } from "@/lib/biQueryColumns";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import type { AnalystStep, AnalystTurn } from "@/lib/aiAnalyst";
+import { plainAssumption, splitAssumption, withAcceptedAssumption } from "@/lib/analystAssumption";
 import { EmbedErrorCard } from "@/routes/embed.agent.$key";
 import { analyzeEmbed, resolveEmbed, type EmbedResolve } from "@/lib/embedClient";
 
@@ -103,11 +104,17 @@ function TurnCard({
   /** Still being produced — suppress affordances that need a finished turn. */
   live?: boolean;
 }) {
+  const { asked, assumed } = splitAssumption(turn.question);
   return (
     <div className={live ? "space-y-2.5 opacity-95" : "space-y-2.5"}>
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-lg bg-primary/10 px-3 py-1.5 text-sm">
-          {turn.question}
+          {asked}
+          {assumed && (
+            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              Going with the assumption: {assumed}
+            </p>
+          )}
         </div>
       </div>
       {turn.approach && (
@@ -118,15 +125,23 @@ function TurnCard({
         // click so the visitor is not left retyping the question.
         <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
           <p className="text-xs">{turn.clarify}</p>
+          {/* The words the planner reads as the user's answer. "— assume …"
+              carried none of them, so it was never told the visitor had
+              answered, nor that a missing model must not be stood in for. */}
           {turn.assumption && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-2 h-7 text-xs"
-              onClick={() => onAsk(`${turn.question} — assume ${turn.assumption}`)}
-            >
-              Assume {turn.assumption}
-            </Button>
+            <>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                Otherwise it will assume: {plainAssumption(turn.assumption)}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2 h-7 text-xs"
+                onClick={() => onAsk(withAcceptedAssumption(turn.question, turn.assumption!))}
+              >
+                Go with the assumption
+              </Button>
+            </>
           )}
         </div>
       ) : (
@@ -136,6 +151,11 @@ function TurnCard({
           ))}
           {turn.answer && (
             <div className="rounded-lg border border-border/50 bg-background px-3 py-2 text-sm">
+              {assumed && (
+                <p className="mb-1.5 rounded-md border border-sky-500/30 bg-sky-500/5 px-2 py-1 text-[11px] leading-relaxed">
+                  Answered on an assumption: {assumed}
+                </p>
+              )}
               <MarkdownMessage content={turn.answer} />
             </div>
           )}
