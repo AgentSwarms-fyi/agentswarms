@@ -1101,9 +1101,13 @@ ORDER  BY 1;`}</Code>
         in the workbench as on a schedule. A numeric column of whole numbers only loads as an
         integer in both, so a year reads <code>2000</code> when cast to text or joined into a label,
         and <code>make_date(year, 1, 1)</code> works; one with a fraction anywhere stays a
-        floating-point column. Both are the same DuckDB build, 1.5.5, as is the sandbox image&apos;s Python DuckDB,
-        and a test holds them to one release and the same result types, so <code>date_trunc</code>{" "}
-        on a timestamp is a timestamp in both, and a chart draws the same axis from either.
+        floating-point column. Time spans, times of day, bytes, lists, records and maps come back as
+        DuckDB writes them, from both: <code>3 days</code>, <code>01:30:00</code>,{" "}
+        <code>[0.00, 0.10]</code>, <code>{"{'region': 'EMEA', 'share': 0.25}"}</code>, and a
+        timestamp keeps its microseconds. Both are the same DuckDB build, 1.5.5, as is the sandbox
+        image&apos;s Python DuckDB, and a test holds them to one release and the same result types,
+        so <code>date_trunc</code> on a timestamp is a timestamp in both, and a chart draws the same
+        axis from either.
       </Callout>
       <H3 id="workbench-first-query">The first query in a session is slower</H3>
       <P>

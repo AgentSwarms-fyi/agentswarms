@@ -1217,6 +1217,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Every value reads the same in the browser as on the server** (R589).
+  The DuckDB engine in your browser handed back time spans, times of day,
+  bytes, lists, records and maps as raw data. Over the SaaS sales sample,
+  the time from first to last order read "0,0" for 1453 days, a list of discounts read [0,10,15,…] for [0.00, 0.10, 0.15, …], a list of
+  dates read [1767052800000], a time of day 5400000000, and the bytes 'abc'
+  97,98,99. A timestamp lost its microseconds, and a query returning
+  DuckDB's infinite timestamp failed outright ("9223372036854775 is not safe
+  to convert to a number"). Each is now written exactly as the server
+  writes it: `3 days`, `[0.00, 0.10]`, `[2025-12-30]`, `01:30:00`, `abc`,
+  `{'region': 'EMEA', 'share': 0.25}`, `infinity`. On the server, bytes that
+  spell a number ('0042') stay text instead of becoming 42, and a zoned
+  timestamp is written in UTC however the server's time zone is set: a
+  server four hours ahead wrote `03:04:05+00` as `07:04:05+04`. A test runs
+  both engines on the same queries and requires the same rows.
+
 - **A year reads 2000, not 2000.0** (R588). Every numeric column of an
   uploaded dataset loaded as a floating-point column, so a year of 2000 was
   2000.0 to the engine: the world health sample's heatmap and matrix

@@ -33,6 +33,7 @@ import {
   toJsValue,
 } from "@/lib/duckdbValues";
 import type { ColumnDef } from "@/lib/datasetParse";
+import { loadDuckDbClient } from "@/utils/data/duckdbClient.server";
 
 export type DuckRow = Record<string, unknown>;
 export type DuckTable = {
@@ -163,7 +164,7 @@ async function configureSandbox(
 
 async function getInstance() {
   if (!sharedInstance) {
-    sharedInstance = import("@duckdb/node-api")
+    sharedInstance = loadDuckDbClient()
       .then(({ DuckDBInstance }) => DuckDBInstance.create(":memory:"))
       .then(async (instance) => {
         // If the sandbox cannot be applied the engine must not start. Running

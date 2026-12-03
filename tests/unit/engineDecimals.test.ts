@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { readArrowTable } from "@/lib/arrowCells";
 import { arrowCellReader, arrowDecimalScale, decimalValue, toJsValue } from "@/lib/duckdbValues";
 
 const require = createRequire(import.meta.url);
@@ -113,13 +114,7 @@ afterAll(() => {
 
 /** The browser engine's rows, read as runBrowserSql reads them. */
 function inBrowser(sql: string): Record<string, unknown>[] {
-  const t = wasm.query(sql);
-  const readers = t.schema.fields.map((f) => arrowCellReader(f.type));
-  return t
-    .toArray()
-    .map((row) =>
-      Object.fromEntries(t.schema.fields.map((f, i) => [f.name, readers[i](row[f.name])])),
-    );
+  return readArrowTable(wasm.query(sql)).rows;
 }
 
 /** The server engine's rows, read as runLocalSqlDuckDB reads them. */

@@ -109,6 +109,40 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-03 — R589: the browser's engine read time spans, lists and records as raw data
+
+**Why this round.** R587 found the browser's engine reading decimals wrong at the top of a result. This round asked what else it reads differently from the server: a probe ran 27 expressions on both engines (the wasm build the browser loads, and the server's), over every DuckDB type a query can return.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Time spans unreadable | S2 | The Arrow library the browser engine ships (17, pinned by the engine's package) has no reader for DuckDB's MONTH_DAY_NANO spans: it reads the first numbers of each as years and months. `INTERVAL 3 DAY` read "0,0"; on the 8080 stack the time from first to last SaaS order read "0,0" for Enterprise and "121,1" for SMB. Any duration (`max(ts) - min(ts)`, `age()`, an average of differences) was garbage. |
+| An infinite timestamp failed the query | S2 | Arrow reads a timestamp as milliseconds and refuses DuckDB's largest: `'infinity'::TIMESTAMP` failed the whole query with "9223372036854775 is not safe to convert to a number". |
+| Values inside lists and records lost their reading | S2 | Inside a list, record or map, a decimal read its unscaled digits (`list(DISTINCT CAST("Discount" AS DECIMAL(4,2)))` read [0,10,15,…]; `{'share': 0.25}` read 25), a date its epoch milliseconds ([1767052800000]), a NULL nothing ("[,1]"), and strings lost their quotes. |
+| Times, bytes and timestamps | S3 | A time of day read as microseconds (5400000000 for 01:30:00); bytes as their numbers ("97,98,99" for 'abc'); a timestamp lost its microseconds (".123" for ".123456"). |
+| The server wrote zoned timestamps in its own zone | S3 | The server's DuckDB client writes a TIMESTAMPTZ at the server process's UTC offset, read when it loads. Every engine runs in UTC (R195), but on a machine four hours ahead `TIMESTAMPTZ '2024-01-02 03:04:05+00'` read "2024-01-02 07:04:05+04". A container with no zone set hid it; a self-hosted stack given a TZ variable would not. |
+| The server read bytes as numbers | S3 | `toJsValue` read any object whose text looked like a number as one: '0042'::BLOB came back as 42, '0101'::BIT as 101. |
+
+**What changed.**
+- **`lib/duckdbText.ts`: DuckDB's own text.** Dates (with BC and infinity), timestamps to the microsecond or nanosecond, times, spans, bytes, decimals at every place of their scale, and quoted strings, each written as the server's DuckDB client writes them.
+- **`lib/arrowCells.ts`: read from the stored numbers.** `readArrowTable` is the browser engine's whole result reader. Dates, timestamps, times, spans, bytes, lists, fixed-size lists, records and maps are read column by column from the Arrow data itself (values, offsets, children), never through Arrow's own reading of those types, and written with those rules. Other columns read as before (R587's decimals included). Arrow's own classes are reached through the result, so the page holds one copy.
+- **Server.** `loadDuckDbClient` (`utils/data/duckdbClient.server.ts`) sets the client's zone offset to UTC before any engine starts; the local engine, the object store reader and the lakehouse engine load the client through it. `toJsValue` reads only a DECIMAL (and a UNION's member) as a number.
+- **Not covered, because Arrow cannot tell them apart:** a UUID inside a list (the server writes it bare, the browser quoted, as a string), a BIT value (it arrives as bytes), and a TIMETZ's offset (Arrow drops it).
+
+**Checked and sound.**
+- **38 mutants, all killed:**
+  - in the text rules: quotes not doubled; BC years; trailing zeros; a negative time's sign; either infinity; times before 1970; the zone; years in a span; plurals; the empty span; quotes in bytes; decimal padding; nanoseconds;
+  - in the reader: dates, times or bytes back to Arrow's reading; a NULL inside blank; strings or record keys unquoted; a map written as a list; a span's high half, its spacing or its older layouts; timestamps, times or dates in the wrong unit; a zone dropped; a nested decimal unscaled; bytes as numbers; Arrow's specific type ids; the text columns ignored;
+  - on the server: any object read as a number; a UNION not unwrapped; a scaled object kept as text; the zone not pinned.
+  - One lived at first: a fixed-size list read from the wrong place, because the test had only one row of them. A 5,000-row fixed-size list was added and kills it.
+- **14 tests in `engineValueText.test.ts`.** Seven run the browser's wasm build beside the server's engine and require the same rows. They cover spans (including an average of differences of text dates), times and bytes (bytes that spell a number included), timestamps at every unit with BC and infinite ones, lists of every type with NULLs and empty lists, nested records and maps, the aggregates that return lists and maps, and 5,000 rows across batches. Seven test the text rules and readers alone, including the span, time and date layouts DuckDB does not send. The suite runs in a zone four hours ahead of UTC, so the server's zone pin is tested for real.
+- **Reads moved, not lost.** R197's temporal tests and R587/R588's two-engine tests now read through `readArrowTable`, the browser's real reader.
+- **Engine, browser, lake and differential suites:** 49 files and 632 tests, and the differential harness's 351, pass. Typecheck clean.
+- **Full suite after the 8080 rebuild:** 1,031 of 1,037 files and 16,804 tests passed, 71 skipped (four files need live services). The two that failed were the docs restructuring done alongside this round, not the engines: the assistant's docs search still expected the Trash section at its old address, and the notebooks guard read a sub-page's web address as a helper call. Both fixed and passing. A first run on the still-crawling machine also timed out the SMTP round trip and the NL→SQL loader check; both pass on their own.
+
+**On the 8080 stack:** measured on R588's build. On this round's build the Workbench's in-browser engine read the time from first to last SaaS order as **1453 days** (Enterprise; it read "0,0"), the discounts **[0.00, 0.10, …, 0.80]**, the last day **[2025-12-30]**, the time **01:30:00**, and the second query exactly as the server's engine had (**…05.123456**, **abc**, **0042**, **3 days**, **{'region': 'EMEA', 'share': 0.25}**), with `'infinity'::TIMESTAMP` read as **infinity** where it had failed the query. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
+**Checked, not changed.** The lakehouse engine has its own value reader (`jsValue` in `utils/lakehouse/core.server.ts`), and it hands every DECIMAL back as text ("0.25"), where the local engines hand back a number. Charts and KPIs count a column as a measure only when its values are numbers (`numericColumns`). Dashboards, reports and analysts reach the lakehouse through the warehouse layer, though, and it turns numeric-typed text into numbers by the column's type (`coerceValue` in `utils/warehouse/drivers.server.ts`), as it does for every warehouse. So their decimal measures chart. The Workbench grid shows the text as it is, which reads the same.
+
 ### 2026-12-03 — R588: a year read 2000.0
 
 **Why this round.** Left open by R573's UI test: the world health sample's heatmap labelled its years "2000.0". R587 came first, because this change turns `year * 1.5` into a DECIMAL.

@@ -42,7 +42,8 @@
 // merely loads a page that could run one.
 import type * as duckdb from "@duckdb/duckdb-wasm";
 
-import { arrowCellReader, ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
+import { readArrowTable } from "@/lib/arrowCells";
+import { ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
 import { browserLoadStatements, quoteIdent } from "@/lib/browserLoadSql";
 import { holdQueriesUntil, waitForLoads } from "@/lib/queryGate";
 import { assertLocalReadOnlySql } from "@/lib/sqlSafety";
@@ -267,24 +268,9 @@ export async function runBrowserSql(sql: string): Promise<BrowserQueryResult> {
   // before it was created said it did not exist. Loads in flight go first.
   await waitForLoads();
   const { conn } = await init();
-  const table = await conn.query(safe);
-  const fields = table.schema.fields;
-  const columns = fields.map((f) => f.name);
-  // DATE and TIMESTAMP arrive from Arrow as epoch milliseconds, written as
-  // text as the server engine writes them (R197); DECIMAL arrives as its
-  // unscaled digits, read at the column's scale (R587).
-  const readers = fields.map((f) => arrowCellReader(f.type));
-  const rows: Record<string, unknown>[] = [];
-  for (const row of table.toArray()) {
-    const obj: Record<string, unknown> = {};
-    // Arrow rows expose columns as properties; the readers are shared with
-    // the server engine's rules so every value lands the same way on both.
-    columns.forEach((name, i) => {
-      obj[name] = readers[i]((row as Record<string, unknown>)[name]);
-    });
-    rows.push(obj);
-  }
-  return { columns, rows };
+  // Every value is read by the rules the server engine's values follow
+  // (lib/arrowCells), so a query reads the same on both.
+  return readArrowTable(await conn.query(safe));
 }
 
 /** Tear down the engine. For tests and for a hard reset after a failure. */

@@ -17,7 +17,8 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { browserLoadStatements } from "@/lib/browserLoadSql";
-import { arrowCellReader, cellNumber, isWholeNumberColumn } from "@/lib/duckdbValues";
+import { readArrowTable } from "@/lib/arrowCells";
+import { cellNumber, isWholeNumberColumn } from "@/lib/duckdbValues";
 import {
   mirrorTypesCurrent,
   runLocalSqlDuckDB,
@@ -123,13 +124,7 @@ afterAll(async () => {
 });
 
 function inBrowser(sql: string): Record<string, unknown>[] {
-  const t = wasm.query(sql);
-  const readers = t.schema.fields.map((f) => arrowCellReader(f.type));
-  return t
-    .toArray()
-    .map((row) =>
-      Object.fromEntries(t.schema.fields.map((f, i) => [f.name, readers[i](row[f.name])])),
-    );
+  return readArrowTable(wasm.query(sql)).rows;
 }
 
 async function onServer(sql: string): Promise<Record<string, unknown>[]> {

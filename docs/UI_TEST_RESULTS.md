@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R589: every value reads the same in the browser as on the server
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R588's) and on this round's build.
+- **Surface:** Data Catalog → Workbench, on "Local (in-browser)" over the `saas_sales` sample, and on "Lakehouse · AgentSwarms", which runs on the server.
+- **Fixtures left:** none; the queries are in the Workbench's recent queries.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Workbench, in-browser, **R588's build** | `SELECT "Segment", max(strptime("Order Date", '%m/%d/%Y')) - min(…) AS first_to_last, list(DISTINCT "Region" ORDER BY "Region") AS regions, list(DISTINCT CAST("Discount" AS DECIMAL(4,2)) ORDER BY …) AS discounts, [max(…)::DATE] AS last_day, CAST(max(…) + INTERVAL 90 MINUTE AS TIME) AS a_time FROM saas_sales GROUP BY 1 ORDER BY 1` | Enterprise: first_to_last **0,0**, regions **[AMER,APJ,EMEA]**, discounts **[0,10,15,20,30,32,40,45,50,60,70,80]**, last_day **[1767052800000]**, a_time **5400000000**. SMB: first_to_last **121,1**. Strategic: **0,0**. The time span is unreadable, the discounts 100 times too high, the date a number, the time of day a count of microseconds |
+| Workbench, in-browser, R588's build | `SELECT TIMESTAMP '2024-01-02 03:04:05.123456' AS precise, 'abc'::BLOB AS bytes, '0042'::BLOB AS digits, INTERVAL 3 DAY AS span, {'region': 'EMEA', 'share': 0.25} AS rec` | precise **2024-01-02 03:04:05.123**, bytes **97,98,99**, digits **48,48,52,50**, span **0,0**, rec **{"region": "EMEA", "share": 25}** |
+| Workbench, **Lakehouse** (the server's engine), R588's build | The same query | precise **2024-01-02 03:04:05.123456**, bytes **abc**, digits **0042**, span **3 days**, rec **{'region': 'EMEA', 'share': 0.25}** |
+| Workbench, in-browser, R588's build | The same, with `'infinity'::TIMESTAMP AS open_ended` added | The whole query failed: **"9223372036854775 is not safe to convert to a number."** |
+| Workbench, in-browser, **this round's build** | The first query again | Enterprise: first_to_last **1453 days**, regions **['AMER', 'APJ', 'EMEA']**, discounts **[0.00, 0.10, 0.15, 0.20, 0.30, 0.32, 0.40, 0.45, 0.50, 0.60, 0.70, 0.80]**, last_day **[2025-12-30]**, a_time **01:30:00**. SMB: **1457 days**, last_day [2025-12-31]. Strategic: **1455 days**, [2025-12-31] |
+| Workbench, in-browser, this round's build | The second query with `'infinity'::TIMESTAMP AS open_ended` | precise **2024-01-02 03:04:05.123456**, bytes **abc**, digits **0042**, span **3 days**, rec **{'region': 'EMEA', 'share': 0.25}**, open_ended **infinity**: the server's own text for each, and no failure |
+
 ## 2026-12-03 — R588: a year reads 2000, not 2000.0
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R586's) and on this round's build.

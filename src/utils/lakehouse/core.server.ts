@@ -46,6 +46,7 @@ import { usesAiSqlFunctions } from "@/utils/aiSql/core";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
 import { viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
+import { loadDuckDbClient } from "@/utils/data/duckdbClient.server";
 import {
   credentialStamp,
   knownLakeSecrets,
@@ -154,7 +155,7 @@ export function lakehouseS3SecretParts(cfg: LakehouseConfig, creds: LakeCredenti
 }
 
 async function createEngine(cfg: LakehouseConfig): Promise<DuckDBInstance> {
-  const { DuckDBInstance } = await import("@duckdb/node-api");
+  const { DuckDBInstance } = await loadDuckDbClient();
   // Admin -> Developer runtime wins, then the env var, then the default. The
   // old form clamped threads to 2-8 regardless, which meant a 16-core host
   // could never be told to use more than half of itself.

@@ -28,6 +28,7 @@ import {
 } from "./objectStore.server";
 import { isCloudStorageHost } from "./storageNetwork";
 import { toJsValue } from "@/lib/duckdbValues";
+import { loadDuckDbClient } from "@/utils/data/duckdbClient.server";
 import { assertPublicUrl, isBlockedAlways, isPrivateNetwork } from "@/utils/ssrfGuard.server";
 
 /** Rows pulled per object when materialising for a query. */
@@ -141,9 +142,7 @@ let instance: Promise<
 
 async function getInstance() {
   if (!instance) {
-    instance = import("@duckdb/node-api").then(({ DuckDBInstance }) =>
-      DuckDBInstance.create(":memory:"),
-    );
+    instance = loadDuckDbClient().then(({ DuckDBInstance }) => DuckDBInstance.create(":memory:"));
     instance.catch(() => {
       instance = null;
     });

@@ -42,11 +42,21 @@ export function toJsValue(v: unknown): unknown {
   }
   if (typeof v === "number" || typeof v === "string" || typeof v === "boolean") return v;
   if (v instanceof Date) return v.toISOString();
-  // DECIMAL / HUGEINT / DATE / TIMESTAMP arrive as objects with a faithful
-  // toString(). Prefer the numeric reading when there is one.
+  const o = v as { value?: unknown; scale?: unknown; tag?: unknown };
+  // A UNION's value is its member's.
+  if (typeof o.tag === "string" && "value" in o) return toJsValue(o.value);
+  // DATE, TIMESTAMP, INTERVAL, BLOB, lists and records arrive as objects whose
+  // toString() is DuckDB's own text. Only a DECIMAL is a number.
+  //
+  // FOUND IN R589: every object whose text looked like a number was read as
+  // one, so the bytes '0042'::BLOB came back as the number 42 and the bits
+  // '0101'::BIT as 101.
   const s = String(v);
-  const n = Number(s);
-  return s !== "" && Number.isFinite(n) ? n : s;
+  if (typeof o.value === "bigint" && typeof o.scale === "number") {
+    const n = Number(s);
+    return s !== "" && Number.isFinite(n) ? n : s;
+  }
+  return s;
 }
 
 /**
@@ -124,8 +134,13 @@ export function arrowDecimalScale(type: unknown): number | null {
 export function decimalValue(raw: unknown, scale: number): unknown {
   if (raw === null || raw === undefined) return null;
   const digits = typeof raw === "bigint" ? raw.toString() : String(raw);
-  // Anything but unscaled digits is not what this reads; the shared rule does.
-  if (!/^-?\d+$/.test(digits)) return toJsValue(raw);
+  // Anything but unscaled digits is not what this reads: text stays as it is,
+  // and an object already written at its scale is read as that number.
+  if (!/^-?\d+$/.test(digits)) {
+    if (typeof raw !== "object") return toJsValue(raw);
+    const n = Number(digits);
+    return digits !== "" && Number.isFinite(n) ? n : digits;
+  }
   if (scale === 0) return toJsValue(BigInt(digits));
   const negative = digits.startsWith("-");
   const whole = (negative ? digits.slice(1) : digits).padStart(scale + 1, "0");
@@ -135,60 +150,13 @@ export function decimalValue(raw: unknown, scale: number): unknown {
 }
 
 /**
- * How one browser-engine column's values become JavaScript values: dates and
- * timestamps as the server engine writes them (R197), decimals at their scale
- * (R587), everything else by the shared rule.
+ * How one browser-engine column's plain values become JavaScript values:
+ * decimals at their scale (R587), everything else by the shared rule. Dates,
+ * timestamps, times, time spans, bytes, lists, records and maps are read from
+ * the Arrow data itself, in lib/arrowCells (R197, R589).
  */
 export function arrowCellReader(type: unknown): (raw: unknown) => unknown {
-  const kind = arrowTemporalKind(type);
-  if (kind) {
-    return (raw) => (typeof raw === "number" ? formatTemporal(raw, kind) : toJsValue(raw));
-  }
   const scale = arrowDecimalScale(type);
   if (scale !== null) return (raw) => decimalValue(raw, scale);
   return toJsValue;
-}
-
-/** A temporal column, as the browser engine's Arrow schema describes it (R197). */
-export type TemporalKind = "date" | "timestamp" | "timestamptz";
-
-/**
- * Whether an Arrow field type is a DATE, a TIMESTAMP or a TIMESTAMPTZ.
- *
- * Read from the type's id (Date 8, Timestamp 10, and the unit-specific ids
- * -13/-14 and -15 to -18) and, as a fallback, from its name ("Date32<DAY>",
- * "Timestamp<MICROSECOND, UTC>"), so a change of arrow version that moves one
- * does not quietly turn dates back into numbers.
- */
-export function arrowTemporalKind(type: unknown): TemporalKind | null {
-  if (!type || typeof type !== "object") return null;
-  const t = type as { typeId?: unknown; timezone?: unknown };
-  const id = typeof t.typeId === "number" ? t.typeId : null;
-  const name = String(type);
-  if (id === 8 || id === -13 || id === -14 || /^Date/.test(name)) return "date";
-  if (id === 10 || (id !== null && id <= -15 && id >= -18) || /^Timestamp/.test(name)) {
-    return t.timezone ? "timestamptz" : "timestamp";
-  }
-  return null;
-}
-
-/**
- * An epoch-millisecond value from the browser engine, written the way the
- * server engine writes the same column.
- *
- * FOUND IN R197. Arrow hands DATE and TIMESTAMP to JavaScript as epoch
- * milliseconds, and the browser engine passed them on: the Workbench showed
- * `1640995200000` where the server engine shows `2022-01-01`, a CSV export
- * wrote the number, and a chart labelled the two differently. Both engines
- * run in UTC (R195), so the UTC fields are the engine's own.
- */
-export function formatTemporal(ms: number, kind: TemporalKind): string {
-  const d = new Date(ms);
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
-  const day = `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
-  if (kind === "date") return day;
-  const milli = d.getUTCMilliseconds();
-  const frac = milli ? `.${p(milli, 3).replace(/0+$/, "")}` : "";
-  const time = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}${frac}`;
-  return `${day} ${time}${kind === "timestamptz" ? "+00" : ""}`;
 }
