@@ -11,7 +11,9 @@ import {
   Bot,
   Boxes,
   Brain,
+  CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Code2,
   Compass,
   Database,
@@ -598,38 +600,134 @@ export function Code({ children, lang }: { children: string; lang?: string }) {
   );
 }
 
-/** Link grid used on hub pages. */
-export function CardGrid({ items }: { items: { to: string; title: string; body: string }[] }) {
+/**
+ * One field of a form, as the reference describes it. `required` marks the
+ * field Required (true) or Optional (false); left out, neither is shown.
+ * `default`, `limits` and `example` are the facts a reader looks up most
+ * when filling a form in, so each has its own line rather than hiding in
+ * the prose.
+ */
+export type DocField = {
+  name: string;
+  body: React.ReactNode;
+  required?: boolean;
+  default?: React.ReactNode;
+  limits?: React.ReactNode;
+  example?: React.ReactNode;
+};
+
+/**
+ * Definition-list style reference for configuration fields:
+ * <FieldList items={[{ name: "Temperature", required: false, default: "0.7", body: <>…</> }, …]} />
+ */
+export function FieldList({ items }: { items: DocField[] }) {
   return (
-    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-      {items.map((it) => (
-        <Link
-          key={it.to}
-          to={it.to}
-          className="group rounded-xl border border-border/60 bg-card/40 p-4 transition hover:border-primary/50"
-        >
-          <p className="font-medium text-foreground group-hover:text-primary">{it.title}</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{it.body}</p>
-        </Link>
-      ))}
-    </div>
+    <dl className="mt-5 divide-y divide-border/50 rounded-xl border border-border/60 bg-card/30">
+      {items.map((item) => {
+        const facts = (
+          [
+            ["Default", item.default],
+            ["Limits", item.limits],
+            ["Example", item.example],
+          ] as const
+        ).filter(([, v]) => v !== undefined && v !== null && v !== "");
+        return (
+          <div key={item.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
+            <dt className="text-sm font-medium text-foreground">
+              {item.name}
+              {item.required !== undefined && (
+                <span
+                  className={cn(
+                    "mt-1 block w-fit rounded-full px-2 py-px text-[10.5px] font-medium uppercase tracking-wider",
+                    item.required ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {item.required ? "Required" : "Optional"}
+                </span>
+              )}
+            </dt>
+            <dd className="text-sm leading-relaxed text-muted-foreground">
+              {item.body}
+              {facts.length > 0 && (
+                <span className="mt-2 flex flex-col gap-1 text-[12.5px]">
+                  {facts.map(([label, value]) => (
+                    <span key={label}>
+                      <span className="font-medium text-foreground/80">{label}:</span> {value}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
 /**
- * Definition-list style reference for configuration fields:
- * <FieldList items={[{ name: "Temperature", body: <>…</> }, …]} />
+ * What to have in place before a task, as a checklist: the access, the
+ * object to start from, the setting an administrator turns on. Written under
+ * the page's own "Before you begin" heading.
  */
-export function FieldList({ items }: { items: { name: string; body: React.ReactNode }[] }) {
+export function Prereqs({ items }: { items: React.ReactNode[] }) {
   return (
-    <dl className="mt-5 divide-y divide-border/50 rounded-xl border border-border/60 bg-card/30">
-      {items.map((item) => (
-        <div key={item.name} className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
-          <dt className="text-sm font-medium text-foreground">{item.name}</dt>
-          <dd className="text-sm leading-relaxed text-muted-foreground">{item.body}</dd>
-        </div>
+    <ul className="mt-4 space-y-2 rounded-xl border border-border/60 bg-card/30 px-4 py-3.5">
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary/80" aria-hidden />
+          <span className="min-w-0">{item}</span>
+        </li>
       ))}
-    </dl>
+    </ul>
+  );
+}
+
+export type GuideLink = { to: string; hash?: string; label: string };
+
+/**
+ * A guide's map, on its overview: the tasks it covers, grouped by what the
+ * reader is trying to do, each group a short list of links to the page (and
+ * section) that does it. Reads as "what can I do here", where a list of
+ * page titles reads as a table of contents.
+ */
+export function GuideMap({
+  groups,
+}: {
+  groups: { title: string; body?: string; links: GuideLink[] }[];
+}) {
+  return (
+    <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      {groups.map((g) => (
+        <section
+          key={g.title}
+          className="relative overflow-hidden rounded-xl border border-border/60 bg-card/40 px-4 pb-4 pt-4"
+        >
+          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-primary/55" />
+          <p className="text-sm font-semibold text-foreground">{g.title}</p>
+          {g.body && (
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{g.body}</p>
+          )}
+          <ul className="mt-2.5 space-y-1.5">
+            {g.links.map((l) => (
+              <li key={`${l.to}#${l.hash ?? ""}`}>
+                <Link
+                  to={l.to}
+                  hash={l.hash}
+                  className="group inline-flex items-start gap-1 text-sm text-primary underline-offset-4 hover:underline"
+                >
+                  <ChevronRight
+                    className="mt-[3px] h-3.5 w-3.5 shrink-0 text-primary/60 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    aria-hidden
+                  />
+                  <span>{l.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -677,6 +775,76 @@ export function Shot({
       />
       {caption && <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>}
     </figure>
+  );
+}
+
+/** The icon each sidebar group carries on the docs home's directory. */
+const GROUP_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  "Getting started": Compass,
+  Build: Bot,
+  "Data & analytics": Database,
+  "Integrate & ship": Plug,
+  "Govern & operate": ShieldCheck,
+  "Self-hosting": Server,
+};
+
+/**
+ * Every guide, by the sidebar's groups, with each guide's own pages under
+ * it. Drawn from the sidebar's list itself, so a page added there is on the
+ * docs home too, and the two can never disagree about what the handbook has.
+ */
+export function DocsDirectory() {
+  return (
+    <div className="mt-6 grid gap-x-8 gap-y-7 sm:grid-cols-2">
+      {DOCS_GROUPS.map((group) => {
+        const Icon = GROUP_ICONS[group.label] ?? BookOpen;
+        const guides = group.items.filter((i) => !i.parent && i.to !== "/docs");
+        if (guides.length === 0) return null;
+        return (
+          <section key={group.label} aria-labelledby={`dir-${group.label}`}>
+            <p
+              id={`dir-${group.label}`}
+              className="flex items-center gap-2 text-[15px] font-semibold text-foreground"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg border border-border/60 bg-card/60">
+                <Icon className="h-3.5 w-3.5 text-primary" />
+              </span>
+              {group.label}
+            </p>
+            <ul className="mt-3 space-y-2 border-l border-border/60 pl-4">
+              {guides.map((guide) => {
+                const pages = group.items.filter((i) => i.parent === guide.to);
+                return (
+                  <li key={guide.to}>
+                    <Link
+                      to={guide.to}
+                      className="text-sm text-foreground underline-offset-4 hover:text-primary hover:underline"
+                    >
+                      {guide.label}
+                    </Link>
+                    {pages.length > 0 && (
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                        {pages.map((page, i) => (
+                          <span key={page.to}>
+                            {i > 0 && <span aria-hidden> · </span>}
+                            <Link
+                              to={page.to}
+                              className="underline-offset-4 hover:text-primary hover:underline"
+                            >
+                              {page.label}
+                            </Link>
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 

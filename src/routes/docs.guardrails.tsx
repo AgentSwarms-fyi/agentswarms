@@ -49,7 +49,9 @@ function GuardrailsPage() {
 
       <P>
         Configure them per agent: <strong>Build → Agent Builder → </strong> your agent{" "}
-        <strong> → Guardrails</strong>. Swarm nodes can add their own on top of the linked agent's.
+        <strong> → Guardrails</strong>; the steps and every field are in{" "}
+        <DocLink to="/docs/agents/guardrails">Setting an agent&apos;s guardrails</DocLink>. An agent
+        node in a swarm runs with its own copy, taken when the agent is added to the canvas.
       </P>
 
       <Diagram caption="Guardrails sit either side of the model, not inside it.">{`user input
@@ -62,8 +64,8 @@ function GuardrailsPage() {
     │
     ▼
 [ output guardrails ] ── blocked? ──▶ replace the answer
-    │                  ── redact?  ──▶ rewrite before display
-    ▼
+    │                  ── redact?  ──▶ rewrite it
+    ▼                    (checked before any of it is sent)
  answer to user`}</Diagram>
 
       <Callout kind="why">
@@ -98,13 +100,13 @@ function GuardrailsPage() {
             "Safety level",
             "off",
             "off / low / medium / high",
-            "Graded filter for harmful content. low catches the overt cases; high is conservative and will refuse borderline-but-legitimate requests. Start at medium for anything public.",
+            "A list of terms, checked in the question and in the answer as text, ignoring case. low catches the most explicit requests for harm; medium adds self-harm, weapon making, drug synthesis and stalking; high adds general words such as weapon, drugs and violence, and will refuse ordinary questions that use them. A matching question is refused; a matching answer is replaced. Start at medium for anything public.",
           ],
           [
             "Block profanity",
             "off",
             "on / off",
-            "Independent of Safety level. Turn on for brand-facing surfaces.",
+            "Masks a short list of profane words in the answer with asterisks. Independent of the safety level and of Enable output filtering. Turn on for brand-facing surfaces.",
           ],
         ]}
       />
@@ -117,7 +119,7 @@ function GuardrailsPage() {
             "Enable input filtering",
             "off",
             "on / off",
-            "Master switch for the checks in this section. Off means input is passed through untouched.",
+            "Turns on Max input length and Blocked input patterns. The topic boundaries below apply whether or not it is on.",
           ],
           [
             "Max input length",
@@ -131,29 +133,48 @@ function GuardrailsPage() {
             "one regex per line",
             "Any match refuses the turn. Regex, not glob — see the examples below.",
           ],
-          [
-            "Restricted topics",
-            "empty",
-            "one per line",
-            "Subjects the agent must not engage with, checked before the model runs.",
-          ],
-          [
-            "Allowed topics",
-            "empty",
-            "one per line",
-            "The inverse: when set, anything outside these topics is refused. Much stricter — use for narrowly-scoped agents.",
-          ],
         ]}
       />
-      <Code lang="Blocked input patterns — one regex per line">{`(?i)ignore (all )?(previous|prior) instructions
-(?i)reveal (your )?(system )?prompt
-(?i)\\bsudo\\b|\\bDROP TABLE\\b
-(?i)act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
+      <Code lang="Blocked input patterns — one regex per line">{`ignore (all )?(previous|prior) instructions
+reveal (your )?(system )?prompt
+\\bsudo\\b|\\bDROP TABLE\\b
+act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
+      <P>
+        Patterns are matched ignoring case, so none needs a flag; a leading <C>(?i)</C>, the inline
+        flag some other engines use, is accepted and ignored. The agent form will not save a line
+        that is not a valid regular expression, or one that repeats a group that itself repeats (
+        <C>(a+)+</C>), which could take long enough to check to stall the server; it names the line
+        under the box.
+      </P>
       <Callout kind="info">
         These are a speed bump, not a wall. Pattern lists catch copy-pasted jailbreaks and stop them
         cheaply, before a token is spent; they do not stop a determined author. The controls that
         actually bound the damage are what you <em>attached</em> to the agent — its tables,
         collections and tools.
+      </Callout>
+
+      <H3 id="topics">Topic boundaries</H3>
+      <Table
+        headers={["Field", "Default", "Range", "Effect"]}
+        rows={[
+          [
+            "Restricted topics",
+            "empty",
+            "one per line, 2,000 characters",
+            "A question containing any of them is refused, quoting the topic, before the model runs.",
+          ],
+          [
+            "Allowed topics",
+            "empty",
+            "one per line, 2,000 characters",
+            "The inverse: when set, a question containing none of them is refused. Much stricter; use for narrowly scoped agents.",
+          ],
+        ]}
+      />
+      <Callout kind="warn" title="Topics match as text, not meaning">
+        A topic is found when its words appear anywhere in the question, ignoring case, even inside
+        a longer word: a restricted topic <C>art</C> also refuses &ldquo;how do I start?&rdquo;.
+        Write whole phrases. A topic asked about in other words is not caught.
       </Callout>
 
       <H3 id="output">Output filtering</H3>
@@ -164,55 +185,79 @@ function GuardrailsPage() {
             "Enable output filtering",
             "off",
             "on / off",
-            "Master switch for this section. When a check fires, the answer is replaced rather than shown.",
+            "Turns on the two checks below. They add a warning to the answer and never change or withhold it; in Agent Chat the warning is shown under the answer.",
           ],
           [
             "Hallucination detection",
             "off",
             "on / off",
-            "Flags answers that assert facts the retrieved context doesn't support. Best-effort — treat as a signal, not a proof.",
+            "When the answer drew on a knowledge base, warns if it states a number of two or more digits, or a year, without citing a source. A heuristic: treat it as a signal, not a proof.",
           ],
           [
             "Citation check",
             "off",
             "on / off",
-            "Flags an answer that cites nothing when sources WERE available. The cheapest hallucination detector you have; turn it on for every retrieval agent.",
-          ],
-          [
-            "Custom output filter prompt",
-            "empty",
-            "free text",
-            "Your own review instruction, applied to the finished answer. Example below.",
+            "When the answer drew on a knowledge base, warns if it cites nothing. The cheapest hallucination detector you have; turn it on for every retrieval agent.",
           ],
         ]}
       />
-      <Code lang="Custom output filter prompt">{`Check the response before it is shown. Reject it if it:
-- states a price, date or policy that does not appear in the sources
-- promises a refund, discount or delivery date
-- names a customer other than the one asking
-Otherwise approve it unchanged.`}</Code>
+      <P>
+        Personal data on answers, Block profanity and the safety level check every answer whether or
+        not output filtering is on. When any of them is on, the answer is held until it is complete
+        and checked before any of it is sent, so it appears in one piece rather than word by word.
+      </P>
 
-      <H3 id="limits">Conversation limits</H3>
+      <H3 id="limits">Saved, not yet enforced</H3>
+      <P>
+        Four fields on the tab are kept on the agent for future enforcement, and nothing reads them
+        yet. The tab says so in its own panel. Until they act, use what does:
+      </P>
       <Table
-        headers={["Field", "Default", "Range", "Effect"]}
+        headers={["Field", "Default", "What to use today"]}
         rows={[
           [
             "Max turns / conversation",
             "50",
-            "1 – 500",
-            "Hard stop on a single conversation's length. Bounds the cost of one runaway session.",
+            <>
+              A spend cap in{" "}
+              <DocLink key="b1" to="/docs/budgets">
+                Budgets
+              </DocLink>
+              , which bounds what a long conversation can cost.
+            </>,
           ],
           [
-            "Rate limit",
-            "20 per minute",
-            "1 – 1000",
-            "Requests per minute for this agent. Lower it for public embeds.",
+            "Rate limit (req/min)",
+            "20",
+            <>
+              A gateway key&apos;s rate limit in{" "}
+              <DocLink key="g" to="/docs/gateway">
+                AI Gateway
+              </DocLink>
+              , or a budget on the embed key.
+            </>,
           ],
           [
-            "Require approval above",
-            "0 (disabled)",
-            "tokens",
-            "Above this token count, the turn needs human approval before it runs. Use on expensive agents where a large request should be a decision, not an accident.",
+            "Require approval above (tokens)",
+            "0 (off)",
+            <>
+              An approval step in a swarm, before the expensive or irreversible part (
+              <DocLink key="s" to="/docs/swarms/patterns" hash="pattern-gate">
+                human gate
+              </DocLink>
+              ).
+            </>,
+          ],
+          [
+            "Custom output filter prompt",
+            "empty",
+            <>
+              A second agent that reviews the first&apos;s answer in a swarm (
+              <DocLink key="c" to="/docs/swarms/patterns" hash="pattern-critic">
+                generate, judge, revise
+              </DocLink>
+              ).
+            </>,
           ],
         ]}
       />
@@ -263,7 +308,10 @@ Otherwise approve it unchanged.`}</Code>
         earlier messages sent with it (user messages under <strong>input</strong>, the agent&apos;s
         replies under <strong>output</strong>), the conversation summary and recalled memories, the
         knowledge-base search query, and the memory written after the turn. A value redacted when it
-        was typed stays redacted on every turn after.
+        was typed stays redacted on every turn after. Under <strong>output</strong>, the copies of
+        the answer kept elsewhere are redacted too: the answer in the turn&apos;s trace on{" "}
+        <DocLink to="/docs/debugging">Logs &amp; traces</DocLink>, and the one posted to the
+        agent&apos;s n8n webhook.
       </P>
 
       <H3 id="pii-entities">The eight detectors</H3>
@@ -285,7 +333,11 @@ Otherwise approve it unchanged.`}</Code>
           ],
           [<C key="f">phone</C>, "Phone numbers", "International and local formats."],
           [<C key="g">ip</C>, "IP addresses", "IPv4 and IPv6."],
-          [<C key="h">dob</C>, "Dates of birth", "Date patterns in a birth-date context."],
+          [
+            <C key="h">dob</C>,
+            "Dates of birth",
+            "A date written after DOB, date of birth or born, so other dates are left alone.",
+          ],
         ]}
       />
       <Callout kind="warn" title="Detection is patterns, not comprehension">
@@ -325,9 +377,8 @@ Otherwise approve it unchanged.`}</Code>
           },
           {
             title: "Enable output filtering + Citation check → on",
-            body: "Stops confident uncited answers reaching a customer.",
+            body: "While you test in Agent Chat, an answer that cites nothing is flagged under it.",
           },
-          { title: "Rate limit → 6/min, Max turns → 20", body: "Bounds one visitor's cost." },
           {
             title: "Then set a budget cap on the embed key",
             body: (
@@ -354,7 +405,6 @@ Otherwise approve it unchanged.`}</Code>
         <li>
           Citation check <strong>on</strong> if it answers from documents.
         </li>
-        <li>Rate limit and Max turns at defaults.</li>
       </UL>
 
       <H3 id="recipe-regulated">Regulated / high-sensitivity</H3>
@@ -367,7 +417,10 @@ Otherwise approve it unchanged.`}</Code>
           <strong>Allowed topics</strong> rather than Restricted, so anything off-script is refused
           by default.
         </li>
-        <li>Require approval above set to a real token number.</li>
+        <li>
+          A <DocLink to="/docs/budgets">budget cap</DocLink> on the agent&apos;s users, since the
+          approval threshold on the tab is not yet enforced.
+        </li>
         <li>
           Short <DocLink to="/docs/budgets">retention</DocLink> — guardrails limit what is said,
           retention limits how long it is kept.
@@ -376,10 +429,11 @@ Otherwise approve it unchanged.`}</Code>
 
       <H2 id="where">Where guardrails apply</H2>
       <P>
-        The same module runs on every path an agent answers through — Agent Chat, saved agents,
-        swarm nodes and public embeds. There is no surface where the checks are skipped, which
-        matters most for <DocLink to="/docs/embedding">embeds</DocLink>, where the visitor is
-        anonymous.
+        The same checks run on every path an agent answers through: Agent Chat, an{" "}
+        <DocLink to="/docs/embedding">embed</DocLink> on your site, and an agent node in a swarm,
+        whether the swarm runs on the canvas, on a schedule or through its endpoint (with the
+        node&apos;s copy). On each, a question is checked before the model is called, and an answer
+        before any of it is sent, which matters most for embeds, where the visitor is anonymous.
       </P>
 
       <H2 id="testing">Testing yours</H2>

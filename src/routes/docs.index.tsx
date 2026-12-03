@@ -1,15 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Callout,
-  CardGrid,
   DocLink,
+  DocsDirectory,
   DocsHeader,
+  GuideMap,
   H2,
-  H3,
   NextPrev,
   P,
   Table,
 } from "@/components/docs/DocsShell";
+import { WHATS_NEW } from "@/lib/whatsNew";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -48,278 +49,70 @@ function IntroductionPage() {
         description="AgentSwarms is a platform for building agentic AI on your own data — agents and multi-agent swarms, the knowledge and tables they work from, the dashboards beside them, and the controls that make all of it safe to hand to other people."
       />
 
-      <Callout kind="info" title="New here?">
-        Read <DocLink to="/docs/quickstart">Quickstart</DocLink> with the app open in another tab —
-        thirty minutes, and you'll have an agent answering from your own data. Then{" "}
-        <DocLink to="/docs/concepts">Core concepts</DocLink> for the vocabulary.
-      </Callout>
-
-      <H2 id="start-here">Start here</H2>
-      <CardGrid
-        items={[
+      <H2 id="start-here">Start with what you want to do</H2>
+      <GuideMap
+        groups={[
           {
-            to: "/docs/quickstart",
-            title: "Quickstart",
-            body: "Build your first agent, give it data and tools, run it, and read the trace.",
+            title: "Get started",
+            body: "An agent answering from your own data in about thirty minutes, and the words the rest of the handbook uses.",
+            links: [
+              { to: "/docs/quickstart", label: "Build your first agent" },
+              { to: "/docs/concepts", label: "Learn the core concepts" },
+              { to: "/docs/dashboard", label: "Find your way around the app" },
+            ],
           },
           {
-            to: "/docs/concepts",
-            title: "Core concepts",
-            body: "Agents, tools, retrieval, swarms, memory and BYOK — what each really means.",
+            title: "Build agents and swarms",
+            body: "Give a model a job, the knowledge and tools to do it, and other agents to work with.",
+            links: [
+              { to: "/docs/agents", label: "Create an agent" },
+              { to: "/docs/agents/tools", label: "Give an agent tools" },
+              { to: "/docs/swarms", label: "Connect agents into a swarm" },
+              { to: "/docs/notebooks", label: "Work in code with notebooks" },
+            ],
           },
           {
-            to: "/docs/agents",
-            title: "Agent Builder",
-            body: "Every field on an agent, and what changing it actually does.",
+            title: "Work with data",
+            body: "Bring rows and documents in, ask questions of them, and put the answers in front of people.",
+            links: [
+              { to: "/docs/data", label: "Upload or connect data" },
+              { to: "/docs/knowledge", label: "Build a knowledge base" },
+              { to: "/docs/bi", label: "Build a dashboard" },
+              { to: "/docs/ml", label: "Train and serve a model" },
+            ],
           },
           {
-            to: "/docs/self-hosting",
-            title: "Install & deploy",
-            body: "Run the whole platform on your own infrastructure.",
+            title: "Run it for other people",
+            body: "Install it on your own servers, decide who can do what, and keep spend where you want it.",
+            links: [
+              { to: "/docs/self-hosting", label: "Install on your own servers" },
+              { to: "/docs/iam", label: "Control who can do what" },
+              { to: "/docs/budgets", label: "Set spending limits" },
+              { to: "/docs/embedding", label: "Embed an agent or dashboard" },
+            ],
           },
         ]}
       />
 
-      <H2 id="by-job">Find it by what you're doing</H2>
+      <H2 id="whats-new">What&apos;s new</H2>
+      <P>
+        The latest changes to the app, newest first, each linked to the guide that covers it. The{" "}
+        <a
+          href="https://github.com/AgentSwarms-fyi/agentswarms/blob/main/CHANGELOG.md"
+          className="text-primary underline-offset-4 hover:underline"
+        >
+          changelog
+        </a>{" "}
+        has every change, with what to do before upgrading.
+      </P>
+      <WhatsNewList />
 
-      <H3 id="orient">Get oriented</H3>
-      <Table
-        headers={["Page", "Covers"]}
-        rows={[
-          [
-            <DocLink key="a" to="/docs/dashboard">
-              Dashboard
-            </DocLink>,
-            "The screen you land on: quick actions, workspace stats, spend by person or team, activity, recent runs — and what to do first on an empty workspace.",
-          ],
-          [
-            <DocLink key="b" to="/docs/account">
-              Account
-            </DocLink>,
-            "Your identity and credentials, what belongs to your account, and what happens to it when you leave. Spend caps live in Budgets.",
-          ],
-        ]}
-      />
-
-      <H3 id="build">Build something</H3>
-      <Table
-        headers={["Page", "Covers"]}
-        rows={[
-          [
-            <DocLink key="a" to="/docs/agents">
-              Agent Builder
-            </DocLink>,
-            "Prompt, model, tools, knowledge, memory, guardrails, versions and export.",
-          ],
-          [
-            <DocLink key="b" to="/docs/playground">
-              Agent Chat
-            </DocLink>,
-            "Run agents, visual BI answers, PowerPoint/Word/Excel generation, sources.",
-          ],
-          [
-            <DocLink key="c" to="/docs/swarms">
-              Swarm Canvas
-            </DocLink>,
-            "Multi-agent graphs: routers, loops, parallel work, approval gates, framework export.",
-          ],
-          [
-            <DocLink key="d" to="/docs/skills">
-              Skills & Prompt Library
-            </DocLink>,
-            "Reusable capabilities and prompts.",
-          ],
-          [
-            <DocLink key="e" to="/docs/notebooks">
-              Developer workspace
-            </DocLink>,
-            "Python notebooks with real kernels, model access and KB retrieval.",
-          ],
-        ]}
-      />
-
-      <H3 id="data">Work with data</H3>
-      <Table
-        headers={["Page", "Covers"]}
-        rows={[
-          [
-            <DocLink key="a" to="/docs/data">
-              Data Catalog & SQL
-            </DocLink>,
-            "Uploads, warehouse connectors, catalog, profiling, lineage, the SQL workbench.",
-          ],
-          [
-            <DocLink key="b" to="/docs/data-prep">
-              Data preparation
-            </DocLink>,
-            "Visual joins and transformations saved as repeatable, schedulable flows.",
-          ],
-          [
-            <DocLink key="c" to="/docs/knowledge">
-              Knowledge Base
-            </DocLink>,
-            "Ingestion, chunking, embeddings, graph search, and debugging bad answers.",
-          ],
-          [
-            <DocLink key="d" to="/docs/semantics">
-              Semantic Layer
-            </DocLink>,
-            "Governed metrics so one question has one answer.",
-          ],
-          [
-            <DocLink key="e" to="/docs/bi">
-              BI Workspace
-            </DocLink>,
-            "Dashboards, paginated reports, filters, drill-through, alerts, sharing and embedding.",
-          ],
-          [
-            <DocLink key="e1" to="/docs/ontology">
-              Enterprise Ontology
-            </DocLink>,
-            "The business as objects, links, certified metrics, rules and governed actions, on lakehouse tables.",
-          ],
-          [
-            <DocLink key="e2" to="/docs/sheets">
-              Sheets
-            </DocLink>,
-            "Spreadsheets with Excel formulas, over lakehouse tables of any size.",
-          ],
-          [
-            <DocLink key="f" to="/docs/etl">
-              ETL Pipelines
-            </DocLink>,
-            "Move data in on a schedule: visual or code, with retries, quality gates and chaining.",
-          ],
-          [
-            <DocLink key="g" to="/docs/lakehouse">
-              Lakehouse
-            </DocLink>,
-            "The built-in warehouse: DuckLake over Parquet, time travel, governance and sharing.",
-          ],
-          [
-            <DocLink key="h" to="/docs/sql-models">
-              SQL Models
-            </DocLink>,
-            "Transformations as versioned SQL, built in dependency order with tests.",
-          ],
-          [
-            <DocLink key="i" to="/docs/workflows">
-              Workflows
-            </DocLink>,
-            "One graph over pipelines, model builds, retrains and notebooks.",
-          ],
-          [
-            <DocLink key="j" to="/docs/ml">
-              ML Models
-            </DocLink>,
-            "No-code training, a registry with stages, batch prediction and drift alerts.",
-          ],
-          [
-            <DocLink key="k" to="/docs/ai-sql">
-              AI in SQL
-            </DocLink>,
-            "Call a model from a SELECT, and cache what it answered.",
-          ],
-          [
-            <DocLink key="l" to="/docs/data-monitors">
-              Data monitors
-            </DocLink>,
-            "Standing checks with learned baselines that raise incidents.",
-          ],
-          [
-            <DocLink key="m" to="/docs/gateway">
-              AI Gateway
-            </DocLink>,
-            "One OpenAI-compatible endpoint in front of every provider, with caching and budgets.",
-          ],
-        ]}
-      />
-
-      <H3 id="ship">Ship and integrate</H3>
-      <Table
-        headers={["Page", "Covers"]}
-        rows={[
-          [
-            <DocLink key="a" to="/docs/integrations">
-              Integrations
-            </DocLink>,
-            "Connect providers, search, automation and data sources.",
-          ],
-          [
-            <DocLink key="b" to="/docs/models">
-              Models & providers
-            </DocLink>,
-            "BYOK, the AI model catalog, and choosing the right model per job.",
-          ],
-          [
-            <DocLink key="c" to="/docs/mcp">
-              MCP servers
-            </DocLink>,
-            "Give agents tools owned by other systems.",
-          ],
-          [
-            <DocLink key="d" to="/docs/embedding">
-              Web embedding
-            </DocLink>,
-            "Put an agent or dashboard on your own site, safely.",
-          ],
-          [
-            <DocLink key="e" to="/docs/api">
-              API & webhooks
-            </DocLink>,
-            "Run swarms from your code: scopes, idempotency, signed callbacks.",
-          ],
-          [
-            <DocLink key="f" to="/docs/secrets">
-              Secrets
-            </DocLink>,
-            "Store credentials once and reference them everywhere.",
-          ],
-        ]}
-      />
-
-      <H3 id="govern">Govern and operate</H3>
-      <Table
-        headers={["Page", "Covers"]}
-        rows={[
-          [
-            <DocLink key="a" to="/docs/iam">
-              Access control
-            </DocLink>,
-            "Users, groups, model rules, read-only sharing, invite-only signup and SSO.",
-          ],
-          [
-            <DocLink key="k" to="/docs/keys">
-              Keys & encryption
-            </DocLink>,
-            "What is encrypted with no setup, the one secret to keep, and when an external KMS or customer keys are worth it; written for beginners.",
-          ],
-          [
-            <DocLink key="b" to="/docs/guardrails">
-              Guardrails & PII
-            </DocLink>,
-            "Input/output controls and personal-data detection or redaction.",
-          ],
-          [
-            <DocLink key="c" to="/docs/budgets">
-              Budgets & cost
-            </DocLink>,
-            "Spend caps per user, group, embed or API key — plus retention windows.",
-          ],
-          [
-            <DocLink key="d" to="/docs/debugging">
-              Logs & traces
-            </DocLink>,
-            "Read what an agent actually did, rather than what it says it did.",
-          ],
-          [
-            <DocLink key="e" to="/docs/analytics">
-              Analytics & audit
-            </DocLink>,
-            "Usage, spend attribution and the audit log.",
-          ],
-        ]}
-      />
+      <H2 id="all-guides">All guides</H2>
+      <P>
+        Every guide in the handbook, by the part of the platform it covers. A guide with pages of
+        its own lists them under its name.
+      </P>
+      <DocsDirectory />
 
       <H2 id="principles">Three things worth knowing up front</H2>
       <P>
@@ -386,5 +179,41 @@ function IntroductionPage() {
 
       <NextPrev current="/docs" />
     </>
+  );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-02" as "2 Dec 2026", the same on the server and in any browser. */
+function dayLabel(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/** The newest entries of the app's own What's new that a guide covers. */
+function WhatsNewList() {
+  const entries = WHATS_NEW.filter((e) => e.link.to.startsWith("/docs")).slice(0, 5);
+  return (
+    <ol className="mt-4 divide-y divide-border/50 rounded-xl border border-border/60 bg-card/30">
+      {entries.map((e) => (
+        <li key={e.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[96px_1fr] sm:gap-4">
+          <time
+            dateTime={e.date}
+            className="pt-px text-[12.5px] tabular-nums text-muted-foreground"
+          >
+            {dayLabel(e.date)}
+          </time>
+          <div className="min-w-0">
+            <Link
+              to={e.link.to}
+              className="text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              {e.title}
+            </Link>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{e.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

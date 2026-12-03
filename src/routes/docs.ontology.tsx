@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
-  CardGrid,
   DocLink,
   DocsHeader,
+  GuideMap,
   H2,
   H3,
   NextPrev,
@@ -45,6 +45,53 @@ function OntologyDocsPage() {
         description="Describe the business once — the things it deals in, how they connect, what is measured, what must hold true and what may be changed — on top of your lakehouse tables. People, dashboards and agents then ask in business words and get governed answers."
       />
 
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
+          {
+            title: "Learn what it is",
+            body: "The idea, how it differs from what you may know, and a first hour.",
+            links: [
+              { to: "/docs/ontology/guide", hash: "what", label: "What an ontology is" },
+              {
+                to: "/docs/ontology/guide",
+                hash: "compare",
+                label: "Compare it with a semantic layer",
+              },
+              {
+                to: "/docs/ontology/guide",
+                hash: "first-hour",
+                label: "Spend a first hour with the sample",
+              },
+            ],
+          },
+          {
+            title: "Model a business",
+            body: "Types, links, metrics, rules and actions, with worked examples.",
+            links: [
+              { to: "/docs/ontology/modelling", hash: "types", label: "Choose object types" },
+              { to: "/docs/ontology/modelling", hash: "links", label: "Link them" },
+              {
+                to: "/docs/ontology/modelling",
+                hash: "metrics",
+                label: "Define metrics that cannot double count",
+              },
+              { to: "/docs/ontology/modelling", hash: "rules", label: "Write rules and actions" },
+            ],
+          },
+          {
+            title: "Use it",
+            body: "Ask in business words, explore, and let agents answer from it.",
+            links: [
+              { to: "/docs/ontology", hash: "explore", label: "Explore and search" },
+              { to: "/docs/ontology", hash: "ask", label: "Ask, with a trust envelope" },
+              { to: "/docs/ontology", hash: "agents", label: "Let agents use it" },
+              { to: "/docs/ontology", hash: "sharing", label: "Share it, and control access" },
+            ],
+          },
+        ]}
+      />
+
       <H2 id="why">The problem it solves</H2>
       <P>
         Tables are named for how data was loaded, not for what it means. Every dashboard, sheet and
@@ -62,21 +109,6 @@ function OntologyDocsPage() {
         click), draft a model from tables you already have, import Apache Ossie documents, or start
         blank.
       </P>
-      <CardGrid
-        items={[
-          {
-            to: "/docs/ontology/guide",
-            title: "New to ontologies? Start with the guide",
-            body: "What an ontology is and how it differs from a semantic layer or a knowledge graph, a first hour with the sample, and how to read the graph.",
-          },
-          {
-            to: "/docs/ontology/modelling",
-            title: "Modelling a business",
-            body: "Choosing types, properties, links, metrics, rules and actions, with worked examples, patterns and common mistakes.",
-          },
-        ]}
-      />
-
       <H2 id="concepts">What a model holds</H2>
       <Table
         headers={["Part", "What it is", "Example"]}

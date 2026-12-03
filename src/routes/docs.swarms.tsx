@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
-  CardGrid,
   Diagram,
+  DocLink,
   DocsHeader,
+  FieldList,
+  GuideMap,
   H2,
   NextPrev,
   P,
@@ -44,6 +46,69 @@ function SwarmsPage() {
         description="A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. The guide documents all eighteen node kinds and every field on each."
       />
 
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
+          {
+            title: "Build a swarm",
+            body: "Agents and steps joined on a canvas, with state that flows through them all.",
+            links: [
+              { to: "/docs/swarms", hash: "worked-example", label: "Follow a worked example" },
+              { to: "/docs/swarms/nodes", hash: "flow-state", label: "Pass values between steps" },
+              { to: "/docs/swarms/nodes", hash: "nodes", label: "Choose the right node" },
+              { to: "/docs/swarms/nodes", hash: "errors", label: "Handle a step that fails" },
+              { to: "/docs/swarms", hash: "saving", label: "Save it" },
+            ],
+          },
+          {
+            title: "Use a proven pattern",
+            body: "Shapes that recur, each with the nodes that make it.",
+            links: [
+              {
+                to: "/docs/swarms/patterns",
+                hash: "pattern-router",
+                label: "Route to specialists",
+              },
+              {
+                to: "/docs/swarms/patterns",
+                hash: "pattern-pipeline",
+                label: "Run steps in order",
+              },
+              { to: "/docs/swarms/patterns", hash: "pattern-fanout", label: "Fan out and merge" },
+              {
+                to: "/docs/swarms/patterns",
+                hash: "pattern-critic",
+                label: "Generate, judge and revise",
+              },
+              {
+                to: "/docs/swarms/patterns",
+                hash: "pattern-gate",
+                label: "Stop for a person before acting",
+              },
+            ],
+          },
+          {
+            title: "Run and ship it",
+            body: "Watch a run, deploy it behind an endpoint, and measure it.",
+            links: [
+              { to: "/docs/swarms/running", hash: "running", label: "Run it and watch each step" },
+              { to: "/docs/swarms/running", hash: "deploy", label: "Deploy it as an endpoint" },
+              { to: "/docs/swarms/running", hash: "file-inputs", label: "Pass files in" },
+              { to: "/docs/swarms/running", hash: "evaluations", label: "Evaluate it on a batch" },
+              { to: "/docs/swarms/running", hash: "export", label: "Export it as code" },
+            ],
+          },
+          {
+            title: "Go further",
+            body: "Your own steps, and what to do when a run goes wrong.",
+            links: [
+              { to: "/docs/swarms/running", hash: "components", label: "Write a custom component" },
+              { to: "/docs/swarms", hash: "troubleshooting", label: "Troubleshoot a run" },
+            ],
+          },
+        ]}
+      />
+
       <P>
         Open <strong>Build → Agent Swarms</strong>. Drag a node from the palette, click it to open
         the <strong>inspector</strong> on the right, and configure it there. Connect nodes by
@@ -57,29 +122,59 @@ function SwarmsPage() {
         caption="Build → Agent Swarms. Palette, canvas, inspector and the Run panel; a template opens with a guided tour of its nodes."
       />
 
-      <H2 id="guide">In this guide</H2>
-      <P>
-        The guide is three pages: every node and how they share state, the patterns that recur, and
-        running, deploying and testing a swarm. The rest of this page is a worked example from an
-        empty canvas to a working support triage swarm, then saving and troubleshooting.
-      </P>
-      <CardGrid
+      <H2 id="concepts">Key concepts</H2>
+      <FieldList
         items={[
           {
-            to: "/docs/swarms/nodes",
-            title: "Nodes and flow state",
-            body: "Flow state, all eighteen node kinds, and error handling.",
+            name: "Node",
+            body: "One step of the swarm: an agent, a decision (condition, router), a loop, a call to another system, a person's approval. Eighteen kinds, each with its own fields.",
           },
           {
-            to: "/docs/swarms/patterns",
-            title: "Patterns",
-            body: "Router, pipeline, fan-out, critic loop, human gate.",
+            name: "Edge",
+            body: "An arrow from one node to the next. The output of a node travels along its edges; a router or condition chooses which edge.",
           },
           {
-            to: "/docs/swarms/running",
-            title: "Running and deploying",
-            body: "Run, observe, deploy, evaluate and export a swarm.",
+            name: "Flow state",
+            body: (
+              <>
+                Values every node can read and write, by name, written into a prompt as{" "}
+                <C>{"{{name}}"}</C>. How information gets from the start of a swarm to a step five
+                nodes later without passing through every one in between.
+              </>
+            ),
           },
+          {
+            name: "Run",
+            body: "One execution of the swarm on one input, recorded step by step with each node's output, tool calls and cost.",
+          },
+          {
+            name: "Draft and published",
+            body: "The canvas edits a draft. A deployed swarm (an API key, a schedule) runs the published snapshot, which changes only when you press Publish.",
+          },
+          {
+            name: "Approval",
+            body: "A node that stops the run and asks a person to approve or reject before it continues. The run waits, saved, in the approvals inbox.",
+          },
+        ]}
+      />
+
+      <H2 id="swarm-limits">Limits</H2>
+      <P>
+        A run the server executes, through a swarm&apos;s API key or a schedule, is bounded so that
+        one swarm cannot hold the server. Administrators can change each on a self-hosted install (
+        <DocLink to="/docs/self-hosting/settings" hash="deployed-swarm-limits">
+          Deployed-swarm limits
+        </DocLink>
+        ).
+      </P>
+      <Table
+        headers={["Limit", "Default"]}
+        rows={[
+          ["Whole-run time, nested swarms included", "10 minutes"],
+          ["Runs started per minute, per API key", "30"],
+          ["Runs at once, per API key", "5"],
+          ["Nodes run side by side at one level of the graph", "4"],
+          ["A cancelled run stops", "before its next node, within about 2 seconds"],
         ]}
       />
 

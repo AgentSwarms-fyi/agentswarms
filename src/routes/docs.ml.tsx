@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
-  CardGrid,
   Code,
   DocLink,
   DocsHeader,
+  GuideMap,
   H2,
   H3,
   NextPrev,
@@ -45,6 +45,66 @@ function MlDocsPage() {
         eyebrow="Data & analytics"
         title="ML Models"
         description="Train a model on a lakehouse table without writing code, keep every version with its metrics and the snapshot it learned from, score rows back into the lakehouse, let agents predict with it, and draw its forecasts on a dashboard — all on your own infrastructure."
+      />
+
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
+          {
+            title: "Train",
+            body: "A model from a lakehouse table, without code, and every run kept.",
+            links: [
+              { to: "/docs/ml/training", hash: "prepare", label: "Prepare a training set" },
+              { to: "/docs/ml/training", hash: "train", label: "Train a model" },
+              { to: "/docs/ml/training", hash: "results", label: "Read the results" },
+              {
+                to: "/docs/ml/training",
+                hash: "experiments",
+                label: "Compare runs as experiments",
+              },
+            ],
+          },
+          {
+            title: "Predict",
+            body: "Score one row, a whole table, or let an agent ask.",
+            links: [
+              { to: "/docs/ml/predictions", hash: "try-it", label: "Try a prediction" },
+              { to: "/docs/ml/predictions", hash: "batch", label: "Score a table in batch" },
+              { to: "/docs/ml/predictions", hash: "agents", label: "Let agents predict" },
+              {
+                to: "/docs/ml/predictions",
+                hash: "forecasting",
+                label: "Draw a forecast on a dashboard",
+              },
+              { to: "/docs/ml/predictions", hash: "api", label: "Call a model from your code" },
+            ],
+          },
+          {
+            title: "Serve",
+            body: "Keep a model answering in milliseconds, and change it safely.",
+            links: [
+              { to: "/docs/ml/serving", hash: "warm", label: "Keep an endpoint warm" },
+              { to: "/docs/ml/serving", hash: "shadow", label: "Try a version on real traffic" },
+              {
+                to: "/docs/ml/serving",
+                hash: "canary",
+                label: "Give a version a share of traffic",
+              },
+              { to: "/docs/ml/serving", hash: "kserve", label: "Serve on Kubernetes" },
+            ],
+          },
+          {
+            title: "Trust and operate",
+            body: "Know when it drifts, why it answered, and whether it was right.",
+            links: [
+              { to: "/docs/ml/trust", hash: "drift", label: "Watch for drift" },
+              { to: "/docs/ml/trust", hash: "explain", label: "Explain one answer" },
+              { to: "/docs/ml/trust", hash: "calibration", label: "Check its probabilities" },
+              { to: "/docs/ml/trust", hash: "threshold", label: "Set where the line is drawn" },
+              { to: "/docs/ml/operations", hash: "troubleshooting", label: "Fix a problem" },
+            ],
+          },
+        ]}
       />
 
       <H2 id="what">What it is</H2>
@@ -105,42 +165,6 @@ function MlDocsPage() {
         id and a passport. A model serves only its own versions, and its versions, jobs and feature
         view are its owner's: the database refuses one that names someone else's.
       </P>
-      <H2 id="guide">In this guide</H2>
-      <P>
-        The guide is five pages, in the order a model is made and used. The rest of this page is the
-        overview: the tasks the trainer knows, worked use cases, and where the platform stands
-        against the managed services.
-      </P>
-      <CardGrid
-        items={[
-          {
-            to: "/docs/ml/training",
-            title: "Training",
-            body: "Prepare, train, read the results, and keep every version.",
-          },
-          {
-            to: "/docs/ml/predictions",
-            title: "Predictions",
-            body: "Score rows, let agents predict, call the API, serve features by key.",
-          },
-          {
-            to: "/docs/ml/serving",
-            title: "Serving",
-            body: "Warm endpoints, copies, shadow and canary versions.",
-          },
-          {
-            to: "/docs/ml/trust",
-            title: "Trust",
-            body: "Drift, explanations, accuracy over time, calibration, thresholds, fairness.",
-          },
-          {
-            to: "/docs/ml/operations",
-            title: "Operations",
-            body: "Sharing, limits, operations, troubleshooting.",
-          },
-        ]}
-      />
-
       <H2 id="tasks">Tasks</H2>
       <Table
         headers={["Task", "What it needs", "Candidates tried", "Primary metric"]}

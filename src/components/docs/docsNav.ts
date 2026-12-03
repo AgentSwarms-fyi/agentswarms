@@ -87,7 +87,7 @@ export const DOCS_GROUPS: DocGroup[] = [
       { to: "/docs/agents", label: "Agent Builder", icon: Bot },
       {
         to: "/docs/agents/general-and-model",
-        label: "General and Model",
+        label: "Creating an agent",
         icon: Bot,
         parent: "/docs/agents",
       },

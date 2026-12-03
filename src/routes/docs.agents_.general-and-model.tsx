@@ -1,31 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  C,
   Callout,
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Shot,
+  Steps,
   Table,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/agents_/general-and-model")({
   head: () => ({
     meta: [
-      { title: "Agent Builder · General and Model — AgentSwarms Documentation" },
+      { title: "Creating an agent — AgentSwarms Documentation" },
       {
         name: "description",
         content:
-          "The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on.",
+          "Create an agent in Agent Builder: what to have in place first, the steps, every field on the General and Model tabs with its default and limits, and what happens once it is saved.",
       },
+      { property: "og:title", content: "Creating an agent — AgentSwarms Documentation" },
       {
-        property: "og:title",
-        content: "Agent Builder · General and Model — AgentSwarms Documentation",
+        property: "og:description",
+        content: "The steps, and every field on the General and Model tabs.",
       },
-      { property: "og:description", content: "Name, system prompt, provider, model and sampling." },
       { property: "og:url", content: "https://agentswarms.fyi/docs/agents/general-and-model" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -40,16 +44,117 @@ function AgentsGeneralModelPage() {
     <>
       <DocsHeader
         eyebrow="Build"
-        title="Agent Builder · General and Model"
-        description="The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on."
+        title="Creating an agent"
+        description="Create an agent in Agent Builder: what to have in place first, the steps, every field on the General and Model tabs, and what happens once it is saved."
       />
       <P>
-        Part of the <DocLink to="/docs/agents">Agent Builder</DocLink> guide. These two tabs are the
-        only ones with required fields: a name, and a model to run on.
+        Part of the <DocLink to="/docs/agents">Agent Builder</DocLink> guide. The form has six tabs;
+        only the first two have a field you must fill in, a name and a model. This page covers those
+        two. Knowledge, memory, guardrails and tools each have a page of their own.
       </P>
 
+      <H2 id="agent-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A model to run on. A new instance can run on the server&apos;s default key, which the
+            Model tab names when it is the only one; to bill calls to your own account, connect a
+            provider in <DocLink to="/docs/integrations">Integrations</DocLink> first.
+          </>,
+          <>
+            Permission to use that model. An administrator can limit which providers and models each
+            person may run (<DocLink to="/docs/iam">Access control</DocLink>); a model you are not
+            allowed to run is not offered.
+          </>,
+          <>
+            For an agent that answers from documents, a knowledge base to attach. See{" "}
+            <DocLink to="/docs/knowledge">Knowledge Base</DocLink>.
+          </>,
+          <>
+            Optional: a prompt saved in the <DocLink to="/docs/skills">Prompt Library</DocLink>, to
+            start the system prompt from.
+          </>,
+        ]}
+      />
+
+      <H2 id="create-agent">Create the agent</H2>
+      <Steps
+        items={[
+          {
+            title: "Open the form",
+            body: (
+              <>
+                Go to <strong>Build → Agent Builder</strong> and select <strong>New agent</strong>.
+                The <strong>Create agent</strong> form opens on its General tab.
+              </>
+            ),
+          },
+          {
+            title: "Name it, and say what it is for",
+            body: (
+              <>
+                On <strong>General</strong>, enter a <strong>Name</strong>, and a{" "}
+                <strong>System prompt</strong> that says what the agent does and what it must not
+                do. The fields are described{" "}
+                <DocLink to="/docs/agents/general-and-model" hash="general">
+                  below
+                </DocLink>
+                .
+              </>
+            ),
+          },
+          {
+            title: "Choose its model",
+            body: (
+              <>
+                Select <strong>Model</strong>, then a provider and a model. A new agent starts on
+                the instance&apos;s default model, so this step can be left as it is. Set{" "}
+                <strong>Temperature</strong> to 0 for an agent that extracts, classifies or must
+                return JSON.
+              </>
+            ),
+          },
+          {
+            title: "Add what it needs (optional)",
+            body: (
+              <>
+                Attach knowledge bases on <strong>Knowledge</strong>, set memory on{" "}
+                <strong>Memory</strong>, checks on <strong>Guardrails</strong> and tools on{" "}
+                <strong>Tools</strong>. Each has a working default and can be changed later.
+              </>
+            ),
+          },
+          {
+            title: "Create it",
+            body: (
+              <>
+                Select <strong>Create agent</strong>. The form checks the name and the length of
+                each text field first and names any that is wrong; otherwise it closes, says{" "}
+                <em>Agent created</em>, and the agent is in the list, marked Active.
+              </>
+            ),
+          },
+          {
+            title: "Try it",
+            body: (
+              <>
+                Select <strong>Chat</strong> on the agent&apos;s card to open it in{" "}
+                <DocLink to="/docs/playground">Agent Chat</DocLink>. Ask it something its sources
+                cannot answer: a confident reply means the system prompt needs a refusal rule.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info" title="An unfinished form is kept">
+        Until you select <strong>Create agent</strong>, the form is kept in this browser tab. Close
+        it and open <strong>New agent</strong> again, and it reopens where you left it, with a note
+        saying so; <strong>Clear draft</strong> starts over. Editing an existing agent keeps no
+        draft: closing the form discards the change.
+      </Callout>
+
       {/* ── GENERAL ── */}
-      <H2 id="general">Tab 1 — General</H2>
+      <H2 id="general">General</H2>
       <Shot
         src="/docs-shots/quickstart/create-agent.jpg"
         alt="The Create agent form on its General tab: name, description and system prompt, with Use prompt from library beside the prompt"
@@ -57,34 +162,61 @@ function AgentsGeneralModelPage() {
         height={509}
         caption="Build → Agent Builder → New agent. The six tabs run along the top."
       />
-      <Table
-        headers={["Field", "Required", "Default", "Notes"]}
-        rows={[
-          [
-            "Name",
-            "Yes",
-            "—",
-            "Shown in every picker, and on the node when this agent is used in a swarm. Keep it under ~40 characters.",
-          ],
-          [
-            "Description",
-            "No",
-            "empty",
-            "For humans browsing the agent list. Not sent to the model.",
-          ],
-          [
-            "System prompt",
-            "No",
-            "empty",
-            "Standing instructions prepended to every turn. The highest-leverage field on this page.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits: "120 characters, and not only spaces.",
+            example: <C>Northwind Support</C>,
+            body: "Shown in the agent list, in Agent Chat's picker, on its node in a swarm, and in traces. Two agents may share a name, so make it say what the agent is for.",
+          },
+          {
+            name: "Description",
+            required: false,
+            default: "empty",
+            limits: "120 characters, with a counter under the field.",
+            body: "For the people browsing the agent list: it is shown on the agent's card and is not sent to the model.",
+          },
+          {
+            name: "System prompt",
+            required: false,
+            default: "empty",
+            limits: "2,000 characters, with a counter under the field.",
+            body: (
+              <>
+                The standing instructions sent before every conversation. The field with the most
+                effect on how the agent behaves; see{" "}
+                <DocLink to="/docs/agents/general-and-model" hash="system-prompt">
+                  Writing the system prompt
+                </DocLink>
+                . <strong>Use prompt from library</strong> fills it from a saved prompt, and warns
+                when that prompt is longer than 2,000 characters; the agent cannot be saved until it
+                is shortened.
+              </>
+            ),
+          },
+          {
+            name: "Skills",
+            required: false,
+            default: "none",
+            body: (
+              <>
+                Reusable playbooks added to the system prompt when the agent runs, picked from the
+                built-in samples and your own skills. Select a skill to add it;{" "}
+                <strong>Manage skill library</strong> opens{" "}
+                <DocLink to="/docs/skills">Skills</DocLink>.
+              </>
+            ),
+          },
         ]}
       />
 
       <H3 id="system-prompt">Writing the system prompt</H3>
       <P>
-        "You are a helpful assistant" changes nothing — the model already behaves that way. A useful
-        prompt states the role, the source of truth, the refusal rule and the output shape:
+        &ldquo;You are a helpful assistant&rdquo; changes nothing: the model already behaves that
+        way. A prompt that holds states the role, the source of truth, the refusal rule and the
+        shape of the answer:
       </P>
       <Code lang="System prompt — support agent">{`You are the support assistant for Northwind Tools.
 
@@ -105,72 +237,139 @@ ESCALATION
 If the customer is angry, or asks for a refund above $500, reply only:
 "Let me get a human to help with this" and stop.`}</Code>
       <Callout kind="why">
-        The refusal rule matters more than the role. A model's default is to produce{" "}
-        <em>something</em> for every question, so an agent without an explicit "say you don't know"
-        instruction invents a plausible policy rather than declining. Test yours by asking a
-        question your data definitely cannot answer — a confident reply means the prompt is at
+        The refusal rule matters more than the role. A model&apos;s default is to produce{" "}
+        <em>something</em> for every question, so an agent without an explicit &ldquo;say you
+        don&apos;t know&rdquo; instruction invents a plausible policy rather than declining. Test
+        yours by asking a question your data cannot answer: a confident reply means the prompt is at
         fault, not the model.
       </Callout>
       <P>
         The prompt is not a security boundary. Anything that must hold against a hostile user
-        belongs in <DocLink to="/docs/guardrails">Guardrails</DocLink>, which run outside the model.
+        belongs in <DocLink to="/docs/agents/guardrails">Guardrails</DocLink>, which run on the
+        server, outside the model.
       </P>
 
       {/* ── MODEL ── */}
-      <H2 id="model">Tab 2 — Model</H2>
+      <H2 id="model">Model</H2>
       <Shot
         src="/docs-shots/quickstart/agent-model.jpg"
         alt="The Model tab: LLM provider, routing through the LLM gateway, Visual BI answers, and the model field with a row of models to pick from"
         width={524}
         height={442}
       />
+      <FieldList
+        items={[
+          {
+            name: "LLM provider",
+            required: true,
+            default: "the instance's default provider",
+            body: (
+              <>
+                Whose account the calls go to. A provider marked <em>not connected</em> has no
+                credentials yet: the tab says so in red, and the agent cannot run until they are
+                added in <DocLink to="/docs/integrations">Integrations</DocLink>. With your own
+                credentials, the tab says <em>Using your own credentials</em>; they are encrypted at
+                rest and never included in an export.
+              </>
+            ),
+          },
+          {
+            name: "Route through LLM gateway",
+            required: false,
+            default: "off",
+            body: (
+              <>
+                Sends this agent&apos;s calls through the gateway configured in{" "}
+                <strong>Integrations → LLM gateway</strong> instead of to the provider directly, and
+                names the gateway&apos;s address. The switch is disabled until a gateway is
+                configured.
+              </>
+            ),
+          },
+          {
+            name: "Visual BI answers",
+            required: false,
+            default: "off",
+            body: "Adds a chart, drawn automatically from your connected data, to the agent's answers in Agent Chat and in embeds of this agent. Each chart is a further call to the agent's model, and counts against your budget.",
+          },
+          {
+            name: "Model",
+            required: true,
+            default: "the instance's default model",
+            body: (
+              <>
+                Search the provider&apos;s live catalogue, type a model id, or select one of the
+                suggestions under the field, where <em>Free</em> marks a model with no charge and{" "}
+                <em>Image</em> one that answers with pictures. <strong>Browse registry</strong>{" "}
+                opens the <DocLink to="/docs/models">AI Model Catalog</DocLink>. Models your access
+                rules do not allow are not offered. An administrator sets the default in{" "}
+                <strong>Admin → Developer runtime → AI services</strong>.
+              </>
+            ),
+          },
+          {
+            name: "Temperature",
+            required: false,
+            default: "0.7",
+            limits: "0 to 2, in steps of 0.05.",
+            body: "How varied the wording is. 0 to 0.2 for extraction, classification, choosing a tool and anything parsed afterwards; 0.6 to 0.9 for drafting. Above about 1.2, tool choice becomes erratic.",
+          },
+          {
+            name: "Max tokens",
+            required: false,
+            default: "4,096",
+            limits: "1 to 128,000.",
+            body: "The longest reply the model may write, in tokens (about three quarters of a word each). It does not limit the question or the documents sent with it. Too low cuts a reply mid-sentence, the usual cause of JSON that does not parse.",
+          },
+        ]}
+      />
+      <Callout kind="warn" title="Four fields on this tab do nothing yet">
+        <strong>Top-P</strong>, <strong>Frequency penalty</strong>,{" "}
+        <strong>Presence penalty</strong> and <strong>Stop sequences</strong> are shown but not
+        saved: nothing typed into them is kept with the agent or sent to the provider. Only{" "}
+        <strong>Temperature</strong> and <strong>Max tokens</strong> reach the model. They are
+        listed here so nobody spends an afternoon tuning a control that does nothing.
+      </Callout>
+
+      <H3 id="where-settings-apply">Where the model settings apply</H3>
+      <P>
+        An agent runs in more than one place, and its temperature and reply length go with it,
+        except where a swarm sets its own:
+      </P>
       <Table
-        headers={["Field", "Default", "Range / values", "What it does"]}
+        headers={["Where the agent runs", "Temperature and Max tokens"]}
         rows={[
+          ["Agent Chat", "The agent's own."],
           [
-            "LLM provider",
-            "workspace default",
-            "Any connected provider",
-            <>
-              Which account the call bills to. Connect providers first — see{" "}
-              <DocLink key="m" to="/docs/models">
-                Models &amp; providers
-              </DocLink>
-              .
-            </>,
+            <DocLink key="e" to="/docs/embedding">
+              An embed on your site
+            </DocLink>,
+            "The agent's own.",
           ],
           [
-            "Model",
-            "provider default",
-            "Any allowed model",
-            "Filtered by your IAM model rules — a model you cannot see is one you are not permitted to run.",
-          ],
-          [
-            "Temperature",
-            "0.7",
-            "0 – 2, step 0.05",
-            "Randomness. 0–0.2 for extraction, classification and anything you parse; 0.6–0.9 for drafting. Above ~1.2 tool choice becomes erratic.",
-          ],
-          [
-            "Max tokens",
-            "4096",
-            "1 – 128,000",
-            "Caps the REPLY only, not the prompt. Too low truncates mid-sentence — the usual cause of unparseable JSON.",
+            <DocLink key="s" to="/docs/swarms/nodes" hash="n-agent">
+              An agent node in a swarm
+            </DocLink>,
+            "The node's: its Temperature setting on the canvas (0.4 when left unset), and a reply of up to 8,192 tokens.",
           ],
         ]}
       />
-      <Callout kind="warn" title="Four fields on that panel do nothing yet">
-        <strong>Top-P</strong>, <strong>Frequency penalty</strong>,{" "}
-        <strong>Presence penalty</strong> and <strong>Stop sequences</strong> are rendered but not
-        wired: nothing you type into them is saved with the agent or sent to the provider. Only{" "}
-        <strong>Temperature</strong> and <strong>Max tokens</strong> reach the model. They are
-        listed here so nobody spends an afternoon tuning a control that is inert.
-      </Callout>
-      <Callout kind="warn" title="Temperature is the setting people get wrong">
-        If an agent must return JSON, extract a field, choose a category or pick the right tool, set
-        temperature to <strong>0</strong>. The creativity you lose is not creativity you wanted.
-        Leave 0.7 for agents whose job is to write.
-      </Callout>
+
+      <H2 id="after-create">After you create it</H2>
+      <P>
+        The agent is saved to your account and listed in Agent Builder. Its card has{" "}
+        <strong>Chat</strong> and <strong>Edit</strong>, and a menu with{" "}
+        <strong>Export code</strong>, <strong>Share</strong>, <strong>Version history</strong> and{" "}
+        <strong>Delete</strong>, which moves it to the{" "}
+        <DocLink to="/docs/dashboard/trash">Trash</DocLink>. Each save that changes something
+        records a version, so an edit can be undone; see{" "}
+        <DocLink to="/docs/agents" hash="versions">
+          Versions
+        </DocLink>
+        . To use it with other agents, add it to a swarm on the{" "}
+        <DocLink to="/docs/swarms">Swarm Canvas</DocLink>; to put it on your own site, see{" "}
+        <DocLink to="/docs/embedding">Web embedding</DocLink>.
+      </P>
 
       <NextPrev current="/docs/agents/general-and-model" />
     </>

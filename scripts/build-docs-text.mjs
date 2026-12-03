@@ -211,14 +211,58 @@ function sectionsOf(file, src) {
     // self-closing element keeps only its title, label and caption below, so
     // every field list, step list and card grid was missing: "Totals row" on
     // /docs/bi, the steps of every how-to, the cards of the opening pages.
-    if (tag === "FieldList" || tag === "Steps" || tag === "CardGrid") {
+    if (tag === "FieldList" || tag === "Steps") {
       itemsOf(n).forEach((item, i) => {
-        const name = words(fieldOf(item, tag === "FieldList" ? "name" : "title"));
+        let name = words(fieldOf(item, tag === "FieldList" ? "name" : "title"));
         const body = words(fieldOf(item, "body"));
         if (tag === "Steps") push(`${i + 1}. ${sentence(name)}${body ? ` ${sentence(body)}` : ""}`);
-        else push(sentence(body ? `${name}: ${body}` : name));
+        else {
+          // A field's Required/Optional mark and its default, limits and
+          // example are on the page as their own lines; they are what a
+          // reader asks about ("what is the default temperature?").
+          const required = fieldOf(item, "required");
+          if (required?.kind === ts.SyntaxKind.TrueKeyword) name += " (required)";
+          if (required?.kind === ts.SyntaxKind.FalseKeyword) name += " (optional)";
+          const facts = ["default", "limits", "example"]
+            .map((k) => [k, words(fieldOf(item, k))])
+            .filter(([, v]) => v)
+            .map(([k, v]) => ` ${k[0].toUpperCase()}${k.slice(1)}: ${sentence(v)}`)
+            .join("");
+          push(sentence(body ? `${name}: ${body}` : name) + facts);
+        }
         push("\n");
       });
+      return;
+    }
+    // A guide's map (GuideMap): each group, what it is for, and the tasks it
+    // links to.
+    if (tag === "GuideMap") {
+      const groups = attr(n, "groups");
+      if (groups && typeof groups !== "string" && ts.isArrayLiteralExpression(groups)) {
+        for (const g of groups.elements) {
+          const title = words(fieldOf(g, "title"));
+          const body = words(fieldOf(g, "body"));
+          const links = fieldOf(g, "links");
+          const labels =
+            links && ts.isArrayLiteralExpression(links)
+              ? links.elements.map((l) => words(fieldOf(l, "label"))).filter(Boolean)
+              : [];
+          push(sentence(body ? `${title}: ${body}` : title));
+          if (labels.length) push(` ${sentence(labels.join("; "))}`);
+          push("\n");
+        }
+      }
+      return;
+    }
+    // A checklist given as a prop (Prereqs): each item is a node.
+    if (tag === "Prereqs") {
+      const items = attr(n, "items");
+      if (items && typeof items !== "string" && ts.isArrayLiteralExpression(items)) {
+        for (const item of items.elements) {
+          push(sentence(words(item)));
+          push("\n");
+        }
+      }
       return;
     }
     // A connector on /docs/data (R568) is a heading of its own and a table of

@@ -4,31 +4,32 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Shot,
   Steps,
-  Table,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/agents_/knowledge-and-memory")({
   head: () => ({
     meta: [
-      { title: "Agent Builder · Knowledge and Memory — AgentSwarms Documentation" },
+      { title: "Giving an agent knowledge and memory — AgentSwarms Documentation" },
       {
         name: "description",
         content:
-          "What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them.",
+          "Attach knowledge bases to an agent and tune how passages are found, keep a long conversation coherent with short-term memory, and let it remember facts across conversations with long-term memory: the steps and every field.",
       },
       {
         property: "og:title",
-        content: "Agent Builder · Knowledge and Memory — AgentSwarms Documentation",
+        content: "Giving an agent knowledge and memory — AgentSwarms Documentation",
       },
       {
         property: "og:description",
-        content: "Knowledge bases, retrieval, short- and long-term memory.",
+        content: "Knowledge bases, re-ranking, short- and long-term memory: steps and every field.",
       },
       { property: "og:url", content: "https://agentswarms.fyi/docs/agents/knowledge-and-memory" },
       { property: "og:type", content: "article" },
@@ -44,16 +45,35 @@ function AgentsKnowledgeMemoryPage() {
     <>
       <DocsHeader
         eyebrow="Build"
-        title="Agent Builder · Knowledge and Memory"
-        description="What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them."
+        title="Giving an agent knowledge and memory"
+        description="Knowledge is what an agent can look up: documents in knowledge bases, quoted with their sources. Memory is what it keeps from conversations: the recent turns of this one, and facts that carry over to the next."
       />
       <P>
-        Part of the <DocLink to="/docs/agents">Agent Builder</DocLink> guide. Knowledge is what the
-        agent can look up; memory is what it keeps from the conversation itself.
+        Part of the <DocLink to="/docs/agents">Agent Builder</DocLink> guide. Both are tabs of the
+        agent form, <strong>Knowledge</strong> and <strong>Memory</strong>.
       </P>
 
+      <H2 id="km-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A knowledge base with documents in it, finished processing. See{" "}
+            <DocLink to="/docs/knowledge">Knowledge Base</DocLink>; every collection you can read is
+            offered, including ones shared with you.
+          </>,
+          <>
+            Optional: a provider with a re-rank model, connected in{" "}
+            <DocLink to="/docs/integrations">Integrations</DocLink>, to reorder what is found.
+          </>,
+          <>
+            For long-term memory on an agent other people use: a decision about what it may keep
+            about them. It is off for a new agent.
+          </>,
+        ]}
+      />
+
       {/* ── KNOWLEDGE ── */}
-      <H2 id="knowledge">Tab 3 — Knowledge</H2>
+      <H2 id="knowledge">Knowledge</H2>
       <Shot
         src="/docs-shots/agents/knowledge.jpg"
         alt="The Knowledge tab: a retrieval re-ranker provider, and knowledge base collections to switch on, each with a toggle"
@@ -64,56 +84,110 @@ function AgentsKnowledgeMemoryPage() {
       <Steps
         items={[
           {
-            title: "Link one or more collections",
+            title: "Switch on the collections it should answer from",
             body: (
               <>
-                Only collections you own or have been granted appear. Create them first in{" "}
-                <DocLink to="/docs/knowledge">Knowledge Base</DocLink>. Linking one auto-enables{" "}
-                <C>kb_search</C>.
+                On <strong>Knowledge</strong>, switch on one or more collections under{" "}
+                <strong>Knowledge base collections</strong>. The first switched on is the primary;
+                the others are searched alongside it.
               </>
             ),
           },
           {
-            title: "Optionally configure a re-ranker",
+            title: "Optionally, add a re-ranker",
             body: (
               <>
-                <strong>Provider</strong> and <strong>Re-rank model</strong> (for example{" "}
-                <C>llama-nemotron-rerank-vl-1b-v2</C>). It re-scores first-pass candidates with a
-                stronger model — one extra call per retrieval, worth it on collections full of
-                near-identical passages such as long contracts or several revisions of one policy.
+                Choose a <strong>Provider</strong> and a <strong>Re-rank model</strong> under{" "}
+                <strong>Retrieval re-ranker</strong>. Worth it on collections full of near-identical
+                passages, such as long contracts or several revisions of one policy.
               </>
             ),
           },
           {
-            title: "Tell the prompt to use it",
-            body: "Linking makes retrieval available; it does not make the agent prefer it. The system prompt must say to answer from sources and decline otherwise.",
+            title: "Tell the system prompt to use them",
+            body: (
+              <>
+                Attaching makes the passages available; it does not make the agent prefer them. The{" "}
+                <DocLink to="/docs/agents/general-and-model" hash="system-prompt">
+                  system prompt
+                </DocLink>{" "}
+                must say to answer from its sources and to decline otherwise.
+              </>
+            ),
+          },
+          {
+            title: "Save, and check an answer's sources",
+            body: (
+              <>
+                Select <strong>Update agent</strong>, then ask in Agent Chat something a document
+                answers. The answer cites passages as <C>[1]</C>, <C>[2]</C>, listed under it as
+                sources.
+              </>
+            ),
           },
         ]}
       />
-
+      <H3 id="knowledge-on-a-turn">What happens on a turn</H3>
+      <P>
+        Before the model is called, the agent&apos;s collections are searched for passages close to
+        the question, and the closest are sent with it, numbered so the answer can cite them. During
+        the turn the model can search again with the <C>kb_search</C> tool, which is on whenever a
+        collection is attached. With a re-ranker, three times as many passages are fetched and the
+        re-rank model puts them in order of relevance; if that call fails, the search&apos;s own
+        order is kept and the answer is not held up.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Provider (re-ranker)",
+            required: false,
+            default: "None (similarity order)",
+            body: "Which connected provider re-ranks. Only providers with a re-rank API that you have connected are listed: OpenRouter, NVIDIA NIM, vLLM and Qwen.",
+          },
+          {
+            name: "Re-rank model",
+            required: false,
+            default: "the provider's first suggestion",
+            limits: "200 characters.",
+            example: <C>llama-nemotron-rerank-vl-1b-v2</C>,
+            body: (
+              <>
+                Pick a suggested model or <strong>Custom model name…</strong> to type one. With a
+                provider chosen and no model, the tab warns that the re-ranker is skipped until both
+                are set.
+              </>
+            ),
+          },
+          {
+            name: "Knowledge base collections",
+            required: false,
+            default: "none",
+            body: (
+              <>
+                A switch per collection; the count selected is shown below, with{" "}
+                <strong>Clear all</strong>. With none to offer, the tab links to{" "}
+                <strong>Create a collection</strong>.
+              </>
+            ),
+          },
+        ]}
+      />
       <Callout kind="why" title="There is no embedding model on this tab, and there should not be">
-        A reasonable question when configuring retrieval: which model embeds the user's question?
-        The answer is that it is not an agent setting at all — it belongs to the{" "}
+        Which model embeds the question is not an agent setting: it belongs to the{" "}
         <strong>collection</strong>, under{" "}
-        <strong>Knowledge Base → RAG settings → Embedding</strong>. A query must be embedded into
-        the same vector space as the chunks it is being compared against, so every document records
-        the provider and model used at ingest, and the question is embedded with whatever{" "}
-        <em>that</em> document used. If the agent owned the setting, attaching one agent to two
-        collections embedded by different models would make at least one of them silently wrong —
-        the search would not error, it would just return confident nonsense. See{" "}
+        <strong>Knowledge Base → RAG settings → Embedding</strong>. A question must be embedded into
+        the same space as the passages it is compared with, so each document records the model used
+        when it was added, and the question is embedded with that one. If the agent owned the
+        setting, an agent on two collections embedded by different models would get confident
+        nonsense from at least one of them, with no error. See{" "}
         <DocLink to="/docs/knowledge" hash="pipeline">
           how ingest works
         </DocLink>
         .
       </Callout>
-      <Callout kind="info" title="The re-ranker is a different thing">
-        The <strong>Provider</strong> and <strong>Re-rank model</strong> fields on this tab do not
-        embed anything. They re-score chunks that retrieval has already found, after the vector
-        search has run.
-      </Callout>
 
       {/* ── MEMORY ── */}
-      <H2 id="memory">Tab 4 — Memory</H2>
+      <H2 id="memory">Memory</H2>
       <Shot
         src="/docs-shots/agents/memory.jpg"
         alt="The Memory tab: a panel explaining short-term and long-term memory, then short-term memory switched on with a sliding window of the last 20 messages, auto-summarize on, and chat history kept for 7 days"
@@ -121,70 +195,82 @@ function AgentsKnowledgeMemoryPage() {
         height={442}
         caption="Short-term memory is on for a new agent: the last 20 messages, older turns folded into a summary."
       />
-      <H3 id="stm">Short-term memory — on by default</H3>
-      <Table
-        headers={["Field", "Default", "Range", "Effect"]}
-        rows={[
-          [
-            "Enable short-term memory",
-            "On",
-            "on / off",
-            "Off means every turn starts cold, with no conversation history.",
-          ],
-          [
-            "Sliding window",
-            "20 messages",
-            "4 – 60, step 2",
-            "How many recent messages are resent each turn. Larger costs more input tokens every turn; smaller makes the agent forget mid-conversation.",
-          ],
-          [
-            "Auto-summarize older turns",
-            "On",
-            "on / off",
-            "Turns falling out of the window are folded into a rolling summary rather than dropped. Leave on — it is what keeps a long chat coherent without resending everything.",
-          ],
-          [
-            "Chat history retention",
-            "7 days",
-            "7 – 3650 days",
-            "How long conversations and their generated documents are kept. 7 is the floor and can only be increased. The scheduled purge deletes old messages AND the files stored with them.",
-          ],
+      <H3 id="stm">Short-term memory, on by default</H3>
+      <P>Keeps one conversation coherent: what was said earlier in this chat.</P>
+      <FieldList
+        items={[
+          {
+            name: "Enable short-term memory",
+            required: false,
+            default: "On",
+            body: "Sends the recent turns, and a summary of older ones, with each new message. Off, every message starts cold.",
+          },
+          {
+            name: "Sliding window",
+            required: false,
+            default: "the last 20 messages",
+            limits: "4 to 60, in steps of 2.",
+            body: "How many recent messages are sent each turn. More costs more input tokens on every turn; fewer makes the agent forget mid-conversation.",
+          },
+          {
+            name: "Auto-summarize older turns",
+            required: false,
+            default: "On",
+            body: "Messages leaving the window are folded into one rolling summary instead of being dropped. Leave it on: it keeps a long chat coherent without resending all of it.",
+          },
+          {
+            name: "Chat history retention",
+            required: false,
+            default: "7 days",
+            limits: "7 to 3,650 days.",
+            body: "How long conversations with this agent are kept, and the PowerPoint, Word and Excel files made in them, before both are deleted.",
+          },
         ]}
       />
-      <H3 id="ltm">Long-term memory — off by default</H3>
-      <Table
-        headers={["Field", "Default", "Range", "Effect"]}
-        rows={[
-          [
-            "Enable long-term memory",
-            "Off",
-            "on / off",
-            "Durable facts that persist across separate conversations.",
-          ],
-          [
-            "Auto-extract after each turn",
-            "On",
-            "on / off",
-            "The agent decides what was worth remembering. Off means nothing is stored unless written explicitly.",
-          ],
-          [
-            "Recall top-K",
-            "5",
-            "1 – 12",
-            "How many stored items are pulled into the prompt, by relevance to the current message.",
-          ],
-          [
-            "Max stored items",
-            "200",
-            "20 – 2000",
-            "Ceiling on the store; least-useful items are evicted past this.",
-          ],
+      <H3 id="ltm">Long-term memory, off by default</H3>
+      <P>Keeps facts and preferences from one conversation for the next.</P>
+      <FieldList
+        items={[
+          {
+            name: "Enable long-term memory",
+            required: false,
+            default: "Off",
+            body: "Stores items worth remembering and recalls them in later conversations.",
+          },
+          {
+            name: "Auto-extract after each turn",
+            required: false,
+            default: "On",
+            body: "After each turn, a small model picks out what is worth keeping. Off, nothing is extracted.",
+          },
+          {
+            name: "Recall top-K",
+            required: false,
+            default: "5",
+            limits: "1 to 12.",
+            body: "How many stored items are added to a turn, matched by the words of the new message.",
+          },
+          {
+            name: "Max stored items",
+            required: false,
+            default: "200",
+            limits: "20 to 2,000.",
+            body: "Past this, the oldest, least useful items are removed.",
+          },
         ]}
       />
+      <H3 id="remembered">What it remembers</H3>
+      <P>
+        When you edit an agent, the Memory tab lists what it has stored, under{" "}
+        <strong>What this agent remembers</strong>: each item with its kind, a lock on items
+        encrypted under their owner&apos;s key, and a delete button. <strong>Clear all</strong>{" "}
+        removes every item and <strong>Refresh</strong> reloads the list. An item stored under a key
+        that has since been erased is listed as <em>Cannot be read</em>, with the reason.
+      </P>
       <Callout kind="warn" title="Long-term memory remembers mistakes too">
-        If a user tells the agent something false, auto-extract may store it and recall it for
-        months. Stored items are listed on this tab and can be deleted individually. For a
-        public-facing agent, consider leaving long-term memory off entirely.
+        If someone tells the agent something false, auto-extract may store it and recall it for
+        months. Read the list from time to time and delete what is wrong. For a public-facing agent,
+        consider leaving long-term memory off.
       </Callout>
       <P>
         What an agent remembers about a person (these items, each conversation&apos;s summary and

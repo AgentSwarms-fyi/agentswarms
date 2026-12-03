@@ -5,6 +5,8 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
+  Steps,
   H2,
   NextPrev,
   Note,
@@ -219,18 +221,79 @@ function SkillsDoc() {
         of its identity ("when reviewing code, always…"), it is a skill.
       </Note>
 
-      <H2 id="skill-fields">Fields on a skill</H2>
-      <Table
-        headers={["Field", "Required", "Notes"]}
-        rows={[
-          ["Name", "Yes", "How you find it in the picker"],
-          ["Description", "No", "What it is for"],
-          [
-            <C key="a">body</C>,
-            "Yes",
-            "The instruction text itself. This is what gets prepended to the agent's prompt.",
-          ],
-          ["Tags", "No", "For filtering a long library"],
+      <H2 id="skill-fields">Creating a skill</H2>
+      <Steps
+        items={[
+          {
+            title: "Open the editor",
+            body: (
+              <>
+                In <strong>Library → Skill Library</strong>, select <strong>New skill</strong>. The
+                editor has two tabs: <strong>Generate with AI</strong> and{" "}
+                <strong>Write manually</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Draft it, or write it",
+            body: (
+              <>
+                To draft one, describe on <strong>Generate with AI</strong> when the skill applies,
+                the steps and what to avoid, pick a <strong>Model</strong> (or leave the default
+                integration), and select <strong>Generate skill</strong>. The draft opens on{" "}
+                <strong>Write manually</strong> for you to review. Or write it there yourself.
+              </>
+            ),
+          },
+          {
+            title: "Name it and save it",
+            body: "Fill in the fields below and select Save skill. A sample skill cannot be edited: Duplicate to my skills copies it into yours.",
+          },
+          {
+            title: "Attach it",
+            body: (
+              <>
+                On an agent&apos;s General tab, under <strong>Skills</strong>, or in a swarm
+                node&apos;s inspector, select it. See{" "}
+                <DocLink to="/docs/agents/general-and-model" hash="general">
+                  Creating an agent
+                </DocLink>
+                .
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            example: "Bug Triager",
+            body: "How you find it in the picker. The editor will not save without it.",
+          },
+          {
+            name: "Tags",
+            required: false,
+            example: "support, engineering",
+            body: "Comma-separated, for filtering a long library.",
+          },
+          {
+            name: "One-line description",
+            required: false,
+            body: "What it is for, shown in the library and the picker.",
+          },
+          {
+            name: "Skill body (markdown)",
+            required: true,
+            body: (
+              <>
+                The instructions themselves, in the <C>skill.md</C> shape: a short front matter,
+                then <em>When to use</em>, <em>Instructions</em>, <em>Examples</em> and{" "}
+                <em>Constraints</em>. This is what is added to the agent&apos;s prompt.
+              </>
+            ),
+          },
         ]}
       />
       <P>

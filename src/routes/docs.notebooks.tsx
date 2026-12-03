@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Callout,
-  CardGrid,
   DocLink,
   DocsHeader,
+  GuideMap,
   H2,
   H3,
   NextPrev,
@@ -50,23 +50,81 @@ function NotebooksDoc() {
         description="Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account."
       />
 
-      <H2 id="guide">In this guide</H2>
-      <P>
-        The guide is two pages: running code in the workspace, and putting a notebook to work behind
-        an API and in your repository. The rest of this page is the samples it ships with, how a
-        read-only sample becomes yours, and when a notebook is the right tool at all.
-      </P>
-      <CardGrid
-        items={[
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
           {
-            to: "/docs/notebooks/running",
-            title: "Running code",
-            body: "Cells, the helper, the runtime, libraries and network isolation.",
+            title: "Start",
+            body: "Framework samples to run as they are, or copy and change.",
+            links: [
+              { to: "/docs/notebooks", hash: "samples", label: "Open a framework sample" },
+              { to: "/docs/notebooks", hash: "fork", label: "Make a sample your own" },
+              {
+                to: "/docs/notebooks",
+                hash: "which-surface",
+                label: "Choose a notebook, an agent or a swarm",
+              },
+            ],
           },
           {
-            to: "/docs/notebooks/publishing",
-            title: "Publishing and version control",
-            body: "A notebook as an API, and notebooks in Git.",
+            title: "Write and run code",
+            body: "Cells run on a sandboxed server kernel that can reach your work.",
+            links: [
+              {
+                to: "/docs/notebooks/running",
+                hash: "how-cells-run",
+                label: "Understand how cells run",
+              },
+              {
+                to: "/docs/notebooks/running",
+                hash: "helper",
+                label: "Reach your data and models from code",
+              },
+              { to: "/docs/notebooks/running", hash: "libraries", label: "Install a library" },
+              {
+                to: "/docs/notebooks/running",
+                hash: "run-agent",
+                label: "Call your deployed agents and swarms",
+              },
+              {
+                to: "/docs/notebooks/running",
+                hash: "egress",
+                label: "Know what the kernel can reach",
+              },
+            ],
+          },
+          {
+            title: "Put it to work",
+            body: "A notebook behind an endpoint, and notebooks kept in Git.",
+            links: [
+              {
+                to: "/docs/notebooks/publishing",
+                hash: "publish",
+                label: "Publish a notebook as an API",
+              },
+              {
+                to: "/docs/notebooks/publishing",
+                hash: "versioning",
+                label: "Keep notebooks in Git",
+              },
+              {
+                to: "/docs/notebooks/publishing",
+                hash: "import-from-repo",
+                label: "Open notebooks from your repository",
+              },
+            ],
+          },
+          {
+            title: "Run the runtime (administrators)",
+            body: "The sandboxed runtime is off until an administrator turns it on.",
+            links: [
+              { to: "/docs/notebooks/running", hash: "runtimes", label: "Turn on the runtime" },
+              {
+                to: "/docs/notebooks/running",
+                hash: "image-updates",
+                label: "Keep the kernel image patched",
+              },
+            ],
           },
         ]}
       />

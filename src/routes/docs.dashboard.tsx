@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Callout,
-  CardGrid,
   DocLink,
   DocsHeader,
   FieldList,
+  GuideMap,
   H2,
   NextPrev,
   P,
@@ -50,6 +50,76 @@ function DashboardDoc() {
         eyebrow="Getting started"
         title="Dashboard"
         description="The dashboard at /dashboard is the screen you land on after signing in. It answers one question first — is this deployment healthy, and what is it costing — and then shows what you are running and what has happened in the last day."
+      />
+
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
+          {
+            title: "Know what is happening",
+            body: "Health, cost and everything that ran, on one screen and one list.",
+            links: [
+              { to: "/docs/dashboard", hash: "status", label: "Read the platform status" },
+              { to: "/docs/dashboard", hash: "figures", label: "Understand the four figures" },
+              { to: "/docs/dashboard", hash: "spend", label: "See spend by person or team" },
+              { to: "/docs/dashboard/runs", hash: "runs", label: "See everything that ran" },
+              { to: "/docs/dashboard/runs", hash: "fixes", label: "Fix what keeps failing" },
+            ],
+          },
+          {
+            title: "Find and organise your work",
+            body: "Search by name, the menu by job, favourites, and the trash.",
+            links: [
+              {
+                to: "/docs/dashboard/finding-work",
+                hash: "search",
+                label: "Find anything by name",
+              },
+              {
+                to: "/docs/dashboard/finding-work",
+                hash: "menu",
+                label: "Find your way around the menu",
+              },
+              {
+                to: "/docs/dashboard/finding-work",
+                hash: "my-work",
+                label: "Keep favourites and recent work",
+              },
+              {
+                to: "/docs/dashboard/trash",
+                hash: "trash",
+                label: "Restore something you deleted",
+              },
+            ],
+          },
+          {
+            title: "Get help in the app",
+            body: "An assistant on every page that knows the handbook and your work.",
+            links: [
+              { to: "/docs/dashboard/assistant", hash: "assistant", label: "Ask the assistant" },
+              {
+                to: "/docs/dashboard/assistant",
+                hash: "assistant-mentions",
+                label: "Ask about one of your things",
+              },
+              {
+                to: "/docs/dashboard/assistant",
+                hash: "assistant-actions",
+                label: "Ask it to run or pause something",
+              },
+            ],
+          },
+          {
+            title: "Learn as you go",
+            body: "Tutorials that check your progress, what is new, and templates.",
+            links: [
+              { to: "/docs/dashboard", hash: "first-run", label: "Set up a new workspace" },
+              { to: "/docs/dashboard/learn", hash: "learn", label: "Follow a tutorial" },
+              { to: "/docs/dashboard/learn", hash: "whats-new", label: "See what is new" },
+              { to: "/docs/dashboard/learn", hash: "templates", label: "Start from a template" },
+            ],
+          },
+        ]}
       />
 
       <Shot
@@ -229,41 +299,6 @@ function DashboardDoc() {
         — see <DocLink to="/docs/debugging">Logs &amp; traces</DocLink> for how to read one. For
         what ran rather than what was said, see <DocLink to="/docs/dashboard/runs">Runs</DocLink>.
       </P>
-
-      <H2 id="guide">In this guide</H2>
-      <P>
-        The rest of the guide is five pages, one for each thing the top bar and the menu lead to.
-        This page is the dashboard itself, and what to do on a new workspace.
-      </P>
-      <CardGrid
-        items={[
-          {
-            to: "/docs/dashboard/runs",
-            title: "Runs",
-            body: "One list of everything that ran, and fixes for what keeps failing.",
-          },
-          {
-            to: "/docs/dashboard/finding-work",
-            title: "Finding your work",
-            body: "Search, the New menu, the menu by job, and My work.",
-          },
-          {
-            to: "/docs/dashboard/assistant",
-            title: "The assistant",
-            body: "Ask about any page or object, and ask for a run or a pause.",
-          },
-          {
-            to: "/docs/dashboard/trash",
-            title: "Trash",
-            body: "Delete, restore, and delete for good.",
-          },
-          {
-            to: "/docs/dashboard/learn",
-            title: "Learn and templates",
-            body: "Tutorials, what is new, and the template gallery.",
-          },
-        ]}
-      />
 
       <H2 id="first-run">What to do on a new workspace</H2>
       <P>

@@ -2,11 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
-  CardGrid,
   Code,
   DocLink,
   DocsHeader,
   FieldList,
+  GuideMap,
   H2,
   H3,
   H4,
@@ -44,6 +44,81 @@ function SelfHostingPage() {
         eyebrow="Self-hosting"
         title="Install & deploy"
         description="Run the whole platform on your own infrastructure. You need a Supabase project for the database and auth, and either Docker or Node."
+      />
+
+      <H2 id="guide">What you can do here</H2>
+      <GuideMap
+        groups={[
+          {
+            title: "Install",
+            body: "One command on a machine with Docker, or each service by hand.",
+            links: [
+              { to: "/docs/self-hosting", hash: "quick", label: "Install with one command" },
+              {
+                to: "/docs/self-hosting",
+                hash: "release",
+                label: "Run a release, or build from source",
+              },
+              { to: "/docs/self-hosting", hash: "manual", label: "Set it up by hand" },
+              {
+                to: "/docs/self-hosting",
+                hash: "checking-services",
+                label: "Check what is running",
+              },
+            ],
+          },
+          {
+            title: "Configure",
+            body: "Every setting, what it changes, and sets of them by use case.",
+            links: [
+              {
+                to: "/docs/self-hosting/settings",
+                hash: "required",
+                label: "Set what is required first",
+              },
+              { to: "/docs/self-hosting/configuration", hash: "env", label: "Look up any setting" },
+              {
+                to: "/docs/self-hosting/configuration",
+                hash: "recipes",
+                label: "Configure it for your use",
+              },
+            ],
+          },
+          {
+            title: "Deploy",
+            body: "On Kubernetes with the Helm chart, or on AWS step by step.",
+            links: [
+              {
+                to: "/docs/self-hosting/kubernetes",
+                hash: "helm-chart",
+                label: "Install the Helm chart",
+              },
+              {
+                to: "/docs/self-hosting/kubernetes",
+                hash: "k8s-verify",
+                label: "Check a Kubernetes install",
+              },
+              { to: "/docs/self-hosting/aws", hash: "deploy", label: "Deploy on AWS" },
+            ],
+          },
+          {
+            title: "Operate",
+            body: "Scale it, keep it available, and harden it before others use it.",
+            links: [
+              { to: "/docs/self-hosting/operations", hash: "scaling", label: "Scale up, then out" },
+              {
+                to: "/docs/self-hosting/operations",
+                hash: "high-availability",
+                label: "Keep every service available",
+              },
+              {
+                to: "/docs/self-hosting/operations",
+                hash: "hardening",
+                label: "Harden it before you expose it",
+              },
+            ],
+          },
+        ]}
       />
 
       <H2 id="quick">One-command setup</H2>
@@ -95,41 +170,6 @@ bash scripts/setup.sh`}</Code>
         </DocLink>
         .
       </P>
-
-      <H2 id="guide">In this guide</H2>
-      <P>
-        Setup and the deployment targets are on this page. The reference and the operating detail
-        have pages of their own.
-      </P>
-      <CardGrid
-        items={[
-          {
-            to: "/docs/self-hosting/configuration",
-            title: "Configuration",
-            body: "The settings for each way of running it, explained.",
-          },
-          {
-            to: "/docs/self-hosting/settings",
-            title: "All settings",
-            body: "Every variable the server reads, from .env.example, with a filter.",
-          },
-          {
-            to: "/docs/self-hosting/kubernetes",
-            title: "Kubernetes",
-            body: "The Helm chart and the manifests, then EKS, GKE, AKS and OKE step by step.",
-          },
-          {
-            to: "/docs/self-hosting/aws",
-            title: "AWS",
-            body: "VMs, ECS or EKS with Terraform, and a local rehearsal on AWS Emulator.",
-          },
-          {
-            to: "/docs/self-hosting/operations",
-            title: "Operations",
-            body: "Scaling, availability, residency, hardening.",
-          },
-        ]}
-      />
 
       <H2 id="manual">Manual setup</H2>
       <Steps

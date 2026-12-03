@@ -46,7 +46,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/agents",
     "title": "Agent Builder",
-    "description": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Create agent.",
+    "description": "An agent is a model with a job: standing instructions, the knowledge and tools to do it, what it remembers, and the checks it works within. Agent Builder is where you create and change one.",
     "terms": [
       "calculator",
       "kb_search",
@@ -58,7 +58,22 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "headings": [
       {
         "id": "guide",
-        "text": "In this guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "concepts",
+        "text": "Key concepts",
+        "level": 2
+      },
+      {
+        "id": "where-agents-run",
+        "text": "Where an agent runs",
+        "level": 2
+      },
+      {
+        "id": "limits",
+        "text": "Limits",
         "level": 2
       },
       {
@@ -85,13 +100,23 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   },
   {
     "route": "/docs/agents/general-and-model",
-    "title": "Agent Builder · General and Model",
-    "description": "The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on.",
+    "title": "Creating an agent",
+    "description": "Create an agent in Agent Builder: what to have in place first, the steps, every field on the General and Model tabs, and what happens once it is saved.",
     "terms": [],
     "headings": [
       {
+        "id": "agent-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "create-agent",
+        "text": "Create the agent",
+        "level": 2
+      },
+      {
         "id": "general",
-        "text": "Tab 1 — General",
+        "text": "General",
         "level": 2
       },
       {
@@ -101,70 +126,146 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "model",
-        "text": "Tab 2 — Model",
+        "text": "Model",
+        "level": 2
+      },
+      {
+        "id": "where-settings-apply",
+        "text": "Where the model settings apply",
+        "level": 3
+      },
+      {
+        "id": "after-create",
+        "text": "After you create it",
         "level": 2
       }
     ]
   },
   {
     "route": "/docs/agents/guardrails",
-    "title": "Agent Builder · Guardrails",
-    "description": "The checks an agent's input and output pass through: a safety level, personal data, profanity, input and output filters, hallucination and citation checks, turn and rate limits, an approval threshold, and allowed and restricted topics.",
-    "terms": [],
+    "title": "Setting an agent's guardrails",
+    "description": "Guardrails are checks the server runs on every question an agent is asked and every answer it gives, outside the model, so they hold even when someone talks the agent out of its instructions.",
+    "terms": [
+      "(?i)",
+      "[1]",
+      "[REDACTED_EMAIL]",
+      "art"
+    ],
     "headings": [
       {
+        "id": "guardrail-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "guardrail-steps",
+        "text": "Set them",
+        "level": 2
+      },
+      {
+        "id": "guardrail-order",
+        "text": "The order they run in",
+        "level": 2
+      },
+      {
         "id": "guardrails",
-        "text": "Tab 5 — Guardrails",
+        "text": "The fields",
+        "level": 2
+      },
+      {
+        "id": "guardrail-content",
+        "text": "Content safety",
+        "level": 3
+      },
+      {
+        "id": "guardrail-input",
+        "text": "Input guardrails",
+        "level": 3
+      },
+      {
+        "id": "guardrail-output",
+        "text": "Output guardrails",
+        "level": 3
+      },
+      {
+        "id": "guardrail-topics",
+        "text": "Topic boundaries",
+        "level": 3
+      },
+      {
+        "id": "guardrail-swarms",
+        "text": "In a swarm",
         "level": 2
       }
     ]
   },
   {
     "route": "/docs/agents/knowledge-and-memory",
-    "title": "Agent Builder · Knowledge and Memory",
-    "description": "What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them.",
+    "title": "Giving an agent knowledge and memory",
+    "description": "Knowledge is what an agent can look up: documents in knowledge bases, quoted with their sources. Memory is what it keeps from conversations: the recent turns of this one, and facts that carry over to the next.",
     "terms": [
+      "[1]",
+      "[2]",
       "kb_search",
       "llama-nemotron-rerank-vl-1b-v2"
     ],
     "headings": [
       {
-        "id": "knowledge",
-        "text": "Tab 3 — Knowledge",
+        "id": "km-prereqs",
+        "text": "Before you begin",
         "level": 2
       },
       {
+        "id": "knowledge",
+        "text": "Knowledge",
+        "level": 2
+      },
+      {
+        "id": "knowledge-on-a-turn",
+        "text": "What happens on a turn",
+        "level": 3
+      },
+      {
         "id": "memory",
-        "text": "Tab 4 — Memory",
+        "text": "Memory",
         "level": 2
       },
       {
         "id": "stm",
-        "text": "Short-term memory — on by default",
+        "text": "Short-term memory, on by default",
         "level": 3
       },
       {
         "id": "ltm",
-        "text": "Long-term memory — off by default",
+        "text": "Long-term memory, off by default",
+        "level": 3
+      },
+      {
+        "id": "remembered",
+        "text": "What it remembers",
         "level": 3
       }
     ]
   },
   {
     "route": "/docs/agents/tools",
-    "title": "Agent Builder · Tools",
-    "description": "Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs.",
+    "title": "Choosing an agent's tools",
+    "description": "A tool is an action the model may take in the middle of a turn: search the web, query a table, score a row with a model, call another system. The model decides when; you decide which it has, and what each may reach.",
     "terms": [
       "SQL_TOOL_SCHEMA_MAX_CHARS",
       "calculator",
+      "data_health",
       "datetime",
       "kb_graph_search",
       "kb_search",
       "list_data_tables",
       "mcp_call_tool",
       "metric_query",
+      "ml_predict",
+      "ml_train",
       "n8n_run_workflow",
       "ontology_query",
+      "send_notification",
       "sql_query",
       "weather",
       "web_browse",
@@ -172,14 +273,29 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "tools-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "tools-steps",
+        "text": "Choose them",
+        "level": 2
+      },
+      {
         "id": "tools",
-        "text": "Tab 6 — Tools",
+        "text": "The tools",
         "level": 2
       },
       {
         "id": "allowed-tables",
-        "text": "Allowed tables · Allowed MCP servers",
+        "text": "What an empty list means",
         "level": 3
+      },
+      {
+        "id": "workflow-engines",
+        "text": "Workflow and automation engines",
+        "level": 2
       }
     ]
   },
@@ -1201,6 +1317,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [],
     "headings": [
       {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
         "id": "status",
         "text": "Platform status",
         "level": 2
@@ -1228,11 +1349,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "recent-runs",
         "text": "Recent model calls",
-        "level": 2
-      },
-      {
-        "id": "guide",
-        "text": "In this guide",
         "level": 2
       },
       {
@@ -2258,8 +2374,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Guardrails & PII",
     "description": "Checks that run outside the model, on the way in and on the way out — which is why they still hold when someone talks the agent out of its instructions.",
     "terms": [
+      "(?i)",
+      "(a+)+",
       "[REDACTED_EMAIL]",
       "api_key",
+      "art",
       "blockPII",
       "credit_card",
       "dob",
@@ -2286,13 +2405,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "topics",
+        "text": "Topic boundaries",
+        "level": 3
+      },
+      {
         "id": "output",
         "text": "Output filtering",
         "level": 3
       },
       {
         "id": "limits",
-        "text": "Conversation limits",
+        "text": "Saved, not yet enforced",
         "level": 3
       },
       {
@@ -2470,38 +2594,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "headings": [
       {
         "id": "start-here",
-        "text": "Start here",
+        "text": "Start with what you want to do",
         "level": 2
       },
       {
-        "id": "by-job",
-        "text": "Find it by what you're doing",
+        "id": "whats-new",
+        "text": "What's new",
         "level": 2
       },
       {
-        "id": "orient",
-        "text": "Get oriented",
-        "level": 3
-      },
-      {
-        "id": "build",
-        "text": "Build something",
-        "level": 3
-      },
-      {
-        "id": "data",
-        "text": "Work with data",
-        "level": 3
-      },
-      {
-        "id": "ship",
-        "text": "Ship and integrate",
-        "level": 3
-      },
-      {
-        "id": "govern",
-        "text": "Govern and operate",
-        "level": 3
+        "id": "all-guides",
+        "text": "All guides",
+        "level": 2
       },
       {
         "id": "principles",
@@ -3250,13 +3354,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
-        "id": "what",
-        "text": "What it is",
+        "id": "guide",
+        "text": "What you can do here",
         "level": 2
       },
       {
-        "id": "guide",
-        "text": "In this guide",
+        "id": "what",
+        "text": "What it is",
         "level": 2
       },
       {
@@ -3935,7 +4039,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "headings": [
       {
         "id": "guide",
-        "text": "In this guide",
+        "text": "What you can do here",
         "level": 2
       },
       {
@@ -4080,6 +4184,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "via"
     ],
     "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
       {
         "id": "why",
         "text": "The problem it solves",
@@ -4527,6 +4636,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
         "id": "quick",
         "text": "One-command setup",
         "level": 2
@@ -4534,11 +4648,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "release",
         "text": "Run a release, or build from source",
-        "level": 2
-      },
-      {
-        "id": "guide",
-        "text": "In this guide",
         "level": 2
       },
       {
@@ -6017,7 +6126,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Two small libraries of reusable text: skills are focused playbooks composed into an agent's system prompt at run time; prompts are complete starter system prompts. Both exist so good instructions get written once and reused everywhere.",
     "terms": [
       "SKILLS_INLINE_MAX_CHARS",
-      "body",
+      "skill.md",
       "sql_query",
       "use_skill",
       "web_search"
@@ -6050,7 +6159,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "skill-fields",
-        "text": "Fields on a skill",
+        "text": "Creating a skill",
         "level": 2
       },
       {
@@ -6152,7 +6261,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "headings": [
       {
         "id": "guide",
-        "text": "In this guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "concepts",
+        "text": "Key concepts",
+        "level": 2
+      },
+      {
+        "id": "swarm-limits",
+        "text": "Limits",
         "level": 2
       },
       {

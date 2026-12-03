@@ -54,12 +54,12 @@ function PlaygroundDoc() {
       <H2 id="chatting">Chatting with an agent</H2>
       <P>
         Pick an agent from the selector and the conversation runs against its saved configuration:
-        provider, model, system prompt, knowledge bases, skills, tools, guardrails, and memory.
-        Conversations are persisted, so you can leave and pick a thread back up later. If your
-        agents cannot be read, the page says so and offers <em>Try again</em>, rather than asking
-        you to pick from an empty selector. The same goes for a conversation that cannot be started:
-        the message box needs one, so the empty chat gives the reason and a <em>Try again</em>{" "}
-        instead of inviting a message it cannot take.
+        provider, model, temperature and reply length, system prompt, knowledge bases, skills,
+        tools, guardrails, and memory. Conversations are persisted, so you can leave and pick a
+        thread back up later. If your agents cannot be read, the page says so and offers{" "}
+        <em>Try again</em>, rather than asking you to pick from an empty selector. The same goes for
+        a conversation that cannot be started: the message box needs one, so the empty chat gives
+        the reason and a <em>Try again</em> instead of inviting a message it cannot take.
       </P>
       <UL>
         <li>
@@ -76,11 +76,20 @@ function PlaygroundDoc() {
           "remembered" rather than guessing.
         </li>
         <li>
+          <strong>Guardrail notes</strong> — when the agent&apos;s{" "}
+          <DocLink to="/docs/agents/guardrails">guardrails</DocLink> redact something from an
+          answer, or its citation or hallucination check has a doubt, a line starting{" "}
+          <em>Guardrail:</em> says so under the answer, and is kept with the conversation. With a
+          check on that can change the answer, the answer appears in one piece once it has been
+          checked, rather than word by word.
+        </li>
+        <li>
           <strong>Fallback override</strong> — if the provider rate-limits the model or runs out of
           credits, the playground offers a fallback model picker; your choice sticks for the rest of
           the session and is shown explicitly. A refusal from the platform itself (your monthly
-          budget, your administrator&apos;s model rules, a conversation too large to send) is shown
-          in its own words instead: another model would be refused the same way.
+          budget, your administrator&apos;s model rules, a conversation too large to send, the
+          agent&apos;s own guardrails) is shown in its own words instead: another model would be
+          refused the same way.
         </li>
       </UL>
       <P>

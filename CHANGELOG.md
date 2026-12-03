@@ -170,6 +170,25 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The handbook opens on tasks, and the Agent Builder guide covers every
+  field.** The docs home starts from what you want to do, shows what is
+  new, and lists every guide with its pages. Each guide with pages of its
+  own opens on a map of the tasks it covers, grouped by what you are trying
+  to do. The Agent Builder pages are now task pages: what to have in place
+  first, numbered steps, and every field with whether it is required, its
+  default, its limits and an example. Checking them against the app
+  corrected:
+  - The name, description and system prompt limits (120, 120 and 2,000
+    characters), and the Model tab's gateway, Visual BI and Skills
+    settings, which were missing.
+  - Allowed tables and Allowed MCP servers: left empty, they mean every
+    table the owner can read and every connected server, not none.
+  - The guardrails guide: topic boundaries apply without Enable input
+    filtering and match as text (a restricted "art" also refuses "start");
+    the citation and hallucination checks warn rather than replace an
+    answer; the four unenforced settings are listed with what to use today;
+    and a swarm node runs with its own copy of the agent's guardrails.
+
 - **The handbook's longest guides are split into pages, with screenshots.**
   The Dashboard, Agent Builder, Swarm Canvas and Developer workspace guides
   each open on an overview with a list of the pages in the guide, and each

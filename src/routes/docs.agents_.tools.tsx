@@ -8,23 +8,25 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Shot,
+  Steps,
   Table,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/agents_/tools")({
   head: () => ({
     meta: [
-      { title: "Agent Builder · Tools — AgentSwarms Documentation" },
+      { title: "Choosing an agent's tools — AgentSwarms Documentation" },
       {
         name: "description",
         content:
-          "Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs.",
+          "Give an agent the tools its job needs: the steps, every tool and what it reaches, what an empty allow-list means for each, and the workflow engines it can call.",
       },
-      { property: "og:title", content: "Agent Builder · Tools — AgentSwarms Documentation" },
+      { property: "og:title", content: "Choosing an agent's tools — AgentSwarms Documentation" },
       {
         property: "og:description",
-        content: "Every tool, and the tables and MCP servers an agent may use.",
+        content: "Every tool, and what an empty allow-list means for each.",
       },
       { property: "og:url", content: "https://agentswarms.fyi/docs/agents/tools" },
       { property: "og:type", content: "article" },
@@ -40,16 +42,77 @@ function AgentsToolsPage() {
     <>
       <DocsHeader
         eyebrow="Build"
-        title="Agent Builder · Tools"
-        description="Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs."
+        title="Choosing an agent's tools"
+        description="A tool is an action the model may take in the middle of a turn: search the web, query a table, score a row with a model, call another system. The model decides when; you decide which it has, and what each may reach."
       />
       <P>
         Part of the <DocLink to="/docs/agents">Agent Builder</DocLink> guide. Give an agent the two
         or three tools its job needs: each one more is another choice it can get wrong.
       </P>
 
+      <H2 id="tools-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            For SQL: tables in the <DocLink to="/docs/data">Data Catalog</DocLink>. For semantic
+            metrics, ontologies or ML predictions: a semantic model, an ontology or a trained model
+            to allow.
+          </>,
+          <>
+            For MCP: a server connected under <DocLink to="/docs/mcp">MCP servers</DocLink>. For
+            notifications: a channel under <strong>Integrations → Notifications</strong>.
+          </>,
+          <>
+            For web search or browsing with your own account: the provider&apos;s key. Without one,
+            the built-in services are used.
+          </>,
+        ]}
+      />
+
+      <H2 id="tools-steps">Choose them</H2>
+      <Steps
+        items={[
+          {
+            title: "Open the Tools tab",
+            body: (
+              <>
+                Edit the agent and select <strong>Tools</strong>. The tools are grouped by what they
+                reach, with the number switched on at the top.
+              </>
+            ),
+          },
+          {
+            title: "Switch on what the job needs",
+            body: "Each tool is a switch. A tool that needs something set (a key, a list of tables, the models it may use) shows those fields once it is on.",
+          },
+          {
+            title: "Narrow what each may reach",
+            body: (
+              <>
+                For SQL, semantic metrics, ontologies, ML predictions and MCP, pick what this agent
+                may use. An empty list does not mean the same for each: see{" "}
+                <DocLink to="/docs/agents/tools" hash="allowed-tables">
+                  what an empty list means
+                </DocLink>
+                .
+              </>
+            ),
+          },
+          {
+            title: "Save, and watch it use them",
+            body: (
+              <>
+                Select <strong>Update agent</strong>. In Agent Chat, the <strong>Inspector</strong>{" "}
+                button counts the tool calls of the answer, and its <strong>Tools</strong> tab lists
+                each call and its result as it happens; the trace keeps them.
+              </>
+            ),
+          },
+        ]}
+      />
+
       {/* ── TOOLS ── */}
-      <H2 id="tools">Tab 6 — Tools</H2>
+      <H2 id="tools">The tools</H2>
       <Shot
         src="/docs-shots/agents/tools.jpg"
         alt="The Tools tab: built-in tools grouped as Search and retrieval, Knowledge and Data, each with a switch: Web search, Web browser, Knowledge base search set to Auto, Knowledge graph search, SQL query and Semantic metrics; a count of tools enabled at the top"
@@ -131,6 +194,40 @@ function AgentsToolsPage() {
           ],
           [
             <>
+              Data health <C key="dh">data_health</C>
+            </>,
+            "Nothing",
+            <>
+              Whether a table is fresh, complete and trustworthy, from your{" "}
+              <DocLink key="dm" to="/docs/data-monitors">
+                data monitors
+              </DocLink>{" "}
+              and their open incidents.
+            </>,
+          ],
+          [
+            <>
+              ML predictions <C key="mp">ml_predict</C>
+            </>,
+            "Models it may use",
+            <>
+              Score rows with trained models from{" "}
+              <DocLink key="ml" to="/docs/ml/predictions" hash="agents">
+                ML Models
+              </DocLink>
+              , yours and those shared with you. It lists the models and their inputs, then
+              predicts; every prediction is audited.
+            </>,
+          ],
+          [
+            <>
+              Propose ML models <C key="mt">ml_train</C>
+            </>,
+            "Nothing",
+            "Suggest a model to train on a lakehouse table. Nothing trains until you approve the proposal in your approvals inbox.",
+          ],
+          [
+            <>
               Calculator <C key="g">calculator</C>
             </>,
             "Nothing",
@@ -170,16 +267,78 @@ function AgentsToolsPage() {
               .
             </>,
           ],
+          [
+            <>
+              Send notification <C key="sn">send_notification</C>
+            </>,
+            "A connected channel",
+            "Post a message to your connected Slack, Teams, Discord or webhook channels.",
+          ],
         ]}
       />
 
-      <H3 id="allowed-tables">Allowed tables · Allowed MCP servers</H3>
+      <H3 id="allowed-tables">What an empty list means</H3>
       <P>
-        These two multi-selects are the agent's data boundary. It can only query tables listed in{" "}
-        <strong>Allowed tables</strong>, and only reach servers listed in{" "}
-        <strong>Allowed MCP servers</strong>. Leaving either empty means that tool has nothing to
-        work with.
+        Five tools take a list of what this agent may reach. They do not all treat an empty list the
+        same way, so read the line under each picker before saving:
       </P>
+      <Table
+        headers={["Tool", "Picker", "Nothing picked means", "The picker says"]}
+        rows={[
+          [
+            "SQL query",
+            "Allowed tables",
+            <strong key="a">Every table you can read</strong>,
+            "No selection — the agent can query every table you can read.",
+          ],
+          [
+            "MCP tool",
+            "Allowed MCP servers",
+            <strong key="b">Every connected server</strong>,
+            "No selection — any connected server is allowed.",
+          ],
+          [
+            "Semantic metrics",
+            "Allowed semantic models",
+            "None: the tool is not offered to the model",
+            "No models selected — this tool is inactive and costs the agent nothing.",
+          ],
+          [
+            "Enterprise Ontology",
+            "Ontologies this agent may use",
+            "None: the tool is not offered to the model",
+            "No ontologies selected — this tool is inactive and costs the agent nothing.",
+          ],
+          [
+            "ML predictions",
+            "Models this agent may predict with",
+            "Every model you can use, until you change the selection; after that, exactly what is picked, and none if you clear it",
+            "No models selected — this agent cannot predict. (Allow every model again restores the first.)",
+          ],
+        ]}
+      />
+      <Callout kind="warn" title="An empty table list is the widest, not the narrowest">
+        An agent with SQL query on and no tables picked can query every table its owner can read,
+        including any shared with them. For anything other people talk to, pick the tables. The same
+        holds for MCP servers.
+      </Callout>
+
+      <H2 id="workflow-engines">Workflow and automation engines</H2>
+      <P>
+        Below the tools, <strong>Workflow &amp; automation platforms</strong> lists ten engines,
+        each with a switch and its own settings. When the agent runs, only <strong>n8n</strong> is
+        called, through the <C>n8n_run_workflow</C> tool, at its <strong>Webhook URL</strong> and
+        limited to the <strong>Allowed workflow IDs</strong> when you list any. The other nine
+        (Activepieces, Node-RED, Windmill, Temporal, Apache Airflow, Huginn, Zapier, Make and a
+        custom webhook) are saved with the agent and listed when it is exported as code, and nothing
+        calls them yet; the section says so.
+      </P>
+      <P>
+        <strong>Quick n8n webhook (legacy)</strong>, at the bottom, is different: after every
+        answer, it posts the question, the answer, the model and the time taken to the URL you give,
+        for an n8n flow to act on.
+      </P>
+
       <Callout kind="warn" title="Three tools is a good number; eight is not">
         The model chooses from tool descriptions on every turn. With a handful it chooses well; with
         many it pattern-matches on whichever description sounds richest and runs SQL against a table

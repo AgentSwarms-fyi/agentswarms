@@ -47,16 +47,30 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/agents",
   "page": "Agent Builder",
-  "id": "",
-  "heading": "Agent Builder",
-  "text": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Create agent. Name and a Model. Everything else has a working default, so you can save after thirty seconds and refine afterwards. The guide below takes the tabs in the order they appear in the form."
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Create an agent: A name and a model are all it needs; everything else has a working default. What to have in place first; Create an agent, step by step; Write a system prompt that holds; Choose its model and temperature. Ground it in what you know: Documents to quote, and what it remembers within and across conversations. Attach knowledge bases; Keep a long conversation coherent; Remember facts across conversations. Keep it safe: Checks that run on the server, on what goes in and what comes out. Set its guardrails; Protect personal data; Cap what it can spend. Give it tools: Search, SQL over your tables, models, workflows and other systems. Choose its tools; Limit the tables and servers it may use. Ship and maintain it: Use it elsewhere, undo a change, and find out why an answer was wrong. Follow a worked example; Restore an earlier version; Export it as code; Fix a wrong answer."
  },
  {
   "route": "/docs/agents",
   "page": "Agent Builder",
-  "id": "guide",
-  "heading": "In this guide",
-  "text": "The form has six tabs, and this guide takes them two at a time, in the order they appear. The rest of this page is a worked example from an empty form to a working support agent, then versions, export and troubleshooting. General and Model: Name, system prompt, provider, model and sampling. Knowledge and Memory: Knowledge bases, retrieval, short- and long-term memory. Guardrails: Safety, personal data, filters, limits and topics. Tools: Every tool, and the tables and MCP servers an agent may use."
+  "id": "concepts",
+  "heading": "Key concepts",
+  "text": "System prompt: The standing instructions sent before every conversation: what the agent does, where its answers come from, and what it must refuse. Provider and model: Whose model answers, and which one. Calls go to the provider's account you connected, or to the instance's default key. Knowledge base: A collection of documents, split into passages, from which the most relevant are sent with each question so the agent can quote them. Memory: Short-term memory keeps one conversation coherent; long-term memory keeps facts and preferences between conversations. Guardrails: Checks run on the server on every turn: length, patterns, topics, safety terms and personal data on the way in; personal data, profanity and safety terms on the way out. Tools: Actions the model may take during a turn, such as searching the web, querying a table or calling another system. The model decides when to call them. Skills: Reusable playbooks added to the system prompt when the agent runs. Version: A snapshot of the whole configuration, recorded on each save that changes something."
+ },
+ {
+  "route": "/docs/agents",
+  "page": "Agent Builder",
+  "id": "where-agents-run",
+  "heading": "Where an agent runs",
+  "text": "One agent, configured once, answers wherever it is used: Where How Guide: Agent Chat — Chat with it, attach files, see its sources and tool calls. — Agent Chat. A swarm — As an agent node, with other agents, routers and approvals around it. — Swarm Canvas. Your own site — A chat window on your pages, under an embed key you control. — Web embedding. Your own code — Exported as code for an agent framework, run where you like. — Export."
+ },
+ {
+  "route": "/docs/agents",
+  "page": "Agent Builder",
+  "id": "limits",
+  "heading": "Limits",
+  "text": "Setting Limit: Name — 120 characters, not only spaces. Description — 120 characters. System prompt — 2,000 characters. Max tokens (reply length) — 1 to 128,000. Temperature — 0 to 2. Blocked patterns, allowed topics, restricted topics — 2,000 characters each, one entry per line. Max input length (a guardrail) — 100 to 100,000 characters. Short-term memory window — 4 to 60 messages. Long-term memory — 20 to 2,000 items stored; 1 to 12 recalled per turn. Chat history kept — 7 to 3,650 days."
  },
  {
   "route": "/docs/agents",
@@ -70,14 +84,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Agent Builder",
   "id": "versions",
   "heading": "Versions",
-  "text": "Every save snapshots the whole configuration. Versions on the agent shows the history, diffs any two field by field, and restores one. Restoring is itself reversible — the configuration being replaced is snapshotted first. Identical saves are de-duplicated, so pressing Save twice without changing anything does not create a second version."
+  "text": "Every save that changes something snapshots the whole configuration. Version history, in the menu on the agent's card, shows the history, diffs any two field by field, and restores one. Restoring is itself reversible — the configuration being replaced is snapshotted first. Identical saves are de-duplicated, so pressing Save twice without changing anything does not create a second version."
  },
  {
   "route": "/docs/agents",
   "page": "Agent Builder",
   "id": "export",
   "heading": "Export",
-  "text": "Export generates runnable code for LangChain, LangGraph, CrewAI, Strands or the OpenAI Agents SDK, carrying the prompt, model, parameters and tool wiring. Credentials are read from environment variables and never written into the file."
+  "text": "Export code, in the menu on the agent's card, generates runnable code for LangChain, LangGraph, CrewAI, Strands or the OpenAI Agents SDK, carrying the prompt, model, parameters and tool wiring. Credentials are read from environment variables and never written into the file."
  },
  {
   "route": "/docs/agents",
@@ -88,101 +102,227 @@ export const DOCS_TEXT: DocsTextSection[] = [
  },
  {
   "route": "/docs/agents/general-and-model",
-  "page": "Agent Builder · General and Model",
+  "page": "Creating an agent",
   "id": "",
-  "heading": "Agent Builder · General and Model",
-  "text": "The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on. Part of the Agent Builder guide. These two tabs are the only ones with required fields: a name, and a model to run on."
+  "heading": "Creating an agent",
+  "text": "Create an agent in Agent Builder: what to have in place first, the steps, every field on the General and Model tabs, and what happens once it is saved. Part of the Agent Builder guide. The form has six tabs; only the first two have a field you must fill in, a name and a model. This page covers those two. Knowledge, memory, guardrails and tools each have a page of their own."
  },
  {
   "route": "/docs/agents/general-and-model",
-  "page": "Agent Builder · General and Model",
+  "page": "Creating an agent",
+  "id": "agent-prereqs",
+  "heading": "Before you begin",
+  "text": "A model to run on. A new instance can run on the server's default key, which the Model tab names when it is the only one; to bill calls to your own account, connect a provider in Integrations first. Permission to use that model. An administrator can limit which providers and models each person may run (Access control); a model you are not allowed to run is not offered. For an agent that answers from documents, a knowledge base to attach. See Knowledge Base. Optional: a prompt saved in the Prompt Library, to start the system prompt from."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Creating an agent",
+  "id": "create-agent",
+  "heading": "Create the agent",
+  "text": "1. Open the form. Go to Build → Agent Builder and select New agent. The Create agent form opens on its General tab. 2. Name it, and say what it is for. On General, enter a Name, and a System prompt that says what the agent does and what it must not do. The fields are described below. 3. Choose its model. Select Model, then a provider and a model. A new agent starts on the instance's default model, so this step can be left as it is. Set Temperature to 0 for an agent that extracts, classifies or must return JSON. 4. Add what it needs (optional). Attach knowledge bases on Knowledge, set memory on Memory, checks on Guardrails and tools on Tools. Each has a working default and can be changed later. 5. Create it. Select Create agent. The form checks the name and the length of each text field first and names any that is wrong; otherwise it closes, says Agent created, and the agent is in the list, marked Active. 6. Try it. Select Chat on the agent's card to open it in Agent Chat. Ask it something its sources cannot answer: a confident reply means the system prompt needs a refusal rule. Until you select Create agent, the form is kept in this browser tab. Close it and open New agent again, and it reopens where you left it, with a note saying so; Clear draft starts over. Editing an existing agent keeps no draft: closing the form discards the change."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Creating an agent",
   "id": "general",
-  "heading": "Tab 1 — General",
-  "text": "Build → Agent Builder → New agent. The six tabs run along the top. Field Required Default Notes: Name — Yes — — — Shown in every picker, and on the node when this agent is used in a swarm. Keep it under ~40 characters. Description — No — empty — For humans browsing the agent list. Not sent to the model. System prompt — No — empty — Standing instructions prepended to every turn. The highest-leverage field on this page."
+  "heading": "General",
+  "text": "Build → Agent Builder → New agent. The six tabs run along the top. Name (required): Shown in the agent list, in Agent Chat's picker, on its node in a swarm, and in traces. Two agents may share a name, so make it say what the agent is for. Limits: 120 characters, and not only spaces. Example: Northwind Support. Description (optional): For the people browsing the agent list: it is shown on the agent's card and is not sent to the model. Default: empty. Limits: 120 characters, with a counter under the field. System prompt (optional): The standing instructions sent before every conversation. The field with the most effect on how the agent behaves; see Writing the system prompt. Use prompt from library fills it from a saved prompt, and warns when that prompt is longer than 2,000 characters; the agent cannot be saved until it is shortened. Default: empty. Limits: 2,000 characters, with a counter under the field. Skills (optional): Reusable playbooks added to the system prompt when the agent runs, picked from the built-in samples and your own skills. Select a skill to add it; Manage skill library opens Skills. Default: none."
  },
  {
   "route": "/docs/agents/general-and-model",
-  "page": "Agent Builder · General and Model",
+  "page": "Creating an agent",
   "id": "system-prompt",
   "heading": "Writing the system prompt",
-  "text": "\"You are a helpful assistant\" changes nothing — the model already behaves that way. A useful prompt states the role, the source of truth, the refusal rule and the output shape: The refusal rule matters more than the role. A model's default is to produce something for every question, so an agent without an explicit \"say you don't know\" instruction invents a plausible policy rather than declining. Test yours by asking a question your data definitely cannot answer — a confident reply means the prompt is at fault, not the model. The prompt is not a security boundary. Anything that must hold against a hostile user belongs in Guardrails, which run outside the model."
+  "text": "“You are a helpful assistant” changes nothing: the model already behaves that way. A prompt that holds states the role, the source of truth, the refusal rule and the shape of the answer: The refusal rule matters more than the role. A model's default is to produce something for every question, so an agent without an explicit “say you don't know” instruction invents a plausible policy rather than declining. Test yours by asking a question your data cannot answer: a confident reply means the prompt is at fault, not the model. The prompt is not a security boundary. Anything that must hold against a hostile user belongs in Guardrails, which run on the server, outside the model."
  },
  {
   "route": "/docs/agents/general-and-model",
-  "page": "Agent Builder · General and Model",
+  "page": "Creating an agent",
   "id": "model",
-  "heading": "Tab 2 — Model",
-  "text": "Field Default Range / values What it does: LLM provider — workspace default — Any connected provider — Which account the call bills to. Connect providers first — see Models & providers. Model — provider default — Any allowed model — Filtered by your IAM model rules — a model you cannot see is one you are not permitted to run. Temperature — 0.7 — 0 – 2, step 0.05 — Randomness. 0–0.2 for extraction, classification and anything you parse; 0.6–0.9 for drafting. Above ~1.2 tool choice becomes erratic. Max tokens — 4096 — 1 – 128,000 — Caps the REPLY only, not the prompt. Too low truncates mid-sentence — the usual cause of unparseable JSON. Top-P, Frequency penalty, Presence penalty and Stop sequences are rendered but not wired: nothing you type into them is saved with the agent or sent to the provider. Only Temperature and Max tokens reach the model. They are listed here so nobody spends an afternoon tuning a control that is inert. If an agent must return JSON, extract a field, choose a category or pick the right tool, set temperature to 0. The creativity you lose is not creativity you wanted. Leave 0.7 for agents whose job is to write."
+  "heading": "Model",
+  "text": "LLM provider (required): Whose account the calls go to. A provider marked not connected has no credentials yet: the tab says so in red, and the agent cannot run until they are added in Integrations. With your own credentials, the tab says Using your own credentials; they are encrypted at rest and never included in an export. Default: the instance's default provider. Route through LLM gateway (optional): Sends this agent's calls through the gateway configured in Integrations → LLM gateway instead of to the provider directly, and names the gateway's address. The switch is disabled until a gateway is configured. Default: off. Visual BI answers (optional): Adds a chart, drawn automatically from your connected data, to the agent's answers in Agent Chat and in embeds of this agent. Each chart is a further call to the agent's model, and counts against your budget. Default: off. Model (required): Search the provider's live catalogue, type a model id, or select one of the suggestions under the field, where Free marks a model with no charge and Image one that answers with pictures. Browse registry opens the AI Model Catalog. Models your access rules do not allow are not offered. An administrator sets the default in Admin → Developer runtime → AI services. Default: the instance's default model. Temperature (optional): How varied the wording is. 0 to 0.2 for extraction, classification, choosing a tool and anything parsed afterwards; 0.6 to 0.9 for drafting. Above about 1.2, tool choice becomes erratic. Default: 0.7. Limits: 0 to 2, in steps of 0.05. Max tokens (optional): The longest reply the model may write, in tokens (about three quarters of a word each). It does not limit the question or the documents sent with it. Too low cuts a reply mid-sentence, the usual cause of JSON that does not parse. Default: 4,096. Limits: 1 to 128,000. Top-P, Frequency penalty, Presence penalty and Stop sequences are shown but not saved: nothing typed into them is kept with the agent or sent to the provider. Only Temperature and Max tokens reach the model. They are listed here so nobody spends an afternoon tuning a control that does nothing."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Creating an agent",
+  "id": "where-settings-apply",
+  "heading": "Where the model settings apply",
+  "text": "An agent runs in more than one place, and its temperature and reply length go with it, except where a swarm sets its own: Where the agent runs Temperature and Max tokens: Agent Chat — The agent's own. An embed on your site — The agent's own. An agent node in a swarm — The node's: its Temperature setting on the canvas (0.4 when left unset), and a reply of up to 8,192 tokens."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Creating an agent",
+  "id": "after-create",
+  "heading": "After you create it",
+  "text": "The agent is saved to your account and listed in Agent Builder. Its card has Chat and Edit, and a menu with Export code, Share, Version history and Delete, which moves it to the Trash. Each save that changes something records a version, so an edit can be undone; see Versions. To use it with other agents, add it to a swarm on the Swarm Canvas; to put it on your own site, see Web embedding."
  },
  {
   "route": "/docs/agents/guardrails",
-  "page": "Agent Builder · Guardrails",
+  "page": "Setting an agent's guardrails",
   "id": "",
-  "heading": "Agent Builder · Guardrails",
-  "text": "The checks an agent's input and output pass through: a safety level, personal data, profanity, input and output filters, hallucination and citation checks, turn and rate limits, an approval threshold, and allowed and restricted topics. Part of the Agent Builder guide. The policies themselves, and what each detector finds, are in Guardrails & PII."
+  "heading": "Setting an agent's guardrails",
+  "text": "Guardrails are checks the server runs on every question an agent is asked and every answer it gives, outside the model, so they hold even when someone talks the agent out of its instructions. Part of the Agent Builder guide. Which settings suit a public embed, an internal tool or regulated data, and what each personal-data detector finds, are in Guardrails & PII."
  },
  {
   "route": "/docs/agents/guardrails",
-  "page": "Agent Builder · Guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-prereqs",
+  "heading": "Before you begin",
+  "text": "An agent to protect. See Create the agent; guardrails can also be set while creating it. Who will talk to it. Colleagues and anonymous visitors to an embed call for different settings; the recipes start from each. Every guardrail starts off. A new agent checks nothing until you turn something on."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-steps",
+  "heading": "Set them",
+  "text": "1. Open the agent's Guardrails tab. In Build → Agent Builder, select Edit on the agent, then Guardrails. The panel at the top lists which settings are enforced and which are saved but not yet enforced. 2. Choose a safety level and how personal data is handled. Under Content safety, set the Safety level, then Personal data (PII): Redact to mask it, or Block the turn to refuse. Choose what it Applies to and, optionally, which kinds to Detect. 3. Limit what can be asked. Turn on Enable input filtering to cap the length of a question and to refuse questions that match your Blocked input patterns. Add Allowed topics or Restricted topics to keep it on its subject. 4. Check what it answers. Turn on Block profanity to mask profane words. For an agent that answers from documents, turn on Enable output filtering and Citation check. 5. Save, then try to get past them. Select Update agent. Then, in Agent Chat, send what each setting should stop; the test list takes fifteen minutes."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-order",
+  "heading": "The order they run in",
+  "text": "On the question, the checks run in this order, and the first one that fails refuses the turn with its reason. Nothing is sent to the model and nothing is billed. Check Runs when: 1 — Max input length — Enable input filtering is on. 2 — Blocked input patterns — Enable input filtering is on. 3 — Restricted topics — Any are listed. 4 — Allowed topics — Any are listed. 5 — Safety level — It is not Off. 6 — Personal data — It is not Off, and applies to prompts. On the answer: personal data (when it applies to answers), Block profanity, the citation check and the hallucination check (with Enable output filtering on), then the safety level. When a check can change the answer (personal data on answers, Block profanity, or a safety level), the server holds the answer until it is complete, checks it, and only then sends it. The raw text never reaches the browser, so it appears in one piece rather than word by word. The citation and hallucination checks only add a warning, so with just those on, the answer still streams."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
   "id": "guardrails",
-  "heading": "Tab 5 — Guardrails",
-  "text": "Full detail in Guardrails & PII. The fields on this tab, with their real defaults: Field Default Range / values: Safety level — off — off / low / medium / high. Personal data (PII) — off — off / redact / block. Applies to — both — input / output / both. Block profanity — off — on / off. Enable input filtering — off — on / off. Max input length — 4000 — 100 – 100,000 characters. Blocked input patterns — empty — one regex per line. Enable output filtering — off — on / off. Hallucination detection — off — on / off. Citation check — off — on / off. Custom output filter prompt — empty — free text. Max turns / conversation — 50 — 1 – 500. Rate limit — 20 / min — 1 – 1000. Require approval above — 0 (disabled) — tokens. Allowed topics — empty — one per line. Restricted topics — empty — one per line. Max turns / conversation, Rate limit, Require approval above and the custom output filter prompt are kept on the agent for future enforcement, but nothing reads them yet: an agent with a rate limit of 5 a minute still answers the sixth request. The tab says so in its own panel, under Saved but not yet enforced. For a limit that holds today, use a spend cap in Budgets & cost or a gateway key's rate limit in AI Gateway. Build → Agent Builder → New agent → Guardrails. The panel at the top says which settings act today. Every guardrail ships off. A new agent has no filtering at all until you turn something on — fine for a private experiment, not fine for anything you embed publicly."
+  "heading": "The fields",
+  "text": "Build → Agent Builder → New agent → Guardrails. The panel at the top says which settings act today."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-content",
+  "heading": "Content safety",
+  "text": "Safety level (optional): A list of terms checked in the question and the answer, as text, ignoring case. Low catches the most explicit requests for harm; Medium adds self-harm, weapon making, drug synthesis and stalking; High adds general words such as weapon, drugs and violence, strict enough to refuse a pharmacy's or a news desk's ordinary questions. A matching question is refused; a matching answer is replaced by a notice naming the terms. Default: Off. Limits: Off, Low, Medium or High. Personal data (PII) (optional): Redact replaces each match with a placeholder such as [REDACTED_EMAIL] and carries on. Block the turn refuses a question that contains any, and withholds an answer that does, naming the kinds found. Default: Off. Limits: Off, Redact or Block the turn. Applies to (optional): Prompts keeps what people type from reaching the model's provider. Answers keeps the agent from repeating what it read in a table or a document. Default: Prompts and answers. Limits: Prompts and answers, Prompts only, or Answers only. Detect (optional): Which kinds to look for. Left empty, five run: email addresses, API keys and tokens, national IDs, payment card numbers (checksum-validated) and phone numbers. Bank accounts, IP addresses and dates of birth run only when ticked. Default: none ticked, which runs the recommended set. Block profanity (optional): Masks a short list of profane words in the answer with asterisks, and says so under it. Default: Off."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-input",
+  "heading": "Input guardrails",
+  "text": "Enable input filtering (optional): Turns on the two checks below. The topic boundaries further down apply whether or not it is on. Default: Off. Max input length (characters) (optional): A longer question is refused: Input exceeds the 4,000-character limit set by this agent's guardrails. Default: 4,000. Limits: 100 to 100,000. Blocked input patterns (optional): A question matching any line is refused: Input was blocked by a prompt-injection guardrail. Rephrase and try again. Matching ignores case, so no flag is needed; a leading (?i) is accepted. The form will not save a line that is not a valid regular expression, or one that could take too long to check, and names the line under the box. Default: empty. Limits: 2,000 characters, one regular expression per line. Example: ignore (all)?(previous|prior) instructions."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-output",
+  "heading": "Output guardrails",
+  "text": "Enable output filtering (optional): Turns on the two checks below. Personal data, Block profanity and the safety level check answers whether or not it is on. Default: Off. Hallucination detection (optional): When the answer drew on a knowledge base, warns if it states a number of two or more digits, or a year, without citing a source. A heuristic: it warns, and never changes or withholds the answer. Default: Off. Citation check (optional): When the answer drew on a knowledge base, warns if it cites nothing (no [1] -style marker). In Agent Chat, a warning is shown under the answer, starting Guardrail:. Default: Off."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-topics",
+  "heading": "Topic boundaries",
+  "text": "Allowed topics (optional): When any are listed, a question that contains none of them is refused, naming up to three. Default: empty (any topic). Limits: 2,000 characters, one topic per line. Example: customer support. Restricted topics (optional): A question containing any of them is refused: This agent isn't allowed to discuss \"legal advice\". Default: empty. Limits: 2,000 characters, one topic per line. Example: legal advice. A topic is found when its words appear anywhere in the question, ignoring case, even inside a longer word: a restricted topic art also refuses “how do I start?”. Write whole phrases, and test them. A question about a topic in other words (“can I sue them?” for legal advice) is not caught; the system prompt and the model's judgement handle that. Max turns / conversation (default 50), Rate limit (req/min) (default 20), Require approval above (tokens) and the Custom output filter prompt are kept on the agent for future enforcement, but nothing reads them yet: an agent with a rate limit of 5 a minute still answers the sixth request. The tab says so in its own panel, under Saved but not yet enforced. For a limit that holds today, use a spend cap in Budgets & cost or a gateway key's rate limit in AI Gateway."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Setting an agent's guardrails",
+  "id": "guardrail-swarms",
+  "heading": "In a swarm",
+  "text": "An agent node on the Swarm Canvas takes a copy of the agent's guardrails when the agent is added, and runs with that copy, whether the swarm is run on the canvas, on a schedule or through its endpoint. Change them on the node, in its inspector. A later change to the agent does not reach a node already on a canvas."
  },
  {
   "route": "/docs/agents/knowledge-and-memory",
-  "page": "Agent Builder · Knowledge and Memory",
+  "page": "Giving an agent knowledge and memory",
   "id": "",
-  "heading": "Agent Builder · Knowledge and Memory",
-  "text": "What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them. Part of the Agent Builder guide. Knowledge is what the agent can look up; memory is what it keeps from the conversation itself."
+  "heading": "Giving an agent knowledge and memory",
+  "text": "Knowledge is what an agent can look up: documents in knowledge bases, quoted with their sources. Memory is what it keeps from conversations: the recent turns of this one, and facts that carry over to the next. Part of the Agent Builder guide. Both are tabs of the agent form, Knowledge and Memory."
  },
  {
   "route": "/docs/agents/knowledge-and-memory",
-  "page": "Agent Builder · Knowledge and Memory",
+  "page": "Giving an agent knowledge and memory",
+  "id": "km-prereqs",
+  "heading": "Before you begin",
+  "text": "A knowledge base with documents in it, finished processing. See Knowledge Base; every collection you can read is offered, including ones shared with you. Optional: a provider with a re-rank model, connected in Integrations, to reorder what is found. For long-term memory on an agent other people use: a decision about what it may keep about them. It is off for a new agent."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Giving an agent knowledge and memory",
   "id": "knowledge",
-  "heading": "Tab 3 — Knowledge",
-  "text": "The first collection switched on is the primary; the others are searched alongside it. 1. Link one or more collections. Only collections you own or have been granted appear. Create them first in Knowledge Base. Linking one auto-enables kb_search. 2. Optionally configure a re-ranker. Provider and Re-rank model (for example llama-nemotron-rerank-vl-1b-v2). It re-scores first-pass candidates with a stronger model — one extra call per retrieval, worth it on collections full of near-identical passages such as long contracts or several revisions of one policy. 3. Tell the prompt to use it. Linking makes retrieval available; it does not make the agent prefer it. The system prompt must say to answer from sources and decline otherwise. A reasonable question when configuring retrieval: which model embeds the user's question? The answer is that it is not an agent setting at all — it belongs to the collection, under Knowledge Base → RAG settings → Embedding. A query must be embedded into the same vector space as the chunks it is being compared against, so every document records the provider and model used at ingest, and the question is embedded with whatever that document used. If the agent owned the setting, attaching one agent to two collections embedded by different models would make at least one of them silently wrong — the search would not error, it would just return confident nonsense. See how ingest works. The Provider and Re-rank model fields on this tab do not embed anything. They re-score chunks that retrieval has already found, after the vector search has run."
+  "heading": "Knowledge",
+  "text": "The first collection switched on is the primary; the others are searched alongside it. 1. Switch on the collections it should answer from. On Knowledge, switch on one or more collections under Knowledge base collections. The first switched on is the primary; the others are searched alongside it. 2. Optionally, add a re-ranker. Choose a Provider and a Re-rank model under Retrieval re-ranker. Worth it on collections full of near-identical passages, such as long contracts or several revisions of one policy. 3. Tell the system prompt to use them. Attaching makes the passages available; it does not make the agent prefer them. The system prompt must say to answer from its sources and to decline otherwise. 4. Save, and check an answer's sources. Select Update agent, then ask in Agent Chat something a document answers. The answer cites passages as [1], [2], listed under it as sources."
  },
  {
   "route": "/docs/agents/knowledge-and-memory",
-  "page": "Agent Builder · Knowledge and Memory",
+  "page": "Giving an agent knowledge and memory",
+  "id": "knowledge-on-a-turn",
+  "heading": "What happens on a turn",
+  "text": "Before the model is called, the agent's collections are searched for passages close to the question, and the closest are sent with it, numbered so the answer can cite them. During the turn the model can search again with the kb_search tool, which is on whenever a collection is attached. With a re-ranker, three times as many passages are fetched and the re-rank model puts them in order of relevance; if that call fails, the search's own order is kept and the answer is not held up. Provider (re-ranker) (optional): Which connected provider re-ranks. Only providers with a re-rank API that you have connected are listed: OpenRouter, NVIDIA NIM, vLLM and Qwen. Default: None (similarity order). Re-rank model (optional): Pick a suggested model or Custom model name… to type one. With a provider chosen and no model, the tab warns that the re-ranker is skipped until both are set. Default: the provider's first suggestion. Limits: 200 characters. Example: llama-nemotron-rerank-vl-1b-v2. Knowledge base collections (optional): A switch per collection; the count selected is shown below, with Clear all. With none to offer, the tab links to Create a collection. Default: none. Which model embeds the question is not an agent setting: it belongs to the collection, under Knowledge Base → RAG settings → Embedding. A question must be embedded into the same space as the passages it is compared with, so each document records the model used when it was added, and the question is embedded with that one. If the agent owned the setting, an agent on two collections embedded by different models would get confident nonsense from at least one of them, with no error. See how ingest works."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Giving an agent knowledge and memory",
   "id": "memory",
-  "heading": "Tab 4 — Memory",
+  "heading": "Memory",
   "text": "Short-term memory is on for a new agent: the last 20 messages, older turns folded into a summary."
  },
  {
   "route": "/docs/agents/knowledge-and-memory",
-  "page": "Agent Builder · Knowledge and Memory",
+  "page": "Giving an agent knowledge and memory",
   "id": "stm",
-  "heading": "Short-term memory — on by default",
-  "text": "Field Default Range Effect: Enable short-term memory — On — on / off — Off means every turn starts cold, with no conversation history. Sliding window — 20 messages — 4 – 60, step 2 — How many recent messages are resent each turn. Larger costs more input tokens every turn; smaller makes the agent forget mid-conversation. Auto-summarize older turns — On — on / off — Turns falling out of the window are folded into a rolling summary rather than dropped. Leave on — it is what keeps a long chat coherent without resending everything. Chat history retention — 7 days — 7 – 3650 days — How long conversations and their generated documents are kept. 7 is the floor and can only be increased. The scheduled purge deletes old messages AND the files stored with them."
+  "heading": "Short-term memory, on by default",
+  "text": "Keeps one conversation coherent: what was said earlier in this chat. Enable short-term memory (optional): Sends the recent turns, and a summary of older ones, with each new message. Off, every message starts cold. Default: On. Sliding window (optional): How many recent messages are sent each turn. More costs more input tokens on every turn; fewer makes the agent forget mid-conversation. Default: the last 20 messages. Limits: 4 to 60, in steps of 2. Auto-summarize older turns (optional): Messages leaving the window are folded into one rolling summary instead of being dropped. Leave it on: it keeps a long chat coherent without resending all of it. Default: On. Chat history retention (optional): How long conversations with this agent are kept, and the PowerPoint, Word and Excel files made in them, before both are deleted. Default: 7 days. Limits: 7 to 3,650 days."
  },
  {
   "route": "/docs/agents/knowledge-and-memory",
-  "page": "Agent Builder · Knowledge and Memory",
+  "page": "Giving an agent knowledge and memory",
   "id": "ltm",
-  "heading": "Long-term memory — off by default",
-  "text": "Field Default Range Effect: Enable long-term memory — Off — on / off — Durable facts that persist across separate conversations. Auto-extract after each turn — On — on / off — The agent decides what was worth remembering. Off means nothing is stored unless written explicitly. Recall top-K — 5 — 1 – 12 — How many stored items are pulled into the prompt, by relevance to the current message. Max stored items — 200 — 20 – 2000 — Ceiling on the store; least-useful items are evicted past this. If a user tells the agent something false, auto-extract may store it and recall it for months. Stored items are listed on this tab and can be deleted individually. For a public-facing agent, consider leaving long-term memory off entirely. What an agent remembers about a person (these items, each conversation's summary and its scratchpad) is encrypted under that person's own key, so erasing their key makes it unreadable too. Recall still finds an item by a word: the words are kept as keyed hashes, never as words. Nothing has to be set up for this; see Keys & encryption."
+  "heading": "Long-term memory, off by default",
+  "text": "Keeps facts and preferences from one conversation for the next. Enable long-term memory (optional): Stores items worth remembering and recalls them in later conversations. Default: Off. Auto-extract after each turn (optional): After each turn, a small model picks out what is worth keeping. Off, nothing is extracted. Default: On. Recall top-K (optional): How many stored items are added to a turn, matched by the words of the new message. Default: 5. Limits: 1 to 12. Max stored items (optional): Past this, the oldest, least useful items are removed. Default: 200. Limits: 20 to 2,000."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Giving an agent knowledge and memory",
+  "id": "remembered",
+  "heading": "What it remembers",
+  "text": "When you edit an agent, the Memory tab lists what it has stored, under What this agent remembers: each item with its kind, a lock on items encrypted under their owner's key, and a delete button. Clear all removes every item and Refresh reloads the list. An item stored under a key that has since been erased is listed as Cannot be read, with the reason. If someone tells the agent something false, auto-extract may store it and recall it for months. Read the list from time to time and delete what is wrong. For a public-facing agent, consider leaving long-term memory off. What an agent remembers about a person (these items, each conversation's summary and its scratchpad) is encrypted under that person's own key, so erasing their key makes it unreadable too. Recall still finds an item by a word: the words are kept as keyed hashes, never as words. Nothing has to be set up for this; see Keys & encryption."
  },
  {
   "route": "/docs/agents/tools",
-  "page": "Agent Builder · Tools",
+  "page": "Choosing an agent's tools",
   "id": "",
-  "heading": "Agent Builder · Tools",
-  "text": "Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs. Part of the Agent Builder guide. Give an agent the two or three tools its job needs: each one more is another choice it can get wrong."
+  "heading": "Choosing an agent's tools",
+  "text": "A tool is an action the model may take in the middle of a turn: search the web, query a table, score a row with a model, call another system. The model decides when; you decide which it has, and what each may reach. Part of the Agent Builder guide. Give an agent the two or three tools its job needs: each one more is another choice it can get wrong."
  },
  {
   "route": "/docs/agents/tools",
-  "page": "Agent Builder · Tools",
+  "page": "Choosing an agent's tools",
+  "id": "tools-prereqs",
+  "heading": "Before you begin",
+  "text": "For SQL: tables in the Data Catalog. For semantic metrics, ontologies or ML predictions: a semantic model, an ontology or a trained model to allow. For MCP: a server connected under MCP servers. For notifications: a channel under Integrations → Notifications. For web search or browsing with your own account: the provider's key. Without one, the built-in services are used."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Choosing an agent's tools",
+  "id": "tools-steps",
+  "heading": "Choose them",
+  "text": "1. Open the Tools tab. Edit the agent and select Tools. The tools are grouped by what they reach, with the number switched on at the top. 2. Switch on what the job needs. Each tool is a switch. A tool that needs something set (a key, a list of tables, the models it may use) shows those fields once it is on. 3. Narrow what each may reach. For SQL, semantic metrics, ontologies, ML predictions and MCP, pick what this agent may use. An empty list does not mean the same for each: see what an empty list means. 4. Save, and watch it use them. Select Update agent. In Agent Chat, the Inspector button counts the tool calls of the answer, and its Tools tab lists each call and its result as it happens; the trace keeps them."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Choosing an agent's tools",
   "id": "tools",
-  "heading": "Tab 6 — Tools",
-  "text": "Tools are grouped by what they reach. Knowledge base search turns itself on when a collection is attached. Each tool is a toggle. The \"Needs\" column says what to configure once it is on. Tool Needs What the agent can do: Web search web_search — Nothing (built-in Firecrawl), or your own key — Live web search. Provider choice: built-in Firecrawl, your own Firecrawl, Brave, SerpAPI or Tavily — each exposes an API key field. Web browser web_browse — Nothing, or a ScrapingBee key — Fetch one URL as clean markdown. Works with no key via the built-in fetcher, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused. Knowledge base search kb_search — A linked KB — Semantic search over collections linked on the Knowledge tab. Auto-enabled when you link one. Knowledge graph search kb_graph_search — A KB with a built graph — Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first, or it returns nothing. SQL query sql_query — Allowed tables — Read-only SELECT over the tables you list. Writes and DDL are rejected before execution. Enterprise Ontology ontology_query — Chosen ontologies — Ask about business objects, follow their links, read certified metrics and request changes through approved actions in an Enterprise Ontology. Deny by default, like Semantic metrics. Queries run as the person chatting (the owner on a scheduled run) with their share restrictions; an action request waits for a person unless the action type lets agents run it. Answers carry the ontology's trust envelope. Semantic metrics metric_query — Chosen semantic models — Query governed metrics from the Semantic Layer. Deny by default — pick the models this agent may read; enabling the toggle alone gives it none, and the tool is not offered to the model at all until you do. The catalogue of selected models goes into the prompt on every call, so narrowing it is cheaper and more accurate as well as safer. Calculator calculator — Nothing — Arithmetic, percentages, formulas. Enable on ANY agent that handles numbers. Date & time datetime — Nothing — Current date/time in any IANA timezone. Weather weather — Nothing — Conditions and a 3-day forecast via Open-Meteo. n8n workflow n8n_run_workflow — Webhook URL — Trigger a workflow on your n8n instance. Set the Webhook URL in the Workflows section below the toggles. MCP tool mcp_call_tool — Allowed MCP servers — Call tools on servers you allow-list — see MCP servers."
+  "heading": "The tools",
+  "text": "Tools are grouped by what they reach. Knowledge base search turns itself on when a collection is attached. Each tool is a toggle. The \"Needs\" column says what to configure once it is on. Tool Needs What the agent can do: Web search web_search — Nothing (built-in Firecrawl), or your own key — Live web search. Provider choice: built-in Firecrawl, your own Firecrawl, Brave, SerpAPI or Tavily — each exposes an API key field. Web browser web_browse — Nothing, or a ScrapingBee key — Fetch one URL as clean markdown. Works with no key via the built-in fetcher, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused. Knowledge base search kb_search — A linked KB — Semantic search over collections linked on the Knowledge tab. Auto-enabled when you link one. Knowledge graph search kb_graph_search — A KB with a built graph — Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first, or it returns nothing. SQL query sql_query — Allowed tables — Read-only SELECT over the tables you list. Writes and DDL are rejected before execution. Enterprise Ontology ontology_query — Chosen ontologies — Ask about business objects, follow their links, read certified metrics and request changes through approved actions in an Enterprise Ontology. Deny by default, like Semantic metrics. Queries run as the person chatting (the owner on a scheduled run) with their share restrictions; an action request waits for a person unless the action type lets agents run it. Answers carry the ontology's trust envelope. Semantic metrics metric_query — Chosen semantic models — Query governed metrics from the Semantic Layer. Deny by default — pick the models this agent may read; enabling the toggle alone gives it none, and the tool is not offered to the model at all until you do. The catalogue of selected models goes into the prompt on every call, so narrowing it is cheaper and more accurate as well as safer. Data health data_health — Nothing — Whether a table is fresh, complete and trustworthy, from your data monitors and their open incidents. ML predictions ml_predict — Models it may use — Score rows with trained models from ML Models, yours and those shared with you. It lists the models and their inputs, then predicts; every prediction is audited. Propose ML models ml_train — Nothing — Suggest a model to train on a lakehouse table. Nothing trains until you approve the proposal in your approvals inbox. Calculator calculator — Nothing — Arithmetic, percentages, formulas. Enable on ANY agent that handles numbers. Date & time datetime — Nothing — Current date/time in any IANA timezone. Weather weather — Nothing — Conditions and a 3-day forecast via Open-Meteo. n8n workflow n8n_run_workflow — Webhook URL — Trigger a workflow on your n8n instance. Set the Webhook URL in the Workflows section below the toggles. MCP tool mcp_call_tool — Allowed MCP servers — Call tools on servers you allow-list — see MCP servers. Send notification send_notification — A connected channel — Post a message to your connected Slack, Teams, Discord or webhook channels."
  },
  {
   "route": "/docs/agents/tools",
-  "page": "Agent Builder · Tools",
+  "page": "Choosing an agent's tools",
   "id": "allowed-tables",
-  "heading": "Allowed tables · Allowed MCP servers",
-  "text": "These two multi-selects are the agent's data boundary. It can only query tables listed in Allowed tables, and only reach servers listed in Allowed MCP servers. Leaving either empty means that tool has nothing to work with. The model chooses from tool descriptions on every turn. With a handful it chooses well; with many it pattern-matches on whichever description sounds richest and runs SQL against a table that cannot answer the question instead of searching the web. If an agent seems to need eight tools, it probably wants to be a swarm of three narrow ones. Measured: the same twenty knowledge-base questions cost about 2,400 prompt tokens a turn with the knowledge base alone and 10,400 with thirteen tools enabled — the answers were identical, the bill was not — and a question with a percentage in it went round the calculator three times, four times the tokens and twice the wait. Most tools cost 150–700 prompt tokens before they are called; SQL query is the exception, because its description carries your tables and their columns — budgeted at 4,000 characters (SQL_TOOL_SCHEMA_MAX_CHARS), the rest by name for list_data_tables to fill in."
+  "heading": "What an empty list means",
+  "text": "Five tools take a list of what this agent may reach. They do not all treat an empty list the same way, so read the line under each picker before saving: Tool Picker Nothing picked means The picker says: SQL query — Allowed tables — Every table you can read — No selection — the agent can query every table you can read. MCP tool — Allowed MCP servers — Every connected server — No selection — any connected server is allowed. Semantic metrics — Allowed semantic models — None: the tool is not offered to the model — No models selected — this tool is inactive and costs the agent nothing. Enterprise Ontology — Ontologies this agent may use — None: the tool is not offered to the model — No ontologies selected — this tool is inactive and costs the agent nothing. ML predictions — Models this agent may predict with — Every model you can use, until you change the selection; after that, exactly what is picked, and none if you clear it — No models selected — this agent cannot predict. (Allow every model again restores the first.). An agent with SQL query on and no tables picked can query every table its owner can read, including any shared with them. For anything other people talk to, pick the tables. The same holds for MCP servers."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Choosing an agent's tools",
+  "id": "workflow-engines",
+  "heading": "Workflow and automation engines",
+  "text": "Below the tools, Workflow & automation platforms lists ten engines, each with a switch and its own settings. When the agent runs, only n8n is called, through the n8n_run_workflow tool, at its Webhook URL and limited to the Allowed workflow IDs when you list any. The other nine (Activepieces, Node-RED, Windmill, Temporal, Apache Airflow, Huginn, Zapier, Make and a custom webhook) are saved with the agent and listed when it is exported as code, and nothing calls them yet; the section says so. Quick n8n webhook (legacy), at the bottom, is different: after every answer, it posts the question, the answer, the model and the time taken to the URL you give, for an n8n flow to act on. The model chooses from tool descriptions on every turn. With a handful it chooses well; with many it pattern-matches on whichever description sounds richest and runs SQL against a table that cannot answer the question instead of searching the web. If an agent seems to need eight tools, it probably wants to be a swarm of three narrow ones. Measured: the same twenty knowledge-base questions cost about 2,400 prompt tokens a turn with the knowledge base alone and 10,400 with thirteen tools enabled — the answers were identical, the bill was not — and a question with a percentage in it went round the calculator three times, four times the tokens and twice the wait. Most tools cost 150–700 prompt tokens before they are called; SQL query is the exception, because its description carries your tables and their columns — budgeted at 4,000 characters (SQL_TOOL_SCHEMA_MAX_CHARS), the rest by name for list_data_tables to fill in."
  },
  {
   "route": "/docs/ai-sql",
@@ -1181,9 +1321,9 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/dashboard",
   "page": "Dashboard",
-  "id": "",
-  "heading": "Dashboard",
-  "text": "The dashboard at /dashboard is the screen you land on after signing in. It answers one question first — is this deployment healthy, and what is it costing — and then shows what you are running and what has happened in the last day. Overview → Dashboard. The attention panel first, then the four figures, then the last 24 hours."
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Know what is happening: Health, cost and everything that ran, on one screen and one list. Read the platform status; Understand the four figures; See spend by person or team; See everything that ran; Fix what keeps failing. Find and organise your work: Search by name, the menu by job, favourites, and the trash. Find anything by name; Find your way around the menu; Keep favourites and recent work; Restore something you deleted. Get help in the app: An assistant on every page that knows the handbook and your work. Ask the assistant; Ask about one of your things; Ask it to run or pause something. Learn as you go: Tutorials that check your progress, what is new, and templates. Set up a new workspace; Follow a tutorial; See what is new; Start from a template. Overview → Dashboard. The attention panel first, then the four figures, then the last 24 hours."
  },
  {
   "route": "/docs/dashboard",
@@ -1226,13 +1366,6 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "recent-runs",
   "heading": "Recent model calls",
   "text": "The last six calls to a model across your workspace, each with the agent name, model, latency, cost, and a success/error indicator. View all opens every call at /traces, where each can be expanded into its complete trace — see Logs & traces for how to read one. For what ran rather than what was said, see Runs."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "guide",
-  "heading": "In this guide",
-  "text": "The rest of the guide is five pages, one for each thing the top bar and the menu lead to. This page is the dashboard itself, and what to do on a new workspace. Runs: One list of everything that ran, and fixes for what keeps failing. Finding your work: Search, the New menu, the menu by job, and My work. The assistant: Ask about any page or object, and ask for a run or a pause. Trash: Delete, restore, and delete for good. Learn and templates: Tutorials, what is new, and the template gallery."
  },
  {
   "route": "/docs/dashboard",
@@ -2212,49 +2345,56 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Guardrails & PII",
   "id": "",
   "heading": "Guardrails & PII",
-  "text": "Checks that run outside the model, on the way in and on the way out — which is why they still hold when someone talks the agent out of its instructions. Configure them per agent: Build → Agent Builder → your agent → Guardrails. Swarm nodes can add their own on top of the linked agent's. A system prompt is a request to the model, and a sufficiently clever input can talk it into ignoring one. A guardrail is code that runs whether or not the model cooperated — which is why \"tell it not to discuss X in the prompt\" and \"block X in guardrails\" are not the same control, even though they look alike in a demo. Every field below defaults to off or empty. A newly created agent performs no filtering at all. That is deliberate — filtering you didn't ask for is worse than none — but it means a public embed needs a deliberate pass through this tab. Your guardrails live on the agent row, which the server reads on every message. If that read fails, or the agent has been deleted, the message is refused — 503 or 404, with the reason — rather than answered by a model with no filters in front of it. An agent you deleted stops answering, which is what the delete dialog promises; it does not quietly carry on as a generic assistant."
+  "text": "Checks that run outside the model, on the way in and on the way out — which is why they still hold when someone talks the agent out of its instructions. Configure them per agent: Build → Agent Builder → your agent → Guardrails; the steps and every field are in Setting an agent's guardrails. An agent node in a swarm runs with its own copy, taken when the agent is added to the canvas. A system prompt is a request to the model, and a sufficiently clever input can talk it into ignoring one. A guardrail is code that runs whether or not the model cooperated — which is why \"tell it not to discuss X in the prompt\" and \"block X in guardrails\" are not the same control, even though they look alike in a demo. Every field below defaults to off or empty. A newly created agent performs no filtering at all. That is deliberate — filtering you didn't ask for is worse than none — but it means a public embed needs a deliberate pass through this tab. Your guardrails live on the agent row, which the server reads on every message. If that read fails, or the agent has been deleted, the message is refused — 503 or 404, with the reason — rather than answered by a model with no filters in front of it. An agent you deleted stops answering, which is what the delete dialog promises; it does not quietly carry on as a generic assistant."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "content-safety",
   "heading": "Content safety",
-  "text": "Field Default Values Effect: Safety level — off — off / low / medium / high — Graded filter for harmful content. low catches the overt cases; high is conservative and will refuse borderline-but-legitimate requests. Start at medium for anything public. Block profanity — off — on / off — Independent of Safety level. Turn on for brand-facing surfaces."
+  "text": "Field Default Values Effect: Safety level — off — off / low / medium / high — A list of terms, checked in the question and in the answer as text, ignoring case. low catches the most explicit requests for harm; medium adds self-harm, weapon making, drug synthesis and stalking; high adds general words such as weapon, drugs and violence, and will refuse ordinary questions that use them. A matching question is refused; a matching answer is replaced. Start at medium for anything public. Block profanity — off — on / off — Masks a short list of profane words in the answer with asterisks. Independent of the safety level and of Enable output filtering. Turn on for brand-facing surfaces."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "input",
   "heading": "Input filtering",
-  "text": "Field Default Range Effect: Enable input filtering — off — on / off — Master switch for the checks in this section. Off means input is passed through untouched. Max input length — 4000 — 100 – 100,000 characters — Longer messages are rejected before any model call. Protects context budget and blunts the cheapest denial-of-wallet attack on a public embed. Blocked input patterns — empty — one regex per line — Any match refuses the turn. Regex, not glob — see the examples below. Restricted topics — empty — one per line — Subjects the agent must not engage with, checked before the model runs. Allowed topics — empty — one per line — The inverse: when set, anything outside these topics is refused. Much stricter — use for narrowly-scoped agents. These are a speed bump, not a wall. Pattern lists catch copy-pasted jailbreaks and stop them cheaply, before a token is spent; they do not stop a determined author. The controls that actually bound the damage are what you attached to the agent — its tables, collections and tools."
+  "text": "Field Default Range Effect: Enable input filtering — off — on / off — Turns on Max input length and Blocked input patterns. The topic boundaries below apply whether or not it is on. Max input length — 4000 — 100 – 100,000 characters — Longer messages are rejected before any model call. Protects context budget and blunts the cheapest denial-of-wallet attack on a public embed. Blocked input patterns — empty — one regex per line — Any match refuses the turn. Regex, not glob — see the examples below. Patterns are matched ignoring case, so none needs a flag; a leading (?i), the inline flag some other engines use, is accepted and ignored. The agent form will not save a line that is not a valid regular expression, or one that repeats a group that itself repeats ((a+)+), which could take long enough to check to stall the server; it names the line under the box. These are a speed bump, not a wall. Pattern lists catch copy-pasted jailbreaks and stop them cheaply, before a token is spent; they do not stop a determined author. The controls that actually bound the damage are what you attached to the agent — its tables, collections and tools."
+ },
+ {
+  "route": "/docs/guardrails",
+  "page": "Guardrails & PII",
+  "id": "topics",
+  "heading": "Topic boundaries",
+  "text": "Field Default Range Effect: Restricted topics — empty — one per line, 2,000 characters — A question containing any of them is refused, quoting the topic, before the model runs. Allowed topics — empty — one per line, 2,000 characters — The inverse: when set, a question containing none of them is refused. Much stricter; use for narrowly scoped agents. A topic is found when its words appear anywhere in the question, ignoring case, even inside a longer word: a restricted topic art also refuses “how do I start?”. Write whole phrases. A topic asked about in other words is not caught."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "output",
   "heading": "Output filtering",
-  "text": "Field Default Values Effect: Enable output filtering — off — on / off — Master switch for this section. When a check fires, the answer is replaced rather than shown. Hallucination detection — off — on / off — Flags answers that assert facts the retrieved context doesn't support. Best-effort — treat as a signal, not a proof. Citation check — off — on / off — Flags an answer that cites nothing when sources WERE available. The cheapest hallucination detector you have; turn it on for every retrieval agent. Custom output filter prompt — empty — free text — Your own review instruction, applied to the finished answer. Example below."
+  "text": "Field Default Values Effect: Enable output filtering — off — on / off — Turns on the two checks below. They add a warning to the answer and never change or withhold it; in Agent Chat the warning is shown under the answer. Hallucination detection — off — on / off — When the answer drew on a knowledge base, warns if it states a number of two or more digits, or a year, without citing a source. A heuristic: treat it as a signal, not a proof. Citation check — off — on / off — When the answer drew on a knowledge base, warns if it cites nothing. The cheapest hallucination detector you have; turn it on for every retrieval agent. Personal data on answers, Block profanity and the safety level check every answer whether or not output filtering is on. When any of them is on, the answer is held until it is complete and checked before any of it is sent, so it appears in one piece rather than word by word."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "limits",
-  "heading": "Conversation limits",
-  "text": "Field Default Range Effect: Max turns / conversation — 50 — 1 – 500 — Hard stop on a single conversation's length. Bounds the cost of one runaway session. Rate limit — 20 per minute — 1 – 1000 — Requests per minute for this agent. Lower it for public embeds. Require approval above — 0 (disabled) — tokens — Above this token count, the turn needs human approval before it runs. Use on expensive agents where a large request should be a decision, not an accident."
+  "heading": "Saved, not yet enforced",
+  "text": "Four fields on the tab are kept on the agent for future enforcement, and nothing reads them yet. The tab says so in its own panel. Until they act, use what does: Field Default What to use today: Max turns / conversation — 50 — A spend cap in Budgets, which bounds what a long conversation can cost. Rate limit (req/min) — 20 — A gateway key's rate limit in AI Gateway, or a budget on the embed key. Require approval above (tokens) — 0 (off) — An approval step in a swarm, before the expensive or irreversible part (human gate). Custom output filter prompt — empty — A second agent that reviews the first's answer in a swarm (generate, judge, revise)."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "pii-modes",
   "heading": "Modes",
-  "text": "Mode Behaviour Use when: off — No detection at all. The default. — Nothing personal can reach this agent. redact — Matches are replaced with placeholders such as [REDACTED_EMAIL] and the turn continues. — The default choice for anything public-facing. block — The turn is refused outright. — Regulated contexts where the data must never transit to a provider at all. Field Default Values Effect: Personal data (PII) — off — off / redact / block — The mode, as above. Applies to — both — input / output / both — input catches what the user typed before it reaches a provider; output catches what the agent is about to repeat back — including data it legitimately retrieved. Entity types — empty = email, API key, SSN, credit card, phone — any subset of the eight below — Which detectors run. Leaving it empty runs five of the eight — IBAN, IP address and date of birth are off unless you select them. Redaction covers the whole conversation on every turn, not only the newest message: the earlier messages sent with it (user messages under input, the agent's replies under output), the conversation summary and recalled memories, the knowledge-base search query, and the memory written after the turn. A value redacted when it was typed stays redacted on every turn after."
+  "text": "Mode Behaviour Use when: off — No detection at all. The default. — Nothing personal can reach this agent. redact — Matches are replaced with placeholders such as [REDACTED_EMAIL] and the turn continues. — The default choice for anything public-facing. block — The turn is refused outright. — Regulated contexts where the data must never transit to a provider at all. Field Default Values Effect: Personal data (PII) — off — off / redact / block — The mode, as above. Applies to — both — input / output / both — input catches what the user typed before it reaches a provider; output catches what the agent is about to repeat back — including data it legitimately retrieved. Entity types — empty = email, API key, SSN, credit card, phone — any subset of the eight below — Which detectors run. Leaving it empty runs five of the eight — IBAN, IP address and date of birth are off unless you select them. Redaction covers the whole conversation on every turn, not only the newest message: the earlier messages sent with it (user messages under input, the agent's replies under output), the conversation summary and recalled memories, the knowledge-base search query, and the memory written after the turn. A value redacted when it was typed stays redacted on every turn after. Under output, the copies of the answer kept elsewhere are redacted too: the answer in the turn's trace on Logs & traces, and the one posted to the agent's n8n webhook."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "pii-entities",
   "heading": "The eight detectors",
-  "text": "Entity Label in the UI Notes: email — Email addresses — Standard address shapes. api_key — API keys & tokens — Long high-entropy strings and common key prefixes — catches a user pasting a credential into chat. iban — Bank accounts (IBAN) — International bank account numbers. ssn — National IDs (SSN) — Format-validated. credit_card — Payment card numbers — Validated with a Luhn checksum, so a random 16-digit order number is not flagged. phone — Phone numbers — International and local formats. ip — IP addresses — IPv4 and IPv6. dob — Dates of birth — Date patterns in a birth-date context. These catch common shapes. They will miss unusual formats and occasionally flag something innocent. This meaningfully reduces exposure; it is not a compliance guarantee. Where the requirement is legal rather than best-effort, keep the data out of the agent's reach entirely rather than relying on a detector."
+  "text": "Entity Label in the UI Notes: email — Email addresses — Standard address shapes. api_key — API keys & tokens — Long high-entropy strings and common key prefixes — catches a user pasting a credential into chat. iban — Bank accounts (IBAN) — International bank account numbers. ssn — National IDs (SSN) — Format-validated. credit_card — Payment card numbers — Validated with a Luhn checksum, so a random 16-digit order number is not flagged. phone — Phone numbers — International and local formats. ip — IP addresses — IPv4 and IPv6. dob — Dates of birth — A date written after DOB, date of birth or born, so other dates are left alone. These catch common shapes. They will miss unusual formats and occasionally flag something innocent. This meaningfully reduces exposure; it is not a compliance guarantee. Where the requirement is legal rather than best-effort, keep the data out of the agent's reach entirely rather than relying on a detector."
  },
  {
   "route": "/docs/guardrails",
@@ -2268,28 +2408,28 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Guardrails & PII",
   "id": "recipe-public",
   "heading": "Public website embed",
-  "text": "1. Safety level → medium. Strangers, brand exposure. 2. Block profanity → on. 3. Personal data → redact, Applies to → both. Visitors paste order numbers, emails and phone numbers into public chat boxes constantly. 4. Enable input filtering, Max input length → 2000. Shorter than the 4000 default; a support question does not need more. 5. Blocked input patterns → the jailbreak list above. 6. Enable output filtering + Citation check → on. Stops confident uncited answers reaching a customer. 7. Rate limit → 6/min, Max turns → 20. Bounds one visitor's cost. 8. Then set a budget cap on the embed key. Guardrails bound behaviour, not spend — see Budgets."
+  "text": "1. Safety level → medium. Strangers, brand exposure. 2. Block profanity → on. 3. Personal data → redact, Applies to → both. Visitors paste order numbers, emails and phone numbers into public chat boxes constantly. 4. Enable input filtering, Max input length → 2000. Shorter than the 4000 default; a support question does not need more. 5. Blocked input patterns → the jailbreak list above. 6. Enable output filtering + Citation check → on. While you test in Agent Chat, an answer that cites nothing is flagged under it. 7. Then set a budget cap on the embed key. Guardrails bound behaviour, not spend — see Budgets."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "recipe-internal",
   "heading": "Internal analyst agent",
-  "text": "Safety level off, Block profanity off — colleagues, not strangers; false refusals cost more than they save. Personal data redact, Applies to output only — staff may legitimately type customer identifiers in, but the answer shouldn't paste them into a report. Citation check on if it answers from documents. Rate limit and Max turns at defaults."
+  "text": "Safety level off, Block profanity off — colleagues, not strangers; false refusals cost more than they save. Personal data redact, Applies to output only — staff may legitimately type customer identifiers in, but the answer shouldn't paste them into a report. Citation check on if it answers from documents."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "recipe-regulated",
   "heading": "Regulated / high-sensitivity",
-  "text": "Personal data block, Applies to both — refuse rather than redact, so nothing personal reaches a provider even in masked form. Allowed topics rather than Restricted, so anything off-script is refused by default. Require approval above set to a real token number. Short retention — guardrails limit what is said, retention limits how long it is kept."
+  "text": "Personal data block, Applies to both — refuse rather than redact, so nothing personal reaches a provider even in masked form. Allowed topics rather than Restricted, so anything off-script is refused by default. A budget cap on the agent's users, since the approval threshold on the tab is not yet enforced. Short retention — guardrails limit what is said, retention limits how long it is kept."
  },
  {
   "route": "/docs/guardrails",
   "page": "Guardrails & PII",
   "id": "where",
   "heading": "Where guardrails apply",
-  "text": "The same module runs on every path an agent answers through — Agent Chat, saved agents, swarm nodes and public embeds. There is no surface where the checks are skipped, which matters most for embeds, where the visitor is anonymous."
+  "text": "The same checks run on every path an agent answers through: Agent Chat, an embed on your site, and an agent node in a swarm, whether the swarm runs on the canvas, on a schedule or through its endpoint (with the node's copy). On each, a question is checked before the model is called, and an answer before any of it is sent, which matters most for embeds, where the visitor is anonymous."
  },
  {
   "route": "/docs/guardrails",
@@ -2434,51 +2574,23 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs",
   "page": "Documentation",
-  "id": "",
-  "heading": "Documentation",
-  "text": "AgentSwarms is a platform for building agentic AI on your own data — agents and multi-agent swarms, the knowledge and tables they work from, the dashboards beside them, and the controls that make all of it safe to hand to other people. Read Quickstart with the app open in another tab — thirty minutes, and you'll have an agent answering from your own data. Then Core concepts for the vocabulary."
- },
- {
-  "route": "/docs",
-  "page": "Documentation",
   "id": "start-here",
-  "heading": "Start here",
-  "text": "Quickstart: Build your first agent, give it data and tools, run it, and read the trace. Core concepts: Agents, tools, retrieval, swarms, memory and BYOK — what each really means. Agent Builder: Every field on an agent, and what changing it actually does. Install & deploy: Run the whole platform on your own infrastructure."
+  "heading": "Start with what you want to do",
+  "text": "Get started: An agent answering from your own data in about thirty minutes, and the words the rest of the handbook uses. Build your first agent; Learn the core concepts; Find your way around the app. Build agents and swarms: Give a model a job, the knowledge and tools to do it, and other agents to work with. Create an agent; Give an agent tools; Connect agents into a swarm; Work in code with notebooks. Work with data: Bring rows and documents in, ask questions of them, and put the answers in front of people. Upload or connect data; Build a knowledge base; Build a dashboard; Train and serve a model. Run it for other people: Install it on your own servers, decide who can do what, and keep spend where you want it. Install on your own servers; Control who can do what; Set spending limits; Embed an agent or dashboard."
  },
  {
   "route": "/docs",
   "page": "Documentation",
-  "id": "orient",
-  "heading": "Get oriented",
-  "text": "Page Covers: Dashboard — The screen you land on: quick actions, workspace stats, spend by person or team, activity, recent runs — and what to do first on an empty workspace. Account — Your identity and credentials, what belongs to your account, and what happens to it when you leave. Spend caps live in Budgets."
+  "id": "whats-new",
+  "heading": "What's new",
+  "text": "The latest changes to the app, newest first, each linked to the guide that covers it. The changelog has every change, with what to do before upgrading."
  },
  {
   "route": "/docs",
   "page": "Documentation",
-  "id": "build",
-  "heading": "Build something",
-  "text": "Page Covers: Agent Builder — Prompt, model, tools, knowledge, memory, guardrails, versions and export. Agent Chat — Run agents, visual BI answers, PowerPoint/Word/Excel generation, sources. Swarm Canvas — Multi-agent graphs: routers, loops, parallel work, approval gates, framework export. Skills & Prompt Library — Reusable capabilities and prompts. Developer workspace — Python notebooks with real kernels, model access and KB retrieval."
- },
- {
-  "route": "/docs",
-  "page": "Documentation",
-  "id": "data",
-  "heading": "Work with data",
-  "text": "Page Covers: Data Catalog & SQL — Uploads, warehouse connectors, catalog, profiling, lineage, the SQL workbench. Data preparation — Visual joins and transformations saved as repeatable, schedulable flows. Knowledge Base — Ingestion, chunking, embeddings, graph search, and debugging bad answers. Semantic Layer — Governed metrics so one question has one answer. BI Workspace — Dashboards, paginated reports, filters, drill-through, alerts, sharing and embedding. Enterprise Ontology — The business as objects, links, certified metrics, rules and governed actions, on lakehouse tables. Sheets — Spreadsheets with Excel formulas, over lakehouse tables of any size. ETL Pipelines — Move data in on a schedule: visual or code, with retries, quality gates and chaining. Lakehouse — The built-in warehouse: DuckLake over Parquet, time travel, governance and sharing. SQL Models — Transformations as versioned SQL, built in dependency order with tests. Workflows — One graph over pipelines, model builds, retrains and notebooks. ML Models — No-code training, a registry with stages, batch prediction and drift alerts. AI in SQL — Call a model from a SELECT, and cache what it answered. Data monitors — Standing checks with learned baselines that raise incidents. AI Gateway — One OpenAI-compatible endpoint in front of every provider, with caching and budgets."
- },
- {
-  "route": "/docs",
-  "page": "Documentation",
-  "id": "ship",
-  "heading": "Ship and integrate",
-  "text": "Page Covers: Integrations — Connect providers, search, automation and data sources. Models & providers — BYOK, the AI model catalog, and choosing the right model per job. MCP servers — Give agents tools owned by other systems. Web embedding — Put an agent or dashboard on your own site, safely. API & webhooks — Run swarms from your code: scopes, idempotency, signed callbacks. Secrets — Store credentials once and reference them everywhere."
- },
- {
-  "route": "/docs",
-  "page": "Documentation",
-  "id": "govern",
-  "heading": "Govern and operate",
-  "text": "Page Covers: Access control — Users, groups, model rules, read-only sharing, invite-only signup and SSO. Keys & encryption — What is encrypted with no setup, the one secret to keep, and when an external KMS or customer keys are worth it; written for beginners. Guardrails & PII — Input/output controls and personal-data detection or redaction. Budgets & cost — Spend caps per user, group, embed or API key — plus retention windows. Logs & traces — Read what an agent actually did, rather than what it says it did. Analytics & audit — Usage, spend attribution and the audit log."
+  "id": "all-guides",
+  "heading": "All guides",
+  "text": "Every guide in the handbook, by the part of the platform it covers. A guide with pages of its own lists them under its name."
  },
  {
   "route": "/docs",
@@ -3211,16 +3323,16 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/ml",
   "page": "ML Models",
-  "id": "what",
-  "heading": "What it is",
-  "text": "Registry — Data science → ML Models: every model you own or were granted, its production version's headline metric, what it predicts from, and whether something is training right now. Data science lists a model's whole life in the order it happens, in three steps: Develop: the Developer workspace for code; Feature views, named feature sets built point in time and served online; Experiments, every run compared on the same metrics. Deploy: ML Models, the registry; ML pipelines, a model's work automated end to end (retrain, check, promote, score, or a pipeline on your Kubeflow), each a workflow with an ML schedule, Promote, Deploy or Kubeflow step, kept if you like as a file in your GitHub or GitLab repository and deployed by CI; Model serving, every endpoint, its traffic split and how busy it is. Deploy a model there lists the production versions with no endpoint. Monitor: ML operations, what failed, what is running and what is due, across your models. Training — a four-step wizard drives a batch sandbox of the notebook runtime that profiles the table, tries several algorithms under a time budget and keeps the best one with its metrics, leaderboard and feature importance. The sandbox holds no lakehouse credential: the app reads the source as the model's owner, applies the row limit (a sample for a large table, a refusal for a series), loads the scored rows, and signs one URL for the model's own artifact. Versions and stages — each run is a version: candidate, staging, production or archived. The first successful version is promoted automatically; later ones by hand. Production is exclusive per model and is what agents and dashboards use. Predictions — a try-it form for one row, a batch run that scores a whole lakehouse table into a new table you own, and the ml_predict tool for agents. Forecasting — time-series models whose projected periods a BI line chart can draw and a forecast-basis alert can watch. A model is governed like every other resource: owner-only, shareable read-only through IAM, audited by a database trigger, and every training run and prediction run carries a decision id and a passport. A model serves only its own versions, and its versions, jobs and feature view are its owner's: the database refuses one that names someone else's."
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Train: A model from a lakehouse table, without code, and every run kept. Prepare a training set; Train a model; Read the results; Compare runs as experiments. Predict: Score one row, a whole table, or let an agent ask. Try a prediction; Score a table in batch; Let agents predict; Draw a forecast on a dashboard; Call a model from your code. Serve: Keep a model answering in milliseconds, and change it safely. Keep an endpoint warm; Try a version on real traffic; Give a version a share of traffic; Serve on Kubernetes. Trust and operate: Know when it drifts, why it answered, and whether it was right. Watch for drift; Explain one answer; Check its probabilities; Set where the line is drawn; Fix a problem."
  },
  {
   "route": "/docs/ml",
   "page": "ML Models",
-  "id": "guide",
-  "heading": "In this guide",
-  "text": "The guide is five pages, in the order a model is made and used. The rest of this page is the overview: the tasks the trainer knows, worked use cases, and where the platform stands against the managed services. Training: Prepare, train, read the results, and keep every version. Predictions: Score rows, let agents predict, call the API, serve features by key. Serving: Warm endpoints, copies, shadow and canary versions. Trust: Drift, explanations, accuracy over time, calibration, thresholds, fairness. Operations: Sharing, limits, operations, troubleshooting."
+  "id": "what",
+  "heading": "What it is",
+  "text": "Registry — Data science → ML Models: every model you own or were granted, its production version's headline metric, what it predicts from, and whether something is training right now. Data science lists a model's whole life in the order it happens, in three steps: Develop: the Developer workspace for code; Feature views, named feature sets built point in time and served online; Experiments, every run compared on the same metrics. Deploy: ML Models, the registry; ML pipelines, a model's work automated end to end (retrain, check, promote, score, or a pipeline on your Kubeflow), each a workflow with an ML schedule, Promote, Deploy or Kubeflow step, kept if you like as a file in your GitHub or GitLab repository and deployed by CI; Model serving, every endpoint, its traffic split and how busy it is. Deploy a model there lists the production versions with no endpoint. Monitor: ML operations, what failed, what is running and what is due, across your models. Training — a four-step wizard drives a batch sandbox of the notebook runtime that profiles the table, tries several algorithms under a time budget and keeps the best one with its metrics, leaderboard and feature importance. The sandbox holds no lakehouse credential: the app reads the source as the model's owner, applies the row limit (a sample for a large table, a refusal for a series), loads the scored rows, and signs one URL for the model's own artifact. Versions and stages — each run is a version: candidate, staging, production or archived. The first successful version is promoted automatically; later ones by hand. Production is exclusive per model and is what agents and dashboards use. Predictions — a try-it form for one row, a batch run that scores a whole lakehouse table into a new table you own, and the ml_predict tool for agents. Forecasting — time-series models whose projected periods a BI line chart can draw and a forecast-basis alert can watch. A model is governed like every other resource: owner-only, shareable read-only through IAM, audited by a database trigger, and every training run and prediction run carries a decision id and a passport. A model serves only its own versions, and its versions, jobs and feature view are its owner's: the database refuses one that names someone else's."
  },
  {
   "route": "/docs/ml",
@@ -3807,8 +3919,8 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "route": "/docs/notebooks",
   "page": "Developer workspace",
   "id": "guide",
-  "heading": "In this guide",
-  "text": "The guide is two pages: running code in the workspace, and putting a notebook to work behind an API and in your repository. The rest of this page is the samples it ships with, how a read-only sample becomes yours, and when a notebook is the right tool at all. Running code: Cells, the helper, the runtime, libraries and network isolation. Publishing and version control: A notebook as an API, and notebooks in Git."
+  "heading": "What you can do here",
+  "text": "Start: Framework samples to run as they are, or copy and change. Open a framework sample; Make a sample your own; Choose a notebook, an agent or a swarm. Write and run code: Cells run on a sandboxed server kernel that can reach your work. Understand how cells run; Reach your data and models from code; Install a library; Call your deployed agents and swarms; Know what the kernel can reach. Put it to work: A notebook behind an endpoint, and notebooks kept in Git. Publish a notebook as an API; Keep notebooks in Git; Open notebooks from your repository. Run the runtime (administrators): The sandboxed runtime is off until an administrator turns it on. Turn on the runtime; Keep the kernel image patched."
  },
  {
   "route": "/docs/notebooks",
@@ -3925,9 +4037,16 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/ontology",
   "page": "Enterprise Ontology",
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Learn what it is: The idea, how it differs from what you may know, and a first hour. What an ontology is; Compare it with a semantic layer; Spend a first hour with the sample. Model a business: Types, links, metrics, rules and actions, with worked examples. Choose object types; Link them; Define metrics that cannot double count; Write rules and actions. Use it: Ask in business words, explore, and let agents answer from it. Explore and search; Ask, with a trust envelope; Let agents use it; Share it, and control access."
+ },
+ {
+  "route": "/docs/ontology",
+  "page": "Enterprise Ontology",
   "id": "why",
   "heading": "The problem it solves",
-  "text": "Tables are named for how data was loaded, not for what it means. Every dashboard, sheet and agent re-derives “a customer”, “revenue” and “an order’s customer” from columns and joins, and the answers drift apart. AI makes it worse: text-to-SQL over raw tables picks a plausible join and returns a confident wrong number. An ontology fixes the meaning in one place — and here it is not a diagram beside the data but the way to the data: an object set is a query, a link is a join, a metric is an aggregate, a rule is a check and an action is a governed write, all compiled from the model and run through the lakehouse as the person asking. Find it under Analysis → Enterprise Ontology. Start from the Northwind Outfitters sample (six tables and a full model, created in one click), draft a model from tables you already have, import Apache Ossie documents, or start blank. New to ontologies? Start with the guide: What an ontology is and how it differs from a semantic layer or a knowledge graph, a first hour with the sample, and how to read the graph. Modelling a business: Choosing types, properties, links, metrics, rules and actions, with worked examples, patterns and common mistakes."
+  "text": "Tables are named for how data was loaded, not for what it means. Every dashboard, sheet and agent re-derives “a customer”, “revenue” and “an order’s customer” from columns and joins, and the answers drift apart. AI makes it worse: text-to-SQL over raw tables picks a plausible join and returns a confident wrong number. An ontology fixes the meaning in one place — and here it is not a diagram beside the data but the way to the data: an object set is a query, a link is a join, a metric is an aggregate, a rule is a check and an action is a governed write, all compiled from the model and run through the lakehouse as the person asking. Find it under Analysis → Enterprise Ontology. Start from the Northwind Outfitters sample (six tables and a full model, created in one click), draft a model from tables you already have, import Apache Ossie documents, or start blank."
  },
  {
   "route": "/docs/ontology",
@@ -4165,7 +4284,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Agent Chat",
   "id": "chatting",
   "heading": "Chatting with an agent",
-  "text": "Pick an agent from the selector and the conversation runs against its saved configuration: provider, model, system prompt, knowledge bases, skills, tools, guardrails, and memory. Conversations are persisted, so you can leave and pick a thread back up later. If your agents cannot be read, the page says so and offers Try again, rather than asking you to pick from an empty selector. The same goes for a conversation that cannot be started: the message box needs one, so the empty chat gives the reason and a Try again instead of inviting a message it cannot take. Attachments — drop images (sent to vision-capable models as image input) or documents (parsed and added to the conversation context) directly into a message. Citations — when the agent answers from a knowledge base, the message carries the source chunks it used, so grounded answers are visibly grounded. Memory chip — when long-term memory is enabled, each reply shows how many memory items were recalled (with a preview), so you can see exactly what the agent \"remembered\" rather than guessing. Fallback override — if the provider rate-limits the model or runs out of credits, the playground offers a fallback model picker; your choice sticks for the rest of the session and is shown explicitly. A refusal from the platform itself (your monthly budget, your administrator's model rules, a conversation too large to send) is shown in its own words instead: another model would be refused the same way. Every message and every conversation's title is stored encrypted under your own key, with nothing to set up: erasing that key, or a customer key over it being destroyed or revoked, leaves them unreadable. A message stored under a key that is gone does not stop the conversation loading; its bubble says This message cannot be read and why. So is what the trace behind a message keeps of what was said (below). See Keys & encryption."
+  "text": "Pick an agent from the selector and the conversation runs against its saved configuration: provider, model, temperature and reply length, system prompt, knowledge bases, skills, tools, guardrails, and memory. Conversations are persisted, so you can leave and pick a thread back up later. If your agents cannot be read, the page says so and offers Try again, rather than asking you to pick from an empty selector. The same goes for a conversation that cannot be started: the message box needs one, so the empty chat gives the reason and a Try again instead of inviting a message it cannot take. Attachments — drop images (sent to vision-capable models as image input) or documents (parsed and added to the conversation context) directly into a message. Citations — when the agent answers from a knowledge base, the message carries the source chunks it used, so grounded answers are visibly grounded. Memory chip — when long-term memory is enabled, each reply shows how many memory items were recalled (with a preview), so you can see exactly what the agent \"remembered\" rather than guessing. Guardrail notes — when the agent's guardrails redact something from an answer, or its citation or hallucination check has a doubt, a line starting Guardrail: says so under the answer, and is kept with the conversation. With a check on that can change the answer, the answer appears in one piece once it has been checked, rather than word by word. Fallback override — if the provider rate-limits the model or runs out of credits, the playground offers a fallback model picker; your choice sticks for the rest of the session and is shown explicitly. A refusal from the platform itself (your monthly budget, your administrator's model rules, a conversation too large to send, the agent's own guardrails) is shown in its own words instead: another model would be refused the same way. Every message and every conversation's title is stored encrypted under your own key, with nothing to set up: erasing that key, or a customer key over it being destroyed or revoked, leaves them unreadable. A message stored under a key that is gone does not stop the conversation loading; its bubble says This message cannot be read and why. So is what the trace behind a message keeps of what was said (below). See Keys & encryption."
  },
  {
   "route": "/docs/playground",
@@ -4380,6 +4499,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/self-hosting",
   "page": "Install & deploy",
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Install: One command on a machine with Docker, or each service by hand. Install with one command; Run a release, or build from source; Set it up by hand; Check what is running. Configure: Every setting, what it changes, and sets of them by use case. Set what is required first; Look up any setting; Configure it for your use. Deploy: On Kubernetes with the Helm chart, or on AWS step by step. Install the Helm chart; Check a Kubernetes install; Deploy on AWS. Operate: Scale it, keep it available, and harden it before others use it. Scale up, then out; Keep every service available; Harden it before you expose it."
+ },
+ {
+  "route": "/docs/self-hosting",
+  "page": "Install & deploy",
   "id": "quick",
   "heading": "One-command setup",
   "text": "The setup script scaffolds.env, generates the encryption secrets, applies database migrations and starts the stack. Every service is installed and wired — the Office renderer, the JS sandbox, the Developer-workspace Python runtime and its egress proxy, the lakehouse catalog and its object store, the vector store, the feature store and the Spark cluster — and.env points at all of them. There are no profiles and nothing to opt into: a feature that depends on which flag an installer was given is a feature most installs never see. Budget about 5 GB of images and 8 GB of RAM. --dev runs the app on this host with a dev server and starts the same services beside it, reached on loopback. It cannot create your Supabase project or guess its keys — it writes the.env, tells you which values to fill in, and you re-run it."
@@ -4390,13 +4516,6 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "release",
   "heading": "Run a release, or build from source",
   "text": "Each release publishes its images to ghcr.io/agentswarms-fyi, for amd64 and arm64, signed and with an SBOM and build provenance. Set AGENTSWARMS_VERSION in.env to run one: the setup script then pulls that release's images and starts them, and never builds. Leave it empty and the images are built from your checkout. Check out the release's tag either way, since the migrations come from the checkout. A version that cannot be pulled stops the setup rather than building your checkout under the release's name, and for the same reason never pass --build to Docker Compose while a version is set. AGENTSWARMS_REGISTRY points at your own mirror for an air-gapped install. Admin → Monitoring shows which release each instance runs, or “built from source”. To check a signature: Upgrading and rolling back are under Operations."
- },
- {
-  "route": "/docs/self-hosting",
-  "page": "Install & deploy",
-  "id": "guide",
-  "heading": "In this guide",
-  "text": "Setup and the deployment targets are on this page. The reference and the operating detail have pages of their own. Configuration: The settings for each way of running it, explained. All settings: Every variable the server reads, from.env.example, with a filter. Kubernetes: The Helm chart and the manifests, then EKS, GKE, AKS and OKE step by step. AWS: VMs, ECS or EKS with Terraform, and a local rehearsal on AWS Emulator. Operations: Scaling, availability, residency, hardening."
  },
  {
   "route": "/docs/self-hosting",
@@ -5081,8 +5200,8 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "route": "/docs/skills",
   "page": "Skills & Prompt Library",
   "id": "skill-fields",
-  "heading": "Fields on a skill",
-  "text": "Field Required Notes: Name — Yes — How you find it in the picker. Description — No — What it is for. body — Yes — The instruction text itself. This is what gets prepended to the agent's prompt. Tags — No — For filtering a long library. Attached skills are resolved at run time and prepended as a \"Skills available to you\" block ahead of the agent's own system prompt. Both saved agents and individual swarm nodes can attach them. A skill is instructions, not code — which is exactly why it is cheap to add. If a capability only needs the model to know a procedure (\"how we format a change request\"), it is a skill. If it needs to reach something outside the model, it is a tool, and tools need a handler and a permission gate."
+  "heading": "Creating a skill",
+  "text": "1. Open the editor. In Library → Skill Library, select New skill. The editor has two tabs: Generate with AI and Write manually. 2. Draft it, or write it. To draft one, describe on Generate with AI when the skill applies, the steps and what to avoid, pick a Model (or leave the default integration), and select Generate skill. The draft opens on Write manually for you to review. Or write it there yourself. 3. Name it and save it. Fill in the fields below and select Save skill. A sample skill cannot be edited: Duplicate to my skills copies it into yours. 4. Attach it. On an agent's General tab, under Skills, or in a swarm node's inspector, select it. See Creating an agent. Name (required): How you find it in the picker. The editor will not save without it. Example: Bug Triager. Tags (optional): Comma-separated, for filtering a long library. Example: support, engineering. One-line description (optional): What it is for, shown in the library and the picker. Skill body (markdown) (required): The instructions themselves, in the skill.md shape: a short front matter, then When to use, Instructions, Examples and Constraints. This is what is added to the agent's prompt. Attached skills are resolved at run time and prepended as a \"Skills available to you\" block ahead of the agent's own system prompt. Both saved agents and individual swarm nodes can attach them. A skill is instructions, not code — which is exactly why it is cheap to add. If a capability only needs the model to know a procedure (\"how we format a change request\"), it is a skill. If it needs to reach something outside the model, it is a tool, and tools need a handler and a permission gate."
  },
  {
   "route": "/docs/skills",
@@ -5157,16 +5276,23 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/swarms",
   "page": "Swarm Canvas",
-  "id": "",
-  "heading": "Swarm Canvas",
-  "text": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. The guide documents all eighteen node kinds and every field on each. Open Build → Agent Swarms. Drag a node from the palette, click it to open the inspector on the right, and configure it there. Connect nodes by dragging from one handle to another. Build → Agent Swarms. Palette, canvas, inspector and the Run panel; a template opens with a guided tour of its nodes."
+  "id": "guide",
+  "heading": "What you can do here",
+  "text": "Build a swarm: Agents and steps joined on a canvas, with state that flows through them all. Follow a worked example; Pass values between steps; Choose the right node; Handle a step that fails; Save it. Use a proven pattern: Shapes that recur, each with the nodes that make it. Route to specialists; Run steps in order; Fan out and merge; Generate, judge and revise; Stop for a person before acting. Run and ship it: Watch a run, deploy it behind an endpoint, and measure it. Run it and watch each step; Deploy it as an endpoint; Pass files in; Evaluate it on a batch; Export it as code. Go further: Your own steps, and what to do when a run goes wrong. Write a custom component; Troubleshoot a run. Open Build → Agent Swarms. Drag a node from the palette, click it to open the inspector on the right, and configure it there. Connect nodes by dragging from one handle to another. Build → Agent Swarms. Palette, canvas, inspector and the Run panel; a template opens with a guided tour of its nodes."
  },
  {
   "route": "/docs/swarms",
   "page": "Swarm Canvas",
-  "id": "guide",
-  "heading": "In this guide",
-  "text": "The guide is three pages: every node and how they share state, the patterns that recur, and running, deploying and testing a swarm. The rest of this page is a worked example from an empty canvas to a working support triage swarm, then saving and troubleshooting. Nodes and flow state: Flow state, all eighteen node kinds, and error handling. Patterns: Router, pipeline, fan-out, critic loop, human gate. Running and deploying: Run, observe, deploy, evaluate and export a swarm."
+  "id": "concepts",
+  "heading": "Key concepts",
+  "text": "Node: One step of the swarm: an agent, a decision (condition, router), a loop, a call to another system, a person's approval. Eighteen kinds, each with its own fields. Edge: An arrow from one node to the next. The output of a node travels along its edges; a router or condition chooses which edge. Flow state: Values every node can read and write, by name, written into a prompt as {{name}}. How information gets from the start of a swarm to a step five nodes later without passing through every one in between. Run: One execution of the swarm on one input, recorded step by step with each node's output, tool calls and cost. Draft and published: The canvas edits a draft. A deployed swarm (an API key, a schedule) runs the published snapshot, which changes only when you press Publish. Approval: A node that stops the run and asks a person to approve or reject before it continues. The run waits, saved, in the approvals inbox."
+ },
+ {
+  "route": "/docs/swarms",
+  "page": "Swarm Canvas",
+  "id": "swarm-limits",
+  "heading": "Limits",
+  "text": "A run the server executes, through a swarm's API key or a schedule, is bounded so that one swarm cannot hold the server. Administrators can change each on a self-hosted install (Deployed-swarm limits). Limit Default: Whole-run time, nested swarms included — 10 minutes. Runs started per minute, per API key — 30. Runs at once, per API key — 5. Nodes run side by side at one level of the graph — 4. A cancelled run stops — before its next node, within about 2 seconds."
  },
  {
   "route": "/docs/swarms",
@@ -5404,14 +5530,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Swarm Canvas · Running and deploying",
   "id": "running",
   "heading": "Running and observing",
-  "text": "Run panel — fills the input form, streams node status live (idle, running, done, error, waiting, skipped) and shows each node's last output. Recent runs — history with inputs and results. A run parked at an approval reads Awaiting approval, with Review approval to open the inbox and Cancel to end it: cancelling removes its saved state and closes its approval request, so nobody is asked to decide a run that is over, and a decision made afterwards does not resume it. Chat — a multi-turn conversation with the swarm, saved as you go. A turn belongs to the conversation it was sent in: New chat, or opening another conversation, stops it and saves what it had there. Closing the dialog lets it finish, and reopening shows it. The transcript and the state it carries are stored encrypted under your own key, with nothing to set up (Keys & encryption). Traces — per-node steps with prompts, tool calls, tokens and cost. Headless runs — the deployed API, schedules, evals — record the same tool calls a canvas run does, and a tool node records its own call and result. See Logs & traces. Versions — the graph is snapshotted on save; diff and restore. A history that cannot be read says so rather than No versions yet. Restore first saves the current graph as a Before restore version, so it can be undone; if that version cannot be saved, nothing is restored and the canvas stays as it was. A version you capture by name that does not land says so, and keeps its name for another try; pressing Enter twice captures it once. Deleting a version asks first, because a deleted snapshot cannot be restored."
+  "text": "1. Run it. On the canvas, select Run swarm. The Run panel asks for the swarm's input, then lights each node as it runs. 2. Watch each step. Each node shows its state (running, done, error, waiting, skipped) and its last output. A node waiting at an approval stays waiting until a person decides in the approvals inbox. 3. Read the run afterwards. Recent runs keeps every run with its input and result; its trace has each node's prompt, tool calls, tokens and cost. What the canvas offers around a run: Run panel — fills the input form, streams node status live (idle, running, done, error, waiting, skipped) and shows each node's last output. Recent runs — history with inputs and results. A run parked at an approval reads Awaiting approval, with Review approval to open the inbox and Cancel to end it: cancelling removes its saved state and closes its approval request, so nobody is asked to decide a run that is over, and a decision made afterwards does not resume it. Chat — a multi-turn conversation with the swarm, saved as you go. A turn belongs to the conversation it was sent in: New chat, or opening another conversation, stops it and saves what it had there. Closing the dialog lets it finish, and reopening shows it. The transcript and the state it carries are stored encrypted under your own key, with nothing to set up (Keys & encryption). Traces — per-node steps with prompts, tool calls, tokens and cost. Headless runs — the deployed API, schedules, evals — record the same tool calls a canvas run does, and a tool node records its own call and result. See Logs & traces. Versions — the graph is snapshotted on save; diff and restore. A history that cannot be read says so rather than No versions yet. Restore first saves the current graph as a Before restore version, so it can be undone; if that version cannot be saved, nothing is restored and the canvas stays as it was. A version you capture by name that does not land says so, and keeps its name for another try; pressing Enter twice captures it once. Deleting a version asks first, because a deleted snapshot cannot be restored."
  },
  {
   "route": "/docs/swarms/running",
   "page": "Swarm Canvas · Running and deploying",
   "id": "deploy",
   "heading": "Deploying",
-  "text": "Deploy gives a swarm an API key so your own systems can run it, and Chat exposes it as a conversational surface. A schedule can run it unattended. Full detail in API & webhooks and Web embedding. The canvas edits a draft; deployed runs execute the published snapshot. Creating the first key or schedule publishes the current graph, and after that your saves stay private until you press Publish — so you can rewrite a prompt at 3am without changing what a live integration receives. The Deploy dialog shows Draft ahead whenever the canvas has moved on, and API & webhooks covers the states. When the dialog cannot read the swarm's keys, schedules or published snapshot it says Deployment not read rather than guessing, each list names its error, and adding a schedule is off until the schedules can be read, since a second copy of an existing one would run the swarm twice. The toolbar's Deploy button carries the same Draft ahead badge; if what is live cannot be re-read after a Publish, the button says Live not checked instead of dropping the badge."
+  "text": "1. Save the swarm. A deployment runs what was saved and published, never unsaved changes on the canvas. 2. Open Deploy. Select Deploy in the toolbar. The dialog has two tabs, API keys and Schedules. 3. Give your system a key. On API keys, enter a Name, choose when it Expires, and select Create. The key is shown once, with a Copy curl command that runs the swarm; store it as a secret. A key can later be rotated or revoked from the same list. 4. Or run it on a schedule. On Schedules, enter a Name, how often it Runs, and the Input passed to each run, then Add. 5. Publish later changes when they are ready. The first key or schedule publishes the current graph. After that, saving changes the draft only; select Publish to change what deployed runs execute. Deploy gives a swarm an API key so your own systems can run it, and Chat exposes it as a conversational surface. A schedule can run it unattended. Full detail in API & webhooks and Web embedding. The canvas edits a draft; deployed runs execute the published snapshot. Creating the first key or schedule publishes the current graph, and after that your saves stay private until you press Publish — so you can rewrite a prompt at 3am without changing what a live integration receives. The Deploy dialog shows Draft ahead whenever the canvas has moved on, and API & webhooks covers the states. When the dialog cannot read the swarm's keys, schedules or published snapshot it says Deployment not read rather than guessing, each list names its error, and adding a schedule is off until the schedules can be read, since a second copy of an existing one would run the swarm twice. The toolbar's Deploy button carries the same Draft ahead badge; if what is live cannot be re-read after a Publish, the button says Live not checked instead of dropping the badge."
  },
  {
   "route": "/docs/swarms/running",

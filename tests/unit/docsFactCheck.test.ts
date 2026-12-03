@@ -202,7 +202,19 @@ describe("the trust pages describe the software that exists", () => {
     // and were absent from the index that presents itself as the map. A page
     // nobody links is a page nobody finds from the handbook's front door.
     const index = readFileSync("src/routes/docs.index.tsx", "utf8");
-    const linked = new Set([...index.matchAll(/"\/docs\/([a-z/-]+)"/g)].map((m) => m[1]));
+    // The index draws its directory of every guide from the sidebar's list
+    // (DocsDirectory), so what the sidebar links, the index links.
+    expect(index).toMatch(/<DocsDirectory \/>/);
+    const shell = readFileSync("src/components/docs/DocsShell.tsx", "utf8");
+    const directory = shell.slice(shell.indexOf("export function DocsDirectory"));
+    expect(directory).toMatch(/DOCS_GROUPS\.map/);
+    const nav = readFileSync("src/components/docs/docsNav.ts", "utf8");
+    const linked = new Set(
+      [
+        ...index.matchAll(/"\/docs\/([a-z/-]+)"/g),
+        ...nav.matchAll(/to: "\/docs\/([a-z/-]+)"/g),
+      ].map((m) => m[1]),
+    );
     const pages = readdirSync("src/routes")
       .filter((f) => f.startsWith("docs.") && f.endsWith(".tsx"))
       // docs.ml_.training.tsx is /docs/ml/training, a page of the ML guide.

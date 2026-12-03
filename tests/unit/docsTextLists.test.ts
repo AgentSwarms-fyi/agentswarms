@@ -29,9 +29,11 @@ describe("a field list", () => {
 describe("steps", () => {
   it("keep the words inside a step's markup: links, code and emphasis", () => {
     const k = section("/docs/agents/knowledge-and-memory", "knowledge");
-    expect(k?.text).toContain("1. Link one or more collections. Only collections you own");
-    expect(k?.text).toContain("Knowledge Base. Linking one auto-enables kb_search.");
-    expect(k?.text).toContain("2. Optionally configure a re-ranker. Provider and Re-rank model");
+    expect(k?.text).toContain(
+      "1. Switch on the collections it should answer from. On Knowledge, switch on one or more collections under Knowledge base collections.",
+    );
+    expect(k?.text).toContain("must say to answer from its sources");
+    expect(k?.text).toContain("The answer cites passages as [1], [2], listed under it as sources.");
   });
 
   it("are read in order, each with its number", () => {
@@ -44,14 +46,37 @@ describe("steps", () => {
   });
 });
 
-describe("a card grid", () => {
-  it("is read as each card's title and what it says, without its address", () => {
+describe("a guide map", () => {
+  it("is read as each group, what it is for, and its tasks, without their addresses", () => {
     const start = section("/docs", "start-here");
     expect(start?.text).toContain(
-      "Quickstart: Build your first agent, give it data and tools, run it, and read the trace.",
+      "Get started: An agent answering from your own data in about thirty minutes, and the words the rest of the handbook uses. Build your first agent; Learn the core concepts; Find your way around the app.",
     );
-    expect(start?.text).toContain("Core concepts: Agents, tools, retrieval, swarms");
+    expect(start?.text).toContain("Run it for other people:");
     expect(start?.text).not.toContain("/docs/quickstart");
+  });
+});
+
+describe("a field's facts", () => {
+  it("carry its Required or Optional mark, default, limits and example", () => {
+    const general = section("/docs/agents/general-and-model", "general");
+    expect(general?.text).toContain(
+      "Name (required): Shown in the agent list, in Agent Chat's picker",
+    );
+    expect(general?.text).toContain(
+      "Limits: 120 characters, and not only spaces. Example: Northwind Support.",
+    );
+    const model = section("/docs/agents/general-and-model", "model");
+    expect(model?.text).toContain("Temperature (optional):");
+    expect(model?.text).toContain("Default: 0.7. Limits: 0 to 2, in steps of 0.05.");
+  });
+});
+
+describe("a checklist", () => {
+  it("is read as each item", () => {
+    const before = section("/docs/agents/general-and-model", "agent-prereqs");
+    expect(before?.text).toContain("A model to run on.");
+    expect(before?.text).toContain("Permission to use that model.");
   });
 });
 

@@ -7,6 +7,7 @@ import {
   H2,
   NextPrev,
   P,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -49,6 +50,33 @@ function SwarmsRunningPage() {
 
       {/* ── RUNNING ── */}
       <H2 id="running">Running and observing</H2>
+      <Steps
+        items={[
+          {
+            title: "Run it",
+            body: (
+              <>
+                On the canvas, select <strong>Run swarm</strong>. The Run panel asks for the
+                swarm&apos;s input, then lights each node as it runs.
+              </>
+            ),
+          },
+          {
+            title: "Watch each step",
+            body: "Each node shows its state (running, done, error, waiting, skipped) and its last output. A node waiting at an approval stays waiting until a person decides in the approvals inbox.",
+          },
+          {
+            title: "Read the run afterwards",
+            body: (
+              <>
+                <strong>Recent runs</strong> keeps every run with its input and result; its trace
+                has each node&apos;s prompt, tool calls, tokens and cost.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>What the canvas offers around a run:</P>
       <UL>
         <li>
           <strong>Run panel</strong> — fills the input form, streams node status live (idle,
@@ -85,6 +113,48 @@ function SwarmsRunningPage() {
       </UL>
 
       <H2 id="deploy">Deploying</H2>
+      <Steps
+        items={[
+          {
+            title: "Save the swarm",
+            body: "A deployment runs what was saved and published, never unsaved changes on the canvas.",
+          },
+          {
+            title: "Open Deploy",
+            body: (
+              <>
+                Select <strong>Deploy</strong> in the toolbar. The dialog has two tabs,{" "}
+                <strong>API keys</strong> and <strong>Schedules</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Give your system a key",
+            body: (
+              <>
+                On <strong>API keys</strong>, enter a <strong>Name</strong>, choose when it{" "}
+                <strong>Expires</strong>, and select <strong>Create</strong>. The key is shown once,
+                with a <strong>Copy curl</strong> command that runs the swarm; store it as a secret.
+                A key can later be rotated or revoked from the same list.
+              </>
+            ),
+          },
+          {
+            title: "Or run it on a schedule",
+            body: (
+              <>
+                On <strong>Schedules</strong>, enter a <strong>Name</strong>, how often it{" "}
+                <strong>Runs</strong>, and the <strong>Input</strong> passed to each run, then{" "}
+                <strong>Add</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Publish later changes when they are ready",
+            body: "The first key or schedule publishes the current graph. After that, saving changes the draft only; select Publish to change what deployed runs execute.",
+          },
+        ]}
+      />
       <P>
         <strong>Deploy</strong> gives a swarm an API key so your own systems can run it, and{" "}
         <strong>Chat</strong> exposes it as a conversational surface. A schedule can run it
