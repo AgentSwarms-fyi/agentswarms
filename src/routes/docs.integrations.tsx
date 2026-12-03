@@ -198,7 +198,7 @@ function IntegrationsDoc() {
       <P>
         Agents can also use Brave, SerpAPI, Tavily or ScrapingBee instead — those are chosen
         per-agent on the Tools tab, not here. See{" "}
-        <DocLink to="/docs/agents" hash="tools">
+        <DocLink to="/docs/agents/tools" hash="tools">
           the tool reference
         </DocLink>
         .

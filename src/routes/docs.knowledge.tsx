@@ -747,7 +747,7 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
               <>
                 Give it an escalation rule. A support agent that cannot answer should hand off, not
                 improvise — see{" "}
-                <DocLink to="/docs/agents" hash="system-prompt">
+                <DocLink to="/docs/agents/general-and-model" hash="system-prompt">
                   writing the system prompt
                 </DocLink>
                 .

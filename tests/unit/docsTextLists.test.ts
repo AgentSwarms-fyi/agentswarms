@@ -28,7 +28,7 @@ describe("a field list", () => {
 
 describe("steps", () => {
   it("keep the words inside a step's markup: links, code and emphasis", () => {
-    const k = section("/docs/agents", "knowledge");
+    const k = section("/docs/agents/knowledge-and-memory", "knowledge");
     expect(k?.text).toContain("1. Link one or more collections. Only collections you own");
     expect(k?.text).toContain("Knowledge Base. Linking one auto-enables kb_search.");
     expect(k?.text).toContain("2. Optionally configure a re-ranker. Provider and Re-rank model");
@@ -107,7 +107,10 @@ describe("found by the assistant", () => {
     // A connector's own section.
     ["what does a Snowflake connection need", "/docs/data#c-snowflake"],
     // Steps.
-    ["how do I link a knowledge collection to an agent", "/docs/agents#knowledge"],
+    [
+      "how do I link a knowledge collection to an agent",
+      "/docs/agents/knowledge-and-memory#knowledge",
+    ],
   ])("%s → %s", (q, want) => {
     expect(top(q)).toContain(want);
   });

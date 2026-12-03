@@ -16,6 +16,7 @@ import {
   type TutorialRun,
 } from "@/lib/tutorials";
 import { WHATS_NEW, unseenCount } from "@/lib/whatsNew";
+import { docsFamily } from "./docsPages";
 
 const REPO = path.resolve(__dirname, "../..");
 const rd = (p: string) => readFileSync(path.join(REPO, p), "utf8");
@@ -90,7 +91,7 @@ describe("the tutorials", () => {
   });
 
   it("are described in the handbook as they are listed", () => {
-    const doc = rd("src/routes/docs.dashboard.tsx");
+    const doc = docsFamily("dashboard");
     for (const t of TUTORIALS) expect(doc, t.id).toContain(`"${t.title}"`);
     expect(doc).toContain("20261126000000");
   });

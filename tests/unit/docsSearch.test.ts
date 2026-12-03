@@ -35,7 +35,7 @@ describe("the handbook text", () => {
   });
 
   it("prints a value the page reads from the code as the value", () => {
-    const trash = DOCS_TEXT.find((s) => s.route === "/docs/dashboard" && s.id === "trash");
+    const trash = DOCS_TEXT.find((s) => s.route === "/docs/dashboard/trash" && s.id === "trash");
     expect(trash?.text).toContain("restores it for 30 days");
     expect(trash?.text).not.toContain("TRASH_RETENTION_DAYS");
   });
@@ -44,21 +44,23 @@ describe("the handbook text", () => {
 describe("finding the section that answers a question", () => {
   it.each([
     ["how do I email a dashboard every Monday", "/docs/bi#dashboard-schedule"],
-    ["restore something I deleted", "/docs/dashboard#trash"],
+    ["restore something I deleted", "/docs/dashboard/trash#trash"],
     ["send a report on a schedule", "/docs/bi#report-schedule"],
   ])("%s → %s", (q, want) => {
     expect(top(q)).toContain(want);
   });
 
   it("puts a heading match above a passing mention", () => {
+    // Since the dashboard guide was split, the match is the Trash page's own
+    // title: still the page about trash, above every passing mention.
     const [first] = searchDocs(index, "trash", 1);
-    expect(first.link).toBe("/docs/dashboard#trash");
+    expect(first.link).toMatch(/^\/docs\/dashboard\/trash(#trash)?$/);
   });
 
   it("names the page and the heading, and links the heading", () => {
     const [hit] = searchDocs(index, "restore from trash", 1);
-    expect(hit.title).toBe("Dashboard › Trash");
-    expect(hit.link).toBe("/docs/dashboard#trash");
+    expect(hit.title).toBe("Dashboard · Trash › Deleting and restoring");
+    expect(hit.link).toBe("/docs/dashboard/trash#trash");
     expect(hit.excerpt.toLowerCase()).toContain("restor");
   });
 

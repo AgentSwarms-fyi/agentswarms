@@ -26,7 +26,7 @@ const EXEC = rd("src/utils/swarmExecute.server.ts");
 const RUNTIME = rd("src/lib/swarmRuntime.ts");
 const REGISTRY = rd("src/utils/tools/registry.server.ts");
 const INSPECTOR = rd("src/components/swarms/NodeInspector.tsx");
-const DOCS_SWARMS = rd("src/routes/docs.swarms.tsx");
+const DOCS_SWARMS = docsFamily("swarms");
 const DOCS_ML = rd("docs/ML.md");
 const DOCS_ML_APP = docsFamily("ml");
 

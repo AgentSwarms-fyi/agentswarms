@@ -178,7 +178,7 @@ function AnalyticsDoc() {
             "The whole history is being resent each turn.",
             <>
               Shrink the memory window or enable summarisation —{" "}
-              <DocLink key="e" to="/docs/agents" hash="memory">
+              <DocLink key="e" to="/docs/agents/knowledge-and-memory" hash="memory">
                 Memory
               </DocLink>
               .

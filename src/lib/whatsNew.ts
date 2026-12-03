@@ -99,7 +99,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     date: "2026-11-30",
     title: "The assistant reads the whole handbook",
     body: "Step-by-step guides, field references and each connector's settings now reach the assistant, so it can answer from them and link the section.",
-    link: { to: "/docs/dashboard" },
+    link: { to: "/docs/dashboard/assistant" },
     cta: "About the assistant",
   },
   {
@@ -211,7 +211,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     date: "2026-11-27",
     title: "Ask the assistant to run or pause",
     body: "Ask the assistant to run one of your workflows or pipelines now, or to pause its schedule, and it puts that in your approvals for you to say yes. Nothing happens until you do.",
-    link: { to: "/docs/dashboard" },
+    link: { to: "/docs/dashboard/assistant" },
     cta: "How it works",
   },
   {
@@ -219,7 +219,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     date: "2026-11-27",
     title: "Ask the assistant about your things",
     body: "Type @ in the assistant to pick one of your models, datasets, dashboards or workflows, and ask about it: it reads it as you and answers from its facts.",
-    link: { to: "/docs/dashboard" },
+    link: { to: "/docs/dashboard/assistant" },
     cta: "How it works",
   },
   {

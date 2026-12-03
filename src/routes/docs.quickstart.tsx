@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
   UL,
@@ -83,17 +84,27 @@ function QuickstartPage() {
         ]}
       />
       <Callout kind="info" title="How to tell it worked">
-        Open <strong>Build → Agent Chat</strong> and look at the model picker. If it lists models,
-        you are ready. If it is empty or every send returns a provider error, the key is missing or
-        wrong — fix that first, because every symptom below will otherwise look like something else.
+        Open <strong>Build → Agent Builder</strong>, press <strong>New agent</strong> and open the{" "}
+        <strong>Model</strong> tab. If the provider is set and the model field offers models, you
+        are ready; close the form without saving. If the list is empty, or every message in Agent
+        Chat returns a provider error, the key is missing or wrong — fix that first, because every
+        symptom below will otherwise look like something else.
       </Callout>
+      <Shot
+        src="/docs-shots/quickstart/agent-model.jpg"
+        alt="The Model tab of the Create agent form: LLM provider OpenRouter, the model openai/gpt-4o-mini, and a row of free models to pick from"
+        width={524}
+        height={442}
+        caption="Build → Agent Builder → New agent → Model. A provider and a list of models means the key works."
+      />
 
       <H2 id="step-1">1. Talk to something that already works</H2>
       <P>
         Before building anything, run a finished example so you know what "working" looks like. Open{" "}
-        <strong>Build → Agent Swarms</strong> and start from the <strong>Support Copilot</strong>{" "}
-        template. It is the clearest one to learn from because it contains, already wired, most of
-        what the rest of these docs describe:
+        <strong>Overview → Templates</strong> and press <strong>Use template</strong> on the{" "}
+        <strong>Support Copilot</strong> template. It opens on the swarm canvas, and nothing is
+        saved until you save it. It is the clearest one to learn from because it contains, already
+        wired, most of what the rest of these docs describe:
       </P>
       <UL>
         <li>
@@ -111,12 +122,26 @@ function QuickstartPage() {
           at.
         </li>
       </UL>
+      <Shot
+        src="/docs-shots/quickstart/templates.jpg"
+        alt="The Templates page: a search box, filters by kind (Swarms, Agents, MCP servers, Skills, Pipelines and more), and cards for Approval durability check, Support Copilot and Revenue Ops Analyst, each with a Use template button"
+        width={600}
+        height={530}
+        caption="Overview → Templates. Support Copilot is a swarm: router, knowledge-base retrieval, grounded answer, LLM judge, human approval."
+      />
       <P>
         It needs no setup: its retrieval node points at <em>Sample · Notebook RAG Lab</em>, a
         read-only knowledge base bundled with the platform and readable by every user. So the
         template answers real questions on a brand-new instance.
       </P>
       <P>Run it with the question it ships with, which that sample base genuinely covers:</P>
+      <Shot
+        src="/docs-shots/swarms/canvas.jpg"
+        alt="The swarm canvas with the Support Copilot template open: the node palette on the left, the graph in the middle with a guided tour open at Step 1, Input, the selected node's inspector on the right, and the Run swarm panel below with the template's sample question"
+        width={670}
+        height={380}
+        caption="Support Copilot on the canvas. Its sample question is already in the Run panel; press Run."
+      />
       <Code lang="text">{`How does retrieval-augmented generation reduce hallucinations,
 and when should I use it instead of fine-tuning?`}</Code>
       <P>
@@ -177,9 +202,17 @@ and when should I use it instead of fine-tuning?`}</Code>
 
       <H2 id="step-3">3. Build the agent</H2>
       <P>
-        Open <strong>Build → Agent Builder</strong> and create one. Fill in these fields and skip
-        the rest for now:
+        Open <strong>Build → Agent Builder</strong> and press <strong>New agent</strong>. Only the
+        name and the model are required; every other tab has a working default. Fill in these fields
+        and skip the rest for now:
       </P>
+      <Shot
+        src="/docs-shots/quickstart/create-agent.jpg"
+        alt="The Create agent form on its General tab, with tabs for Model, Knowledge, Memory, Guardrails and Tools, and fields for name, description and system prompt"
+        width={524}
+        height={509}
+        caption="The Create agent form. General holds the name and the system prompt; the tabs along the top hold the rest."
+      />
       <Steps
         items={[
           {
@@ -199,23 +232,29 @@ and when should I use it instead of fine-tuning?`}</Code>
             title: "Model",
             body: (
               <>
-                Pick any model your workspace allows. Start with a small, fast one — you are testing
-                whether your <em>wiring</em> is right, not whether the model is clever. See{" "}
+                On the <strong>Model</strong> tab, pick any model your workspace allows. Start with
+                a small, fast one — you are testing whether your <em>wiring</em> is right, not
+                whether the model is clever. See{" "}
                 <DocLink to="/docs/models">Models &amp; providers</DocLink>.
               </>
             ),
           },
           {
             title: "Knowledge base",
-            body: "Attach the collection you just created. The agent can now retrieve from it.",
+            body: (
+              <>
+                On the <strong>Knowledge</strong> tab, attach the collection you just created. The
+                agent can now retrieve from it.
+              </>
+            ),
           },
           {
             title: "Tools",
             body: (
               <>
-                Enable <C>sql_query</C> so it can read your table, and <C>web_search</C> if it
-                should be allowed to look things up online. Enable only what this agent genuinely
-                needs — see the note below.
+                On the <strong>Tools</strong> tab, enable <C>sql_query</C> so it can read your
+                table, and <C>web_search</C> if it should be allowed to look things up online.
+                Enable only what this agent genuinely needs — see the note below.
               </>
             ),
           },
@@ -271,10 +310,18 @@ Always state which source you used.`}</Code>
 
       <H2 id="step-5">5. Read the trace</H2>
       <P>
-        Open <strong>Traces &amp; Logs</strong> and find the run you just made. The trace shows what
-        actually happened, not what the agent claims happened: the fully resolved system prompt,
-        every tool call with its arguments and result, tokens in and out, latency and cost.
+        Open <strong>Observability → Traces &amp; Logs</strong> and find the run you just made. The
+        trace shows what actually happened, not what the agent claims happened: the fully resolved
+        system prompt, every tool call with its arguments and result, tokens in and out, latency and
+        cost.
       </P>
+      <Shot
+        src="/docs-shots/quickstart/traces.jpg"
+        alt="The Traces & Logs page: filters for source, model and time, and a table of AI calls with timestamp, source, model, latency, tokens in and out, status and cost"
+        width={600}
+        height={530}
+        caption="Observability → Traces & Logs. One row per AI call; click a row for the resolved prompt, each tool call and its result."
+      />
       <P>
         When an agent misbehaves, the answer is almost always visible here — a tool that returned an
         error the model then papered over, a retrieval that came back empty, a prompt that didn't

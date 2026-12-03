@@ -18,6 +18,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
+import { docsFamily } from "./docsPages";
 
 const DOC_PAGES = readdirSync("src/routes")
   .filter((f) => f.startsWith("docs.") && f.endsWith(".tsx"))
@@ -346,12 +347,14 @@ describe("the knowledge and API pages quote real values", () => {
 });
 
 describe("the notebooks page does not demonstrate a call that always fails", () => {
-  const page = readFileSync("src/routes/docs.notebooks.tsx", "utf8");
+  const page = docsFamily("notebooks");
   const api = readFileSync("src/routes/api/python-agent.ts", "utf8");
   const helper = readFileSync("docker/notebook-runtime/agentswarms_helper.py", "utf8");
 
   it("only calls helpers that exist", () => {
-    const called = [...new Set([...page.matchAll(/agentswarms\.([a-z_]+)/g)].map((m) => m[1]))];
+    // Web addresses first: a sub-page's canonical URL (agentswarms.fyi) is not a helper.
+    const prose = page.replace(/https?:\/\/\S+/g, "");
+    const called = [...new Set([...prose.matchAll(/agentswarms\.([a-z_]+)/g)].map((m) => m[1]))];
     expect(called.length).toBeGreaterThan(3);
     for (const fn of called) {
       // Attribute access, so __all__ membership is not the test — definition is.
@@ -410,7 +413,7 @@ describe("the guardrails page lists every PII detector", () => {
 });
 
 describe("the swarms page documents every node kind, and counts them right", () => {
-  const page = readFileSync("src/routes/docs.swarms.tsx", "utf8");
+  const page = docsFamily("swarms");
   const runtime = readFileSync("src/lib/swarmRuntime.ts", "utf8");
 
   const kinds = (() => {
@@ -512,7 +515,7 @@ describe("the dashboard page describes the dashboard that exists", () => {
   // first-run checklist. So the list to check against is gone, and pinning it
   // would pin a fiction. What replaces it is the same idea applied to what the
   // page does show: every section the documentation claims must exist.
-  const page = readFileSync("src/routes/docs.dashboard.tsx", "utf8");
+  const page = docsFamily("dashboard");
   const dashboard = readFileSync("src/routes/_authenticated/dashboard.tsx", "utf8");
 
   it("no longer documents a featured-swarm row the page does not have", () => {

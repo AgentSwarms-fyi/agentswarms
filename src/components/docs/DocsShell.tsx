@@ -644,6 +644,42 @@ export function Diagram({ children, caption }: { children: string; caption?: str
   );
 }
 
+/**
+ * A screenshot of the app, from public/docs-shots/<page>/. Width and height
+ * are the file's own, so the page does not jump as it loads; the image
+ * scales down to the column. Every screenshot is cropped to the product
+ * itself: no account name, no address, no personal value (the repo is
+ * public). scripts/check-docs.mjs checks that each one named exists.
+ */
+export function Shot({
+  src,
+  alt,
+  caption,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  caption?: React.ReactNode;
+  width: number;
+  height: number;
+}) {
+  return (
+    <figure className="mt-6">
+      <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        decoding="async"
+        className="h-auto w-full rounded-xl border border-border/60 bg-card shadow-sm"
+      />
+      {caption && <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>}
+    </figure>
+  );
+}
+
 export function DocLink({
   to,
   children,

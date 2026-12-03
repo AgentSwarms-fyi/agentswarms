@@ -9,6 +9,7 @@ import {
   NextPrev,
   Note,
   P,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -51,6 +52,13 @@ function SkillsDoc() {
       />
 
       <H2 id="skills">Skill Library</H2>
+      <Shot
+        src="/docs-shots/skills/library.jpg"
+        alt="The Skill Library on its Sample skills tab: Code Reviewer, SQL Analyst, Research Synthesizer and Customer Support Tone, each with tags, Show skill.md and Duplicate to my skills, and a New skill button"
+        width={600}
+        height={490}
+        caption="Library → Skill Library. Sample skills cannot be edited; duplicate one to make it your own."
+      />
       <P>
         Skills at <DocLink to="/skills">/skills</DocLink> follow the Anthropic-style{" "}
         <code>skill.md</code> pattern: a skill is a focused, reusable playbook — "how to write a
@@ -117,7 +125,7 @@ function SkillsDoc() {
         each — so they stay comfortably under the limit and keep the classic inline behaviour. The
         same gate protects a node that is ever overloaded, but if you find yourself attaching ten
         skills to one node, the better fix is usually{" "}
-        <DocLink to="/docs/swarms" hash="patterns">
+        <DocLink to="/docs/swarms/patterns" hash="patterns">
           more nodes with narrower jobs
         </DocLink>
         .
@@ -184,6 +192,13 @@ function SkillsDoc() {
         so you can read the full prompt before using it, and you can save your own prompts to the
         library for reuse across agents.
       </P>
+      <Shot
+        src="/docs-shots/skills/prompts.jpg"
+        alt="The Prompt Library: a search box and a category filter, Built-in and My prompts tabs, and prompt cards for Tier-1 Customer Support Agent, Senior Code Reviewer and Research Analyst, each with its category, tags, the opening of the prompt, Preview and Copy"
+        width={600}
+        height={510}
+        caption="Library → Prompt Library. Preview reads the whole prompt; in the Agent Builder, Use prompt from library puts one in the system prompt."
+      />
 
       <H2 id="prompt-compare">Prompt Compare</H2>
       <P>

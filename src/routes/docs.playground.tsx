@@ -9,6 +9,7 @@ import {
   NextPrev,
   Note,
   P,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -118,12 +119,23 @@ function PlaygroundDoc() {
       </Note>
 
       <H2 id="composer">Composer controls — every button</H2>
+      <Shot
+        src="/docs-shots/playground/composer.jpg"
+        alt="Agent Chat with the sample Graph RAG Explorer agent chosen: three starter questions, then the composer with Attach, Tools, Visual BI, Sample or Full data, Browser fast or Deep slow, PPT, Word and Excel"
+        width={400}
+        height={530}
+        caption="Build → Agent Chat. The agent picker at the top, starters for a new chat, and every composer control under the box."
+      />
       <Table
         headers={["Control", "What it does"]}
         rows={[
           [
             "Attach",
             "Attach images or documents to the turn. Text is extracted and included in the prompt; a summary is saved with the message so the history stays readable.",
+          ],
+          [
+            "Tools",
+            "Switch on tools for this chat only: web search, read a web page, calculator, date and time, weather, and diagrams drawn in the chat. To give the agent a tool for good, use its Tools tab in the Agent Builder.",
           ],
           [
             "Visual BI",
@@ -150,8 +162,8 @@ function PlaygroundDoc() {
             "How much data is pulled in — applies to Excel generation and the Visual BI row snapshot.",
           ],
           [
-            "Model override",
-            "Swap the model for this session only. The fastest A/B test on the platform.",
+            "Using a different model",
+            "When a model fails, the chat offers others to retry the turn with. The one you pick is used for the rest of the session and shows as a chip, Using and the model's name, in the chat's header; pressing the chip goes back to the agent's own model.",
           ],
           ["Stop generating", "Cancels the in-flight turn."],
           ["Regenerate", "Re-runs the last turn."],

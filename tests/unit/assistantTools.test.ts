@@ -31,7 +31,9 @@ const ctx = (over: Partial<Ctx> = {}): Ctx =>
 describe("docs_search", () => {
   it("returns linked sections from the handbook", async () => {
     const out = await runDocsSearch(ctx(), { query: "restore something I deleted" });
-    expect(out).toMatch(/^\[Dashboard › Trash\]\(\/docs\/dashboard#trash\)/m);
+    expect(out).toMatch(
+      /^\[Dashboard · Trash › Deleting and restoring\]\(\/docs\/dashboard\/trash#trash\)/m,
+    );
   });
 
   it("says plainly when the handbook has nothing", async () => {

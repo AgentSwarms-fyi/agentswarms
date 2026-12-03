@@ -1,6 +1,8 @@
-import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { BackToTop, DocsSidebar, DocsToc, DocsTocCompact } from "@/components/docs/DocsShell";
+import { movedSectionHref } from "@/components/docs/movedSections";
 
 export const Route = createFileRoute("/docs")({
   head: () => ({
@@ -26,9 +28,16 @@ export const Route = createFileRoute("/docs")({
 });
 
 function DocsLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   // Normalize trailing slashes for matching
   const current = pathname.replace(/\/$/, "") || "/docs";
+  // A link to a section that moved to a sub-page of its guide (saved in a
+  // past chat, a bookmark) opens the section where it now is.
+  useEffect(() => {
+    const moved = movedSectionHref(current, hash);
+    if (moved) void navigate({ href: moved, replace: true });
+  }, [current, hash, navigate]);
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* First tabbable element on the page. From lg up the sidebar rail

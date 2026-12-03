@@ -9,10 +9,11 @@
 // the one setting under which no human ever sees the request.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { docsFamily } from "./docsPages";
 
 const dialog = readFileSync("src/components/swarms/SwarmDeployDialog.tsx", "utf8");
 const ex = readFileSync("src/utils/swarmExecute.server.ts", "utf8");
-const swarmDocs = readFileSync("src/routes/docs.swarms.tsx", "utf8");
+const swarmDocs = docsFamily("swarms");
 
 const between = (src: string, start: string, end: string) => {
   const i = src.indexOf(start);

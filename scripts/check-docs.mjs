@@ -329,6 +329,69 @@ for (const f of DOCS) {
   }
 }
 
+// Screenshots. A <Shot> names a file under public/docs-shots/, and a renamed
+// or deleted file would show a broken image with nothing to say so; a file
+// no page names is dead weight in a public repository. Each Shot's width and
+// height must be the file's own, or the page jumps as it loads.
+{
+  const SHOTS = "public/docs-shots";
+  const named = new Set();
+  const jpegSize = (buf) => {
+    // Walk the JPEG markers to the first start-of-frame, which holds the size.
+    let i = 2;
+    while (i < buf.length) {
+      if (buf[i] !== 0xff) return null;
+      const marker = buf[i + 1];
+      const len = buf.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+      }
+      i += 2 + len;
+    }
+    return null;
+  };
+  const pngSize = (buf) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
+  for (const f of DOCS) {
+    const src = read(path.join(ROUTES, f));
+    for (const m of src.matchAll(/<Shot\b([\s\S]*?)\/>/g)) {
+      const attrs = m[1];
+      const file = attrs.match(/src="\/docs-shots\/([^"]+)"/)?.[1];
+      if (!file) {
+        fail("screenshot", `${f}: a <Shot> whose src is not under /docs-shots/`);
+        continue;
+      }
+      named.add(file);
+      const full = path.join(SHOTS, file);
+      if (!fs.existsSync(full)) {
+        fail("screenshot", `${f}: ${file} does not exist`);
+        continue;
+      }
+      const buf = fs.readFileSync(full);
+      const size = /\.png$/i.test(file) ? pngSize(buf) : jpegSize(buf);
+      const w = Number(attrs.match(/width=\{(\d+)\}/)?.[1]);
+      const h = Number(attrs.match(/height=\{(\d+)\}/)?.[1]);
+      if (!size || size.width !== w || size.height !== h) {
+        fail(
+          "screenshot",
+          `${f}: ${file} is ${size?.width}x${size?.height}, the page says ${w}x${h}`,
+        );
+      }
+    }
+  }
+  const walk = (dir) =>
+    fs.existsSync(dir)
+      ? fs
+          .readdirSync(dir, { withFileTypes: true })
+          .flatMap((e) =>
+            e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
+          )
+      : [];
+  for (const full of walk(SHOTS)) {
+    const file = path.relative(SHOTS, full).split(path.sep).join("/");
+    if (!named.has(file)) fail("screenshot", `${file} is in ${SHOTS} but no page shows it`);
+  }
+}
+
 // The search box filters a generated index. If a heading is added and the
 // index is not rebuilt, that section is simply unfindable — silently, since
 // the page itself looks perfect.

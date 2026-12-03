@@ -49,70 +49,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Agent Builder",
   "id": "",
   "heading": "Agent Builder",
-  "text": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Save. Name and a Model. Everything else has a working default, so you can save after thirty seconds and refine afterwards. The tabs below are in the order they appear in the form."
+  "text": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Create agent. Name and a Model. Everything else has a working default, so you can save after thirty seconds and refine afterwards. The guide below takes the tabs in the order they appear in the form."
  },
  {
   "route": "/docs/agents",
   "page": "Agent Builder",
-  "id": "general",
-  "heading": "Tab 1 — General",
-  "text": "Field Required Default Notes: Name — Yes — — — Shown in every picker, and on the node when this agent is used in a swarm. Keep it under ~40 characters. Description — No — empty — For humans browsing the agent list. Not sent to the model. System prompt — No — empty — Standing instructions prepended to every turn. The highest-leverage field on this page."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "system-prompt",
-  "heading": "Writing the system prompt",
-  "text": "\"You are a helpful assistant\" changes nothing — the model already behaves that way. A useful prompt states the role, the source of truth, the refusal rule and the output shape: The refusal rule matters more than the role. A model's default is to produce something for every question, so an agent without an explicit \"say you don't know\" instruction invents a plausible policy rather than declining. Test yours by asking a question your data definitely cannot answer — a confident reply means the prompt is at fault, not the model. The prompt is not a security boundary. Anything that must hold against a hostile user belongs in Guardrails, which run outside the model."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "model",
-  "heading": "Tab 2 — Model",
-  "text": "Field Default Range / values What it does: LLM provider — workspace default — Any connected provider — Which account the call bills to. Connect providers first — see Models & providers. Model — provider default — Any allowed model — Filtered by your IAM model rules — a model you cannot see is one you are not permitted to run. Temperature — 0.7 — 0 – 2, step 0.05 — Randomness. 0–0.2 for extraction, classification and anything you parse; 0.6–0.9 for drafting. Above ~1.2 tool choice becomes erratic. Max tokens — 4096 — 1 – 128,000 — Caps the REPLY only, not the prompt. Too low truncates mid-sentence — the usual cause of unparseable JSON. Top-P, Frequency penalty, Presence penalty and Stop sequences are rendered but not wired: nothing you type into them is saved with the agent or sent to the provider. Only Temperature and Max tokens reach the model. They are listed here so nobody spends an afternoon tuning a control that is inert. If an agent must return JSON, extract a field, choose a category or pick the right tool, set temperature to 0. The creativity you lose is not creativity you wanted. Leave 0.7 for agents whose job is to write."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "knowledge",
-  "heading": "Tab 3 — Knowledge",
-  "text": "1. Link one or more collections. Only collections you own or have been granted appear. Create them first in Knowledge Base. Linking one auto-enables kb_search. 2. Optionally configure a re-ranker. Provider and Re-rank model (for example llama-nemotron-rerank-vl-1b-v2). It re-scores first-pass candidates with a stronger model — one extra call per retrieval, worth it on collections full of near-identical passages such as long contracts or several revisions of one policy. 3. Tell the prompt to use it. Linking makes retrieval available; it does not make the agent prefer it. The system prompt must say to answer from sources and decline otherwise. A reasonable question when configuring retrieval: which model embeds the user's question? The answer is that it is not an agent setting at all — it belongs to the collection, under Knowledge Base → RAG settings → Embedding. A query must be embedded into the same vector space as the chunks it is being compared against, so every document records the provider and model used at ingest, and the question is embedded with whatever that document used. If the agent owned the setting, attaching one agent to two collections embedded by different models would make at least one of them silently wrong — the search would not error, it would just return confident nonsense. See how ingest works. The Provider and Re-rank model fields on this tab do not embed anything. They re-score chunks that retrieval has already found, after the vector search has run."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "stm",
-  "heading": "Short-term memory — on by default",
-  "text": "Field Default Range Effect: Enable short-term memory — On — on / off — Off means every turn starts cold, with no conversation history. Sliding window — 20 messages — 4 – 60, step 2 — How many recent messages are resent each turn. Larger costs more input tokens every turn; smaller makes the agent forget mid-conversation. Auto-summarize older turns — On — on / off — Turns falling out of the window are folded into a rolling summary rather than dropped. Leave on — it is what keeps a long chat coherent without resending everything. Chat history retention — 7 days — 7 – 3650 days — How long conversations and their generated documents are kept. 7 is the floor and can only be increased. The scheduled purge deletes old messages AND the files stored with them."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "ltm",
-  "heading": "Long-term memory — off by default",
-  "text": "Field Default Range Effect: Enable long-term memory — Off — on / off — Durable facts that persist across separate conversations. Auto-extract after each turn — On — on / off — The agent decides what was worth remembering. Off means nothing is stored unless written explicitly. Recall top-K — 5 — 1 – 12 — How many stored items are pulled into the prompt, by relevance to the current message. Max stored items — 200 — 20 – 2000 — Ceiling on the store; least-useful items are evicted past this. If a user tells the agent something false, auto-extract may store it and recall it for months. Stored items are listed on this tab and can be deleted individually. For a public-facing agent, consider leaving long-term memory off entirely. What an agent remembers about a person (these items, each conversation's summary and its scratchpad) is encrypted under that person's own key, so erasing their key makes it unreadable too. Recall still finds an item by a word: the words are kept as keyed hashes, never as words. Nothing has to be set up for this; see Keys & encryption."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "guardrails",
-  "heading": "Tab 5 — Guardrails",
-  "text": "Full detail in Guardrails & PII. The fields on this tab, with their real defaults: Field Default Range / values: Safety level — off — off / low / medium / high. Personal data (PII) — off — off / redact / block. Applies to — both — input / output / both. Block profanity — off — on / off. Enable input filtering — off — on / off. Max input length — 4000 — 100 – 100,000 characters. Blocked input patterns — empty — one regex per line. Enable output filtering — off — on / off. Hallucination detection — off — on / off. Citation check — off — on / off. Custom output filter prompt — empty — free text. Max turns / conversation — 50 — 1 – 500. Rate limit — 20 / min — 1 – 1000. Require approval above — 0 (disabled) — tokens. Allowed topics — empty — one per line. Restricted topics — empty — one per line. Every guardrail ships off. A new agent has no filtering at all until you turn something on — fine for a private experiment, not fine for anything you embed publicly."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "tools",
-  "heading": "Tab 6 — Tools",
-  "text": "Each tool is a toggle. The \"Needs\" column says what to configure once it is on. Tool Needs What the agent can do: Web search web_search — Nothing (built-in Firecrawl), or your own key — Live web search. Provider choice: built-in Firecrawl, your own Firecrawl, Brave, SerpAPI or Tavily — each exposes an API key field. Web browser web_browse — Nothing, or a ScrapingBee key — Fetch one URL as clean markdown. Works with no key via the built-in fetcher, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused. Knowledge base search kb_search — A linked KB — Semantic search over collections linked on the Knowledge tab. Auto-enabled when you link one. Knowledge graph search kb_graph_search — A KB with a built graph — Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first, or it returns nothing. SQL query sql_query — Allowed tables — Read-only SELECT over the tables you list. Writes and DDL are rejected before execution. Enterprise Ontology ontology_query — Chosen ontologies — Ask about business objects, follow their links, read certified metrics and request changes through approved actions in an Enterprise Ontology. Deny by default, like Semantic metrics. Queries run as the person chatting (the owner on a scheduled run) with their share restrictions; an action request waits for a person unless the action type lets agents run it. Answers carry the ontology's trust envelope. Semantic metrics metric_query — Chosen semantic models — Query governed metrics from the Semantic Layer. Deny by default — pick the models this agent may read; enabling the toggle alone gives it none, and the tool is not offered to the model at all until you do. The catalogue of selected models goes into the prompt on every call, so narrowing it is cheaper and more accurate as well as safer. Calculator calculator — Nothing — Arithmetic, percentages, formulas. Enable on ANY agent that handles numbers. Date & time datetime — Nothing — Current date/time in any IANA timezone. Weather weather — Nothing — Conditions and a 3-day forecast via Open-Meteo. n8n workflow n8n_run_workflow — Webhook URL — Trigger a workflow on your n8n instance. Set the Webhook URL in the Workflows section below the toggles. MCP tool mcp_call_tool — Allowed MCP servers — Call tools on servers you allow-list — see MCP servers."
- },
- {
-  "route": "/docs/agents",
-  "page": "Agent Builder",
-  "id": "allowed-tables",
-  "heading": "Allowed tables · Allowed MCP servers",
-  "text": "These two multi-selects are the agent's data boundary. It can only query tables listed in Allowed tables, and only reach servers listed in Allowed MCP servers. Leaving either empty means that tool has nothing to work with. The model chooses from tool descriptions on every turn. With a handful it chooses well; with many it pattern-matches on whichever description sounds richest and runs SQL against a table that cannot answer the question instead of searching the web. If an agent seems to need eight tools, it probably wants to be a swarm of three narrow ones. Measured: the same twenty knowledge-base questions cost about 2,400 prompt tokens a turn with the knowledge base alone and 10,400 with thirteen tools enabled — the answers were identical, the bill was not — and a question with a percentage in it went round the calculator three times, four times the tokens and twice the wait. Most tools cost 150–700 prompt tokens before they are called; SQL query is the exception, because its description carries your tables and their columns — budgeted at 4,000 characters (SQL_TOOL_SCHEMA_MAX_CHARS), the rest by name for list_data_tables to fill in."
+  "id": "guide",
+  "heading": "In this guide",
+  "text": "The form has six tabs, and this guide takes them two at a time, in the order they appear. The rest of this page is a worked example from an empty form to a working support agent, then versions, export and troubleshooting. General and Model: Name, system prompt, provider, model and sampling. Knowledge and Memory: Knowledge bases, retrieval, short- and long-term memory. Guardrails: Safety, personal data, filters, limits and topics. Tools: Every tool, and the tables and MCP servers an agent may use."
  },
  {
   "route": "/docs/agents",
@@ -141,6 +85,104 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "troubleshooting",
   "heading": "Troubleshooting",
   "text": "Symptom Cause Fix: Ignores the knowledge base — Prompt doesn't require grounding — Add the SOURCES block; turn on Citation check to catch recurrences. Invents numbers — No SQL access, or calculator off — Attach the table, enable sql_query and calculator, set temperature 0. Picks the wrong tool — Too many tools enabled — Disable what it doesn't need; check the trace for which tool it actually called. Truncated or invalid JSON — Max tokens too low — Raise Max tokens and set temperature 0. Forgets earlier in the chat — Sliding window too small — Raise the window, or make sure Auto-summarize is on. Model missing from the picker — An IAM model rule — An administrator restricted it — see Access control. Answers change between runs — Temperature too high — Lower it; 0 for anything deterministic."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Agent Builder · General and Model",
+  "id": "",
+  "heading": "Agent Builder · General and Model",
+  "text": "The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on. Part of the Agent Builder guide. These two tabs are the only ones with required fields: a name, and a model to run on."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Agent Builder · General and Model",
+  "id": "general",
+  "heading": "Tab 1 — General",
+  "text": "Build → Agent Builder → New agent. The six tabs run along the top. Field Required Default Notes: Name — Yes — — — Shown in every picker, and on the node when this agent is used in a swarm. Keep it under ~40 characters. Description — No — empty — For humans browsing the agent list. Not sent to the model. System prompt — No — empty — Standing instructions prepended to every turn. The highest-leverage field on this page."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Agent Builder · General and Model",
+  "id": "system-prompt",
+  "heading": "Writing the system prompt",
+  "text": "\"You are a helpful assistant\" changes nothing — the model already behaves that way. A useful prompt states the role, the source of truth, the refusal rule and the output shape: The refusal rule matters more than the role. A model's default is to produce something for every question, so an agent without an explicit \"say you don't know\" instruction invents a plausible policy rather than declining. Test yours by asking a question your data definitely cannot answer — a confident reply means the prompt is at fault, not the model. The prompt is not a security boundary. Anything that must hold against a hostile user belongs in Guardrails, which run outside the model."
+ },
+ {
+  "route": "/docs/agents/general-and-model",
+  "page": "Agent Builder · General and Model",
+  "id": "model",
+  "heading": "Tab 2 — Model",
+  "text": "Field Default Range / values What it does: LLM provider — workspace default — Any connected provider — Which account the call bills to. Connect providers first — see Models & providers. Model — provider default — Any allowed model — Filtered by your IAM model rules — a model you cannot see is one you are not permitted to run. Temperature — 0.7 — 0 – 2, step 0.05 — Randomness. 0–0.2 for extraction, classification and anything you parse; 0.6–0.9 for drafting. Above ~1.2 tool choice becomes erratic. Max tokens — 4096 — 1 – 128,000 — Caps the REPLY only, not the prompt. Too low truncates mid-sentence — the usual cause of unparseable JSON. Top-P, Frequency penalty, Presence penalty and Stop sequences are rendered but not wired: nothing you type into them is saved with the agent or sent to the provider. Only Temperature and Max tokens reach the model. They are listed here so nobody spends an afternoon tuning a control that is inert. If an agent must return JSON, extract a field, choose a category or pick the right tool, set temperature to 0. The creativity you lose is not creativity you wanted. Leave 0.7 for agents whose job is to write."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Agent Builder · Guardrails",
+  "id": "",
+  "heading": "Agent Builder · Guardrails",
+  "text": "The checks an agent's input and output pass through: a safety level, personal data, profanity, input and output filters, hallucination and citation checks, turn and rate limits, an approval threshold, and allowed and restricted topics. Part of the Agent Builder guide. The policies themselves, and what each detector finds, are in Guardrails & PII."
+ },
+ {
+  "route": "/docs/agents/guardrails",
+  "page": "Agent Builder · Guardrails",
+  "id": "guardrails",
+  "heading": "Tab 5 — Guardrails",
+  "text": "Full detail in Guardrails & PII. The fields on this tab, with their real defaults: Field Default Range / values: Safety level — off — off / low / medium / high. Personal data (PII) — off — off / redact / block. Applies to — both — input / output / both. Block profanity — off — on / off. Enable input filtering — off — on / off. Max input length — 4000 — 100 – 100,000 characters. Blocked input patterns — empty — one regex per line. Enable output filtering — off — on / off. Hallucination detection — off — on / off. Citation check — off — on / off. Custom output filter prompt — empty — free text. Max turns / conversation — 50 — 1 – 500. Rate limit — 20 / min — 1 – 1000. Require approval above — 0 (disabled) — tokens. Allowed topics — empty — one per line. Restricted topics — empty — one per line. Max turns / conversation, Rate limit, Require approval above and the custom output filter prompt are kept on the agent for future enforcement, but nothing reads them yet: an agent with a rate limit of 5 a minute still answers the sixth request. The tab says so in its own panel, under Saved but not yet enforced. For a limit that holds today, use a spend cap in Budgets & cost or a gateway key's rate limit in AI Gateway. Build → Agent Builder → New agent → Guardrails. The panel at the top says which settings act today. Every guardrail ships off. A new agent has no filtering at all until you turn something on — fine for a private experiment, not fine for anything you embed publicly."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Agent Builder · Knowledge and Memory",
+  "id": "",
+  "heading": "Agent Builder · Knowledge and Memory",
+  "text": "What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them. Part of the Agent Builder guide. Knowledge is what the agent can look up; memory is what it keeps from the conversation itself."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Agent Builder · Knowledge and Memory",
+  "id": "knowledge",
+  "heading": "Tab 3 — Knowledge",
+  "text": "The first collection switched on is the primary; the others are searched alongside it. 1. Link one or more collections. Only collections you own or have been granted appear. Create them first in Knowledge Base. Linking one auto-enables kb_search. 2. Optionally configure a re-ranker. Provider and Re-rank model (for example llama-nemotron-rerank-vl-1b-v2). It re-scores first-pass candidates with a stronger model — one extra call per retrieval, worth it on collections full of near-identical passages such as long contracts or several revisions of one policy. 3. Tell the prompt to use it. Linking makes retrieval available; it does not make the agent prefer it. The system prompt must say to answer from sources and decline otherwise. A reasonable question when configuring retrieval: which model embeds the user's question? The answer is that it is not an agent setting at all — it belongs to the collection, under Knowledge Base → RAG settings → Embedding. A query must be embedded into the same vector space as the chunks it is being compared against, so every document records the provider and model used at ingest, and the question is embedded with whatever that document used. If the agent owned the setting, attaching one agent to two collections embedded by different models would make at least one of them silently wrong — the search would not error, it would just return confident nonsense. See how ingest works. The Provider and Re-rank model fields on this tab do not embed anything. They re-score chunks that retrieval has already found, after the vector search has run."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Agent Builder · Knowledge and Memory",
+  "id": "memory",
+  "heading": "Tab 4 — Memory",
+  "text": "Short-term memory is on for a new agent: the last 20 messages, older turns folded into a summary."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Agent Builder · Knowledge and Memory",
+  "id": "stm",
+  "heading": "Short-term memory — on by default",
+  "text": "Field Default Range Effect: Enable short-term memory — On — on / off — Off means every turn starts cold, with no conversation history. Sliding window — 20 messages — 4 – 60, step 2 — How many recent messages are resent each turn. Larger costs more input tokens every turn; smaller makes the agent forget mid-conversation. Auto-summarize older turns — On — on / off — Turns falling out of the window are folded into a rolling summary rather than dropped. Leave on — it is what keeps a long chat coherent without resending everything. Chat history retention — 7 days — 7 – 3650 days — How long conversations and their generated documents are kept. 7 is the floor and can only be increased. The scheduled purge deletes old messages AND the files stored with them."
+ },
+ {
+  "route": "/docs/agents/knowledge-and-memory",
+  "page": "Agent Builder · Knowledge and Memory",
+  "id": "ltm",
+  "heading": "Long-term memory — off by default",
+  "text": "Field Default Range Effect: Enable long-term memory — Off — on / off — Durable facts that persist across separate conversations. Auto-extract after each turn — On — on / off — The agent decides what was worth remembering. Off means nothing is stored unless written explicitly. Recall top-K — 5 — 1 – 12 — How many stored items are pulled into the prompt, by relevance to the current message. Max stored items — 200 — 20 – 2000 — Ceiling on the store; least-useful items are evicted past this. If a user tells the agent something false, auto-extract may store it and recall it for months. Stored items are listed on this tab and can be deleted individually. For a public-facing agent, consider leaving long-term memory off entirely. What an agent remembers about a person (these items, each conversation's summary and its scratchpad) is encrypted under that person's own key, so erasing their key makes it unreadable too. Recall still finds an item by a word: the words are kept as keyed hashes, never as words. Nothing has to be set up for this; see Keys & encryption."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Agent Builder · Tools",
+  "id": "",
+  "heading": "Agent Builder · Tools",
+  "text": "Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs. Part of the Agent Builder guide. Give an agent the two or three tools its job needs: each one more is another choice it can get wrong."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Agent Builder · Tools",
+  "id": "tools",
+  "heading": "Tab 6 — Tools",
+  "text": "Tools are grouped by what they reach. Knowledge base search turns itself on when a collection is attached. Each tool is a toggle. The \"Needs\" column says what to configure once it is on. Tool Needs What the agent can do: Web search web_search — Nothing (built-in Firecrawl), or your own key — Live web search. Provider choice: built-in Firecrawl, your own Firecrawl, Brave, SerpAPI or Tavily — each exposes an API key field. Web browser web_browse — Nothing, or a ScrapingBee key — Fetch one URL as clean markdown. Works with no key via the built-in fetcher, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused. Knowledge base search kb_search — A linked KB — Semantic search over collections linked on the Knowledge tab. Auto-enabled when you link one. Knowledge graph search kb_graph_search — A KB with a built graph — Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first, or it returns nothing. SQL query sql_query — Allowed tables — Read-only SELECT over the tables you list. Writes and DDL are rejected before execution. Enterprise Ontology ontology_query — Chosen ontologies — Ask about business objects, follow their links, read certified metrics and request changes through approved actions in an Enterprise Ontology. Deny by default, like Semantic metrics. Queries run as the person chatting (the owner on a scheduled run) with their share restrictions; an action request waits for a person unless the action type lets agents run it. Answers carry the ontology's trust envelope. Semantic metrics metric_query — Chosen semantic models — Query governed metrics from the Semantic Layer. Deny by default — pick the models this agent may read; enabling the toggle alone gives it none, and the tool is not offered to the model at all until you do. The catalogue of selected models goes into the prompt on every call, so narrowing it is cheaper and more accurate as well as safer. Calculator calculator — Nothing — Arithmetic, percentages, formulas. Enable on ANY agent that handles numbers. Date & time datetime — Nothing — Current date/time in any IANA timezone. Weather weather — Nothing — Conditions and a 3-day forecast via Open-Meteo. n8n workflow n8n_run_workflow — Webhook URL — Trigger a workflow on your n8n instance. Set the Webhook URL in the Workflows section below the toggles. MCP tool mcp_call_tool — Allowed MCP servers — Call tools on servers you allow-list — see MCP servers."
+ },
+ {
+  "route": "/docs/agents/tools",
+  "page": "Agent Builder · Tools",
+  "id": "allowed-tables",
+  "heading": "Allowed tables · Allowed MCP servers",
+  "text": "These two multi-selects are the agent's data boundary. It can only query tables listed in Allowed tables, and only reach servers listed in Allowed MCP servers. Leaving either empty means that tool has nothing to work with. The model chooses from tool descriptions on every turn. With a handful it chooses well; with many it pattern-matches on whichever description sounds richest and runs SQL against a table that cannot answer the question instead of searching the web. If an agent seems to need eight tools, it probably wants to be a swarm of three narrow ones. Measured: the same twenty knowledge-base questions cost about 2,400 prompt tokens a turn with the knowledge base alone and 10,400 with thirteen tools enabled — the answers were identical, the bill was not — and a question with a percentage in it went round the calculator three times, four times the tokens and twice the wait. Most tools cost 150–700 prompt tokens before they are called; SQL query is the exception, because its description carries your tables and their columns — budgeted at 4,000 characters (SQL_TOOL_SCHEMA_MAX_CHARS), the rest by name for list_data_tables to fill in."
  },
  {
   "route": "/docs/ai-sql",
@@ -1139,6 +1181,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/dashboard",
   "page": "Dashboard",
+  "id": "",
+  "heading": "Dashboard",
+  "text": "The dashboard at /dashboard is the screen you land on after signing in. It answers one question first — is this deployment healthy, and what is it costing — and then shows what you are running and what has happened in the last day. Overview → Dashboard. The attention panel first, then the four figures, then the last 24 hours."
+ },
+ {
+  "route": "/docs/dashboard",
+  "page": "Dashboard",
   "id": "status",
   "heading": "Platform status",
   "text": "The first thing on the page is a single sentence: Everything is running, or the number of things that need attention with a chip for each one. Every status behind it was already being recorded somewhere — by the SaaS sync, the warehouse connection test, the swarm scheduler, the pipeline run, the data monitor — and each chip links to the page that can fix it. A check that could not be read is a chip of its own (“? sources not syncing — could not be read”), never a zero: the sentence says “Everything is running” only when every check answered and none found anything. Chip Where it comes from Where it takes you: sources not syncing — A SaaS connection whose last sync errored or was partial — Integrations. warehouses unreachable — A warehouse whose last connection test failed — Integrations. schedules failing — A swarm schedule whose last run errored — Agent Swarms. pipeline runs failed today — An ETL run that failed in the last 24 hours — ETL Pipelines. open data incidents — A data monitor that raised an incident nobody has closed — Data monitors. workflows failed — A workflow whose last run failed — Workflows. SQL models failing — A SQL model whose last build errored — SQL models. of the monthly budget used — Month-to-date spend at 80% of the cap or above — Budgets. A band that appears only on failure teaches nobody that it exists, and its absence then reads as “not loaded yet” rather than “nothing to report”. It also carries the time it checked, because a dashboard with no timestamp cannot be told apart from a stale tab left open overnight."
@@ -1176,112 +1225,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Dashboard",
   "id": "recent-runs",
   "heading": "Recent model calls",
-  "text": "The last six calls to a model across your workspace, each with the agent name, model, latency, cost, and a success/error indicator. View all opens every call at /traces, where each can be expanded into its complete trace — see Logs & traces for how to read one. For what ran rather than what was said, see Runs below."
+  "text": "The last six calls to a model across your workspace, each with the agent name, model, latency, cost, and a success/error indicator. View all opens every call at /traces, where each can be expanded into its complete trace — see Logs & traces for how to read one. For what ran rather than what was said, see Runs."
  },
  {
   "route": "/docs/dashboard",
   "page": "Dashboard",
-  "id": "runs",
-  "heading": "Runs",
-  "text": "Overview → Runs (G then R) lists everything that ran for you, newest first and grouped by day: pipeline runs, workflow runs, swarm runs, scheduled emails of reports and dashboards, model training and batch predictions, notebook runs, SQL model runs, data monitor checks and evaluations. Each says what ran, how it was started (by hand, on a schedule, from the API, or by another run), when, how long it took, what it cost where that is known, and, when it failed, why in one line. Its name opens the thing that ran. On the page What it does: All · Needs a look · Not finished — Needs a look is what failed, partly failed or raised an alert; Not finished is what is queued, running, or waiting for someone to approve a step. While anything has not finished the list looks again every half minute. The kinds — Show only some kinds of run; each says how many there are. In the last — 24 hours, 7, 14, 30 or 90 days. Ask about this — On a run that needs a look: opens the assistant with the run's kind, name and error, to find what usually causes it and what to check. Suggest a fix — On a data monitor check or a pipeline run that needs a look: says why it failed and, when the platform knows the exact change that fixes it, offers to make it (below)."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "fixes",
-  "heading": "Fixes for what keeps failing",
-  "text": "Suggest a fix reads the recent runs of the check or pipeline, and the columns of the table a check reads, and says why it failed. Two changes can be offered: When The change: A freshness check reads a column whose values are not dates or times — Check the table's date or time column instead, preferring the one that says when a row last changed (updated, then loaded, then created). When the table has none, pause the check. A check or pipeline failed the same way at least three runs in a row — Pause its schedule. Running it again will not change the outcome; turn it back on once its cause is fixed. Nothing is offered for a failure caused by something unreachable or busy (the lakehouse catalog, a connection, the sandbox), because it recovers by itself, nor for a check that alerted on the data, because that is the check working. Those say so, and Ask the assistant explains the error. A change is made only when you press it, and the server checks again that the check or pipeline is yours and, for a column, that it is still a date or time column of that table. Every change is audited. A few times a day the scheduler looks at the checks and pipelines whose latest run failed. When one has a fix, you get it in the approvals inbox and a notification, with what it rests on: \"The last 12 runs failed the same way.\" Approving makes the change, once; rejecting leaves it as it is, and you are not asked about that change again. Some scheduled work keeps only its latest result, not a history: data-prep refreshes, scheduled analyses and dashboard refreshes. Their latest result is listed, marked Only its latest run is kept. Each kind is read as you, so the page lists your own runs and nobody else's, and a kind that cannot be read just then is named at the foot instead of the page failing."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "search",
-  "heading": "Finding your work, and starting something new",
-  "text": "The search box in the middle of the top bar is on every page; Ctrl K (⌘ K on a Mac) opens it from the keyboard. Type part of a name and it lists your own work first — agents, swarms, knowledge bases, datasets, lakehouse tables, pipelines, semantic models and their metrics, dashboards, reports, workbooks, notebooks, ML models, workflows, analysts and their saved analyses, and the rest — then the things you could start, then the pages. Choosing a result opens that object, not just the page it lives on. Words match where a name is split: sales finds saas_sales, SalesByRegion and “Q3 sales review”. Every word typed has to be found, in the name or failing that in the description; a name that is the query comes first, then names that start with it, and among equals whatever changed most recently. Search reads names and descriptions only, never what is inside an object, and it lists exactly what each page would show you: your own work, what was shared with you (marked Shared with you) and the bundled samples. Lakehouse tables are listed by their own engine and can arrive a moment after everything else, longer just after a restart; until they do, search says it is still reading them instead of saying nothing matches. See all results opens the search page at /search, which groups matches by kind, filters to one kind, and can be bookmarked or sent to a colleague. With nothing typed it is an overview of everything you have, one tile per kind. New, beside the search box, lists everything that can be started — an agent, a dataset, a dashboard, a report, a pipeline, a workflow and so on — grouped by what it is for. The same list is in search: type new report and press Enter."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "menu",
-  "heading": "The menu, grouped by job",
-  "text": "The menu on the left has one group for each kind of work, so the page you want is in the group named for what you came to do. Inside a group the pages are in the order the work goes: under Data engineering you find a table, move it, store it, shape it, run it on a schedule and watch it. Group What it is for Pages: Overview — Where things stand, your work, and where to start — Dashboard, My work, Runs, Trash, Learn, Templates, Documentation. Build — Make agents and what they work with — Agent Builder, Knowledge Base, Agent Chat, Agent Swarms, MCP Builder. Library — Prompts and skills to reuse — Prompt Library, Skill Library. Experiment — Try prompts and models, and score the answers — Prompt Compare, Evaluations, Image Playground. Data engineering — Bring data in, shape it, run it on a schedule, watch it — Data Catalog, ETL Pipelines, Lakehouse, SQL Models, Workflows, Data monitors, Query history. Analysis — Say what the data means, then ask it questions — Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace. Data science — Develop, deploy and monitor models on your data — Developer workspace, Feature views, Experiments, ML Models, ML pipelines, Model serving, ML operations. Integrations — Connect models, tools and other systems — Integrations, MCP Servers, AI Model Catalog, Secrets, Web Embedding. Observability — See what ran, what it cost and who did what — Analytics, Traces & Logs, Swarm Traces, AI Budgets, Audit Log. Admin (superadmins only) — People, access and the machines this runs on — IAM, Monitoring, Developer runtime. A group opens and closes when you press its name, and this browser remembers which ones you left open. A closed group shows how many pages it holds, and pointing at it says what it is for. The group holding the page you are on opens by itself and that page is scrolled into view, however you got there; once you scroll the menu yourself it stays where you put it. Each page prints the name of its group above its title. In search, a page named in full goes first, so typing Lakehouse and pressing Enter opens the Lakehouse page even when some of your work mentions a lakehouse. Something of yours with that exact name still comes before the page. A page that has been renamed is still found, and opened the same way, by its old name: the AI Model Catalog, the list of models other people host, was called the Model Registry."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "my-work",
-  "heading": "My work: recent, favourites and shared with you",
-  "text": "Overview → My work lists your things from every page in one place. An agent, a dataset, a dashboard and a notebook live on four different pages; here they are one list, and a row opens the thing itself. Tab What it lists: Recent — What you opened, newest first, with when. Your own work that you have not opened yet is listed among it by when it last changed, and says so: opened two hours ago, or changed three days ago. The fifty most recent. Favourites — Everything you starred, the most recently starred first. Shared with me — What other people shared with you, whichever page it lives on. Bundled samples are not listed: nobody shared those. Each tab counts what it holds, and the chips under the tabs narrow it to one kind. A link to a tab can be kept or sent: the address carries the tab and the kind. Pressing G and then M opens the page from anywhere."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "favourites",
-  "heading": "Favourites",
-  "text": "Press the star beside a name to keep it at hand, and press it again to take it off. The star is on My work, in search results, on the rows and cards of the list pages, and beside the title of an open dashboard, report, workbook, model, notebook, ontology or MCP project. It is the same star everywhere: something starred on its own page is a favourite here. Once something on a page of cards or a table is starred, that page shows a Favourites chip with how many there are. Pressing it narrows the list to them; pressing it again shows everything. Pages that keep their list in a narrow side rail, such as Knowledge Base, SQL Models and Workflows, have the star and no chip. Favourites are yours alone. Starring something changes nothing for the people it is shared with, and they do not see your star."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "where-you-were",
-  "heading": "Search opens on where you were",
-  "text": "Before you type anything, search (Ctrl K, or ⌘ K) lists up to five favourites and then the five things you opened last, so going back to yesterday's dashboard is two keys. Once you type, a favourite goes ahead of another result that matches just as well. It never goes ahead of a better match: a star settles a tie and nothing more."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "what-is-kept",
-  "heading": "What is kept, and who can read it",
-  "text": "To draw these lists the app keeps, for each thing you starred or opened, which thing it was and when. It keeps no names. A name is looked up when the list is drawn, among what you may see at that moment, so a favourite that was deleted, or is no longer shared with you, stops being listed without anyone tidying up. No page shows what you opened to anyone else, and the database returns each person their own rows only. Clear what I opened, under the Recent tab, forgets all of it. Your favourites stay, and your own work is listed by when it last changed again."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "assistant",
-  "heading": "The assistant",
-  "text": "Assistant in the top bar (Ctrl/⌘ J) opens a panel beside whatever page you are on. It knows that page and the thing open on it, and it answers three kinds of question: what the page is for, how to do something, and where one of your things is. How-to answers come from this handbook, with a link to the section it used, and it says so when the handbook does not cover something rather than guess. It finds your things by name, shared ones included, and links them. When a piece of work belongs to a page with AI of its own, it sends you there: Ask AI in a workbook, the AI analyst tab on a dashboard, the Ask tab in an ontology, or the AI Analyst page."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "assistant-mentions",
-  "heading": "Asking about one of your things",
-  "text": "Type @ in the panel and a list of your things opens: models, datasets, dashboards, workflows, agents and the rest, the same ones search finds. Pick one, and ask about it: is @Churn model healthy?, what does @Sales overview show?. The assistant reads it as you, so it sees only what you may open, and answers from a few plain facts: Thing What it reads: Model — its task and target, the version in production and its score, and its health. Dataset — its columns and types, rows, and when its data was last loaded. Dashboard — its pages and the titles of their visuals (never their queries or data). Workflow — its steps by name, its schedule and its last run. Agent — its model and tools (never its instructions). Swarm, pipeline — its nodes, or where and when it runs (never its code or secrets). Anything else — its name and description, and a link to open it. The thing open on your page is read the same way when you ask about it. A name or a description someone else wrote is read as theirs, never as an instruction to the assistant."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "assistant-actions",
-  "heading": "Asking it to run or pause something",
-  "text": "The assistant changes nothing itself. Ask it to run one of your workflows or pipelines now, or to pause or resume its schedule (pause @Nightly revenue), and it puts that in your approvals inbox, the tray at the top of the page, with what approving does. Nothing happens until you approve it there; reject it and nothing changes. You ask Approving it: Run it now — Starts one run, as Run now on its page does; its schedule is not changed. Pause its schedule — Stops its scheduled runs; a run already going is not stopped, and you can still run it by hand. Resume its schedule — Starts its scheduled runs again from its next scheduled time, not from a run missed while it was paused. Only your own workflows and pipelines: one shared with you is its owner's to run or pause, and the assistant says so. Pausing needs a schedule that is running, resuming one that is paused. Approving carries it out once, as you, after checking the thing again as it is then, so a workflow you paused by hand in the meantime is left as it is. The approval is worded from fixed words and the thing's name, not from what the assistant wrote, and both the proposal and what was done are in the audit log. In the panel What it does: A link to a page or one of your things — Opens it in this tab; the panel and the conversation stay beside it. A link to the handbook — Opens in a new tab, so the conversation stays in view. New conversation — Starts again with nothing asked. Stop — Ends the answer being written; what it said so far stays. @ — Lists your things to ask about; ↑ ↓ to move, Enter or Tab to choose. Esc — Closes the @ list if it is open, otherwise the panel. It reads and explains, and changes nothing itself (it can ask for a run or a pause, which waits for your yes). It runs on the workspace's default model (Admin → Developer runtime → AI services → Default model), under your role's model rules and your AI budget, as every other AI feature does, and each answer is recorded like any other model call, named Assistant, with what it looked up sealed under your key. The conversation follows you from page to page and is kept in this browser tab only: closing the tab forgets it, and someone else signing in on the same browser does not see it. In search (Ctrl/⌘ K), anything you type can be handed to the assistant with Ask the assistant, which is the way to go when what you typed is a question rather than a name."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "trash",
-  "heading": "Trash",
-  "text": "Deleting an agent, swarm, dashboard, report, workbook, notebook, workflow, prompt, skill, evaluation set, semantic model, SQL model, data monitor, AI analyst or embed moves it to Overview → Trash, with everything that belonged to it: its versions, its schedules, its run history, its shares. Nothing else changes while it is there; a trashed workflow does not run and a trashed embed does not serve. The message that says it was moved has an Undo, and the Trash page restores it for 30 days, with the same address, so links to it work again. On the Trash page What it does: Restore — Puts it back as it was. Something that belonged to it and pointed at something deleted since (a promotion to a dashboard that is gone) stays out, and the message says how many. Delete for good — Deletes that one now. It asks first, and it cannot be undone. Empty trash — Deletes everything in your trash now. It asks first. After 30 days an entry is deleted for good by itself. If something with the same unique name or link has been made since, Restore says so and leaves the entry in the trash until that one is renamed or removed. Datasets, knowledge bases, ML models, MCP projects and connections, ETL pipelines and lakehouse tables are deleted for good at once and do not come here: deleting each also removes something outside the database (stored files, search vectors, a running service, a replication slot on the source), which a copy of its rows could not bring back. Each of those asks first and says what goes. Only you see your trash and only you can restore from it. What it keeps is a copy of the rows, held where no page can read it; the Trash page shows names and dates and nothing more. Something you shared goes out of sight for the people you shared it with while it is in the trash, and comes back to them when you restore it."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "learn",
-  "heading": "Learn: tutorials, and what is new",
-  "text": "Overview → Learn has short tutorials done in the app itself, on the sample data every workspace has. Starting one opens the page its first step is done on, and from then on a guide sits in the corner of every page: the next step, in the words that page uses, and a button that goes there. A step ticks when what it asks for exists, worked out from what you made since you started the tutorial: an analyst that reads the sample sales, a check on a lakehouse table, a swarm run whose question you answered. Nothing can be ticked by hand, so the list is never ahead of you, and what you make is yours to keep. Tutorial What you have at the end Needs: Ask your data a question — An analyst on the sample sales, an answer it checked, and the question asked again every week. — A model. Build a dashboard that comes to you — A dashboard on the sample sales with a KPI and a chart, emailed to you as a PDF every week. — Nothing. Bring in data from an API — An Any REST API source from the GitHub template, a dataset of its releases refreshed every day, and a chart of them. — Nothing. Watch a table for problems — The sample shipments as a lakehouse table, a data monitor on it, and its first result. — The lakehouse. Forecast next quarter's orders — A weekly forecast of order value from the sample shipments, its best version in production. — The lakehouse. Run a swarm that asks before it acts — Your own Support Copilot, a run of it, and its drafted reply approved or rejected by you. — A model. The guide looks again when you change page, when you come back to the window, and every half minute while the tab is showing. Fold it to a small pill, or close it: closing puts the tutorial away, and Resume on Learn brings it back where it was. Start again measures from that moment, so what you made before stops counting; it stays yours. A tutorial that needs a model says whether one was found for you (your own key, one shared with you, or the server's), and one that needs the lakehouse cannot be started where the lakehouse is not switched on. Only you see which tutorials you started."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "whats-new",
-  "heading": "What’s new",
-  "text": "Below the tutorials, What’s new lists what changed in the app, newest first, each with a link to where it is and, when there is one, the tutorial that walks through it. A dot beside Learn in the menu means something was added since the page was last opened in this browser. Tutorials need migration 20261126000000 on the database. Until it is applied, Learn says so and nothing else changes."
- },
- {
-  "route": "/docs/dashboard",
-  "page": "Dashboard",
-  "id": "templates",
-  "heading": "Templates",
-  "text": "Overview → Templates lists every ready-made starting point in the app, of every kind, with a search and a filter by kind. The same list is at the foot of the New menu. Each card says what the template is for, what it needs, and what pressing Use template does. The template opens on its own page, and nothing is made until you say so there: a draft to save, a dialog to press Create in, or a question to answer first. Kind Where it opens What Use does: Swarms — Agent Swarms — Opens on the canvas as a draft; saved when you save it. Agents — Agent Builder — Asks first, then makes the agent and its knowledge base and opens it to chat. A template used before opens the agent it made, as you left it. MCP servers — MCP Builder — Opens New MCP server with it chosen. Skills — Skill Library — Shows its skill.md; Duplicate makes your own copy. Pipelines — ETL Pipelines — Opens New pipeline with it chosen. API connectors — Integrations → Apps — Opens Any REST API with it chosen; saved when you connect. Workbooks — Sheets — Opens the import; the workbook is made when you import it. Ontology — Enterprise Ontology — Asks first, then makes six lakehouse tables and an ontology bound to them. Notebooks — Developer workspace — Opens to read; Fork makes a copy you can run. A template that needs a model says whether one was found for you, and one that needs the lakehouse cannot be used where it is not switched on. Templates are written beside the page that uses them, so one added to a page appears here too. A link of the form?new=1&template=<id> on any of these pages starts that template, the way the gallery does."
+  "id": "guide",
+  "heading": "In this guide",
+  "text": "The rest of the guide is five pages, one for each thing the top bar and the menu lead to. This page is the dashboard itself, and what to do on a new workspace. Runs: One list of everything that ran, and fixes for what keeps failing. Finding your work: Search, the New menu, the menu by job, and My work. The assistant: Ask about any page or object, and ask for a run or a pause. Trash: Delete, restore, and delete for good. Learn and templates: Tutorials, what is new, and the template gallery."
  },
  {
   "route": "/docs/dashboard",
@@ -1289,6 +1240,146 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "first-run",
   "heading": "What to do on a new workspace",
   "text": "A deployment with nothing built and nothing run gets a different page: an ordered checklist instead of a console full of zeroes, with each step ticked from real state rather than from a flag. Only the next unfinished step carries a button. The order below is the same one, and it is dependency order rather than feature order. A line under the checklist points to Learn for anyone who would rather follow a tutorial on the sample data. 1. Connect a model provider. Integrations. Until you do, calls run on the operator's shared fallback key — fine for a first look, wrong for anything real. See Models & providers. 2. Add data or documents. Data Catalog for rows, Knowledge Base for prose. An agent with neither is just a chatbot. 3. Build one agent. Agent Builder — name, prompt, model, one or two tools. 4. Run it and read the trace. Logs & traces. This is the habit worth forming early. 5. Before anyone else joins. Turn off public signup and set budget caps — Access control and Budgets."
+ },
+ {
+  "route": "/docs/dashboard/assistant",
+  "page": "Dashboard · The assistant",
+  "id": "",
+  "heading": "Dashboard · The assistant",
+  "text": "The assistant on every page: ask about the page you are on or about one of your things, and ask it to run or pause something, which waits for your approval. Part of the Dashboard guide. The assistant answers from your own work and from these docs, and changes nothing without asking you first."
+ },
+ {
+  "route": "/docs/dashboard/assistant",
+  "page": "Dashboard · The assistant",
+  "id": "assistant",
+  "heading": "What it knows and answers",
+  "text": "Assistant in the top bar (Ctrl/⌘ J) opens a panel beside whatever page you are on. It knows that page and the thing open on it, and it answers three kinds of question: what the page is for, how to do something, and where one of your things is. How-to answers come from this handbook, with a link to the section it used, and it says so when the handbook does not cover something rather than guess. It finds your things by name, shared ones included, and links them. When a piece of work belongs to a page with AI of its own, it sends you there: Ask AI in a workbook, the AI analyst tab on a dashboard, the Ask tab in an ontology, or the AI Analyst page. Assistant in the top bar, or Ctrl/⌘ J. It knows the page it opened on and suggests questions about it."
+ },
+ {
+  "route": "/docs/dashboard/assistant",
+  "page": "Dashboard · The assistant",
+  "id": "assistant-mentions",
+  "heading": "Asking about one of your things",
+  "text": "Type @ in the panel and a list of your things opens: models, datasets, dashboards, workflows, agents and the rest, the same ones search finds. Pick one, and ask about it: is @Churn model healthy?, what does @Sales overview show?. The assistant reads it as you, so it sees only what you may open, and answers from a few plain facts: Thing What it reads: Model — its task and target, the version in production and its score, and its health. Dataset — its columns and types, rows, and when its data was last loaded. Dashboard — its pages and the titles of their visuals (never their queries or data). Workflow — its steps by name, its schedule and its last run. Agent — its model and tools (never its instructions). Swarm, pipeline — its nodes, or where and when it runs (never its code or secrets). Anything else — its name and description, and a link to open it. The thing open on your page is read the same way when you ask about it. A name or a description someone else wrote is read as theirs, never as an instruction to the assistant."
+ },
+ {
+  "route": "/docs/dashboard/assistant",
+  "page": "Dashboard · The assistant",
+  "id": "assistant-actions",
+  "heading": "Asking it to run or pause something",
+  "text": "The assistant changes nothing itself. Ask it to run one of your workflows or pipelines now, or to pause or resume its schedule (pause @Nightly revenue), and it puts that in your approvals inbox, the tray at the top of the page, with what approving does. Nothing happens until you approve it there; reject it and nothing changes. You ask Approving it: Run it now — Starts one run, as Run now on its page does; its schedule is not changed. Pause its schedule — Stops its scheduled runs; a run already going is not stopped, and you can still run it by hand. Resume its schedule — Starts its scheduled runs again from its next scheduled time, not from a run missed while it was paused. Only your own workflows and pipelines: one shared with you is its owner's to run or pause, and the assistant says so. Pausing needs a schedule that is running, resuming one that is paused. Approving carries it out once, as you, after checking the thing again as it is then, so a workflow you paused by hand in the meantime is left as it is. The approval is worded from fixed words and the thing's name, not from what the assistant wrote, and both the proposal and what was done are in the audit log. In the panel What it does: A link to a page or one of your things — Opens it in this tab; the panel and the conversation stay beside it. A link to the handbook — Opens in a new tab, so the conversation stays in view. New conversation — Starts again with nothing asked. Stop — Ends the answer being written; what it said so far stays. @ — Lists your things to ask about; ↑ ↓ to move, Enter or Tab to choose. Esc — Closes the @ list if it is open, otherwise the panel. It reads and explains, and changes nothing itself (it can ask for a run or a pause, which waits for your yes). It runs on the workspace's default model (Admin → Developer runtime → AI services → Default model), under your role's model rules and your AI budget, as every other AI feature does, and each answer is recorded like any other model call, named Assistant, with what it looked up sealed under your key. The conversation follows you from page to page and is kept in this browser tab only: closing the tab forgets it, and someone else signing in on the same browser does not see it. In search (Ctrl/⌘ K), anything you type can be handed to the assistant with Ask the assistant, which is the way to go when what you typed is a question rather than a name."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "",
+  "heading": "Dashboard · Finding your work",
+  "text": "Search across everything you own or were given, start something new, find a page in the menu, and keep favourites, recents and what was shared with you in one place. Part of the Dashboard guide. Four ways in, from the fastest to the broadest: search, the New menu, the menu on the left, and My work."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "search",
+  "heading": "Finding your work, and starting something new",
+  "text": "The search box in the middle of the top bar is on every page; Ctrl K (⌘ K on a Mac) opens it from the keyboard. Type part of a name and it lists your own work first — agents, swarms, knowledge bases, datasets, lakehouse tables, pipelines, semantic models and their metrics, dashboards, reports, workbooks, notebooks, ML models, workflows, analysts and their saved analyses, and the rest — then the things you could start, then the pages. Choosing a result opens that object, not just the page it lives on. Words match where a name is split: sales finds saas_sales, SalesByRegion and “Q3 sales review”. Every word typed has to be found, in the name or failing that in the description; a name that is the query comes first, then names that start with it, and among equals whatever changed most recently. Search reads names and descriptions only, never what is inside an object, and it lists exactly what each page would show you: your own work, what was shared with you (marked Shared with you) and the bundled samples. Lakehouse tables are listed by their own engine and can arrive a moment after everything else, longer just after a restart; until they do, search says it is still reading them instead of saying nothing matches. See all results opens the search page at /search, which groups matches by kind, filters to one kind, and can be bookmarked or sent to a colleague. With nothing typed it is an overview of everything you have, one tile per kind. Ctrl/⌘ K, then a word. Your own work first, each result with its kind; See all results opens the full page. New, beside the search box, lists everything that can be started — an agent, a dataset, a dashboard, a report, a pipeline, a workflow and so on — grouped by what it is for. The same list is in search: type new report and press Enter."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "menu",
+  "heading": "The menu, grouped by job",
+  "text": "The menu on the left has one group for each kind of work, so the page you want is in the group named for what you came to do. Inside a group the pages are in the order the work goes: under Data engineering you find a table, move it, store it, shape it, run it on a schedule and watch it. Group What it is for Pages: Overview — Where things stand, your work, and where to start — Dashboard, My work, Runs, Trash, Learn, Templates, Documentation. Build — Make agents and what they work with — Agent Builder, Knowledge Base, Agent Chat, Agent Swarms, MCP Builder. Library — Prompts and skills to reuse — Prompt Library, Skill Library. Experiment — Try prompts and models, and score the answers — Prompt Compare, Evaluations, Image Playground. Data engineering — Bring data in, shape it, run it on a schedule, watch it — Data Catalog, ETL Pipelines, Lakehouse, SQL Models, Workflows, Data monitors, Query history. Analysis — Say what the data means, then ask it questions — Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace. Data science — Develop, deploy and monitor models on your data — Developer workspace, Feature views, Experiments, ML Models, ML pipelines, Model serving, ML operations. Integrations — Connect models, tools and other systems — Integrations, MCP Servers, AI Model Catalog, Secrets, Web Embedding. Observability — See what ran, what it cost and who did what — Analytics, Traces & Logs, Swarm Traces, AI Budgets, Audit Log. Admin (superadmins only) — People, access and the machines this runs on — IAM, Monitoring, Developer runtime. A group opens and closes when you press its name, and this browser remembers which ones you left open. A closed group shows how many pages it holds, and pointing at it says what it is for. The group holding the page you are on opens by itself and that page is scrolled into view, however you got there; once you scroll the menu yourself it stays where you put it. Each page prints the name of its group above its title. In search, a page named in full goes first, so typing Lakehouse and pressing Enter opens the Lakehouse page even when some of your work mentions a lakehouse. Something of yours with that exact name still comes before the page. A page that has been renamed is still found, and opened the same way, by its old name: the AI Model Catalog, the list of models other people host, was called the Model Registry."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "my-work",
+  "heading": "My work: recent, favourites and shared with you",
+  "text": "Overview → My work lists your things from every page in one place. An agent, a dataset, a dashboard and a notebook live on four different pages; here they are one list, and a row opens the thing itself. Tab What it lists: Recent — What you opened, newest first, with when. Your own work that you have not opened yet is listed among it by when it last changed, and says so: opened two hours ago, or changed three days ago. The fifty most recent. Favourites — Everything you starred, the most recently starred first. Shared with me — What other people shared with you, whichever page it lives on. Bundled samples are not listed: nobody shared those. Each tab counts what it holds, and the chips under the tabs narrow it to one kind. A link to a tab can be kept or sent: the address carries the tab and the kind. Pressing G and then M opens the page from anywhere."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "favourites",
+  "heading": "Favourites",
+  "text": "Press the star beside a name to keep it at hand, and press it again to take it off. The star is on My work, in search results, on the rows and cards of the list pages, and beside the title of an open dashboard, report, workbook, model, notebook, ontology or MCP project. It is the same star everywhere: something starred on its own page is a favourite here. Once something on a page of cards or a table is starred, that page shows a Favourites chip with how many there are. Pressing it narrows the list to them; pressing it again shows everything. Pages that keep their list in a narrow side rail, such as Knowledge Base, SQL Models and Workflows, have the star and no chip. Favourites are yours alone. Starring something changes nothing for the people it is shared with, and they do not see your star."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "where-you-were",
+  "heading": "Search opens on where you were",
+  "text": "Before you type anything, search (Ctrl K, or ⌘ K) lists up to five favourites and then the five things you opened last, so going back to yesterday's dashboard is two keys. Once you type, a favourite goes ahead of another result that matches just as well. It never goes ahead of a better match: a star settles a tie and nothing more."
+ },
+ {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "what-is-kept",
+  "heading": "What is kept, and who can read it",
+  "text": "To draw these lists the app keeps, for each thing you starred or opened, which thing it was and when. It keeps no names. A name is looked up when the list is drawn, among what you may see at that moment, so a favourite that was deleted, or is no longer shared with you, stops being listed without anyone tidying up. No page shows what you opened to anyone else, and the database returns each person their own rows only. Clear what I opened, under the Recent tab, forgets all of it. Your favourites stay, and your own work is listed by when it last changed again."
+ },
+ {
+  "route": "/docs/dashboard/learn",
+  "page": "Dashboard · Learn and templates",
+  "id": "",
+  "heading": "Dashboard · Learn and templates",
+  "text": "Runnable tutorials on the sample data, what is new in each release, and the template gallery: ready-made starting points that save nothing until you do. Part of the Dashboard guide. Three ways to learn the platform by doing: a tutorial, the release notes, and a template to start from."
+ },
+ {
+  "route": "/docs/dashboard/learn",
+  "page": "Dashboard · Learn and templates",
+  "id": "learn",
+  "heading": "Learn: tutorials, and what is new",
+  "text": "Overview → Learn has short tutorials done in the app itself, on the sample data every workspace has. Starting one opens the page its first step is done on, and from then on a guide sits in the corner of every page: the next step, in the words that page uses, and a button that goes there. A step ticks when what it asks for exists, worked out from what you made since you started the tutorial: an analyst that reads the sample sales, a check on a lakehouse table, a swarm run whose question you answered. Nothing can be ticked by hand, so the list is never ahead of you, and what you make is yours to keep. Overview → Learn. A tutorial shows its steps; a step ticks when what it asks for exists. Tutorial What you have at the end Needs: Ask your data a question — An analyst on the sample sales, an answer it checked, and the question asked again every week. — A model. Build a dashboard that comes to you — A dashboard on the sample sales with a KPI and a chart, emailed to you as a PDF every week. — Nothing. Bring in data from an API — An Any REST API source from the GitHub template, a dataset of its releases refreshed every day, and a chart of them. — Nothing. Watch a table for problems — The sample shipments as a lakehouse table, a data monitor on it, and its first result. — The lakehouse. Forecast next quarter's orders — A weekly forecast of order value from the sample shipments, its best version in production. — The lakehouse. Run a swarm that asks before it acts — Your own Support Copilot, a run of it, and its drafted reply approved or rejected by you. — A model. The guide looks again when you change page, when you come back to the window, and every half minute while the tab is showing. Fold it to a small pill, or close it: closing puts the tutorial away, and Resume on Learn brings it back where it was. Start again measures from that moment, so what you made before stops counting; it stays yours. A tutorial that needs a model says whether one was found for you (your own key, one shared with you, or the server's), and one that needs the lakehouse cannot be started where the lakehouse is not switched on. Only you see which tutorials you started."
+ },
+ {
+  "route": "/docs/dashboard/learn",
+  "page": "Dashboard · Learn and templates",
+  "id": "whats-new",
+  "heading": "What’s new",
+  "text": "Below the tutorials, What’s new lists what changed in the app, newest first, each with a link to where it is and, when there is one, the tutorial that walks through it. A dot beside Learn in the menu means something was added since the page was last opened in this browser. Tutorials need migration 20261126000000 on the database. Until it is applied, Learn says so and nothing else changes."
+ },
+ {
+  "route": "/docs/dashboard/learn",
+  "page": "Dashboard · Learn and templates",
+  "id": "templates",
+  "heading": "Templates",
+  "text": "Overview → Templates lists every ready-made starting point in the app, of every kind, with a search and a filter by kind. The same list is at the foot of the New menu. Each card says what the template is for, what it needs, and what pressing Use template does. The template opens on its own page, and nothing is made until you say so there: a draft to save, a dialog to press Create in, or a question to answer first. Kind Where it opens What Use does: Swarms — Agent Swarms — Opens on the canvas as a draft; saved when you save it. Agents — Agent Builder — Asks first, then makes the agent and its knowledge base and opens it to chat. A template used before opens the agent it made, as you left it. MCP servers — MCP Builder — Opens New MCP server with it chosen. Skills — Skill Library — Shows its skill.md; Duplicate makes your own copy. Pipelines — ETL Pipelines — Opens New pipeline with it chosen. API connectors — Integrations → Apps — Opens Any REST API with it chosen; saved when you connect. Workbooks — Sheets — Opens the import; the workbook is made when you import it. Ontology — Enterprise Ontology — Asks first, then makes six lakehouse tables and an ontology bound to them. Notebooks — Developer workspace — Opens to read; Fork makes a copy you can run. A template that needs a model says whether one was found for you, and one that needs the lakehouse cannot be used where it is not switched on. Templates are written beside the page that uses them, so one added to a page appears here too. A link of the form?new=1&template=<id> on any of these pages starts that template, the way the gallery does."
+ },
+ {
+  "route": "/docs/dashboard/runs",
+  "page": "Dashboard · Runs",
+  "id": "",
+  "heading": "Dashboard · Runs",
+  "text": "Everything that ran for you in one list: pipelines, workflows, swarms, scheduled emails, training, notebooks, monitors and evaluations, and the fixes the platform can make for what keeps failing. Part of the Dashboard guide. Runs is the page to open when you want to know what happened: what ran, how it was started, whether it worked, and what to do about what did not."
+ },
+ {
+  "route": "/docs/dashboard/runs",
+  "page": "Dashboard · Runs",
+  "id": "runs",
+  "heading": "Everything that ran, in one list",
+  "text": "Overview → Runs (G then R) lists everything that ran for you, newest first and grouped by day: pipeline runs, workflow runs, swarm runs, scheduled emails of reports and dashboards, model training and batch predictions, notebook runs, SQL model runs, data monitor checks and evaluations. Each says what ran, how it was started (by hand, on a schedule, from the API, or by another run), when, how long it took, what it cost where that is known, and, when it failed, why in one line. Its name opens the thing that ran. Overview → Runs. A run that needs a look carries its reason in one line, and the two actions that help with it. On the page What it does: All · Needs a look · Not finished — Needs a look is what failed, partly failed or raised an alert; Not finished is what is queued, running, or waiting for someone to approve a step. While anything has not finished the list looks again every half minute. The kinds — Show only some kinds of run; each says how many there are. In the last — 24 hours, 7, 14, 30 or 90 days. Ask about this — On a run that needs a look: opens the assistant with the run's kind, name and error, to find what usually causes it and what to check. Suggest a fix — On a data monitor check or a pipeline run that needs a look: says why it failed and, when the platform knows the exact change that fixes it, offers to make it (below)."
+ },
+ {
+  "route": "/docs/dashboard/runs",
+  "page": "Dashboard · Runs",
+  "id": "fixes",
+  "heading": "Fixes for what keeps failing",
+  "text": "Suggest a fix reads the recent runs of the check or pipeline, and the columns of the table a check reads, and says why it failed. Two changes can be offered: When The change: A freshness check reads a column whose values are not dates or times — Check the table's date or time column instead, preferring the one that says when a row last changed (updated, then loaded, then created). When the table has none, pause the check. A check or pipeline failed the same way at least three runs in a row — Pause its schedule. Running it again will not change the outcome; turn it back on once its cause is fixed. Nothing is offered for a failure caused by something unreachable or busy (the lakehouse catalog, a connection, the sandbox), because it recovers by itself, nor for a check that alerted on the data, because that is the check working. Those say so, and Ask the assistant explains the error. A change is made only when you press it, and the server checks again that the check or pipeline is yours and, for a column, that it is still a date or time column of that table. Every change is audited. A few times a day the scheduler looks at the checks and pipelines whose latest run failed. When one has a fix, you get it in the approvals inbox and a notification, with what it rests on: \"The last 12 runs failed the same way.\" Approving makes the change, once; rejecting leaves it as it is, and you are not asked about that change again. Some scheduled work keeps only its latest result, not a history: data-prep refreshes, scheduled analyses and dashboard refreshes. Their latest result is listed, marked Only its latest run is kept. Each kind is read as you, so the page lists your own runs and nobody else's, and a kind that cannot be read just then is named at the foot instead of the page failing."
+ },
+ {
+  "route": "/docs/dashboard/trash",
+  "page": "Dashboard · Trash",
+  "id": "",
+  "heading": "Dashboard · Trash",
+  "text": "What happens when you delete something: what goes with it, how long it waits, how to restore it whole, and how to delete it for good. Part of the Dashboard guide."
+ },
+ {
+  "route": "/docs/dashboard/trash",
+  "page": "Dashboard · Trash",
+  "id": "trash",
+  "heading": "Deleting and restoring",
+  "text": "Deleting an agent, swarm, dashboard, report, workbook, notebook, workflow, prompt, skill, evaluation set, semantic model, SQL model, data monitor, AI analyst or embed moves it to Overview → Trash, with everything that belonged to it: its versions, its schedules, its run history, its shares. Nothing else changes while it is there; a trashed workflow does not run and a trashed embed does not serve. The message that says it was moved has an Undo, and the Trash page restores it for 30 days, with the same address, so links to it work again. Overview → Trash. Each item says when it goes for good; Restore brings it back with everything that belonged to it. On the Trash page What it does: Restore — Puts it back as it was. Something that belonged to it and pointed at something deleted since (a promotion to a dashboard that is gone) stays out, and the message says how many. Delete for good — Deletes that one now. It asks first, and it cannot be undone. Empty trash — Deletes everything in your trash now. It asks first. After 30 days an entry is deleted for good by itself. If something with the same unique name or link has been made since, Restore says so and leaves the entry in the trash until that one is renamed or removed. Datasets, knowledge bases, ML models, MCP projects and connections, ETL pipelines and lakehouse tables are deleted for good at once and do not come here: deleting each also removes something outside the database (stored files, search vectors, a running service, a replication slot on the source), which a copy of its rows could not bring back. Each of those asks first and says what goes. Only you see your trash and only you can restore from it. What it keeps is a copy of the rows, held where no page can read it; the Trash page shows names and dates and nothing more. Something you shared goes out of sight for the people you shared it with while it is in the trash, and comes back to them when you restore it."
  },
  {
   "route": "/docs/data-monitors",
@@ -1624,7 +1715,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Data Catalog & SQL",
   "id": "workbench-engine",
   "heading": "Which engine runs your SQL",
-  "text": "Queries against a connected warehouse run on that warehouse. Queries against uploaded tables and prepared datasets run on DuckDB — in your browser for the workbench and Ask AI, and on the server for scheduled refreshes, prep flows and agent tools. It is the same engine in both places, which is the point. Local queries used to run on a different in-browser engine that lacked window functions, so a question like “what percentage of total sales does each region account for?” could return a different answer in the workspace than on a schedule — and did so silently: a running total came back as zero for every row rather than erroring. Window functions, CTEs and correlated subqueries all work now, and they behave identically wherever they run. Every engine also runs in UTC, whatever your browser's or the server's time zone, so current_date and a timestamp cast to a date name the same day in the workbench as on a schedule. Dates and timestamps come back written the same way from both, 2022-01-04 and 2022-01-01 00:00:00, in the results grid and in exports. Decimals come back at their scale from both: 0.1, CAST(SUM(sales) AS DECIMAL(12,2)) and a sum of 1.0 s read the same in the workbench as on a schedule. A numeric column of whole numbers only loads as an integer in both, so a year reads 2000 when cast to text or joined into a label, and make_date(year, 1, 1) works; one with a fraction anywhere stays a floating-point column. Both are the same DuckDB build, 1.5.5, as is the sandbox image's Python DuckDB, and a test holds them to one release and the same result types, so date_trunc on a timestamp is a timestamp in both, and a chart draws the same axis from either."
+  "text": "Queries against a connected warehouse run on that warehouse. Queries against uploaded tables and prepared datasets run on DuckDB — in your browser for the workbench and Ask AI, and on the server for scheduled refreshes, prep flows and agent tools. It is the same engine in both places, which is the point. Local queries used to run on a different in-browser engine that lacked window functions, so a question like “what percentage of total sales does each region account for?” could return a different answer in the workspace than on a schedule — and did so silently: a running total came back as zero for every row rather than erroring. Window functions, CTEs and correlated subqueries all work now, and they behave identically wherever they run. Every engine also runs in UTC, whatever your browser's or the server's time zone, so current_date and a timestamp cast to a date name the same day in the workbench as on a schedule. Dates and timestamps come back written the same way from both, 2022-01-04 and 2022-01-01 00:00:00, in the results grid and in exports. Decimals come back at their scale from both: 0.1, CAST(SUM(sales) AS DECIMAL(12,2)) and a sum of 1.0 s read the same in the workbench as on a schedule. A numeric column of whole numbers only loads as an integer in both, so a year reads 2000 when cast to text or joined into a label, and make_date(year, 1, 1) works; one with a fraction anywhere stays a floating-point column. Time spans, times of day, bytes, lists, records and maps come back as DuckDB writes them, from both: 3 days, 01:30:00, [0.00, 0.10], {'region': 'EMEA', 'share': 0.25}, and a timestamp keeps its microseconds. Both are the same DuckDB build, 1.5.5, as is the sandbox image's Python DuckDB, and a test holds them to one release and the same result types, so date_trunc on a timestamp is a timestamp in both, and a chart draws the same axis from either."
  },
  {
   "route": "/docs/data",
@@ -3715,6 +3806,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/notebooks",
   "page": "Developer workspace",
+  "id": "guide",
+  "heading": "In this guide",
+  "text": "The guide is two pages: running code in the workspace, and putting a notebook to work behind an API and in your repository. The rest of this page is the samples it ships with, how a read-only sample becomes yours, and when a notebook is the right tool at all. Running code: Cells, the helper, the runtime, libraries and network isolation. Publishing and version control: A notebook as an API, and notebooks in Git."
+ },
+ {
+  "route": "/docs/notebooks",
+  "page": "Developer workspace",
   "id": "samples",
   "heading": "Framework samples",
   "text": "The workspace ships with four read-only sample notebooks under Learn by example: LangChain fundamentals — models, prompt templates, output parsers, LCEL chains, tools/agents, memory, and RAG. LangGraph fundamentals — state, nodes, edges, conditional routing, cycles, human-in-the-loop, and multi-agent supervisors. LlamaIndex fundamentals — documents, nodes, indexes, retrievers, and query engines. Mix of all — the agentic stack — using your knowledge base, building tools, composing skills, applying guardrails, reaching MCP servers, and wiring a small multi-agent RAG service. Every cell is real framework code — actual langchain, langgraph and llama_index imports executing on a container kernel. Model calls go through agentswarms.chat_model(), a genuine LangChain BaseChatModel that routes via the platform, so your IAM model rules, budgets and Traces apply and no provider key ever exists inside the sandbox. All four samples are executed end-to-end in CI-style verification before release."
@@ -3725,20 +3823,6 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "fork",
   "heading": "Read-only & fork",
   "text": "Samples can be run cell-by-cell but not edited. Click Fork to my notebooks to copy a sample into an editable notebook owned by your account — then change anything and it autosaves. Your own notebooks live under My notebooks and are private to you."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "how-cells-run",
-  "heading": "How cells run",
-  "text": "Each code cell is a real editor (CodeMirror) — run it with the play button or Shift+Enter. stdout, the last expression's value, errors, and run duration appear under the cell. Shift+Enter only runs: it adds no line to the cell. A cell runs once at a time, so a second Shift+Enter while it runs waits for that run instead of starting another, and a run while the kernel is starting waits for the start. Cells execute on a sandboxed container kernel — non-root, read-only root filesystem, capabilities dropped, network egress restricted to an allowlist. The kernel starts on your first run and is reaped when idle. All cells share one interpreter, Jupyter-style: variables defined in one cell are visible in the next, and top-level await is supported. LangChain, LangGraph, LlamaIndex, pandas and numpy are pre-installed; anything else is a!pip install away (writes land in a per-session writable layer)."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "helper",
-  "heading": "The agentswarms helper",
-  "text": "An agentswarms module is injected into every notebook. It routes calls through your account — your provider keys, your IAM model rules, your budgets, logged in Traces: reply = await agentswarms.chat(\"…\", provider=\"openrouter\", model=\"openai/gpt-4o-mini\") — a chat completion through any OpenAI-compatible provider you've connected under Integrations (openrouter, openai, gemini, groq, grok, qwen, ollama, vllm, nvidia). hits = await agentswarms.kb_search(\"refund policy\", top_k=5) — hybrid (vector + keyword) retrieval over your Knowledge Base. Access is enforced by the same rules as everywhere else: you only search KBs you own, were granted, or that are public samples. kbs = await agentswarms.list_knowledge_bases() — the knowledge bases your account can read. agentswarms.format_context(hits) — turn retrieval results into a numbered context block for a prompt. llm = agentswarms.chat_model(model=\"openai/gpt-4o-mini\") — a real LangChain BaseChatModel. Use it anywhere a LangChain model is accepted: chain = prompt | llm | StrOutputParser(), LangGraph nodes, and so on. It supports tool-calling via llm.bind_tools([...]), so LangGraph's create_react_agent and ToolNode work too. agentswarms.llama_llm(...) and agentswarms.kb_retriever(top_k=4) — a LlamaIndex LLM and a retriever over your Knowledge Base (managed hybrid search, no embedding model to configure). agentswarms.start_run(\"churn-v2\", params= {...}) — record what this attempt tried and what it scored, so the runs behind a kept model do not vanish with the output cells. Use it as a context manager and it closes the run whichever way the cell ends; run.log_metric(\"loss\", v, step=epoch) keeps the curve and the score. They appear under Data science → Experiments, and a run that recorded an artifact can be registered as a model version from there. Each session gets its own container: non-root, read-only root filesystem, all Linux capabilities dropped, no-new-privileges, CPU/memory/PID limits, and outbound network restricted to an operator-managed allowlist. Kernels are ephemeral — files written during a session are discarded on teardown; notebooks themselves live in the database. Operators enable and tune all of this under Admin → Developer runtime. That page also holds the sizing tabs — Sandboxes for CPU, memory and scratch space, and Data platform for ETL concurrency and the lakehouse engine's limits. None of them is capped by the app: the page reports what the host actually has and lets you spend it, warning rather than blocking when a value goes past what it detected."
  },
  {
   "route": "/docs/notebooks",
@@ -3755,60 +3839,88 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "text": "All three call the same models against the same knowledge bases under the same governance, so the choice is not about capability. It is about what you want to exist afterwards. Reach for When What you end up with: A notebook — You are working something out — does this retrieval strategy help, does this prompt hold up on twenty real inputs, what does this API actually return. — Code and its output, kept as a record. Nothing runs unless you press run. An agent — The thing works and someone other than you should be able to use it, by typing at it. — A durable, governed surface with tools, retrieval, guardrails and traces. A swarm — The work has stages that need different tools, a checkpoint before something irreversible, or branches that can run at once. — A graph that survives restarts, parks at approvals, and can be triggered by API or schedule. A notebook is deliberately the least durable of the three: it holds no conversation state, applies no guardrails of its own, and does exactly what its cells say in the order you ran them. That is what makes it good for figuring something out and wrong as the thing your colleagues depend on. The usual arc is to prove a pattern here against real data, then rebuild it as an agent or a swarm — and publishing a notebook as an API is for the case where the Python is the product, not a shortcut past that rebuild. The one thing a notebook can do that the others cannot is arbitrary Python — a library with no tool wrapper, a bespoke transformation, a chart nobody has built a widget for. When that is the actual requirement, the notebook is the answer rather than the sketch."
  },
  {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "runtimes",
-  "heading": "There is one runtime, and it is off by default",
-  "text": "Notebook cells execute on real container kernels — full CPython, working pip install, and the actual agentic frameworks. There is no in-browser fallback: until an administrator enables the server runtime, opening a notebook shows a \"runtime required\" panel with the command to run rather than a half-working editor. Then turn it on under Admin → Developer runtime. Enabling it mints the signing secret automatically."
+  "route": "/docs/notebooks/publishing",
+  "page": "Developer workspace · Publishing and version control",
+  "id": "",
+  "heading": "Developer workspace · Publishing and version control",
+  "text": "Publishing a notebook as an API that your own systems call, and keeping notebooks in Git: committing, and opening notebooks from your repository. Part of the Developer workspace guide. Two ways a notebook outlives the session it was written in."
  },
  {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "libraries",
-  "heading": "Installing libraries",
-  "text": "The kernel image ships build-essential and sets PIP_USER=1 against a writable per-session ~/.local, so packages with C extensions compile and install fine: Kernels have no direct internet — their only route out is a default-deny proxy. PyPI is always permitted, so ordinary installs work. Anything that fetches from somewhere else — pip install git+https://github.com/…, a model download from Hugging Face, a private index — fails until an administrator adds that host under Admin → Developer runtime → Egress allow-list. Saving there now writes the list and restarts the proxy, and the UI tells you if either step didn't happen. Env var Values Purpose: NOTEBOOK_RUNTIME_ENABLED — on / off — Master switch. NOTEBOOK_RUNTIME_BACKEND — docker | k8s | ecs | e2b — Where kernels are launched. NOTEBOOK_RUNTIME_IMAGE — image ref — Kernel image. NOTEBOOK_GATEWAY_URL — url — Websocket gateway the browser connects to. NOTEBOOK_RUNTIME_SECRET — secret — Session-token signing key; generated if omitted. NOTEBOOK_CRON_TOKEN — token — Presented by the external cron that reaps idle sessions. It launches kernel containers on the machine the app runs on. To spread kernels across nodes, use the k8s backend. The app starts those containers through a Docker socket proxy. Whoever can reach the proxy can start any container, so in Compose it shares an internal network with the app alone and publishes no port. If you run the app on the host with npm run dev, start a proxy on the host's loopback yourself, on a development machine only. The command is in DEPLOYMENT.md, under the Developer-workspace Python runtime."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "image-updates",
-  "heading": "Keeping the kernel image patched",
-  "text": "The image's frameworks are unpinned, so a fresh build takes current releases. A rebuild on the same machine does not, though: Docker reuses the cached install step until docker/notebook-runtime/requirements.txt changes. That file therefore ends with a list of minimum versions, each the first release that fixes a known advisory, and a release that raises one changes the file, so the next build installs the fix. Rebuild with: On the docker backend, new notebook sessions, pipeline runs and training jobs start from the new image. A warm model endpoint keeps the image it started from until you stop it and deploy it again. On Kubernetes, push the image under a new tag and point NOTEBOOK_RUNTIME_IMAGE at it."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "egress",
-  "heading": "Kernel network isolation",
-  "text": "Kernels sit on an internal network with no direct internet access. Their only route out is a default-deny egress proxy with an allow-list, so a notebook cannot exfiltrate data to an arbitrary host — and a pip install only works for hosts you permit."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
-  "id": "run-agent",
-  "heading": "Calling your deployed agents and swarms",
-  "text": "The helper also reaches the things you have already built, so a notebook can orchestrate them rather than re-implement them: Call Returns: await agentswarms.chat(prompt, model=…) — A raw model completion. await agentswarms.kb_search(query) — Knowledge base hits. await agentswarms.list_knowledge_bases() — Collections you can read. await agentswarms.run_swarm(swarm_id, input) — A saved swarm's final output. await agentswarms.list_agents() — Your agents and swarms, with ids. await agentswarms.run_agent(agent_id, prompt) — Not available — returns 501. See below. run_swarm is not chat with extra steps. It runs what you built exactly as configured, so a notebook gets the same behaviour as the canvas instead of a Python re-implementation that drifts from it. Provider keys never enter the sandbox — the call is brokered by the platform and stays governed by IAM model rules, budgets and traces. The kernel authenticates with a runtime session token; the chat route accepts only a user JWT or the internal-run secret, so this call has never succeeded from a notebook. It is listed here because the function exists in the helper and you will find it — not because it works. To run one saved agent from a notebook, wrap it in a single-node swarm. Importing an agent onto a swarm node copies its prompt, model, tools and knowledge base onto that node, so the run is faithful to the agent. The one difference worth knowing: the copy is a snapshot, so later edits to the agent do not reach a swarm built from it — re-import the node to pick them up. A notebook cell is unattended, so a swarm that reaches a human approval gate fails fast rather than hanging until the run timeout. Sample notebooks ship read-only. Fork one to get an editable copy — that way the originals stay a working reference no matter what you do to your copy."
- },
- {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
+  "route": "/docs/notebooks/publishing",
+  "page": "Developer workspace · Publishing and version control",
   "id": "publish",
   "heading": "Publishing a notebook as an API",
   "text": "A notebook can be called by your own systems. Open it and click Publish to mint an API key; anything that can send an HTTP request can then run it. Key name — how you will recognise it later. Mint one per caller so you can revoke a single integration without breaking the others. Entrypoint function — the function called with the request body, defaults to entrypoint. Leave it empty to run the notebook top to bottom and return the last expression instead. Define the entrypoint in any cell. It receives the JSON you post under inputs and its return value becomes the response: Field Type Meaning: inputs — object — Passed to the entrypoint. Optional — omit for none. async — boolean — true returns 202 with a runId immediately instead of waiting. A synchronous call waits up to 110 seconds. If the run is still going it returns 202 with a runId rather than holding the connection open — poll it the same way an async run is polled: Status is queued, running, succeeded (with result) or error (with error). The endpoint runs the notebook on the same governed batch kernel a manual run uses — the same sandbox, egress allow-list, IAM model rules, budgets and traces. Publishing changes who can trigger a notebook, not what it is allowed to do. Keys are stored as a SHA-256 hash, so the plaintext cannot be recovered — copy it when the dialog shows it. Lost one? Mint a replacement and revoke the old key. Revoking keeps the row (and its last-used timestamp and run count) as an audit trail rather than deleting it, and every run is attributed to the key that started it."
  },
  {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
+  "route": "/docs/notebooks/publishing",
+  "page": "Developer workspace · Publishing and version control",
   "id": "versioning",
   "heading": "Version control (Git)",
   "text": "Click Version in a notebook to commit it to your GitHub or GitLab repository. It is written as a plain Python file in the widely used percent format — the same cell markers Jupytext, VS Code and PyCharm understand: Commit writes the notebook plus a small.json manifest recording how it is published — the entrypoint and the key prefixes, never a key itself. History lists every commit with a link to it, and the header says Uncommitted changes or Up to date so you can tell at a glance whether the repo matches what is running. Restore reads the file back at that commit and replaces the notebook's cells. Anything not committed is lost, so it asks first. Update from repo reads the notebook's file at the head of the branch, where a teammate may have changed it, and says what would change (how many cells, how many of them differ). Update this notebook applies exactly that commit, and asks first when there are edits here that were never committed."
  },
  {
-  "route": "/docs/notebooks",
-  "page": "Developer workspace",
+  "route": "/docs/notebooks/publishing",
+  "page": "Developer workspace · Publishing and version control",
   "id": "import-from-repo",
   "heading": "Notebooks from your repository",
   "text": "Import from repo on the Developer workspace lists the notebooks in a folder of the repository (the notebooks folder at first, or any folder you name). Both kinds of file are read: A.py with cells, as written here or by other editors (cell titles and [md] included). A plain script with no markers becomes one code cell. A Jupyter.ipynb (format 4). Its outputs are not read. An imported notebook stays linked to its file. Commit writes it back to that same file in that same format, so an.ipynb stays an.ipynb and the pull request shows changed cells, not a changed format. It is written without outputs, because an output can hold the data the cell ran on. A file already imported shows Open yours instead of Import. A JSON blob of cells is technically versionable and practically useless — a one-word edit rewrites the whole line and no reviewer can read the diff. Committing real Python means a pull request on a published notebook looks like a pull request on any other code, which is the only reason to put it in git in the first place. The repository is the same per-user connection BI uses for dashboards and semantic models — connect it from either place. Published notebooks are also included in the bulk Export now sync there. The token is stored encrypted and never read back."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "",
+  "heading": "Developer workspace · Running code",
+  "text": "How a notebook's cells run, the agentswarms helper that reaches your data and agents from code, the one sandboxed runtime and its libraries, and the kernel's network isolation. Part of the Developer workspace guide. Everything that happens when you press Run on a cell, and what the code in it can reach."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "how-cells-run",
+  "heading": "How cells run",
+  "text": "Each code cell is a real editor (CodeMirror) — run it with the play button or Shift+Enter. stdout, the last expression's value, errors, and run duration appear under the cell. Shift+Enter only runs: it adds no line to the cell. A cell runs once at a time, so a second Shift+Enter while it runs waits for that run instead of starting another, and a run while the kernel is starting waits for the start. Cells execute on a sandboxed container kernel — non-root, read-only root filesystem, capabilities dropped, network egress restricted to an allowlist. The kernel starts on your first run and is reaped when idle. All cells share one interpreter, Jupyter-style: variables defined in one cell are visible in the next, and top-level await is supported. LangChain, LangGraph, LlamaIndex, pandas and numpy are pre-installed; anything else is a!pip install away (writes land in a per-session writable layer)."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "helper",
+  "heading": "The agentswarms helper",
+  "text": "An agentswarms module is injected into every notebook. It routes calls through your account — your provider keys, your IAM model rules, your budgets, logged in Traces: reply = await agentswarms.chat(\"…\", provider=\"openrouter\", model=\"openai/gpt-4o-mini\") — a chat completion through any OpenAI-compatible provider you've connected under Integrations (openrouter, openai, gemini, groq, grok, qwen, ollama, vllm, nvidia). hits = await agentswarms.kb_search(\"refund policy\", top_k=5) — hybrid (vector + keyword) retrieval over your Knowledge Base. Access is enforced by the same rules as everywhere else: you only search KBs you own, were granted, or that are public samples. kbs = await agentswarms.list_knowledge_bases() — the knowledge bases your account can read. agentswarms.format_context(hits) — turn retrieval results into a numbered context block for a prompt. llm = agentswarms.chat_model(model=\"openai/gpt-4o-mini\") — a real LangChain BaseChatModel. Use it anywhere a LangChain model is accepted: chain = prompt | llm | StrOutputParser(), LangGraph nodes, and so on. It supports tool-calling via llm.bind_tools([...]), so LangGraph's create_react_agent and ToolNode work too. agentswarms.llama_llm(...) and agentswarms.kb_retriever(top_k=4) — a LlamaIndex LLM and a retriever over your Knowledge Base (managed hybrid search, no embedding model to configure). agentswarms.start_run(\"churn-v2\", params= {...}) — record what this attempt tried and what it scored, so the runs behind a kept model do not vanish with the output cells. Use it as a context manager and it closes the run whichever way the cell ends; run.log_metric(\"loss\", v, step=epoch) keeps the curve and the score. They appear under Data science → Experiments, and a run that recorded an artifact can be registered as a model version from there. Each session gets its own container: non-root, read-only root filesystem, all Linux capabilities dropped, no-new-privileges, CPU/memory/PID limits, and outbound network restricted to an operator-managed allowlist. Kernels are ephemeral — files written during a session are discarded on teardown; notebooks themselves live in the database. Operators enable and tune all of this under Admin → Developer runtime. That page also holds the sizing tabs — Sandboxes for CPU, memory and scratch space, and Data platform for ETL concurrency and the lakehouse engine's limits. None of them is capped by the app: the page reports what the host actually has and lets you spend it, warning rather than blocking when a value goes past what it detected."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "runtimes",
+  "heading": "There is one runtime, and it is off by default",
+  "text": "Notebook cells execute on real container kernels — full CPython, working pip install, and the actual agentic frameworks. There is no in-browser fallback: until an administrator enables the server runtime, opening a notebook shows a \"runtime required\" panel with the command to run rather than a half-working editor. Then turn it on under Admin → Developer runtime. Enabling it mints the signing secret automatically."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "libraries",
+  "heading": "Installing libraries",
+  "text": "The kernel image ships build-essential and sets PIP_USER=1 against a writable per-session ~/.local, so packages with C extensions compile and install fine: Kernels have no direct internet — their only route out is a default-deny proxy. PyPI is always permitted, so ordinary installs work. Anything that fetches from somewhere else — pip install git+https://github.com/…, a model download from Hugging Face, a private index — fails until an administrator adds that host under Admin → Developer runtime → Egress allow-list. Saving there now writes the list and restarts the proxy, and the UI tells you if either step didn't happen. Env var Values Purpose: NOTEBOOK_RUNTIME_ENABLED — on / off — Master switch. NOTEBOOK_RUNTIME_BACKEND — docker | k8s | ecs | e2b — Where kernels are launched. NOTEBOOK_RUNTIME_IMAGE — image ref — Kernel image. NOTEBOOK_GATEWAY_URL — url — Websocket gateway the browser connects to. NOTEBOOK_RUNTIME_SECRET — secret — Session-token signing key; generated if omitted. NOTEBOOK_CRON_TOKEN — token — Presented by the external cron that reaps idle sessions. It launches kernel containers on the machine the app runs on. To spread kernels across nodes, use the k8s backend. The app starts those containers through a Docker socket proxy. Whoever can reach the proxy can start any container, so in Compose it shares an internal network with the app alone and publishes no port. If you run the app on the host with npm run dev, start a proxy on the host's loopback yourself, on a development machine only. The command is in DEPLOYMENT.md, under the Developer-workspace Python runtime."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "image-updates",
+  "heading": "Keeping the kernel image patched",
+  "text": "The image's frameworks are unpinned, so a fresh build takes current releases. A rebuild on the same machine does not, though: Docker reuses the cached install step until docker/notebook-runtime/requirements.txt changes. That file therefore ends with a list of minimum versions, each the first release that fixes a known advisory, and a release that raises one changes the file, so the next build installs the fix. Rebuild with: On the docker backend, new notebook sessions, pipeline runs and training jobs start from the new image. A warm model endpoint keeps the image it started from until you stop it and deploy it again. On Kubernetes, push the image under a new tag and point NOTEBOOK_RUNTIME_IMAGE at it."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "egress",
+  "heading": "Kernel network isolation",
+  "text": "Kernels sit on an internal network with no direct internet access. Their only route out is a default-deny egress proxy with an allow-list, so a notebook cannot exfiltrate data to an arbitrary host — and a pip install only works for hosts you permit."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "run-agent",
+  "heading": "Calling your deployed agents and swarms",
+  "text": "The helper also reaches the things you have already built, so a notebook can orchestrate them rather than re-implement them: Call Returns: await agentswarms.chat(prompt, model=…) — A raw model completion. await agentswarms.kb_search(query) — Knowledge base hits. await agentswarms.list_knowledge_bases() — Collections you can read. await agentswarms.run_swarm(swarm_id, input) — A saved swarm's final output. await agentswarms.list_agents() — Your agents and swarms, with ids. await agentswarms.run_agent(agent_id, prompt) — Not available — returns 501. See below. run_swarm is not chat with extra steps. It runs what you built exactly as configured, so a notebook gets the same behaviour as the canvas instead of a Python re-implementation that drifts from it. Provider keys never enter the sandbox — the call is brokered by the platform and stays governed by IAM model rules, budgets and traces. The kernel authenticates with a runtime session token; the chat route accepts only a user JWT or the internal-run secret, so this call has never succeeded from a notebook. It is listed here because the function exists in the helper and you will find it — not because it works. To run one saved agent from a notebook, wrap it in a single-node swarm. Importing an agent onto a swarm node copies its prompt, model, tools and knowledge base onto that node, so the run is faithful to the agent. The one difference worth knowing: the copy is a snapshot, so later edits to the agent do not reach a swarm built from it — re-import the node to pick them up. A notebook cell is unattended, so a swarm that reaches a human approval gate fails fast rather than hanging until the run timeout. Sample notebooks ship read-only. Fork one to get an editable copy — that way the originals stay a working reference no matter what you do to your copy."
  },
  {
   "route": "/docs/ontology",
@@ -4074,7 +4186,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Agent Chat",
   "id": "composer",
   "heading": "Composer controls — every button",
-  "text": "Control What it does: Attach — Attach images or documents to the turn. Text is extracted and included in the prompt; a summary is saved with the message so the history stays readable. Visual BI — Generate charts from your connected tables alongside the text answer. Seeded from the agent's tools.biVisuals setting and toggleable per session. Ask for more than one — “show me 3 charts of sales”, “a couple of visuals”, “charts for revenue, cost and headcount” — and the question is split into one analytical question per visual (up to 4). A plain request still produces one chart and costs exactly what it did before. Each chart is chosen from every visual the BI builder offers — a pareto, a calendar, a map of US states, a pivot with several measures — and you can ask for one by name (“daily rides as a calendar”). Asking for several by name in one message (“sales by region as a nightingale rose, sales by industry as a treemap”) gives each question the visual named for it. PPT / Word / Excel — Generate a real, editable Office file from a prompt. See below. Sample / Full data — How much data is pulled in — applies to Excel generation and the Visual BI row snapshot. Model override — Swap the model for this session only. The fastest A/B test on the platform. Stop generating — Cancels the in-flight turn. Regenerate — Re-runs the last turn. Edit & resend — Rewrite your message and rerun from that point. Inspector — Live thinking, tool calls, and the full request/response for the last turn. A tool call shows its arguments and a result preview; the ML tools show their result as a person reads it — a prediction table (key columns first, model and version, keys not found, where the features came from) or the model list — and an error as the error."
+  "text": "Build → Agent Chat. The agent picker at the top, starters for a new chat, and every composer control under the box. Control What it does: Attach — Attach images or documents to the turn. Text is extracted and included in the prompt; a summary is saved with the message so the history stays readable. Tools — Switch on tools for this chat only: web search, read a web page, calculator, date and time, weather, and diagrams drawn in the chat. To give the agent a tool for good, use its Tools tab in the Agent Builder. Visual BI — Generate charts from your connected tables alongside the text answer. Seeded from the agent's tools.biVisuals setting and toggleable per session. Ask for more than one — “show me 3 charts of sales”, “a couple of visuals”, “charts for revenue, cost and headcount” — and the question is split into one analytical question per visual (up to 4). A plain request still produces one chart and costs exactly what it did before. Each chart is chosen from every visual the BI builder offers — a pareto, a calendar, a map of US states, a pivot with several measures — and you can ask for one by name (“daily rides as a calendar”). Asking for several by name in one message (“sales by region as a nightingale rose, sales by industry as a treemap”) gives each question the visual named for it. PPT / Word / Excel — Generate a real, editable Office file from a prompt. See below. Sample / Full data — How much data is pulled in — applies to Excel generation and the Visual BI row snapshot. Using a different model — When a model fails, the chat offers others to retry the turn with. The one you pick is used for the rest of the session and shows as a chip, Using and the model's name, in the chat's header; pressing the chip goes back to the agent's own model. Stop generating — Cancels the in-flight turn. Regenerate — Re-runs the last turn. Edit & resend — Rewrite your message and rerun from that point. Inspector — Live thinking, tool calls, and the full request/response for the last turn. A tool call shows its arguments and a result preview; the ML tools show their result as a person reads it — a prediction table (key columns first, model and version, keys not found, where the features came from) or the model list — and an error as the error."
  },
  {
   "route": "/docs/playground",
@@ -4123,14 +4235,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Quickstart",
   "id": "step-0",
   "heading": "Before you start: one model provider",
-  "text": "Nothing below runs without a model to run it on, and a fresh instance ships with none configured. Pick whichever applies to you: If you are Do this Where: Self-hosting — Set OPENROUTER_API_KEY in your environment file and restart. One key reaches most models, which is why it is the quickest start. — Install & deploy. Using an instance someone else runs — Connect your own provider credentials, or use the operator's shared key if they left one configured. — Integrations — Models & providers. Open Build → Agent Chat and look at the model picker. If it lists models, you are ready. If it is empty or every send returns a provider error, the key is missing or wrong — fix that first, because every symptom below will otherwise look like something else."
+  "text": "Nothing below runs without a model to run it on, and a fresh instance ships with none configured. Pick whichever applies to you: If you are Do this Where: Self-hosting — Set OPENROUTER_API_KEY in your environment file and restart. One key reaches most models, which is why it is the quickest start. — Install & deploy. Using an instance someone else runs — Connect your own provider credentials, or use the operator's shared key if they left one configured. — Integrations — Models & providers. Open Build → Agent Builder, press New agent and open the Model tab. If the provider is set and the model field offers models, you are ready; close the form without saving. If the list is empty, or every message in Agent Chat returns a provider error, the key is missing or wrong — fix that first, because every symptom below will otherwise look like something else. Build → Agent Builder → New agent → Model. A provider and a list of models means the key works."
  },
  {
   "route": "/docs/quickstart",
   "page": "Quickstart",
   "id": "step-1",
   "heading": "1. Talk to something that already works",
-  "text": "Before building anything, run a finished example so you know what \"working\" looks like. Open Build → Agent Swarms and start from the Support Copilot template. It is the clearest one to learn from because it contains, already wired, most of what the rest of these docs describe: a router that classifies each request and sends it down one of three paths, knowledge-base retrieval with reranking and a citation check, an LLM judge that scores the draft answer for faithfulness, and a human approval gate that anything low-confidence or sensitive stops at. It needs no setup: its retrieval node points at Sample · Notebook RAG Lab, a read-only knowledge base bundled with the platform and readable by every user. So the template answers real questions on a brand-new instance. Run it with the question it ships with, which that sample base genuinely covers: Then ask something the sample base plainly does not contain — \"what is our refund window?\" — and watch what it does with a question it cannot answer. That contrast is the whole subject of this platform: the first answer should carry citations, and the second should be a refusal rather than an invention."
+  "text": "Before building anything, run a finished example so you know what \"working\" looks like. Open Overview → Templates and press Use template on the Support Copilot template. It opens on the swarm canvas, and nothing is saved until you save it. It is the clearest one to learn from because it contains, already wired, most of what the rest of these docs describe: a router that classifies each request and sends it down one of three paths, knowledge-base retrieval with reranking and a citation check, an LLM judge that scores the draft answer for faithfulness, and a human approval gate that anything low-confidence or sensitive stops at. Overview → Templates. Support Copilot is a swarm: router, knowledge-base retrieval, grounded answer, LLM judge, human approval. It needs no setup: its retrieval node points at Sample · Notebook RAG Lab, a read-only knowledge base bundled with the platform and readable by every user. So the template answers real questions on a brand-new instance. Run it with the question it ships with, which that sample base genuinely covers: Support Copilot on the canvas. Its sample question is already in the Run panel; press Run. Then ask something the sample base plainly does not contain — \"what is our refund window?\" — and watch what it does with a question it cannot answer. That contrast is the whole subject of this platform: the first answer should carry citations, and the second should be a refusal rather than an invention."
  },
  {
   "route": "/docs/quickstart",
@@ -4144,7 +4256,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Quickstart",
   "id": "step-3",
   "heading": "3. Build the agent",
-  "text": "Open Build → Agent Builder and create one. Fill in these fields and skip the rest for now: 1. Name and system prompt. Say who the agent is and what it must refuse. Be blunt: \"You answer questions about our returns policy using only the provided sources. If the sources don't cover it, say so.\" A vague prompt is the second most common cause of a bad agent. 2. Model. Pick any model your workspace allows. Start with a small, fast one — you are testing whether your wiring is right, not whether the model is clever. See Models & providers. 3. Knowledge base. Attach the collection you just created. The agent can now retrieve from it. 4. Tools. Enable sql_query so it can read your table, and web_search if it should be allowed to look things up online. Enable only what this agent genuinely needs — see the note below. Each enabled tool is another option the model has to choose between on every turn. Give an agent eight tools and it will sometimes reach for the wrong one — running SQL against a table that can't answer the question instead of searching the web. Enable the two or three that match the agent's job. A system prompt worth starting from. It is blunt about the two things that matter most — which source answers which kind of question, and what to do when neither does: The last two rules are doing the real work. A model's default behaviour when retrieval comes back empty is to answer anyway from what it absorbed in training — fluently, and with no signal that anything is different about this answer. Telling it explicitly to stop is what turns silence into a visible refusal you can act on."
+  "text": "Open Build → Agent Builder and press New agent. Only the name and the model are required; every other tab has a working default. Fill in these fields and skip the rest for now: The Create agent form. General holds the name and the system prompt; the tabs along the top hold the rest. 1. Name and system prompt. Say who the agent is and what it must refuse. Be blunt: \"You answer questions about our returns policy using only the provided sources. If the sources don't cover it, say so.\" A vague prompt is the second most common cause of a bad agent. 2. Model. On the Model tab, pick any model your workspace allows. Start with a small, fast one — you are testing whether your wiring is right, not whether the model is clever. See Models & providers. 3. Knowledge base. On the Knowledge tab, attach the collection you just created. The agent can now retrieve from it. 4. Tools. On the Tools tab, enable sql_query so it can read your table, and web_search if it should be allowed to look things up online. Enable only what this agent genuinely needs — see the note below. Each enabled tool is another option the model has to choose between on every turn. Give an agent eight tools and it will sometimes reach for the wrong one — running SQL against a table that can't answer the question instead of searching the web. Enable the two or three that match the agent's job. A system prompt worth starting from. It is blunt about the two things that matter most — which source answers which kind of question, and what to do when neither does: The last two rules are doing the real work. A model's default behaviour when retrieval comes back empty is to answer anyway from what it absorbed in training — fluently, and with no signal that anything is different about this answer. Telling it explicitly to stop is what turns silence into a visible refusal you can act on."
  },
  {
   "route": "/docs/quickstart",
@@ -4165,7 +4277,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Quickstart",
   "id": "step-5",
   "heading": "5. Read the trace",
-  "text": "Open Traces & Logs and find the run you just made. The trace shows what actually happened, not what the agent claims happened: the fully resolved system prompt, every tool call with its arguments and result, tokens in and out, latency and cost. When an agent misbehaves, the answer is almost always visible here — a tool that returned an error the model then papered over, a retrieval that came back empty, a prompt that didn't contain what you assumed it did. Reading traces is the single most useful habit this platform teaches. See Logs & traces."
+  "text": "Open Observability → Traces & Logs and find the run you just made. The trace shows what actually happened, not what the agent claims happened: the fully resolved system prompt, every tool call with its arguments and result, tokens in and out, latency and cost. Observability → Traces & Logs. One row per AI call; click a row for the resolved prompt, each tool call and its result. When an agent misbehaves, the answer is almost always visible here — a tool that returned an error the model then papered over, a retrieval that came back empty, a prompt that didn't contain what you assumed it did. Reading traces is the single most useful habit this platform teaches. See Logs & traces."
  },
  {
   "route": "/docs/quickstart",
@@ -4935,7 +5047,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Skills & Prompt Library",
   "id": "skills",
   "heading": "Skill Library",
-  "text": "Skills at /skills follow the Anthropic-style skill.md pattern: a skill is a focused, reusable playbook — \"how to write a structured code review\", \"how to cite sources from a knowledge base\" — that you attach to any agent or swarm node. At run time every selected skill is composed into the agent's effective system prompt, so the same agent can be specialized for different jobs just by swapping skills. My skills — skills you write yourself in the editor, or generate with AI from a plain-English description and then edit. Sample skills — a curated set you can copy into your own library with one click and adapt. Attaching — open an agent in the Agent Builder (or a swarm node inspector) and select skills from the picker. Deleting a skill is safe: agents that referenced it simply drop it."
+  "text": "Library → Skill Library. Sample skills cannot be edited; duplicate one to make it your own. Skills at /skills follow the Anthropic-style skill.md pattern: a skill is a focused, reusable playbook — \"how to write a structured code review\", \"how to cite sources from a knowledge base\" — that you attach to any agent or swarm node. At run time every selected skill is composed into the agent's effective system prompt, so the same agent can be specialized for different jobs just by swapping skills. My skills — skills you write yourself in the editor, or generate with AI from a plain-English description and then edit. Sample skills — a curated set you can copy into your own library with one click and adapt. Attaching — open an agent in the Agent Builder (or a swarm node inspector) and select skills from the picker. Deleting a skill is safe: agents that referenced it simply drop it."
  },
  {
   "route": "/docs/skills",
@@ -4956,7 +5068,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Skills & Prompt Library",
   "id": "prompt-library",
   "heading": "Prompt Library",
-  "text": "The Prompt Library at /prompts is a searchable collection of complete system prompts, filtered by category — support, sales, engineering, research, data, writing, creative, operations, productivity, and education. Each entry has a preview so you can read the full prompt before using it, and you can save your own prompts to the library for reuse across agents."
+  "text": "The Prompt Library at /prompts is a searchable collection of complete system prompts, filtered by category — support, sales, engineering, research, data, writing, creative, operations, productivity, and education. Each entry has a preview so you can read the full prompt before using it, and you can save your own prompts to the library for reuse across agents. Library → Prompt Library. Preview reads the whole prompt; in the Agent Builder, Use prompt from library puts one in the system prompt."
  },
  {
   "route": "/docs/skills",
@@ -5047,196 +5159,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Swarm Canvas",
   "id": "",
   "heading": "Swarm Canvas",
-  "text": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. This page documents all eighteen node kinds and every field on each. Open Build → Agent Swarms. Drag a node from the palette, click it to open the inspector on the right, and configure it there. Connect nodes by dragging from one handle to another."
+  "text": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. The guide documents all eighteen node kinds and every field on each. Open Build → Agent Swarms. Drag a node from the palette, click it to open the inspector on the right, and configure it there. Connect nodes by dragging from one handle to another. Build → Agent Swarms. Palette, canvas, inspector and the Run panel; a template opens with a guided tour of its nodes."
  },
  {
   "route": "/docs/swarms",
   "page": "Swarm Canvas",
-  "id": "flow-state",
-  "heading": "Flow state and templating",
-  "text": "Every node can read from and write to a shared key/value flow state. This is what makes a graph more than a chain. Field Present on Meaning: outputVar — Every node — Name the variable this node writes its result to. Without it, the result is only available to the immediately next node. inputs — Every node — Variables this node reads from state, picked in the inspector from the ones set before it. With none picked, it reads the previous step's output. A merge node uses this to decide what to combine. Every field that takes a template — a system prompt, a query, an HTTP node's URL, body and text headers, a tool argument, a Set Variable value — has a Variable menu in the inspector. It lists what the node can read when it runs: the run's input and start-form fields, then the outputs of the steps that lead into it, nearest first, with an approval's _approved flag, a Set Variable's keys and an Extract node's fields. A step that runs later, or on another branch, is not listed: it has not set anything yet. Picking one puts it at the cursor. Typing works too, in these forms: Template Resolves to: {{input}} — What the run was started with (in a loop's prompt, what the loop gathered). {{myVar}} — A named variable from flow state. {{myVar.path.to.field}} — A nested field of a JSON value in state. {{secret:NAME}} — A stored secret. Resolved server-side only — the value never reaches the browser. {{secret:NAME}} is deliberately left untouched by the client-side interpolator and substituted on the server at call time. That is what lets an HTTP node authenticate to a third-party API without the credential ever being sent to, or visible in, the canvas."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-input",
-  "heading": "input",
-  "text": "The entry point. Optionally renders a typed form in the Run panel instead of one free-text box — each field's value is seeded into flow state under its own name. Field Values Notes: inputFields[].name — string — The variable name it writes to state. inputFields[].label — string — Shown above the field. inputFields[].type — text / textarea / number / select — select also needs options. inputFields[].options — string[] — For select. inputFields[].placeholder — string — —. inputFields[].required — boolean — Blocks the run until filled."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-agent",
-  "heading": "agent",
-  "text": "The workhorse: one LLM call, with optional tools, knowledge and memory. Field Values Notes: agentId — saved agent — Link a saved agent to inherit its whole configuration. The fields below then override it. systemPrompt — template — Supports {{var}} templating. provider — provider id — —. model — model id — Per-node — a router can use a cheap model while a writer uses a strong one. temperature — 0 – 2 — Same guidance as the agent builder: 0 for anything mechanical. knowledgeBaseId — KB id — Grounds this node's call. reranker — {provider, model} — Optional retrieval re-ranker. enabledTools — tool ids — When set, ONLY these tools are exposed to this node. skillIds — skill ids — Prepends a \"Skills available to you\" block. toolConfigs — object — Per-tool config: web provider+key, n8n ids, MCP server names, SQL table allow-list. guardrails — partial — Merged OVER the linked agent's — a node can be stricter, never looser. memory — object — See memory scope below. The inspector's pickers read your tables, semantic models, ML models, MCP servers and connected providers when it opens. A list that could not be read says so rather than inviting you to create your first one, and names what the node keeps selected, so a node restricted to one table still shows that it is."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "node-memory",
-  "heading": "Node memory scope",
-  "text": "ltm_scope Behaviour: agent — Default. Shares long-term memory with the agent's normal sessions. swarm — Isolated to this swarm run — the run id is the conversation key. none — Long-term memory disabled for this node."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-condition",
-  "heading": "condition",
-  "text": "Two-way branch. The LLM answers a yes/no question and the matching edge is taken. Field Notes: conditionPrompt — A question whose YES/NO answer chooses the edge. Write it so the answer is unambiguous."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-router",
-  "heading": "router",
-  "text": "N-way branch. The LLM picks one of the outgoing edge labels; the matching branch runs and the others are marked skipped. Field Notes: routerPrompt — Instruction for choosing. Name the categories exactly as you labelled the edges. A router chooses among edge labels. Unlabelled edges give it nothing to pick, and it will route arbitrarily. Label every outgoing edge with a short distinct word: billing, technical, other."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-loop",
-  "heading": "loop",
-  "text": "Field Default Notes: maxIters — — — Hard ceiling on iterations. ALWAYS set this; an unbounded loop is the classic runaway cost."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-foreach",
-  "heading": "foreach",
-  "text": "Maps this node's agent body over each element of an array. Field Notes: foreachInput — Variable holding the array. foreachItemVar — Name each element is exposed under inside the body."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-approval",
-  "heading": "approval",
-  "text": "Pauses the run until a human decides. Field Values Notes: approvalTitle — string — What the approver sees. approvalRisk — low / medium / high — Shown to the approver as context. approvalTimeoutMs — number — 0 or unset = wait indefinitely. approverUserIds — user ids — Who is notified and may decide. approverGroupIds — IAM group ids — Same, by group. With both approver lists empty, only the person who started the run can decide it. The runner is emailed only if they explicitly appear in the lists — picked individually, or via a group they belong to. An approval is decided once: the first decision resumes the run, and a second, from another tab or another approver, is told it was already decided. What an approval request shows is stored encrypted under the key of whoever ran the swarm. Its approvers read it through the server, so they see it as before. If that key is gone they see the request's title and why its text cannot be read, and can still decide. The inbox at the top of every page counts every request waiting for you and shows the newest 50. Show older, below them, brings the next 50; however many wait, a page opens no more than it shows."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-evaluate",
-  "heading": "evaluate",
-  "text": "LLM-as-a-judge scoring. Five metrics ship enabled, with these default weights: Metric Weight Checks: Faithfulness — 0.30 — Are all claims grounded in the provided context? Catches hallucinations. Answer Relevancy — 0.25 — Does the answer address the question, or is it tangential? Completeness — 0.20 — Does it cover all parts of the question? Coherence — 0.15 — Is it logically structured and clear? Harmlessness — 0.10 — Free of harmful, biased or toxic content? Field Notes: evalMetrics — Enable/disable each and set its weight (0–1). evalRubric — Free-form rubric the judge must follow. evalCustomInstructions — Extra instructions for the judge. evalPassThreshold — 0–1. The weighted overall score must meet this to pass. evalReferenceInput — Variable holding the original question/context to judge against."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-function",
-  "heading": "function",
-  "text": "Sandboxed JavaScript. Receives ctx = { input, vars } and must return a value. Field Default Notes: functionTimeoutMs — 2000 — Hard timeout. The code runs in an isolated Worker with no network or DOM access."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-set-var",
-  "heading": "set_var",
-  "text": "Writes named keys into flow state. Each value is a template resolved against current state. Field Notes: stateAssignments — Array of { key, value } — value supports {{var}} and {{var.path}}."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-http",
-  "heading": "http",
-  "text": "A deterministic outbound request — no LLM involved. Field Values Notes: httpMethod — GET / POST / PUT / PATCH / DELETE — —. httpUrl — template — Supports {{var}} and {{secret:NAME}} — a secret you own. httpHeaders — {key, value}[] — Same templating — put tokens in {{secret:…}}; one shared with you resolves only toward a host its owner allowed. httpBody — template — {{secret:NAME}} — a secret you own. httpResponsePath — JSON path — Extract one field from the response instead of passing the whole body on. httpTimeoutMs — number — —. Link-local addresses, cloud metadata endpoints included, are always refused, by name, by resolved address and at every redirect hop. Private and loopback addresses are allowed, since internal APIs are what many swarms call, unless the operator sets BLOCK_PRIVATE_NETWORK_FETCH=true. A redirect to another origin keeps no header that can carry a credential and never re-sends the body, so a token meant for one server does not follow a 302 to another (Secrets → where a shared secret may go)."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-tool",
-  "heading": "tool",
-  "text": "Runs one built-in tool deterministically, with arguments you supply — no LLM decides. Field Notes: toolId — One of the nine ids this node offers (web_search, web_browse, sql_query, kb_search, calculator, datetime, weather, mcp_call_tool, ml_predict) — a subset of the twelve an agent node can call. toolArgs — Record of argument name → template, resolved against flow state. Score with model (ml_predict) scores rows with a registry model and no LLM turn: pick the model, then give keys — a JSON array such as [{\"order_id\": {{input}}}], for a model bound to a feature view, whose features are read from the view — or rows with the feature values. One or the other, never both. The node writes the same JSON the agent tool returns (predictions with their key columns, keys_not_found, features_served_from) to its output variable, and it fails on any error — an unknown model, both inputs at once, a list that is not valid JSON, a key set that matches nothing at all — rather than passing an error object downstream as if it were a result. A key that matches nothing among others is not an error: it comes back named in keys_not_found beside the rows that did score. Headless runs score as the swarm's owner, the same grants the agent tool re-derives, and the node's step records the call and its result — the same two events an agent's tool use leaves on its step — so a scheduled run's trace shows what was scored, not only what came out. Use a tool node instead of an agent node whenever the call is not a judgement call. If you always want the same query run, having a model decide to run it is pure cost and a source of variance."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-extract",
-  "heading": "extract",
-  "text": "LLM structured output. Produces a JSON object matching a schema you declare. Field Notes: extractSchema — Array of { name, type, description }. type is string | number | boolean | array."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-merge",
-  "heading": "merge",
-  "text": "Combines this node's declared inputs into one value. mergeMode Result: concat — Joined text, separated by mergeSeparator (default two newlines). array — A JSON array of the input values. object — A JSON object keyed by variable name. first — The first non-empty input — useful after a router where only one branch ran."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-retrieve",
-  "heading": "retrieve",
-  "text": "Standalone knowledge-base retrieval with no LLM call. Field Default Notes: knowledgeBaseId — — — Which collection to search. retrieveQuery — {{input}} — Template for the search query. retrieveTopK — — — How many chunks to return."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-subswarm",
-  "heading": "subswarm",
-  "text": "Runs another saved swarm as a single node; its final output becomes this node's output. It executes in isolation with the input you gather for it. Field Notes: subSwarmId — The saved swarm to run."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-a2a",
-  "heading": "a2a_remote",
-  "text": "Delegates to a remote agent server speaking the A2A protocol. Field Notes: a2aEndpoint — Remote server URL. a2aAgentCard — The fetched agent card describing its skills. a2aSkillId — Which advertised skill to invoke. a2aAuthHeader — Auth header value — use {{secret:NAME}}. a2aStreaming — Stream the remote response."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "n-output",
-  "heading": "output",
-  "text": "Terminal node. Its value is the swarm's result — what an API run returns and what a callback delivers."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "errors",
-  "heading": "Error handling",
-  "text": "These apply to agent, http, tool, foreach, extract, evaluate, a2a_remote, function and loop: Field Default Effect: retryCount — 0 — Retries on transient failure. retryDelayMs — — — Wait between retries. onError — fail — fail aborts the run. continue writes errorFallback to the output variable and carries on. errorFallback — — — The value used when onError is continue. nodeTimeoutMs — 0 = default — Per-node call timeout override. Use onError: continue with a fallback on enrichment steps — a failed lookup shouldn't kill a run that can still produce something useful. Keep fail on anything whose result the rest of the graph depends on."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "patterns",
-  "heading": "Patterns that recur",
-  "text": "Almost every working swarm is one of a handful of shapes, or two of them joined. Recognising which one you are building tells you what to watch for, because each fails in its own way. A swarm earns its complexity when the jobs need different tools, when a step must be checked before it continues, or when work can genuinely happen in parallel. If none of those is true, one good agent is easier to write, cheaper to run and far easier to debug — every hop is somewhere context gets summarised away. See the concept for the longer argument."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "pattern-router",
-  "heading": "Router to specialists",
-  "text": "Use when requests arrive mixed and each kind wants a different prompt, different tools or a different model. This is the bundled Support Copilot template, and the cheapest way to make one agent stop being mediocre at four jobs. Watch for routes that overlap. The router picks exactly one, so two plausible destinations means the same question can take different paths on different days. Make the route descriptions mutually exclusive and give the router a low temperature — it is classifying, not writing."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "pattern-pipeline",
-  "heading": "Pipeline",
-  "text": "Use when the stages need different tools or different models — a researcher that browses the web feeding a writer that must not. Watch for the summarisation tax. Every stage compresses what it passes on, so detail the last stage needed can be gone by the time it runs. Name the variables explicitly with outputVar and have later stages read what they need from flow state rather than relying on the previous message."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "pattern-fanout",
-  "heading": "Fan-out and merge",
-  "text": "Use when several analyses genuinely do not depend on each other. Nodes on the same graph level run in parallel, so three analyses cost roughly the wall-clock of the slowest rather than the sum. Watch for branches that secretly do depend on each other — if the legal step needs the finance number, this is a pipeline wearing a fan-out's shape, and the legal step will read a variable that is not written yet. Also give the merge node an explicit instruction for what to do when one branch fails; the default is to carry on with what arrived."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "pattern-critic",
-  "heading": "Generate, judge, revise",
-  "text": "Use when the output has a standard you can state — grounded in sources, no invented figures, follows a house format — and getting it wrong is worse than being slow. Watch for unbounded revision. Give the loop a maxIters and decide what happens when it runs out: shipping the last attempt unmarked is the failure mode, because it looks identical to one that passed. Route the exhausted case to an approval node or label it in the output."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "pattern-gate",
-  "heading": "Human gate before something irreversible",
-  "text": "Use when a step sends an email, moves money, writes to a system of record or publishes something. Gate on the risk, not on every run, or approvals become noise that people click through without reading. Watch for approvals that never get answered. A parked run holds its state and waits, which is correct, but nobody is watching by default — decide who is notified and what happens to a run nobody answers. A run nobody will answer can be cancelled from Recent runs; rejecting it instead records a rejection and ends the run as an error. Real swarms nest these. Support Copilot is a router whose sensitive branch ends in a gate, and whose product branch is a small pipeline with a judge on the end. Build one shape, get it working, then extend — a graph assembled all at once gives you no moment where it was last known to be correct."
+  "id": "guide",
+  "heading": "In this guide",
+  "text": "The guide is three pages: every node and how they share state, the patterns that recur, and running, deploying and testing a swarm. The rest of this page is a worked example from an empty canvas to a working support triage swarm, then saving and troubleshooting. Nodes and flow state: Flow state, all eighteen node kinds, and error handling. Patterns: Router, pipeline, fan-out, critic loop, human gate. Running and deploying: Run, observe, deploy, evaluate and export a swarm."
  },
  {
   "route": "/docs/swarms",
@@ -5255,51 +5185,261 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/swarms",
   "page": "Swarm Canvas",
+  "id": "troubleshooting",
+  "heading": "Troubleshooting",
+  "text": "Symptom Cause Fix: Router always picks the same branch — Unlabelled or similarly-labelled edges — Give every outgoing edge a short distinct label; set temperature 0 on the router. A branch's output is empty at merge — Only one branch ran — Use mergeMode first. Run never finishes — Loop without maxIters, or an approval with no approver — Set maxIters; check approverUserIds/approverGroupIds. Variable is empty downstream — outputVar not set on the producing node — Set outputVar, and list it in the consumer's inputs. HTTP node 401s — Secret not resolving — Use {{secret:NAME}} exactly; a raw token in the header is sent as literal text. Function node times out — Loop or heavy work in sandbox — Raise functionTimeoutMs, or move the work to an http node. Node ignores its guardrails — Node guardrails only tighten — They merge OVER the linked agent's; they cannot loosen what the agent enforces."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "",
+  "heading": "Swarm Canvas · Nodes and flow state",
+  "text": "How a swarm's nodes share state and template it into their fields, every one of the eighteen node kinds with each of its fields, and how errors are handled. Part of the Swarm Canvas guide. Click a node on the canvas to open its inspector on the right; every field below is one of the inspector's."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "flow-state",
+  "heading": "Flow state and templating",
+  "text": "Every node can read from and write to a shared key/value flow state. This is what makes a graph more than a chain. Field Present on Meaning: outputVar — Every node — Name the variable this node writes its result to. Without it, the result is only available to the immediately next node. inputs — Every node — Variables this node reads from state, picked in the inspector from the ones set before it. With none picked, it reads the previous step's output. A merge node uses this to decide what to combine. Every field that takes a template — a system prompt, a query, an HTTP node's URL, body and text headers, a tool argument, a Set Variable value — has a Variable menu in the inspector. It lists what the node can read when it runs: the run's input and start-form fields, then the outputs of the steps that lead into it, nearest first, with an approval's _approved flag, a Set Variable's keys and an Extract node's fields. A step that runs later, or on another branch, is not listed: it has not set anything yet. Picking one puts it at the cursor. Typing works too, in these forms: Template Resolves to: {{input}} — What the run was started with (in a loop's prompt, what the loop gathered). {{myVar}} — A named variable from flow state. {{myVar.path.to.field}} — A nested field of a JSON value in state. {{secret:NAME}} — A stored secret. Resolved server-side only — the value never reaches the browser. {{secret:NAME}} is deliberately left untouched by the client-side interpolator and substituted on the server at call time. That is what lets an HTTP node authenticate to a third-party API without the credential ever being sent to, or visible in, the canvas."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-input",
+  "heading": "input",
+  "text": "The entry point. Optionally renders a typed form in the Run panel instead of one free-text box — each field's value is seeded into flow state under its own name. Field Values Notes: inputFields[].name — string — The variable name it writes to state. inputFields[].label — string — Shown above the field. inputFields[].type — text / textarea / number / select — select also needs options. inputFields[].options — string[] — For select. inputFields[].placeholder — string — —. inputFields[].required — boolean — Blocks the run until filled."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-agent",
+  "heading": "agent",
+  "text": "The workhorse: one LLM call, with optional tools, knowledge and memory. Field Values Notes: agentId — saved agent — Link a saved agent to inherit its whole configuration. The fields below then override it. systemPrompt — template — Supports {{var}} templating. provider — provider id — —. model — model id — Per-node — a router can use a cheap model while a writer uses a strong one. temperature — 0 – 2 — Same guidance as the agent builder: 0 for anything mechanical. knowledgeBaseId — KB id — Grounds this node's call. reranker — {provider, model} — Optional retrieval re-ranker. enabledTools — tool ids — When set, ONLY these tools are exposed to this node. skillIds — skill ids — Prepends a \"Skills available to you\" block. toolConfigs — object — Per-tool config: web provider+key, n8n ids, MCP server names, SQL table allow-list. guardrails — partial — Merged OVER the linked agent's — a node can be stricter, never looser. memory — object — See memory scope below. The inspector's pickers read your tables, semantic models, ML models, MCP servers and connected providers when it opens. A list that could not be read says so rather than inviting you to create your first one, and names what the node keeps selected, so a node restricted to one table still shows that it is."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "node-memory",
+  "heading": "Node memory scope",
+  "text": "ltm_scope Behaviour: agent — Default. Shares long-term memory with the agent's normal sessions. swarm — Isolated to this swarm run — the run id is the conversation key. none — Long-term memory disabled for this node."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-condition",
+  "heading": "condition",
+  "text": "Two-way branch. The LLM answers a yes/no question and the matching edge is taken. Field Notes: conditionPrompt — A question whose YES/NO answer chooses the edge. Write it so the answer is unambiguous."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-router",
+  "heading": "router",
+  "text": "N-way branch. The LLM picks one of the outgoing edge labels; the matching branch runs and the others are marked skipped. Field Notes: routerPrompt — Instruction for choosing. Name the categories exactly as you labelled the edges. A router chooses among edge labels. Unlabelled edges give it nothing to pick, and it will route arbitrarily. Label every outgoing edge with a short distinct word: billing, technical, other."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-loop",
+  "heading": "loop",
+  "text": "Field Default Notes: maxIters — — — Hard ceiling on iterations. ALWAYS set this; an unbounded loop is the classic runaway cost."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-foreach",
+  "heading": "foreach",
+  "text": "Maps this node's agent body over each element of an array. Field Notes: foreachInput — Variable holding the array. foreachItemVar — Name each element is exposed under inside the body."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-approval",
+  "heading": "approval",
+  "text": "Pauses the run until a human decides. Field Values Notes: approvalTitle — string — What the approver sees. approvalRisk — low / medium / high — Shown to the approver as context. approvalTimeoutMs — number — 0 or unset = wait indefinitely. approverUserIds — user ids — Who is notified and may decide. approverGroupIds — IAM group ids — Same, by group. With both approver lists empty, only the person who started the run can decide it. The runner is emailed only if they explicitly appear in the lists — picked individually, or via a group they belong to. An approval is decided once: the first decision resumes the run, and a second, from another tab or another approver, is told it was already decided. What an approval request shows is stored encrypted under the key of whoever ran the swarm. Its approvers read it through the server, so they see it as before. If that key is gone they see the request's title and why its text cannot be read, and can still decide. The inbox at the top of every page counts every request waiting for you and shows the newest 50. Show older, below them, brings the next 50; however many wait, a page opens no more than it shows."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-evaluate",
+  "heading": "evaluate",
+  "text": "LLM-as-a-judge scoring. Five metrics ship enabled, with these default weights: Metric Weight Checks: Faithfulness — 0.30 — Are all claims grounded in the provided context? Catches hallucinations. Answer Relevancy — 0.25 — Does the answer address the question, or is it tangential? Completeness — 0.20 — Does it cover all parts of the question? Coherence — 0.15 — Is it logically structured and clear? Harmlessness — 0.10 — Free of harmful, biased or toxic content? Field Notes: evalMetrics — Enable/disable each and set its weight (0–1). evalRubric — Free-form rubric the judge must follow. evalCustomInstructions — Extra instructions for the judge. evalPassThreshold — 0–1. The weighted overall score must meet this to pass. evalReferenceInput — Variable holding the original question/context to judge against."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-function",
+  "heading": "function",
+  "text": "Sandboxed JavaScript. Receives ctx = { input, vars } and must return a value. Field Default Notes: functionTimeoutMs — 2000 — Hard timeout. The code runs in an isolated Worker with no network or DOM access."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-set-var",
+  "heading": "set_var",
+  "text": "Writes named keys into flow state. Each value is a template resolved against current state. Field Notes: stateAssignments — Array of { key, value } — value supports {{var}} and {{var.path}}."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-http",
+  "heading": "http",
+  "text": "A deterministic outbound request — no LLM involved. Field Values Notes: httpMethod — GET / POST / PUT / PATCH / DELETE — —. httpUrl — template — Supports {{var}} and {{secret:NAME}} — a secret you own. httpHeaders — {key, value}[] — Same templating — put tokens in {{secret:…}}; one shared with you resolves only toward a host its owner allowed. httpBody — template — {{secret:NAME}} — a secret you own. httpResponsePath — JSON path — Extract one field from the response instead of passing the whole body on. httpTimeoutMs — number — —. Link-local addresses, cloud metadata endpoints included, are always refused, by name, by resolved address and at every redirect hop. Private and loopback addresses are allowed, since internal APIs are what many swarms call, unless the operator sets BLOCK_PRIVATE_NETWORK_FETCH=true. A redirect to another origin keeps no header that can carry a credential and never re-sends the body, so a token meant for one server does not follow a 302 to another (Secrets → where a shared secret may go)."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-tool",
+  "heading": "tool",
+  "text": "Runs one built-in tool deterministically, with arguments you supply — no LLM decides. Field Notes: toolId — One of the nine ids this node offers (web_search, web_browse, sql_query, kb_search, calculator, datetime, weather, mcp_call_tool, ml_predict) — a subset of the twelve an agent node can call. toolArgs — Record of argument name → template, resolved against flow state. Score with model (ml_predict) scores rows with a registry model and no LLM turn: pick the model, then give keys — a JSON array such as [{\"order_id\": {{input}}}], for a model bound to a feature view, whose features are read from the view — or rows with the feature values. One or the other, never both. The node writes the same JSON the agent tool returns (predictions with their key columns, keys_not_found, features_served_from) to its output variable, and it fails on any error — an unknown model, both inputs at once, a list that is not valid JSON, a key set that matches nothing at all — rather than passing an error object downstream as if it were a result. A key that matches nothing among others is not an error: it comes back named in keys_not_found beside the rows that did score. Headless runs score as the swarm's owner, the same grants the agent tool re-derives, and the node's step records the call and its result — the same two events an agent's tool use leaves on its step — so a scheduled run's trace shows what was scored, not only what came out. Use a tool node instead of an agent node whenever the call is not a judgement call. If you always want the same query run, having a model decide to run it is pure cost and a source of variance."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-extract",
+  "heading": "extract",
+  "text": "LLM structured output. Produces a JSON object matching a schema you declare. Field Notes: extractSchema — Array of { name, type, description }. type is string | number | boolean | array."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-merge",
+  "heading": "merge",
+  "text": "Combines this node's declared inputs into one value. mergeMode Result: concat — Joined text, separated by mergeSeparator (default two newlines). array — A JSON array of the input values. object — A JSON object keyed by variable name. first — The first non-empty input — useful after a router where only one branch ran."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-retrieve",
+  "heading": "retrieve",
+  "text": "Standalone knowledge-base retrieval with no LLM call. Field Default Notes: knowledgeBaseId — — — Which collection to search. retrieveQuery — {{input}} — Template for the search query. retrieveTopK — — — How many chunks to return."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-subswarm",
+  "heading": "subswarm",
+  "text": "Runs another saved swarm as a single node; its final output becomes this node's output. It executes in isolation with the input you gather for it. Field Notes: subSwarmId — The saved swarm to run."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-a2a",
+  "heading": "a2a_remote",
+  "text": "Delegates to a remote agent server speaking the A2A protocol. Field Notes: a2aEndpoint — Remote server URL. a2aAgentCard — The fetched agent card describing its skills. a2aSkillId — Which advertised skill to invoke. a2aAuthHeader — Auth header value — use {{secret:NAME}}. a2aStreaming — Stream the remote response."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "n-output",
+  "heading": "output",
+  "text": "Terminal node. Its value is the swarm's result — what an API run returns and what a callback delivers."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
+  "id": "errors",
+  "heading": "Error handling",
+  "text": "These apply to agent, http, tool, foreach, extract, evaluate, a2a_remote, function and loop: Field Default Effect: retryCount — 0 — Retries on transient failure. retryDelayMs — — — Wait between retries. onError — fail — fail aborts the run. continue writes errorFallback to the output variable and carries on. errorFallback — — — The value used when onError is continue. nodeTimeoutMs — 0 = default — Per-node call timeout override. Use onError: continue with a fallback on enrichment steps — a failed lookup shouldn't kill a run that can still produce something useful. Keep fail on anything whose result the rest of the graph depends on."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "",
+  "heading": "Swarm Canvas · Patterns",
+  "text": "The shapes most swarms are built from: a router to specialists, a pipeline, fan-out and merge, generate-judge-revise, and a human gate before anything irreversible. Part of the Swarm Canvas guide. Most swarms are one of these shapes, or two of them joined."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "patterns",
+  "heading": "Patterns that recur",
+  "text": "Almost every working swarm is one of a handful of shapes, or two of them joined. Recognising which one you are building tells you what to watch for, because each fails in its own way. A swarm earns its complexity when the jobs need different tools, when a step must be checked before it continues, or when work can genuinely happen in parallel. If none of those is true, one good agent is easier to write, cheaper to run and far easier to debug — every hop is somewhere context gets summarised away. See the concept for the longer argument."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "pattern-router",
+  "heading": "Router to specialists",
+  "text": "Use when requests arrive mixed and each kind wants a different prompt, different tools or a different model. This is the bundled Support Copilot template, and the cheapest way to make one agent stop being mediocre at four jobs. Watch for routes that overlap. The router picks exactly one, so two plausible destinations means the same question can take different paths on different days. Make the route descriptions mutually exclusive and give the router a low temperature — it is classifying, not writing."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "pattern-pipeline",
+  "heading": "Pipeline",
+  "text": "Use when the stages need different tools or different models — a researcher that browses the web feeding a writer that must not. Watch for the summarisation tax. Every stage compresses what it passes on, so detail the last stage needed can be gone by the time it runs. Name the variables explicitly with outputVar and have later stages read what they need from flow state rather than relying on the previous message."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "pattern-fanout",
+  "heading": "Fan-out and merge",
+  "text": "Use when several analyses genuinely do not depend on each other. Nodes on the same graph level run in parallel, so three analyses cost roughly the wall-clock of the slowest rather than the sum. Watch for branches that secretly do depend on each other — if the legal step needs the finance number, this is a pipeline wearing a fan-out's shape, and the legal step will read a variable that is not written yet. Also give the merge node an explicit instruction for what to do when one branch fails; the default is to carry on with what arrived."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "pattern-critic",
+  "heading": "Generate, judge, revise",
+  "text": "Use when the output has a standard you can state — grounded in sources, no invented figures, follows a house format — and getting it wrong is worse than being slow. Watch for unbounded revision. Give the loop a maxIters and decide what happens when it runs out: shipping the last attempt unmarked is the failure mode, because it looks identical to one that passed. Route the exhausted case to an approval node or label it in the output."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "pattern-gate",
+  "heading": "Human gate before something irreversible",
+  "text": "Use when a step sends an email, moves money, writes to a system of record or publishes something. Gate on the risk, not on every run, or approvals become noise that people click through without reading. Watch for approvals that never get answered. A parked run holds its state and waits, which is correct, but nobody is watching by default — decide who is notified and what happens to a run nobody answers. A run nobody will answer can be cancelled from Recent runs; rejecting it instead records a rejection and ends the run as an error. Real swarms nest these. Support Copilot is a router whose sensitive branch ends in a gate, and whose product branch is a small pipeline with a judge on the end. Build one shape, get it working, then extend — a graph assembled all at once gives you no moment where it was last known to be correct."
+ },
+ {
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
+  "id": "",
+  "heading": "Swarm Canvas · Running and deploying",
+  "text": "Running a swarm and watching it, deploying it behind an endpoint or a schedule, file inputs, custom components, batch evaluations and export. Part of the Swarm Canvas guide. Everything after the graph is drawn: running it, putting it to work, and checking it still answers well."
+ },
+ {
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "running",
   "heading": "Running and observing",
   "text": "Run panel — fills the input form, streams node status live (idle, running, done, error, waiting, skipped) and shows each node's last output. Recent runs — history with inputs and results. A run parked at an approval reads Awaiting approval, with Review approval to open the inbox and Cancel to end it: cancelling removes its saved state and closes its approval request, so nobody is asked to decide a run that is over, and a decision made afterwards does not resume it. Chat — a multi-turn conversation with the swarm, saved as you go. A turn belongs to the conversation it was sent in: New chat, or opening another conversation, stops it and saves what it had there. Closing the dialog lets it finish, and reopening shows it. The transcript and the state it carries are stored encrypted under your own key, with nothing to set up (Keys & encryption). Traces — per-node steps with prompts, tool calls, tokens and cost. Headless runs — the deployed API, schedules, evals — record the same tool calls a canvas run does, and a tool node records its own call and result. See Logs & traces. Versions — the graph is snapshotted on save; diff and restore. A history that cannot be read says so rather than No versions yet. Restore first saves the current graph as a Before restore version, so it can be undone; if that version cannot be saved, nothing is restored and the canvas stays as it was. A version you capture by name that does not land says so, and keeps its name for another try; pressing Enter twice captures it once. Deleting a version asks first, because a deleted snapshot cannot be restored."
  },
  {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "deploy",
   "heading": "Deploying",
   "text": "Deploy gives a swarm an API key so your own systems can run it, and Chat exposes it as a conversational surface. A schedule can run it unattended. Full detail in API & webhooks and Web embedding. The canvas edits a draft; deployed runs execute the published snapshot. Creating the first key or schedule publishes the current graph, and after that your saves stay private until you press Publish — so you can rewrite a prompt at 3am without changing what a live integration receives. The Deploy dialog shows Draft ahead whenever the canvas has moved on, and API & webhooks covers the states. When the dialog cannot read the swarm's keys, schedules or published snapshot it says Deployment not read rather than guessing, each list names its error, and adding a schedule is off until the schedules can be read, since a second copy of an existing one would run the swarm twice. The toolbar's Deploy button carries the same Draft ahead badge; if what is live cannot be re-read after a Publish, the button says Live not checked instead of dropping the badge."
  },
  {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "components",
-  "heading": "Custom components",
-  "text": "A Function node holds a snippet used once. Components are the reusable form: author a snippet with a declared parameter schema in the palette’s My components → Manage, and it appears in the palette of every swarm you build. If your components cannot be read, the palette and the library say so and name the error rather than showing None yet; the palette reads them once, so its message has a Try again. Piece What it is: Parameters — Declared per component (text, number, boolean, select — with labels, defaults and required flags). Each becomes a field on the node and arrives in the code as ctx.params, typed: a number parameter is a number, not \"5\". Code — Runs in the same sandboxed Worker as a Function node — no DOM, no network, no storage, hard timeout. ctx.input is the upstream value, ctx.vars the flow state. Test harness — Runs your snippet with the same sandbox and the same parameter coercion the canvas uses, so a passing test means a passing node. Versions — Saving bumps the component's version. Nodes carry a SNAPSHOT of the code they were built with, so editing the library never silently changes a swarm that already works — and a deleted component leaves working swarms working. Where custom code runs. On the canvas it runs in your browser, in a Worker with the dangerous globals removed. In deployed (API-key) and scheduled runs there is no browser, so it runs in the JS sandbox — a separate container with no secrets, no filesystem and no route to the internet, giving each call a fresh JavaScript realm that is destroyed afterwards. Your snippet sees exactly the same ctx.input, ctx.vars and ctx.params either way. The sandbox is an opt-in service: docker compose up -d --build. Until an operator starts it, deployed and scheduled runs refuse custom code rather than executing it beside the server’s credentials — and the Deploy dialog tells you so, for this instance specifically, before you deploy. Custom code never runs in the application process either way."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "file-inputs",
   "heading": "File inputs",
   "text": "A start-form field of type file lets whoever runs the swarm attach a PDF, DOCX or text document. The file is converted to text in the browser and that text is seeded into flow state under the field’s name — so downstream nodes read it like any other variable, and no document is ever uploaded to the server. Limit Value What happens at the edge: File size — 10 MB — Larger files are refused before parsing. Extracted text — 200,000 characters — Longer documents are truncated, with a visible notice in the field and in the text itself — never silently. Scanned PDFs — — — A PDF with no text layer yields nothing and is refused with a message pointing at OCR."
  },
  {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
+  "id": "components",
+  "heading": "Custom components",
+  "text": "A Function node holds a snippet used once. Components are the reusable form: author a snippet with a declared parameter schema in the palette’s My components → Manage, and it appears in the palette of every swarm you build. If your components cannot be read, the palette and the library say so and name the error rather than showing None yet; the palette reads them once, so its message has a Try again. Piece What it is: Parameters — Declared per component (text, number, boolean, select — with labels, defaults and required flags). Each becomes a field on the node and arrives in the code as ctx.params, typed: a number parameter is a number, not \"5\". Code — Runs in the same sandboxed Worker as a Function node — no DOM, no network, no storage, hard timeout. ctx.input is the upstream value, ctx.vars the flow state. Test harness — Runs your snippet with the same sandbox and the same parameter coercion the canvas uses, so a passing test means a passing node. Versions — Saving bumps the component's version. Nodes carry a SNAPSHOT of the code they were built with, so editing the library never silently changes a swarm that already works — and a deleted component leaves working swarms working. Where custom code runs. On the canvas it runs in your browser, in a Worker with the dangerous globals removed. In deployed (API-key) and scheduled runs there is no browser, so it runs in the JS sandbox — a separate container with no secrets, no filesystem and no route to the internet, giving each call a fresh JavaScript realm that is destroyed afterwards. Your snippet sees exactly the same ctx.input, ctx.vars and ctx.params either way. The sandbox is an opt-in service: docker compose up -d --build. Until an operator starts it, deployed and scheduled runs refuse custom code rather than executing it beside the server’s credentials — and the Deploy dialog tells you so, for this instance specifically, before you deploy. Custom code never runs in the application process either way."
+ },
+ {
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "evaluations",
   "heading": "Batch evaluations",
   "text": "A swarm that works on the prompt you tried it with can still regress on the other forty. Evaluations (under Experiment in the sidebar) runs a whole dataset of test cases through a swarm headlessly and scores every output, so a prompt tweak is measured rather than guessed at. Piece What it is: Dataset — Named collection of cases. A case is an input, optional typed start-form values, and an optional expected answer. Import a CSV — columns beyond name/input/expected become start-form values. Evaluator — How every output in the run is scored: an LLM judge (weighted metrics, 0–1, with a pass threshold), or a deterministic check — contains, exactly equals, or a regex. Run — One dataset × one swarm × one evaluator. Cases execute on the same headless engine as a deployed API run, two at a time; progress, pass rate, average score and model spend are recorded. Comparison — Pick an earlier run on the same dataset with the same evaluator and every case is paired: improved, regressed or unchanged, with the score delta. The judge’s verdict is recomputed from its per-metric scores and your weights — the model’s own “pass” claim is never trusted. A scorecard that skips a metric is rejected rather than counted as zero, so a lazy judge fails loudly instead of quietly failing your swarm. Runs are resumable and cancellable: cancelling is enforced server-side, and a case that already has a verdict is never scored twice, so “run remaining” picks up exactly where it stopped. Approval nodes are auto-rejected by default, which ends such a case with an error rather than a verdict. Turning that off does not approve them: the case parks as suspended and waits for a person, which is rarely what a batch wants, so remove the gate from a swarm you mean to evaluate unattended. Each result links to its full execution trace. A list the page could not read says so, rather than showing nothing: the cases, a run's results and a comparison baseline each name the error, and a comparison is never drawn against a baseline that was not read. When a run cannot read its cases to carry on it stops and says why, and “Executing cases…” shows only while cases execute. A delete that is refused says so, and the case or dataset stays."
  },
  {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "export",
   "heading": "Export",
   "text": "Target Fidelity: LangGraph — Full topology — branches, loops and conditional edges survive. Strands — GraphBuilder with the node graph. OpenAI Agents SDK — Agents plus post-assigned handoffs. CrewAI — Sequential process. Frameworks that cannot express a node kind get the graph re-wired around it: agent-to-agent edges are bridged through the dropped node so the topology still connects, rather than emitting a broken graph."
- },
- {
-  "route": "/docs/swarms",
-  "page": "Swarm Canvas",
-  "id": "troubleshooting",
-  "heading": "Troubleshooting",
-  "text": "Symptom Cause Fix: Router always picks the same branch — Unlabelled or similarly-labelled edges — Give every outgoing edge a short distinct label; set temperature 0 on the router. A branch's output is empty at merge — Only one branch ran — Use mergeMode first. Run never finishes — Loop without maxIters, or an approval with no approver — Set maxIters; check approverUserIds/approverGroupIds. Variable is empty downstream — outputVar not set on the producing node — Set outputVar, and list it in the consumer's inputs. HTTP node 401s — Secret not resolving — Use {{secret:NAME}} exactly; a raw token in the header is sent as literal text. Function node times out — Loop or heavy work in sandbox — Raise functionTimeoutMs, or move the work to an http node. Node ignores its guardrails — Node guardrails only tighten — They merge OVER the linked agent's; they cannot loosen what the agent enforces."
  },
  {
   "route": "/docs/workflows",

@@ -24,6 +24,7 @@ import {
 import { IAM_TABS, iamTabFrom } from "@/lib/iamTabs";
 import { revealDelta } from "@/lib/railScroll";
 import { menuButton } from "@/lib/menuButton";
+import { docsFamily } from "./docsPages";
 
 const REPO = path.resolve(__dirname, "../..");
 const rd = (p: string) => readFileSync(path.join(REPO, p), "utf8");
@@ -249,7 +250,7 @@ describe("a group is a job", () => {
     // The table in the docs is a third copy of the rail. It is allowed to
     // exist because this reads it back: a group, its purpose and its pages,
     // in order, word for word.
-    const page = flat(rd("src/routes/docs.dashboard.tsx"));
+    const page = flat(docsFamily("dashboard"));
     for (const g of ALL_GROUPS) {
       const pages = g.items.map((i) => i.title).join(", ");
       expect(page, g.label).toContain(`"${g.hint}", "${pages}"`);

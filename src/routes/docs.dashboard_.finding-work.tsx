@@ -1,0 +1,218 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { DocLink, DocsHeader, H2, H3, NextPrev, P, Shot, Table } from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/dashboard_/finding-work")({
+  head: () => ({
+    meta: [
+      { title: "Dashboard · Finding your work — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "Search across everything you own or were given, start something new, find a page in the menu, and keep favourites, recents and what was shared with you in one place.",
+      },
+      {
+        property: "og:title",
+        content: "Dashboard · Finding your work — AgentSwarms Documentation",
+      },
+      {
+        property: "og:description",
+        content: "Search, the New menu, the menu by job, and My work.",
+      },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/dashboard/finding-work" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/dashboard/finding-work" }],
+  }),
+  component: DashboardFindingDoc,
+});
+
+function DashboardFindingDoc() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Getting started"
+        title="Dashboard · Finding your work"
+        description="Search across everything you own or were given, start something new, find a page in the menu, and keep favourites, recents and what was shared with you in one place."
+      />
+      <P>
+        Part of the <DocLink to="/docs/dashboard">Dashboard</DocLink> guide. Four ways in, from the
+        fastest to the broadest: search, the New menu, the menu on the left, and My work.
+      </P>
+
+      <H2 id="search">Finding your work, and starting something new</H2>
+      <P>
+        The search box in the middle of the top bar is on every page; <strong>Ctrl K</strong> (
+        <strong>⌘ K</strong> on a Mac) opens it from the keyboard. Type part of a name and it lists
+        your own work first — agents, swarms, knowledge bases, datasets, lakehouse tables,
+        pipelines, semantic models and their metrics, dashboards, reports, workbooks, notebooks, ML
+        models, workflows, analysts and their saved analyses, and the rest — then the things you
+        could start, then the pages. Choosing a result opens that object, not just the page it lives
+        on.
+      </P>
+      <P>
+        Words match where a name is split: <em>sales</em> finds <code>saas_sales</code>,{" "}
+        <code>SalesByRegion</code> and &ldquo;Q3 sales review&rdquo;. Every word typed has to be
+        found, in the name or failing that in the description; a name that is the query comes first,
+        then names that start with it, and among equals whatever changed most recently. Search reads
+        names and descriptions only, never what is inside an object, and it lists exactly what each
+        page would show you: your own work, what was shared with you (marked{" "}
+        <em>Shared with you</em>) and the bundled samples. Lakehouse tables are listed by their own
+        engine and can arrive a moment after everything else, longer just after a restart; until
+        they do, search says it is still reading them instead of saying nothing matches.
+      </P>
+      <P>
+        <em>See all results</em> opens the search page at <DocLink to="/search">/search</DocLink>,
+        which groups matches by kind, filters to one kind, and can be bookmarked or sent to a
+        colleague. With nothing typed it is an overview of everything you have, one tile per kind.
+      </P>
+      <Shot
+        src="/docs-shots/dashboard/search.jpg"
+        alt="Search open with the word revenue: ML models, dashboards and a report whose names contain it, each with its kind and when it last changed, then See all 48 results and Ask the assistant"
+        width={450}
+        height={427}
+        caption="Ctrl/⌘ K, then a word. Your own work first, each result with its kind; See all results opens the full page."
+      />
+      <P>
+        <strong>New</strong>, beside the search box, lists everything that can be started — an
+        agent, a dataset, a dashboard, a report, a pipeline, a workflow and so on — grouped by what
+        it is for. The same list is in search: type <em>new report</em> and press Enter.
+      </P>
+
+      <H2 id="menu">The menu, grouped by job</H2>
+      <P>
+        The menu on the left has one group for each kind of work, so the page you want is in the
+        group named for what you came to do. Inside a group the pages are in the order the work
+        goes: under Data engineering you find a table, move it, store it, shape it, run it on a
+        schedule and watch it.
+      </P>
+      <Table
+        headers={["Group", "What it is for", "Pages"]}
+        rows={[
+          [
+            "Overview",
+            "Where things stand, your work, and where to start",
+            "Dashboard, My work, Runs, Trash, Learn, Templates, Documentation",
+          ],
+          [
+            "Build",
+            "Make agents and what they work with",
+            "Agent Builder, Knowledge Base, Agent Chat, Agent Swarms, MCP Builder",
+          ],
+          ["Library", "Prompts and skills to reuse", "Prompt Library, Skill Library"],
+          [
+            "Experiment",
+            "Try prompts and models, and score the answers",
+            "Prompt Compare, Evaluations, Image Playground",
+          ],
+          [
+            "Data engineering",
+            "Bring data in, shape it, run it on a schedule, watch it",
+            "Data Catalog, ETL Pipelines, Lakehouse, SQL Models, Workflows, Data monitors, Query history",
+          ],
+          [
+            "Analysis",
+            "Say what the data means, then ask it questions",
+            "Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace",
+          ],
+          [
+            "Data science",
+            "Develop, deploy and monitor models on your data",
+            "Developer workspace, Feature views, Experiments, ML Models, ML pipelines, Model serving, ML operations",
+          ],
+          [
+            "Integrations",
+            "Connect models, tools and other systems",
+            "Integrations, MCP Servers, AI Model Catalog, Secrets, Web Embedding",
+          ],
+          [
+            "Observability",
+            "See what ran, what it cost and who did what",
+            "Analytics, Traces & Logs, Swarm Traces, AI Budgets, Audit Log",
+          ],
+          [
+            "Admin (superadmins only)",
+            "People, access and the machines this runs on",
+            "IAM, Monitoring, Developer runtime",
+          ],
+        ]}
+      />
+      <P>
+        A group opens and closes when you press its name, and this browser remembers which ones you
+        left open. A closed group shows how many pages it holds, and pointing at it says what it is
+        for. The group holding the page you are on opens by itself and that page is scrolled into
+        view, however you got there; once you scroll the menu yourself it stays where you put it.
+        Each page prints the name of its group above its title.
+      </P>
+      <P>
+        In search, a page named in full goes first, so typing <em>Lakehouse</em> and pressing Enter
+        opens the Lakehouse page even when some of your work mentions a lakehouse. Something of
+        yours with that exact name still comes before the page. A page that has been renamed is
+        still found, and opened the same way, by its old name: the AI Model Catalog, the list of
+        models other people host, was called the Model Registry.
+      </P>
+
+      <H2 id="my-work">My work: recent, favourites and shared with you</H2>
+      <P>
+        <strong>Overview → My work</strong> lists your things from every page in one place. An
+        agent, a dataset, a dashboard and a notebook live on four different pages; here they are one
+        list, and a row opens the thing itself.
+      </P>
+      <Table
+        headers={["Tab", "What it lists"]}
+        rows={[
+          [
+            "Recent",
+            "What you opened, newest first, with when. Your own work that you have not opened yet is listed among it by when it last changed, and says so: opened two hours ago, or changed three days ago. The fifty most recent.",
+          ],
+          ["Favourites", "Everything you starred, the most recently starred first."],
+          [
+            "Shared with me",
+            "What other people shared with you, whichever page it lives on. Bundled samples are not listed: nobody shared those.",
+          ],
+        ]}
+      />
+      <P>
+        Each tab counts what it holds, and the chips under the tabs narrow it to one kind. A link to
+        a tab can be kept or sent: the address carries the tab and the kind. Pressing G and then M
+        opens the page from anywhere.
+      </P>
+      <H3 id="favourites">Favourites</H3>
+      <P>
+        Press the star beside a name to keep it at hand, and press it again to take it off. The star
+        is on My work, in search results, on the rows and cards of the list pages, and beside the
+        title of an open dashboard, report, workbook, model, notebook, ontology or MCP project. It
+        is the same star everywhere: something starred on its own page is a favourite here.
+      </P>
+      <P>
+        Once something on a page of cards or a table is starred, that page shows a{" "}
+        <em>Favourites</em> chip with how many there are. Pressing it narrows the list to them;
+        pressing it again shows everything. Pages that keep their list in a narrow side rail, such
+        as Knowledge Base, SQL Models and Workflows, have the star and no chip. Favourites are yours
+        alone. Starring something changes nothing for the people it is shared with, and they do not
+        see your star.
+      </P>
+      <H3 id="where-you-were">Search opens on where you were</H3>
+      <P>
+        Before you type anything, search (Ctrl K, or ⌘ K) lists up to five favourites and then the
+        five things you opened last, so going back to yesterday's dashboard is two keys. Once you
+        type, a favourite goes ahead of another result that matches just as well. It never goes
+        ahead of a better match: a star settles a tie and nothing more.
+      </P>
+      <H3 id="what-is-kept">What is kept, and who can read it</H3>
+      <P>
+        To draw these lists the app keeps, for each thing you starred or opened, which thing it was
+        and when. It keeps no names. A name is looked up when the list is drawn, among what you may
+        see at that moment, so a favourite that was deleted, or is no longer shared with you, stops
+        being listed without anyone tidying up.
+      </P>
+      <P>
+        No page shows what you opened to anyone else, and the database returns each person their own
+        rows only. <em>Clear what I opened</em>, under the Recent tab, forgets all of it. Your
+        favourites stay, and your own work is listed by when it last changed again.
+      </P>
+
+      <NextPrev current="/docs/dashboard/finding-work" />
+    </>
+  );
+}

@@ -170,6 +170,27 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The handbook's longest guides are split into pages, with screenshots.**
+  The Dashboard, Agent Builder, Swarm Canvas and Developer workspace guides
+  each open on an overview with a list of the pages in the guide, and each
+  part has its own page, the way ML Models already did. The Quickstart,
+  Dashboard, Agent Builder, Agent Chat, Skills and Swarm Canvas pages show
+  the screens they describe. Checking each page against the app found three
+  that said something it does not do:
+  - The Quickstart picked a model in Agent Chat, which has no model
+    picker. The model is chosen on the agent's Model tab.
+  - Agent Chat's "model override" was a fallback: the chat moves to another
+    model only after the chosen one fails, and says so in its header.
+  - Four guardrails were described as working: max turns, the rate limit,
+    approval above a cost, and the custom output filter. They are saved
+    but not yet applied, and the page now says so and points to the limits
+    that are (Budgets, and a gateway key's rate limit).
+
+  A link to a section that moved still opens it: the assistant's answers in
+  past chats link to addresses such as `/docs/dashboard#trash`, which now
+  open the Trash page at that section. The docs check fails on a screenshot
+  that is missing, the wrong size, or unused.
+
 - **Opening a page no longer downloads every dataset** (R566). The AI
   Analyst, the Data Catalog, the workbench, a dashboard (for its owner), the
   report designer, data prep, Visual BI in chat and document generation each

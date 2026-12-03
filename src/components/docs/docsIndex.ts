@@ -46,77 +46,20 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/agents",
     "title": "Agent Builder",
-    "description": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Save.",
+    "description": "A complete reference for every field on an agent. Open Build → Agent Builder → New agent; the form has six tabs, and nothing is saved until you press Create agent.",
     "terms": [
-      "SQL_TOOL_SCHEMA_MAX_CHARS",
       "calculator",
-      "datetime",
-      "kb_graph_search",
       "kb_search",
-      "list_data_tables",
-      "llama-nemotron-rerank-vl-1b-v2",
-      "mcp_call_tool",
-      "metric_query",
-      "n8n_run_workflow",
-      "ontology_query",
       "openai",
       "orders",
       "refunds",
-      "sql_query",
-      "weather",
-      "web_browse",
-      "web_search"
+      "sql_query"
     ],
     "headings": [
       {
-        "id": "general",
-        "text": "Tab 1 — General",
+        "id": "guide",
+        "text": "In this guide",
         "level": 2
-      },
-      {
-        "id": "system-prompt",
-        "text": "Writing the system prompt",
-        "level": 3
-      },
-      {
-        "id": "model",
-        "text": "Tab 2 — Model",
-        "level": 2
-      },
-      {
-        "id": "knowledge",
-        "text": "Tab 3 — Knowledge",
-        "level": 2
-      },
-      {
-        "id": "memory",
-        "text": "Tab 4 — Memory",
-        "level": 2
-      },
-      {
-        "id": "stm",
-        "text": "Short-term memory — on by default",
-        "level": 3
-      },
-      {
-        "id": "ltm",
-        "text": "Long-term memory — off by default",
-        "level": 3
-      },
-      {
-        "id": "guardrails",
-        "text": "Tab 5 — Guardrails",
-        "level": 2
-      },
-      {
-        "id": "tools",
-        "text": "Tab 6 — Tools",
-        "level": 2
-      },
-      {
-        "id": "allowed-tables",
-        "text": "Allowed tables · Allowed MCP servers",
-        "level": 3
       },
       {
         "id": "worked-example",
@@ -137,6 +80,106 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "troubleshooting",
         "text": "Troubleshooting",
         "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/agents/general-and-model",
+    "title": "Agent Builder · General and Model",
+    "description": "The first two tabs of an agent: its name, description and system prompt, how to write a prompt that holds, and the provider, model and sampling settings it runs on.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "general",
+        "text": "Tab 1 — General",
+        "level": 2
+      },
+      {
+        "id": "system-prompt",
+        "text": "Writing the system prompt",
+        "level": 3
+      },
+      {
+        "id": "model",
+        "text": "Tab 2 — Model",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/agents/guardrails",
+    "title": "Agent Builder · Guardrails",
+    "description": "The checks an agent's input and output pass through: a safety level, personal data, profanity, input and output filters, hallucination and citation checks, turn and rate limits, an approval threshold, and allowed and restricted topics.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "guardrails",
+        "text": "Tab 5 — Guardrails",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/agents/knowledge-and-memory",
+    "title": "Agent Builder · Knowledge and Memory",
+    "description": "What an agent can read and what it remembers: attaching knowledge bases and how retrieval is tuned, short-term memory within a conversation and long-term memory across them.",
+    "terms": [
+      "kb_search",
+      "llama-nemotron-rerank-vl-1b-v2"
+    ],
+    "headings": [
+      {
+        "id": "knowledge",
+        "text": "Tab 3 — Knowledge",
+        "level": 2
+      },
+      {
+        "id": "memory",
+        "text": "Tab 4 — Memory",
+        "level": 2
+      },
+      {
+        "id": "stm",
+        "text": "Short-term memory — on by default",
+        "level": 3
+      },
+      {
+        "id": "ltm",
+        "text": "Long-term memory — off by default",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/agents/tools",
+    "title": "Agent Builder · Tools",
+    "description": "Every tool an agent can be given, what each one reads or does, and how to limit an agent to the tables and MCP servers it needs.",
+    "terms": [
+      "SQL_TOOL_SCHEMA_MAX_CHARS",
+      "calculator",
+      "datetime",
+      "kb_graph_search",
+      "kb_search",
+      "list_data_tables",
+      "mcp_call_tool",
+      "metric_query",
+      "n8n_run_workflow",
+      "ontology_query",
+      "sql_query",
+      "weather",
+      "web_browse",
+      "web_search"
+    ],
+    "headings": [
+      {
+        "id": "tools",
+        "text": "Tab 6 — Tools",
+        "level": 2
+      },
+      {
+        "id": "allowed-tables",
+        "text": "Allowed tables · Allowed MCP servers",
+        "level": 3
       }
     ]
   },
@@ -1155,10 +1198,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "route": "/docs/dashboard",
     "title": "Dashboard",
     "description": "The dashboard at /dashboard is the screen you land on after signing in. It answers one question first — is this deployment healthy, and what is it costing — and then shows what you are running and what has happened in the last day.",
-    "terms": [
-      "20261126000000",
-      "?new=1&template=<id>"
-    ],
+    "terms": [],
     "headings": [
       {
         "id": "status",
@@ -1191,15 +1231,46 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "runs",
-        "text": "Runs",
+        "id": "guide",
+        "text": "In this guide",
         "level": 2
       },
       {
-        "id": "fixes",
-        "text": "Fixes for what keeps failing",
+        "id": "first-run",
+        "text": "What to do on a new workspace",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/dashboard/assistant",
+    "title": "Dashboard · The assistant",
+    "description": "The assistant on every page: ask about the page you are on or about one of your things, and ask it to run or pause something, which waits for your approval.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "assistant",
+        "text": "What it knows and answers",
+        "level": 2
+      },
+      {
+        "id": "assistant-mentions",
+        "text": "Asking about one of your things",
         "level": 3
       },
+      {
+        "id": "assistant-actions",
+        "text": "Asking it to run or pause something",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/dashboard/finding-work",
+    "title": "Dashboard · Finding your work",
+    "description": "Search across everything you own or were given, start something new, find a page in the menu, and keep favourites, recents and what was shared with you in one place.",
+    "terms": [],
+    "headings": [
       {
         "id": "search",
         "text": "Finding your work, and starting something new",
@@ -1229,27 +1300,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "what-is-kept",
         "text": "What is kept, and who can read it",
         "level": 3
-      },
-      {
-        "id": "assistant",
-        "text": "The assistant",
-        "level": 2
-      },
-      {
-        "id": "assistant-mentions",
-        "text": "Asking about one of your things",
-        "level": 3
-      },
-      {
-        "id": "assistant-actions",
-        "text": "Asking it to run or pause something",
-        "level": 3
-      },
-      {
-        "id": "trash",
-        "text": "Trash",
-        "level": 2
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/dashboard/learn",
+    "title": "Dashboard · Learn and templates",
+    "description": "Runnable tutorials on the sample data, what is new in each release, and the template gallery: ready-made starting points that save nothing until you do.",
+    "terms": [
+      "20261126000000",
+      "?new=1&template=<id>"
+    ],
+    "headings": [
       {
         "id": "learn",
         "text": "Learn: tutorials, and what is new",
@@ -1264,10 +1326,36 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "templates",
         "text": "Templates",
         "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/dashboard/runs",
+    "title": "Dashboard · Runs",
+    "description": "Everything that ran for you in one list: pipelines, workflows, swarms, scheduled emails, training, notebooks, monitors and evaluations, and the fixes the platform can make for what keeps failing.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "runs",
+        "text": "Everything that ran, in one list",
+        "level": 2
       },
       {
-        "id": "first-run",
-        "text": "What to do on a new workspace",
+        "id": "fixes",
+        "text": "Fixes for what keeps failing",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/dashboard/trash",
+    "title": "Dashboard · Trash",
+    "description": "What happens when you delete something: what goes with it, how long it waits, how to restore it whole, and how to delete it for good.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "trash",
+        "text": "Deleting and restoring",
         "level": 2
       }
     ]
@@ -3843,35 +3931,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "route": "/docs/notebooks",
     "title": "Developer workspace",
     "description": "Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account.",
-    "terms": [
-      ".ipynb",
-      ".json",
-      ".py",
-      "202",
-      "NOTEBOOK_CRON_TOKEN",
-      "NOTEBOOK_GATEWAY_URL",
-      "NOTEBOOK_RUNTIME_BACKEND",
-      "NOTEBOOK_RUNTIME_ENABLED",
-      "NOTEBOOK_RUNTIME_IMAGE",
-      "NOTEBOOK_RUNTIME_SECRET",
-      "PIP_USER=1",
-      "[md]",
-      "async",
-      "build-essential",
-      "chat",
-      "docker/notebook-runtime/requirements.txt",
-      "entrypoint",
-      "error",
-      "inputs",
-      "queued",
-      "result",
-      "runId",
-      "run_swarm",
-      "running",
-      "succeeded",
-      "~/.local"
-    ],
+    "terms": [],
     "headings": [
+      {
+        "id": "guide",
+        "text": "In this guide",
+        "level": 2
+      },
       {
         "id": "samples",
         "text": "Framework samples",
@@ -3883,16 +3949,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "how-cells-run",
-        "text": "How cells run",
-        "level": 2
-      },
-      {
-        "id": "helper",
-        "text": "The agentswarms helper",
-        "level": 2
-      },
-      {
         "id": "where-they-fit",
         "text": "Where the workspace fits",
         "level": 2
@@ -3901,6 +3957,75 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "which-surface",
         "text": "Notebook, agent, or swarm?",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/notebooks/publishing",
+    "title": "Developer workspace · Publishing and version control",
+    "description": "Publishing a notebook as an API that your own systems call, and keeping notebooks in Git: committing, and opening notebooks from your repository.",
+    "terms": [
+      ".ipynb",
+      ".json",
+      ".py",
+      "202",
+      "[md]",
+      "async",
+      "entrypoint",
+      "error",
+      "inputs",
+      "queued",
+      "result",
+      "runId",
+      "running",
+      "succeeded"
+    ],
+    "headings": [
+      {
+        "id": "publish",
+        "text": "Publishing a notebook as an API",
+        "level": 2
+      },
+      {
+        "id": "versioning",
+        "text": "Version control (Git)",
+        "level": 2
+      },
+      {
+        "id": "import-from-repo",
+        "text": "Notebooks from your repository",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/notebooks/running",
+    "title": "Developer workspace · Running code",
+    "description": "How a notebook's cells run, the agentswarms helper that reaches your data and agents from code, the one sandboxed runtime and its libraries, and the kernel's network isolation.",
+    "terms": [
+      "NOTEBOOK_CRON_TOKEN",
+      "NOTEBOOK_GATEWAY_URL",
+      "NOTEBOOK_RUNTIME_BACKEND",
+      "NOTEBOOK_RUNTIME_ENABLED",
+      "NOTEBOOK_RUNTIME_IMAGE",
+      "NOTEBOOK_RUNTIME_SECRET",
+      "PIP_USER=1",
+      "build-essential",
+      "chat",
+      "docker/notebook-runtime/requirements.txt",
+      "run_swarm",
+      "~/.local"
+    ],
+    "headings": [
+      {
+        "id": "how-cells-run",
+        "text": "How cells run",
+        "level": 2
+      },
+      {
+        "id": "helper",
+        "text": "The agentswarms helper",
+        "level": 2
       },
       {
         "id": "runtimes",
@@ -3925,21 +4050,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "run-agent",
         "text": "Calling your deployed agents and swarms",
-        "level": 3
-      },
-      {
-        "id": "publish",
-        "text": "Publishing a notebook as an API",
-        "level": 2
-      },
-      {
-        "id": "versioning",
-        "text": "Version control (Git)",
-        "level": 2
-      },
-      {
-        "id": "import-from-repo",
-        "text": "Notebooks from your repository",
         "level": 3
       }
     ]
@@ -6023,7 +6133,49 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/swarms",
     "title": "Swarm Canvas",
-    "description": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. This page documents all eighteen node kinds and every field on each.",
+    "description": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. The guide documents all eighteen node kinds and every field on each.",
+    "terms": [
+      "billing",
+      "fail",
+      "first",
+      "functionTimeoutMs",
+      "high",
+      "knowledgeBaseId",
+      "message",
+      "outputVar",
+      "refund",
+      "reply",
+      "technical",
+      "textarea",
+      "ticket"
+    ],
+    "headings": [
+      {
+        "id": "guide",
+        "text": "In this guide",
+        "level": 2
+      },
+      {
+        "id": "worked-example",
+        "text": "Worked example — a support triage swarm",
+        "level": 2
+      },
+      {
+        "id": "saving",
+        "text": "Saving",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/swarms/nodes",
+    "title": "Swarm Canvas · Nodes and flow state",
+    "description": "How a swarm's nodes share state and template it into their fields, every one of the eighteen node kinds with each of its fields, and how errors are handled.",
     "terms": [
       "BLOCK_PRIVATE_NETWORK_FETCH=true",
       "a2aAgentCard",
@@ -6064,7 +6216,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "function",
       "functionTimeoutMs",
       "guardrails",
-      "high",
       "http",
       "httpBody",
       "httpHeaders",
@@ -6086,7 +6237,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "maxIters",
       "memory",
       "mergeSeparator",
-      "message",
       "ml_predict",
       "model",
       "nodeTimeoutMs",
@@ -6097,8 +6247,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "other",
       "outputVar",
       "provider",
-      "refund",
-      "reply",
       "reranker",
       "retrieveQuery",
       "retrieveTopK",
@@ -6111,13 +6259,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "skillIds",
       "stateAssignments",
       "subSwarmId",
-      "suspended",
       "swarm",
       "systemPrompt",
       "technical",
       "temperature",
-      "textarea",
-      "ticket",
       "tool",
       "toolArgs",
       "toolConfigs",
@@ -6233,7 +6378,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "errors",
         "text": "Error handling",
         "level": 2
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/swarms/patterns",
+    "title": "Swarm Canvas · Patterns",
+    "description": "The shapes most swarms are built from: a router to specialists, a pipeline, fan-out and merge, generate-judge-revise, and a human gate before anything irreversible.",
+    "terms": [
+      "maxIters",
+      "outputVar"
+    ],
+    "headings": [
       {
         "id": "patterns",
         "text": "Patterns that recur",
@@ -6263,17 +6419,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "pattern-gate",
         "text": "Human gate before something irreversible",
         "level": 3
-      },
-      {
-        "id": "worked-example",
-        "text": "Worked example — a support triage swarm",
-        "level": 2
-      },
-      {
-        "id": "saving",
-        "text": "Saving",
-        "level": 2
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/swarms/running",
+    "title": "Swarm Canvas · Running and deploying",
+    "description": "Running a swarm and watching it, deploying it behind an endpoint or a schedule, file inputs, custom components, batch evaluations and export.",
+    "terms": [
+      "suspended"
+    ],
+    "headings": [
       {
         "id": "running",
         "text": "Running and observing",
@@ -6285,13 +6441,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "components",
-        "text": "Custom components",
+        "id": "file-inputs",
+        "text": "File inputs",
         "level": 2
       },
       {
-        "id": "file-inputs",
-        "text": "File inputs",
+        "id": "components",
+        "text": "Custom components",
         "level": 2
       },
       {
@@ -6302,11 +6458,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "export",
         "text": "Export",
-        "level": 2
-      },
-      {
-        "id": "troubleshooting",
-        "text": "Troubleshooting",
         "level": 2
       }
     ]
