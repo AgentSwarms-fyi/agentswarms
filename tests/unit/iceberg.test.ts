@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import {
   defaultIcebergCatalog,
   describeIcebergEndpoint,
@@ -331,6 +333,6 @@ describe("the wiring", () => {
       "ADD COLUMN IF NOT EXISTS iceberg_catalog_id uuid REFERENCES public.iceberg_catalogs(id) ON DELETE CASCADE",
     );
     expect(rd("docs/LAKEHOUSE.md")).toContain("## Iceberg interop");
-    expect(rd("src/routes/docs.lakehouse.tsx")).toContain('<H2 id="iceberg">Iceberg interop</H2>');
+    expect(docsFamily("lakehouse")).toContain('<H2 id="iceberg">Iceberg interop</H2>');
   });
 });

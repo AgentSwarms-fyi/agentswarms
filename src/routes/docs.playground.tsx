@@ -156,7 +156,7 @@ function PlaygroundDoc() {
               question is split into one analytical question per visual (up to 4). A plain request
               still produces one chart and costs exactly what it did before. Each chart is chosen
               from{" "}
-              <DocLink key="v" to="/docs/bi#generate-every-visual">
+              <DocLink key="v" to="/docs/bi/building#generate-every-visual">
                 every visual the BI builder offers
               </DocLink>{" "}
               — a pareto, a calendar, a map of US states, a pivot with several measures — and you

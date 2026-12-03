@@ -301,7 +301,7 @@ function IamPage() {
         Resolution happens per grant, before grants are merged, so two grants resolving to different
         values union exactly as two literal grants would. Setting the attribute is what makes an
         attribute-scoped share usable — see{" "}
-        <DocLink to="/docs/semantics" hash="access">
+        <DocLink to="/docs/semantics/practice" hash="access">
           the semantic layer
         </DocLink>{" "}
         for how the same tokens apply to governed models.
@@ -363,7 +363,7 @@ function IamPage() {
         copy under their own account. Sharing the source lets someone keep it healthy; to let them
         read the resulting data, share those datasets too. Grants are resolved fresh on every call,
         including scheduled runs, so revoking one takes effect on the next use.{" "}
-        <DocLink to="/docs/data#sharing">Full details in Data sources</DocLink>.
+        <DocLink to="/docs/data/connections#sharing">Full details in Data sources</DocLink>.
       </P>
       <P>
         A shared <strong>AI analyst</strong> runs the other way round, and deliberately. It carries
@@ -375,7 +375,7 @@ function IamPage() {
         <strong>Saved analyses are not shared</strong>: a thread holds result samples fetched under
         its author&apos;s access, so recipients start their own. The grant is refused outright if
         the recipients&apos; model rules do not allow the analyst&apos;s pinned model.{" "}
-        <DocLink to="/docs/bi#ai-analyst">Full details in BI Workspace</DocLink>.
+        <DocLink to="/docs/bi/analyst#ai-analyst">Full details in BI Workspace</DocLink>.
       </P>
 
       <H2 id="signup">Signup policy and SSO</H2>

@@ -202,7 +202,7 @@ export function tileUrl(template: string, t: { z: number; x: number; y: number }
 }
 
 /** Where the docs say how to put streets under a point map. */
-export const MAP_TILES_DOCS = "/docs/bi#pointmap-tiles";
+export const MAP_TILES_DOCS = "/docs/bi/interactive#pointmap-tiles";
 
 /**
  * What a point map's lower-left corner says (R504). With street tiles, the

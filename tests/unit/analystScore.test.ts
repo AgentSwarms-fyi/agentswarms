@@ -41,7 +41,7 @@ const FNS = rd("src/utils/analystScore.functions.ts");
 const REGISTRY = rd("src/utils/tools/registry.server.ts");
 const DOCS = [
   rd("docs/BUSINESS_INTELLIGENCE.md"),
-  rd("src/routes/docs.bi.tsx"),
+  docsFamily("bi"),
   rd("docs/ML.md"),
   docsFamily("ml"),
 ];

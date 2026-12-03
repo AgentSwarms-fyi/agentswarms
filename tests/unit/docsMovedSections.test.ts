@@ -19,6 +19,12 @@ describe("a link to a section that moved", () => {
     expect(movedSectionHref("/docs/notebooks", "publish")).toBe(
       "/docs/notebooks/publishing#publish",
     );
+    // A connector is drawn by <Connector>, not an H3, and the index reads it
+    // too: the assistant has linked to /docs/data#c-snowflake.
+    expect(movedSectionHref("/docs/data", "c-snowflake")).toBe(
+      "/docs/data/connections#c-snowflake",
+    );
+    expect(movedSectionHref("/docs/data", "workbench")).toBe("/docs/data/workbench#workbench");
   });
 
   it("leaves a section that is still on the page where it is", () => {

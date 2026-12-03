@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import { COUNTRY_INDEX } from "@/components/bi/countryAtlas";
 import { buildUsAtlas, loadUsAtlas } from "@/components/bi/usAtlas";
 import { COMBO_LINE, comboColor, comboSeries } from "@/components/bi/biDrawHelpers";
@@ -372,7 +374,7 @@ describe("a pivot's totals", () => {
 
 describe("the docs", () => {
   it("explain each of the three, and the index finds them", () => {
-    const page = read("src/routes/docs.bi.tsx");
+    const page = docsFamily("bi");
     const index = read("src/components/docs/docsIndex.ts");
     for (const id of ["combo-measures", "us-state-maps", "pivot-measures"]) {
       expect(page, id).toContain(`id="${id}"`);

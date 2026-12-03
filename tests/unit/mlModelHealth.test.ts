@@ -185,7 +185,7 @@ describe("the sentence travels with the model", () => {
       expect(d).toMatch(/health travels with it/);
       expect(d).toMatch(/never measured/);
     }
-    for (const d of [rd("docs/BUSINESS_INTELLIGENCE.md"), rd("src/routes/docs.bi.tsx")]) {
+    for (const d of [rd("docs/BUSINESS_INTELLIGENCE.md"), docsFamily("bi")]) {
       expect(d).toMatch(/health/);
       expect(d).toMatch(/open drift alert/);
     }

@@ -1,0 +1,146 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { C, Callout, DocLink, DocsHeader, H2, NextPrev, P } from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/lakehouse_/tables")({
+  head: () => ({
+    meta: [
+      { title: "Managing lakehouse tables — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree.",
+      },
+      { property: "og:title", content: "Managing lakehouse tables — AgentSwarms Documentation" },
+      {
+        property: "og:description",
+        content: "History, materialized views, concurrency, maintenance and integrity.",
+      },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/lakehouse/tables" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/lakehouse/tables" }],
+  }),
+  component: LakehouseTablesPage,
+});
+
+function LakehouseTablesPage() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Data & analytics"
+        title="Managing lakehouse tables"
+        description="A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree."
+      />
+      <P>
+        Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. What happens to a table
+        over its life, and how to look after it.
+      </P>
+
+      <H2 id="history">A table&apos;s history and what changed</H2>
+      <P>
+        The table tab lists <strong>the snapshots that changed this table</strong>, newest first,
+        with what each did: created, inserted, deleted, altered. Click one to query the table as it
+        was then. <strong>rows</strong> beside a snapshot that inserted or deleted shows the rows it
+        changed, from DuckLake&apos;s change feed: what was inserted, what was deleted, and both
+        sides of an update. The feed starts at the snapshot that gave the table its current name. A
+        table under someone else&apos;s security policy shows no change feed to its readers: the
+        feed returns rows as they were, which the policy cannot filter. Its owner sees it whole.
+      </P>
+
+      <H2 id="matviews">Materialized views</H2>
+      <P>
+        A query whose answer is worth keeping becomes a table. <strong>Save as view</strong> in the
+        query editor stores the result and refreshes it on a schedule — manual, hourly, daily or
+        weekly — so a dashboard reads stored rows instead of recomputing. What you get is an
+        ordinary lakehouse table: queryable, joinable, partitionable, and governed by the same
+        chokepoint as everything else.
+      </P>
+      <P>
+        A refresh does only what the answer needs. When nothing the view reads has changed, it
+        leaves the table as it is and writes no rows. When the view filters one table without
+        aggregating, joining or limiting it, and that table only gained rows, it appends the
+        view&apos;s answer for the new rows alone. Anything else, or anything it cannot be sure of
+        (a changed definition or policy, a mount, <C>now()</C>, an update or a delete, its own table
+        written by something else), rebuilds it. <strong>Refresh</strong> on the table&apos;s tab
+        says which it did and why; <strong>Rebuild</strong> recomputes every row.
+      </P>
+      <P>
+        Three properties decide how it behaves when something goes wrong. A refresh is{" "}
+        <strong>one commit</strong> (a <C>CREATE OR REPLACE TABLE … AS query</C>, or an append, with
+        the record of what it read), so anyone querying mid-refresh sees the old rows or the new
+        ones, never a half-built table. A <strong>failed refresh keeps the previous data</strong> —
+        stale rows you can see and diagnose beat an empty table — and the table&apos;s badge reads{" "}
+        <strong>last refresh failed</strong>, beside the reason and the time of the refresh the rows
+        are from. And the definition is <strong>re-checked at every refresh</strong>, not just when
+        it was saved, so a grant revoked since then stops the refresh and a definition edited into a
+        write is refused rather than executed.
+      </P>
+      <P>
+        Rebuilds run as the view&apos;s owner, since a schedule has no session behind it, and ride
+        the same sweep as BI refreshes and ETL schedules — with the same compare-and-set claim, so
+        every replica can run the sweep without any view being rebuilt twice. Removing a view
+        forgets the definition and leaves the table: deleting your data because you removed a
+        schedule would be the wrong default.
+      </P>
+
+      <H2 id="concurrency">Concurrent writes</H2>
+      <P>
+        Two replicas writing at once is the case a shared catalog has to get right, so it was
+        measured rather than assumed. Concurrent <em>appends</em> to one table both commit — each
+        writes its own Parquet files and the catalog just orders the snapshots. Concurrent writes to
+        the <em>same rows</em> are different: one commits and the other&apos;s commit fails, and the
+        failed one applies <strong>nothing</strong> (verified with a 500-row insert bundled into the
+        losing transaction, of which zero rows survived).
+      </P>
+      <P>
+        That atomicity is what makes recovery safe. Because one statement per request runs in
+        autocommit, a failed commit means the statement did not happen — so re-running it applies it
+        exactly once, never twice. A losing write is retried automatically on a fresh connection,
+        since retrying on the snapshot that just lost would simply lose again, with exponential
+        backoff and jitter so two replicas that collided don&apos;t line up and collide again. Every
+        retry is counted in query history, so a contended table shows rising retry counts long
+        before anyone sees a failure. If retries run out you get a plain message saying the
+        statement was rolled back and nothing was applied.
+      </P>
+
+      <H2 id="maintenance">Maintenance and compaction</H2>
+      <P>
+        An hourly pass keeps things fast and small: flush rows still inlined in the catalog into
+        Parquet, merge adjacent small files (the biggest lever on scan speed), expire snapshots
+        older than 7 days, then delete the files only those snapshots referenced. Steps are
+        independent — one failing is logged and the rest still run.
+      </P>
+
+      <H2 id="integrity">When the catalog and the object store disagree</H2>
+      <P>
+        A table here is two things: rows of metadata in the catalog Postgres, and Parquet objects in
+        your object storage. <strong>Nothing keeps them together.</strong> Replace the object store,
+        empty a bucket, or restore a catalog backup from a different day, and the catalog goes on
+        describing files that are gone.
+      </P>
+      <Callout kind="warn" title="A broken table looks healthy">
+        <C>count(*)</C> is answered from the catalog&rsquo;s own <C>record_count</C> —{" "}
+        <strong>without reading a single Parquet</strong> — so a table whose data has vanished still
+        reports its full row count. Measured on an instance whose object store had been replaced:{" "}
+        <C>f1_standings</C> reported 21 rows and <C>orders</C> 4, and both returned HTTP 404 the
+        moment anyone opened them. The row count was the thing saying everything was fine.
+      </Callout>
+      <P>
+        So the Lakehouse checks. After the table list loads it lists the object store once, compares
+        it against the data files the catalog claims, and marks any affected table — showing how
+        many <em>unreadable rows</em> are behind the missing files instead of the metadata count. It
+        runs after the page renders and never blocks it.
+      </P>
+      <P>
+        Two deliberate limits: superseded files are ignored, since they are supposed to disappear
+        after compaction and flagging them would mark every compacted table broken; and if the
+        listing hits its ceiling the check reports nothing rather than guessing. There is no
+        automatic repair, because there is no correct one — the rows are gone. Re-import the table
+        from its source, or drop it.
+      </P>
+
+      <NextPrev current="/docs/lakehouse/tables" />
+    </>
+  );
+}

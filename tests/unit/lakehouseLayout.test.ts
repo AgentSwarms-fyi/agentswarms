@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import {
   adviseLayout,
   bucketCount,
@@ -327,7 +329,7 @@ describe("the wiring", () => {
     expect(page).toContain("Forget layout");
     expect(rd("docs/LAKEHOUSE.md")).toContain("**Clustering.**");
     expect(rd("docs/LAKEHOUSE.md")).toContain("LAKEHOUSE_CLUSTER_FILE_BYTES");
-    expect(rd("src/routes/docs.lakehouse.tsx")).toContain("Layout");
+    expect(docsFamily("lakehouse")).toContain("Layout");
     expect(rd("README.md")).toMatch(/clustering\s+with\s+a\s+layout\s+advisor/);
     expect(rd("CHANGELOG.md")).toContain("### Clustering and a layout advisor");
   });

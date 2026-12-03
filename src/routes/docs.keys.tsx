@@ -629,7 +629,7 @@ npm run backup`}</Code>
         </li>
         <li>
           Lakehouse files under a customer&apos;s key, on S3 and Cloud Storage:{" "}
-          <DocLink to="/docs/lakehouse" hash="customer-keys">
+          <DocLink to="/docs/lakehouse/security" hash="customer-keys">
             Lakehouse
           </DocLink>
           .

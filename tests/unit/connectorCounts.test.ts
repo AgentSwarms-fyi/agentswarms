@@ -15,6 +15,8 @@ import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 const rd = (p: string) => readFileSync(p, "utf8");
 
 /** Names in an exported `const X: T[] = [ "a", "b" ]` list. */
@@ -87,7 +89,7 @@ describe("every count written down matches the code", () => {
   it("catches the one that was actually wrong", () => {
     // The in-app data page said 7 while naming all seventeen in the same file.
     // Named explicitly so a future reader can see what this is protecting.
-    const page = rd("src/routes/docs.data.tsx");
+    const page = docsFamily("data");
     expect(page).toMatch(new RegExp(`${SAAS.length} app sources`));
     // The word boundary is load-bearing twice over. Without it the pattern
     // matches INSIDE "17 app sources" and fails on the corrected text. And

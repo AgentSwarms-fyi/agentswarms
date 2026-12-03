@@ -17,6 +17,8 @@ import { describe, expect, it } from "vitest";
 import { SAAS_PROVIDERS } from "@/utils/saas/types";
 import { EXTERNAL_WAREHOUSE_PROVIDERS } from "@/utils/warehouse/types";
 
+import { docsFamily } from "./docsPages";
+
 const SKIP = new Set(["node_modules", ".git", "dist", ".output", ".vinxi", "coverage"]);
 
 function walk(dir: string, test: (p: string) => boolean, out: string[] = []): string[] {
@@ -311,7 +313,8 @@ describe("connector counts in prose match the code", () => {
 });
 
 describe("connectors are documented, not just counted", () => {
-  const dataDocs = readFileSync("src/routes/docs.data.tsx", "utf8");
+  // The whole Data Catalog guide: its overview and its pages.
+  const dataDocs = docsFamily("data");
   const dataSources = readFileSync("docs/DATA_SOURCES.md", "utf8");
 
   it("names every provider that has fields of its own", () => {

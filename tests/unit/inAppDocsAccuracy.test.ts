@@ -295,7 +295,7 @@ describe("the semantic layer's vocabulary matches the code", () => {
   // documented name that does not exist is a query that silently returns
   // nothing useful. All verified correct; pinned because the lists are
   // exported constants that will grow.
-  const page = readFileSync("src/routes/docs.semantics.tsx", "utf8");
+  const page = docsFamily("semantics");
   const lib = readFileSync("src/lib/semanticLayer.ts", "utf8");
 
   const listOf = (name: string) => {
@@ -322,7 +322,7 @@ describe("the knowledge and API pages quote real values", () => {
     const kb = readFileSync("src/utils/tools/kb.server.ts", "utf8");
     const radius = kb.match(/const SNIPPET_RADIUS = (\d+)/)?.[1];
     expect(radius).toBeTruthy();
-    expect(readFileSync("src/routes/docs.knowledge.tsx", "utf8")).toContain(`${radius} characters`);
+    expect(docsFamily("knowledge")).toContain(`${radius} characters`);
   });
 
   it("the API key scopes are the ones the route accepts", () => {
@@ -691,7 +691,7 @@ describe("the debugging page describes the retention controls correctly", () => 
 });
 
 describe("the BI page states the numbers that decide whether a chart is right", () => {
-  const page = readFileSync("src/routes/docs.bi.tsx", "utf8");
+  const page = docsFamily("bi");
   const dash = readFileSync("src/lib/biDashboards.ts", "utf8");
   const agg = readFileSync("src/lib/biAggregate.ts", "utf8");
 

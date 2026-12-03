@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import { analystModelsAllowed, describeModelChoice, runAnalystTurn } from "@/lib/aiAnalyst";
 
 const rd = (p: string) => readFileSync(p, "utf8");
@@ -185,7 +187,7 @@ describe("the choice is stored, offered, and enforced", () => {
 
   it("the docs say an analyst is three choices", () => {
     expect(rd("docs/BUSINESS_INTELLIGENCE.md")).toContain("three choices and nothing else");
-    expect(rd("src/routes/docs.bi.tsx")).toContain("analyst is three choices");
+    expect(docsFamily("bi")).toContain("analyst is three choices");
     expect(rd("docs/ML.md")).toContain("Which models an analyst\nmay use is its own setting");
   });
 });

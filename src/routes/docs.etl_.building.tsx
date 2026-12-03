@@ -1,0 +1,192 @@
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  C,
+  Callout,
+  DocLink,
+  DocsHeader,
+  FieldList,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Table,
+} from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/etl_/building")({
+  head: () => ({
+    meta: [
+      { title: "Building a pipeline — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets.",
+      },
+      { property: "og:title", content: "Building a pipeline — AgentSwarms Documentation" },
+      { property: "og:description", content: "Canvas, code and AI; connections and credentials." },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/etl/building" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/etl/building" }],
+  }),
+  component: EtlBuildingPage,
+});
+
+function EtlBuildingPage() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Data & analytics"
+        title="Building a pipeline"
+        description="Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets."
+      />
+      <P>
+        Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. Three ways to make one,
+        and what it can reach.
+      </P>
+
+      <H2 id="building">Building one</H2>
+      <H3 id="canvas">The visual canvas</H3>
+      <P>
+        A pipeline is a graph: source nodes on the left, transform nodes in the middle, target nodes
+        on the right, connected by dragging between handles. Multiple sources can feed a join or a
+        union; one output can branch to several targets. Click a node to configure it in the side
+        panel; the <strong>Code</strong> toggle shows the exact Python the graph compiles to — what
+        you see is literally what a run executes. A graph that isn&apos;t valid yet (a join with one
+        input, an unconnected node) still saves; the canvas shows what to fix, and the run button
+        refuses until it compiles.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Sources",
+            body: (
+              <>
+                A Data Catalog asset (any table, view, file or dataset the catalog crawled), object
+                storage files (CSV, TSV, JSON, JSONL, Parquet, Excel — the datasets the crawl found,
+                or a glob like <C>raw/orders/*.csv</C>), a database or warehouse table or SQL query,
+                an HTTP API returning JSON, a platform dataset (uploads, prep outputs,
+                connector-synced tables), a Lakehouse table, a Kafka, Kinesis or Pub/Sub stream, or
+                custom Python.
+              </>
+            ),
+          },
+          {
+            name: "Transforms",
+            body: "Filter, select, rename, derive, join (inner/left/right/outer), union, aggregate (group by with sum/mean/min/max/count/…), sort, deduplicate, fill or drop nulls, limit, quality gate (validate columns; fail, warn or drop on violation), SQL over the incoming frame, or custom Python.",
+          },
+          {
+            name: "Targets",
+            body: (
+              <>
+                Object storage (Parquet, CSV or JSONL under{" "}
+                <C>&lt;bucket&gt;/&lt;dataset&gt;/&lt;table&gt;/</C>) or a database/warehouse table
+                — each with <C>replace</C>, <C>append</C> or <C>merge</C> (upsert on primary keys).
+                SQL-family databases load over SQLAlchemy; Snowflake, BigQuery and Databricks load
+                through their native bulk paths using the connection you already added. Bucket
+                targets can also write Delta Lake or Iceberg tables instead of plain files, and a
+                Lakehouse target writes ACID, snapshotted tables into the built-in warehouse.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        <strong>Nothing is typed that the platform already knows.</strong> A connection, then its
+        schema, then a table; a bucket, then a folder, then a dataset; a lakehouse schema, then a
+        table; a catalog source, then its schema or folder, then an asset; secrets by name; AWS
+        regions. Every one is a picker, each level narrowing the next, and a target that may create
+        something offers <em>New …</em> before asking for a name. Each pick reports its columns, so
+        the incremental cursor, the merge keys and the transforms downstream are picked too, before
+        any preview has run. What stays a field is what only you know: a URL, a topic, an
+        expression, a query.
+      </P>
+      <H3 id="code">Code</H3>
+      <P>
+        A full-height Python editor. The contract is small: define <C>entrypoint(inputs=None)</C>,
+        return a JSON-able metrics dict (at minimum <C>{"{'rows_loaded': n}"}</C>), read credentials
+        from environment variables, and list the packages you import under Requirements — they are
+        installed in the sandbox before the run. Ejecting a canvas pipeline hands you its compiled
+        Python as a starting point (one-way: edited code cannot be turned back into a graph).
+      </P>
+      <H3 id="ai">AI generate and refine</H3>
+      <P>
+        The AI assist panel drafts a pipeline from a brief, or refines the current code from an
+        instruction (“add retry logic to the fetch”, “partition by month”). It uses{" "}
+        <strong>your</strong> connected provider and the shared model picker, so IAM model rules
+        apply here exactly as in BI, and drafts follow the runtime contract — credentials from the
+        environment, never literals. A draft is only ever text in the editor until you review, save
+        and run it.
+      </P>
+
+      <H2 id="connections">Connections and supported systems</H2>
+      <P>
+        Pipelines reuse the connections the rest of the product already governs — object-storage
+        sources from the <DocLink to="/docs/data">Data Catalog</DocLink> (AWS S3, MinIO, R2, Spaces,
+        B2, GCS in S3-compat mode) and database connections from{" "}
+        <DocLink to="/docs/data">Data sources</DocLink>, including ones shared with you through{" "}
+        <DocLink to="/docs/iam">IAM</DocLink>. Credentials are resolved server-side at run start and
+        delivered into the sandbox process only.
+      </P>
+      <Table
+        headers={["Database family", "Providers", "Source", "Target"]}
+        rows={[
+          [
+            "PostgreSQL wire",
+            "PostgreSQL, CockroachDB, TimescaleDB, AlloyDB, Greenplum, YugabyteDB",
+            "✓",
+            "✓",
+          ],
+          ["MySQL wire", "MySQL, MariaDB, SingleStore, StarRocks, Doris, PlanetScale", "✓", "✓"],
+          ["SQL Server wire", "SQL Server, Azure Synapse", "✓", "✓"],
+          [
+            "Own protocols",
+            "Snowflake, BigQuery, Redshift, Databricks, Trino, Athena, Oracle, ClickHouse",
+            "stage via object storage",
+            "stage via object storage",
+          ],
+        ]}
+      />
+      <Callout kind="info" title="Why some systems say “stage via object storage”">
+        Those systems authenticate in ways that cannot ride a plain connection URL into a sandbox
+        (IAM roles, token-only auth, service accounts). Land Parquet in a bucket they can read
+        instead — every one of them ingests object storage natively, and the pipeline refuses at
+        save time with this exact guidance rather than failing inside a container.
+      </Callout>
+
+      <H2 id="credentials">Credentials and secrets</H2>
+      <P>
+        Storage nodes resolve their catalog source&apos;s credentials; database nodes resolve their
+        connection&apos;s. Each node&apos;s variables are namespaced by its id (visible in the
+        generated code), and storage access stays scoped to the source&apos;s configured bucket
+        prefix. Code-mode pipelines get the pipeline-level destination as:
+      </P>
+      <Table
+        headers={["Variable", "Meaning"]}
+        rows={[
+          [
+            <C key="a">ETL_DEST_BUCKET_URL</C>,
+            "s3://bucket[/prefix] — scoped to the source's configured prefix",
+          ],
+          [<C key="b">ETL_DEST_ENDPOINT_URL</C>, "Custom endpoint (MinIO et al.); unset on AWS"],
+          [<C key="c">ETL_DEST_ACCESS_KEY_ID</C>, "Access key"],
+          [<C key="d">ETL_DEST_SECRET_ACCESS_KEY</C>, "Secret key"],
+        ]}
+      />
+      <P>
+        Anything else the code needs — an API token, a password for a system without a stored
+        connection — is bound under Settings → Secret bindings, a row each: the environment
+        variable, and one of your <DocLink to="/docs/secrets">Secrets</DocLink> picked by name
+        (stored as <C>{"KEY={{secret:NAME}}"}</C>). It arrives the same way. A save refuses a
+        binding that does not name a secret. Everything in a run&apos;s environment is readable by
+        the pipeline&apos;s own code, so only secrets the pipeline&apos;s owner owns resolve into
+        it, and a connection shared with them is refused with a message saying so: a pipeline runs
+        only on connections its owner owns. A binding that fails to resolve is dropped rather than
+        failing the run, so the code that needed it reports a missing variable — far easier to
+        diagnose than a run that never starts.
+      </P>
+
+      <NextPrev current="/docs/etl/building" />
+    </>
+  );
+}

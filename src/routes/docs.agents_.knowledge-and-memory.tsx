@@ -180,7 +180,7 @@ function AgentsKnowledgeMemoryPage() {
         when it was added, and the question is embedded with that one. If the agent owned the
         setting, an agent on two collections embedded by different models would get confident
         nonsense from at least one of them, with no error. See{" "}
-        <DocLink to="/docs/knowledge" hash="pipeline">
+        <DocLink to="/docs/knowledge/indexing" hash="pipeline">
           how ingest works
         </DocLink>
         .

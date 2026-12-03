@@ -207,7 +207,7 @@ function IntegrationsDoc() {
       <H2 id="slack">Ask an AI Analyst from Slack</H2>
       <P>
         The <strong>Slack</strong> tab authorises Slack workspaces to run one of your{" "}
-        <DocLink to="/docs/bi" hash="ai-analyst">
+        <DocLink to="/docs/bi/analyst" hash="ai-analyst">
           AI Analysts
         </DocLink>{" "}
         with a slash command. Someone types <C>/ask</C> in a channel, the analyst answers there, and

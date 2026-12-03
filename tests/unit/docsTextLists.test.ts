@@ -17,7 +17,7 @@ const section = (route: string, id: string) =>
 
 describe("a field list", () => {
   it("is read as each field's name and what it says", () => {
-    const more = section("/docs/bi", "fields-more");
+    const more = section("/docs/bi/building", "fields-more");
     expect(more?.heading).toBe("More values, column titles and totals");
     expect(more?.text).toContain("Totals row: On by default.");
     expect(more?.text).toContain("Column title: Each table column's style button");
@@ -82,7 +82,9 @@ describe("a checklist", () => {
 
 describe("a connector", () => {
   const connectors = DOCS_TEXT.filter(
-    (s) => s.route === "/docs/data" && s.text.includes("Field — Required — Example / notes:"),
+    (s) =>
+      s.route === "/docs/data/connections" &&
+      s.text.includes("Field — Required — Example / notes:"),
   );
 
   it("is a section of its own, under its own heading", () => {
@@ -113,7 +115,7 @@ describe("every section", () => {
   });
 
   it("keeps the whole of a long one", () => {
-    const fields = section("/docs/bi", "fields");
+    const fields = section("/docs/bi/building", "fields");
     expect(fields).toBeDefined();
     expect(fields!.text.length).toBeGreaterThan(2400);
   });
@@ -128,9 +130,9 @@ describe("found by the assistant", () => {
 
   it.each([
     // A field list.
-    ["why does the table not total the year column", "/docs/bi#fields-more"],
+    ["why does the table not total the year column", "/docs/bi/building#fields-more"],
     // A connector's own section.
-    ["what does a Snowflake connection need", "/docs/data#c-snowflake"],
+    ["what does a Snowflake connection need", "/docs/data/connections#c-snowflake"],
     // Steps.
     [
       "how do I link a knowledge collection to an agent",

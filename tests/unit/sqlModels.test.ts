@@ -8,6 +8,8 @@
 // Order is the whole feature. A layer that builds a fact before the staging
 // table it reads is worse than no layer, because it produces an answer.
 import { describe, it, expect } from "vitest";
+
+import { docsFamily } from "./docsPages";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -419,7 +421,7 @@ describe("the wiring", () => {
     expect(e2e).toContain("Define metrics on this");
     // In-app too, where someone actually reads it.
     expect(rd("src/routes/docs.sql-models.tsx")).toContain('to="/docs/semantics"');
-    expect(rd("src/routes/docs.semantics.tsx")).toContain('to="/docs/sql-models"');
+    expect(docsFamily("semantics")).toContain('to="/docs/sql-models"');
   });
 
   it("is on the rail, in both the app and the docs, and documented in each", () => {

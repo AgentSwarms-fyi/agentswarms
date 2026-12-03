@@ -168,7 +168,7 @@ describe("the docsPages helper reads a guide whole", () => {
   });
 
   it("a guide that was never split is just its page", () => {
-    expect(docsFamilyFiles("bi")).toEqual(["src/routes/docs.bi.tsx"]);
+    expect(docsFamilyFiles("sheets")).toEqual(["src/routes/docs.sheets.tsx"]);
   });
 
   it("names an unknown guide instead of returning nothing", () => {
@@ -194,7 +194,7 @@ describe("the reading aids", () => {
 
 describe("the AI Analyst section has subsections", () => {
   it("one per topic, in reading order", () => {
-    const bi = rd("src/routes/docs.bi.tsx");
+    const bi = docsFamily("bi");
     const at = bi.indexOf('<H2 id="ai-analyst">');
     const section = bi.slice(at, bi.indexOf("<H2 ", at + 1));
     expect([...section.matchAll(/<H3 id="([a-z-]+)">/g)].map((m) => m[1])).toEqual([

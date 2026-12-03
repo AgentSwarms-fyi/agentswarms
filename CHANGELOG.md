@@ -170,6 +170,29 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The BI Workspace, Knowledge Base, Data Catalog, ETL Pipelines,
+  Lakehouse and Semantic Layer guides are split into pages.** BI Workspace, at 2,847 lines the
+  longest page in the handbook, opens on a map of its tasks, with the AI
+  Analyst, building a dashboard, visuals and design, interactivity and
+  insights, sharing and publishing, and paginated reports as pages. The
+  Data Catalog overview keeps
+  choosing a source, uploading, troubleshooting and use cases; connecting a
+  source (every connector's fields, sharing, apps, staying connected), the
+  catalog (a dataset's page, agent access) and the SQL workbench (engines,
+  query history) each have a page of their own. A link to a connector's old
+  address, such as `/docs/data#c-snowflake` in a past assistant answer, opens
+  it on its new page. ETL Pipelines keeps when to use one, samples and its
+  limits on the overview, with building, running and scheduling,
+  delivering, and operating on pages of their own. Lakehouse keeps what it
+  is, working in it, scale and use cases, with querying, managing tables,
+  security, and sharing and interop as pages. Semantic Layer keeps who uses
+  it and when a metric beats plain SQL, with building a model, trust
+  checks, a worked example, and sharing and certifying as pages. Knowledge
+  Base keeps attaching a collection, fixing a wrong answer and use cases,
+  with adding sources, indexing and search, recipes by content, and
+  sharing as pages. The Developer workspace
+  guide gains what to have in place first and its key terms.
+
 - **The handbook opens on tasks, and the Agent Builder guide covers every
   field.** The docs home starts from what you want to do, shows what is
   new, and lists every guide with its pages. Each guide with pages of its

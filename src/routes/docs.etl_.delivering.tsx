@@ -1,0 +1,152 @@
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  C,
+  Callout,
+  DocLink,
+  DocsHeader,
+  H2,
+  NextPrev,
+  P,
+  Steps,
+  UL,
+} from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/etl_/delivering")({
+  head: () => ({
+    meta: [
+      { title: "Delivering a pipeline's data — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "Writing a pipeline's results back into a SaaS tool, and where its data goes next: the lakehouse, dashboards, agents and other systems.",
+      },
+      { property: "og:title", content: "Delivering a pipeline's data — AgentSwarms Documentation" },
+      { property: "og:description", content: "Reverse ETL and where the data goes next." },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/etl/delivering" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/etl/delivering" }],
+  }),
+  component: EtlDeliveringPage,
+});
+
+function EtlDeliveringPage() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Data & analytics"
+        title="Delivering a pipeline's data"
+        description="Writing a pipeline's results back into a SaaS tool, and where its data goes next: the lakehouse, dashboards, agents and other systems."
+      />
+      <P>
+        Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. Where a pipeline's output
+        can go once it has run.
+      </P>
+
+      <H2 id="reverse-etl-saas">Reverse ETL into a SaaS tool</H2>
+      <P>
+        The <strong>SaaS tool</strong> target pushes rows back into HubSpot or Salesforce through a
+        connection you have already made — the same one that syncs contacts <em>in</em> syncs them
+        back <em>out</em>, so there is no second copy of the CRM&apos;s credential to manage. Pick
+        the connection, the object, and the column that identifies a record: a HubSpot unique
+        property such as <C>email</C>, or a Salesforce External ID field. Every other column is sent
+        as a field, and it is an upsert — the same row twice updates rather than duplicates.
+      </P>
+      <Callout title="Why not just the HTTP API target">
+        These APIs answer <C>200</C> and report per-record failures inside the body. The HTTP target
+        checks the status code, sees 200, and records every row as loaded — so a run that pushed
+        5,000 contacts and had 4,000 rejected shows as a complete success, and nobody finds out
+        until somebody asks the CRM why the numbers are wrong. This target reads HubSpot&apos;s{" "}
+        <C>numErrors</C> and Salesforce&apos;s per-record <C>success</C> flag and fails the run,
+        naming what was rejected.
+      </Callout>
+      <UL>
+        <li>
+          <strong>The batch cap is applied for you.</strong> HubSpot takes 100 records per request
+          and Salesforce 200; exceeding it rejects the whole batch, not one record.
+        </li>
+        <li>
+          <strong>The id column is checked before the first request</strong>, because otherwise
+          every record is rejected one batch at a time.
+        </li>
+        <li>
+          <strong>Only HubSpot and Salesforce can be written to.</strong> Stripe, Shopify, Jira,
+          Zendesk and Google Sheets are read-only here — creating a charge or an issue from a
+          nightly pipeline is a different kind of decision.
+        </li>
+        <li>
+          <strong>A shared connection can be read from but not written to.</strong> Pushing records
+          into somebody else&apos;s CRM is a bigger step than reading rows out of it, so reverse-ETL
+          targets resolve owner-only.
+        </li>
+        <li>
+          <strong>Partial batches are not rolled back.</strong> One bad record does not block the
+          rest; the run fails with the rejections named, and re-running is safe because an upsert on
+          the same key updates rather than duplicates.
+        </li>
+      </UL>
+      <P>
+        The CRM&apos;s host must be on the egress allow-list (<C>api.hubapi.com</C>, or your
+        Salesforce My Domain) under <strong>Admin → Developer runtime</strong>. A run blocked by the
+        proxy says so by name rather than leaving you with a bare 403.
+      </P>
+
+      <H2 id="ecosystem">Where the data goes next</H2>
+      <Steps
+        items={[
+          {
+            title: "The run loads tables into your destination",
+            body: "Files under dataset/table folders in a bucket, or rows in a database table. Every target reports the schema it loaded in the run's metrics.",
+          },
+          {
+            title: "The destination is re-crawled automatically",
+            body: "After every successful run the linked catalog source is crawled, so new tables appear as assets without waiting for a crawl schedule.",
+          },
+          {
+            title: "Streaming sources: Kafka, Kinesis, Pub/Sub",
+            body: "A Kafka / Redpanda topic, a Kinesis stream or a Pub/Sub subscription is a source node read in micro-batches on the schedule: each run continues from where the last one durably loaded (offsets per partition, sequence numbers per shard, kept as the engine cursor and persisted only when the load committed - at-least-once, never lost), up to a message cap or until the stream goes quiet. Rows carry the payload's fields plus _stream_* metadata; credentials are secrets by name; the broker host must be on the sandbox egress allow-list.",
+          },
+          {
+            title: "Streamed rows and reverse ETL",
+            body: "Push JSON rows to /api/etl/ingest under the pipeline's trigger token and an ingest source drains them exactly once per run. On the way out, an HTTP API target sends rows to any external endpoint in authenticated JSON batches.",
+          },
+          {
+            title: "Change data capture from PostgreSQL",
+            body: "A database source in CDC mode streams inserts, updates and deletes from a logical-replication slot the engine creates and manages. Point it at a Delta merge target and you get a continuously-applied mirror of the source table — deletes included.",
+          },
+          {
+            title: "Failures reach you where you work",
+            body: "Per-pipeline alerts on failure, recovery, or every success — delivered in-app and mirrored to the Slack, Teams, Discord or webhook channels connected on the Integrations page.",
+          },
+          {
+            title: "Preview any node on sampled data",
+            body: "Select a node and Preview data runs its upstream steps in the sandbox on sampled sources, showing the rows and column types that node produces — before anything is loaded anywhere.",
+          },
+          {
+            title: "Every meaningful save is a version",
+            body: "The Settings tab keeps a version history of the pipeline's graph and code. Restore any version with one click — the restore itself becomes the newest version, so nothing is ever lost.",
+          },
+          {
+            title: "Schema drift is caught before the load",
+            body: "Targets can evolve silently (default), warn, or fail on drift. Strict targets compare the incoming frame against last run's stored shape and abort before writing — the error names exactly which columns were added, removed or retyped.",
+          },
+          {
+            title: "Quality gates keep bad rows out",
+            body: "A Quality gate transform checks columns mid-pipeline — not null, unique, in range, regex, allowed values, minimum row count. Per rule, a violation fails the run, warns, or drops the offending rows; every outcome lands in the run's quality metrics and [quality] log lines.",
+          },
+          {
+            title: "Lineage is registered in the catalog",
+            body: "Each run records which sources fed which produced assets. Open an asset in the Data Catalog and the drawer shows its upstream edges — a storage path, a database table, an API URL, or a Python script.",
+          },
+          {
+            title: "Everything downstream can use it",
+            body: "Catalog assets back BI dashboards, AI Analyst questions, agent SQL tools and swarm retrieve nodes — loaded data is queryable the moment the crawl lands.",
+          },
+        ]}
+      />
+
+      <NextPrev current="/docs/etl/delivering" />
+    </>
+  );
+}

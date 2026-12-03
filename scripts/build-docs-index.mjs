@@ -57,8 +57,25 @@ for (const file of fs
   const src = fs.readFileSync(path.join(ROUTES, file), "utf8");
   const title = plain(src.match(/<DocsHeader[\s\S]*?title="([^"]+)"/)?.[1] ?? "");
   const description = plain(src.match(/<DocsHeader[\s\S]*?description="([^"]+)"/)?.[1] ?? "");
-  const headings = [...src.matchAll(/<H([23])\s+id="([^"]+)"\s*>([\s\S]*?)<\/H\1>/g)]
-    .map((m) => ({ id: m[2], text: plain(m[3]), level: Number(m[1]) }))
+  const headings = [
+    ...[...src.matchAll(/<H([23])\s+id="([^"]+)"\s*>([\s\S]*?)<\/H\1>/g)].map((m) => ({
+      at: m.index,
+      id: m[2],
+      text: plain(m[3]),
+      level: Number(m[1]),
+    })),
+    // A connector on the Data Catalog guide is a heading of its own, drawn by
+    // <Connector id title>; without it, a link to one (as the assistant gives
+    // them) could not be followed to the page it moved to.
+    ...[...src.matchAll(/<Connector\s+id="([^"]+)"\s+title="([^"]+)"/g)].map((m) => ({
+      at: m.index,
+      id: m[1],
+      text: plain(m[2]),
+      level: 3,
+    })),
+  ]
+    .sort((a, b) => a.at - b.at)
+    .map(({ id, text, level }) => ({ id, text, level }))
     .filter((h) => h.text);
   // Inline literals — chart types, tool ids, environment variables, field
   // names — are what people actually type into a search box, and almost none

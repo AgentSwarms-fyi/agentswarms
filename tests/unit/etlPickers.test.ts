@@ -5,6 +5,8 @@
 // asset, the reverse-ETL target's bearer token as a picked secret, and the
 // editor's pickers standing where the typed fields were.
 import { describe, expect, it } from "vitest";
+
+import { docsFamily } from "./docsPages";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -375,7 +377,7 @@ describe("the wiring", () => {
 
   it("the docs say so", () => {
     expect(rd("docs/ETL_PIPELINES.md")).toContain("## Picking sources and targets");
-    expect(flat(rd("src/routes/docs.etl.tsx"))).toContain("A Data Catalog asset");
+    expect(flat(docsFamily("etl"))).toContain("A Data Catalog asset");
     expect(rd("README.md")).toContain("Data Catalog assets");
   });
 });

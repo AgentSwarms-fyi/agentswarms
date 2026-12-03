@@ -8,6 +8,8 @@
 // and column exist in the migration and the trigger, the cap is a setting,
 // and the docs say so.
 import { describe, expect, it } from "vitest";
+
+import { docsFamily } from "./docsPages";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -365,9 +367,11 @@ describe("the wiring", () => {
       expect(doc, f).toContain("access_note");
       expect(doc, f).toContain("AI_GATEWAY_METRICS_MAX_ROWS");
     }
-    for (const f of ["docs/SEMANTIC_LAYER.md", "src/routes/docs.semantics.tsx"]) {
-      expect(flat(rd(f)), f).toContain("/api/v1/metrics/query");
-    }
+    // The in-app guide is a family of pages; it is read whole.
+    expect(flat(rd("docs/SEMANTIC_LAYER.md"))).toContain("/api/v1/metrics/query");
+    expect(flat(docsFamily("semantics")), "the Semantic Layer guide").toContain(
+      "/api/v1/metrics/query",
+    );
     expect(rd("README.md")).toContain("`/api/v1/metrics`");
   });
 });

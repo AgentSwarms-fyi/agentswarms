@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import {
   categoryColors,
   fitView,
@@ -278,7 +280,7 @@ describe("settings and wiring", () => {
       expect(read(p)).not.toMatch(/canEdit/);
     }
     // The docs anchor the note links to exists.
-    expect(read("src/routes/docs.bi.tsx")).toContain(`id="${MAP_TILES_DOCS.split("#")[1]}"`);
+    expect(docsFamily("bi")).toContain(`id="${MAP_TILES_DOCS.split("#")[1]}"`);
   });
 
   it("runs a live widget with the dashboard's own definitions, on any page", () => {

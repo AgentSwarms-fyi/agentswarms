@@ -414,8 +414,10 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
       </P>
       <P>
         The model writes the query first, and the chart is chosen once its rows are back, from{" "}
-        <DocLink to="/docs/bi#generate-every-visual">every visual the BI builder offers</DocLink>,
-        with the columns it names checked against those rows. A question about a table the agent
+        <DocLink to="/docs/bi/building#generate-every-visual">
+          every visual the BI builder offers
+        </DocLink>
+        , with the columns it names checked against those rows. A question about a table the agent
         cannot read gets no chart, rather than a chart of another table under its title. When an
         answer arrives without a chart, the server log says why in one line,{" "}
         <C>[embed-bi] owner &lt;id&gt;: no chart: &lt;reason&gt;</C> (no tables, no SQL, a failed

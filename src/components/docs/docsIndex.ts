@@ -552,154 +552,28 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "route": "/docs/bi",
     "title": "BI Workspace",
     "description": "Dashboards built on the same catalog, prepared tables and metrics your agents use — so a chart and an agent answering about it cannot disagree.",
+    "terms": [],
+    "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/analyst",
+    "title": "Asking the AI Analyst",
+    "description": "The AI Analyst: governed steps, predictions, what-if scenarios, verified answers and the self-check, charts and pinning, concurrency and schedules, sharing, provenance and export.",
     "terms": [
-      "#rrggbb",
-      "$1.0M",
-      "$837.9k",
-      "$837k",
-      "**bold**",
-      ".client.com",
-      ".env",
-      "1/31/2025",
-      "2.6×",
-      "2024-11",
-      "2024-12",
-      "2024-Q4",
-      "2024-W45",
-      "2025-01-31",
-      "2026-07",
-      "2026-Q3",
-      "2026-W05",
-      "34",
-      "36",
-      "410,379.26",
-      "AVG",
-      "COUNT",
-      "EMEA-2025-100111",
-      "Heatwave",
-      "LANG",
-      "LIMIT",
-      "LOCAL_ENGINE=alasql",
-      "MAX",
-      "MIN",
-      "NY",
-      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
-      "REPORT_EMAIL_DOMAINS",
-      "RESEND_API_KEY",
-      "SELECT",
-      "SMTP_HOST",
-      "SUM",
-      "US-NY",
-      "VITE_BI_SNAPSHOT_ROWS_CAP",
-      "VITE_MAP_TILES_ATTRIBUTION",
-      "VITE_MAP_TILES_URL",
-      "annotations",
       "answer",
-      "area",
-      "avg",
-      "badge",
-      "bar",
-      "barrace",
-      "between",
-      "boxplot",
-      "bubblemap",
-      "bump",
-      "calendar",
-      "cards",
       "caveats",
-      "client.com",
-      "columnFormats",
-      "combo",
-      "compare",
-      "contains",
-      "controls",
-      "count",
-      "count_distinct",
-      "currency",
-      "date",
-      "dateGrain",
-      "decimals",
-      "drillFields",
-      "eq",
-      "flag",
-      "forecast",
-      "format",
-      "funnel",
-      "gauge",
-      "gp_*",
-      "gt",
-      "gte",
-      "hbar",
-      "heatmap",
-      "http://",
-      "https://",
-      "image",
-      "insight",
-      "is",
-      "journey",
-      "kpi",
       "lake.sales.orders",
-      "legend",
-      "line",
-      "logScale",
-      "lt",
-      "lte",
-      "m/d/yyyy",
-      "mailto:",
-      "map",
-      "matrix",
-      "max",
-      "max_",
-      "min",
-      "min_",
-      "movingAverage",
-      "neq",
-      "nightingale",
-      "ontology",
       "order_id",
-      "page",
-      "pareto",
-      "percentStack",
-      "pictogram",
-      "pie",
-      "pointmap",
       "predicted_",
       "prediction",
       "probability",
-      "radar",
-      "radialbar",
-      "range",
-      "revenue",
-      "rules",
-      "running",
-      "saas_sales",
-      "sales.orders",
-      "sankey",
-      "scale",
-      "scatter",
-      "scolumn",
-      "score",
-      "seriesField",
-      "shbar",
-      "ship_mode",
-      "smallmultiples",
-      "state",
-      "sum",
-      "sum(amount)",
-      "table",
-      "text",
-      "total_points",
-      "treemap",
-      "trend",
-      "value",
-      "value2",
-      "valueField",
-      "waterfall",
-      "wordcloud",
-      "xBands",
-      "xField",
-      "yField",
-      "zoomBar"
+      "score"
     ],
     "headings": [
       {
@@ -746,7 +620,42 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "analyst-provenance",
         "text": "Provenance and export",
         "level": 3
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/building",
+    "title": "Building a dashboard",
+    "description": "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, and how a widget gets its data.",
+    "terms": [
+      "1/31/2025",
+      "2024-11",
+      "2024-12",
+      "2024-Q4",
+      "2024-W45",
+      "2025-01-31",
+      "2026-07",
+      "AVG",
+      "COUNT",
+      "LOCAL_ENGINE=alasql",
+      "MAX",
+      "MIN",
+      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
+      "SELECT",
+      "SUM",
+      "VITE_BI_SNAPSHOT_ROWS_CAP",
+      "avg",
+      "count",
+      "count_distinct",
+      "m/d/yyyy",
+      "max",
+      "min",
+      "saas_sales",
+      "sum",
+      "sum(amount)",
+      "total_points"
+    ],
+    "headings": [
       {
         "id": "build",
         "text": "Building a dashboard",
@@ -816,7 +725,334 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "incremental",
         "text": "Incremental refresh",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/interactive",
+    "title": "Making a dashboard interactive",
+    "description": "Filters and drill, parameters people pick, clicks that open a page, and AI insights whose every figure is checked.",
+    "terms": [
+      "$1.0M",
+      "$837.9k",
+      "$837k",
+      ".env",
+      "2.6×",
+      "410,379.26",
+      "LIMIT",
+      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
+      "VITE_MAP_TILES_ATTRIBUTION",
+      "VITE_MAP_TILES_URL",
+      "http://",
+      "https://",
+      "revenue",
+      "valueField",
+      "yField"
+    ],
+    "headings": [
+      {
+        "id": "interactive",
+        "text": "Making it interactive",
+        "level": 2
       },
+      {
+        "id": "parameters",
+        "text": "Parameters: values people pick that the query reads",
+        "level": 2
+      },
+      {
+        "id": "top-n",
+        "text": "Top N with a slider",
+        "level": 3
+      },
+      {
+        "id": "pointmap-tiles",
+        "text": "Streets under a point map",
+        "level": 3
+      },
+      {
+        "id": "bike-share",
+        "text": "Walkthrough: bike share rides from the lakehouse",
+        "level": 3
+      },
+      {
+        "id": "click-actions",
+        "text": "Clicks that open a page, and titles that say what is picked",
+        "level": 2
+      },
+      {
+        "id": "insights",
+        "text": "AI insights",
+        "level": 2
+      },
+      {
+        "id": "verified-figures",
+        "text": "Every figure is checked before you see it",
+        "level": 3
+      },
+      {
+        "id": "partial-results",
+        "text": "A result that is only part of the data says so",
+        "level": 3
+      },
+      {
+        "id": "title-claims",
+        "text": "A title is a claim, and it is checked too",
+        "level": 3
+      },
+      {
+        "id": "chart-fields",
+        "text": "A chart names its columns, and those are checked too",
+        "level": 3
+      },
+      {
+        "id": "stale-prose",
+        "text": "Written insight is withdrawn when its figures stop holding",
+        "level": 3
+      },
+      {
+        "id": "one-of-many",
+        "text": "A single-value card says which row it is showing",
+        "level": 3
+      },
+      {
+        "id": "scan",
+        "text": "Scan — computed, not generated",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/reports",
+    "title": "Paginated reports",
+    "description": "Paginated reports: blocks, reusing a dashboard's widgets, parameters, a block's own query, pictures and barcodes, page setup, long tables, AI generation, export and schedules.",
+    "terms": [
+      ".client.com",
+      "EMEA-2025-100111",
+      "LANG",
+      "REPORT_EMAIL_DOMAINS",
+      "RESEND_API_KEY",
+      "SMTP_HOST",
+      "client.com",
+      "date",
+      "order_id",
+      "page",
+      "saas_sales",
+      "ship_mode"
+    ],
+    "headings": [
+      {
+        "id": "paginated",
+        "text": "Paginated reports",
+        "level": 2
+      },
+      {
+        "id": "report-blocks",
+        "text": "Blocks",
+        "level": 3
+      },
+      {
+        "id": "report-reuse",
+        "text": "Reusing a dashboard's widgets",
+        "level": 3
+      },
+      {
+        "id": "report-params",
+        "text": "Parameters: one report, any order or month",
+        "level": 3
+      },
+      {
+        "id": "report-queries",
+        "text": "A block's own query",
+        "level": 3
+      },
+      {
+        "id": "report-fields",
+        "text": "Fields from one record",
+        "level": 3
+      },
+      {
+        "id": "report-pictures",
+        "text": "Pictures and barcodes",
+        "level": 3
+      },
+      {
+        "id": "report-page",
+        "text": "Page setup, header and footer",
+        "level": 3
+      },
+      {
+        "id": "report-tables",
+        "text": "How a long table breaks",
+        "level": 3
+      },
+      {
+        "id": "report-ai",
+        "text": "Generating a report with AI",
+        "level": 3
+      },
+      {
+        "id": "report-export",
+        "text": "Export",
+        "level": 3
+      },
+      {
+        "id": "report-schedule",
+        "text": "Sending a report on a schedule",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/sharing",
+    "title": "Sharing, alerts and publishing",
+    "description": "Keeping a dashboard current, alerts and scheduled reports, sharing, export and embedding, versioning and promotion, and what to do when a dashboard is slow.",
+    "terms": [
+      "lake.sales.orders",
+      "sales.orders"
+    ],
+    "headings": [
+      {
+        "id": "alerts",
+        "text": "Alerts and scheduled reports",
+        "level": 2
+      },
+      {
+        "id": "keep-current",
+        "text": "Keeping a dashboard current",
+        "level": 3
+      },
+      {
+        "id": "dashboard-schedule",
+        "text": "Sending a dashboard on a schedule",
+        "level": 3
+      },
+      {
+        "id": "sharing",
+        "text": "Sharing, export and embedding",
+        "level": 2
+      },
+      {
+        "id": "deck",
+        "text": "Export as a PowerPoint deck",
+        "level": 3
+      },
+      {
+        "id": "restricted-shares",
+        "text": "Row filters and hidden columns on shares",
+        "level": 3
+      },
+      {
+        "id": "lifecycle",
+        "text": "Versioning and promotion",
+        "level": 2
+      },
+      {
+        "id": "performance",
+        "text": "If a dashboard is slow",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/bi/visuals",
+    "title": "Choosing and styling visuals",
+    "description": "All 38 chart types with the fields each needs, designing a dashboard around its subject, number formatting, and analytics options such as reference lines and conditional formatting.",
+    "terms": [
+      "#rrggbb",
+      "**bold**",
+      "2026-07",
+      "2026-Q3",
+      "2026-W05",
+      "34",
+      "36",
+      "Heatwave",
+      "NY",
+      "US-NY",
+      "annotations",
+      "area",
+      "avg",
+      "badge",
+      "bar",
+      "barrace",
+      "between",
+      "boxplot",
+      "bubblemap",
+      "bump",
+      "calendar",
+      "cards",
+      "columnFormats",
+      "combo",
+      "compare",
+      "contains",
+      "controls",
+      "currency",
+      "dateGrain",
+      "decimals",
+      "drillFields",
+      "eq",
+      "flag",
+      "forecast",
+      "format",
+      "funnel",
+      "gauge",
+      "gp_*",
+      "gt",
+      "gte",
+      "hbar",
+      "heatmap",
+      "http://",
+      "https://",
+      "image",
+      "insight",
+      "is",
+      "journey",
+      "kpi",
+      "legend",
+      "line",
+      "logScale",
+      "lt",
+      "lte",
+      "mailto:",
+      "map",
+      "matrix",
+      "max_",
+      "min_",
+      "movingAverage",
+      "neq",
+      "nightingale",
+      "ontology",
+      "pareto",
+      "percentStack",
+      "pictogram",
+      "pie",
+      "pointmap",
+      "radar",
+      "radialbar",
+      "range",
+      "rules",
+      "running",
+      "sankey",
+      "scale",
+      "scatter",
+      "scolumn",
+      "seriesField",
+      "shbar",
+      "smallmultiples",
+      "state",
+      "table",
+      "text",
+      "treemap",
+      "trend",
+      "value",
+      "value2",
+      "waterfall",
+      "wordcloud",
+      "xBands",
+      "xField",
+      "zoomBar"
+    ],
+    "headings": [
       {
         "id": "charts",
         "text": "Chart types — all 38, with required fields",
@@ -965,176 +1201,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "chart-notes",
         "text": "Notes pinned to a point",
-        "level": 3
-      },
-      {
-        "id": "interactive",
-        "text": "Making it interactive",
-        "level": 2
-      },
-      {
-        "id": "parameters",
-        "text": "Parameters: values people pick that the query reads",
-        "level": 2
-      },
-      {
-        "id": "top-n",
-        "text": "Top N with a slider",
-        "level": 3
-      },
-      {
-        "id": "pointmap-tiles",
-        "text": "Streets under a point map",
-        "level": 3
-      },
-      {
-        "id": "bike-share",
-        "text": "Walkthrough: bike share rides from the lakehouse",
-        "level": 3
-      },
-      {
-        "id": "click-actions",
-        "text": "Clicks that open a page, and titles that say what is picked",
-        "level": 2
-      },
-      {
-        "id": "insights",
-        "text": "AI insights",
-        "level": 2
-      },
-      {
-        "id": "verified-figures",
-        "text": "Every figure is checked before you see it",
-        "level": 3
-      },
-      {
-        "id": "partial-results",
-        "text": "A result that is only part of the data says so",
-        "level": 3
-      },
-      {
-        "id": "title-claims",
-        "text": "A title is a claim, and it is checked too",
-        "level": 3
-      },
-      {
-        "id": "chart-fields",
-        "text": "A chart names its columns, and those are checked too",
-        "level": 3
-      },
-      {
-        "id": "stale-prose",
-        "text": "Written insight is withdrawn when its figures stop holding",
-        "level": 3
-      },
-      {
-        "id": "one-of-many",
-        "text": "A single-value card says which row it is showing",
-        "level": 3
-      },
-      {
-        "id": "scan",
-        "text": "Scan — computed, not generated",
-        "level": 3
-      },
-      {
-        "id": "alerts",
-        "text": "Alerts and scheduled reports",
-        "level": 2
-      },
-      {
-        "id": "keep-current",
-        "text": "Keeping a dashboard current",
-        "level": 3
-      },
-      {
-        "id": "dashboard-schedule",
-        "text": "Sending a dashboard on a schedule",
-        "level": 3
-      },
-      {
-        "id": "sharing",
-        "text": "Sharing, export and embedding",
-        "level": 2
-      },
-      {
-        "id": "deck",
-        "text": "Export as a PowerPoint deck",
-        "level": 3
-      },
-      {
-        "id": "restricted-shares",
-        "text": "Row filters and hidden columns on shares",
-        "level": 3
-      },
-      {
-        "id": "paginated",
-        "text": "Paginated reports",
-        "level": 2
-      },
-      {
-        "id": "report-blocks",
-        "text": "Blocks",
-        "level": 3
-      },
-      {
-        "id": "report-reuse",
-        "text": "Reusing a dashboard's widgets",
-        "level": 3
-      },
-      {
-        "id": "report-params",
-        "text": "Parameters: one report, any order or month",
-        "level": 3
-      },
-      {
-        "id": "report-queries",
-        "text": "A block's own query",
-        "level": 3
-      },
-      {
-        "id": "report-fields",
-        "text": "Fields from one record",
-        "level": 3
-      },
-      {
-        "id": "report-pictures",
-        "text": "Pictures and barcodes",
-        "level": 3
-      },
-      {
-        "id": "report-page",
-        "text": "Page setup, header and footer",
-        "level": 3
-      },
-      {
-        "id": "report-tables",
-        "text": "How a long table breaks",
-        "level": 3
-      },
-      {
-        "id": "report-ai",
-        "text": "Generating a report with AI",
-        "level": 3
-      },
-      {
-        "id": "report-export",
-        "text": "Export",
-        "level": 3
-      },
-      {
-        "id": "report-schedule",
-        "text": "Sending a report on a schedule",
-        "level": 3
-      },
-      {
-        "id": "lifecycle",
-        "text": "Versioning and promotion",
-        "level": 2
-      },
-      {
-        "id": "performance",
-        "text": "If a dashboard is slow",
         "level": 3
       }
     ]
@@ -1629,16 +1695,112 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Data Catalog & SQL",
     "description": "Everything tabular: uploaded files, 22 databases and warehouses, 18 app sources, the catalog that describes them, and the workbench that queries them.",
     "terms": [
-      ".avro",
       ".csv",
+      ".xlsx",
+      "2024-03-01",
+      "PROVIDER_CREDS_SECRET",
+      "UPLOAD_MAX_ROWS",
+      "az://",
+      "issues:KEY",
+      "monthly_revenue",
+      "output_location",
+      "require",
+      "sheet1",
+      "ssl"
+    ],
+    "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "choosing",
+        "text": "Which kind of source do you want?",
+        "level": 2
+      },
+      {
+        "id": "local-tables",
+        "text": "Local tables",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      },
+      {
+        "id": "use-cases",
+        "text": "Use cases",
+        "level": 2
+      },
+      {
+        "id": "use-case-warehouse",
+        "text": "The production warehouse, handed to the team",
+        "level": 3
+      },
+      {
+        "id": "use-case-azure",
+        "text": "Catalog an Azure container",
+        "level": 3
+      },
+      {
+        "id": "use-case-jira",
+        "text": "Ask an agent about Jira, or Zendesk",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/data/catalog",
+    "title": "Finding and using data in the catalog",
+    "description": "The catalog of every table you can read, a dataset's own page with its columns, owner, quality and personal data, and giving an agent access to a table.",
+    "terms": [
+      "/data-sql/<id>",
+      "SELECT",
+      "address_id",
+      "birth_date_sk",
+      "calculator",
+      "contact",
+      "email_campaign_id",
+      "email_confirmed_at",
+      "email_id",
+      "is_email_verified",
+      "phone_type",
+      "sql_query"
+    ],
+    "headings": [
+      {
+        "id": "catalog",
+        "text": "The catalog",
+        "level": 2
+      },
+      {
+        "id": "dataset-page",
+        "text": "A dataset's page",
+        "level": 2
+      },
+      {
+        "id": "personal-data",
+        "text": "Personal data",
+        "level": 3
+      },
+      {
+        "id": "agent-access",
+        "text": "Giving an agent access",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/data/connections",
+    "title": "Connecting a data source",
+    "description": "Connect a database, warehouse, object store or app: every connector's fields, direct query against import, sharing a connection with your team, following a source as it changes, and keeping it connected.",
+    "terms": [
+      ".avro",
       ".hoodie/",
       ".privatelink",
-      ".xlsx",
-      "/data-sql/<id>",
-      "2024-03-01",
       "20261125000000",
-      "20261127000000",
-      "20261128000000",
       "ANALYZE",
       "AwsDataCatalog",
       "BLOCK_PRIVATE_NETWORK_FETCH",
@@ -1650,20 +1812,14 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "NO_PROXY",
       "ORC_MAX_DOWNLOAD_BYTES",
       "ORDS.ENABLE_SCHEMA",
-      "PROVIDER_CREDS_SECRET",
       "SELECT",
       "SQLEXPRESS",
       "STRUCT",
       "SystemModstamp",
-      "UPLOAD_MAX_ROWS",
       "_delta_log/",
       "access_key_id",
       "access_token",
       "account",
-      "address_id",
-      "az://",
-      "birth_date_sk",
-      "calculator",
       "catalog",
       "cluster_identifier",
       "contact",
@@ -1676,24 +1832,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "disable",
       "dt",
       "email_campaign_id",
-      "email_confirmed_at",
-      "email_id",
       "hive.metastore.uris",
       "host",
       "https://abc.clickhouse.cloud:8443",
       "instance_name",
-      "is_email_verified",
-      "issues:KEY",
       "location",
       "max_pages",
-      "monthly_revenue",
       "myorg-myaccount",
       "orders",
       "ords_url",
       "output_location",
       "password",
       "password_hash",
-      "phone_type",
       "pii",
       "port",
       "prices",
@@ -1716,8 +1866,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "server",
       "service_account_json",
       "session_token",
-      "sheet1",
-      "sql_query",
       "ssl",
       "subscriptions",
       "tedious",
@@ -1737,19 +1885,69 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
-        "id": "choosing",
-        "text": "Which kind of source do you want?",
-        "level": 2
-      },
-      {
-        "id": "local-tables",
-        "text": "Local tables",
-        "level": 2
-      },
-      {
         "id": "connectors",
         "text": "External connections — every field",
         "level": 2
+      },
+      {
+        "id": "c-postgres",
+        "text": "PostgreSQL",
+        "level": 3
+      },
+      {
+        "id": "c-mysql",
+        "text": "MySQL / MariaDB",
+        "level": 3
+      },
+      {
+        "id": "c-sqlserver",
+        "text": "Microsoft SQL Server / Azure SQL",
+        "level": 3
+      },
+      {
+        "id": "c-clickhouse",
+        "text": "ClickHouse",
+        "level": 3
+      },
+      {
+        "id": "c-snowflake",
+        "text": "Snowflake",
+        "level": 3
+      },
+      {
+        "id": "c-databricks",
+        "text": "Databricks SQL",
+        "level": 3
+      },
+      {
+        "id": "c-bigquery",
+        "text": "Google BigQuery",
+        "level": 3
+      },
+      {
+        "id": "c-redshift",
+        "text": "Amazon Redshift",
+        "level": 3
+      },
+      {
+        "id": "c-synapse",
+        "text": "Azure Synapse (dedicated SQL pool)",
+        "level": 3
+      },
+      {
+        "id": "c-trino",
+        "text": "Trino / Starburst / Presto",
+        "level": 3
+      },
+      {
+        "id": "c-athena",
+        "text": "Amazon Athena",
+        "level": 3
+      },
+      {
+        "id": "c-oracle",
+        "text": "Oracle Database / Autonomous DB",
+        "level": 3
       },
       {
         "id": "c-other",
@@ -1790,22 +1988,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "reliability",
         "text": "Staying connected",
         "level": 2
-      },
-      {
-        "id": "catalog",
-        "text": "The catalog",
-        "level": 2
-      },
-      {
-        "id": "dataset-page",
-        "text": "A dataset's page",
-        "level": 2
-      },
-      {
-        "id": "personal-data",
-        "text": "Personal data",
-        "level": 3
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/data/workbench",
+    "title": "Querying data with SQL",
+    "description": "The SQL workbench: writing a query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
+    "terms": [
+      "20261127000000",
+      "20261128000000"
+    ],
+    "headings": [
       {
         "id": "workbench",
         "text": "SQL workbench",
@@ -1825,36 +2019,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "query-history",
         "text": "Query history",
         "level": 2
-      },
-      {
-        "id": "agent-access",
-        "text": "Giving an agent access",
-        "level": 2
-      },
-      {
-        "id": "troubleshooting",
-        "text": "Troubleshooting",
-        "level": 2
-      },
-      {
-        "id": "use-cases",
-        "text": "Use cases",
-        "level": 2
-      },
-      {
-        "id": "use-case-warehouse",
-        "text": "The production warehouse, handed to the team",
-        "level": 3
-      },
-      {
-        "id": "use-case-azure",
-        "text": "Catalog an Azure container",
-        "level": 3
-      },
-      {
-        "id": "use-case-jira",
-        "text": "Ask an agent about Jira, or Zendesk",
-        "level": 3
       }
     ]
   },
@@ -2100,58 +2264,47 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "ETL Pipelines",
     "description": "Move data from APIs, databases, warehouses and files into destinations the Data Catalog, BI, the AI Analyst and agents can query. Build on a visual canvas, write Python, or generate it with AI — every run executes in the same sandboxed runtime with full logs and audit.",
     "terms": [
-      "*/15",
-      "/etl-samples/",
-      "200",
-      ";use_ssl=true;token=…",
-      "ETL_CONTINUOUS_RESTART_BACKOFF_SECONDS",
-      "ETL_CONTINUOUS_ROLLOVER_MINUTES",
-      "ETL_DEST_ACCESS_KEY_ID",
-      "ETL_DEST_BUCKET_URL",
-      "ETL_DEST_ENDPOINT_URL",
-      "ETL_DEST_SECRET_ACCESS_KEY",
-      "ETL_TRIGGER_PER_MIN",
-      "Europe/Berlin",
-      "SELECT",
-      "SPARK_CONNECT_TOKEN",
-      "SPARK_CONNECT_URL",
-      "SPARK_PACKAGES=",
-      "_x",
-      "_y",
-      "api.hubapi.com",
-      "append",
-      "chain",
-      "dataset/table",
-      "deploy/k8s/spark/spark-runtime.yaml",
-      "docker",
-      "e2b",
-      "ecs",
-      "email",
-      "entrypoint(inputs)",
-      "entrypoint(inputs=None)",
-      "hadoop-aws",
-      "internal",
-      "k8s",
-      "lakehouse-catalog:5432",
-      "merge",
-      "notebooks",
-      "numErrors",
-      "pyspark-client",
-      "raw/orders/*.csv",
-      "read_parquet()",
-      "regexp_extract",
-      "replace",
-      "sc://host:15002;token=…",
-      "sc://spark-connect:15002",
-      "setup.sh",
-      "success"
+      "/etl-samples/"
     ],
     "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
       {
         "id": "when-to-use",
         "text": "When a pipeline is the right tool",
         "level": 2
       },
+      {
+        "id": "samples",
+        "text": "Sample pipelines",
+        "level": 2
+      },
+      {
+        "id": "limits",
+        "text": "Limits, stated plainly",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/etl/building",
+    "title": "Building a pipeline",
+    "description": "Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets.",
+    "terms": [
+      "ETL_DEST_ACCESS_KEY_ID",
+      "ETL_DEST_BUCKET_URL",
+      "ETL_DEST_ENDPOINT_URL",
+      "ETL_DEST_SECRET_ACCESS_KEY",
+      "append",
+      "entrypoint(inputs=None)",
+      "merge",
+      "raw/orders/*.csv",
+      "replace"
+    ],
+    "headings": [
       {
         "id": "building",
         "text": "Building one",
@@ -2173,15 +2326,102 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
-        "id": "samples",
-        "text": "Sample pipelines",
-        "level": 2
-      },
-      {
         "id": "connections",
         "text": "Connections and supported systems",
         "level": 2
       },
+      {
+        "id": "credentials",
+        "text": "Credentials and secrets",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/etl/delivering",
+    "title": "Delivering a pipeline's data",
+    "description": "Writing a pipeline's results back into a SaaS tool, and where its data goes next: the lakehouse, dashboards, agents and other systems.",
+    "terms": [
+      "200",
+      "api.hubapi.com",
+      "email",
+      "numErrors",
+      "success"
+    ],
+    "headings": [
+      {
+        "id": "reverse-etl-saas",
+        "text": "Reverse ETL into a SaaS tool",
+        "level": 2
+      },
+      {
+        "id": "ecosystem",
+        "text": "Where the data goes next",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/etl/operating",
+    "title": "Operating pipelines",
+    "description": "Observability, logs, audit and access control for pipelines; data-size limits and machine sizing; and scaling pipelines across machines.",
+    "terms": [
+      "docker",
+      "e2b",
+      "ecs",
+      "k8s"
+    ],
+    "headings": [
+      {
+        "id": "observability",
+        "text": "Observability, logs, audit and IAM",
+        "level": 2
+      },
+      {
+        "id": "sizing",
+        "text": "Data-size limits and machine sizing",
+        "level": 2
+      },
+      {
+        "id": "scaling",
+        "text": "Horizontal scaling",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/etl/running",
+    "title": "Running and scheduling a pipeline",
+    "description": "How a pipeline run executes, the sandbox and Spark engines, and schedules, triggers, chaining, retries, parameters, backfills and incremental loads.",
+    "terms": [
+      "*/15",
+      ";use_ssl=true;token=…",
+      "ETL_CONTINUOUS_RESTART_BACKOFF_SECONDS",
+      "ETL_CONTINUOUS_ROLLOVER_MINUTES",
+      "ETL_TRIGGER_PER_MIN",
+      "Europe/Berlin",
+      "SELECT",
+      "SPARK_CONNECT_TOKEN",
+      "SPARK_CONNECT_URL",
+      "SPARK_PACKAGES=",
+      "_x",
+      "_y",
+      "chain",
+      "dataset/table",
+      "deploy/k8s/spark/spark-runtime.yaml",
+      "entrypoint(inputs)",
+      "hadoop-aws",
+      "internal",
+      "lakehouse-catalog:5432",
+      "notebooks",
+      "pyspark-client",
+      "read_parquet()",
+      "regexp_extract",
+      "sc://host:15002;token=…",
+      "sc://spark-connect:15002",
+      "setup.sh"
+    ],
+    "headings": [
       {
         "id": "how-it-runs",
         "text": "How a run executes",
@@ -2190,11 +2430,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "engines",
         "text": "Engines: the sandbox, or a Spark cluster",
-        "level": 2
-      },
-      {
-        "id": "credentials",
-        "text": "Credentials and secrets",
         "level": 2
       },
       {
@@ -2226,36 +2461,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "spark-writes",
         "text": "What the cluster writes, and what it does not",
         "level": 3
-      },
-      {
-        "id": "reverse-etl-saas",
-        "text": "Reverse ETL into a SaaS tool",
-        "level": 2
-      },
-      {
-        "id": "ecosystem",
-        "text": "Where the data goes next",
-        "level": 2
-      },
-      {
-        "id": "observability",
-        "text": "Observability, logs, audit and IAM",
-        "level": 2
-      },
-      {
-        "id": "sizing",
-        "text": "Data-size limits and machine sizing",
-        "level": 2
-      },
-      {
-        "id": "scaling",
-        "text": "Horizontal scaling",
-        "level": 2
-      },
-      {
-        "id": "limits",
-        "text": "Limits, stated plainly",
-        "level": 2
       }
     ]
   },
@@ -2832,13 +3037,63 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Knowledge Base",
     "description": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies.",
     "terms": [
+      "/docs",
+      "final_v3.pdf",
+      "kb_search",
+      "refund-policy-2026.pdf"
+    ],
+    "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "using",
+        "text": "Attaching a collection to an agent",
+        "level": 2
+      },
+      {
+        "id": "debugging",
+        "text": "When an answer is wrong",
+        "level": 2
+      },
+      {
+        "id": "quality",
+        "text": "Getting better results",
+        "level": 3
+      },
+      {
+        "id": "use-cases",
+        "text": "Use cases",
+        "level": 2
+      },
+      {
+        "id": "use-case-docs-site",
+        "text": "Index your own documentation site",
+        "level": 3
+      },
+      {
+        "id": "use-case-confluence",
+        "text": "A Confluence space, code blocks intact",
+        "level": 3
+      },
+      {
+        "id": "use-case-delete",
+        "text": "Share it, and delete it safely",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/knowledge/indexing",
+    "title": "How a knowledge base is indexed and searched",
+    "description": "What happens on ingest, the embedding model and vector store, chunking modes, hybrid search and its weighting, retrieval settings and reranking, and graph search.",
+    "terms": [
       "--k8s",
       ".env",
-      "/docs",
       "/embeddings",
       "/models",
-      "DOCUMENT_VISION_MAX_PAGES",
-      "GITHUB_TOKEN",
       "OPENROUTER_API_KEY",
       "QDRANT_FROM",
       "QDRANT_REPLICATION",
@@ -2848,62 +3103,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "VECTOR_STORE",
       "VECTOR_STORE=qdrant",
       "dimensions",
-      "error",
-      "final_v3.pdf",
-      "flat",
       "google/gemini-embedding-001",
-      "kb.document.ocr",
       "kb_chunks.embedding",
       "kb_graph_search",
-      "kb_search",
       "llama-nemotron-rerank-vl-1b-v2",
-      "ok",
       "openai/text-embedding-3-large",
       "openai/text-embedding-3-small",
-      "parent_child",
-      "qa",
       "qwen/qwen3-embedding-4b",
       "qwen/qwen3-embedding-8b",
-      "refund-policy-2026.pdf",
-      "resolveEmbedTarget",
       "text-embedding-3-*"
     ],
     "headings": [
-      {
-        "id": "sources",
-        "text": "Adding sources",
-        "level": 2
-      },
-      {
-        "id": "s-file",
-        "text": "File upload",
-        "level": 3
-      },
-      {
-        "id": "s-url",
-        "text": "Web page / crawl",
-        "level": 3
-      },
-      {
-        "id": "s-github",
-        "text": "GitHub repository",
-        "level": 3
-      },
-      {
-        "id": "s-manual",
-        "text": "Pasted text",
-        "level": 3
-      },
-      {
-        "id": "s-connectors",
-        "text": "Connected services — Drive, Notion, SharePoint, Dropbox, Confluence, Website",
-        "level": 3
-      },
-      {
-        "id": "scheduled-sync",
-        "text": "Scheduled sync — indexing without duplicates",
-        "level": 2
-      },
       {
         "id": "pipeline",
         "text": "What happens on ingest",
@@ -2945,6 +3155,24 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "graph",
+        "text": "Graph search",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/knowledge/recipes",
+    "title": "Configuring a knowledge base for your content",
+    "description": "Settings for policies and contracts, product documentation, support tickets, a code repository, and one collection holding several kinds of content.",
+    "terms": [
+      "flat",
+      "parent_child",
+      "qa",
+      "resolveEmbedTarget"
+    ],
+    "headings": [
+      {
         "id": "recipes",
         "text": "Configuration by what you are indexing",
         "level": 2
@@ -2973,17 +3201,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "recipe-mixed",
         "text": "One collection holding several kinds at once",
         "level": 3
-      },
-      {
-        "id": "using",
-        "text": "Attaching a collection to an agent",
-        "level": 2
-      },
-      {
-        "id": "graph",
-        "text": "Graph search",
-        "level": 2
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/knowledge/sharing",
+    "title": "Sharing a knowledge base",
+    "description": "Sharing a knowledge base, and access scopes on each source so a document reaches only the people its source allows.",
+    "terms": [],
+    "headings": [
       {
         "id": "sharing",
         "text": "Sharing and access",
@@ -2993,36 +3219,55 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "access-scopes",
         "text": "Per-source access scopes",
         "level": 3
-      },
+      }
+    ]
+  },
+  {
+    "route": "/docs/knowledge/sources",
+    "title": "Adding sources to a knowledge base",
+    "description": "Adding files, web pages and crawls, GitHub repositories, pasted text and connected services to a knowledge base, and keeping them in sync on a schedule without duplicates.",
+    "terms": [
+      "DOCUMENT_VISION_MAX_PAGES",
+      "GITHUB_TOKEN",
+      "error",
+      "kb.document.ocr",
+      "ok"
+    ],
+    "headings": [
       {
-        "id": "debugging",
-        "text": "When an answer is wrong",
+        "id": "sources",
+        "text": "Adding sources",
         "level": 2
       },
       {
-        "id": "quality",
-        "text": "Getting better results",
+        "id": "s-file",
+        "text": "File upload",
         "level": 3
       },
       {
-        "id": "use-cases",
-        "text": "Use cases",
+        "id": "s-url",
+        "text": "Web page / crawl",
+        "level": 3
+      },
+      {
+        "id": "s-github",
+        "text": "GitHub repository",
+        "level": 3
+      },
+      {
+        "id": "s-manual",
+        "text": "Pasted text",
+        "level": 3
+      },
+      {
+        "id": "s-connectors",
+        "text": "Connected services — Drive, Notion, SharePoint, Dropbox, Confluence, Website",
+        "level": 3
+      },
+      {
+        "id": "scheduled-sync",
+        "text": "Scheduled sync — indexing without duplicates",
         "level": 2
-      },
-      {
-        "id": "use-case-docs-site",
-        "text": "Index your own documentation site",
-        "level": 3
-      },
-      {
-        "id": "use-case-confluence",
-        "text": "A Confluence space, code blocks intact",
-        "level": 3
-      },
-      {
-        "id": "use-case-delete",
-        "text": "Share it, and delete it safely",
-        "level": 3
       }
     ]
   },
@@ -3032,70 +3277,28 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "The built-in columnar warehouse — DuckDB attached to a DuckLake catalog. Use it wherever you'd reach for a data warehouse: fast analytical SQL over tables you own, with open Parquet in your own object storage, a transactional catalog, and stateless compute on every app replica.",
     "terms": [
       ".env.example",
-      "/v1/oauth/tokens",
-      "ATTACH",
-      "COPY",
       "DELETE",
       "INSERT",
-      "INSTALL",
       "LAKEHOUSE_*",
       "LAKEHOUSE_CATALOG_URL",
-      "LAKEHOUSE_CLUSTER_FILE_BYTES",
-      "LAKEHOUSE_MEMORY_LIMIT",
       "LAKEHOUSE_S3_*",
-      "LAKEHOUSE_S3_PUBLIC_ENDPOINT",
-      "LAKEHOUSE_SPARK_QUERY_MINUTES",
-      "LAKEHOUSE_SPILL_LIMIT",
-      "LAKEHOUSE_SSE_KMS",
       "MERGE",
       "MINIO_*",
-      "SELECT",
-      "SET",
-      "SHARE_URL_EXPIRY_SECONDS",
       "SUMMARIZE",
       "UPDATE",
       "agentswarms-lake-dev",
-      "auto",
-      "bucket(N)",
-      "cached",
       "change-me",
-      "contact",
-      "count(*)",
-      "day",
-      "day(ts)",
-      "docs/KEY_MANAGEMENT.md",
       "docs/LAKEHOUSE.md",
-      "f1_standings",
-      "finance.eu",
-      "generate_series",
-      "glob",
-      "hour",
-      "iceberg_catalog",
-      "lakehouse.changes",
-      "lakehouse.iceberg.import",
-      "lakehouse.iceberg.maintain",
-      "lakehouse.iceberg.mount",
-      "lakehouse.iceberg.network_rule",
-      "lakehouse.iceberg.private_path.refused",
-      "lakehouse.iceberg.publish",
-      "lakehouse.iceberg.refresh",
-      "lakehouse.iceberg.time_travel",
       "minio",
       "minio:9000",
-      "month",
-      "now()",
-      "orders",
-      "pgsty/silo",
-      "pii",
-      "range",
-      "read_parquet",
-      "read_text",
-      "record_count",
-      "restricted",
-      "spark",
-      "year"
+      "pgsty/silo"
     ],
     "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
       {
         "id": "what",
         "text": "What it is",
@@ -3104,86 +3307,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "use",
         "text": "Working in the Lakehouse",
-        "level": 2
-      },
-      {
-        "id": "lake",
-        "text": "Querying your data lake",
-        "level": 2
-      },
-      {
-        "id": "fast",
-        "text": "Making queries fast",
-        "level": 2
-      },
-      {
-        "id": "history",
-        "text": "A table's history and what changed",
-        "level": 2
-      },
-      {
-        "id": "matviews",
-        "text": "Materialized views",
-        "level": 2
-      },
-      {
-        "id": "policies",
-        "text": "Row and column security",
-        "level": 2
-      },
-      {
-        "id": "tag-policies",
-        "text": "Policies by tag",
-        "level": 3
-      },
-      {
-        "id": "concurrency",
-        "text": "Concurrent writes",
-        "level": 2
-      },
-      {
-        "id": "maintenance",
-        "text": "Maintenance and compaction",
-        "level": 2
-      },
-      {
-        "id": "integrity",
-        "text": "When the catalog and the object store disagree",
-        "level": 2
-      },
-      {
-        "id": "governance",
-        "text": "Governance and access",
-        "level": 2
-      },
-      {
-        "id": "customer-keys",
-        "text": "Files under a customer's key",
-        "level": 3
-      },
-      {
-        "id": "ecosystem",
-        "text": "Across the ecosystem",
-        "level": 2
-      },
-      {
-        "id": "sharing",
-        "text": "Sharing tables outside the platform",
-        "level": 2
-      },
-      {
-        "id": "share-personal-data",
-        "text": "Personal data in a share",
-        "level": 3
-      },
-      {
-        "id": "iceberg",
-        "text": "Iceberg interop",
-        "level": 2
-      },
-      {
-        "id": "spark",
-        "text": "Running a query on Spark",
         "level": 2
       },
       {
@@ -3215,6 +3338,170 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "use-case-backup",
         "text": "Back it up and prove the backup",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/lakehouse/querying",
+    "title": "Querying the lakehouse",
+    "description": "Querying files already in your data lake, making queries fast, and running a query on a Spark cluster.",
+    "terms": [
+      "LAKEHOUSE_CLUSTER_FILE_BYTES",
+      "LAKEHOUSE_MEMORY_LIMIT",
+      "LAKEHOUSE_SPARK_QUERY_MINUTES",
+      "LAKEHOUSE_SPILL_LIMIT",
+      "SELECT",
+      "bucket(N)",
+      "cached",
+      "day",
+      "hour",
+      "month",
+      "spark",
+      "year"
+    ],
+    "headings": [
+      {
+        "id": "lake",
+        "text": "Querying your data lake",
+        "level": 2
+      },
+      {
+        "id": "fast",
+        "text": "Making queries fast",
+        "level": 2
+      },
+      {
+        "id": "spark",
+        "text": "Running a query on Spark",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/lakehouse/security",
+    "title": "Securing lakehouse tables",
+    "description": "Row and column security, policies by tag, governance and access, and keeping a table's files under a customer's key.",
+    "terms": [
+      "ATTACH",
+      "COPY",
+      "INSTALL",
+      "LAKEHOUSE_SSE_KMS",
+      "SET",
+      "SUMMARIZE",
+      "auto",
+      "docs/KEY_MANAGEMENT.md",
+      "generate_series",
+      "glob",
+      "pii",
+      "range",
+      "read_parquet",
+      "read_text",
+      "restricted"
+    ],
+    "headings": [
+      {
+        "id": "policies",
+        "text": "Row and column security",
+        "level": 2
+      },
+      {
+        "id": "tag-policies",
+        "text": "Policies by tag",
+        "level": 3
+      },
+      {
+        "id": "governance",
+        "text": "Governance and access",
+        "level": 2
+      },
+      {
+        "id": "customer-keys",
+        "text": "Files under a customer's key",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/lakehouse/sharing",
+    "title": "Sharing lakehouse tables",
+    "description": "Using lakehouse tables from other tools, sharing tables outside the platform with personal data handled, and reading and publishing Iceberg tables.",
+    "terms": [
+      "/v1/oauth/tokens",
+      "LAKEHOUSE_S3_PUBLIC_ENDPOINT",
+      "SHARE_URL_EXPIRY_SECONDS",
+      "contact",
+      "day(ts)",
+      "finance.eu",
+      "iceberg_catalog",
+      "lakehouse.changes",
+      "lakehouse.iceberg.import",
+      "lakehouse.iceberg.maintain",
+      "lakehouse.iceberg.mount",
+      "lakehouse.iceberg.network_rule",
+      "lakehouse.iceberg.private_path.refused",
+      "lakehouse.iceberg.publish",
+      "lakehouse.iceberg.refresh",
+      "lakehouse.iceberg.time_travel"
+    ],
+    "headings": [
+      {
+        "id": "ecosystem",
+        "text": "Across the ecosystem",
+        "level": 2
+      },
+      {
+        "id": "sharing",
+        "text": "Sharing tables outside the platform",
+        "level": 2
+      },
+      {
+        "id": "share-personal-data",
+        "text": "Personal data in a share",
+        "level": 3
+      },
+      {
+        "id": "iceberg",
+        "text": "Iceberg interop",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/lakehouse/tables",
+    "title": "Managing lakehouse tables",
+    "description": "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree.",
+    "terms": [
+      "count(*)",
+      "f1_standings",
+      "now()",
+      "orders",
+      "record_count"
+    ],
+    "headings": [
+      {
+        "id": "history",
+        "text": "A table's history and what changed",
+        "level": 2
+      },
+      {
+        "id": "matviews",
+        "text": "Materialized views",
+        "level": 2
+      },
+      {
+        "id": "concurrency",
+        "text": "Concurrent writes",
+        "level": 2
+      },
+      {
+        "id": "maintenance",
+        "text": "Maintenance and compaction",
+        "level": 2
+      },
+      {
+        "id": "integrity",
+        "text": "When the catalog and the object store disagree",
+        "level": 2
       }
     ]
   },
@@ -4040,6 +4327,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "guide",
         "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "notebook-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "notebook-concepts",
+        "text": "Key concepts",
         "level": 2
       },
       {
@@ -5786,94 +6083,134 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Semantic Layer",
     "description": "A metric defined once and reused everywhere. It exists so that two people asking the same question of the same data cannot get two different answers.",
     "terms": [
-      "!=",
-      "0.25",
-      "2023",
-      "2023-07",
-      "2023-Q2",
-      "2026",
-      "20261",
-      "<",
-      "<=",
-      ">",
-      ">=",
-      "COUNT(*)",
+      "metric_query",
+      "metrics"
+    ],
+    "headings": [
+      {
+        "id": "guide",
+        "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "consumers",
+        "text": "Who uses it",
+        "level": 2
+      },
+      {
+        "id": "metric-vs-sql",
+        "text": "Metric or plain SQL?",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/semantics/example",
+    "title": "A semantic model, start to finish",
+    "description": "One semantic model built step by step: a fact table and a metric, dimensions, a join, the grain stated, a derived metric, what the agent sees, and certifying and sharing it.",
+    "terms": [
+      "NULLIF",
+      "certified",
+      "customers",
+      "many_to_one",
+      "net_revenue",
+      "orders"
+    ],
+    "headings": [
+      {
+        "id": "worked",
+        "text": "Worked example — one model, start to finish",
+        "level": 2
+      },
+      {
+        "id": "worked-1",
+        "text": "1. Start from the fact table and one metric",
+        "level": 3
+      },
+      {
+        "id": "worked-2",
+        "text": "2. Add the dimensions people slice by",
+        "level": 3
+      },
+      {
+        "id": "worked-3",
+        "text": "3. Join the dimension table",
+        "level": 3
+      },
+      {
+        "id": "worked-4",
+        "text": "4. State the grain, so a wrong join fails loudly",
+        "level": 3
+      },
+      {
+        "id": "worked-5",
+        "text": "5. Add the derived metric that caused the argument",
+        "level": 3
+      },
+      {
+        "id": "worked-6",
+        "text": "6. Check what the agent will see",
+        "level": 3
+      },
+      {
+        "id": "worked-7",
+        "text": "7. Certify it, then share it",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/semantics/modelling",
+    "title": "Building a semantic model",
+    "description": "The pieces of a semantic model and their exact fields, where its table comes from, defining a metric, and joins across a star schema.",
+    "terms": [
       "EXISTS",
       "HAVING",
       "INNER",
       "LEFT",
       "LOCAL_ENGINE=alasql",
-      "NULLIF",
       "ON",
       "SUM(orders.amount)",
       "WHERE",
-      "[DEPRECATED]",
-      "[certified]",
       "^[a-zA-Z_][a-zA-Z0-9_]*$",
       "_change",
       "_pct_change",
       "_prev",
       "agg",
       "avg",
-      "certified",
-      "compare",
       "count",
       "count_distinct",
       "currency",
       "custom",
-      "customers",
       "customers.segment",
       "day",
-      "deprecated",
       "derived",
       "description",
-      "draft",
       "filters",
       "fiscal_period",
       "fiscal_quarter",
       "fiscal_week",
       "fiscal_year",
-      "fiscal_ytd",
       "format",
       "gross_revenue",
-      "in",
       "label",
-      "last_fiscal_period",
-      "last_fiscal_quarter",
-      "last_fiscal_year",
-      "last_month",
-      "last_n_days",
-      "last_quarter",
       "many_to_many",
       "many_to_one",
       "max",
-      "metric_query",
-      "metrics",
       "min",
-      "mom",
       "month",
       "name",
       "net_revenue",
       "one_to_many",
       "one_to_one",
       "orders",
-      "prior_period",
       "quarter",
-      "revenue",
       "sql",
       "sum",
-      "sum_amt_filtered",
-      "this_fiscal_period",
-      "this_fiscal_quarter",
-      "this_fiscal_year",
-      "this_month",
-      "this_quarter",
       "time",
       "type",
       "week",
-      "year",
-      "yoy",
-      "ytd"
+      "year"
     ],
     "headings": [
       {
@@ -5905,7 +6242,97 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "joins",
         "text": "Joins — spanning a star schema",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/semantics/practice",
+    "title": "Sharing and certifying a model",
+    "description": "Practical advice for semantic models: sharing with row-level security, and certification, history and dependents.",
+    "terms": [
+      "[DEPRECATED]",
+      "[certified]",
+      "certified",
+      "deprecated",
+      "draft",
+      "net_revenue",
+      "sum_amt_filtered"
+    ],
+    "headings": [
+      {
+        "id": "practice",
+        "text": "Practical advice",
+        "level": 2
       },
+      {
+        "id": "access",
+        "text": "Access — sharing with row-level security",
+        "level": 3
+      },
+      {
+        "id": "certification",
+        "text": "Certification, history and dependents",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/semantics/trust",
+    "title": "Making metrics trustworthy",
+    "description": "Trust checks on grain, measurement and assertions; relative dates, period filters and fiscal calendars; rollups, parameters, hierarchies and period-over-period; and what an agent is shown of a model.",
+    "terms": [
+      "!=",
+      "0.25",
+      "2023",
+      "2023-07",
+      "2023-Q2",
+      "2026",
+      "20261",
+      "<",
+      "<=",
+      ">",
+      ">=",
+      "COUNT(*)",
+      "INNER",
+      "LOCAL_ENGINE=alasql",
+      "ON",
+      "_change",
+      "_pct_change",
+      "_prev",
+      "avg",
+      "compare",
+      "count",
+      "count_distinct",
+      "day",
+      "fiscal_period",
+      "fiscal_quarter",
+      "fiscal_week",
+      "fiscal_year",
+      "fiscal_ytd",
+      "in",
+      "last_fiscal_period",
+      "last_fiscal_quarter",
+      "last_fiscal_year",
+      "last_month",
+      "last_n_days",
+      "last_quarter",
+      "max",
+      "metric_query",
+      "min",
+      "mom",
+      "month",
+      "prior_period",
+      "revenue",
+      "sum",
+      "this_fiscal_period",
+      "this_fiscal_quarter",
+      "this_fiscal_year",
+      "this_month",
+      "this_quarter",
+      "yoy",
+      "ytd"
+    ],
+    "headings": [
       {
         "id": "trust",
         "text": "Trust checks — grain, measurement, assertions",
@@ -5949,71 +6376,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "agent-catalog",
         "text": "What the agent sees — synonyms, values, honest sizes",
-        "level": 3
-      },
-      {
-        "id": "worked",
-        "text": "Worked example — one model, start to finish",
-        "level": 2
-      },
-      {
-        "id": "worked-1",
-        "text": "1. Start from the fact table and one metric",
-        "level": 3
-      },
-      {
-        "id": "worked-2",
-        "text": "2. Add the dimensions people slice by",
-        "level": 3
-      },
-      {
-        "id": "worked-3",
-        "text": "3. Join the dimension table",
-        "level": 3
-      },
-      {
-        "id": "worked-4",
-        "text": "4. State the grain, so a wrong join fails loudly",
-        "level": 3
-      },
-      {
-        "id": "worked-5",
-        "text": "5. Add the derived metric that caused the argument",
-        "level": 3
-      },
-      {
-        "id": "worked-6",
-        "text": "6. Check what the agent will see",
-        "level": 3
-      },
-      {
-        "id": "worked-7",
-        "text": "7. Certify it, then share it",
-        "level": 3
-      },
-      {
-        "id": "consumers",
-        "text": "Who uses it",
-        "level": 2
-      },
-      {
-        "id": "metric-vs-sql",
-        "text": "Metric or plain SQL?",
-        "level": 2
-      },
-      {
-        "id": "practice",
-        "text": "Practical advice",
-        "level": 2
-      },
-      {
-        "id": "access",
-        "text": "Access — sharing with row-level security",
-        "level": 3
-      },
-      {
-        "id": "certification",
-        "text": "Certification, history and dependents",
         "level": 3
       }
     ]

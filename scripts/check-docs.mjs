@@ -253,14 +253,19 @@ for (const f of DOCS) {
   // that plot nothing — a Markdown text block and an image — were missing for
   // exactly the reason they are easy to miss: the page is organised around
   // chart types, and these are not charts.
+  // The BI guide is a family of pages (docs.bi.tsx and docs.bi_.*.tsx); the
+  // widgets are listed on its visuals page, so the whole family is read.
   if (page === "bi") {
+    const family = DOCS.filter((f) => f === "docs.bi.tsx" || f.startsWith("docs.bi_."))
+      .map((f) => read(path.join(ROUTES, f)))
+      .join("\n");
     const meta = read("src/lib/biVizMeta.ts");
     const seg = meta.slice(
       meta.indexOf("VIZ_REQUIREMENTS"),
       meta.indexOf("\n};", meta.indexOf("VIZ_REQUIREMENTS")),
     );
     const widgets = [...new Set([...seg.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]))];
-    const absent = widgets.filter((w) => !new RegExp(`<C[^>]*>${w}</C>`).test(src));
+    const absent = widgets.filter((w) => !new RegExp(`<C[^>]*>${w}</C>`).test(family));
     if (absent.length) fail("undocumented widget", `${page}: ${absent.join(", ")}`);
   }
 

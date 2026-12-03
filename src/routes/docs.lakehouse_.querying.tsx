@@ -1,0 +1,156 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { C, Callout, DocLink, DocsHeader, H2, NextPrev, P } from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/lakehouse_/querying")({
+  head: () => ({
+    meta: [
+      { title: "Querying the lakehouse — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "Querying files already in your data lake, making queries fast, and running a query on a Spark cluster.",
+      },
+      { property: "og:title", content: "Querying the lakehouse — AgentSwarms Documentation" },
+      { property: "og:description", content: "The data lake in place, fast queries, and Spark." },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/lakehouse/querying" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/lakehouse/querying" }],
+  }),
+  component: LakehouseQueryingPage,
+});
+
+function LakehouseQueryingPage() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Data & analytics"
+        title="Querying the lakehouse"
+        description="Querying files already in your data lake, making queries fast, and running a query on a Spark cluster."
+      />
+      <P>
+        Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. Getting answers out of
+        it, and getting them quickly.
+      </P>
+
+      <H2 id="lake">Querying your data lake</H2>
+      <P>
+        <strong>Mount data lake</strong> turns a crawled object-storage source into a read-only
+        schema — one view per dataset, reading the files in place. Nothing is copied, and you can
+        join lake files against lakehouse tables in one query (
+        <C>FROM analytics.orders_rollup r LEFT JOIN raw_lake.orders o …</C>). The file-reading calls
+        live inside server-authored view bodies, so user SQL never names a path, and each
+        mount&apos;s credential is scoped to its own bucket. Mounts are read-only — writes are
+        refused with a message saying why. Crawl the source in the Data Catalog first; that is where
+        the dataset list comes from.
+      </P>
+
+      <H2 id="fast">Making queries fast</H2>
+      <P>
+        <strong>Partition</strong> on a table&apos;s toolbar picks up to four keys; DuckLake then
+        writes one file set per partition value, so a query filtering on those columns opens only
+        the matching files. A key is a column&apos;s value or the column through a transform: the{" "}
+        <C>day</C>, <C>month</C>, <C>year</C> or <C>hour</C> of a date or timestamp, or a{" "}
+        <C>bucket(N)</C> hash of anything. Partition a timestamp by its day, never by its value, and
+        a high-cardinality id by a bucket: a key with a value per row writes a file per row and
+        makes everything slower. A VARIANT, a nested value or a blob cannot be a key. While you pick
+        keys the dialog counts the partitions today&apos;s rows would fall in and how big each would
+        be, and warns when a spec cuts the table into many small ones: DuckLake writes a file per
+        partition an insert touches, so on object storage such a spec makes every insert slow
+        (measured: <C>day(ts), bucket(16, id)</C> on a 498-row table made 263 partitions, and
+        re-inserting its rows took 150 s). It applies to files written from then on, so run
+        maintenance or rewrite the table to re-lay what already exists. The badge reads back from
+        DuckLake&apos;s own catalog, transforms included, so partitioning applied from the SQL
+        editor shows up here too.
+      </P>
+      <P>
+        Partitioning decides which file a new row goes to; <strong>clustering</strong> decides the
+        order of what is already there. <strong>Layout</strong> on a table&apos;s toolbar shows what
+        DuckLake&apos;s own per-file statistics say — for every column, how many of the table&apos;s
+        files a lookup on it opens — beside which columns this week&apos;s queries filtered on, and
+        advises: cluster by the column people filter on whose files overlap, compact when files are
+        small, rewrite again when files landed since the last rewrite. <strong>Rewrite now</strong>{" "}
+        puts the files in key order — rows ranged on the first key at row-count quantiles, one range
+        per target-sized file, each range sorted by all keys — in one transaction that rolls back
+        whole on any failure, with time travel to the previous snapshot intact. A filter on the key
+        then opens only the files whose range matches, and the toast says how many it opened before
+        and after. The target file size is per table (default <C>LAKEHOUSE_CLUSTER_FILE_BYTES</C>,
+        else 128 MiB, never capped). <strong>Keep clustered</strong> hands the table to the hourly
+        maintenance pass, which rewrites it again when files were written since and leaves it out of
+        file merging, since merging would fold the ranges back together. A rewrite also records its
+        keys as DuckLake&apos;s own sort order (<C>SET SORTED BY</C>), so the small inserts that
+        land after it are written in key order when the hourly pass flushes them; clearing the
+        layout resets it. A sort set from the SQL editor shows as its own badge.
+      </P>
+      <P>
+        A repeated SELECT is served from memory and marked <C>cached</C> in the toolbar and in
+        history. The cache key includes the catalog snapshot id, so{" "}
+        <strong>any write invalidates it automatically</strong> — no TTL to tune, and no way to read
+        a stale answer after an insert. It is keyed per user and consulted after the access check,
+        so a revoked grant cannot read a warm result. The cache lives in each replica&apos;s memory:
+        behind a load balancer the same query may be a hit on one replica and a miss on another,
+        which changes timing but never the answer.
+      </P>
+      <P>
+        <strong>Explain</strong> runs <C>EXPLAIN ANALYZE</C> and shows the plan the engine chose
+        alongside what it cost — rows scanned, engine time, rows returned. Rows scanned is the
+        number to watch: if a filtered query scans close to the whole table, the filter isn&apos;t
+        matching a partition key. Only SELECTs can be profiled, because <C>EXPLAIN ANALYZE</C>{" "}
+        executes the statement.
+      </P>
+      <P>
+        Reading remote Parquet costs a footer round trip per file per query, so the engine caches
+        that metadata — measured about 20% faster across <em>different</em> queries over the same
+        files, the case the result cache doesn&apos;t cover. It stays correct because DuckLake never
+        rewrites a data file: a write adds new paths and the catalog decides which are live, so what
+        sits behind a cached path can&apos;t change. Files behind a lake mount can be overwritten,
+        and the engine validates those.
+      </P>
+      <P>
+        Memory and threads are editable under{" "}
+        <strong>Admin → Developer runtime → Data platform</strong>, which wins over the environment
+        variables below — so a running deployment can be retuned without a redeploy, and neither is
+        capped by the app.
+      </P>
+      <P>
+        Each engine gets <C>LAKEHOUSE_MEMORY_LIMIT</C> (default 2GB) and spills past it to disk
+        bounded by <C>LAKEHOUSE_SPILL_LIMIT</C> (default 20GB). Both are set together deliberately:
+        with a memory limit and no spill directory, DuckDB fails a query rather than spilling, so a
+        large <C>GROUP BY</C> would error instead of just running slower. Set the memory limit to
+        roughly half a container&apos;s RAM, and give each replica real scratch disk rather than a
+        tmpfs.
+      </P>
+
+      <H2 id="spark">Running a query on Spark</H2>
+      <P>
+        Every query runs on DuckDB inside one app worker — fast per core, spilling to disk, but
+        never spanning machines. When the deployment has a Spark engine (the endpoint or per-job
+        Kubernetes provider ETL pipelines use, under Admin → Developer runtime), the Query tab
+        offers a second place to run a <C>SELECT</C>: <strong>Spark cluster</strong>. The statement
+        is governed exactly as on DuckDB, the catalog&apos;s inlined rows are flushed and a snapshot
+        pinned, and every table it reads is resolved to that snapshot&apos;s files. A sandbox then
+        builds one view per table on the cluster straight from those files — deletes applied by
+        position, the catalog&apos;s internal columns dropped — runs the statement in Spark&apos;s
+        SQL dialect, and the rows land in the same grid with a <C>spark</C> badge. The cluster never
+        opens a catalog session. A table of your own <strong>Iceberg mount</strong> is read by Spark
+        from its catalog instead, at the snapshot current when the query was planned, beside
+        lakehouse tables in the same statement.
+      </P>
+      <Callout kind="warn" title="What stays on DuckDB">
+        A data-lake mount (its views read raw files Spark cannot see), an Iceberg mount shared with
+        you (Spark would need its owner&apos;s catalog credentials), a table under another
+        owner&apos;s security policy (Spark cannot apply the filter, and an unfiltered read is never
+        the answer), an encrypted lakehouse, and every write. The page names the reason. A query
+        holds its cluster for at most <C>LAKEHOUSE_SPARK_QUERY_MINUTES</C> (default 30).
+      </Callout>
+      <P>
+        While a Spark query runs the page checks on it every two seconds. A check that fails is
+        tried again; after five failures in a row the page stops waiting and says the query may
+        still be running, and the <strong>History</strong> tab shows it when it ends.
+      </P>
+
+      <NextPrev current="/docs/lakehouse/querying" />
+    </>
+  );
+}

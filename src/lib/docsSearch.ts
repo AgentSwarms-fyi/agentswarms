@@ -17,7 +17,7 @@ export type DocsSection = {
 };
 
 export type DocsHit = {
-  /** "/docs/bi#dashboard-schedule" */
+  /** "/docs/bi/sharing#dashboard-schedule" */
   link: string;
   /** "BI Workspace › Sending a dashboard on a schedule" */
   title: string;

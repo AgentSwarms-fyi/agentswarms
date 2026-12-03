@@ -98,7 +98,7 @@ const CASES: Currency[] = [
     capability: "Scanned PDFs and images are read with a vision model on knowledge-base upload",
     code: "src/utils/documents/vision.server.ts",
     codeContains: 'agentName: "Document OCR"',
-    doc: "src/routes/docs.knowledge.tsx",
+    doc: "src/routes/docs.knowledge.tsx (and its sub-pages)",
     docMentions: [/vision model/i, /scanned/i, /Pages per document/],
   },
   {
@@ -106,7 +106,7 @@ const CASES: Currency[] = [
       "ETL pipelines read Kafka, Kinesis and Pub/Sub in micro-batches with engine-managed positions",
     code: "src/utils/etl/streaming.ts",
     codeContains: "export function streamSourcePython(",
-    doc: "src/routes/docs.etl.tsx",
+    doc: "src/routes/docs.etl.tsx (and its sub-pages)",
     docMentions: [/Kafka/, /Kinesis/, /Pub\/Sub/, /at-least-once/],
   },
   {
@@ -114,7 +114,7 @@ const CASES: Currency[] = [
       "Iceberg REST catalogs mount as governed schemas and lakehouse tables publish as Iceberg tables",
     code: "src/utils/lakehouse/iceberg.server.ts",
     codeContains: 'action: "lakehouse.iceberg.publish"',
-    doc: "src/routes/docs.lakehouse.tsx",
+    doc: "src/routes/docs.lakehouse.tsx (and its sub-pages)",
     docMentions: [/Iceberg REST catalog/, /Publish to Iceberg/, /nothing is copied/i],
   },
   {
@@ -208,14 +208,14 @@ const CASES: Currency[] = [
     capability: "Export a BI dashboard as a PowerPoint deck",
     code: "src/lib/biDeck.ts",
     codeContains: "export function buildDeckPlan",
-    doc: "src/routes/docs.bi.tsx",
+    doc: "src/routes/docs.bi.tsx (and its sub-pages)",
     docMentions: [/PowerPoint/],
   },
   {
     capability: "The deck's prose may quote figures but never compute them",
     code: "src/lib/biDeckNarrative.ts",
     codeContains: "export function stripInventedNumbers",
-    doc: "src/routes/docs.bi.tsx",
+    doc: "src/routes/docs.bi.tsx (and its sub-pages)",
     // BOTH halves, as separate entries. Written first as one alternation
     // (/prohibition|enforcement/) it survived a mutation that deleted the
     // prohibition, because the other branch still matched — an assertion that
@@ -229,7 +229,7 @@ const CASES: Currency[] = [
     capability: "Generate a whole dashboard from a governed semantic model",
     code: "src/lib/biGenerateSemantic.ts",
     codeContains: "export function validatePlan",
-    doc: "src/routes/docs.bi.tsx",
+    doc: "src/routes/docs.bi.tsx (and its sub-pages)",
     docMentions: [/semantic model/i, /refused|reject/i],
   },
   {

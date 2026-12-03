@@ -4,6 +4,8 @@ import {
   DocLink,
   DocsHeader,
   GuideMap,
+  FieldList,
+  Prereqs,
   H2,
   H3,
   NextPrev,
@@ -125,6 +127,51 @@ function NotebooksDoc() {
                 label: "Keep the kernel image patched",
               },
             ],
+          },
+        ]}
+      />
+
+      <H2 id="notebook-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The runtime turned on. Notebooks run on server kernels only; until an administrator
+            enables them under <strong>Admin → Developer runtime</strong>, a notebook shows what to
+            run instead of an editor. See{" "}
+            <DocLink to="/docs/notebooks/running" hash="runtimes">
+              the runtime
+            </DocLink>
+            .
+          </>,
+          <>
+            For code that calls models, a connected provider or the instance&apos;s default key, as
+            for an agent.
+          </>,
+        ]}
+      />
+
+      <H2 id="notebook-concepts">Key concepts</H2>
+      <FieldList
+        items={[
+          {
+            name: "Kernel",
+            body: "A sandboxed container on the server that runs your cells: non-root, a read-only file system, and network access only to an allow-list. It starts on your first run and stops when idle.",
+          },
+          {
+            name: "Cell",
+            body: "One block of code, run with Shift+Enter. All cells share one interpreter, so what one defines the next can use.",
+          },
+          {
+            name: "The agentswarms helper",
+            body: "A Python module in every kernel that calls your models and knowledge bases, and runs your deployed agents and swarms, through your own account: your keys, model rules and budgets.",
+          },
+          {
+            name: "Sample",
+            body: "A read-only notebook for one agent framework. Fork it to get an editable copy of your own.",
+          },
+          {
+            name: "Published notebook",
+            body: "A notebook behind an API endpoint, so your own systems can run it.",
           },
         ]}
       />

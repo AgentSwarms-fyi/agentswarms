@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import {
   isImageFile,
   isNoText,
@@ -134,7 +136,7 @@ describe("the wiring", () => {
       expect(rd("src/utils/notebookRuntimeAdmin.functions.ts")).toContain(`${col}:`);
       expect(rd("src/components/admin/RuntimeTab.tsx")).toContain(`"${col}"`);
     }
-    expect(rd("src/routes/docs.knowledge.tsx")).toContain("Scanned PDFs and images");
+    expect(docsFamily("knowledge")).toContain("Scanned PDFs and images");
     expect(rd("docs/KNOWLEDGE_BASES.md")).toContain("## Scanned documents and images");
   });
 });

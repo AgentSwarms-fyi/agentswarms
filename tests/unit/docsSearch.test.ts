@@ -43,9 +43,9 @@ describe("the handbook text", () => {
 
 describe("finding the section that answers a question", () => {
   it.each([
-    ["how do I email a dashboard every Monday", "/docs/bi#dashboard-schedule"],
+    ["how do I email a dashboard every Monday", "/docs/bi/sharing#dashboard-schedule"],
     ["restore something I deleted", "/docs/dashboard/trash#trash"],
-    ["send a report on a schedule", "/docs/bi#report-schedule"],
+    ["send a report on a schedule", "/docs/bi/reports#report-schedule"],
   ])("%s → %s", (q, want) => {
     expect(top(q)).toContain(want);
   });
@@ -89,8 +89,8 @@ describe("the pieces", () => {
 
   it("finds the handbook's words for the asker's", () => {
     // "email … every week" is said "sending … on a schedule" in the handbook.
-    expect(top("email a dashboard every week")).toContain("/docs/bi#dashboard-schedule");
-    expect(top("how do I connect a database", 2)).toContain("/docs/data#choosing");
+    expect(top("email a dashboard every week")).toContain("/docs/bi/sharing#dashboard-schedule");
+    expect(top("how do I connect a database", 2)).toContain("/docs/data/connections");
   });
 
   it("drops words that cannot tell sections apart", () => {

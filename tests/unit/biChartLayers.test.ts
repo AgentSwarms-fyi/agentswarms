@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import { categoryAxis } from "@/components/bi/biChartData";
 import {
   legendPlacement,
@@ -255,7 +257,7 @@ describe("wiring", () => {
   });
 
   it("documents each option where readers look", () => {
-    const docs = read("src/routes/docs.bi.tsx");
+    const docs = docsFamily("bi");
     for (const id of ["percent-stack", "legend-placement", "chart-notes", "treemap-colour"]) {
       expect(docs, id).toContain(`id="${id}"`);
     }

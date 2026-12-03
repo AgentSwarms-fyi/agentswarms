@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { docsFamily } from "./docsPages";
+
 import { compileGraph, type EtlGraph } from "@/utils/etl/codegen";
 import {
   defaultStreamConfig,
@@ -250,6 +252,6 @@ describe("the wiring", () => {
     for (const dep of ["confluent-kafka", "boto3", "google-cloud-pubsub"])
       expect(req).toContain(dep);
     expect(rd("docs/ETL_PIPELINES.md")).toContain("## Streaming sources (Kafka, Kinesis, Pub/Sub)");
-    expect(rd("src/routes/docs.etl.tsx")).toContain("at-least-once");
+    expect(docsFamily("etl")).toContain("at-least-once");
   });
 });

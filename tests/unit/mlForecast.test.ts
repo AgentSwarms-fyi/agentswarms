@@ -5,6 +5,8 @@
 // were the same straight line. This pins the shared module's behaviour and
 // that every caller goes through it.
 import { describe, it, expect } from "vitest";
+
+import { docsFamily } from "./docsPages";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -201,7 +203,7 @@ describe("alerts on a forecast", () => {
     const render = rd("src/components/bi/BiChartRender.tsx");
     expect(render).toContain('dataKey="__band"');
     expect(render).toContain("forecastPeriods(chart.forecast)");
-    const docs = rd("src/routes/docs.bi.tsx");
+    const docs = docsFamily("bi");
     expect(docs).not.toContain("A forecast is a straight-line projection");
     expect(docs).toContain("seasonal");
     expect(rd("docs/BUSINESS_INTELLIGENCE.md")).toContain("seasonal");

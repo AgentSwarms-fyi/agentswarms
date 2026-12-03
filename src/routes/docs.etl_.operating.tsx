@@ -1,0 +1,108 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { C, DocLink, DocsHeader, H2, NextPrev, P, Table } from "@/components/docs/DocsShell";
+
+export const Route = createFileRoute("/docs/etl_/operating")({
+  head: () => ({
+    meta: [
+      { title: "Operating pipelines — AgentSwarms Documentation" },
+      {
+        name: "description",
+        content:
+          "Observability, logs, audit and access control for pipelines; data-size limits and machine sizing; and scaling pipelines across machines.",
+      },
+      { property: "og:title", content: "Operating pipelines — AgentSwarms Documentation" },
+      { property: "og:description", content: "Logs, audit, sizing and scaling." },
+      { property: "og:url", content: "https://agentswarms.fyi/docs/etl/operating" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://agentswarms.fyi/docs/etl/operating" }],
+  }),
+  component: EtlOperatingPage,
+});
+
+function EtlOperatingPage() {
+  return (
+    <>
+      <DocsHeader
+        eyebrow="Data & analytics"
+        title="Operating pipelines"
+        description="Observability, logs, audit and access control for pipelines; data-size limits and machine sizing; and scaling pipelines across machines."
+      />
+      <P>
+        Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. Watching pipelines run,
+        and sizing what they run on.
+      </P>
+
+      <H2 id="observability">Observability, logs, audit and IAM</H2>
+      <P>
+        The Runs tab is the record: status, trigger, attempt count, pinned parameters, duration,
+        rows loaded per target, and the sandbox&apos;s output with secret values scrubbed —{" "}
+        <strong>streamed live</strong> while the run executes, so a long job narrates itself instead
+        of going dark until the end. A failed scheduled run also sends a notification — a pipeline
+        that fails silently at 3am is the failure mode the runs table exists to prevent. Pipeline
+        creation, edits, deletion, run starts and outcomes are written to the{" "}
+        <DocLink to="/docs/analytics">audit log</DocLink>; runs are server-written rows a client
+        cannot forge or edit. Connections honour <DocLink to="/docs/iam">IAM</DocLink>: a connection
+        shared with you works in a pipeline exactly as it does in BI, and the AI assist obeys your
+        model allow-lists.
+      </P>
+      <P>
+        A pipeline card&apos;s status chip is its last finished run&apos;s outcome. When the program
+        a run started now would execute differs from what that run ran (an edit, an engine switch,
+        or a newer compiler building the graph differently), the card says{" "}
+        <strong>changed since this run</strong> under the chip, and the next run clears it.
+      </P>
+
+      <H2 id="sizing">Data-size limits and machine sizing</H2>
+      <P>
+        Each run executes in <strong>one sandbox container</strong> as an in-memory process — there
+        is no distributed engine, so a single run never spans machines and its working set must fit
+        in the container&apos;s RAM. Rule of thumb: transforms need 3–5× the raw data size in memory
+        (joins, wide aggregations and SCD comparisons sit at the high end). The per-kernel ceiling
+        is the batch memory limit under Admin → Developer runtime (default 4&nbsp;GB, 2 CPUs).
+      </P>
+      <Table
+        headers={["Data per run", "Transforms", "Kernel memory", "Host machine"]}
+        rows={[
+          ["≤ 100 MB", "anything", "2 GB (under the 4 GB default)", "4 GB / 2 vCPU"],
+          ["100 MB – 1 GB", "filters, derives, dedupe", "4 GB", "8 GB / 4 vCPU"],
+          ["100 MB – 1 GB", "joins, aggregations, SCD", "8 GB", "16 GB / 4 vCPU"],
+          ["1 – 5 GB", "simple linear transforms", "16 GB", "32 GB / 8 vCPU"],
+          ["1 – 5 GB", "joins / wide reshapes", "24–32 GB", "64 GB / 8+ vCPU"],
+          ["> 5–10 GB", "any", "— not this tool", "load raw, transform in the warehouse"],
+        ]}
+      />
+      <P>
+        The host figures cover kernels plus the app; multiply the kernel column by how many runs you
+        allow at once. Past a few GB per run, change the shape of the work instead of the machine:
+        narrow reads with incremental cursors or CDC, load raw into Snowflake / BigQuery /
+        Databricks and transform there (ELT), or split into chained pipelines with bounded working
+        sets. A run that outgrows its kernel dies as a failed run whose logs end abruptly — that is
+        the container OOM.
+      </P>
+
+      <H2 id="scaling">Horizontal scaling</H2>
+      <P>
+        Two layers scale independently. <strong>Run execution scales out</strong> through the
+        runtime backend: <C>docker</C> runs kernels on one host (scale that host up), <C>k8s</C>{" "}
+        schedules every run as its own pod across the cluster (the horizontal path), <C>ecs</C>{" "}
+        starts each run as its own Fargate task on AWS, and <C>e2b</C> rents externally hosted
+        sandboxes. The unit of parallelism is the run: ten pipelines can execute on ten nodes, but
+        one run&apos;s dataframe lives on one machine — unless the pipeline is on the Spark engine,
+        where the data is spread across the cluster&apos;s executors (see Engines above).
+      </P>
+      <P>
+        <strong>The app tier is safe behind a load balancer.</strong> Replicas are stateless (all
+        state is in the database) and every scheduler decision is an atomic claim: a due
+        pipeline&apos;s clock advance is a compare-and-set one replica wins, a due retry claims
+        retrying→queued with one winner, and finalisation claims the terminal status exactly once —
+        so chains, alerts, lineage and crawls cannot double-fire even when replicas race. No sticky
+        sessions needed; trigger, ingest and result callbacks work on any replica. The one per-host
+        concern is the egress allowlist, which each Docker host&apos;s proxy reads locally.
+      </P>
+
+      <NextPrev current="/docs/etl/operating" />
+    </>
+  );
+}
