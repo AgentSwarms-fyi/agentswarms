@@ -49,6 +49,106 @@ export function toJsValue(v: unknown): unknown {
   return s !== "" && Number.isFinite(n) ? n : s;
 }
 
+/**
+ * The number a cell of a numeric column holds, or null when it holds none.
+ *
+ * The reading both loaders use: an empty cell has no number in it, "1,234" is
+ * 1234, and anything that is not a finite number is not one.
+ */
+export function cellNumber(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = typeof raw === "number" ? raw : Number(String(raw).replace(/,/g, "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Whether a numeric column holds whole numbers only, and so loads as BIGINT
+ * rather than DOUBLE (R588).
+ *
+ * FOUND IN R573, taken up in R588. Every numeric column loaded as DOUBLE, so a
+ * year of 2000 was 2000.0 to the engine: `CAST(year AS VARCHAR)` labelled the
+ * sample heatmap's years "2000.0", `year || '-01'` gave "2000.0-01", and
+ * `make_date(year, 1, 1)` found no function for a DOUBLE. A column whose every
+ * number is a whole one within ±2^53 is an integer column; one fraction, or a
+ * number too large to hold exactly, keeps it DOUBLE. A column with no numbers
+ * at all stays DOUBLE, as it was.
+ */
+export function isWholeNumberColumn(
+  rows: Iterable<Record<string, unknown>>,
+  name: string,
+): boolean {
+  let seen = false;
+  for (const row of rows) {
+    const n = cellNumber(row[name]);
+    if (n === null) continue;
+    if (!Number.isSafeInteger(n)) return false;
+    seen = true;
+  }
+  return seen;
+}
+
+/**
+ * The version of the load rules a Parquet mirror was written under, kept in
+ * the file's key-value metadata (R588). A mirror without it was written when
+ * every number was DOUBLE, and is read from its rows instead until rewritten.
+ */
+export const MIRROR_TYPES_KEY = "agentswarms_types";
+export const MIRROR_TYPES_VERSION = "2";
+
+/**
+ * The scale of a DECIMAL column, as the browser engine's Arrow schema
+ * describes it, or null for any other column (R587).
+ *
+ * Read from the type's id (Decimal is 7) or, as a fallback, its name
+ * ("Decimal[12e+2]"), like arrowTemporalKind.
+ */
+export function arrowDecimalScale(type: unknown): number | null {
+  if (!type || typeof type !== "object") return null;
+  const t = type as { typeId?: unknown; scale?: unknown };
+  const isDecimal = t.typeId === 7 || /^Decimal/.test(String(type));
+  return isDecimal && typeof t.scale === "number" && t.scale >= 0 ? t.scale : null;
+}
+
+/**
+ * A DECIMAL's value from the digits the browser engine hands over (R587).
+ *
+ * FOUND IN R587. Arrow carries a DECIMAL as its unscaled integer, and the
+ * value it gives JavaScript prints those digits alone: `0.1` arrived as 1,
+ * `CAST(SUM("Sales") AS DECIMAL(12,2))` as 39883761 for 398,837.61, and
+ * `SUM(CASE … THEN 1.0 ELSE 0 END)` ten times too high, on the Workbench, the
+ * analyst and every other surface the browser engine answers. The server
+ * engine prints the scaled value, so the same query gave two numbers. The
+ * scale is the column's, from the schema; the digits are placed around it and
+ * read once, as the server engine reads its own text.
+ */
+export function decimalValue(raw: unknown, scale: number): unknown {
+  if (raw === null || raw === undefined) return null;
+  const digits = typeof raw === "bigint" ? raw.toString() : String(raw);
+  // Anything but unscaled digits is not what this reads; the shared rule does.
+  if (!/^-?\d+$/.test(digits)) return toJsValue(raw);
+  if (scale === 0) return toJsValue(BigInt(digits));
+  const negative = digits.startsWith("-");
+  const whole = (negative ? digits.slice(1) : digits).padStart(scale + 1, "0");
+  // At most 38 digits, so always a finite number; past 15 or so significant
+  // digits it is rounded exactly as the server engine's reading of its text.
+  return Number(`${negative ? "-" : ""}${whole.slice(0, -scale)}.${whole.slice(-scale)}`);
+}
+
+/**
+ * How one browser-engine column's values become JavaScript values: dates and
+ * timestamps as the server engine writes them (R197), decimals at their scale
+ * (R587), everything else by the shared rule.
+ */
+export function arrowCellReader(type: unknown): (raw: unknown) => unknown {
+  const kind = arrowTemporalKind(type);
+  if (kind) {
+    return (raw) => (typeof raw === "number" ? formatTemporal(raw, kind) : toJsValue(raw));
+  }
+  const scale = arrowDecimalScale(type);
+  if (scale !== null) return (raw) => decimalValue(raw, scale);
+  return toJsValue;
+}
+
 /** A temporal column, as the browser engine's Arrow schema describes it (R197). */
 export type TemporalKind = "date" | "timestamp" | "timestamptz";
 

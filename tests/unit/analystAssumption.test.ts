@@ -54,6 +54,11 @@ describe("the assumption, as a statement", () => {
     expect(plainAssumption("I’d take it that revenue is the Sales column")).toBe(
       "Revenue is the Sales column",
     );
+    // Measured on R586's own build, asked for "one plain statement".
+    expect(
+      plainAssumption("The assumption is that 'department' corresponds to the 'Segment' column."),
+    ).toBe("'department' corresponds to the 'Segment' column.");
+    expect(plainAssumption("My assumption would be: the fiscal year")).toBe("The fiscal year");
     // A statement is left as it was.
     expect(plainAssumption("Answer from the data alone, without a trained model")).toBe(
       "Answer from the data alone, without a trained model",

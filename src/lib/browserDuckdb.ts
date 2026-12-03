@@ -42,7 +42,8 @@
 // merely loads a page that could run one.
 import type * as duckdb from "@duckdb/duckdb-wasm";
 
-import { arrowTemporalKind, ENGINE_TIME_ZONE, formatTemporal, toJsValue } from "@/lib/duckdbValues";
+import { arrowCellReader, ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
+import { browserLoadStatements, quoteIdent } from "@/lib/browserLoadSql";
 import { holdQueriesUntil, waitForLoads } from "@/lib/queryGate";
 import { assertLocalReadOnlySql } from "@/lib/sqlSafety";
 import type { ColumnDef } from "@/lib/datasetParse";
@@ -207,61 +208,12 @@ function init(): Promise<Handle> {
   return handle;
 }
 
-/** DuckDB column type for one of our inferred dataset types. */
-function duckType(type: ColumnDef["type"]): string {
-  // Mirrors the server's mapping in utils/data/duckdb.server: dates are held
-  // as text because the values arrive as strings of varying formats, and a
-  // failed CAST would drop the row rather than the value.
-  return type === "number" ? "DOUBLE" : "VARCHAR";
-}
-
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
-}
-
-function sqlLiteral(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "NULL";
-  return `'${String(v).replace(/'/g, "''")}'`;
-}
-
-function numericLiteral(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "NULL";
-  const n = typeof v === "number" ? v : Number(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? String(n) : "NULL";
-}
-
 /**
- * Materialise one table into the WASM database.
- *
- * Rows are inserted with a multi-row VALUES statement in batches rather than
- * through Arrow: the app already holds plain JS objects, and converting them
- * to Arrow in the browser costs more than it saves at the sizes a browser can
- * hold anyway. Batching keeps any single statement from growing unbounded.
+ * Materialise one table into the WASM database, by the statements
+ * lib/browserLoadSql builds (the ones its tests run on this engine).
  */
 async function materialise(conn: duckdb.AsyncDuckDBConnection, table: BrowserDuckTable) {
-  const cols = table.columns;
-  const ddl = cols.map((c) => `${quoteIdent(c.name)} ${duckType(c.type)}`).join(", ");
-  await conn.query(`DROP TABLE IF EXISTS ${quoteIdent(table.name)}`);
-  await conn.query(`CREATE TABLE ${quoteIdent(table.name)} (${ddl})`);
-  if (table.rows.length === 0) return;
-
-  const BATCH = 500;
-  for (let i = 0; i < table.rows.length; i += BATCH) {
-    const chunk = table.rows.slice(i, i + BATCH);
-    const values = chunk
-      .map(
-        (row) =>
-          "(" +
-          cols
-            .map((c) =>
-              c.type === "number" ? numericLiteral(row[c.name]) : sqlLiteral(row[c.name]),
-            )
-            .join(", ") +
-          ")",
-      )
-      .join(", ");
-    await conn.query(`INSERT INTO ${quoteIdent(table.name)} VALUES ${values}`);
-  }
+  for (const sql of browserLoadStatements(table)) await conn.query(sql);
 }
 
 /**
@@ -318,18 +270,17 @@ export async function runBrowserSql(sql: string): Promise<BrowserQueryResult> {
   const table = await conn.query(safe);
   const fields = table.schema.fields;
   const columns = fields.map((f) => f.name);
-  // DATE and TIMESTAMP arrive from Arrow as epoch milliseconds; the server
-  // engine writes them as text, and so does this one now (R197).
-  const kinds = fields.map((f) => arrowTemporalKind(f.type));
+  // DATE and TIMESTAMP arrive from Arrow as epoch milliseconds, written as
+  // text as the server engine writes them (R197); DECIMAL arrives as its
+  // unscaled digits, read at the column's scale (R587).
+  const readers = fields.map((f) => arrowCellReader(f.type));
   const rows: Record<string, unknown>[] = [];
   for (const row of table.toArray()) {
     const obj: Record<string, unknown> = {};
-    // Arrow rows expose columns as properties; toJsValue is shared with the
-    // server engine so BigInt and DECIMAL land the same way on both.
+    // Arrow rows expose columns as properties; the readers are shared with
+    // the server engine's rules so every value lands the same way on both.
     columns.forEach((name, i) => {
-      const raw = (row as Record<string, unknown>)[name];
-      const kind = kinds[i];
-      obj[name] = kind && typeof raw === "number" ? formatTemporal(raw, kind) : toJsValue(raw);
+      obj[name] = readers[i]((row as Record<string, unknown>)[name]);
     });
     rows.push(obj);
   }

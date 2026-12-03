@@ -1217,6 +1217,30 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A year reads 2000, not 2000.0** (R588). Every numeric column of an
+  uploaded dataset loaded as a floating-point column, so a year of 2000 was
+  2000.0 to the engine: the world health sample's heatmap and matrix
+  labelled their years "2000.0", "2005.0", its narratives read "2000.0
+  24.52", `year || '-01'` gave "2000.0-01", and `make_date(year, 1, 1)` found
+  no function. A numeric column whose every value is a whole number now loads
+  as an integer, in the browser's engine and the server's alike; one with a
+  fraction anywhere loads as before. Sums, averages and division read the
+  same numbers as before. A dashboard shows the new labels from its next
+  refresh. A Parquet mirror written before this is read from its rows until
+  the maintenance pass rewrites it, so a mirrored dataset never answers
+  differently from its own rows.
+
+- **Decimals read right in the browser** (R587). The DuckDB engine that
+  runs in your browser (the SQL workbench, the AI Analyst and chat BI over
+  uploaded data, dashboards and reports as you open them, Explore, the data
+  prep preview and document generation) read every DECIMAL result as its
+  unscaled digits: `0.1` came back as 1, `CAST(SUM("Sales") AS
+  DECIMAL(12,2))` as 39,883,761 for 398,837.61, and a sum of `CASE … THEN
+  1.0 ELSE 0 END` ten times too high. The server engine read them right, so the same query gave one number
+  in the workbench and another on a schedule. Each decimal column is now read
+  at its scale, by the same rules as the server's; a test runs the browser's
+  engine beside the server's on the same queries.
+
 - **An answer given on an assumption says so** (R586). Asked for "the
   headcount in each department" over sales data with neither, an analyst
   asked what departments meant; going ahead on its assumption (departments

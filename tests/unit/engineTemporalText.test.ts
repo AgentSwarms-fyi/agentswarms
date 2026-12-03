@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { autoDateGrain, hasRawDateValues, labelRowsX } from "@/lib/biChartMath";
-import { arrowTemporalKind, formatTemporal } from "@/lib/duckdbValues";
+import { arrowCellReader, arrowTemporalKind, formatTemporal } from "@/lib/duckdbValues";
 
 describe("formatTemporal", () => {
   it("writes a DATE, a TIMESTAMP and a TIMESTAMPTZ as the server engine does", () => {
@@ -94,10 +94,13 @@ describe("the browser engine", () => {
   const SRC = readFileSync("src/lib/browserDuckdb.ts", "utf8");
 
   it("writes each temporal column through formatTemporal, by its Arrow type", () => {
+    // R587: one reader per column, chosen from its Arrow type (temporal,
+    // decimal or neither), shared in lib/duckdbValues.
     const run = SRC.slice(SRC.indexOf("export async function runBrowserSql"));
-    expect(run).toContain("const kinds = fields.map((f) => arrowTemporalKind(f.type));");
-    expect(run).toMatch(
-      /kind && typeof raw === "number" \? formatTemporal\(raw, kind\) : toJsValue\(raw\)/,
-    );
+    expect(run).toContain("const readers = fields.map((f) => arrowCellReader(f.type));");
+    expect(run).toContain("obj[name] = readers[i]((row as Record<string, unknown>)[name]);");
+    const date = { typeId: 8, toString: () => "Date32<DAY>" };
+    expect(arrowCellReader(date)(Date.UTC(2022, 0, 1))).toBe("2022-01-01");
+    expect(arrowCellReader(date)(null)).toBeNull();
   });
 });

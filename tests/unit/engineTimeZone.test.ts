@@ -45,7 +45,10 @@ describe("the browser engine", () => {
   const SRC = readFileSync("src/lib/browserDuckdb.ts", "utf8");
 
   it("sets the zone on its connection before it says it is ready", () => {
-    const init = SRC.slice(SRC.indexOf("function init()"), SRC.indexOf("function duckType("));
+    const init = SRC.slice(
+      SRC.indexOf("function init()"),
+      SRC.indexOf("async function materialise("),
+    );
     const set = init.indexOf("await conn.query(`SET TimeZone = '${ENGINE_TIME_ZONE}'`)");
     expect(set).toBeGreaterThan(0);
     expect(init.indexOf('setStatus({ phase: "ready" })')).toBeGreaterThan(set);

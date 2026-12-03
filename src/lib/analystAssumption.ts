@@ -17,6 +17,8 @@ export const ASSUMPTION_MARK = "Proceed with this assumption:";
  * The assumption as a plain statement. Asked for "what you would assume if
  * told to proceed", models echo the request: measured, "If told to proceed, I
  * would assume 'departments' refers to the 'Segment' dimension in the schema."
+ * Asked for "one plain statement", one still began "The assumption is that
+ * 'department' corresponds to the 'Segment' column."
  */
 export function plainAssumption(text: string): string {
   const said = text.trim();
@@ -25,6 +27,7 @@ export function plainAssumption(text: string): string {
       /^if\s+(?:i\s+am\s+|i[’']m\s+)?(?:told|asked|instructed)\s+to\s+(?:proceed|go\s+ahead|continue)(?:\s+anyway)?\s*,?\s*/i,
       "",
     )
+    .replace(/^(?:(?:the|my)\s+)?assumption\s+(?:is|would\s+be)\s*:?\s*(?:that\s+)?/i, "")
     .replace(
       /^(?:i\s+would|i\s+will|i[’']d|i[’']ll)\s+(?:assume|take\s+it)\s*,?\s*(?:that\s+)?/i,
       "",

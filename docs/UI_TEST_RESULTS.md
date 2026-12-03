@@ -15,18 +15,49 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-03 — R588: a year reads 2000, not 2000.0
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R586's) and on this round's build.
+- **Surfaces:** the "Global Health Outcomes · Sample" dashboard, and the Workbench on "Local (in-browser)" over `world_health_indicators`.
+- **Fixtures left:** none; the queries are in the Workbench's recent queries. The dashboard's widgets were refreshed, so their stored results are now this build's.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Dashboard, "Infant mortality by region over time", **R586's build** | Opened, the heatmap read from the DOM | Columns **2000.0 2005.0 2010.0 2015.0 2020.0 2022.0**; Africa 67.5 56.8 47 41.6 38.5 40. The widget's data is its stored result ("4mo ago") |
+| Workbench, R586's build | `SELECT CAST(year AS STRING) AS "Year", typeof(year) AS year_type, year \|\| '-01' AS year_month, region, ROUND(AVG(infant_mortality_per_1k),1) … WHERE year IN (2000, 2022) GROUP BY year, region` | Year **2000.0**, year_type **DOUBLE**, year_month **2000.0-01**; Africa 67.5, Americas 16.1, Asia-Pacific 20.8, Europe 6.9 |
+| Workbench, R586's build | `SELECT make_date(year, 1, 1) AS first_day FROM world_health_indicators LIMIT 1` | **Binder Error**: "No function matches the given name and argument types 'make_date(DOUBLE, INTEGER_LITERAL, INTEGER_LITERAL)'" |
+| Workbench, **this round's build** | The year query above with `make_date(year, 1, 1) AS first_day` added, `ORDER BY year, region` | Year **2000**, year_type **BIGINT**, year_month **2000-01**, first_day **2000-01-01**; 2022 likewise. Africa 67.5, Americas 16.1, Asia-Pacific 20.8, Europe 6.9, Middle East 11.3 (2000) and 40, 8.7, 9.4, 3.5, 4 (2022), the same as before |
+| Dashboard, this round's build, before Refresh | Opened, the heatmap read from the DOM | Still **2000.0 … 2022.0** ("4mo ago"): a widget keeps what it stored until refreshed, as decided |
+| Dashboard, this round's build | **Refresh** pressed (the server's engine, LOCAL_ENGINE=duckdb), the heatmap read again | Columns **2000 2005 2010 2015 2020 2022**, "just now"; Africa 67.5 56.8 47 41.6 38.5 40, the same figures. No widget showed an error, and no year on the page read ".0" |
+
+## 2026-12-03 — R587: decimals read right in the browser
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R585's) and on this round's build (built together with R588).
+- **Surface and query:** Data Catalog → Workbench, engine "Local (in-browser)", over the `saas_sales` sample: `SELECT "Segment", ROUND(SUM("Sales"), 2) AS sales_double, CAST(SUM("Sales") AS DECIMAL(12,2)) AS sales_decimal, SUM(CASE WHEN "Discount" > 0 THEN 1.0 ELSE 0 END) AS discounted_orders, COUNT(*) AS orders, 0.1 AS rate FROM saas_sales GROUP BY "Segment" ORDER BY 1`.
+- **Fixtures left:** none; the query is in the Workbench's recent queries.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Workbench, **R585's build** | Run query, the results grid read from the DOM | Enterprise: sales_double **398837.61**, sales_decimal **39883761**, discounted_orders **9190**, orders 1785, rate **1**. SMB: 1336948.28, **133694828**, **28820**, 5561, **1**. Strategic: 561415.97, **56141597**, **13950**, 2648, **1**. Every DECIMAL column read 10 to the power of its scale too high: 100 times for the cast, 10 times for the sum of 1.0s (more orders discounted than there are orders) and for the rate |
+| Workbench, **this round's build** | The same query, engine "Local (in-browser)", the grid read from the DOM | Enterprise: **398837.61**, **398837.61**, **919**, 1785, **0.1**. SMB: 1336948.28, **1336948.28**, **2882**, 5561, **0.1**. Strategic: 561415.97, **561415.97**, **1395**, 2648, **0.1**. The cast now equals the rounded sum, and fewer orders are discounted than there are orders |
+
 ## 2026-12-03 — R586: an answer given on an assumption says so
 
-Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R585's). The run on this round's build follows once its image is up.
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R585's) and on this round's build.
 - **Analyst and question:** the "saas_sales analyst" (gpt-4o-mini), scoped to `saas_sales`, asked "What is the headcount in each department, for all departments?", then **Go with the assumption**.
-- **What was read:** a recorder in the page saved the plan, review and write-up replies, and the write-up's prompt. It changed nothing, and was removed afterwards.
-- **Fixtures left:** one new analysis on the saas_sales analyst; the one R582's test left there was read, not changed.
+- **What was read:** a recorder in the page saved the plan, review and write-up prompts and replies. It changed nothing, and was removed afterwards.
+- **Fixtures left:** two new analyses on the saas_sales analyst, a before and an after; the one R582's test left there was read, not changed.
 
 | Surface | What was driven | Result |
 | --- | --- | --- |
 | R582's analysis, as stored | Read | After **Go with the assumption**: the step counted `COUNT(DISTINCT "Customer ID")` by `Segment` (SMB 52, Strategic 29, Enterprise 18); "Check passed. The result correctly provides the headcount in each department with accurate counts."; findings "The headcount in each department is as follows: SMB has 52 unique customers, Strategic has 29 unique customers, and Enterprise has 18 unique customers (step 1)." |
 | Ask, **R585's build** | The clarify box read | "What do you mean by 'departments'? Are you referring to specific segments or industries in the data?" and "Otherwise it will assume: **If told to proceed, I would assume** 'departments' refers to the 'Segment' dimension in the schema." |
 | Go with the assumption, R585's build | The question bubble, the write-up prompt and the answer read | The bubble: "… for all departments? Proceed with this assumption: If told to proceed, I would assume …". The write-up's prompt carried the assumption only as the tail of `QUESTION:`. The review passed the step with no note. Findings, word for word as stored: "The headcount in each department is as follows: SMB has 52 unique customers…", **no word of the assumption**; follow-ups "What is the total headcount across all segments?", "How does the headcount compare to previous periods?" |
+| That analysis, reopened on **this round's build** | Read | The stored answer, as the new page reads it: "Otherwise it will assume: 'departments' refers to the 'Segment' dimension in the schema."; the bubble "What is the headcount in each department, for all departments?" with "Going with the assumption: 'departments' refers to …" beneath; above the findings, **"Answered on an assumption: 'departments' refers to the 'Segment' dimension in the schema."** The findings' own text is as it was written |
+| Ask, this round's build | The plan prompt and reply | The prompt asked for "the assumption you would make if told to go ahead, as one plain statement (departments are the Segment column)". The reply: "What does 'department' refer to in this context? Is it the 'Segment' column in the schema?", assuming "**The assumption is that** 'department' corresponds to the 'Segment' column.": a lead-in the round had not seen, cut since (below) |
+| Go with the assumption, this round's build | The prompts, the replies, the answer | Step 1 named "**unique customers by segment**" (before: "headcount by segment for all departments"). The review and the write-up got `QUESTION: What is the headcount in each department, for all departments?` and `ASSUMED: The assumption is that 'department' corresponds to the 'Segment' column.`, each with its rule. The review passed the step with no note. The write-up came back as an object, `{SMB: 52, Strategic: 29, Enterprise: 18}`, with no sentence to open with; the page showed **"Answered on an assumption: …"** above "SMB: 52 · Strategic: 29 · Enterprise: 18". Follow-ups: two in the data's terms ("What is the total number of unique customers across all segments?", "What percentage of total unique customers does each segment represent?"), one not ("How does the headcount in each department compare to the previous year?") |
+
+**Found on this round's build:** the lead-in "The assumption is that …". `plainAssumption` now cuts it, with a test from the measured text. On the next build (R587 and R588's), the same stored analysis, opened again without asking anything, read "Otherwise it will assume: 'department' corresponds to the 'Segment' column.", "Going with the assumption: 'department' corresponds …" and "Answered on an assumption: 'department' corresponds …".
 
 ## 2026-12-03 — R585: "Check passed" only when the self-check gave a verdict
 

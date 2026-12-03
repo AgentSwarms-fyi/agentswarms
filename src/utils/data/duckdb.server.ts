@@ -24,7 +24,14 @@
 //     JSON.stringify throws or renders "[object Object]". See toJsValue.
 
 import { assertLocalReadOnlySql } from "@/lib/sqlSafety";
-import { ENGINE_TIME_ZONE, toJsValue } from "@/lib/duckdbValues";
+import {
+  cellNumber,
+  ENGINE_TIME_ZONE,
+  isWholeNumberColumn,
+  MIRROR_TYPES_KEY,
+  MIRROR_TYPES_VERSION,
+  toJsValue,
+} from "@/lib/duckdbValues";
 import type { ColumnDef } from "@/lib/datasetParse";
 
 export type DuckRow = Record<string, unknown>;
@@ -343,11 +350,11 @@ function coerceValue(raw: unknown, type: ColumnDef["type"]): Coerced {
     // An empty cell in a numeric column has no number in it; NULL is the only
     // honest reading.
     if (raw === "") return { kind: "null", ok: true };
-    const n = typeof raw === "number" ? raw : Number(String(raw).replace(/,/g, "").trim());
+    const n = cellNumber(raw);
     // A non-numeric value in a column the schema calls numeric. Storing NULL
     // keeps the column usable for SUM/AVG; the count is reported so this is
     // never silent.
-    if (!Number.isFinite(n)) return { kind: "null", ok: false };
+    if (n === null) return { kind: "null", ok: false };
     return { kind: "number", value: n, ok: true };
   }
   if (typeof raw === "object") return { kind: "string", value: JSON.stringify(raw), ok: true };
@@ -466,9 +473,12 @@ export async function writeTableToParquet(table: DuckTable, filePath: string): P
   try {
     // See configureSandbox: memory_limit is instance-wide and frozen there.
     await loadTable(connection, { ...table, parquetPath: undefined });
+    // Stamped with the load rules it was written under (R588), so a mirror
+    // written by an older build is never read as if typed by this one.
     await connection.run(
       `COPY (SELECT * FROM ${quoteIdent(table.name)}) TO ${sqlLiteral(filePath)} ` +
-        `(FORMAT PARQUET, COMPRESSION ZSTD)`,
+        `(FORMAT PARQUET, COMPRESSION ZSTD, ` +
+        `KV_METADATA {${MIRROR_TYPES_KEY}: ${sqlLiteral(MIRROR_TYPES_VERSION)}})`,
     );
   } finally {
     try {
@@ -478,6 +488,33 @@ export async function writeTableToParquet(table: DuckTable, filePath: string): P
     }
     // The INSTANCE is shared and deliberately not closed — other queries are
     // using it. Only the connection, and with it this query's temp tables, goes.
+  }
+}
+
+/**
+ * Whether a Parquet mirror was written under this build's load rules (R588).
+ *
+ * Reads only the file's footer. A mirror from before R588 carries no stamp:
+ * its whole-number columns are DOUBLE, and reading it would answer "2000.0"
+ * where the rows answer "2000".
+ */
+export async function mirrorTypesCurrent(filePath: string): Promise<boolean> {
+  const instance = await getInstance();
+  const connection = await instance.connect();
+  try {
+    const rows = await (
+      await connection.run(
+        `SELECT decode(value) AS v FROM parquet_kv_metadata(${sqlLiteral(filePath)}) ` +
+          `WHERE decode(key) = ${sqlLiteral(MIRROR_TYPES_KEY)}`,
+      )
+    ).getRows();
+    return rows.some((r) => r[0] === MIRROR_TYPES_VERSION);
+  } finally {
+    try {
+      connection.closeSync();
+    } catch {
+      /* already closed */
+    }
   }
 }
 
@@ -519,7 +556,11 @@ async function loadTable(
     return 0;
   }
 
-  const ddl = columns.map((c) => `${quoteIdent(c.name)} ${sqlTypeFor(c.type)}`).join(", ");
+  // A numeric column of whole numbers only is an integer column (R588).
+  const whole = columns.map((c) => c.type === "number" && isWholeNumberColumn(table.rows, c.name));
+  const ddl = columns
+    .map((c, i) => `${quoteIdent(c.name)} ${whole[i] ? "BIGINT" : sqlTypeFor(c.type)}`)
+    .join(", ");
   await connection.run(`CREATE TEMP TABLE ${quoteIdent(table.name)} (${ddl})`);
   if (table.rows.length === 0) return 0;
 
@@ -553,6 +594,8 @@ async function loadTable(
         const cell = coerceValue(row[column.name], column.type);
         if (!cell.ok) failures++;
         if (cell.kind === "null") appender.appendNull();
+        // Into a BIGINT column too: the appender casts, and a whole number
+        // within 2^53 (the only kind such a column holds) casts exactly.
         else if (cell.kind === "number") appender.appendDouble(cell.value);
         else appender.appendVarchar(cell.value);
       }

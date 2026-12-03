@@ -109,6 +109,62 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-03 — R588: a year read 2000.0
+
+**Why this round.** Left open by R573's UI test: the world health sample's heatmap labelled its years "2000.0". R587 came first, because this change turns `year * 1.5` into a DECIMAL.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Whole numbers loaded as floating point | S3 | Both engines created every numeric column as DOUBLE. On the 8080 stack (R586's build) the sample dashboard's "Infant mortality by region over time" read **2000.0 2005.0 2010.0 2015.0 2020.0 2022.0** across its top; in the Workbench, `CAST(year AS STRING)` read "2000.0", `typeof(year)` DOUBLE and `year \|\| '-01'` "2000.0-01". |
+| A date from a year failed outright | S3 | `make_date(year, 1, 1)` stopped with "Binder Error: No function matches the given name and argument types 'make_date(DOUBLE, INTEGER_LITERAL, INTEGER_LITERAL)'": a common way for an analyst, or the model writing its SQL, to build a date. |
+
+**What changed.**
+- **One rule, both engines.** `isWholeNumberColumn` in `lib/duckdbValues.ts`: a numeric column whose every number (read by `cellNumber`, the reading both loaders share: "1,234" is 1234, an empty cell none) is a whole number within ±2^53 loads as BIGINT. One fraction, a number too large to hold exactly, or no numbers at all keeps it DOUBLE. The server's `loadTable` and the browser's load statements (now `lib/browserLoadSql.ts`, so a test can run them on the browser's engine) both apply it, over the same full rows.
+- **Mirrors carry their rules.** A Parquet mirror is written with `agentswarms_types = 2` in its key-value metadata. One without it was written when every number was DOUBLE: `localParquetPath` reads its stamp once per file and, finding none, sends the query to the rows and tells the sweep, which rewrites it; the sweep also rewrites every mirror synced before 2026-12-03. A mirrored dataset therefore never answers "2000.0" where its rows answer "2000".
+- **Decided, not changed:**
+  - **A product of two integers past 2^63 now fails** ("Overflow in multiplication of INT64") where it was a rounded number. At that size the DOUBLE was already wrong in its last digits.
+  - **A sum past 2^53 comes back as exact text** (the BigInt rule), not as a rounded number.
+  - **A widget keeps the labels it stored** until its next refresh.
+
+**Checked and sound.**
+- **12 mutants, all killed:**
+  - never whole, whole past 2^53, no numbers counted as whole, commas not read;
+  - the server's or the browser's table ignoring the rule;
+  - the mirror not stamped, the stamp never checked, an unstamped mirror read anyway;
+  - the sweep ignoring the rule, the old sync times or what the query path found.
+- **Removed, not kept.** A thirteenth mutant appended whole numbers as DOUBLE and lived: the appender casts a whole double to BIGINT exactly. The separate BIGINT append was removed.
+- **13 tests:**
+  - 11 in `wholeNumberColumns.test.ts`, running the server engine and the browser's wasm build on the same rows and requiring equal values: the year as text, in a label and in a date; the sample heatmap's own SQL; sums, averages, a third and a product by 1.5; a stamped mirror answering as its rows; an unstamped one refused; the sweep's rule.
+  - 2 in `parquetMirrorSealed.test.ts`: an unstamped copy is not read and the sweep is told; a stamped one is.
+- **Full suite, with R586's last fix and R587:** 1,033 files and 16,790 tests passed, 71 skipped (four files that need live services not running here, as in every round). Nothing timed out.
+
+**On the 8080 stack:** measured on R586's build (above). On this round's build:
+- **The Workbench** ("Local (in-browser)") read `CAST(year AS STRING)` "2000", `typeof(year)` BIGINT, `year || '-01'` "2000-01", and `make_date(year, 1, 1)` 2000-01-01, where it had stopped with a Binder Error. The averages beside them were unchanged: Africa 67.5, Americas 16.1, Asia-Pacific 20.8, Europe 6.9.
+- **The dashboard** still read "2000.0" from the result it had stored, as decided. After **Refresh**, which runs on the server's engine (LOCAL_ENGINE=duckdb on this stack), the heatmap read **2000 2005 2010 2015 2020 2022** with the same figures. No widget on the page showed an error, and no year anywhere on it read ".0".
+
+The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
+### 2026-12-03 — R587: the browser's engine read decimals off by powers of ten
+
+**Why this round.** Found taking up the year labels R573 left open ("2000.0" in the infant mortality heatmap). Typing whole-number columns as integers would make `year * 1.5` a DECIMAL, so the first step was to read what the browser's engine does with one. A probe with its wasm build showed every DECIMAL wrong; the Workbench on the 8080 stack confirmed it. The year labels stay open: they come next, on top of this.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every DECIMAL result was off by 10 to the power of its scale | S1 | The Workbench on "Local (in-browser)" over `saas_sales`: Enterprise read `ROUND(SUM("Sales"), 2)` 398837.61 beside `CAST(SUM("Sales") AS DECIMAL(12,2))` **39883761**, `SUM(CASE WHEN "Discount" > 0 THEN 1.0 ELSE 0 END)` **9190** of 1,785 orders, and `0.1 AS rate` **1**; SMB 133694828, Strategic 56141597. Arrow hands a DECIMAL to JavaScript as its unscaled digits, and `toJsValue` read the digits as the number. Everything the browser engine answers was exposed: the Workbench, the analyst and chat BI over uploaded data, dashboard and report views, Explore, data prep's preview and document generation. Saved datasets are not affected: prep saves by running on the server, over the full data. Aggregates over the DOUBLE columns uploads become stayed DOUBLE, which is why it went unseen; casts, decimal literals and sums of them did not. |
+| The two engines gave two answers | S1 | The server engine reads a DECIMAL through its own text (0.1, 2.50, 3.1416, 123456789.123), so a widget built in the browser and refreshed on a schedule changed its number by a power of ten. The parity test compared result *types*, never values of this kind. |
+
+**What changed.**
+- **`arrowDecimalScale` and `decimalValue`** in `lib/duckdbValues.ts`: a column is a decimal by its Arrow type (id 7, or a name starting "Decimal"), and its digits are placed around its scale (padded, signed) and read as one number. Scale 0 (a sum of integers, HUGEINT) goes through the BigInt rule, so past 2^53 it stays text, as on the server. Anything that is not plain digits goes to the shared rule unchanged.
+- **One reader per column, chosen once**: `arrowCellReader` picks the temporal (R197), decimal or plain rule from the column's type, and `runBrowserSql` uses it for every cell.
+
+**Checked and sound.**
+- **10 mutants, all killed:** digits not scaled; scale 0 read as a plain number (past 2^53); short digits not padded; the sign dropped; anything read as digits; decimals known by id only; no scale read; the reader's decimal or temporal branch removed; the browser engine back on the shared rule alone. An eleventh, the fallback to text when the number is not finite, lived because it cannot happen (a DECIMAL has at most 38 digits); the branch was removed.
+- **9 tests** in `engineDecimals.test.ts`. Four run the wasm build the browser loads beside the server's engine and require equal values: the measured query over a table of the same shape, literals and products at scales 1 to 4, wide and negative decimals with a sum past 2^53 and a NULL, and columns of other types left as they were. One temporal source check moved to the reader. The engine, browser and differential suites pass: 34 files, 619 tests (three DuckDB files timed out on a cold start while the image built, and passed alone, 189 of 189).
+
+- **Full suite:** run once with R588 in place (see R588).
+
+**On the 8080 stack:** reproduced on R585's build. On this round's build (built with R588), the same query in the same Workbench read Enterprise **398837.61** in both sales columns, **919** discounted orders of 1,785, and rate **0.1**; SMB 1336948.28 and 2,882; Strategic 561415.97 and 1,395. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
 ### 2026-12-03 — R586: an answer given on an assumption did not say so
 
 **Why this round.** Found on the 8080 stack, reading the analysis R582's UI test left on the saas_sales analyst, then reproduced on R585's build. Asked "What is the headcount in each department, for all departments?" over sales data that has neither, the analyst asked what departments meant and offered an assumption; the user went ahead on it.
@@ -128,7 +184,7 @@ Never infer it from what rendered.
 - **Decided, not changed:** the analyst still goes ahead when told to. Refusing a question the data cannot answer as asked would take away the one click that makes asking first bearable; saying what was assumed is what makes going ahead defensible.
 
 **Checked and sound.**
-- **26 mutants, all killed:**
+- **26 mutants, all killed** (and a 27th after the run below):
   - each of the three lead-ins kept, capitals always or never, the accepted assumption or a stored one left raw;
   - only the last of two assumptions kept, the question not split;
   - the planner's old wording, its naming rule dropped, its offered assumption stored raw;
@@ -136,8 +192,11 @@ Never infer it from what rendered.
   - the workbook's question or its "Assumed" row, the PDF's question or its line;
   - the page's question or its line by the findings, the embed's old phrasing or its line.
 - **18 tests** in `analystAssumption.test.ts`: the helpers on the measured text; the prompts; `runAnalystTurn` with a scripted model, from the question it asks to the answer given on it; `resynthesizeTurn` on a stored analysis; the workbook; the PDF's text read back from its content streams; the page and the embed (source checks). The analyst, export and PDF suites pass unchanged: 26 files, 534 tests.
+- **Full suite:** run once with R587 and R588 in place (see R588).
 
-**On the 8080 stack:** reproduced on R585's build (see [UI test results](./UI_TEST_RESULTS.md)). The run on this round's build, and the full suite after it, follow once its image is up.
+**On the 8080 stack:** reproduced on R585's build. On this round's build the stored analysis reads "Answered on an assumption: 'departments' refers to the 'Segment' dimension in the schema." above its findings, with the echo gone from "Otherwise it will assume". Asked again, the step was named "unique customers by segment", both prompts carried the `ASSUMED:` line, and the page put the assumption above findings the model returned as a bare object (`{SMB: 52, Strategic: 29, Enterprise: 18}`), with no sentence of its own to state it in. That is the case the page's line is for. The full table is in [UI test results](./UI_TEST_RESULTS.md).
+
+**Found on this round's build, fixed in it:** asked for "one plain statement", the model began "The assumption is that 'department' corresponds to the 'Segment' column." `plainAssumption` cuts "The/My assumption is/would be (that)" too, tested on the measured text; a 27th mutant (that cut removed) is killed. On the next build the stored analysis reads "Answered on an assumption: 'department' corresponds to the 'Segment' column.", and the same text in the clarifying turn and the question bubble.
 
 ### 2026-12-03 — R585: "Check passed" on a step nothing had checked
 

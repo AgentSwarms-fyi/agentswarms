@@ -325,6 +325,55 @@ export async function enforceMirrorBudget(userId: string): Promise<EvictionPlan 
  * download rather than racing.
  */
 export async function localParquetPath(meta: MirrorMeta): Promise<string | null> {
+  const target = await fetchMirror(meta);
+  if (!target) return null;
+  // R588: a mirror written before whole-number columns loaded as BIGINT holds
+  // them as DOUBLE. It is read from its rows, which are typed by today's
+  // rules, until the sweep rewrites it. Read once per file: a rewritten
+  // mirror is a new file.
+  let current = typesCurrent.get(target);
+  if (current === undefined) {
+    try {
+      const { mirrorTypesCurrent } = await import("@/utils/data/duckdb.server");
+      current = await mirrorTypesCurrent(target);
+    } catch (e) {
+      console.warn(`[parquet] ${meta.tableId}: could not read its stamp:`, (e as Error).message);
+      return null;
+    }
+    typesCurrent.set(target, current);
+  }
+  if (current) return target;
+  outdatedMirrors.add(meta.tableId);
+  return null;
+}
+
+/** Each fetched file's verdict on its load rules (R588). */
+const typesCurrent = new Map<string, boolean>();
+/** Datasets whose mirror was found written under older load rules, for the sweep. */
+const outdatedMirrors = new Set<string>();
+
+/**
+ * Mirrors synced before this were written when every number loaded as DOUBLE
+ * (R588), so the sweep rewrites them. It must never be later than the build
+ * that writes the stamp first ran, or the sweep would rewrite new mirrors on
+ * every pass; a mirror an older build wrote after it is caught by its missing
+ * stamp instead.
+ */
+export const MIRROR_TYPES_SINCE = "2026-12-03T00:00:00Z";
+
+/** Whether the sweep should rewrite a mirror for the load rules (R588). */
+export function mirrorTypesOutdated(t: { id: string; parquet_synced_at: string | null }): boolean {
+  if (outdatedMirrors.has(t.id)) return true;
+  return !!t.parquet_synced_at && Date.parse(t.parquet_synced_at) < Date.parse(MIRROR_TYPES_SINCE);
+}
+
+/** Note a dataset's mirror as found outdated (for tests and the query path). */
+export function noteOutdatedMirror(tableId: string, outdated: boolean): void {
+  if (outdated) outdatedMirrors.add(tableId);
+  else outdatedMirrors.delete(tableId);
+}
+
+async function fetchMirror(meta: MirrorMeta): Promise<string | null> {
   if (!parquetEnabled() || !mirrorIsCurrent(meta)) return null;
   const target = cacheFile(meta.tableId, meta.parquet_synced_at!);
   // Stamp the READ, not the write. Eviction ranks by last use, and ranking by
@@ -417,12 +466,16 @@ export async function sweepDatasetMirrors(): Promise<{
           userId: t.user_id,
           parquet_synced_at: t.parquet_synced_at,
           data_loaded_at: t.data_loaded_at,
-        })
+        }) &&
+        !mirrorTypesOutdated(t)
       ) {
         continue;
       }
       const res = await refreshDatasetMirror({ userId: t.user_id, tableId: t.id });
-      if (res) refreshed++;
+      if (res) {
+        refreshed++;
+        outdatedMirrors.delete(t.id);
+      }
     }
   } catch (e) {
     console.warn("[parquet] stale sweep failed:", (e as Error).message);

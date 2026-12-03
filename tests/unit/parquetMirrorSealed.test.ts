@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   table: null as null | Record<string, unknown>,
   rows: [] as Array<Record<string, unknown>>,
   updates: [] as Array<{ table: string; patch: Record<string, unknown> }>,
+  stamped: true,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
@@ -58,6 +59,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
 vi.mock("@/utils/data/duckdb.server", () => ({
   writeTableToParquet: async (t: { rows: unknown[] }, file: string) =>
     writeFile(file, `PAR1${JSON.stringify(t.rows)}PAR1`),
+  // The stand-in writer stamps nothing a real reader could check, so the
+  // test says whether a copy carries this build's stamp (R588; the real
+  // check is tested in wholeNumberColumns.test.ts).
+  mirrorTypesCurrent: async () => h.stamped,
 }));
 
 import { __setKeyHierarchyForTests } from "@/utils/providers/crypto.server";
@@ -108,6 +113,7 @@ beforeEach(async () => {
   };
   h.rows = [{ region: "EMEA" }, { region: "Confidential-APAC" }];
   h.updates = [];
+  h.stamped = true;
   vi.resetModules();
 });
 
@@ -169,6 +175,26 @@ describe("a dataset copy in the bucket", () => {
     expect(await m.refreshDatasetMirror({ userId: ALICE, tableId: TABLE })).toBeNull();
     expect(store.get("datasets", KEY)).toBeUndefined();
     expect(h.updates.some((u) => u.patch.parquet_synced_at)).toBe(false);
+  });
+});
+
+describe("a copy written under older load rules (R588)", () => {
+  it("is not read: the dataset reads its rows, and the sweep is told to rewrite it", async () => {
+    const m = await mirror();
+    await m.refreshDatasetMirror({ userId: ALICE, tableId: TABLE });
+    h.stamped = false;
+    expect(await m.localParquetPath(meta)).toBeNull();
+    // Its sync time is after the rule, so only what the read found says so.
+    const later = { id: TABLE, parquet_synced_at: "2026-12-05T10:00:00.000Z" };
+    expect(m.mirrorTypesOutdated(later)).toBe(true);
+  });
+
+  it("a stamped copy is read", async () => {
+    const m = await mirror();
+    await m.refreshDatasetMirror({ userId: ALICE, tableId: TABLE });
+    expect(await m.localParquetPath(meta)).not.toBeNull();
+    const later = { id: TABLE, parquet_synced_at: "2026-12-05T10:00:00.000Z" };
+    expect(m.mirrorTypesOutdated(later)).toBe(false);
   });
 });
 

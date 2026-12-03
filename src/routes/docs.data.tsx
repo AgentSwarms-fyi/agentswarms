@@ -1096,10 +1096,14 @@ ORDER  BY 1;`}</Code>
         time zone, so <code>current_date</code> and a timestamp cast to a date name the same day in
         the workbench as on a schedule. Dates and timestamps come back written the same way from
         both, <code>2022-01-04</code> and <code>2022-01-01 00:00:00</code>, in the results grid and
-        in exports. Both are the same DuckDB build, 1.5.5, as is the sandbox image&apos;s Python
-        DuckDB, and a test holds them to one release and the same result types, so{" "}
-        <code>date_trunc</code> on a timestamp is a timestamp in both, and a chart draws the same
-        axis from either.
+        in exports. Decimals come back at their scale from both: <code>0.1</code>,{" "}
+        <code>CAST(SUM(sales) AS DECIMAL(12,2))</code> and a sum of <code>1.0</code>s read the same
+        in the workbench as on a schedule. A numeric column of whole numbers only loads as an
+        integer in both, so a year reads <code>2000</code> when cast to text or joined into a label,
+        and <code>make_date(year, 1, 1)</code> works; one with a fraction anywhere stays a
+        floating-point column. Both are the same DuckDB build, 1.5.5, as is the sandbox image&apos;s Python DuckDB,
+        and a test holds them to one release and the same result types, so <code>date_trunc</code>{" "}
+        on a timestamp is a timestamp in both, and a chart draws the same axis from either.
       </Callout>
       <H3 id="workbench-first-query">The first query in a session is slower</H3>
       <P>
