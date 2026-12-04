@@ -4,10 +4,12 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -77,79 +79,99 @@ function BudgetsPage() {
         ]}
       />
 
-      <H2 id="caps">Setting caps</H2>
-      <P>There are two separate mechanisms, and it is worth knowing which one you are setting.</P>
-
-      <H3 id="cap-user">Per-user cap</H3>
-      <Table
-        headers={["Property", "Value"]}
-        rows={[
-          ["Stored in", <C key="a">budget_settings.monthly_cap_usd</C>],
-          ["Scope", "One person's own spend, across everything they do"],
-          ["Period", "Calendar month"],
-          [
-            "Default",
-            "$5 a month — small on purpose, so an unconfigured instance is not an open tab",
-          ],
+      <H2 id="budgets-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Nothing to switch on for tracking: every model call is costed and counted against the
+            caps that apply to it.
+          </>,
+          <>
+            For a cap to <em>refuse</em> calls, the operator sets <C>ENFORCE_BUDGET_CAP</C> on the
+            deployment (see <a href="#enforcement">Enforcement is opt-in</a>). The Monthly hard cap
+            card says which is true on yours.
+          </>,
+          <>Group caps are set by an administrator, in Admin → IAM → Budgets.</>,
         ]}
       />
 
+      <H2 id="caps">Setting caps</H2>
       <P>
-        The Budgets page saves the cap as you type, one write at a time, so the figure stored is the
-        last one typed. An emptied field writes nothing; leaving it puts the stored figure back.
+        Up to three caps apply to a call, and the strictest wins: your own, a shared ceiling for
+        each group you belong to, and a cap on the key or embed that made the call.
       </P>
+
+      <H3 id="cap-user">Your monthly cap</H3>
+      <P>
+        Open <strong>Observability → AI Budgets</strong>. Everything on the page saves as you change
+        it; the button at the bottom says what the last save did.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Monthly hard cap",
+            body: "Your own spend across everything you do, per calendar month. Drag Cap amount, or type into USD / month for a figure the slider does not reach. An emptied box writes nothing, and leaving it puts the stored figure back. Under it, Month-to-date spend reads the spend against the cap, with a badge that turns amber at 75% and red at 100%, or “unavailable” when the spend cannot be read.",
+            default: "$5 a month: small on purpose, so an unconfigured instance is not an open tab",
+            limits: "The slider runs from $10 to $5,000 in steps of $10",
+          },
+          {
+            name: "Enable spend alerts",
+            body: "Emails you as spend crosses each threshold.",
+            default: "On",
+          },
+          {
+            name: "Alert thresholds",
+            body: "90% only; 75% and 90%; 50%, 75%, 90%; or 25%, 50%, 75%, 90%.",
+            default: "50%, 75%, 90%",
+          },
+          {
+            name: "Agent-specific limits",
+            body: "For each of your agents, Max spend / day and Auto-disable on limit. Stored, but not enforced yet (see below).",
+            default: "$10 a day; auto-disable off",
+          },
+        ]}
+      />
       <Callout kind="warn" title="Agent-specific limits are stored, not enforced">
         The page&apos;s per-agent daily limit and its auto-disable switch are saved, but nothing in
         the platform reads them yet: an agent past its daily figure keeps running. Rely on the
         monthly cap: it is the one that can refuse calls (see Enforcement is opt-in, below).
       </Callout>
 
-      <H3 id="cap-scoped">Scoped caps</H3>
-      <P>
-        Set in <strong>Observability → AI Budgets</strong>, and per group in{" "}
-        <strong>Admin → IAM → Budgets</strong>. Four scopes exist, enforced by a database
-        constraint:
-      </P>
+      <H3 id="cap-scoped">Group, key and embed caps</H3>
       <Table
-        headers={["scope_type", "Applies to", "Why you would set it"]}
+        headers={["Cap", "Applies to", "Where it is set", "Why you would set it"]}
         rows={[
           [
-            <C key="a">group</C>,
+            "Group",
             "Everyone in an IAM group, shared",
+            "Admin → IAM → Budgets: Monthly cap (USD) for each group (empty is No limit), with Enforced and Alerts beside it",
             "A team's combined monthly ceiling",
           ],
           [
-            <C key="b">embed_key</C>,
+            "Embed",
             "One public embed placement",
+            "Monthly AI budget (USD, optional) when you create the embed (see Embedding). It is saved once, at creation",
             "The most important one to set — unbounded strangers, at your expense",
           ],
           [
-            <C key="c">swarm_api_key</C>,
-            "One integration",
-            "Bounds a retry storm in someone else's code",
-          ],
-          [
-            <C key="d">gateway_key</C>,
+            "AI gateway key",
             "One AI gateway key",
+            "Monthly budget (USD) when you create or edit the key (see AI Gateway)",
             "A ceiling on whatever that key is wired into",
           ],
-        ]}
-      />
-      <Table
-        headers={["Field", "Type", "Notes"]}
-        rows={[
           [
-            <C key="a">monthly_cap_usd</C>,
-            "numeric(10,2)",
-            "Must be greater than zero. A calendar-month ceiling in USD.",
-          ],
-          [
-            <C key="b">is_active</C>,
-            "boolean, default true",
-            "Turn a cap off without deleting it.",
+            "Swarm API key",
+            "One deployed swarm's key",
+            "Enforced when present, but no screen sets it yet",
+            "Bounds a retry storm in someone else's code",
           ],
         ]}
       />
+      <P>
+        Every cap is a calendar-month figure in USD and must be greater than zero. Each is stored as
+        a <C>budget_limits</C> row (<C>scope_type</C> <C>group</C>, <C>embed_key</C>,{" "}
+        <C>gateway_key</C> or <C>swarm_api_key</C>), which can be turned off without deleting it.
+      </P>
       <Callout kind="info">
         Where several caps apply, the <strong>most restrictive wins</strong>. A user with a $50
         personal cap who belongs to a group capped at $20 is limited to $20.

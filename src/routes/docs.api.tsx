@@ -9,6 +9,8 @@ import {
   H3,
   NextPrev,
   P,
+  Steps,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -43,6 +45,81 @@ function ApiPage() {
         eyebrow="Integrate & ship"
         title="API & webhooks"
         description="Run a swarm, a notebook or an ML model from your own code. POST /api/swarm/run in full: scoped keys, idempotent retries, and signed callbacks for anything slower than a request; the notebook and ML endpoints are summarised at the end."
+      />
+
+      <H2 id="api-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A swarm that works when you run it on the canvas. See{" "}
+            <DocLink to="/docs/swarms/running" hash="running">
+              Running and observing
+            </DocLink>
+            .
+          </>,
+          <>
+            Somewhere to keep a secret: the key is shown once, and your code reads it from an
+            environment variable or a secret store.
+          </>,
+          <>
+            For a swarm with an approval node, or one slower than a request can wait for: an HTTPS
+            endpoint of yours to receive the result. See{" "}
+            <DocLink to="/docs/api" hash="webhooks">
+              Webhook callbacks
+            </DocLink>
+            .
+          </>,
+        ]}
+      />
+
+      <H2 id="api-quickstart">Run a swarm from your code</H2>
+      <Steps
+        items={[
+          {
+            title: "Create a key",
+            body: (
+              <>
+                On the swarm&apos;s canvas, select <strong>Deploy</strong>, then on{" "}
+                <strong>API keys</strong> enter a name and select <strong>Create</strong>. The first
+                key publishes the current graph. Copy the key, which starts <C>sk_swarm_</C>; it is
+                not shown again.
+              </>
+            ),
+          },
+          {
+            title: "Call it",
+            body: (
+              <>
+                <C>POST /api/swarm/run</C> with the key as a bearer token and the swarm&apos;s input
+                as JSON; <strong>Copy curl</strong> in the dialog gives the exact command. Send an{" "}
+                <C>Idempotency-Key</C> so that a retry returns the first result instead of running
+                again.
+              </>
+            ),
+          },
+          {
+            title: "Choose to wait, or to be called back",
+            body: (
+              <>
+                A short swarm can answer in the response. For anything longer, or with an approval,
+                send <C>{`"async": true`}</C> and a <C>callback_url</C>, and check the
+                callback&apos;s signature when it arrives.
+              </>
+            ),
+          },
+          {
+            title: "Read the run",
+            body: (
+              <>
+                Every run the key starts has a full trace, attributed to the key, in Traces; see{" "}
+                <DocLink to="/docs/api" hash="observability">
+                  Seeing what happened
+                </DocLink>
+                .
+              </>
+            ),
+          },
+        ]}
       />
 
       {/* ── KEYS ── */}

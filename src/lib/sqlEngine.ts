@@ -87,6 +87,12 @@ export type QueryResult = {
   row_count: number;
   total_matched: number; // before cap
   capped: boolean;
+  /**
+   * False when the source stopped at its row limit without saying how many
+   * rows there were (a warehouse): total_matched is then only what came back,
+   * not a total (R599). Left out, the total is known.
+   */
+  total_known?: boolean;
   duration_ms: number;
 };
 

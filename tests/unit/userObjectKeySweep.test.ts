@@ -56,7 +56,6 @@ const REVIEWED: Record<string, number> = {
   // `persist` is called from handlers only; nothing runs when it changes.
   "src/components/swarms/SwarmChatDialog.tsx": 1,
   "src/components/swarms/SwarmGallery.tsx": 1,
-  "src/routes/_authenticated/analytics.tsx": 1,
   "src/routes/_authenticated/analytics_.observability.tsx": 1,
   // Re-reads the budget; every field saves as it is typed, so nothing unsaved
   // is on screen to lose.

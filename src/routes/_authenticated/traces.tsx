@@ -61,6 +61,7 @@ import {
 } from "@/utils/provenance.functions";
 import { isDataRead } from "@/utils/provenance/actions";
 import { recordOf, textOf } from "@/lib/jsonRecord";
+import { traceToolCallList, turnRollup, type TurnRollup } from "@/lib/traceTurn";
 import type { ReplayResult } from "@/utils/provenance/replay.server";
 
 export const Route = createFileRoute("/_authenticated/traces")({
@@ -261,31 +262,20 @@ function TracesPage() {
         unpriced: boolean;
       };
     })[] = [];
-    const isUnpriced = (row: Trace) => row.pricing_missing === "true";
     for (const t of traces) {
       const pid = (t as Trace & { parent_trace_id?: string | null }).parent_trace_id;
       if (pid && loadedIds.has(pid)) continue; // rendered under its parent
       if (!matches(t)) continue;
       const kids = (childrenOf.get(t.id) ?? []).slice().reverse(); // oldest round first
-      if (kids.length > 0) {
-        // Parent rows show the WHOLE TURN: their own usage plus every tool
-        // round's. Billing-wise the split is deliberate (replayed finals keep
-        // the parent's columns at zero so children carry the cost exactly
-        // once); without this display roll-up an agent turn looked like it
-        // cost nothing.
-        out.push({
-          ...t,
-          rollup: {
-            tokens_in: t.tokens_in + kids.reduce((s, k) => s + (k.tokens_in || 0), 0),
-            tokens_out: t.tokens_out + kids.reduce((s, k) => s + (k.tokens_out || 0), 0),
-            cost_usd:
-              Number(t.cost_usd || 0) + kids.reduce((s, k) => s + Number(k.cost_usd || 0), 0),
-            rounds: kids.length,
-            // A turn containing any unpriced round has a PARTIAL total — say
-            // so rather than presenting the sum as complete.
-            unpriced: isUnpriced(t) || kids.some(isUnpriced),
-          },
-        });
+      // Parent rows show the WHOLE TURN: their own usage plus every tool
+      // round's. Billing-wise the split is deliberate (replayed finals keep
+      // the parent's columns at zero so children carry the cost exactly
+      // once); without this display roll-up an agent turn looked like it
+      // cost nothing. A turn with any unpriced round is marked partial. The
+      // same rule as Agent Chat's Trace tab (src/lib/traceTurn.ts, R602).
+      const rollup = turnRollup(t, kids);
+      if (rollup) {
+        out.push({ ...t, rollup });
       } else {
         out.push(t);
       }
@@ -621,20 +611,46 @@ function TracesPage() {
 
               <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className="p-4 space-y-4 min-w-0">
-                  {/* Metrics row */}
-                  <div className="grid grid-cols-4 gap-2">
-                    <Metric label="Latency" value={formatMs(selected.latency_ms)} />
-                    <Metric label="Tokens in" value={selected.tokens_in.toLocaleString()} />
-                    <Metric label="Tokens out" value={selected.tokens_out.toLocaleString()} />
-                    <Metric
-                      label="Cost"
-                      value={
-                        selected.pricing_missing === "true" && Number(selected.cost_usd) === 0
-                          ? "unpriced"
-                          : formatUsd(selected.cost_usd)
-                      }
-                    />
-                  </div>
+                  {/* Metrics row: the whole turn when it made tool rounds, as
+                      its row in the table says. The detail read showed the
+                      answer's own row, $0 with 0 tokens for a replayed answer
+                      (R602). */}
+                  {(() => {
+                    const turn =
+                      selected.turn ?? (selected as Trace & { rollup?: TurnRollup }).rollup ?? null;
+                    const unpriced = turn ? turn.unpriced : selected.pricing_missing === "true";
+                    const amount = Number(turn ? turn.cost_usd : selected.cost_usd);
+                    return (
+                      <>
+                        <div className="grid grid-cols-4 gap-2">
+                          <Metric label="Latency" value={formatMs(selected.latency_ms)} />
+                          <Metric
+                            label="Tokens in"
+                            value={(turn ? turn.tokens_in : selected.tokens_in).toLocaleString()}
+                          />
+                          <Metric
+                            label="Tokens out"
+                            value={(turn ? turn.tokens_out : selected.tokens_out).toLocaleString()}
+                          />
+                          <Metric
+                            label="Cost"
+                            value={
+                              unpriced && amount === 0
+                                ? "unpriced"
+                                : `${formatUsd(amount)}${unpriced ? "+?" : ""}`
+                            }
+                          />
+                        </div>
+                        {turn && (
+                          <p data-trace-whole-turn className="text-xs text-muted-foreground">
+                            The whole turn: this answer and the {turn.rounds} call
+                            {turn.rounds === 1 ? "" : "s"} to the model it made while using tools,
+                            each listed under it in the table.
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {selected.fell_back_from && (
                     <Section title="Model fallback">
@@ -942,7 +958,9 @@ function TracesPage() {
                   )}
 
                   {Array.isArray(selected.tool_calls) && selected.tool_calls.length > 0 && (
-                    <Section title={`Tool calls (${selected.tool_calls.length})`}>
+                    <Section
+                      title={`Tool calls (${traceToolCallList(selected.tool_calls).length})`}
+                    >
                       <div className="space-y-1.5">
                         {selected.tool_calls.map((raw, i) => {
                           // Two shapes: the agent loop's events — a `tool_call`

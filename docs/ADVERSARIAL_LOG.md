@@ -109,6 +109,155 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R603: a first swarm that answered with its own question
+
+**Why this round.** Found running the Swarm Canvas guide's new tutorial ("your first swarm") on 8080: Input, two Agents and Output from the palette, Auto-arrange, three edges, then the agents named Researcher (`notes`) and Editor (`explainer`).
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The run's final output was its own question | S2 | Every palette node but Input starts with `inputs: ["input"]`. `onConnect` added the upstream step's variable beside that default, so the Output node read `input` and `out_29_3`. Renaming the Editor's variable to `explainer` left `out_29_3` behind, set by nothing, so `gatherInputs` found only `input` and the final output was "How a heat pump works". The Researcher and Editor had both run. |
+| A renamed step lost its readers | S3 | The Output variable field wrote the new name and nothing else; every step reading the old name read empty from then on (the inspector marks it amber, but nothing fixed it). |
+| Docs gave the wrong default | S3 | The nodes guide said Inputs default to "None: the previous step's output"; every palette node but Input starts with `input`. The guide also said handles were left and right; they are IN at the top and OUT at the bottom. |
+
+**What changed.**
+- **`lib/swarmWiring.ts`.** `inputsAfterConnect(current, srcVar, targetHasIncoming)`: a node nothing feeds yet that still reads only the palette's default reads the upstream step instead; otherwise the step is added beside what it reads, never twice. `renameVarInInputs(nodes, producerId, from, to)`: every reading of the old name follows, the producer's own included, unless another step also writes the old name; no name listed twice.
+- **The canvas** passes whether the target already has an incoming edge. **The inspector** records the Output variable when the field is entered and renames on leaving it (blur, Enter, or the inspector closing), by its own node's id, so a selection that has moved by then cannot take the rename.
+- **Checked:** `swarmWiring.test.ts`, 17 tests, built on the failing run; typecheck; lint. **13 mutants, all killed** (two survivors in the first pass: a lone non-default input, and a producer reading its own last value, which now follows its rename too).
+- **Docs:** the nodes guide's Output variable and Inputs fields; the first-swarm tutorial (Auto-arrange, IN/OUT handles, the edge doing the wiring, what to check when a run returns its own question).
+
+### 2026-12-04 — R602: a tool turn that cost nothing, and every call counted twice
+
+**Why this round.** Found running the Concepts guide's new tutorial ("watch the loop run") on 8080: Predictive Analyst, Calculator and Date & time on, one question.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Agent Chat's Trace tab said a three-round turn cost $0.00, 0 tokens in, 0 out | S2 | The tab read the answer's own row. A turn that uses tools is counted on its rounds (child rows under `parent_trace_id`), and the answer's row is $0 by design when it replays the last round. Measured: the rounds held 4,973 tokens in, 391 out and $0.0063 as the provider billed them. Anyone checking what a tool turn cost read "free". |
+| The Traces page's detail said the same, beside a row that did not | S3 | The list rolls the rounds up (4,973 / 391, $0.0063); the drawer for the same turn showed the answer's row (0 / 0, $0.00). |
+| "Tool calls (6)" for three calls, on both views | S3 | `tool_calls` holds each call followed by its result (R354). The Trace tab counted and listed every entry as a call; the Traces drawer's header counted entries. |
+| The payload's own turn total disagrees with the bill | note | `request_payload.turn_cost_usd` (0.020784 for this turn) is a price-table estimate, three times what the rounds' provider-reported costs add to. Nothing displays it; the views now sum the rounds instead. Left as it is. |
+
+**What changed.**
+- **`lib/traceTurn.ts`.** `turnRollup(row, rounds)`: the answer's row plus every round's tokens and cost, partial when any row had no known price, null with no rounds. `traceToolCallList` keeps the calls (`type: "tool_call"`, or untyped older rows) and drops the results.
+- **The detail read** (`getExecutionTraceDetail`) reads the turn's rounds by `parent_trace_id` and the caller's `user_id` (spend columns only; their bodies stay sealed) and returns `turn`.
+- **Agent Chat's Trace tab** shows the whole turn's tokens and cost, with a line saying how many calls to the model it made, and lists the calls once each with their arguments. **The Traces drawer** shows the whole turn too, from the detail or the list's rollup, and its header counts calls. The list's rollup uses the same function.
+- **R600 follow-ups found in the same pass on 8080:** the palette's width check ran on the editor's mount, while the page showed its loading spinner, measured nothing and kept the palette open at 800px; it now runs when the row mounts (a ref callback, once). The minimap covered a third of the graph on a page under 48rem; it steps aside there.
+- **Checked:** `traceTurn.test.ts`, 12 tests, on the measured turn's figures; the typecheck. **18 mutants, all killed** (including both R600 follow-ups).
+- **Docs:** the Concepts tutorial now quotes the real run, the Knowledge Base tutorial gains a step for an answer that cites the right passage and misreads it, and the Swarm Canvas page gets its screenshot at 800px.
+
+### 2026-12-04 — R600: a swarm canvas squeezed to 220px
+
+**Why this round.** Found taking the docs' screenshots at an 800-pixel window (the widest a 1:1 capture of the Browser pane allows), on the Support Copilot template.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The graph had about 220px | S3 | The node palette (`w-64`) and the inspector (`w-80`) sat in the same row as the canvas, both fixed, both shown. |
+| A one-character input | S3 | The Run panel's columns switched on Tailwind's `md:` (the window's width), not the panel's, so a 220px panel still split 4/5/3 of 12 and its input read "H o w d o e s …" down the box. |
+| The tour covered Save and Run | S3 | `max-h-[70vh]` is 70% of the window; in a short canvas that is taller than the canvas, and the card reached over the toolbar. |
+| A template could not be shown whole | S3 | React Flow's default `minZoom` (0.5) stopped Fit view first: nodes cut at both edges, and the zoom-out button greyed. |
+
+**What changed.**
+- **`lib/swarmLayout.ts`.** `paletteStartsOpen(pageWidth)`: hidden below 1,100px of page, shown when the width is unknown. The page measures its own row once; a button at the start of the canvas toolbar shows and hides the palette (`aria-pressed`), and the empty-canvas hint says where the palette is when it is hidden.
+- **The inspector** sits in a named container (`@container/swarm`) and floats over the canvas below 64rem of page (`@max-5xl/swarm:absolute …`), with its own background.
+- **The Run panel** is a container; its columns split at `@2xl` (42rem of panel) and stack below it, and its header wraps.
+- **The tour** is capped at `min(70vh, 100% − 6rem)` of the canvas. **The canvas** zooms out to 0.2 (`CANVAS_MIN_ZOOM`), Fit view included.
+- **Checked:** the classes were compiled with the project's Tailwind (`@container swarm (width < 64rem)` generated); `swarmCanvasNarrow.test.ts`, 10 tests. **12 mutants, all killed.**
+- **Docs:** Swarm Canvas overview, a paragraph on narrow windows.
+
+### 2026-12-04 — R599: workbench downloads that held the screen, and a total nobody counted
+
+**Why this round.** Found while writing the SQL workbench guide's steps against the page.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| CSV and Excel wrote only the rows on screen | S2 | `handleExport` / `handleExportXlsx` passed `result.rows`, which the local engine caps at `PLAYGROUND_ROW_CAP` (50) for display. The header said "50 rows · truncated from 1234"; the file, `query-result.csv`, held 50 rows and said nothing, so it read as the answer. |
+| A capped warehouse result claimed a total | S3 | `runWarehouseSql` set `total_matched: j.row_count`. A warehouse stopped at `WAREHOUSE_MAX_ROWS` reports `truncated`, never a count, so the header read "1000 rows · truncated from 1000": the page again, posing as a total. |
+
+**What changed.**
+- **`lib/workbenchExport.ts`.** `workbenchExportRows` writes a whole result as it is. It runs a capped local query again through `runQueryUnlimited`, up to `WORKBENCH_EXPORT_MAX_ROWS` (100,000); it runs the query that produced the result, kept with it, not the editor's text. It does not run a capped warehouse query again, since each run is billed. `exportFileName` names a partial file `query-result-first-N-rows`, and `exportMessage` says what it holds and why.
+- **The header** comes from `resultCountLabel`: "first 50 of 1,234 rows" when the total is known, and "first 1,000 rows · more not fetched" when the source does not say (`QueryResult.total_known`, false for a truncated warehouse result).
+- **Checked:** `workbenchExport.test.ts`, 11 tests. **13 mutants, all killed**, among them the original bug (the grid's rows written), the invented total, a partial file with a plain name, and either way of running a query not being remembered.
+- **Docs:** the workbench guide's "Keep the result" step and its row-limit line.
+
+### 2026-12-04 — R598: an Analytics chart that offered six months and drew five of them at $0
+
+**Why this round.** Found while writing the Analytics guide's figures against the page.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Older weeks drew at $0 | S2 | `load()` read `created_at >= now − 30 days`, while Spend over time offered 24h / 7d / 1m / **6m** / Custom. Every bucket before the 30 days was created at 0 and stayed there, so a 6-month view showed five months of no spend, with nothing saying why. |
+| A custom range dropped its last day | S3 | The range ended at `customRange.to`, that day's midnight, so "Dec 1 – Dec 3" left out Dec 3. |
+| "p50" over a mean | S3 | The latency card's subtext said "p50 across all models"; `avgLatency` is the mean. |
+| A trap for the fix | — | The cards and donuts summed everything loaded. Reading further back for the chart alone would have made "Total tokens", "Active agents" and both donuts six-month figures under 30-day labels. |
+
+**What changed.**
+- **`lib/analyticsWindow.ts`.** The read starts at the earliest of the chart's start, the month's start and 30 days ago (`analyticsLoadSince`), and reads again only when a range needs older calls (`needsReload`). Only the latest read lands. The cards and donuts filter to the last 30 days (`lastDays`), Spend MTD to the month.
+- **When a read stops at 5,000 calls**, `coverageOf` / `covers` say how far back the rows are whole. A bucket the read does not wholly reach is null, a gap in the chart (`connectNulls={false}`), not $0, and the chart and the cards each say where their data starts. The title names the read's own window.
+- **The custom range ends at the end of its last day**, and the latency card says mean.
+- **Checked:** `analyticsWindow.test.ts`, 26 tests. **18 mutants, all killed.** One survived at first, the range check on rows: the test's out-of-range call fell in a week with no bucket. A call earlier in the range's first, partial week now kills it.
+- **Docs:** the Analytics guide's Before you begin and four figures.
+
+### 2026-12-04 — R597: four sampling fields bound to nothing
+
+**Why this round.** Raised in R594's docs pass, where the Models guide had to warn that the Agent Builder's Model tab showed fields that do nothing.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Top-P, Frequency penalty, Presence penalty and Stop sequences did nothing | S3 | Four inputs on the Model tab with a `defaultValue` and no state: not in the save payload, not in the `agents` row, not read by `/api/chat` (which selects `temperature, max_tokens` and sends no other sampling setting to any provider). A value typed into them was gone on reopening. |
+
+**What changed.**
+- **Removed, and said so.** Wiring them through is not one change: about fourteen provider branches build their own requests, some providers have no penalties, and recent Claude models refuse temperature and top-p together, so a value that works for one agent would fail another's turn. The tab now says Temperature and Max tokens are the sampling settings sent with every turn and the rest stay at the provider's defaults.
+- **Checked:** 3 new tests in `agentSampling.test.ts` (no input for the four, no unbound number input left on the form, the sentence, and the turn sends no other sampling setting). **5 mutants, all killed:** Top-P input back, an unbound number input back, Stop sequences back, either half of the sentence gone.
+- **Docs:** Creating an agent's warning callout ("Four fields on this tab do nothing yet") became a note on the two settings an agent has; Models & providers likewise.
+
+### 2026-12-04 — R596: a workflow set to wait that never waited
+
+**Why this round.** Raised in R594's docs pass: a workflow file's `overlap: queue` is accepted and never read.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| `overlap: queue` behaved as `skip` | S2 | `workflows.overlap` (`skip`/`queue`, migration 20260894000000) is saved by the editor, accepted from workflow files (`workflowFile.ts`) and the API (`workflows.functions.ts`), and read by nothing. `processDueWorkflows` advanced the clock as its claim, then `startWorkflowRun` refused with "This workflow is already running", so a start that was meant to wait for a long run was dropped. |
+| The editor had no control for it | S3 | Settings held `overlap` and saved it back, but showed nothing, so it could only be set from a file or the API — and there it did nothing. |
+
+**What changed.**
+- **`dueAction(overlap, running)`** (`lib/workflows.ts`): `start`, `skip` or `wait`; anything but `queue` is the safe default, skip.
+- **The sweep** reads which workflows have a run in flight, keeps queue-mode ones among them out of its query (`overlap.neq.queue,id.not.in.(…)`), so a long run waiting never takes a place of `WORKFLOW_RUNS_PER_SWEEP` from one that can start, and, when a run begins between that read and the claim, puts a queue-mode workflow's clock back. The waiting workflow stays due and starts on the first pass after its run ends; starts that come due meanwhile fold into that one.
+- **Settings** shows "If the last run is still going when it is due" for a scheduled workflow: Skip that start / Start it once the run finishes, with a line saying what each does.
+- **Checked:** `workflowOverlap.test.ts`, 13 tests, 8 of them driving the real `processDueWorkflows` on an in-memory database (waits with the clock untouched, starts after the run ends, three missed starts become one run, skip drops, both start when idle, the race puts the clock back for queue and not for skip, a waiting workflow does not take a slot). **10 mutants, all killed.** An eleventh, a second "wait" check inside the loop, survived because the query had already left those workflows out; it was dead code and was removed.
+- **Docs:** Workflow settings — every field gains the setting, with its file value.
+
+### 2026-12-04 — R595: a scheduled analysis that ran the moment it was saved
+
+**Why this round.** The AI Analyst guide was given its task pages, each field read against its dialog and the server. The dashboard schedule dialog stores `next_run_at` with every save; the analysis schedule dialog stored none.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A schedule's first run ignored its day and hour | S2 | `ai_analyst_schedules.next_run_at` defaults to `now()`, and the dialog's upsert never set it, so the next scheduler pass ran a new schedule. Driven on 8080: "Every Monday at 06:00 UTC", saved on Friday at 04:30:56 UTC, ran at 04:31:56 that Friday (`last_status ok`); only then did the runner advance it to Monday. |
+| Update and Resume did not move the next run | S3 | The same upsert left the stored time as it was: changed from 06:00 to 09:00, the row read `at_hour 9`, `next_run_at 2026-12-07 06:00`. A schedule resumed after its time had passed would have run at once. |
+| The tutorial asked for a name the dialog has no box for | S3 | "Ask your data a question" said "give it a name"; New analyst names the analyst after its data and has no name field (it is renamed above the analysis). It left out the reasoning model the dialog requires. |
+
+**What changed.**
+- **`scheduleRow`** (`lib/analystSchedule.ts`): the row Schedule, Update, Pause and Resume store, with `next_run_at` from `nextRunAfter`, the function the server advances a schedule with (`computeNextRun`). The dialog upserts it.
+- **Checked:** 7 new tests in `analystSchedule.test.ts` (Friday save → Monday 06:00, Update to 09:00 → 09:00, a Friday weekday → today 06:00, daily before and after the hour, hourly → the next hour, saved at the named hour → a week on, every field carried, the dialog stores this row). **8 mutants, all killed:** no next run, next run now, hour, weekday or cadence ignored, always enabled, email dropped, the dialog storing its old payload.
+- **Not changed:** a schedule already saved advances correctly after its next run, so no migration.
+- **Docs:** the AI Analyst guide gains Before you begin, Create an analyst with every field (Reasoning model, Data, Predictive models), Ask a question with the step and toolbar controls, the Schedule fields with their defaults and the first-run rule, and the share dialog. The swarm nodes page names the tool node's nine ids beside their labels again (`mlScoreNode.test.ts` caught the ids dropped in R594's rewrite). Sharing, alerts and publishing gains Before you begin, every Schedule &amp; alerts field and Publish &amp; share as steps. It had said alerts are "delivered in-app and by email"; email is per alert, off until its envelope is turned on. It left out the Reader AI model and the public link's Copy embed code (an iframe any site can show unless `EMBED_FRAME_ANCESTORS` names the sites), and did not say that switching Scheduled refresh off removes the schedule and its settings. Sending a dashboard on a schedule now names its timing choices instead of pointing at the report's. Running and scheduling a pipeline gains every Settings field with its default and limits (from `etl.functions.ts` and the table's checks: a timeout of 30 minutes, 1 to 240; polling every 5 s, 1 to 3,600) and the Alerts card's defaults. It had called hourly, daily and weekly "simple presets"; they are 1, 24 or 168 hours counted from when the schedule was saved, not a time of day, and only a change to the schedule restarts the count.
+
+### 2026-12-04 — R594: a data monitor whose schedule could never run
+
+**Why this round.** The Data monitors guide was given a field list, each field read against the form and the server. Every other schedule in the platform (pipelines, SQL models, workflows, ML schedules) checks a cron expression when it is saved; the monitor's save only checked that some text was there.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A monitor with an unreadable cron expression never ran, listed as active | S2 | `nextMonitorRunAt` returns null for an expression the parser refuses, and the sweep selects `next_run_at <= now`, which null never meets. Driven on 8080: "0 7 * * MON" (names are not supported) saved as "Monitor created" with `next_run_at: null`. With Run once now it would have run once and then never again, the list showing it active with no word of it. |
+| The parser's refusals named neither the field nor the fix | S3 | `Invalid cron dow field: "MON"`, read by ETL pipelines, SQL models and workflows too. The parser's own comment said a refusal names the number to use; none did. |
+
+**What changed.**
+- **`monitorScheduleProblem`** (`utils/dataMonitors/core.ts`): why a schedule would never run, or null. Create and edit refuse with it; the form says it under the Cron box as it is typed and refuses Create.
+- **A monitor saved before this** reads "Never runs on its own: …. Edit it to fix." under its schedule while it is active.
+- **`lib/cron.ts`**: refusals name the field in words and give the number for a weekday or month name: "The weekday field takes numbers, not names: 1 for MON", "… 1 for MON, 5 for FRI", "The hour field runs 0 to 23; "24" is out of range".
+- **Checked:** `dataMonitorSchedule.test.ts` (8) and the cron suite; typecheck clean. **13 mutants, all killed:** the expression never parsed, a non-cron schedule parsed, the empty case unnamed, the timezone ignored, create or edit unchecked, months numbered from 0, names not looked up or looked up case-sensitively, the field named `dow`, a paused monitor flagged, Create not refused, the form ignoring the monitor's timezone.
+- **Docs:** the Data monitors guide gains Before you begin, Create a monitor and every field; the Workflows guide gains Before you begin, every step and workflow setting with defaults and limits, and a worked example; Sheets and AI in SQL gain Before you begin and a first task.
+- **Docs that were wrong, found the same way:** AI in SQL said a model your role may not use fails the statement; `chooseModel` runs the default model instead and fails only when the default cannot run either. Sheets named a button "Import Excel or CSV" that reads "Import". Web embedding said an empty domain list means "no domain restriction"; `domainAllowed` refuses every site for an empty list (the dialog will not create one) and only `*` allows any, and its field table used column names, left out the monthly AI budget and gave no expiry default (the dialog's is 90 days). MCP servers named only Streamable HTTP (SSE endpoints connect too), described a typed token (the dialog takes a secret, sent to that endpoint alone), and left out Server type (a list label only). Logs & traces called the payloads "the raw provider request and response… exactly what it returned"; the request is the platform's record of the turn, and the response is a 2,000-character preview with the agent's answer redaction applied (seen on 8080 in this round's after-test). The AI Gateway key table used names the dialog does not ("Calls a minute") and left out the semantic cache switch. Models & providers said an agent's model can be overridden per session in Agent Chat "for A/B tests"; Agent Chat has no model picker, only the "Using …" chip after a failed call (Prompt Compare is the side-by-side), and its Top-P and penalty fields are not saved (raised as its own task, the form does not say so). Connecting a data source sent readers to "Integrations → Data sources → Add connection" and a "Test connection" button; neither exists (it is Connect on the source's card, Save &amp; test, and Test on the connection's row), and the same button name stood in the Integrations guide, the Configuration reference and `.env.example` (whose `INTEGRATION_TEST_PER_MINUTE` limits the Integrations page's credential tests, not these). The swarm agent node's table said a node "links a saved agent to inherit its whole configuration"; the inspector's Import from agent library copies a snapshot (`agentId: null`, so later edits never reach a reviewed swarm), its temperature slider runs 0 to 1 with 0.40 as default (the page said 0 to 2), and a node's reply cap is a fixed 8,192 tokens. Its loop node said "ALWAYS set" a ceiling with no default; Max iterations defaults to 3 and stops at 6. The foreach node left out Max items (25, at most 100, the rest left), and the start form left out the file field type and listed a placeholder setting the inspector does not have. All eighteen node tables now use the inspector's labels with its defaults and limits (retrieve's Top K 5 of up to 12, an http timeout of 30 s of up to 120, a function's 2,000 ms of up to 5,000, an evaluate pass at 70%), checked against `NodeInspector.tsx` and `swarmRuntime.ts`. Workflows' schedule said only "daily": it is 24 hours from the last start, not a time of day, and drifts by up to a minute a day. A workflow file's `overlap: queue` is accepted and never read (raised as its own task).
+
 ### 2026-12-04 — R593: settings on the agent form that did nothing, found by documenting it
 
 **Why this round.** The Agent Builder guide was rewritten as task pages that state every field's default, limits and effect. Each statement was checked against the form and against the server path that reads the field, and seven of them were false in the product, not only in the docs. Two were driven on 8080 before the fix (UI_TEST_RESULTS R593).
@@ -136,7 +285,13 @@ Never infer it from what rendered.
 **Checked and sound.**
 - **New tests:** the stream wrapper read through the same reader swarm runs use, cut into 7-byte chunks (17), the guide's patterns and the form's refusal (6), the trace and webhook copies (8), Block profanity and the warning-only checks (5), the sampling rule and the form's 0 (8), the refusal classing (7), the workflow disclosure (3). The existing guardrail, gateway, config-gate and docs suites pass; typecheck clean.
 - **9 mutants on the sampling rule and its use, all killed:** zero dropped, no upper bound, a fractional or zero cap, the agent's value beating the request's, the agent's cap ignored, the form's `||`, the agent row read without the two settings, the plain stream reading the request's.
-- **To follow with the round's 8080 build** (a build was running, and mutants never run beside one): 20 mutants over the held stream, the patterns, the stored copies, the refusal classing and the form, and the after-test of both probes on 8080.
+- **20 more mutants, all killed** (run once no build was running): the answer never held; profanity or the safety level not holding it; text blocks kept, an event's text counted, the raw body sent, warnings dropped, no placement before `[DONE]`; profanity gated by output filtering again; `(?i)` not stripped; a slow pattern not named; the stored copy kept raw or redacted when the policy is on prompts only; the guardrail refusal not the platform's; the trace preview raw; the redactor never set; sampling read from the request alone; an unusable pattern saved; the workflow disclosure gone; Agent Chat ignoring the warning event.
+- **8080, this round's build:** the temperature-0 agent reopened at 0, and an Agent Chat turn traced `"temperature": 0, "maxTokens": 300`. The redaction agent's answer read "Write to [REDACTED_EMAIL] about refunds." with "Guardrail: PII redacted (email: 1)." under it; the first streamed event was already redacted, and the trace preview was too. `refund (unclosed` was flagged as typed and refused on Update; `(?i)refund` was accepted.
+
+**Found on the after-test, fixed after the build.**
+- **Every contents entry ended in "#".** The rows under each title and the "On this page" rail read a heading's `textContent`, which includes its hover link: "Limits#", "Snowflake#". The anchor now carries `data-heading-anchor` and `headingText` skips it. A title's own "#" stays (tested).
+- **"Answers only (inbound)."** The personal-data direction was named from the model's side, so an answer, which travels out to the reader, read "inbound". Now "Prompts only (before the model)" and "Answers only (before the reader)".
+- **8 mutants on the two, all killed:** the anchor not skipped, every element skipped, no trim, every "#" stripped from the text, the shell reading `textContent`, the anchor unmarked, either label put back. Full suite after this round's build: 16,894 passed; four timed out under the run's load and passed alone.
 
 ### 2026-12-03 — R589: the browser's engine read time spans, lists and records as raw data
 

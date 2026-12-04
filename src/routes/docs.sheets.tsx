@@ -9,6 +9,8 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -67,6 +69,80 @@ function SheetsDocsPage() {
             "As large as the lakehouse holds",
             "The lakehouse",
           ],
+        ]}
+      />
+
+      <H2 id="sheets-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>A grid sheet needs nothing else: a blank workbook is ready for formulas.</>,
+          <>
+            For a table sheet, the <DocLink to="/docs/lakehouse">lakehouse</DocLink>. A table
+            brought in from the catalog, a connection or a CSV is copied into a schema of yours
+            there first.
+          </>,
+          <>To share a workbook, the email the other person signs in with, or an IAM group.</>,
+        ]}
+      />
+
+      <H2 id="first-workbook">Create a workbook</H2>
+      <Steps
+        items={[
+          {
+            title: "Start one",
+            body: (
+              <>
+                In <strong>Analysis → Sheets</strong>, select <strong>New workbook</strong>. Give it
+                a name (up to 200 characters) and, if you like, a description, then{" "}
+                <strong>Create</strong>. It opens with one empty grid sheet. To start from a file
+                instead, select <strong>Import</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Bring in a table",
+            body: (
+              <>
+                Select <strong>+</strong> beside the sheet tabs, then{" "}
+                <strong>Table sheet (lakehouse, catalog, import)…</strong>, and pick from{" "}
+                <strong>Lakehouse</strong>, <strong>Lakehouse query</strong>,{" "}
+                <strong>Data catalog</strong>, <strong>Connection</strong> or{" "}
+                <strong>Upload CSV</strong>. The steps below assume a sheet named <C>Orders</C> with{" "}
+                <C>region</C>, <C>price</C>, <C>qty</C> and <C>amount</C> columns.
+              </>
+            ),
+          },
+          {
+            title: "Add a column",
+            body: (
+              <>
+                On the table sheet, <strong>+ Column</strong> with <C>=[@price] * [@qty]</C>. The
+                lakehouse computes it for every row.
+              </>
+            ),
+          },
+          {
+            title: "Total it in a grid",
+            body: (
+              <>
+                On the grid sheet, type a region in A2 and{" "}
+                <C>=SUMIFS(Orders[amount], Orders[region], A2)</C> in B2. The cell shows{" "}
+                <C>#BUSY!</C> while the lakehouse adds up every row, then the total.
+              </>
+            ),
+          },
+          {
+            title: "Share it",
+            body: (
+              <>
+                <strong>Share</strong>, beside File, to view or to edit. See{" "}
+                <DocLink to="/docs/sheets" hash="sharing">
+                  Sharing
+                </DocLink>
+                .
+              </>
+            ),
+          },
         ]}
       />
 
@@ -305,17 +381,17 @@ function SheetsDocsPage() {
 
       <H2 id="files">Excel and CSV files</H2>
       <P>
-        <strong>Import Excel or CSV</strong> on the Sheets page starts a workbook from a file, and{" "}
-        <strong>File → Import sheets</strong> adds a file&apos;s sheets to an open one. An .xlsx
-        brings its formulas (array formulas and newer functions such as XLOOKUP included), number
-        formats, fonts, fills, borders, alignment, merged cells, links, notes, widths, heights and
-        hidden rows and columns, and its named ranges (the import names any it leaves out). A
-        formula using a function Sheets does not compute yet shows the value Excel last saved,
-        marked, and goes back to Excel as written. A formula from older Excel is read as Excel 365
-        reads it: where it expects one value and meets a range, it takes the one in its own row, and
-        shows the <C>@</C> Excel 365 shows. A file&apos;s text stays text, even one that reads like
-        a number (<C>£1,234.50</C>, <C>1e5</C>). A CSV&apos;s delimiter is detected, and text that
-        looks like a formula stays text.
+        <strong>Import</strong> (or the <strong>From an Excel or CSV file</strong> tile) on the
+        Sheets page starts a workbook from a file, and <strong>File → Import sheets</strong> adds a
+        file&apos;s sheets to an open one. An .xlsx brings its formulas (array formulas and newer
+        functions such as XLOOKUP included), number formats, fonts, fills, borders, alignment,
+        merged cells, links, notes, widths, heights and hidden rows and columns, and its named
+        ranges (the import names any it leaves out). A formula using a function Sheets does not
+        compute yet shows the value Excel last saved, marked, and goes back to Excel as written. A
+        formula from older Excel is read as Excel 365 reads it: where it expects one value and meets
+        a range, it takes the one in its own row, and shows the <C>@</C> Excel 365 shows. A
+        file&apos;s text stays text, even one that reads like a number (<C>£1,234.50</C>, <C>1e5</C>
+        ). A CSV&apos;s delimiter is detected, and text that looks like a formula stays text.
       </P>
       <P>
         <strong>File → Download as Excel</strong> writes every sheet: grid sheets with their

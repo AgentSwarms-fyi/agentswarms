@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -61,6 +62,33 @@ function WorkflowsDocs() {
         pipeline and the customers model have finished&rdquo; is not expressible as a chain, so the
         workaround is to stagger cron times and hope the first is done before the second starts.
       </Callout>
+
+      <H2 id="workflow-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The work the graph will run, already set up and yours: an{" "}
+            <DocLink to="/docs/etl">ETL pipeline</DocLink>,{" "}
+            <DocLink to="/docs/sql-models">SQL models</DocLink>, an ML schedule, a notebook, a{" "}
+            <strong>published</strong> swarm, a dashboard or a data monitor. A step can only point
+            at something you own.
+          </>,
+          <>
+            For a scheduled run, the platform scheduler. It runs inside the app unless{" "}
+            <C>DISABLE_INPROCESS_SCHEDULER</C> is set on every replica; see{" "}
+            <DocLink to="/docs/self-hosting">Self-hosting</DocLink>.
+          </>,
+          <>
+            For an HTTP step that signs its request, the token saved under{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>. For a Kubeflow step, a connection under{" "}
+            <strong>Integrations → Kubeflow</strong>.
+          </>,
+          <>
+            For an Approval step, someone to answer it in the approvals inbox, and a timeout on the
+            step if the run should not wait for them indefinitely.
+          </>,
+        ]}
+      />
 
       <H2 id="steps">The eighteen kinds of step</H2>
       <P>
@@ -187,6 +215,272 @@ function WorkflowsDocs() {
         A loop is refused the moment you draw the arrow that would create one. Nothing else about
         the graph blocks an arrow — you can join two steps before either is configured, which is the
         order people actually build in.
+      </P>
+
+      <H3 id="step-fields">How the run treats a step — every field</H3>
+      <P>
+        The lower half of a step&apos;s panel, the same for all eighteen kinds. What the step runs
+        is the upper half, described with each kind above.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Label",
+            body: "The name on the canvas, in the run view and in notifications.",
+            default: "The kind's own name, such as ETL pipeline",
+            limits: "Up to 120 characters.",
+          },
+          {
+            name: "Start this step",
+            body: "Its trigger rule: how its parents must have finished. Shown only on a step that has a parent.",
+            default: "after every parent succeeds",
+            limits:
+              "after every parent succeeds, after every parent finishes however it finished, or as soon as any one parent succeeds. See Trigger rules.",
+          },
+          {
+            name: "Retries",
+            body: "Attempts after the first. A retry reuses the step's row, so it stays one line in the run view with its attempt count.",
+            default: "0, one try",
+            limits: "0 to 10.",
+          },
+          {
+            name: "First wait (s)",
+            body: "How long before the first retry. Each later wait doubles.",
+            default: "60",
+            limits: "1 to 3,600 seconds; a doubled wait stops at an hour.",
+            example:
+              "3 retries with a first wait of 60: tries again after 60, 120 and 240 seconds.",
+          },
+          {
+            name: "Give up after (minutes)",
+            body: "How long the step may stay running before it is marked failed. Its retries then apply. The work it started keeps running.",
+            default: (
+              <>
+                <C>WORKFLOW_STEP_TIMEOUT_MINUTES</C>, 240 unless set
+              </>
+            ),
+            limits: "1 to 10,080 minutes (7 days).",
+          },
+          {
+            name: "Carry on if this step fails",
+            body: "Its children run anyway, and its failure does not fail the run.",
+            default: "Off: a failure skips everything downstream and fails the run",
+          },
+        ]}
+      />
+
+      <H2 id="settings">Workflow settings — every field</H2>
+      <P>
+        Open a workflow and select <strong>Settings</strong>. A change takes effect when you save
+        the workflow.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            body: "Set when you create the workflow. Name it for what it produces.",
+            limits: "Up to 120 characters, unique among your workflows.",
+          },
+          {
+            name: "Schedule",
+            body: (
+              <>
+                When it starts by itself. Hourly, daily and weekly count from the save that set the
+                schedule, then from each start, so a daily workflow saved at 14:20 first runs at
+                14:20 the next day and can drift later by up to a minute a day. For a time of day,
+                use a cron expression. Changing the schedule, expression or timezone resets the
+                clock; saving anything else leaves it alone.
+              </>
+            ),
+            default: "Manual",
+            limits: "Manual, Hourly, Daily, Weekly or Cron expression.",
+          },
+          {
+            name: "Active",
+            body: (
+              <>
+                Off pauses it: the schedule and model alerts start nothing, and the trigger API
+                answers <C>409</C>.
+              </>
+            ),
+            default: "On",
+          },
+          {
+            name: "Expression",
+            required: true,
+            body: (
+              <>
+                Cron only. Five fields: minute, hour, day of month, month, day of week. Each takes{" "}
+                <C>*</C>, a number, a range, a list or a step; day of week 0 and 7 are both Sunday.
+                Names such as <C>MON</C> are refused with the number to use.
+              </>
+            ),
+            limits: "Up to 120 characters.",
+            example: <C>0 7 * * 1-5</C>,
+          },
+          {
+            name: "Timezone",
+            body: "Cron only: the clock the expression is read on, as an IANA name, so 0 7 * * * stays at 07:00 local time when the clocks change.",
+            default: "UTC",
+            limits: "Up to 64 characters.",
+            example: "Europe/London",
+          },
+          {
+            name: "If the last run is still going when it is due",
+            body: (
+              <>
+                Scheduled workflows only. <strong>Skip that start</strong> drops it, and the next
+                start comes at its usual time. <strong>Start it once the run finishes</strong>{" "}
+                waits: the workflow stays due and starts within a minute of the run ending, and
+                starts that come due meanwhile are folded into that one, so a long run is followed
+                by one run rather than a backlog. Two runs of one workflow never overlap either way,
+                and Run now on a workflow that is running is refused. In a workflow file this is{" "}
+                <C>overlap</C>: <C>skip</C> or <C>queue</C>.
+              </>
+            ),
+            default: "Skip that start",
+          },
+          {
+            name: "Also start when a model alerts",
+            body: (
+              <>
+                The models and alerts that start it. See{" "}
+                <DocLink to="/docs/workflows" hash="on-alert">
+                  Starting when a model alerts
+                </DocLink>
+                .
+              </>
+            ),
+            default: "Off",
+          },
+          {
+            name: "Notify me",
+            body: "An in-app notification when a run ends, copied to any connected notification integration.",
+            default: "When a run fails",
+            limits: "Never, When a run fails, or Every run.",
+          },
+          {
+            name: "Give up after (minutes)",
+            body: "The whole run's limit. A run still open after it is closed as failed with the reason The run exceeded its time limit.",
+            default: "720",
+            limits: "1 to 10,080 minutes (7 days).",
+          },
+          {
+            name: "Parameters",
+            body: (
+              <>
+                Values a run takes, each with a default. Use one as <C>{"{{ params.name }}"}</C>.
+                See{" "}
+                <DocLink to="/docs/workflows" hash="parameters">
+                  Parameters
+                </DocLink>
+                .
+              </>
+            ),
+            limits:
+              "Up to 30. A name is letters, digits and underscores, not starting with a digit; a default is up to 2,000 characters.",
+          },
+          {
+            name: "Start it from outside",
+            body: (
+              <>
+                Mints the bearer token for <C>POST /api/workflows/run</C>, shown once. See{" "}
+                <DocLink to="/docs/workflows" hash="api">
+                  Starting a run from outside
+                </DocLink>
+                .
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <H2 id="workflow-example">Worked example — load, build, check, retrain</H2>
+      <P>
+        A nightly graph for a churn model: load the day&apos;s orders, rebuild the models that read
+        them, stop if the data looks wrong, retrain, and promote only a better model. Whatever
+        happens, the team hears about it.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create it",
+            body: (
+              <>
+                <strong>New workflow</strong>, named <C>churn model nightly</C>.
+              </>
+            ),
+          },
+          {
+            title: "Load",
+            body: (
+              <>
+                An <strong>ETL pipeline</strong> step on the orders pipeline. Retries 2, first wait
+                300: a source that is briefly down gets two more tries, five and ten minutes later.
+              </>
+            ),
+          },
+          {
+            title: "Build",
+            body: (
+              <>
+                A <strong>SQL models</strong> step after it, with the customer models ticked. Their
+                ancestors build too. A partial build fails the step, so nothing trains on stale
+                tables.
+              </>
+            ),
+          },
+          {
+            title: "Check",
+            body: (
+              <>
+                A <strong>Data monitor</strong> step after the build, on the monitor that watches
+                the customer table&apos;s row count and nulls. An alert fails the step on purpose,
+                and everything below it is skipped.
+              </>
+            ),
+          },
+          {
+            title: "Retrain and promote",
+            body: (
+              <>
+                An <strong>ML schedule</strong> step on the churn retrain, then a{" "}
+                <strong>Promote model</strong> step on the churn model with only-if-better left on.
+                A version that scores worse leaves production as it is, and the step still succeeds.
+              </>
+            ),
+          },
+          {
+            title: "Always report",
+            body: (
+              <>
+                A <strong>Notify</strong> step joined from the promote step and from the monitor
+                step, with <strong>Start this step</strong> set to{" "}
+                <em>after every parent finishes, however it finished</em>, and the message{" "}
+                <C>{"Churn model nightly for {{ params.day }} has finished."}</C>
+              </>
+            ),
+          },
+          {
+            title: "Schedule it",
+            body: (
+              <>
+                In <strong>Settings</strong>: Schedule <strong>Cron expression</strong>,{" "}
+                <C>0 2 * * *</C> in <C>Europe/London</C>, a parameter <C>day</C> with a default, and
+                Notify me <strong>When a run fails</strong>. Save, then <strong>Run now</strong> to
+                watch the first one.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        When the monitor alerts, the run view shows the monitor step failed, the retrain and promote
+        steps skipped, and the Notify step succeeded. Once the data is fixed,{" "}
+        <strong>From failed</strong> on that run starts again at the monitor without reloading the
+        orders. It keeps every step that succeeded, the Notify step among them, so that run sends no
+        second message; the run&apos;s own notification still arrives if it fails.
       </P>
 
       <H2 id="trigger-rules">Trigger rules</H2>

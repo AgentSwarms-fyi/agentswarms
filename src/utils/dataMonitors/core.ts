@@ -2,6 +2,7 @@
 // its answer is judged, and how a history of answers becomes a baseline.
 // Nothing here touches a database; the runner and the UI both import it, and
 // the tests exercise it directly.
+import { validateCron } from "@/lib/cron";
 
 export const MONITOR_KINDS = [
   "freshness",
@@ -34,6 +35,30 @@ export const MONITOR_KIND_HELP: Record<MonitorKind, string> = {
 
 export const MONITOR_SCHEDULES = ["hourly", "daily", "weekly", "cron"] as const;
 export type MonitorSchedule = (typeof MONITOR_SCHEDULES)[number];
+
+/**
+ * Why a monitor's schedule would never run, in words, or null when it runs.
+ *
+ * FOUND IN R594. A monitor saved any cron text. One the scheduler cannot read,
+ * such as "0 7 * * MON", got no next run: it ran once if asked to, then never
+ * again, listed as active. Pipelines, SQL models and workflows already checked
+ * the expression when saved; monitors now do, and the page names a monitor
+ * saved before this.
+ */
+export function monitorScheduleProblem(
+  schedule: string,
+  cronExpr: string | null | undefined,
+  timezone?: string | null,
+): string | null {
+  if (schedule !== "cron") return null;
+  if (!cronExpr?.trim()) return "A cron schedule needs an expression.";
+  try {
+    validateCron(cronExpr, timezone ?? null);
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return null;
+}
 export const MONITOR_SEVERITIES = ["warning", "critical"] as const;
 export type MonitorSeverity = (typeof MONITOR_SEVERITIES)[number];
 

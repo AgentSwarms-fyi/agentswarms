@@ -77,7 +77,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "analyst",
         title: "Make an analyst that reads the sample sales",
-        how: `On AI Analyst choose New analyst, give it a name, and under Data pick ${SALES_TABLE} (or leave it reading every dataset).`,
+        how: `On AI Analyst choose New analyst, pick a reasoning model, and under Data pick ${SALES_TABLE} (or All local datasets & uploads). It is named after its data; rename it above the analysis.`,
         link: { to: "/ai-analyst", search: { new: 1 } },
         cta: "New analyst",
       },
@@ -91,7 +91,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "schedule",
         title: "Have it asked again every week",
-        how: "In that conversation choose Schedule and pick Weekly. Turn on email to have each new answer sent to you.",
+        how: "In that analysis choose Schedule, pick Weekly and a day, then Schedule. Tick Also email me the digest to have each run's digest sent to you. Its first run is the day you picked; Run now refreshes it at once.",
         link: { to: "/ai-analyst" },
         cta: "Open AI Analyst",
       },

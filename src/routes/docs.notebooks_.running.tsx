@@ -10,6 +10,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -52,6 +53,28 @@ function NotebooksRunningPage() {
         Part of the <DocLink to="/docs/notebooks">Developer workspace</DocLink> guide. Everything
         that happens when you press Run on a cell, and what the code in it can reach.
       </P>
+
+      <H2 id="running-code-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The notebook runtime turned on by an administrator under{" "}
+            <strong>Admin → Developer runtime</strong>. Until it is, a notebook shows a{" "}
+            <em>runtime required</em> panel instead of an editor (see{" "}
+            <a href="#runtimes">There is one runtime</a>).
+          </>,
+          <>
+            A notebook: one of your own from <strong>New notebook</strong>, or a fork of a sample
+            (see <DocLink to="/docs/notebooks">Developer workspace</DocLink>).
+          </>,
+          <>
+            For a library that is not pre-installed: nothing, when it comes from PyPI, which is
+            always allowed. Anything fetched from elsewhere (a Git URL, a private index, a model
+            download) needs its host on the egress allow-list (see{" "}
+            <a href="#libraries">Installing libraries</a>).
+          </>,
+        ]}
+      />
 
       <H2 id="how-cells-run">How cells run</H2>
       <UL>

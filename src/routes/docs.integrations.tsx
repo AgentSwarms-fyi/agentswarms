@@ -9,6 +9,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -84,6 +85,60 @@ function IntegrationsDoc() {
         providers' models don't support tool calling — the builder warns you when an agent with
         tools is pointed at one.
       </P>
+
+      <H3 id="provider-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            An account with the provider and its API key, or for a cloud platform the credentials it
+            asks for (an access key and region, a service account, an endpoint and deployment).
+          </>,
+          <>
+            For a self-hosted model, a server the app can reach: an address on your own laptop is
+            not reachable from a hosted instance.
+          </>,
+          <>
+            Optionally, the key saved first under <DocLink to="/docs/secrets">Secrets</DocLink>, so
+            several forms can use it and rotating it is one edit.
+          </>,
+        ]}
+      />
+
+      <H3 id="connect-provider">Connect a provider</H3>
+      <Steps
+        items={[
+          {
+            title: "Open its card",
+            body: (
+              <>
+                In <strong>Integrations → LLM providers</strong>, select <strong>Configure</strong>{" "}
+                on the provider&apos;s card.
+              </>
+            ),
+          },
+          {
+            title: "Fill in its fields",
+            body: "Only the fields that provider needs are shown, such as a key, an organisation or a base URL.",
+          },
+          {
+            title: "Test and connect",
+            body: (
+              <>
+                Select <strong>Test &amp; connect</strong>. The app makes a real authenticated call
+                first and marks the provider connected only if it answers. Otherwise the dialog
+                shows <strong>Connection failed</strong> with the provider&apos;s reason, and what
+                you typed is kept, encrypted and not connected, so you can fix it without retyping.
+                A local Ollama server uses <strong>Connect</strong>; a cloud platform the app cannot
+                test this way shows <strong>Save</strong> and is saved untested.
+              </>
+            ),
+          },
+          {
+            title: "Use it",
+            body: "Pick the provider and a model on an agent's Model tab, or in a swarm node.",
+          },
+        ]}
+      />
 
       <H2 id="gateway">LLM gateway</H2>
       <P>
@@ -448,8 +503,9 @@ function IntegrationsDoc() {
           rotation is one edit rather than a hunt through every connection.
         </li>
         <li>
-          <strong>Test connection</strong> stores its result and error on the connection, so you can
-          see when something started failing rather than discovering it through a broken dashboard.
+          Testing a connection (<strong>Save &amp; test</strong>, or <strong>Test</strong> on its
+          row) stores its result and error on the connection, so you can see when something started
+          failing rather than discovering it through a broken dashboard.
         </li>
         <li>
           <strong>Scheduled health checks</strong> re-run the same live tests every 6 hours (set{" "}

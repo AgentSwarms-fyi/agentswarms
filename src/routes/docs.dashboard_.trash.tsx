@@ -54,10 +54,10 @@ function DashboardTrashDoc() {
         the same address, so links to it work again.
       </P>
       <Shot
-        src="/docs-shots/dashboard/trash.jpg"
+        src="/docs-shots/dashboard/trash.png"
         alt="The Trash page: filters for All, Agents, Dashboards and Workflows, and three deleted items, each saying when it was deleted and when it will be deleted for good, with Restore and a delete-for-good button"
-        width={600}
-        height={296}
+        width={784}
+        height={364}
         caption="Overview → Trash. Each item says when it goes for good; Restore brings it back with everything that belonged to it."
       />
       <Table

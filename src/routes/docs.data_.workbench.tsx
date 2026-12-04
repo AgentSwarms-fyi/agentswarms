@@ -10,6 +10,8 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -47,12 +49,83 @@ function DataWorkbenchPage() {
         every table you can read.
       </P>
 
+      <H2 id="workbench-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Something to query: a table you uploaded (<strong>Upload data</strong> at the bottom of
+            the workbench&apos;s left panel), a prepared dataset, or a{" "}
+            <DocLink to="/docs/data/connections">warehouse connection</DocLink> or storage bucket.
+            An account with no tables gets the sample ones, marked <em>sample</em>, on its first
+            visit.
+          </>,
+          <>
+            A browser that may run WebAssembly and web workers, for the local engine.{" "}
+            <DocLink to="/engine-check">/engine-check</DocLink> says whether yours can.
+          </>,
+          <>
+            For the BI agent and SQL chat, a model you can use (see{" "}
+            <DocLink to="/docs/models">Models</DocLink>).
+          </>,
+        ]}
+      />
+
       {/* ── WORKBENCH ── */}
       <H2 id="workbench">SQL workbench</H2>
       <P>
-        Write SQL against anything connected. Results can be charted, added to a{" "}
-        <DocLink to="/docs/bi">dashboard</DocLink>, or exported to CSV/Excel.
+        Write SQL against anything connected. Open it from{" "}
+        <strong>Data engineering → Data Catalog</strong>: tables down the left, the editor and
+        results in the middle, the BI agent on the right.
       </P>
+      <Steps
+        items={[
+          {
+            title: "Choose where the query runs",
+            body: (
+              <>
+                The source list beside <strong>Format</strong> offers{" "}
+                <strong>Local (in-browser)</strong>, then each warehouse connection and storage
+                bucket you can use. It appears once you have one; until then everything runs
+                locally.
+              </>
+            ),
+          },
+          {
+            title: "Write the query",
+            body: (
+              <>
+                A read-only <C>SELECT</C>. Clicking a local table makes it the one the editor names
+                (its badge sits beside <strong>SQL editor</strong>); clicking a warehouse table
+                writes <C>SELECT * FROM</C> it with a <C>LIMIT 50</C>. <strong>Format</strong> lays
+                the query out one clause per line.
+              </>
+            ),
+          },
+          {
+            title: "Run it",
+            body: (
+              <>
+                <strong>Run query</strong>, or <C>Ctrl</C>+<C>Enter</C> (<C>⌘</C>+<C>Enter</C> on a
+                Mac). The header over the results gives the rows returned, and how long it took.
+              </>
+            ),
+          },
+          {
+            title: "Keep the result",
+            body: (
+              <>
+                <strong>CSV</strong> and <strong>Excel</strong> download the query&apos;s rows, not
+                only the ones on screen: a local query runs again without the display limit, up to
+                100,000 rows. A warehouse query is not run again, since each run is billed, so its
+                file holds the rows that came back. A file that holds fewer rows than the query
+                returned is named <C>query-result-first-N-rows</C>, and the message says so. To keep
+                a question, ask it in the BI agent, which offers <strong>Add to dashboard</strong>{" "}
+                and <strong>Save as metric</strong> under its answer.
+              </>
+            ),
+          },
+        ]}
+      />
       <Code lang="sql">{`-- Monthly revenue and order count for the last 12 months
 SELECT date_trunc('month', o.created_at) AS month,
        COUNT(*)                          AS orders,
@@ -64,12 +137,23 @@ GROUP  BY 1
 ORDER  BY 1;`}</Code>
       <UL>
         <li>
-          <strong>Ask in English</strong> — describe the question and the assistant writes the SQL.
-          Read it before running: it shows you exactly which join and filter the answer depends on.
+          <strong>Ask in English</strong> — the panel on the right has two tabs.{" "}
+          <strong>BI agent</strong> plans the question from the semantic layer and answers with SQL,
+          a chart and a short write-up; suggested questions and your saved metrics sit above its
+          box, and a model picker under it. <strong>SQL chat</strong> is a free-form chat whose
+          agent writes and runs SQL against your tables. Read the SQL before trusting the answer: it
+          shows you exactly which join and filter the answer depends on. <strong>BI agent</strong>{" "}
+          in the editor&apos;s title row shows or hides the panel.
         </li>
         <li>
-          <strong>Results are capped</strong> for display, with the true match count shown, so a
-          runaway query cannot hang the page.
+          <strong>Results are capped</strong> so a runaway query cannot hang the page: 50 rows from
+          the local engine, shown as <em>first 50 of 1,234 rows</em>; 1,000 from a warehouse by
+          default (<C>WAREHOUSE_MAX_ROWS</C>), shown as <em>first 1,000 rows · more not fetched</em>
+          , since a warehouse says it stopped but not how many rows there were.
+        </li>
+        <li>
+          <strong>Recent queries</strong> under the table list keep what you ran, refused ones
+          included. Clicking one puts it back in the editor with its source chosen.
         </li>
       </UL>
 

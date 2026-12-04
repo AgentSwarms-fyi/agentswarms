@@ -4,10 +4,12 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -83,6 +85,115 @@ function DataCatalogPage() {
       <P>
         <strong>Query data</strong> on any dataset opens it in the workbench with the table loaded.
       </P>
+
+      <H2 id="catalog-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Nothing, for tables in this workspace: uploads and prepared datasets are cataloged as
+            they are made.
+          </>,
+          <>
+            For a warehouse or database, a connection under{" "}
+            <DocLink to="/docs/data/connections">Integrations → Data sources</DocLink>; the crawler
+            reads through it.
+          </>,
+          <>
+            For a bucket, its name and a key that may list and read it, saved under{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink> (the wizard can create one in place). For
+            an Iceberg REST catalog, a Hive Metastore or the AWS Glue Data Catalog, its address and,
+            where it needs one, a read-only credential.
+          </>,
+        ]}
+      />
+
+      <H2 id="add-source">Add a data source</H2>
+      <Steps
+        items={[
+          {
+            title: "Pick what to catalog",
+            body: (
+              <>
+                In the Data Catalog, press <strong>Add data source</strong> and choose{" "}
+                <strong>Warehouse / database</strong>, <strong>Object storage bucket</strong>,{" "}
+                <strong>Iceberg REST catalog</strong>, <strong>Hive Metastore</strong> or{" "}
+                <strong>AWS Glue Data Catalog</strong>, then <strong>Continue</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Describe where it is",
+            body: "Name the source and fill in that kind's fields (a bucket's are below). Connection details are encrypted on the server and never sent back to the browser.",
+          },
+          {
+            title: "Connect and crawl",
+            body: (
+              <>
+                Press <strong>Connect &amp; crawl</strong>. The connection is tested first, then the
+                crawler lists every table or object, infers each schema and flags columns that look
+                like personal data. If something fails, fix it and use <strong>Re-crawl</strong> on
+                the source.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Source name",
+            required: true,
+            limits: "At most 60 characters; letters, numbers, spaces, - _ and . only",
+            example: "Data lake raw",
+            body: "How the source is listed in the catalog and in pickers such as Mount data lake. A bucket's name fills it in when it is empty.",
+          },
+          {
+            name: "Provider",
+            required: true,
+            default: "Amazon S3",
+            body: "Amazon S3, Google Cloud Storage, Cloudflare R2, MinIO, DigitalOcean Spaces, Backblaze B2, a custom S3-compatible store, or Azure Blob Storage / ADLS Gen2.",
+          },
+          {
+            name: "Region",
+            required: false,
+            default: "us-east-1",
+            body: "The bucket's region.",
+          },
+          {
+            name: "Endpoint URL",
+            required: false,
+            body: "Required for every provider but Amazon S3, where empty means the region's own endpoint; an S3 interface endpoint goes here too.",
+          },
+          {
+            name: "Bucket (Container on Azure)",
+            required: true,
+            example: <C>my-data-lake</C>,
+            body: "The bucket or container to catalog.",
+          },
+          {
+            name: "Prefix",
+            required: false,
+            example: <C>raw/sales/</C>,
+            body: (
+              <>
+                Only objects under this path are listed. Use it for a large bucket: a crawl lists at
+                most 50,000 objects (<C>CATALOG_MAX_OBJECTS</C>) and says so when it stops.
+              </>
+            ),
+          },
+          {
+            name: "Access key ID and Secret access key",
+            required: true,
+            body: "Picked by name from your secrets. On Azure, the storage account name and its account key or SAS token.",
+          },
+          {
+            name: "Require a private network path",
+            required: false,
+            default: "Off: public is allowed",
+            body: "Refuses every read, before it is sent, unless the store resolves to a private address. The connection test shows which path was used.",
+          },
+        ]}
+      />
 
       <H2 id="dataset-page">A dataset&apos;s page</H2>
       <P>

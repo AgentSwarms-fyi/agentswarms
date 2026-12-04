@@ -367,10 +367,14 @@ vllm      http://vllm.internal:8000/v1`}</Code>
           {
             name: "Temperature",
             body: "How much randomness. Near 0 for extraction, classification and anything you'll parse; 0.5–0.8 for writing. High temperature on a tool-using agent makes it erratic about which tool it calls.",
+            default: "0.7 on a new agent",
+            limits: "0 to 2.",
           },
           {
             name: "Max tokens",
             body: "A cap on the reply length. Too low truncates mid-sentence — a common cause of a JSON response that won't parse.",
+            default: "4,096 on a new agent",
+            limits: "1 to 128,000.",
           },
           {
             name: "Context window",
@@ -381,10 +385,17 @@ vllm      http://vllm.internal:8000/v1`}</Code>
 
       <H2 id="fallback">Overrides and fallback</H2>
       <P>
-        An agent has a saved model, which you can override per session in{" "}
-        <DocLink to="/docs/playground">Agent Chat</DocLink> — the fastest A/B test available. If a
-        provider errors or a model is disallowed, the platform surfaces the reason and offers to
-        retry with an allowed model rather than failing silently.
+        An agent runs on the model saved with it, with its own temperature and reply length, in{" "}
+        <DocLink to="/docs/playground">Agent Chat</DocLink> as everywhere else; there is no per-chat
+        model picker. To compare models on the same prompt, use{" "}
+        <strong>Experiment → Prompt Compare</strong>. If a provider errors or a model is not
+        allowed, Agent Chat says why and offers to retry on a model you may use, and the chat header
+        then reads <strong>Using</strong> and that model&apos;s name.
+      </P>
+      <P>
+        Temperature and Max tokens are the only sampling settings an agent sends; top-p, penalties
+        and stop sequences stay at the provider&apos;s defaults. See{" "}
+        <DocLink to="/docs/agents/general-and-model">Creating an agent</DocLink>.
       </P>
 
       <H2 id="cost">Cost</H2>

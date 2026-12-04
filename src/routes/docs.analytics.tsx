@@ -9,6 +9,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -53,16 +54,60 @@ function AnalyticsDoc() {
         description="Two views built on the same telemetry: workspace-level cost analytics at /analytics, and per-run swarm observability that replays a swarm execution node by node."
       />
 
+      <H2 id="analytics-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A signed-in account. <strong>Analytics</strong> sums the same calls{" "}
+            <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> lists, so it fills in by
+            itself once agents run.
+          </>,
+          <>
+            Nothing run yet? The empty page offers <strong>Generate sample data</strong>, which
+            writes example traces to your account so you can explore the charts.
+          </>,
+          <>
+            To see spend per user and per IAM group across the whole instance (the{" "}
+            <strong>Team spend</strong> card), a superadmin account.
+          </>,
+        ]}
+      />
+
       <H2 id="overview">Cost analytics</H2>
       <P>
-        The analytics page leads with four numbers — month-to-date spend, total tokens, average
-        latency, and active agents — followed by:
+        The cards and the two donuts cover the last 30 days of your calls (Spend MTD, the calendar
+        month); the spend chart covers the range you pick, and the page reads further back when you
+        pick a longer one. One read holds up to 5,000 calls, newest first. When a window has more,
+        the title says how many of how many are loaded, a line under it says how far back the cards
+        reach, and the chart leaves the time before that blank rather than drawing it as $0. It
+        leads with four numbers:
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Spend (MTD)",
+            body: "What this calendar month has cost so far, with the change against the week before. A total that includes calls on a model with no known price is marked as a floor, and the week-on-week change is left out when it cannot be compared fairly.",
+          },
+          {
+            name: "Total tokens",
+            body: "Tokens in and out across the 30 days, in thousands, with the split underneath.",
+          },
+          {
+            name: "Avg latency",
+            body: "The mean time a call took, across every model.",
+          },
+          {
+            name: "Active agents",
+            body: "How many different agents, swarms and features made a call in the 30 days.",
+          },
+        ]}
+      />
+      <P>Then three charts:</P>
       <UL>
         <li>
-          <strong>Spend over time</strong> — your daily spend charted over the selected window.
-          Spikes are worth chasing the same day; they are usually one experiment, one loop, or one
-          oversized context.
+          <strong>Spend over time</strong> — spend bucketed by hour, day or week over the window you
+          pick (24h, 7d, 1m, 6m or a custom range, which includes its last day). Spikes are worth
+          chasing the same day; they are usually one experiment, one loop, or one oversized context.
         </li>
         <li>
           <strong>Cost by provider</strong> — where the money goes across AgentSwarms AI, OpenAI,
@@ -155,7 +200,8 @@ function AnalyticsDoc() {
             "A few enormous runs",
             "A loop hitting its ceiling, or a swarm branch nobody expected to be taken.",
             <>
-              Lower <C key="b">maxIters</C>, or fix the condition that routes into it —{" "}
+              Lower the loop&apos;s <strong key="b">Max iterations</strong>, or fix the condition
+              that routes into it —{" "}
               <DocLink key="c" to="/docs/swarms">
                 Swarm Canvas
               </DocLink>

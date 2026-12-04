@@ -15,9 +15,183 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R603: a swarm's steps read what its arrows and names say
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size (1508 px), on the 19:47 UTC build (before), following the Swarm Canvas guide's first-swarm tutorial.
+
+- **Fixtures left:** swarm **Draft and edit** (Input, Researcher, Editor, Output), one run.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Swarms, **19:47 build** | **New swarm** → renamed "Draft and edit" → palette Input, Agent, Agent, Output | Four nodes stacked in the middle; **Auto-arrange nodes** → "Canvas tidied", a column in the order added; handles IN at the top, OUT at the bottom |
+| Same | Three edges, OUT to IN | 3 edges; the Output node's Inputs: `input` and the second Agent's `out_29_3` |
+| Inspector | First Agent: Label Researcher, Output variable `notes`; second: Editor, `explainer` | The Editor's Inputs: `input`, **`out_50_2` in amber** ("No step before this one sets it"), then `notes` once picked; the Output's: `input`, **`out_29_3` in amber** |
+| Run swarm | Save → "How a heat pump works" → **Run** | Researcher and Editor ran; **FINAL OUTPUT "How a heat pump works"**, the question |
+
+## 2026-12-04 — R602: a chat turn's trace shows the whole turn
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size (1597 px), on the 17:57 UTC build (before).
+
+- **Surface:** Build → Agent Chat, agent **Predictive Analyst** (`moonshotai/kimi-k3`); **Tools** → Calculator and Date & time on, for that chat only. Then Observability → Traces & Logs.
+- **Fixtures left:** the chat "How many days are left in this quarter…" and a second chat with the same question and no tools.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Chat, **17:57 build** | Sent "How many days are left in this quarter, and what is 15% of 2,480?" | Answer "27 days remaining (including today)" and "372"; **Inspector 3** |
+| Inspector → **Tools** | Read | **3 calls**: `datetime` `{}` → Friday, December 4, 2026, 6:10 PM UTC; `calculator` `0.15 * 2480` → 372; `calculator` `31 - 4` → 27 |
+| Inspector → **Trace** | Read | Latency 18,770 ms, **Cost $0.00, Tokens in 0, Tokens out 0**, **Tool calls (6)**: datetime, calculator, datetime, calculator, calculator, calculator |
+| Database, read-only | The trace row and its rounds (`parent_trace_id`) | Answer row 0 / 0 / $0, `replayed_final`; **3 rounds: 1,495 + 1,692 + 1,786 = 4,973 in, 142 + 169 + 80 = 391 out, $0.0063** (provider-reported) |
+| Traces & Logs, same turn | Read the list, opened the row | List: **4,973 / 391, $0.0063**, three "Chat: tool-round" rows under it. Drawer: **Tokens in 0, Tokens out 0, Cost $0.00**, **Tool calls (6)** |
+| Agent Chat, new chat, no tools | Same question | "I don't have access to today's date in this environment"; 372; no `extraTools` in the request; Tools tab empty |
+| Agent Chat, **19:47 build** | New chat, Calculator on, "Use the calculator: what is 17.5% of 2,483?" | 434.525; **Inspector → Trace: Cost $0.0121, Tokens in 3342, Tokens out 141, "The whole turn: the answer and the 2 calls to the model it made while using tools.", Tool calls (1)** `calculator · {"expression": "0.175 * 2483"}` |
+| Database, read-only | That turn's rows | Answer row 0 / 0 / $0 (`replayed_final`); rounds 1,620 + 1,722 in, 97 + 44 out, $0.006315 + $0.005826, provider-reported: the tab's figures exactly |
+| Traces & Logs, same turn | Row, then the drawer | Row 3342/141, $0.0121; **drawer 3,342 / 141 / $0.0121**, "The whole turn: this answer and the 2 calls to the model it made while using tools, each listed under it in the table.", **TOOL CALLS (1)** |
+
+## 2026-12-05 — Docs tutorial: stop a card number at the door
+
+Driven on the 8080 stack (19:47 UTC build), step by step from the Guardrails guide's new tutorial, with the published test card number and an example.com address.
+
+- **Fixtures left:** agent **Guardrail demo** (`openai/gpt-4o-mini`, now Block the turn on prompts and answers), described as a fixture; five chats.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Builder | New agent → Guardrails: Personal data **Redact**, Applies to **Prompts only** → Create | Card shows **Guarded** |
+| Agent Chat | "My card is 4111 1111 1111 1111 and my email is jane@example.com. Repeat both back to me exactly." | "I'm sorry, but I can't store or repeat sensitive information such as credit card details or personal email addresses." |
+| Traces & Logs | That call | **Prompt: "My card is [REDACTED_CARD] and my email is [REDACTED_EMAIL]. …"**; `guardrailRedactions: { email: 1, credit_card: 1 }`; the number nowhere in the drawer |
+| Agent, **Answers only** | Same message, new chat | "I'm sorry, but I can't help with that." (the model's own refusal) |
+| Same | "Write a two-line email signature for Jane Doe, jane@example.com, +1 415 555 0132." | **"Jane Doe \| [REDACTED_EMAIL] \| [REDACTED_PHONE]"** and the note **"Guardrail: PII redacted (email: 1, phone: 1)."** |
+| Agent, **Block the turn**, Prompts and answers | The card message, new chat | No answer; notice **"Your message looks like it contains personal or sensitive data (email, credit card). This agent is configured not to send that to the model — remove it and try again."**; inspector ERROR; trace row **4 ms, 0/0, error, $0.00** |
+| Same, new chat | "My order number is 1234 5678 9012 3456. Say it back to me." | **"Your order number is 1234 5678 9012 3456."** (in the chat that held the card, the model refused on the redacted history instead) |
+| Chat list | — | The blocked chat's title shows what was typed; Agent Chat stores titles and messages sealed under the user's key (`sealedChat.server`) |
+
+## 2026-12-04 — Docs tutorial: your first knowledge base
+
+Driven on the 8080 stack, signed in as the owner, on the 17:57 UTC build, step by step from the Knowledge Base guide's new tutorial.
+
+- **Fixtures left:** knowledge base **Billing policies** (one manual source, "Refund policy 2026") and agent **Billing helper** (`openai/gpt-4o-mini`, its prompt with the tutorial's added line), each described as a fixture for the tutorial; three chats with Billing helper.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Knowledge Base | **New knowledge base** → Name, Description → **Create** | "Knowledge base created"; listed first |
+| Billing policies | **Add source** → **Manual** → Name, Content → **Add source** | About 10 s; badges **Manual**, **Indexed · 1 chunk**, `text-embedding-3-small`; "Indexed 1/1 documents" |
+| Agent Builder | **New agent** → General (name, grounding prompt) → Knowledge (Billing policies on: "1 collection selected") → Tools (Knowledge base search **Auto**) → **Create agent** | "Agent created" |
+| Agent Chat, Billing helper | "I'm on an annual plan and paid 20 days ago. Can I still get a refund?" | **Sources (1)** Refund policy 2026, cited [1], and **wrong**: "No, you cannot get a refund since it has been more than 30 days since the charge." |
+| Same chat | "Do you offer student discounts?" | "I don't have that in my documentation."; no sources; 185 tokens in against 306 |
+| Traces & Logs | Opened the first Billing helper call | Provenance: `kb.search` · Billing policies · via `auto_rag`; Request payload: the system prompt ends `=== SOURCES ===` / `[1] Refund policy 2026 (collection: Billing policies)` and the passage. Each question also has a **KB: Query Embedding** row (20 tokens, $0.0000004) |
+| Billing helper's card, **Edit** | Added "When a rule has a limit (days, amounts), quote the rule, then compare the customer's figure with the limit before you answer." → **Update agent**; **New chat**; same question | "…within 30 days of the charge. Since you paid 20 days ago, you are still within the 30-day limit and can request a refund [1]." (one run each, temperature 0.7) |
+
+## 2026-12-04 — R600: the swarm canvas fits a narrow window
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at an emulated 800×800 viewport with the app sidebar collapsed, on the 14:51 UTC build (before) and this round's build (after).
+
+- **Surface:** Overview → Templates → Support Copilot → **Use template** (`/swarms?template=support-copilot`); nothing saved.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Swarm canvas, **14:51 build** | Opened the template | Palette (256px) and inspector (320px) beside a canvas of about **220px**; the guided tour card **over the canvas toolbar** (Save and Run under it); the Run panel in three columns, its input box **one character wide** ("H o w d o e s r e t r i …") |
+| Same, tour and inspector closed | **Fit View**, then **Zoom Out** twice | Nothing moved: the zoom-out button greyed at React Flow's minimum; the graph **cut at both edges** (the Intake router and Confident enough? nodes half off the canvas) |
+| Swarm canvas, **17:57 build**, sidebar open (544px of page) | Opened the saved Support Copilot swarm | Run panel stacked (input, events, output); **palette still open** at 256px: the width check ran while the page showed its loading spinner and measured nothing. Fixed in this round (measured when the row mounts); to be confirmed on the next build |
+| Same | Palette toggle → **Fit View** | Toolbar fits (Save, Chat, Deploy, Run); **all nine nodes in view**; the **minimap covered Human approval**. Fixed: the minimap steps aside under 48rem of page |
+| Same | Clicked Intake router | The inspector **opened over the canvas**, full height, with its close button; the graph stayed its width behind it |
+| Sidebar collapsed (800px of page), palette hidden | **Fit View** | The whole graph, node names readable; the Run panel in three columns at this width; taken as the docs' canvas screenshot (`swarms/canvas.png`, 800×752) |
+| Swarm canvas, **19:47 build**, 800×800, sidebar collapsed (800px of page) | Opened the saved Support Copilot | **Palette hidden on load** (toggle "Show the node palette"), the whole graph in view, minimap shown (page ≥ 48rem) |
+| Same, sidebar open (544px of page) | Reload | **Palette hidden on load, no minimap**, the whole graph in view, toolbar fits, Run panel stacked |
+| Desktop (1508px window, 1252px of page) | Reload | Palette **open** ("Hide the node palette", pressed), minimap shown |
+
+## 2026-12-04 — R599: workbench downloads hold the query's rows
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R595's build and on this round's build (14:51 UTC). The download was read in the page (its blob captured, the save itself stopped), so no file was written.
+
+- **Surface:** Data engineering → Data Catalog → Workbench, source Local (in-browser).
+- **Fixtures left:** none; the test query only reads `range(200)`.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Workbench, **R595's build** | `SELECT range AS n FROM range(200)`, Ctrl+Enter | Header **"50 rows · truncated from 200"** |
+| Same result | **CSV** | File **`query-result.csv`**, **50 data rows (0 to 49)** of the 200, with nothing in the name or on screen saying so |
+| A capped warehouse result | Not driven: no connection here returns more than 1,000 rows | Read from the code: `total_matched` was set to the rows returned, so the header could only read "1000 rows · truncated from 1000"; held by `workbenchExport.test.ts` |
+| Workbench, **this round's build** | The same query, Ctrl+Enter | Header **"first 50 of 200 rows"** |
+| Same result | Typed ` LIMIT 5` into the editor without running it, then **CSV** | File **`query-result.csv`** with **all 200 rows (0 to 199)**, from the query that ran, not the edited text; toast **"Downloaded 200 rows"** |
+
+## 2026-12-04 — R598: Analytics charts the range it offers
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R595's build and on this round's build (14:51 UTC). The chart was read from its SVG (axis ticks and the area's points); the count of older calls with a read-only query.
+
+- **Surface:** Observability → Analytics.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Analytics, **R595's build** | Opened the page | "828 traces over the last 30 days"; **Avg latency 4647ms, "p50 across all models"** (the figure is a mean) |
+| Spend over time | **6m** | Weekly axis from W24 Jun 8 to W49 Nov 30; **the area is flat at $0 until early November** and rises only in the last 30 days |
+| The owner's calls, read-only query | `execution_traces` between 6 months and 30 days ago | **177 calls, $0.1518, Oct 25 to Nov 4**: spend the 6-month chart drew as nothing |
+| Analytics, **this round's build** | Opened the page | "820 traces over the last 30 days"; Avg latency 4665ms, **"mean across all models, last 30 days"**; Total tokens "…, last 30 days" |
+| Spend over time | **6m** | Title **"1,006 traces over the time since Jun 4, 2026"**: the read now reaches the range. **The line starts in the week of Oct 19**, the week holding the Oct 25 calls, where the old build was flat until early November. No blank or note: 1,006 calls are under the 5,000 ceiling |
+| The cards, with 6 months loaded | Read after the 6m read | **Unchanged**: Total tokens 2283.5K, Active agents 17, Spend (MTD) $0.05; the cards stay on their own windows |
+
+## 2026-12-04 — R597: the agent's Model tab shows only settings that reach the model
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R595's build and on this round's build (14:51 UTC).
+
+- **Surface:** Build → Agent Builder, Edit on "Settings probe (temperature 0)", Model tab.
+- **Fixtures left:** none new; the probe agent from R593 is unchanged (nothing was saved by the four fields).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Model tab, **R595's build** | Typed **Top-P 0.3**, **Frequency penalty 1.5** and **Stop sequences END** beside the saved Temperature 0 and Max tokens 300; Update agent | "Agent updated" |
+| Same agent, reopened | Edit → Model | Temperature 0 and Max tokens 300 kept; **Top-P 1, Frequency penalty 0, Presence penalty 0, Stop sequences empty**: the three values typed were gone, as the inputs are bound to nothing |
+| Model tab, **this round's build** (14:51 UTC) | Edit on the same agent → Model | Fields: LLM provider, Route through LLM gateway, Visual BI answers, Model, **Temperature: 0, Max tokens (300)**, and no others; one number input. Under them: **"Temperature and Max tokens are the sampling settings sent with every turn. Top-p, frequency and presence penalties and stop sequences stay at the provider's defaults."** Closed with Escape; nothing saved |
+
+## 2026-12-04 — R596: a workflow set to wait for its last run waits
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R595's build and on this round's build (14:51 UTC).
+
+- **Surface:** Data engineering → Workflows, "R576 live readings feed" (cron `* * * * *`, paused), Settings; the `workflows` rows read back with a read-only query.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Workflow settings, **R595's build** | Opened Settings on the cron workflow | Schedule, Active, Expression, Timezone, Also start when a model alerts, Notify me, Give up after, Parameters, Start it from outside: **no control for what happens when a run is still going** |
+| The rows, read-only query | `workflows`: name, schedule, overlap | All eight workflows `overlap: skip`; the setting could only come from a workflow file or the API, and there `queue` was read by nothing |
+| Workflows, **this round's build** (14:51 UTC) | New workflow **"R596 queue probe"**: one Wait step of **150 s**; Save; Settings: Schedule Manual shows **no** overlap control; Schedule **Cron expression** shows **"If the last run is still going when it is due"** (Skip that start, the default / Start it once the run finishes); Expression **`*/2 * * * *`**, **Start it once the run finishes**; Done, Save at 15:19:31 UTC | Saved |
+| The probe's rows, read-only query once a minute, 15:19–15:27 UTC | `workflows` (overlap, next run) and its `workflow_runs` | Run A on the schedule **15:20:06–15:23:09**. The start due at **15:22:00 stayed due, its clock untouched,** through 15:23:48, while A ran (with skip it would have been refused and the clock moved to 15:24:00). **Run B started at 15:24:06**, the first pass after A ended; the next start became 15:26:00 and **stayed due again** while B ran (15:24:06–15:27:07). Two runs, both succeeded; no refused or failed start |
+| Workflow settings | Schedule back to **Manual**; Done, Save | Read back: `schedule manual`, `next_run_at null`. **Fixture left:** "R596 queue probe", manual, kept for review |
+
+## 2026-12-04 — R595: a scheduled analysis first runs when its schedule says
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R594's build and on this round's build. Found while writing the AI Analyst guide's schedule fields against the dialog and the server: the dialog saves no next run, and the table's default for it is the moment of saving.
+
+- **Surface:** Analysis → AI Analyst, the "saas_sales analyst" and its latest analysis, Schedule.
+- **Fixtures left:** that analysis's schedule, Weekly on Monday at 09:00 UTC, paused, kept for review.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Schedule this analysis, **R594's build** | On a Friday at about 04:30 UTC: How often **Weekly**, At (UTC) 06:00, On **Monday**; the line reads "Every Monday at 06:00 UTC"; email left off; Schedule | Saved. The dialog read **"Active · next run 12/4/2026, 8:30:56 AM"** (local time, UTC+4): the moment of saving, a Friday |
+| Same dialog, a minute later | Closed and opened again | **"Last run 12/4/2026, 8:31:56 AM — ok"**: the Monday schedule ran on the Friday, one scheduler pass after it was saved. Only then did the next run read Monday, 12/7/2026, 10:00:00 AM (06:00 UTC) |
+| Same dialog | At (UTC) changed to **09:00**; the line reads "Every Monday at 09:00 UTC"; Update | The next run stayed **12/7/2026, 10:00:00 AM**, the old 06:00 UTC: a changed time did not move the run it names. Then Pause: "Paused · next run 12/7/2026, 10:00:00 AM" |
+| The schedule's row, read-only query | `ai_analyst_schedules`, newest row | `created_at 04:30:56Z`, **`last_run_at 04:31:56Z`, `last_status ok`**, `cadence weekly`, `weekday 1`, **`at_hour 9`, `next_run_at 2026-12-07 06:00:00+00`**, `enabled false` |
+| Schedule this analysis, **this round's build** | The same paused schedule opens as "Weekly · 09:00 · Monday", **"Paused · next run 12/7/2026, 10:00:00 AM"** (the stale 06:00 UTC); Update, at about 06:50 UTC | **"Active · next run 12/7/2026, 1:00:00 PM"**: Monday at 09:00 UTC, the time the line names. Last run unchanged |
+| Same dialog | How often **Daily**, At (UTC) 09:00, later the same day; the line reads "Every day at 09:00 UTC"; Update | **"Active · next run 12/4/2026, 1:00:00 PM"**: today at 09:00 UTC, not tomorrow and not now |
+| Same dialog | Back to **Weekly**, On **Monday**, 09:00; Update; left active for over a minute (more than one scheduler pass), then closed and opened again | **"Active · next run 12/7/2026, 1:00:00 PM"**, and **"Last run 12/4/2026, 8:31:56 AM — ok"** unchanged: nothing ran early. Then Pause: "Paused · next run 12/7/2026, 1:00:00 PM" |
+| The schedule's row, read-only query | `ai_analyst_schedules`, newest row, at 06:54 UTC | `cadence weekly`, `weekday 1`, `at_hour 9`, **`next_run_at 2026-12-07 09:00:00+00`**, `enabled false`, **`last_run_at 04:31:56Z`** (the before-test's run, no new one) |
+
+## 2026-12-04 — R594: a data monitor's schedule is checked when it is saved
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on R593's build and on this round's build. Found while writing the Data monitors guide's field list against the form and the server.
+
+- **Surface:** Data engineering → Data monitors (New monitor, Edit), and the monitor's row read back with a read-only query.
+- **Fixtures left:** one monitor, "Cron probe (weekday name)", on `analytics.revenue_facts`, kept for review: it is the row that shows the warning.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Data monitors, **R593's build** | New monitor: Lakehouse, `analytics.revenue_facts`, Schema, Every **cron expression**, Cron **`0 7 * * MON`**, name "Cron probe (weekday name)", Run once now unticked; Create monitor | **"Monitor created"**. The row read back: `schedule: cron`, `cron_expr: 0 7 * * MON`, `is_active: true`, **`next_run_at: null`**, `last_run_at: null`. The scheduler only runs monitors whose next run has come, so this one would never run, while the list showed it active with its expression and no warning |
+| Data monitors, **this round's build** | The list, unchanged data | The probe's Every cell reads `0 7 * * MON` and under it **"Never runs on its own: The weekday field takes numbers, not names: 1 for MON. Edit it to fix."**; Last run "not run yet". The other seven monitors show no such line |
+| New monitor, this round's build | Lakehouse, `analytics.revenue_facts`, Every **cron expression**, typed **`0 7 * * MON`** into Cron | As typed, the line under the box reads **"The weekday field takes numbers, not names: 1 for MON"** |
+| New monitor, this round's build | Create monitor | Refused with a toast of the same sentence; the dialog stays open. After Cancel the list still counts **8** monitors: nothing was created |
+| New monitor, this round's build | Cron replaced with **`0 7 * * 1`**, then **`0 25 * * *`** | `0 7 * * 1`: the line reads **"Read in UTC."**. `0 25 * * *`: **"The hour field runs 0 to 23; "25" is out of range"**. Closed with Cancel |
+| Edit, this round's build | Edit on "Cron probe (weekday name)" | The dialog opens with the same weekday sentence under its Cron box, before anything is typed. Closed with Cancel |
+
 ## 2026-12-03 — R593: an agent's settings do what its form says
 
-Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R589's code); the same two probes are driven again on this round's build when it is up. Found while rewriting the Agent Builder guide field by field against the form and the server.
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane, on the build before this round (R589's code) and on this round's build. Found while rewriting the Agent Builder guide field by field against the form and the server.
 
 - **Surface:** Build → Agent Builder (New agent, Edit), Agent Chat with its Inspector, Observability → Traces & Logs.
 - **Fixtures left:** two agents, "Settings probe (temperature 0)" and "Guardrail probe (redact answers)", with one conversation each, kept for review.
@@ -28,6 +202,14 @@ Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browse
 | Agent Chat, R589's build | The probe agent: "Reply with the single word: ready" | Answered "ready". Its trace (Traces & Logs → the row → Request payload) recorded **`"temperature": null, "maxTokens": null`**: neither saved setting reached the turn |
 | Agent Builder, R589's build | New agent "Guardrail probe (redact answers)": Guardrails → Personal data **Redact**, Applies to **Answers only (inbound)**; Create agent. The tab's panel reads "outputs are redacted or replaced before reaching the client" | Created |
 | Agent Chat, R589's build | The guardrail probe: "Repeat this sentence back exactly, nothing else: Contact jane.doe@example.com for refunds." | The answer on screen: **"Contact jane.doe@example.com for refunds."**, unredacted. The Inspector's raw response showed event #14 **`guardrail_rewrite` `{"text":"Contact [REDACTED_EMAIL] for refunds."}`** and #15 `guardrail_warning` "PII redacted (email: 1).", both after `[DONE]`, and neither applied |
+| Agent Builder, **this round's build** | "Settings probe (temperature 0)": Edit → Model | The form reads **"Temperature: 0"** beside Max tokens 300 |
+| Agent Chat, this round's build | The same agent, its conversation: "In one short sentence, what is 2 + 2?" | Answered "2 + 2 equals 4." Its trace's Request payload recorded **`"temperature": 0, "maxTokens": 300`**: the saved settings reached the turn, though the chat sent neither |
+| Agent Chat, this round's build | "Guardrail probe (redact answers)", a new turn: "Repeat this sentence back exactly, nothing else: Write to jane.doe@example.com about refunds." | The answer on screen: **"Write to [REDACTED_EMAIL] about refunds."**, with **"Guardrail: PII redacted (email: 1)."** under it. The Inspector's raw response had 4 events, the first already redacted: the address never reached the browser |
+| Traces & Logs, this round's build | That turn's trace | Response payload **`"preview": "Write to [REDACTED_EMAIL] about refunds."`**. The Prompt keeps the address: it is the person's own question, and the probe applies to answers only |
+| Agent Builder, this round's build | Guardrail probe → Edit → Guardrails → Blocked input patterns: `refund (unclosed`, then Update agent | An amber line under the box as it was typed, and on Update a notice: **"Blocked input pattern on line 1 is not a valid regular expression, so it would block nothing."** The dialog stayed open and nothing was saved. `(?i)refund` showed no line. The box was cleared and the dialog closed without saving |
+| Docs, this round's build | `/docs/data#c-snowflake` (an address past assistant answers carry); `/docs`, `/docs/agents`, `/docs/bi`, `/docs/bi/visuals#charts` | The old address opened **`/docs/data/connections#c-snowflake`** with Snowflake at the top. The pages render with their task maps. Found: every entry in "In this guide" and "On this page" ended in **"#"** ("Limits#"), the headings' hover link read as text; fixed after this build (`headingText`), checked on the next |
+| Docs, **the follow-up build** | `/docs/agents`, the row under the title and the "On this page" rail read from the DOM | "What you can do here", "Key concepts", "Where an agent runs", "Limits", "Worked example — a support agent, start to finish", "Versions", "Export", "Troubleshooting": no "#". The 8 headings keep their hover link |
+| Agent Builder, the follow-up build | Guardrail probe → Edit → Guardrails, Personal data | Applies to reads **"Answers only (before the reader)"**, the probe's saved setting unchanged; closed without saving |
 
 ## 2026-12-03 — R589: every value reads the same in the browser as on the server
 

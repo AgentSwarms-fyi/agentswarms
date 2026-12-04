@@ -350,7 +350,7 @@ SITE_URL="https://your-domain.com"`}</Code>
           [
             <C key="e">INTEGRATION_TEST_PER_MINUTE</C>,
             "10",
-            'Presses of "Test connection" per user.',
+            "Live credential tests per user on the Integrations page, such as Test & connect on a model provider.",
           ],
           [
             <C key="f">NOTEBOOK_CELL_TIMEOUT_SECONDS</C>,

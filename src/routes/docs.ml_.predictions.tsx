@@ -5,10 +5,13 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -51,21 +54,134 @@ function MlPredictionsPage() {
         believed.
       </P>
 
+      <H2 id="predictions-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A model with at least one trained version, yours or shared with you (see{" "}
+            <DocLink to="/docs/ml/training">Training</DocLink>). Until one is ready, the
+            model&apos;s Predictions tab reads &ldquo;Predictions need a trained version. Train one
+            first.&rdquo;
+          </>,
+          <>
+            For a batch run, a <DocLink to="/docs/lakehouse">lakehouse</DocLink> table with the
+            columns the model was trained on, and a schema of yours that can take a new table (a
+            mounted schema cannot).
+          </>,
+          <>
+            Time: a prediction is scored in a sandbox, so allow about half a minute. A model with a
+            warm endpoint answers Try it at once, unless you ask for an explanation (see{" "}
+            <DocLink to="/docs/ml/serving">Serving</DocLink>); a batch run always takes the sandbox.
+          </>,
+        ]}
+      />
+
       <H2 id="predictions">Predictions</H2>
       <H3 id="try-it">Try it</H3>
+      <Steps
+        items={[
+          {
+            title: "Open the model's Predictions tab",
+            body: "On ML Models, open the model and choose Predictions. Try it scores one row through the production version, or through a ready version when none has been promoted; the line under its title names the version.",
+          },
+          {
+            title: "Fill in the row",
+            body: "The form has one box per feature, already filled with a typical value: the median for a number, the first category from a list of the categories training saw, true for a yes/no, and today for a date. Change the values you want to test.",
+          },
+          {
+            title: "Predict",
+            body: "Tick Explain this answer first if you need to know why (it is not offered for a recommender). The answer appears under the form within about half a minute.",
+          },
+        ]}
+      />
+      <Table
+        headers={["Task", "The answer shows"]}
+        rows={[
+          [
+            "Classification",
+            "Predicted <target>, the class and its confidence, with a bar for each of up to six classes",
+          ],
+          ["Regression", "Predicted <target>, the number"],
+          ["Anomaly", "Verdict: Anomaly or Normal, with the anomaly score"],
+          ["Clustering", "Group: the group number, with the distance to its centre"],
+          ["Recommendation", "Recommended <item>, each user's top items with their scores"],
+        ]}
+      />
       <P>
-        A form generated from the feature schema, medians and category lists filled in. One row is
-        scored in a sandbox, so allow half a minute; the result shows the predicted class with its
-        confidence and the per-class probabilities, or the predicted number.
+        Under each answer: the algorithm, how many seconds it took, and the run id, which is audited
+        with a digest. With <strong>Explain this answer</strong> ticked,{" "}
+        <em>What moved this answer</em> lists up to <C>ML_EXPLAIN_TOP_K</C> features (8 by default),
+        each by how far the answer moved when its value was replaced with a typical training
+        row&apos;s (see <DocLink to="/docs/ml/trust">Trust</DocLink>). A forecast model has no form:
+        its Predictions tab shows <strong>Forecast, as trained</strong>, the periods it projected
+        when it trained, and moves forward only when you train a new version.
       </P>
+
       <H3 id="batch">Batch prediction</H3>
       <P>
-        Pick an input lakehouse table with the same columns, an optional filter, and an output
-        schema you own plus a table name. Every row is written back with <C>prediction</C>,{" "}
-        <C>probability</C>, one <C>proba_&lt;class&gt;</C> column per class, <C>_model_version</C>{" "}
-        and <C>_predicted_at</C>. The result is an ordinary lakehouse table: agents, the SQL
-        workbench and dashboards query it like any other. The operator&apos;s{" "}
-        <C>ML_PREDICT_MAX_ROWS</C> is checked before a sandbox starts.
+        On the Predictions tab, the <strong>Score a whole table</strong> card&apos;s{" "}
+        <strong>Batch prediction</strong> opens the dialog. Choose <strong>Predict</strong> and the
+        run is queued (&ldquo;Batch prediction started&rdquo;).
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Input table",
+            body: "The lakehouse table to score. Rows the model never saw a column for are scored with that column treated as missing.",
+            required: true,
+            default: "The table the model was trained on",
+          },
+          {
+            name: "Only rows where (optional)",
+            body: "A SQL condition on the input table. Leave it empty to score every row.",
+            example: "signed_up_on >= '2026-01-01'",
+          },
+          {
+            name: "Output schema (yours)",
+            body: "A schema you own that can take a new table. When you have none, the list reads “No schema of yours can take a new table”.",
+            required: true,
+            default: "The training table's schema, when it is yours",
+          },
+          {
+            name: "Output table",
+            body: "The table the scored rows are written to. A table of that name is replaced.",
+            required: true,
+            default: "<model name>_predictions",
+          },
+          {
+            name: "Version",
+            body: "Any of the model's versions, listed as version, algorithm and stage.",
+            default: "The version Try it uses",
+          },
+          {
+            name: "Write reason codes beside every row",
+            body: "Adds reason_1 to reason_3 and their effects (reason_1_effect …) as columns, so “why did this one get that answer” can be asked in SQL. It costs an extra prediction per feature per row, so a batch over the cap is refused rather than half-explained. Not offered for a recommender.",
+            default: "Off",
+            limits: "ML_EXPLAIN_BATCH_MAX_ROWS rows (50,000 by default)",
+          },
+        ]}
+      />
+      <Table
+        headers={["Task", "Columns written beside the input columns"]}
+        rows={[
+          [
+            "Classification",
+            "prediction, probability (of the answer given), one proba_<class> column per class when there are 20 or fewer, and threshold_applied when the version has a decision threshold",
+          ],
+          ["Regression", "prediction"],
+          ["Anomaly", "prediction (1 = anomaly) and anomaly_score"],
+          ["Clustering", "prediction (the group) and distance to its centre"],
+          ["Recommendation", "prediction (each user's top items) and scores"],
+          ["Every task", "_model_version and _predicted_at"],
+        ]}
+      />
+      <P>
+        The result is an ordinary lakehouse table: agents, the SQL workbench and dashboards query it
+        like any other. The operator&apos;s <C>ML_PREDICT_MAX_ROWS</C> (5,000,000 by default) is
+        checked before a sandbox starts. The run appears in the table under the cards (Started,
+        Status, Run, Input → output, Rows, Duration, Drift), which refreshes every few seconds while
+        a run is live; <strong>Cancel</strong> stops one, after asking, and <strong>Logs</strong>{" "}
+        shows what the sandbox printed. Cancel is offered on your own models only.
       </P>
       <P>
         Every prediction run carries its own decision id unless it serves an agent&apos;s turn, in

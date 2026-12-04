@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -48,6 +49,24 @@ function IamPage() {
         row-level security in the database, which is the reason it holds: an agent, an API call and
         the UI all hit the same rules, so there is no path that quietly bypasses them.
       </P>
+
+      <H2 id="iam-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A superadmin account: the one named by <C>ADMIN_EMAIL</C>, or one a superadmin has
+            promoted. Admin → IAM is not in anyone else&apos;s menu.
+          </>,
+          <>
+            The email addresses of the people to add, and the groups you will put them in. Grants,
+            model rules and budgets are easiest to keep right on groups.
+          </>,
+          <>
+            For single sign-on, your identity provider&apos;s SAML details; for row filters that
+            differ per person, the attribute names you will use, such as <C>region</C>.
+          </>,
+        ]}
+      />
 
       <H2 id="tabs">The seven tabs</H2>
       <Table

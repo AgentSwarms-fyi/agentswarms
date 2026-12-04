@@ -11,6 +11,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -59,6 +60,20 @@ function DataPrepPage() {
         source data, so a dashboard doesn't quietly rot when next month's file has a differently
         named column.
       </Callout>
+
+      <H2 id="prep-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A table to start from: an uploaded file, a sample, a dataset shared with you, or a table
+            in a <DocLink to="/docs/data/connections">connected</DocLink> warehouse or database.
+          </>,
+          <>
+            An idea of the grain you want out, such as one row per order or per customer per month.
+            A join that changes the row count is the usual surprise.
+          </>,
+        ]}
+      />
 
       <H2 id="canvas">The canvas</H2>
       <P>

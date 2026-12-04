@@ -34,7 +34,7 @@ describe("parseCron", () => {
     expect(() => parseCron("60 * * * *")).toThrow(/out of range/);
     expect(() => parseCron("* 24 * * *")).toThrow(/out of range/);
     expect(() => parseCron("* * 0 * *")).toThrow(/out of range/);
-    expect(() => parseCron("* * * * MON")).toThrow(/Invalid cron/);
+    expect(() => parseCron("* * * * MON")).toThrow(/numbers, not names: 1 for MON/);
     expect(() => parseCron("*/0 * * * *")).toThrow(/step/);
   });
 });

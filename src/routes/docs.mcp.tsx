@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -59,6 +60,26 @@ function McpPage() {
         system owns its tool definitions, instead of you guessing at their API.
       </Callout>
 
+      <H2 id="mcp-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            An MCP server that speaks Streamable HTTP or SSE at a URL the app can reach. A stdio
+            server, which runs on a laptop, cannot be called; wrap it, or build one here (see{" "}
+            <a href="#build">Building your own MCP server</a>).
+          </>,
+          <>
+            If the server needs a token, the token saved in{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>, or ready to paste when the dialog offers
+            to create one in place.
+          </>,
+          <>
+            An agent to give its tools to (see{" "}
+            <DocLink to="/docs/agents/tools">Giving an agent tools</DocLink>).
+          </>,
+        ]}
+      />
+
       <H2 id="connect">Connecting a server</H2>
       <Steps
         items={[
@@ -66,8 +87,11 @@ function McpPage() {
             title: "Add the endpoint",
             body: (
               <>
-                An HTTP(S) URL speaking Streamable HTTP MCP. It must be reachable from wherever the
-                app runs — a server on a private network won't be reachable from a hosted instance.
+                <strong>Add MCP server</strong>, then the server&apos;s Streamable HTTP URL (
+                <C>https://…</C>) or its SSE URL (<C>sse://…</C>). It must be reachable from
+                wherever the app runs: a server on a private network won&apos;t be reachable from a
+                hosted instance, and a stdio server, which runs on a laptop, can&apos;t be called at
+                all.
               </>
             ),
           },
@@ -75,9 +99,10 @@ function McpPage() {
             title: "Set authentication",
             body: (
               <>
-                Bearer token or none. Tokens are encrypted at rest; store them in{" "}
-                <DocLink to="/docs/secrets">Secrets</DocLink> and reference them so rotation is one
-                edit.
+                None, or a bearer token picked from your{" "}
+                <DocLink to="/docs/secrets">Secrets</DocLink> (or created there in place). The token
+                is sent to this endpoint and nowhere else, and rotating the secret is one edit. Then{" "}
+                <strong>Connect server</strong>.
               </>
             ),
           },
@@ -98,41 +123,60 @@ function McpPage() {
       />
 
       <H3 id="server-fields">Every field on a server</H3>
-      <Table
-        headers={["Field", "Values", "Notes"]}
-        rows={[
-          [
-            "Name",
-            "text",
-            "How the agent refers to it — this exact string goes in server_name on a call, and in the agent allow-list.",
-          ],
-          [
-            <C key="a">endpoint</C>,
-            "https URL",
-            "Streamable HTTP MCP endpoint. Must be reachable from where the app runs.",
-          ],
-          [<C key="b">description</C>, "text", "For humans browsing the list."],
-          [
-            <C key="c">auth_type</C>,
-            <>
-              <C key="n">none</C> | <C key="t">token</C>
-            </>,
-            "Bearer token or anonymous.",
-          ],
-          [
-            <C key="d">auth_token</C>,
-            "text",
-            "Encrypted at rest, never returned to the browser after saving. Prefer a Secrets reference.",
-          ],
-          [<C key="e">status</C>, "connected / disconnected", "Read-only, set by the last test."],
-          [
-            <C key="f">tools_count</C>,
-            "number",
-            "Read-only — how many tools the server advertised. Zero after a successful connect is the signal described below.",
-          ],
-          [<C key="g">last_ping</C>, "timestamp", "Read-only."],
+      <P>
+        The <strong>Add MCP server</strong> dialog, by the names it shows.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Server name",
+            required: true,
+            body: (
+              <>
+                How agents refer to it: this exact text goes in <C>server_name</C> on a call and in
+                an agent&apos;s allow-list.
+              </>
+            ),
+            example: "Production PostgreSQL",
+          },
+          {
+            name: "Server type",
+            body: "The icon and label it gets in the list. It does not change how the server is called.",
+            default: "Database",
+            limits: "Database, Filesystem, Git / VCS, External API or Custom.",
+          },
+          {
+            name: "MCP endpoint URL",
+            required: true,
+            body: "A Streamable HTTP or SSE endpoint, reachable from where the app runs.",
+            example: (
+              <>
+                <C>https://mcp.example.com/mcp</C> or <C>sse://mcp.example.com/sse</C>
+              </>
+            ),
+          },
+          {
+            name: "Description",
+            body: "For people browsing the list.",
+          },
+          {
+            name: "Auth type",
+            body: "Whether calls carry a bearer token.",
+            default: "None",
+            limits: "None or Bearer token.",
+          },
+          {
+            name: "Auth token",
+            required: true,
+            body: "Bearer token only: a secret, sent as Authorization: Bearer to this endpoint alone. It is never shown again in the browser.",
+          },
         ]}
       />
+      <P>
+        Once connected, each server in the list shows whether it is connected, how many tools it
+        advertises, and when it last answered. Zero tools after a successful connect is the signal
+        described under Troubleshooting below.
+      </P>
       <Callout kind="warn" title="The server Name is an identifier, not a label">
         An agent allow-lists servers by name, and <C>mcp_call_tool</C> takes <C>server_name</C>.
         Renaming a server after agents reference it breaks those references silently — the agent

@@ -59,10 +59,10 @@ function DashboardRunsDoc() {
         line. Its name opens the thing that ran.
       </P>
       <Shot
-        src="/docs-shots/dashboard/runs.jpg"
+        src="/docs-shots/dashboard/runs.png"
         alt="The Runs page: All, Needs a look and Not finished counts, a time range, chips for each kind of run with its count, and today's runs, one of them a data monitor check that alerted, with Suggest a fix and Ask about this beside it"
-        width={600}
-        height={530}
+        width={784}
+        height={710}
         caption="Overview → Runs. A run that needs a look carries its reason in one line, and the two actions that help with it."
       />
       <Table

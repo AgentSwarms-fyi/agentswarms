@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { headingText } from "./headingText";
 import {
   Activity,
   AlertTriangle,
@@ -47,6 +48,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WHATS_NEW } from "@/lib/whatsNew";
 import { DocsSearch } from "./DocsSearch";
 import { DOCS_GROUPS, DOCS_NAV, activeSectionOf, contentsEntries } from "./docsNav";
 
@@ -67,7 +69,11 @@ function SidebarLinks({ current }: { current: string }) {
               const inFamily = (parent: string) =>
                 current === parent || current.startsWith(`${parent}/`);
               if (item.parent && !inFamily(item.parent)) return null;
-              const parentOfCurrent = !item.parent && current !== item.to && inFamily(item.to);
+              // Not the docs home: every page sits under /docs, so it read as
+              // the parent of all of them and Introduction stayed marked on
+              // every page of the handbook.
+              const parentOfCurrent =
+                !item.parent && item.to !== "/docs" && current !== item.to && inFamily(item.to);
               return (
                 <li key={item.to}>
                   {/* TanStack's Link sets aria-current="page" itself, and by
@@ -82,10 +88,10 @@ function SidebarLinks({ current }: { current: string }) {
                       "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition " +
                       (item.parent ? "ml-5 border-l border-border/60 pl-3 text-[13px] " : "") +
                       (active
-                        ? "bg-primary/15 text-foreground font-medium"
+                        ? "bg-primary/12 text-primary font-semibold shadow-[inset_2px_0_0_var(--color-primary)]"
                         : parentOfCurrent
-                          ? "text-foreground"
-                          : "text-muted-foreground hover:bg-primary/10 hover:text-foreground")
+                          ? "text-foreground font-medium"
+                          : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground")
                     }
                   >
                     {item.parent ? null : <item.icon className="h-3.5 w-3.5" />}
@@ -132,12 +138,12 @@ export function DocsSidebar({ current }: { current: string }) {
           </div>
         )}
       </div>
-      {/* Desktop: always-visible grouped rail. Scrolls inside itself — the
-          rail is ~1100px tall and sticky, so without this the last groups sit
-          below the fold for the whole read on long pages (measured: on
-          /docs/agents at mid-scroll the last item was 480px past the
-          viewport, unreachable until the article ended). */}
-      <div className="hidden rounded-xl border border-border/50 bg-card/40 p-3 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+      {/* Desktop: always-visible grouped rail. The rail column itself is
+          sticky and scrolls inside itself (docs.tsx) — it is ~1100px tall, so
+          without that the last groups sat below the fold for the whole read on
+          long pages (measured: on /docs/agents at mid-scroll the last item was
+          480px past the viewport, unreachable until the article ended). */}
+      <div className="hidden pt-1 lg:block">
         <SidebarLinks current={current} />
       </div>
     </nav>
@@ -175,7 +181,7 @@ function useHeadings(pathname: string): { headings: Heading[]; activeId: string 
       setHeadings(
         els.map((el) => ({
           id: el.id,
-          text: el.textContent ?? "",
+          text: headingText(el),
           level: el.tagName === "H3" ? 3 : 2,
         })),
       );
@@ -326,6 +332,141 @@ export function DocsTocCompact({ pathname }: { pathname: string }) {
   );
 }
 
+/** Where the docs home's tiles go: the four jobs the handbook is organised by. */
+const BAND_TILES: {
+  title: string;
+  body: string;
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    title: "Start",
+    body: "An agent answering from your own data, and the words the handbook uses.",
+    to: "/docs/quickstart",
+    icon: Compass,
+  },
+  {
+    title: "Build",
+    body: "Agents, swarms, tools and notebooks, field by field.",
+    to: "/docs/agents",
+    icon: Bot,
+  },
+  {
+    title: "Analyse",
+    body: "Data, knowledge, pipelines, dashboards and models.",
+    to: "/docs/data",
+    icon: PieChart,
+  },
+  {
+    title: "Operate",
+    body: "Install, secure, budget and watch it for other people.",
+    to: "/docs/self-hosting",
+    icon: ShieldCheck,
+  },
+];
+
+/**
+ * The band under the docs bar: the handbook's one coloured surface.
+ *
+ * On the docs home it is the front door — what the handbook is, the four
+ * jobs it is organised by, and the latest changes. On every other page it
+ * is a strip that says where in the handbook the reader is, so a page
+ * reached from search still says which guide it belongs to.
+ */
+export function DocsBand({ current }: { current: string }) {
+  const group = DOCS_GROUPS.find((g) => g.items.some((i) => i.to === current));
+  const home = current === "/docs";
+  return (
+    <div className="relative overflow-hidden bg-docs-band text-docs-band-foreground print:hidden">
+      {/* A soft light from the top right, so the band has depth without a
+          picture to load. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_24rem_at_85%_-10%,oklch(1_0_0/0.14),transparent_60%)]"
+      />
+      {home ? (
+        <div className="relative grid gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:px-12 lg:py-12">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-docs-band-muted">AgentSwarms</p>
+            {/* Not a heading: the page's own title, under the band, is the h1. */}
+            <p className="mt-1 text-3xl font-semibold tracking-tight sm:text-[2.5rem] sm:leading-tight">
+              Documentation
+            </p>
+            <span
+              aria-hidden
+              className="mt-3 block h-0.5 w-10 rounded bg-docs-band-foreground/70"
+            />
+            <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-docs-band-muted">
+              Build agents and swarms on your own data, put the answers in front of people, and run
+              the whole platform on your own servers.
+            </p>
+            <ul className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {BAND_TILES.map((t) => (
+                <li key={t.title}>
+                  <Link
+                    to={t.to}
+                    className="group flex h-full flex-col rounded-lg border border-white/25 bg-white/[0.06] p-4 transition hover:border-white/60 hover:bg-white/[0.12] motion-reduce:transition-none"
+                  >
+                    <span className="flex items-center gap-2 text-lg font-semibold">
+                      <t.icon className="h-4 w-4 opacity-80" />
+                      {t.title}
+                    </span>
+                    <span className="mt-1.5 text-[13px] leading-relaxed text-docs-band-muted">
+                      {t.body}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <BandWhatsNew />
+        </div>
+      ) : (
+        <div className="relative flex items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12">
+          <p className="min-w-0 truncate text-sm">
+            <Link to="/docs" className="font-semibold hover:underline">
+              AgentSwarms Documentation
+            </Link>
+            {group ? <span className="text-docs-band-muted"> / {group.label}</span> : null}
+          </p>
+          <Link
+            to="/dashboard"
+            className="shrink-0 rounded-md border border-white/30 px-3 py-1.5 text-[13px] font-medium transition hover:border-white/70 hover:bg-white/10 motion-reduce:transition-none"
+          >
+            Open the app
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The docs home band's right column: the three newest changes a guide covers. */
+function BandWhatsNew() {
+  const entries = WHATS_NEW.filter((e) => e.link.to.startsWith("/docs")).slice(0, 3);
+  if (entries.length === 0) return null;
+  return (
+    <aside aria-label="What's new" className="min-w-0 lg:border-l lg:border-white/20 lg:pl-6">
+      <p className="text-sm font-semibold">What&apos;s new</p>
+      <ul className="mt-3 space-y-3">
+        {entries.map((e) => (
+          <li key={e.id}>
+            <Link to={e.link.to} className="text-[13px] font-medium leading-snug hover:underline">
+              {e.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <a
+        href="#whats-new"
+        className="mt-4 inline-block text-[13px] text-docs-band-muted underline underline-offset-4 hover:text-docs-band-foreground"
+      >
+        All recent changes
+      </a>
+    </aside>
+  );
+}
+
 export function DocsHeader({
   eyebrow,
   title,
@@ -342,9 +483,13 @@ export function DocsHeader({
           {eyebrow}
         </p>
       )}
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.6rem] sm:leading-[1.15]">
+        {title}
+      </h1>
       {description && (
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">{description}</p>
+        <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-foreground/75">
+          {description}
+        </p>
       )}
       <DocsContents />
     </header>
@@ -412,6 +557,7 @@ function Anchor({ id }: { id?: string }) {
   return (
     <a
       href={`#${id}`}
+      data-heading-anchor=""
       aria-label="Link to this section"
       className="ml-2 text-primary/50 opacity-0 transition hover:text-primary focus:opacity-100 group-hover:opacity-100 motion-reduce:transition-none print:hidden"
     >
@@ -424,7 +570,7 @@ export function H2({ id, children }: { id?: string; children: React.ReactNode })
   return (
     <h2
       id={id}
-      className="group scroll-mt-24 mt-12 text-2xl font-bold tracking-tight text-foreground"
+      className="group mt-14 scroll-mt-20 border-t border-border/70 pt-8 text-[1.6rem] font-semibold tracking-tight text-foreground"
     >
       {children}
       <Anchor id={id} />
@@ -434,7 +580,7 @@ export function H2({ id, children }: { id?: string; children: React.ReactNode })
 
 export function H3({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <h3 id={id} className="group scroll-mt-24 mt-8 text-lg font-semibold text-foreground">
+    <h3 id={id} className="group mt-9 scroll-mt-20 text-lg font-semibold text-foreground">
       {children}
       <Anchor id={id} />
     </h3>
@@ -452,7 +598,8 @@ export function H4({ children }: { children: React.ReactNode }) {
 }
 
 export function P({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 leading-relaxed text-muted-foreground">{children}</p>;
+  // Near-foreground rather than muted grey: these pages are read at length.
+  return <p className="mt-4 text-[15px] leading-7 text-foreground/80">{children}</p>;
 }
 
 export function UL({ children }: { children: React.ReactNode }) {
@@ -697,13 +844,20 @@ export function GuideMap({
   groups: { title: string; body?: string; links: GuideLink[] }[];
 }) {
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-2">
-      {groups.map((g) => (
+    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      {groups.map((g, i) => (
         <section
           key={g.title}
-          className="relative overflow-hidden rounded-xl border border-border/60 bg-card/40 px-4 pb-4 pt-4"
+          className="relative overflow-hidden rounded-lg border border-border/70 bg-card px-5 pb-5 pt-5 shadow-[0_1px_2px_oklch(0_0_0/0.04)]"
         >
-          <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-primary/55" />
+          {/* Each task group its own accent, from the chart palette (which
+              has light and dark values), so a page of cards reads as several
+              jobs rather than one grid. */}
+          <span
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-1"
+            style={{ background: `var(--chart-${(i % 5) + 1})` }}
+          />
           <p className="text-sm font-semibold text-foreground">{g.title}</p>
           {g.body && (
             <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{g.body}</p>
@@ -745,9 +899,10 @@ export function Diagram({ children, caption }: { children: string; caption?: str
 /**
  * A screenshot of the app, from public/docs-shots/<page>/. Width and height
  * are the file's own, so the page does not jump as it loads; the image
- * scales down to the column. Every screenshot is cropped to the product
- * itself: no account name, no address, no personal value (the repo is
- * public). scripts/check-docs.mjs checks that each one named exists.
+ * scales DOWN to the column and never up — a 600px capture stretched to a
+ * 900px column was the blur readers saw. Every screenshot is cropped to the
+ * product itself: no account name, no address, no personal value (the repo
+ * is public). scripts/check-docs.mjs checks that each one named exists.
  */
 export function Shot({
   src,
@@ -771,7 +926,8 @@ export function Shot({
         height={height}
         loading="lazy"
         decoding="async"
-        className="h-auto w-full rounded-xl border border-border/60 bg-card shadow-sm"
+        style={{ maxWidth: `${width}px` }}
+        className="h-auto w-full rounded-lg border border-border/70 bg-card shadow-[0_1px_3px_oklch(0_0_0/0.08)]"
       />
       {caption && <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>}
     </figure>

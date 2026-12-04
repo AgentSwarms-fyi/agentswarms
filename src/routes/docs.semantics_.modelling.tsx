@@ -5,10 +5,13 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -47,6 +50,116 @@ function SemanticsModellingPage() {
         Part of the <DocLink to="/docs/semantics">Semantic Layer</DocLink> guide. Everything a model
         is made of, field by field.
       </P>
+
+      <H2 id="modelling-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The table the model will describe, already there: an uploaded or prepared dataset, or a
+            table in a connected warehouse or your lakehouse (see{" "}
+            <a href="#source">Where a model&apos;s table comes from</a>).
+          </>,
+          <>
+            For a warehouse or lakehouse table, a connection under{" "}
+            <strong>Integrations → Data sources</strong>; the editor lists only connections you
+            have.
+          </>,
+          <>
+            Someone you trust to write SQL against that source: a metric&apos;s and a
+            dimension&apos;s SQL go into every compiled query as written.
+          </>,
+        ]}
+      />
+
+      <H2 id="create-model">Create a model</H2>
+      <Steps
+        items={[
+          {
+            title: "Start one",
+            body: (
+              <>
+                On the <strong>Semantic Layer</strong> page, press <strong>New model</strong>, or
+                follow <strong>Define metrics on this</strong> from a SQL model or a lakehouse
+                table, which fills the source in.
+              </>
+            ),
+          },
+          {
+            title: "Name it and bind its table",
+            body: "Fill in the model's fields below. The editor then lists the table's columns for dimensions and metrics.",
+          },
+          {
+            title: "Add dimensions and metrics",
+            body: (
+              <>
+                Each has the fields in <a href="#model">The pieces</a> below. The compiled SQL and a
+                sample result preview as you go.
+              </>
+            ),
+          },
+          {
+            title: "Validate, then save",
+            body: (
+              <>
+                <strong>Validate</strong> runs every field against the real source (see{" "}
+                <a href="#define">Defining a metric</a>); <strong>Save model</strong> keeps it.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Name (id)",
+            required: true,
+            limits: "1–64 characters",
+            example: <C>orders</C>,
+            body: "How agents, dashboards and the API refer to the model.",
+          },
+          {
+            name: "Label",
+            required: false,
+            example: "Orders",
+            body: "The name people see.",
+          },
+          {
+            name: "Description",
+            required: false,
+            body: "What the model represents. Agents read it when choosing a model to answer from.",
+          },
+          {
+            name: "Source kind",
+            required: true,
+            default: "Local dataset",
+            body: (
+              <>
+                <strong>Local dataset</strong> (then <strong>Source dataset</strong>) or{" "}
+                <strong>Warehouse table</strong> (then <strong>Connection</strong> and{" "}
+                <strong>Table</strong>, which the editor lists from the connection).
+              </>
+            ),
+          },
+          {
+            name: "Primary key — the model's grain",
+            required: false,
+            limits: "At most 200 characters",
+            example: <C>order_id</C>,
+            body: "The column that identifies one row of the source. Validate measures that it is unique, and a dimension from a fanning join needs it (see Joins below).",
+          },
+          {
+            name: "Fiscal year starts in",
+            required: false,
+            default: "January (calendar year)",
+            body: (
+              <>
+                The month the fiscal year begins, for the <C>fiscal_year</C> and{" "}
+                <C>fiscal_quarter</C> grains; a fiscal calendar table can be mapped instead.
+              </>
+            ),
+          },
+        ]}
+      />
 
       <H2 id="model">The pieces — exact fields</H2>
 

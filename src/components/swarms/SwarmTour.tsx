@@ -99,8 +99,10 @@ export function SwarmTour({
     );
   }
 
+  // At most the canvas's height less its toolbar: 70% of the WINDOW was
+  // taller than a short canvas, and the card covered Save and Run (R600).
   return (
-    <Card className="absolute bottom-4 right-4 z-20 w-[420px] max-w-[calc(100%-2rem)] border-primary/40 bg-card/95 backdrop-blur shadow-2xl max-h-[70vh] overflow-y-auto">
+    <Card className="absolute bottom-4 right-4 z-20 w-[420px] max-w-[calc(100%-2rem)] border-primary/40 bg-card/95 backdrop-blur shadow-2xl max-h-[min(70vh,calc(100%-6rem))] overflow-y-auto">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 sticky top-0 bg-card/95 backdrop-blur z-10">
         <div className="flex items-center gap-2 min-w-0">
           <GraduationCap className="h-4 w-4 text-primary shrink-0" />

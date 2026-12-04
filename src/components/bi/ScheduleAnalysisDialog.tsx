@@ -23,7 +23,12 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { clickable } from "@/lib/clickable";
-import { describeSchedule, scheduleRefusal, type ScheduleCadence } from "@/lib/analystSchedule";
+import {
+  describeSchedule,
+  scheduleRefusal,
+  scheduleRow,
+  type ScheduleCadence,
+} from "@/lib/analystSchedule";
 import { analystRunNow } from "@/utils/analyst.functions";
 import type { AnalystTurn } from "@/lib/aiAnalyst";
 
@@ -107,15 +112,11 @@ export function ScheduleAnalysisDialog({
   async function save(enabled: boolean) {
     if (!threadId || !userId) return;
     setBusy(true);
-    const payload = {
-      thread_id: threadId,
-      user_id: userId,
-      enabled,
-      cadence,
-      at_hour: atHour,
-      weekday,
-      email_report: emailReport,
-    };
+    // With its next run: the first run is the one the schedule names (R595).
+    const payload = scheduleRow(
+      { threadId, userId, enabled, cadence, atHour, weekday, emailReport },
+      new Date(),
+    );
     const { error } = await supabase
       .from("ai_analyst_schedules")
       .upsert(payload, { onConflict: "thread_id" });

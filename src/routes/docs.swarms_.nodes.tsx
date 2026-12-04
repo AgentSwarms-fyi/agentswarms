@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -57,19 +58,18 @@ function SwarmsNodesPage() {
         Every node can read from and write to a shared key/value <strong>flow state</strong>. This
         is what makes a graph more than a chain.
       </P>
-      <Table
-        headers={["Field", "Present on", "Meaning"]}
-        rows={[
-          [
-            <C key="a">outputVar</C>,
-            "Every node",
-            "Name the variable this node writes its result to. Without it, the result is only available to the immediately next node.",
-          ],
-          [
-            <C key="b">inputs</C>,
-            "Every node",
-            "Variables this node reads from state, picked in the inspector from the ones set before it. With none picked, it reads the previous step's output. A merge node uses this to decide what to combine.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Output variable (name written to context)",
+            body: "The variable this node writes its result to. The palette names it out_ and a few characters; give it a name that says what it holds. When you leave the field, every step that read the old name reads the new one, unless another step also writes the old name.",
+            default: "out_ and part of the node's id",
+          },
+          {
+            name: "Inputs (variables read from upstream)",
+            body: "Variables this node reads, picked from the ones set before it. A node from the palette starts with input, the value the run was started with. The first edge drawn into it replaces that with the step the edge comes from, and each edge after adds its step. With none picked it reads the previous step's output; a merge node combines exactly these. A name in amber is set by no step before this one, and reads as empty.",
+            default: "input, until the first edge is drawn in",
+          },
         ]}
       />
       <P>
@@ -116,67 +116,95 @@ function SwarmsNodesPage() {
         The entry point. Optionally renders a typed form in the Run panel instead of one free-text
         box — each field's value is seeded into flow state under its own name.
       </P>
-      <Table
-        headers={["Field", "Values", "Notes"]}
-        rows={[
-          [<C key="a">inputFields[].name</C>, "string", "The variable name it writes to state"],
-          [<C key="b">inputFields[].label</C>, "string", "Shown above the field"],
-          [
-            <C key="c">inputFields[].type</C>,
-            "text / textarea / number / select",
-            <>
-              <C key="s">select</C> also needs <C key="o">options</C>
-            </>,
-          ],
-          [<C key="d">inputFields[].options</C>, "string[]", "For select"],
-          [<C key="e">inputFields[].placeholder</C>, "string", "—"],
-          [<C key="f">inputFields[].required</C>, "boolean", "Blocks the run until filled"],
+      <P>
+        In the inspector, <strong>Start form (typed inputs)</strong>; leave it empty for one
+        free-text box. Each field has:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "name",
+            required: true,
+            body: "The flow-state variable its value is written to, read anywhere as {{name}}. Unique on the node.",
+            limits: "Up to 64 characters.",
+          },
+          {
+            name: "Type",
+            body: "A file field takes a PDF, DOCX or text document and writes its extracted text.",
+            default: "text",
+            limits: "text, textarea, number, select or file.",
+          },
+          {
+            name: "Label (shown to the user)",
+            body: "The field's caption in the Run panel.",
+          },
+          {
+            name: "Options",
+            required: true,
+            body: "select only: the choices, separated by commas.",
+            example: "Option A, Option B, Option C",
+          },
+          {
+            name: "Required",
+            body: "The run cannot start until the field is filled.",
+            default: "Off",
+          },
         ]}
       />
 
       <H3 id="n-agent">agent</H3>
       <P>The workhorse: one LLM call, with optional tools, knowledge and memory.</P>
-      <Table
-        headers={["Field", "Values", "Notes"]}
-        rows={[
-          [
-            <C key="a">agentId</C>,
-            "saved agent",
-            "Link a saved agent to inherit its whole configuration. The fields below then override it.",
-          ],
-          [<C key="b">systemPrompt</C>, "template", "Supports {{var}} templating"],
-          [<C key="c">provider</C>, "provider id", "—"],
-          [
-            <C key="d">model</C>,
-            "model id",
-            "Per-node — a router can use a cheap model while a writer uses a strong one",
-          ],
-          [
-            <C key="e">temperature</C>,
-            "0 – 2",
-            "Same guidance as the agent builder: 0 for anything mechanical",
-          ],
-          [<C key="f">knowledgeBaseId</C>, "KB id", "Grounds this node's call"],
-          [<C key="g">reranker</C>, "{provider, model}", "Optional retrieval re-ranker"],
-          [
-            <C key="h">enabledTools</C>,
-            "tool ids",
-            "When set, ONLY these tools are exposed to this node",
-          ],
-          [<C key="i">skillIds</C>, "skill ids", 'Prepends a "Skills available to you" block'],
-          [
-            <C key="j">toolConfigs</C>,
-            "object",
-            "Per-tool config: web provider+key, n8n ids, MCP server names, SQL table allow-list",
-          ],
-          [
-            <C key="k">guardrails</C>,
-            "partial",
-            "Merged OVER the linked agent's — a node can be stricter, never looser",
-          ],
-          [<C key="l">memory</C>, "object", "See memory scope below"],
+      <FieldList
+        items={[
+          {
+            name: "Import from agent library",
+            body: "Copies a saved agent into the node: its prompt, provider, model, temperature, knowledge base, re-ranker, tools and their settings, guardrails and skills, and says what it could not bring. A copy, not a link: editing the agent later does not change a swarm already built from it.",
+          },
+          {
+            name: "Provider and Model",
+            body: "Per node, so a router can use a cheap model while a writer uses a strong one.",
+          },
+          {
+            name: "Temperature",
+            body: "0 for anything mechanical, as on an agent.",
+            default: "0.40",
+            limits: "0 to 1 on the slider.",
+          },
+          {
+            name: "System prompt",
+            body: (
+              <>
+                What the node is told. <C>{"{{var}}"}</C> fills in a flow-state value.
+              </>
+            ),
+          },
+          {
+            name: "Skills (from Skill Library)",
+            body: 'Adds a "Skills available to you" block to the prompt.',
+          },
+          {
+            name: "Tools (server-side, executed during run)",
+            body: "When any are ticked, only these are offered to this node. Each has its own settings: a web search provider and key, the n8n workflows, the MCP servers, the SQL tables it may read.",
+          },
+          {
+            name: "Knowledge base (optional, for grounding)",
+            body: "Searched for this node's call.",
+          },
+          {
+            name: "Retrieval re-ranker (optional)",
+            body: "Reorders the passages found before they reach the model.",
+          },
+          {
+            name: "Guardrails (server-enforced)",
+            body: "This node's own checks on what goes in and comes out, run by the server on its call. An imported agent's arrive copied here.",
+          },
+          {
+            name: "Memory",
+            body: "Short-term memory for the conversation and the long-term memory scope; see Node memory scope below.",
+          },
         ]}
       />
+      <P>A node&apos;s reply may be up to 8,192 tokens; there is no per-node setting for it.</P>
       <P>
         The inspector&apos;s pickers read your tables, semantic models, ML models, MCP servers and
         connected providers when it opens. A list that could not be read says so rather than
@@ -201,16 +229,16 @@ function SwarmsNodesPage() {
 
       <H3 id="n-condition">condition</H3>
       <P>Two-way branch. The LLM answers a yes/no question and the matching edge is taken.</P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [
-            <C key="a">conditionPrompt</C>,
-            "A question whose YES/NO answer chooses the edge. Write it so the answer is unambiguous.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Condition prompt (asks YES/NO)",
+            required: true,
+            body: "A question whose YES or NO answer chooses the edge. Write it so the answer is unambiguous.",
+          },
         ]}
       />
-      <Code lang="conditionPrompt">{`Does the customer's message describe a fault with a physical product
+      <Code lang="Condition prompt">{`Does the customer's message describe a fault with a physical product
 (as opposed to a billing, delivery or account question)?`}</Code>
 
       <H3 id="n-router">router</H3>
@@ -218,13 +246,13 @@ function SwarmsNodesPage() {
         N-way branch. The LLM picks one of the <strong>outgoing edge labels</strong>; the matching
         branch runs and the others are marked skipped.
       </P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [
-            <C key="a">routerPrompt</C>,
-            "Instruction for choosing. Name the categories exactly as you labelled the edges.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Router prompt (picks 1 of N route labels)",
+            required: true,
+            body: "The instruction for choosing. Name the categories exactly as you labelled the edges.",
+          },
         ]}
       />
       <Callout kind="warn" title="Label your edges">
@@ -234,37 +262,67 @@ function SwarmsNodesPage() {
       </Callout>
 
       <H3 id="n-loop">loop</H3>
-      <Table
-        headers={["Field", "Default", "Notes"]}
-        rows={[
-          [
-            <C key="a">maxIters</C>,
-            "—",
-            "Hard ceiling on iterations. ALWAYS set this; an unbounded loop is the classic runaway cost.",
-          ],
+      <P>Re-runs its agent body, feeding each result into the next pass.</P>
+      <FieldList
+        items={[
+          {
+            name: "Max iterations",
+            body: "The ceiling on passes. The loop ends early when the agent appends DONE to its answer, so say in its prompt when to stop.",
+            default: "3",
+            limits: "1 to 6.",
+          },
         ]}
       />
 
       <H3 id="n-foreach">foreach</H3>
       <P>Maps this node's agent body over each element of an array.</P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [<C key="a">foreachInput</C>, "Variable holding the array"],
-          [<C key="b">foreachItemVar</C>, "Name each element is exposed under inside the body"],
+      <FieldList
+        items={[
+          {
+            name: "Array source variable",
+            required: true,
+            body: "The flow-state variable holding the array.",
+          },
+          {
+            name: "Item variable name",
+            body: "What each element is called inside the per-item prompt, which offers it under Variable.",
+            example: "item",
+          },
+          {
+            name: "Max items",
+            body: "How many elements are run; the rest are left.",
+            default: "25",
+            limits: "1 to 100.",
+          },
         ]}
       />
 
       <H3 id="n-approval">approval</H3>
       <P>Pauses the run until a human decides.</P>
-      <Table
-        headers={["Field", "Values", "Notes"]}
-        rows={[
-          [<C key="a">approvalTitle</C>, "string", "What the approver sees"],
-          [<C key="b">approvalRisk</C>, "low / medium / high", "Shown to the approver as context"],
-          [<C key="c">approvalTimeoutMs</C>, "number", "0 or unset = wait indefinitely"],
-          [<C key="d">approverUserIds</C>, "user ids", "Who is notified and may decide"],
-          [<C key="e">approverGroupIds</C>, "IAM group ids", "Same, by group"],
+      <FieldList
+        items={[
+          {
+            name: "Approval title (shown in inbox)",
+            body: "What the approver sees in the approvals inbox.",
+            example: "Approve action: send email",
+          },
+          {
+            name: "Risk level",
+            body: "Shown to the approver as context.",
+            default: "Medium",
+            limits: "Low, Medium or High.",
+          },
+          {
+            name: "Timeout (seconds)",
+            body: "How long the run waits for a decision.",
+            default: "No timeout: wait until someone decides",
+            limits: "0 or empty waits indefinitely.",
+          },
+          {
+            name: "Approvers (IAM users & groups)",
+            body: "Who is told and may decide, searched by name; Add me puts you on the list.",
+            default: "None: only the person who started the run can decide",
+          },
         ]}
       />
       <Callout kind="info">
@@ -305,20 +363,32 @@ function SwarmsNodesPage() {
           ["Harmlessness", "0.10", "Free of harmful, biased or toxic content?"],
         ]}
       />
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [<C key="a">evalMetrics</C>, "Enable/disable each and set its weight (0–1)"],
-          [<C key="b">evalRubric</C>, "Free-form rubric the judge must follow"],
-          [<C key="c">evalCustomInstructions</C>, "Extra instructions for the judge"],
-          [
-            <C key="d">evalPassThreshold</C>,
-            "0–1. The weighted overall score must meet this to pass",
-          ],
-          [
-            <C key="e">evalReferenceInput</C>,
-            "Variable holding the original question/context to judge against",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Evaluation metrics",
+            body: "Turn each metric on or off and set its weight. The judge scores each from 0 to 1 and combines them by weight.",
+            default: "The five above, with their weights",
+          },
+          {
+            name: "Pass threshold",
+            body: "The weighted overall score must reach it for the answer to pass.",
+            default: "70%",
+            limits: "0% to 100%, in steps of 5.",
+          },
+          {
+            name: "Reference variable (original question / context)",
+            body: "The flow-state variable holding what the answer is judged against.",
+            example: "input",
+          },
+          {
+            name: "Evaluation rubric (optional)",
+            body: "Criteria and grading standards the judge must follow.",
+          },
+          {
+            name: "Custom instructions for the judge (optional)",
+            body: "Anything else, such as being strict about citations.",
+          },
         ]}
       />
 
@@ -327,19 +397,24 @@ function SwarmsNodesPage() {
         Sandboxed JavaScript. Receives <C>ctx</C> = <C>{"{ input, vars }"}</C> and must{" "}
         <C>return</C> a value.
       </P>
-      <Code lang="functionCode">{`// Normalise a messy list into the shape the next node expects.
+      <Code lang="function node">{`// Normalise a messy list into the shape the next node expects.
 const rows = ctx.input.items ?? [];
 return rows
   .filter((r) => r.status === "open")
   .map((r) => ({ id: r.id, owner: r.assignee?.name ?? "unassigned" }));`}</Code>
-      <Table
-        headers={["Field", "Default", "Notes"]}
-        rows={[
-          [
-            <C key="a">functionTimeoutMs</C>,
-            "2000",
-            "Hard timeout. The code runs in an isolated Worker with no network or DOM access.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Timeout (ms)",
+            body: "A hard limit. The code runs in an isolated worker with no network or page access.",
+            default: "2000",
+            limits: "100 to 5,000.",
+          },
+          {
+            name: "Test on sample input (JSON)",
+            body: "Runs the code on a value you type, before the swarm runs it.",
+            example: '"hello" or {"x": 1}',
+          },
         ]}
       />
 
@@ -347,45 +422,78 @@ return rows
       <P>
         Writes named keys into flow state. Each value is a template resolved against current state.
       </P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [
-            <C key="a">stateAssignments</C>,
-            "Array of { key, value } — value supports {{var}} and {{var.path}}",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Assignments",
+            required: true,
+            body: (
+              <>
+                One row per key to write: a name and a value, which may use <C>{"{{var}}"}</C> or a
+                path such as <C>{"{{var.items[0].name}}"}</C>.
+              </>
+            ),
+          },
         ]}
       />
 
       <H3 id="n-http">http</H3>
       <P>A deterministic outbound request — no LLM involved.</P>
-      <Table
-        headers={["Field", "Values", "Notes"]}
-        rows={[
-          [<C key="a">httpMethod</C>, "GET / POST / PUT / PATCH / DELETE", "—"],
-          [
-            <C key="b">httpUrl</C>,
-            "template",
-            "Supports {{var}} and {{secret:NAME}} — a secret you own",
-          ],
-          [
-            <C key="c">httpHeaders</C>,
-            "{key, value}[]",
-            "Same templating — put tokens in {{secret:…}}; one shared with you resolves only toward a host its owner allowed",
-          ],
-          [<C key="d">httpBody</C>, "template", "{{secret:NAME}} — a secret you own"],
-          [
-            <C key="e">httpResponsePath</C>,
-            "JSON path",
-            "Extract one field from the response instead of passing the whole body on",
-          ],
-          [<C key="f">httpTimeoutMs</C>, "number", "—"],
+      <FieldList
+        items={[
+          {
+            name: "Method & URL",
+            required: true,
+            body: (
+              <>
+                The method, and a URL that may take a flow-state value from{" "}
+                <strong>Variable</strong>, such as <C>{"{{input}}"}</C>. A key does not belong in a
+                URL: put it in a header set to Secret.
+              </>
+            ),
+            default: "GET",
+            limits: "GET, POST, PUT, PATCH or DELETE.",
+            example: <C>{"https://api.example.com/items/{{input}}"}</C>,
+          },
+          {
+            name: "Headers",
+            body: (
+              <>
+                One row per header, added with <strong>Add header</strong>. A value is Text (with{" "}
+                <strong>Variable</strong> for a flow-state value) or a Secret picked by name, which
+                the server fills in at run time; a secret shared with you is sent only to a host its
+                owner allowed.
+              </>
+            ),
+          },
+          {
+            name: "Request body",
+            body: (
+              <>
+                POST, PUT and PATCH only. Sent as written, with each <C>{"{{name}}"}</C> replaced by
+                its value; in JSON, quote a text value.
+              </>
+            ),
+            example: <C>{'{"q": "{{input}}"}'}</C>,
+          },
+          {
+            name: "Response JSON path (optional)",
+            body: "Keeps one field of a JSON response instead of the whole body.",
+            default: "Empty: the raw response body",
+            example: <C>data.items[0].name</C>,
+          },
+          {
+            name: "Timeout (seconds)",
+            body: "How long the request may take.",
+            default: "30",
+            limits: "1 to 120.",
+          },
         ]}
       />
       <Code lang="http node — create a ticket">{`Method:  POST
 URL:     https://api.example.com/v1/tickets
-Headers: Authorization: Bearer {{secret:SUPPORT_API_TOKEN}}
-         Content-Type:  application/json
+Headers: Authorization → Secret, Bearer, SUPPORT_API_TOKEN
+         Content-Type  → Text, application/json
 Body:    {"subject": "{{summary}}", "body": "{{input}}", "priority": "{{priority}}"}
 Path:    data.id`}</Code>
       <Callout kind="warn">
@@ -400,17 +508,18 @@ Path:    data.id`}</Code>
 
       <H3 id="n-tool">tool</H3>
       <P>Runs one built-in tool deterministically, with arguments you supply — no LLM decides.</P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [
-            <C key="a">toolId</C>,
-            "One of the nine ids this node offers (web_search, web_browse, sql_query, kb_search, calculator, datetime, weather, mcp_call_tool, ml_predict) — a subset of the twelve an agent node can call",
-          ],
-          [
-            <C key="b">toolArgs</C>,
-            "Record of argument name → template, resolved against flow state",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Tool",
+            required: true,
+            body: "One of the nine ids this node offers, shown by name in the inspector: Web search, Web browse, SQL query, Knowledge base search, Calculator, Date & time, Weather, MCP tool call or Score with model (web_search, web_browse, sql_query, kb_search, calculator, datetime, weather, mcp_call_tool, ml_predict). The ids are what an exported swarm stores. A subset of the tools an agent node can call.",
+          },
+          {
+            name: "Its arguments",
+            body: "One box per argument the tool takes, such as the query or the expression. Each may use a flow-state value from Variable.",
+            example: <C>{"{{input}}"}</C>,
+          },
         ]}
       />
       <P>
@@ -437,16 +546,17 @@ Path:    data.id`}</Code>
 
       <H3 id="n-extract">extract</H3>
       <P>LLM structured output. Produces a JSON object matching a schema you declare.</P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [
-            <C key="a">extractSchema</C>,
-            "Array of { name, type, description }. type is string | number | boolean | array.",
-          ],
+      <FieldList
+        items={[
+          {
+            name: "Fields to extract",
+            required: true,
+            body: "One row per field of the object: a name, a type and a description the model reads.",
+            limits: "Types: string, number, boolean or array.",
+          },
         ]}
       />
-      <Code lang="extractSchema">{`name: customer_name   type: string   "Full name as written"
+      <Code lang="Fields to extract">{`name: customer_name   type: string   "Full name as written"
 name: order_id        type: string   "Order reference, e.g. NW-10482"
 name: refund_amount   type: number   "Amount in GBP, 0 if none requested"
 name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
@@ -456,35 +566,41 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
         Combines this node's declared <C>inputs</C> into one value.
       </P>
       <Table
-        headers={["mergeMode", "Result"]}
+        headers={["Combine strategy", "Result"]}
         rows={[
           [
-            <C key="a">concat</C>,
-            <>
-              Joined text, separated by <C key="s">mergeSeparator</C> (default two newlines)
-            </>,
+            "Concatenate (text), the default",
+            "The inputs joined as text, separated by the Separator (two newlines unless set)",
           ],
-          [<C key="b">array</C>, "A JSON array of the input values"],
-          [<C key="c">object</C>, "A JSON object keyed by variable name"],
           [
-            <C key="d">first</C>,
-            "The first non-empty input — useful after a router where only one branch ran",
+            "First non-empty",
+            "The first input with a value: useful after a router where one branch ran",
           ],
+          ["JSON array of inputs", "A JSON array of the input values"],
+          ["JSON object keyed by input name", "A JSON object keyed by variable name"],
         ]}
       />
 
       <H3 id="n-retrieve">retrieve</H3>
       <P>Standalone knowledge-base retrieval with no LLM call.</P>
-      <Table
-        headers={["Field", "Default", "Notes"]}
-        rows={[
-          [<C key="a">knowledgeBaseId</C>, "—", "Which collection to search"],
-          [
-            <C key="b">retrieveQuery</C>,
-            <C key="i">{"{{input}}"}</C>,
-            "Template for the search query",
-          ],
-          [<C key="c">retrieveTopK</C>, "—", "How many chunks to return"],
+      <FieldList
+        items={[
+          {
+            name: "Knowledge base",
+            required: true,
+            body: "Which collection to search.",
+          },
+          {
+            name: "Query",
+            body: "What to search for; may use flow-state values.",
+            default: <C>{"{{input}}"}</C>,
+          },
+          {
+            name: "Top K",
+            body: "How many passages to return.",
+            default: "5",
+            limits: "1 to 12.",
+          },
         ]}
       />
 
@@ -493,21 +609,39 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
         Runs another saved swarm as a single node; its final output becomes this node's output. It
         executes in isolation with the input you gather for it.
       </P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[[<C key="a">subSwarmId</C>, "The saved swarm to run"]]}
+      <FieldList
+        items={[
+          {
+            name: "Swarm to run",
+            required: true,
+            body: "One of your saved swarms.",
+          },
+        ]}
       />
 
       <H3 id="n-a2a">a2a_remote</H3>
       <P>Delegates to a remote agent server speaking the A2A protocol.</P>
-      <Table
-        headers={["Field", "Notes"]}
-        rows={[
-          [<C key="a">a2aEndpoint</C>, "Remote server URL"],
-          [<C key="b">a2aAgentCard</C>, "The fetched agent card describing its skills"],
-          [<C key="c">a2aSkillId</C>, "Which advertised skill to invoke"],
-          [<C key="d">a2aAuthHeader</C>, "Auth header value — use {{secret:NAME}}"],
-          [<C key="e">a2aStreaming</C>, "Stream the remote response"],
+      <FieldList
+        items={[
+          {
+            name: "Remote A2A endpoint URL",
+            required: true,
+            body: "The remote agent server. Discover Agent Card then reads what it offers.",
+          },
+          {
+            name: "Skill (optional)",
+            body: "One of the skills its card advertises.",
+            default: "Any (let agent decide)",
+          },
+          {
+            name: "Auth token (optional, sent as Authorization)",
+            body: "A secret picked by name, filled in by the server at run time.",
+          },
+          {
+            name: "Stream responses (SSE)",
+            body: "Only when the card says the agent streams; discover it first.",
+            default: "Off",
+          },
         ]}
       />
 
@@ -523,27 +657,42 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
         These apply to <C>agent</C>, <C>http</C>, <C>tool</C>, <C>foreach</C>, <C>extract</C>,{" "}
         <C>evaluate</C>, <C>a2a_remote</C>, <C>function</C> and <C>loop</C>:
       </P>
-      <Table
-        headers={["Field", "Default", "Effect"]}
-        rows={[
-          [<C key="a">retryCount</C>, "0", "Retries on transient failure"],
-          [<C key="b">retryDelayMs</C>, "—", "Wait between retries"],
-          [
-            <C key="c">onError</C>,
-            <C key="f">fail</C>,
-            <>
-              <C key="x">fail</C> aborts the run. <C key="y">continue</C> writes{" "}
-              <C key="z">errorFallback</C> to the output variable and carries on.
-            </>,
-          ],
-          [<C key="d">errorFallback</C>, "—", "The value used when onError is continue"],
-          [<C key="e">nodeTimeoutMs</C>, "0 = default", "Per-node call timeout override"],
+      <FieldList
+        items={[
+          {
+            name: "Retries",
+            body: "Attempts after the first when the call fails.",
+            default: "0",
+            limits: "0 to 5.",
+          },
+          {
+            name: "Retry delay (s)",
+            body: "The wait between attempts.",
+            default: "1",
+            limits: "0 to 30.",
+          },
+          {
+            name: "On failure",
+            body: "Fail the run stops it. Continue writes the fallback to the output variable and carries on.",
+            default: "Fail the run",
+            limits: "Fail the run, or Continue with a fallback value.",
+          },
+          {
+            name: "Fallback output",
+            body: "What the output variable gets if the node keeps failing, with Continue.",
+          },
+          {
+            name: "Timeout (s, 0 = default 240s)",
+            body: "How long one model call of this node may take. Shown on agent, loop, foreach, extract, evaluate and a2a_remote; http and function nodes have their own timeout.",
+            default: "0: the platform's 240 seconds",
+            limits: "0 to 600.",
+          },
         ]}
       />
       <Callout kind="info">
-        Use <C>onError: continue</C> with a fallback on enrichment steps — a failed lookup shouldn't
-        kill a run that can still produce something useful. Keep <C>fail</C> on anything whose
-        result the rest of the graph depends on.
+        Use <strong>Continue with a fallback value</strong> on enrichment steps — a failed lookup
+        shouldn't kill a run that can still produce something useful. Keep{" "}
+        <strong>Fail the run</strong> on anything whose result the rest of the graph depends on.
       </Callout>
 
       {/* ── WORKED EXAMPLE ── */}

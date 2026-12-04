@@ -9,6 +9,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Shot,
   Table,
   UL,
@@ -49,6 +50,29 @@ function PlaygroundDoc() {
         eyebrow="Build"
         title="Agent Chat"
         description="The playground at /playground is where you talk to agents directly. It looks like a chat app; the difference is that every message produces a trace you can inspect, and the agent runs with its full saved configuration — same tools, same guardrails, same memory as anywhere else on the platform."
+      />
+
+      <H2 id="playground-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            An agent to talk to. Your first visit seeds a few sample agents (see{" "}
+            <a href="#skill-samples">Skill-sample agents</a>), so there is always one; your own are
+            made in <DocLink to="/docs/agents">Agent Builder</DocLink>.
+          </>,
+          <>
+            A model the agent may use: its provider connected under{" "}
+            <DocLink to="/docs/models">Models</DocLink>, or the platform&apos;s default model. When
+            the agent&apos;s model cannot run for you (its provider is not connected for you, or
+            your model rules do not allow it), the turn runs on the default model and its trace is
+            marked <em>fallback</em>, naming the model and the reason.
+          </>,
+          <>
+            For answers with sources, a knowledge base attached to the agent; for document
+            generation, the document service running (the <strong>Deep</strong> option greys out
+            when it is not).
+          </>,
+        ]}
       />
 
       <H2 id="chatting">Chatting with an agent</H2>
@@ -129,10 +153,10 @@ function PlaygroundDoc() {
 
       <H2 id="composer">Composer controls — every button</H2>
       <Shot
-        src="/docs-shots/playground/composer.jpg"
-        alt="Agent Chat with the sample Graph RAG Explorer agent chosen: three starter questions, then the composer with Attach, Tools, Visual BI, Sample or Full data, Browser fast or Deep slow, PPT, Word and Excel"
-        width={400}
-        height={530}
+        src="/docs-shots/playground/composer.png"
+        alt="Agent Chat with the Predictive Analyst agent chosen: three starter questions, then the composer with Attach, Tools, Visual BI, Sample or Full data, Browser fast or Deep slow, PPT, Word and Excel"
+        width={543}
+        height={706}
         caption="Build → Agent Chat. The agent picker at the top, starters for a new chat, and every composer control under the box."
       />
       <Table

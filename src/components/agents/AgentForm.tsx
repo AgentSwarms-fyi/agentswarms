@@ -1822,42 +1822,29 @@ export function AgentForm({
               Lower = more deterministic, higher = more creative.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Max tokens</Label>
-              <Input
-                type="number"
-                value={maxTokens}
-                onChange={(e) => setMaxTokens(Number(e.target.value))}
-                min={1}
-                max={128000}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Top-P (nucleus sampling)</Label>
-              <Input type="number" defaultValue={1} min={0} max={1} step={0.05} />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Frequency penalty</Label>
-              <Input type="number" defaultValue={0} min={-2} max={2} step={0.1} />
-            </div>
-            <div className="space-y-2">
-              <Label>Presence penalty</Label>
-              <Input type="number" defaultValue={0} min={-2} max={2} step={0.1} />
-            </div>
-          </div>
           <div className="space-y-2">
-            <Label>Stop sequences</Label>
+            <Label>Max tokens</Label>
             <Input
-              placeholder="e.g. \n\n, END, ###  (comma-separated)"
-              maxLength={SHORT_TEXT_MAX_LENGTH}
+              type="number"
+              className="max-w-[12rem]"
+              value={maxTokens}
+              onChange={(e) => setMaxTokens(Number(e.target.value))}
+              min={1}
+              max={128000}
             />
-            <p className="text-xs text-muted-foreground">
-              Sequences where the model will stop generating.
-            </p>
+            <p className="text-xs text-muted-foreground">The longest reply the model may write.</p>
           </div>
+          {/* R597: Top-P, Frequency penalty, Presence penalty and Stop
+              sequences stood here as inputs bound to nothing: never saved,
+              never sent, so a value typed into them vanished on Save. Wiring
+              them through every provider is not one change (some have no
+              penalties; recent Claude models refuse temperature and top-p
+              together), so the form says what a turn sends instead. */}
+          <p className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            Temperature and Max tokens are the sampling settings sent with every turn. Top-p,
+            frequency and presence penalties and stop sequences stay at the provider&apos;s
+            defaults.
+          </p>
         </TabsContent>
 
         <TabsContent value="knowledge" className="space-y-4 mt-4">
@@ -2381,8 +2368,8 @@ export function AgentForm({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="both">Prompts and answers</SelectItem>
-                          <SelectItem value="input">Prompts only (outbound)</SelectItem>
-                          <SelectItem value="output">Answers only (inbound)</SelectItem>
+                          <SelectItem value="input">Prompts only (before the model)</SelectItem>
+                          <SelectItem value="output">Answers only (before the reader)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

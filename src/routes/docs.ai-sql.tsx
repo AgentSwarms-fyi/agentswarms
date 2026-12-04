@@ -8,6 +8,8 @@ import {
   H2,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -52,6 +54,55 @@ function Page() {
         behind the <strong>AI functions</strong> button beside the editor; each entry there puts a
         runnable example in the editor.
       </P>
+
+      <H2 id="ai-sql-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A <DocLink to="/docs/lakehouse">lakehouse</DocLink> table you can read.
+          </>,
+          <>
+            A model the platform can call for you: a connected provider and the default model under{" "}
+            <strong>Admin → Developer runtime → AI services → Default model</strong>, or a model you
+            name in the call.
+          </>,
+          <>
+            Room in your <DocLink to="/docs/budgets">budget</DocLink>, if one applies: each call is
+            counted like a chat turn.
+          </>,
+        ]}
+      />
+
+      <H2 id="try-ai-sql">Try it</H2>
+      <Steps
+        items={[
+          {
+            title: "Open the editor",
+            body: (
+              <>
+                <strong>Data engineering → Lakehouse → Query</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Take an example",
+            body: (
+              <>
+                Select <strong>AI functions</strong> beside the editor and pick <C>ai_classify</C>.
+                A runnable example replaces what is in the editor.
+              </>
+            ),
+          },
+          {
+            title: "Run it",
+            body: "The answers land in a column. The line under the result says how many AI calls the statement made and how many answers came from the cache.",
+          },
+          {
+            title: "Run it again",
+            body: "Every answer now comes from the cache, so the second run costs nothing.",
+          },
+        ]}
+      />
 
       <H2 id="functions">The functions</H2>
       <Table
@@ -130,12 +181,13 @@ SELECT *, ai_classify(region, 'americas, emea, apac') AS zone FROM analytics.rev
         <li>
           <strong>Default model</strong> and <strong>answer cache (days)</strong> live beside it (
           <C>AI_SQL_CACHE_TTL_DAYS</C> for the cache). Left empty, the model is the platform&apos;s
-          default model (AI services → Default model); a statement naming a model the caller
-          can&apos;t use runs on it too. None of them is capped by the application.
+          default model (AI services → Default model).
         </li>
         <li>
-          <strong>IAM.</strong> A model the caller's role may not use is refused per call, exactly
-          as in Agent Chat; the statement fails with the model named.
+          <strong>A model you cannot use.</strong> A call naming a model whose provider is not
+          connected, or that your role may not use under IAM, is never sent to it: the default model
+          answers instead, and the trace records the change. The statement fails only when the
+          default cannot run for you either, and the message names both.
         </li>
         <li>
           <strong>Budget.</strong> Every call is a chat turn on the internal channel, so a budget
@@ -167,8 +219,12 @@ SELECT *, ai_classify(region, 'americas, emea, apac') AS zone FROM analytics.rev
             "The last argument looked like a model but named no provider. Write provider/model, or drop it for the default.",
           ],
           [
-            '"The model … is not allowed for your role"',
-            "An IAM model rule excludes it. Pick another model or ask an administrator.",
+            "\"… can't be used: … The default model, …, can't be used either\"",
+            "Neither the model named nor the default can run for you. Connect the provider, ask an administrator to allow a model for your role, or change the default under Admin → Developer runtime → AI services → Default model.",
+          ],
+          [
+            "A model you named is not the one that answered",
+            "You cannot use it (its provider is not connected, or IAM does not allow it), so the default answered. The trace shows the model that ran.",
           ],
           [
             "ai_classify returns NULL for a row",

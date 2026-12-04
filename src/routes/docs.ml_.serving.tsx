@@ -5,10 +5,13 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -65,6 +68,26 @@ function MlServingPage() {
         Automation tab, where the endpoint is run.
       </P>
 
+      <H2 id="serving-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A model of your own with a trained version (see{" "}
+            <DocLink to="/docs/ml/training">Training</DocLink>). On a model shared with you, the
+            endpoint&apos;s state is shown but its controls are not.
+          </>,
+          <>
+            A model that is not a forecast: a forecast is answered from its stored series, so there
+            is nothing to hold warm.
+          </>,
+          <>
+            Memory on the host for each copy: up to <C>ML_SERVE_MEM_LIMIT_MB</C> (2 GB), and the
+            instance caps how many endpoints may be open (see{" "}
+            <a href="#copies">How many copies you can run</a>).
+          </>,
+        ]}
+      />
+
       <H2 id="warm">Warm endpoints</H2>
       <P>
         By default a prediction starts a container, boots Python, imports the ML stack, downloads
@@ -113,6 +136,60 @@ function MlServingPage() {
         A forecast is answered from the stored series with no model in the loop at all, so there is
         nothing to hold warm.
       </Callout>
+
+      <H3 id="deploy-endpoint">Start an endpoint</H3>
+      <Steps
+        items={[
+          {
+            title: "Open the card",
+            body: "On the model page, choose the Automation tab. The Warm endpoint card reads off, starting, serving v<N> or failed, with the error underneath when it failed.",
+          },
+          {
+            title: "Deploy",
+            body: "Deploy starts an endpoint for the production version. It reads starting while the container loads the model, then serving v<N>. A newer version promoted later adds the badge “a newer version is in production”; Redeploy production moves the endpoint to it.",
+          },
+          {
+            title: "Set how long it stays up",
+            body: "Once it is serving, the card shows its requests and when it was last called, with the settings below. Stop shuts it down; predictions then take the sandbox again.",
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Keep warm",
+            body: "Keeps the endpoint up however long it goes uncalled.",
+            default: "Off",
+          },
+          {
+            name: "Stop after … minutes idle",
+            body: "Shown while Keep warm is off: the endpoint stops after this long without a request. Applied when you leave the box.",
+            default: "15",
+            limits: "1 to 1,440",
+          },
+          {
+            name: "Copies (Pods on Kubernetes)",
+            body: "The fewest and the most copies, as two numbers. Equal numbers fix the count; a higher second number lets the endpoint add copies when it is busy and remove them when it is quiet (see When copies are added and removed). A minimum above the maximum is refused and the boxes snap back to what took effect.",
+            default: "1 to 1",
+            limits: "0 to 64 (the most at least 1)",
+          },
+          {
+            name: "Trying another version",
+            body: "Pick another ready version to shadow it (classification and regression: each request is mirrored, its answer compared and thrown away) or, where answers cannot be compared, to run it as a canary. Not trying one stops it.",
+            default: "Not trying one",
+          },
+          {
+            name: "Share",
+            body: "The percentage of real requests a canary answers. Changing it applies at once while a canary is running; before that it is the share the next canary starts at.",
+            default: "5",
+            limits: "1 to 100",
+          },
+        ]}
+      />
+      <P>
+        Data science → <strong>Model serving</strong> lists every endpoint across the models you can
+        see, with the same states, and names the production versions that have none.
+      </P>
 
       <H3 id="replicas">More than one copy</H3>
       <P>

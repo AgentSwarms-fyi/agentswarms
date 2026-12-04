@@ -97,3 +97,19 @@ describe("the guide", () => {
     expect(patterns).not.toContain("(?i)");
   });
 });
+
+describe("the personal data direction", () => {
+  // The choice read "Prompts only (outbound)" and "Answers only (inbound)",
+  // the model's point of view: an answer travels out to the reader, so
+  // "inbound" read as the opposite of what the setting does.
+  it("is named by where the text is stopped, not by a direction", () => {
+    const form = readFileSync("src/components/agents/AgentForm.tsx", "utf8");
+    expect(form).toContain(
+      '<SelectItem value="input">Prompts only (before the model)</SelectItem>',
+    );
+    expect(form).toContain(
+      '<SelectItem value="output">Answers only (before the reader)</SelectItem>',
+    );
+    expect(form).not.toMatch(/\((?:inbound|outbound)\)/);
+  });
+});

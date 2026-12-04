@@ -59,10 +59,10 @@ function DashboardAssistantDoc() {
         ontology, or the AI Analyst page.
       </P>
       <Shot
-        src="/docs-shots/dashboard/assistant.jpg"
+        src="/docs-shots/dashboard/assistant.png"
         alt="The assistant panel open beside the Trash page, titled Assistant, On Trash, with an explanation of what it can do and three suggested questions: What is Trash for?, How long is something kept in the trash?, and Find my dashboards about sales"
-        width={600}
-        height={530}
+        width={800}
+        height={759}
         caption="Assistant in the top bar, or Ctrl/⌘ J. It knows the page it opened on and suggests questions about it."
       />
       <H3 id="assistant-mentions">Asking about one of your things</H3>

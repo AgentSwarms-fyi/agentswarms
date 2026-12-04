@@ -4,10 +4,12 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -48,6 +50,26 @@ function MlTrustPage() {
         believing a model today: drift, per-row explanations, accuracy against outcomes that arrived
         later, calibration, the decision threshold and how groups are treated.
       </P>
+
+      <H2 id="trust-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A model with a trained version and at least one batch prediction (see{" "}
+            <DocLink to="/docs/ml/predictions#batch">Batch prediction</DocLink>). Drift, accuracy,
+            calibration and fairness are all read from batch runs; a prediction of ten rows or more
+            also reports drift.
+          </>,
+          <>
+            To measure accuracy, a lakehouse table where the real answers land, sharing one or more
+            key columns, with the same values, with the scored table.
+          </>,
+          <>
+            The model&apos;s owner sets these up. On a model shared with you, the Accuracy tab shows
+            the results without the controls.
+          </>,
+        ]}
+      />
 
       <H2 id="drift">Drift</H2>
       <P>
@@ -219,10 +241,43 @@ function MlTrustPage() {
       </P>
       <P>
         So a model may name an <strong>outcome source</strong> — the table where the real answers
-        land, and the key that lets a scored row find its own. Set it on the model page under{" "}
-        <strong>Accuracy</strong>: a schema and table, one to eight key columns present in both that
-        table and the scored one, and the column holding what actually happened. Rows where that
-        column is still null are skipped.
+        land, and the key that lets a scored row find its own. Set it on the model page&apos;s{" "}
+        <strong>Accuracy</strong> tab with <strong>Set an outcome source</strong>, then{" "}
+        <strong>Save</strong>:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Schema",
+            body: "The lakehouse schema of the outcomes table.",
+            required: true,
+            example: "analytics",
+          },
+          {
+            name: "Table",
+            body: "The table where the real answers land: an order that shipped, a customer who did churn.",
+            required: true,
+            example: "plan_outcomes",
+          },
+          {
+            name: "Key columns",
+            body: "Comma separated, and present in both this table and the scored one with the same values.",
+            required: true,
+            limits: "1 to 8 columns",
+            example: "customer_id",
+          },
+          {
+            name: "Outcome column",
+            body: "What actually happened. Rows where it is still null are skipped.",
+            required: true,
+            example: "actual_plan",
+          },
+        ]}
+      />
+      <P>
+        The tab then reads where the outcomes come from and how they are joined.{" "}
+        <strong>Change</strong> reopens the fields, where <strong>Stop measuring</strong> removes
+        the source.
       </P>
       <P>
         An evaluation joins one prediction run&apos;s output table to it and recomputes{" "}

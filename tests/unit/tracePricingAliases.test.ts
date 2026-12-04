@@ -261,6 +261,11 @@ describe("wired end to end", () => {
   });
 
   it("a turn containing unpriced rounds shows a partial total, not a clean sum", () => {
-    expect(TRACES_UI).toMatch(/unpriced: isUnpriced\(t\) \|\| kids\.some\(isUnpriced\)/);
+    // One rule for the Traces page and Agent Chat's Trace tab (R602),
+    // behaviour tested in traceTurn.test.ts.
+    expect(TRACES_UI).toContain("const rollup = turnRollup(t, kids);");
+    expect(readFileSync("src/lib/traceTurn.ts", "utf8")).toContain(
+      'unpriced: all.some((r) => r.pricing_missing === "true"),',
+    );
   });
 });

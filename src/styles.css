@@ -107,6 +107,13 @@ html {
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-docs-chrome: var(--docs-chrome);
+  --color-docs-chrome-foreground: var(--docs-chrome-foreground);
+  --color-docs-chrome-muted: var(--docs-chrome-muted);
+  --color-docs-band: var(--docs-band);
+  --color-docs-band-foreground: var(--docs-band-foreground);
+  --color-docs-band-muted: var(--docs-band-muted);
+  --color-docs-rail: var(--docs-rail);
   --color-header: var(--header);
   --color-header-foreground: var(--header-foreground);
   --color-header-border: var(--header-border);
@@ -282,6 +289,37 @@ html {
      sidebar and disappears against the header. */
   --sidebar-border: oklch(0.245 0.014 258);
   --sidebar-ring: oklch(0.74 0.13 195);
+}
+
+/* The handbook's frame (/docs). The app's own chrome — near-black with a
+   blue cast — for the top bar, a deep teal band under it that says which
+   part of the handbook this is, and a faintly tinted rail for the page list,
+   so the article sits on the plainest surface on the page. The band is the
+   one place the docs spend colour; everything inside the article stays on
+   the content tokens. Light first, then dark, then the explicit theme. */
+:root {
+  --docs-chrome: oklch(0.185 0.014 258);
+  --docs-chrome-foreground: oklch(0.97 0.004 250);
+  --docs-chrome-muted: oklch(0.76 0.012 252);
+  --docs-band: oklch(0.36 0.07 212);
+  --docs-band-foreground: oklch(0.985 0.004 200);
+  --docs-band-muted: oklch(0.86 0.03 205);
+  --docs-rail: oklch(0.972 0.005 235);
+}
+.dark {
+  --docs-chrome: oklch(0.1 0.008 255);
+  --docs-band: oklch(0.27 0.05 212);
+  --docs-band-muted: oklch(0.8 0.03 205);
+  --docs-rail: oklch(0.15 0.008 252);
+}
+/* Inside the dark bar the content tokens would draw grey on near-black, so
+   the bar rebinds them, exactly as the Native theme does for its chrome. */
+[data-docs-chrome] {
+  --foreground: oklch(0.97 0.004 250);
+  --muted-foreground: oklch(0.76 0.012 252);
+  --border: oklch(1 0 0 / 16%);
+  --card: oklch(1 0 0 / 8%);
+  --primary: oklch(0.74 0.13 195);
 }
 
 /* The chrome still uses a few CONTENT tokens — a muted section label in the

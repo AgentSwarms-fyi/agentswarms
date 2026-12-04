@@ -6,10 +6,12 @@ import {
   Diagram,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -349,6 +351,34 @@ function KeysPage() {
 
       <H2 id="tutorials">Tutorials</H2>
 
+      <H3 id="keys-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            A <strong>superadmin</strong> account: the credential key and Customer keys cards, and
+            every action on them, are refused to anyone else.
+          </>,
+          <>
+            For a rotation or a move into a KMS: access to the server&apos;s <C>.env</C> (on
+            Kubernetes, to the <C>agentswarms-bootstrap</C> Secret) and the right to restart the
+            app.
+          </>,
+          <>
+            For a key in a KMS, yours or a customer&apos;s: the key&apos;s identifier, and the
+            app&apos;s identity allowed to encrypt and decrypt with it. Each provider&apos;s
+            permissions are on the{" "}
+            <DocLink to="/docs/self-hosting/configuration" hash="recipe-regulated">
+              configuration page
+            </DocLink>
+            .
+          </>,
+          <>
+            A current backup (<C>npm run backup</C>) and a saved copy of{" "}
+            <C>PROVIDER_CREDS_SECRET</C> before anything that changes a key.
+          </>,
+        ]}
+      />
+
       <H3 id="tutorial-check">Check what protects your deployment</H3>
       <Steps
         items={[
@@ -522,8 +552,9 @@ npm run backup`}</Code>
               <>
                 <strong>Admin → IAM → Settings → Customer keys</strong>: under New customer key,
                 name it, choose <strong>In the customer&apos;s KMS</strong>, paste the ARN, and
-                press <strong>Create customer key</strong>. A missing permission shows now, not
-                later.
+                press <strong>Create customer key</strong> (the fields are below). The app makes the
+                key, has the KMS wrap it and unwraps it again before storing anything, so a missing
+                permission shows now, not later.
               </>
             ),
           },
@@ -541,11 +572,57 @@ npm run backup`}</Code>
             title: "Assign the group",
             body: (
               <>
-                Choose <C>acme-staff</C> in <strong>Assign a group or a user…</strong> and press{" "}
+                Choose <strong>Group: acme-staff</strong> in{" "}
+                <strong>Assign a group or a user…</strong> on Acme&apos;s key and press{" "}
                 <strong>Assign</strong>. Every member&apos;s user key is locked by Acme&apos;s key
                 at once; their lakehouse files follow in the background when the store can use it.
               </>
             ),
+          },
+        ]}
+      />
+      <P>The New customer key fields:</P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits: "1–80 characters",
+            example: "Acme Corp",
+            body: "How the key is shown on the card, in assignments and in errors that name it. Destroying the key asks you to type it.",
+          },
+          {
+            name: "Where the key is",
+            required: true,
+            default: "Held by the app",
+            body: (
+              <>
+                <strong>Held by the app</strong>: a separate key for this customer, which the
+                deployment key wraps; you hold it. <strong>In the customer&apos;s KMS</strong>: a
+                key in their own account, which they can disable or delete.
+              </>
+            ),
+          },
+          {
+            name: "The customer's key",
+            required: true,
+            limits: "Shown for In the customer's KMS; at most 500 characters",
+            example: <C>arn:aws:kms:eu-west-1:111122223333:key/…</C>,
+            body: (
+              <>
+                An AWS KMS key ARN, an Azure Key Vault key identifier, a Cloud KMS key&apos;s
+                resource name, an OCI Vault key&apos;s OCID, or a Vault Transit key (
+                <C>transit/keys/&lt;name&gt;</C>). The deployment&apos;s own <C>KMS_KEY_REF</C> is
+                refused: a customer key is one the customer controls.
+              </>
+            ),
+          },
+          {
+            name: "The vault's cryptographic endpoint",
+            required: true,
+            limits: "Shown for an OCI Vault key only; an https origin with no path",
+            example: <C>https://&lt;vault&gt;-crypto.kms.&lt;region&gt;.oraclecloud.com</C>,
+            body: "The vault's details in the OCI console show it.",
           },
         ]}
       />
@@ -560,10 +637,12 @@ npm run backup`}</Code>
       <H3 id="tutorial-erase">Take data out of reach</H3>
       <UL>
         <li>
-          <strong>One person</strong>: <strong>Erase a user&apos;s key</strong> on the Customer keys
-          card, then <strong>Erase the key</strong>. Their credentials, connections, secrets,
-          generated documents, dataset copies, what agents remember about them and their chats and
-          analyses are unreadable at once here, and in every server process within{" "}
+          <strong>One person</strong>: under <strong>Erase a user&apos;s key</strong> on the
+          Customer keys card, pick them in <strong>A user with a key…</strong>, press{" "}
+          <strong>Erase key</strong>, type their email to confirm, and press{" "}
+          <strong>Erase the key</strong>. Their credentials, connections, secrets, generated
+          documents, dataset copies, what agents remember about them and their chats and analyses
+          are unreadable at once here, and in every server process within{" "}
           <C>DATA_KEY_CACHE_SECONDS</C> (five minutes by default). Deleting their account does the
           same.
         </li>

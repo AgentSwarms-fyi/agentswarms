@@ -115,10 +115,14 @@ export function RunPanel({
   }, [events]);
 
   if (layout === "bottom") {
+    // A container: the columns below split on the DOCK's width. On the
+    // window's (md:) a dock squeezed to 220px beside a palette and an
+    // inspector still split three ways, and its input box was one character
+    // wide (R600).
     return (
-      <div className="border-t border-border bg-card/60 backdrop-blur flex flex-col max-h-[55vh]">
+      <div className="@container border-t border-border bg-card/60 backdrop-blur flex flex-col max-h-[55vh]">
         {/* Header bar */}
-        <div className="px-4 py-2 border-b border-border flex items-center gap-2">
+        <div className="px-4 py-2 border-b border-border flex flex-wrap items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-primary" />
           <p className="text-sm font-semibold">Run swarm</p>
           {isRunning && (
@@ -190,9 +194,9 @@ export function RunPanel({
         </div>
 
         {!collapsed && (
-          <div className="grid grid-cols-12 gap-0 max-h-64">
+          <div className="grid grid-cols-12 gap-0 max-h-64 overflow-y-auto @2xl:overflow-visible">
             {/* Input column */}
-            <div className="col-span-12 md:col-span-4 border-r border-border p-3 flex flex-col gap-2 overflow-y-auto max-h-64">
+            <div className="col-span-12 @2xl:col-span-4 border-b @2xl:border-b-0 @2xl:border-r border-border p-3 flex flex-col gap-2 @2xl:overflow-y-auto @2xl:max-h-64">
               {useForm ? (
                 <StartInputForm
                   fields={fields}
@@ -224,7 +228,7 @@ export function RunPanel({
             </div>
 
             {/* Events column */}
-            <div className="col-span-12 md:col-span-5 border-r border-border overflow-y-auto p-3 space-y-1 text-xs font-mono max-h-64">
+            <div className="col-span-12 @2xl:col-span-5 border-b @2xl:border-b-0 @2xl:border-r border-border p-3 space-y-1 text-xs font-mono @2xl:overflow-y-auto @2xl:max-h-64">
               {events.length === 0 && !isRunning && (
                 <p className="text-muted-foreground text-center py-6">
                   Run the swarm to see live events here.
@@ -236,7 +240,7 @@ export function RunPanel({
             </div>
 
             {/* Final output column */}
-            <div className="col-span-12 md:col-span-3 overflow-y-auto p-3 max-h-64">
+            <div className="col-span-12 @2xl:col-span-3 p-3 @2xl:overflow-y-auto @2xl:max-h-64">
               {finalOutput !== null ? (
                 <>
                   <p className="text-[10px] uppercase tracking-wider text-emerald-400 mb-1">

@@ -94,6 +94,7 @@ import { RESTORE_HINT } from "@/lib/trash";
 import { cn } from "@/lib/utils";
 import {
   NODE_KIND_LABEL,
+  WORKFLOW_OVERLAP_LABEL,
   autoLayout,
   newNodeId,
   parentsOf,
@@ -1432,6 +1433,32 @@ function SettingsDialog({
                   onChange={(e) => setSettings((s) => ({ ...s, timezone: e.target.value }))}
                 />
               </div>
+            </div>
+          ) : null}
+
+          {/* R596: stored, offered in workflow files and the API, and until
+              now neither shown here nor read by the scheduler. */}
+          {settings.schedule !== "manual" ? (
+            <div className="space-y-1">
+              <Label className="text-xs">If the last run is still going when it is due</Label>
+              <Select
+                value={settings.overlap === "queue" ? "queue" : "skip"}
+                onValueChange={(v) => setSettings((s) => ({ ...s, overlap: v }))}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="skip">{WORKFLOW_OVERLAP_LABEL.skip}</SelectItem>
+                  <SelectItem value="queue">{WORKFLOW_OVERLAP_LABEL.queue}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                {settings.overlap === "queue"
+                  ? "It waits, and starts within a minute of the run finishing. Starts that come due meanwhile are folded into that one."
+                  : "That start is dropped, and the next one comes at its usual time."}{" "}
+                Two runs of one workflow never overlap either way.
+              </p>
             </div>
           ) : null}
 

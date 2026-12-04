@@ -1243,7 +1243,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Everything that fetches a URL chosen by a user or the MODEL from inside your network goes through one guard: swarm HTTP nodes, the web_browse tool, the \"Test connection\" button on the Integrations page (Ollama / vLLM / n8n and any custom base_url), the n8n webhook, and MCP server probe/tool calls."
+                "text": "Everything that fetches a URL chosen by a user or the MODEL from inside your network goes through one guard: swarm HTTP nodes, the web_browse tool, the credential tests on the Integrations page (Test & connect for Ollama, vLLM and any custom base_url; n8n), the n8n webhook, and MCP server probe/tool calls."
               },
               {
                 "kind": "text",
@@ -3224,7 +3224,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "name": "INTEGRATION_TEST_PER_MINUTE",
                 "line": "INTEGRATION_TEST_PER_MINUTE=\"\"",
-                "note": "10  — \"Test connection\" presses per user"
+                "note": "10  — live credential tests per user on the Integrations page"
               },
               {
                 "name": "SWARM_LEVEL_CONCURRENCY",

@@ -1,5 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, DocLink, DocsHeader, H2, H3, NextPrev, P } from "@/components/docs/DocsShell";
+import {
+  C,
+  DocLink,
+  DocsHeader,
+  FieldList,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Prereqs,
+  Steps,
+  Table,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/bi_/analyst")({
   head: () => ({
@@ -36,6 +48,150 @@ function BiAnalystPage() {
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. A question in plain words,
         answered as a plan of checked steps.
       </P>
+
+      <H2 id="analyst-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A model provider connected under{" "}
+            <DocLink to="/docs/models">Models &amp; providers</DocLink>. A reasoning model works
+            best, such as o3, GPT-5, Claude Opus, DeepSeek-R1 or Gemini 2.5 Pro; any chat model
+            runs.
+          </>,
+          <>
+            Data to ask about: a dataset or upload in the{" "}
+            <DocLink to="/docs/data">Data Catalog</DocLink>, or a warehouse connection that is
+            switched on under Integrations → Warehouses. The built-in lakehouse is one of those
+            cards and needs no credentials.
+          </>,
+          <>
+            Optional: a trained model with a production version under{" "}
+            <DocLink to="/docs/ml">ML Models</DocLink>, so steps can be scored or forecast.
+          </>,
+          <>To share an analyst: IAM groups, which a superadmin creates under Admin → IAM.</>,
+        ]}
+      />
+
+      <H2 id="create-analyst">Create an analyst</H2>
+      <Steps
+        items={[
+          {
+            title: "Open AI Analyst and select New analyst",
+            body: "AI Analyst is under Analysis in the sidebar.",
+          },
+          {
+            title: "Pick a reasoning model",
+            body: "An amber note appears when the model does not look like a reasoning model. It still works; multi-step analysis is usually sharper with one.",
+          },
+          {
+            title: "Choose the data it analyses",
+            body: "Every dataset and upload, one of them, or one warehouse connection.",
+          },
+          {
+            title: "Choose the predictive models it may use",
+            body: "Keep Any model it can use, or choose Only these and tick the models.",
+          },
+          {
+            title: "Select Create analyst",
+            body: (
+              <>
+                It is named after its data, such as <C>saas_sales analyst</C>, and opens ready for a
+                question. To rename it, select the name above the analysis, type, and click away.
+              </>
+            ),
+          },
+        ]}
+      />
+      <H3 id="analyst-fields">Every field</H3>
+      <FieldList
+        items={[
+          {
+            name: "Reasoning model",
+            required: true,
+            body: "Any model from your connected providers. It plans the steps, writes the SQL, checks it and writes up the findings.",
+            example: "o3",
+          },
+          {
+            name: "Data",
+            required: true,
+            body: (
+              <>
+                <strong>All local datasets &amp; uploads</strong> (offered once you have one) reads
+                every dataset and upload; shared, it reads the reader&apos;s own. A dataset by name
+                reads that one. A warehouse connection, listed as its name and kind, reads that
+                connection&apos;s tables; only connections that are switched on are listed. With
+                nothing to offer, the box says to upload a file or connect a warehouse.
+              </>
+            ),
+          },
+          {
+            name: "Predictive models",
+            body: (
+              <>
+                Trained models from ML Models with a production version. <strong>Only these</strong>{" "}
+                lists them with their task and target, and marks one with a drift or decay alert
+                with ⚠. Ticking none means no step is ever scored. A model outside the choice is
+                refused even when a plan names it.
+              </>
+            ),
+            default: "Any model it can use",
+          },
+        ]}
+      />
+      <P>
+        The pencil on the analyst&apos;s card opens the same fields as <strong>Edit analyst</strong>
+        ; <strong>Save changes</strong> applies to your next question. A name you typed stays; a
+        name it was given follows the new data.
+      </P>
+
+      <H2 id="ask-analyst">Ask a question</H2>
+      <Steps
+        items={[
+          {
+            title: "Select the analyst on the left",
+            body: "A new analyst offers starter questions written from its own data.",
+          },
+          {
+            title: "Type into Ask the analyst… and press Enter",
+            body: "The box says what it is doing: Planning the analysis, Running the steps, Checking its own work, Writing up the findings. If the question needs something it cannot know, such as a time range, it asks instead and offers the assumption it would make.",
+          },
+          {
+            title: "Read the steps, then the findings",
+            body: "Each step shows its SQL, its rows, a chart and the check's verdict. Every number in the findings names the step it came from.",
+          },
+          {
+            title: "Record a verdict",
+            body: "Mark verified asks for an optional note; Flag as wrong asks what is wrong, and needs an answer.",
+          },
+          {
+            title: "Carry on",
+            body: "Pick one of the Ask next questions, or type your own; follow-ups see the earlier answers. New analysis starts a fresh thread, and Past analyses reopens an earlier one.",
+          },
+        ]}
+      />
+      <Table
+        headers={["Control", "Where", "What it does"]}
+        rows={[
+          [
+            "Add this result to a dashboard",
+            "On a step",
+            "Pins the step's SQL and chart as a widget that re-runs on refresh.",
+          ],
+          [
+            "Re-run this step under a different assumption",
+            "On a step a semantic model compiled",
+            "A what-if: changes one declared parameter or filter value, shown beside the measured result.",
+          ],
+          [
+            "Edit this step's SQL and re-run it",
+            "On a step",
+            "Runs your SQL instead. The step loses its check verdict and the findings are marked as written before a step was re-run.",
+          ],
+          ["Schedule", "Toolbar", "Re-runs this analysis's saved queries on a cadence."],
+          ["Export data", "Toolbar", "An Excel workbook: an overview sheet and one per step."],
+          ["Save as PDF", "Toolbar", "The whole analysis as a report."],
+        ]}
+      />
 
       <H2 id="ai-analyst">AI Analyst — conversational analysis</H2>
       <P>
@@ -270,6 +426,51 @@ function BiAnalystPage() {
         rows between runs would invent findings — and says so plainly when nothing changed.{" "}
         <strong>Run now</strong> takes the identical path.
       </P>
+      <H3 id="schedule-fields">Schedule fields</H3>
+      <P>
+        Open an analysis and select <strong>Schedule</strong>. The dialog schedules the
+        thread&apos;s latest analysis, and refuses, saying why, when there is none yet, when it
+        stopped to ask you something, or when it ran no queries.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "How often",
+            body: "Hourly runs on the hour. Daily and weekly run at the hour below.",
+            default: "Daily",
+            limits: "Hourly, Daily or Weekly",
+          },
+          {
+            name: "At (UTC)",
+            body: "The hour of a daily or weekly run, in UTC. Not shown for hourly.",
+            default: "06:00",
+            limits: "00:00 to 23:00, on the hour",
+          },
+          {
+            name: "On",
+            body: "The day of a weekly run. Shown for weekly only.",
+            default: "Monday",
+          },
+          {
+            name: "Also email me the digest",
+            body: "Sends each run's digest to your account's address as well as the in-app notification.",
+            default: "Off",
+          },
+        ]}
+      />
+      <P>
+        The line under the fields says the schedule in words, such as &ldquo;Every day at 06:00
+        UTC&rdquo;. <strong>Schedule</strong> saves it, and its first run is the first time it
+        names, not the moment you save: a weekly schedule saved midweek waits for its day.{" "}
+        <strong>Update</strong> moves the next run to the new time, and <strong>Resume</strong>{" "}
+        counts from the moment you resume, so a paused schedule does not run the moment it comes
+        back. To refresh straight away, use <strong>Run now</strong>; it says how many things
+        changed, or that nothing measurable did. Once saved, the dialog shows whether the schedule
+        is active, its next run in your local time, and the last run with its outcome.{" "}
+        <strong>Pause</strong> keeps the settings; <strong>Remove</strong> asks first and keeps
+        nothing. A schedule&apos;s queries run as you, the person who made it, and only you are
+        notified.
+      </P>
       <P>
         An analysis is stored encrypted under your own key, with nothing to set up: its questions,
         SQL, write-up and result samples, and its title (
@@ -292,6 +493,14 @@ function BiAnalystPage() {
         fetched under your access — and renaming, editing and deleting remain owner-only. A grant is
         refused outright if the recipients&apos; IAM model rules do not allow the analyst&apos;s
         model.
+      </P>
+      <P>
+        To share, select the people icon on the analyst&apos;s card (<em>Share this analyst</em>).
+        The dialog lists what recipients should know first, problems that block sharing marked in
+        amber, then <strong>Share with groups</strong>: a box for each IAM group. Tick the groups
+        and select <strong>Save group access</strong>; unticking a group and saving removes its
+        access. With no groups yet, the dialog says a superadmin can create them under Admin → IAM,
+        which is also where access for one person is granted.
       </P>
       <H3 id="analyst-provenance">Provenance and export</H3>
       <P>

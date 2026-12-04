@@ -261,6 +261,37 @@ export type WorkflowGraph = {
 
 export const EMPTY_GRAPH: WorkflowGraph = { nodes: [], edges: [], params: [] };
 
+/**
+ * What a workflow does when its schedule comes round while its last run is
+ * still going, in the editor's words (R596). The stored values are the
+ * column's: `skip` and `queue`.
+ */
+export const WORKFLOW_OVERLAP_LABEL: Record<"skip" | "queue", string> = {
+  skip: "Skip that start",
+  queue: "Start it once the run finishes",
+};
+
+/** The error a start refused because a run of the workflow is still going. */
+export const WORKFLOW_ALREADY_RUNNING = "This workflow is already running";
+
+/**
+ * What the scheduler does with a workflow whose clock has come round (R596).
+ *
+ * `start` when nothing of it is running. While a run is still going, `skip`
+ * drops this start and the clock moves on to the next one, and `queue` WAITS:
+ * the clock is left where it is, so the workflow stays due and starts on the
+ * first pass after the run ends. Starts that come due while one is already
+ * waiting fold into it, so a long run is followed by one run, not a backlog.
+ *
+ * FOUND IN R596: `queue` was stored, offered in workflow files and the API,
+ * and read by nothing. The clock moved on and the start was refused as
+ * "already running", exactly as `skip` does.
+ */
+export function dueAction(overlap: string, running: boolean): "start" | "skip" | "wait" {
+  if (!running) return "start";
+  return overlap === "queue" ? "wait" : "skip";
+}
+
 /** A workflow's settings as the editor holds them. */
 export type WorkflowEditorSettings = {
   name: string;

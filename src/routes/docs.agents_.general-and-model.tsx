@@ -156,10 +156,10 @@ function AgentsGeneralModelPage() {
       {/* ── GENERAL ── */}
       <H2 id="general">General</H2>
       <Shot
-        src="/docs-shots/quickstart/create-agent.jpg"
+        src="/docs-shots/quickstart/create-agent.png"
         alt="The Create agent form on its General tab: name, description and system prompt, with Use prompt from library beside the prompt"
-        width={524}
-        height={509}
+        width={672}
+        height={652}
         caption="Build → Agent Builder → New agent. The six tabs run along the top."
       />
       <FieldList
@@ -252,10 +252,10 @@ If the customer is angry, or asks for a refund above $500, reply only:
       {/* ── MODEL ── */}
       <H2 id="model">Model</H2>
       <Shot
-        src="/docs-shots/quickstart/agent-model.jpg"
+        src="/docs-shots/quickstart/agent-model.png"
         alt="The Model tab: LLM provider, routing through the LLM gateway, Visual BI answers, and the model field with a row of models to pick from"
-        width={524}
-        height={442}
+        width={672}
+        height={592}
       />
       <FieldList
         items={[
@@ -323,15 +323,20 @@ If the customer is angry, or asks for a refund above $500, reply only:
           },
         ]}
       />
-      <Callout kind="warn" title="Four fields on this tab do nothing yet">
-        <strong>Top-P</strong>, <strong>Frequency penalty</strong>,{" "}
-        <strong>Presence penalty</strong> and <strong>Stop sequences</strong> are shown but not
-        saved: nothing typed into them is kept with the agent or sent to the provider. Only{" "}
-        <strong>Temperature</strong> and <strong>Max tokens</strong> reach the model. They are
-        listed here so nobody spends an afternoon tuning a control that does nothing.
+      <Callout kind="info" title="The two sampling settings an agent has">
+        <strong>Temperature</strong> and <strong>Max tokens</strong> are what each turn sends the
+        model, and the tab says so under them. Top-p, frequency and presence penalties and stop
+        sequences are left at the provider&apos;s defaults. The tab used to show inputs for those
+        four that were never saved or sent, so a value typed into them vanished on Save; they were
+        removed rather than left to be tuned for nothing.
       </Callout>
-
-      <H3 id="where-settings-apply">Where the model settings apply</H3>
+      <Shot
+        src="/docs-shots/agents/sampling.png"
+        alt="The foot of the Model tab: Temperature at 0.7 on a slider, lower more deterministic and higher more creative; Max tokens 4096, the longest reply the model may write; and the note that Temperature and Max tokens are the sampling settings sent with every turn while top-p, the penalties and stop sequences stay at the provider's defaults"
+        width={672}
+        height={217}
+        caption="The two sampling settings, and the line under them saying what is sent."
+      />
       <P>
         An agent runs in more than one place, and its temperature and reply length go with it,
         except where a swarm sets its own:

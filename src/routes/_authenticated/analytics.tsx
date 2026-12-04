@@ -1,14 +1,22 @@
 import { PageHeader, TitleCount } from "@/components/PageHeader";
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listClaim } from "@/lib/listClaim";
+import { pageTraces, traceCountHeadline, windowComplete } from "@/lib/traceWindow";
 import {
-  pageTraces,
-  traceCountHeadline,
-  traceKpiQualifier,
-  windowComplete,
-} from "@/lib/traceWindow";
+  KPI_DAYS,
+  analyticsLoadSince,
+  chartGapNote,
+  coverageOf,
+  customRangeEnd,
+  kpiQualifier,
+  lastDays,
+  loadWindowLabel,
+  meanLatencyMs,
+  needsReload,
+  spendBuckets,
+} from "@/lib/analyticsWindow";
 import { TeamSpend } from "@/components/observability/TeamSpend";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,9 +55,6 @@ import {
   subHours,
   subMonths,
   startOfMonth,
-  startOfHour,
-  startOfDay,
-  startOfWeek,
   differenceInHours,
   differenceInDays,
 } from "date-fns";
@@ -145,10 +150,53 @@ function AnalyticsPage() {
   const [exactTotal, setExactTotal] = useState(0);
   const [preset, setPreset] = useState<RangePreset>("1m");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
+  // Where the rows on hand start (R598): the earlier of the chart's range and
+  // the cards' windows. A longer chart range reads further back; a shorter
+  // one keeps what is loaded, since every figure filters to its own window.
+  const [loadedSince, setLoadedSince] = useState<Date | null>(null);
+  const [loadLabel, setLoadLabel] = useState("the last 30 days");
+  const [fetching, setFetching] = useState(false);
+  // Only the latest read may land: picking 6m and then a custom range must
+  // not let the slower first read overwrite the second.
+  const loadSeq = useRef(0);
 
-  const load = async () => {
-    const sinceDate = subDays(new Date(), 30).toISOString();
+  // Resolve active range
+  const { rangeStart, rangeEnd, granularity, rangeLabel } = useMemo(() => {
+    const now = new Date();
+    let start: Date;
+    let end: Date = now;
+    let label = "";
+    if (preset === "24h") {
+      start = subHours(now, 24);
+      label = "Last 24 hours";
+    } else if (preset === "7d") {
+      start = subDays(now, 7);
+      label = "Last 7 days";
+    } else if (preset === "1m") {
+      start = subDays(now, 30);
+      label = "Last 30 days";
+    } else if (preset === "6m") {
+      start = subMonths(now, 6);
+      label = "Last 6 months";
+    } else {
+      start = customRange?.from ?? subDays(now, 7);
+      end = customRangeEnd(customRange?.to, now);
+      label = `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
+    }
+    const hours = differenceInHours(end, start);
+    const days = differenceInDays(end, start);
+    let g: "hour" | "day" | "week" = "day";
+    if (hours <= 36) g = "hour";
+    else if (days > 60) g = "week";
+    return { rangeStart: start, rangeEnd: end, granularity: g, rangeLabel: label };
+  }, [preset, customRange]);
+  const wantedSince = useMemo(() => analyticsLoadSince(rangeStart, new Date()), [rangeStart]);
+
+  const load = async (since: Date) => {
+    const seq = ++loadSeq.current;
+    const sinceDate = since.toISOString();
     setLoadError(null);
+    setFetching(true);
 
     // Exact count first: the fetch below is paged and capped, and the header
     // must not present a page as the population. MEASURED before this change:
@@ -160,12 +208,13 @@ function AnalyticsPage() {
       .from("execution_traces")
       .select("id", { count: "exact", head: true })
       .gte("created_at", sinceDate);
+    if (seq !== loadSeq.current) return;
     if (countError) {
       setLoadError(countError.message);
       setLoading(false);
+      setFetching(false);
       return;
     }
-    setExactTotal(count ?? 0);
 
     // Page through in server-cap-sized steps. PAGE matches the PostgREST
     // max-rows default, so each .range() is one full page; MAX_ROWS bounds
@@ -198,18 +247,34 @@ function AnalyticsPage() {
         },
         { pageSize: PAGE, maxRows: MAX_ROWS },
       );
+      if (seq !== loadSeq.current) return;
+      // Rows, count and window land together, so no render pairs one
+      // window's rows with another's count or label.
       setTraces(all);
+      setExactTotal(count ?? 0);
+      setLoadedSince(since);
+      setLoadLabel(loadWindowLabel(since, new Date()));
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setLoadError(e instanceof Error ? e.message : "Could not read traces");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) {
+        setLoading(false);
+        setFetching(false);
+      }
     }
   };
 
+  // Keyed on the user's id, not the object: a session refresh hands out a
+  // new object and would re-read everything (R220).
+  const userId = user?.id;
   useEffect(() => {
-    if (!user) return;
-    load();
-  }, [user]);
+    if (!userId) return;
+    // Already reaching back far enough: every figure filters what it needs.
+    if (!needsReload(loadedSince, wantedSince)) return;
+    void load(wantedSince);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, wantedSince]);
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -217,7 +282,7 @@ function AnalyticsPage() {
       const result = await seedFn();
       if (result.seeded) {
         toast.success(`Seeded ${result.count} example traces`);
-        await load();
+        await load(loadedSince ?? wantedSince);
       } else {
         toast.info(result.message);
       }
@@ -228,15 +293,24 @@ function AnalyticsPage() {
   };
 
   // KPI calculations
-  const monthStart = startOfMonth(new Date()).getTime();
-  const lastWeekStart = subDays(new Date(), 7).getTime();
-  const prevWeekStart = subDays(new Date(), 14).getTime();
+  const now = new Date();
+  const monthStart = startOfMonth(now).getTime();
+  const lastWeekStart = subDays(now, 7).getTime();
+  const prevWeekStart = subDays(now, 14).getTime();
+  // What the rows on hand reach back to: all of the read's window, or only
+  // as far as the oldest row when the read stopped at its ceiling.
+  const coverage = coverageOf(
+    traces,
+    windowComplete({ fetched: traces.length, total: exactTotal }),
+  );
+  // The cards and donuts that say "last 30 days" read exactly that, however
+  // far back the chart made the page read (R598).
+  const last30 = lastDays(traces, KPI_DAYS, now);
 
   // Totalled through sumSpend rather than a bare reduce so the card can say
   // when it is a floor. A call on a model with no known rate is recorded at $0
   // — correct on the row, silently under-counted once summed.
   const mtd = sumSpend(traces.filter((t) => new Date(t.created_at).getTime() >= monthStart));
-  const mtdSpend = mtd.total;
 
   // Through sumSpend for the same reason the MTD total above is: a call on a
   // model with no known rate is recorded at $0, so a bare reduce produces a
@@ -255,84 +329,27 @@ function AnalyticsPage() {
   );
   const trend = spendTrend(lastWeek, prevWeek);
 
-  const totalTokensIn = traces.reduce((a, t) => a + t.tokens_in, 0);
-  const totalTokensOut = traces.reduce((a, t) => a + t.tokens_out, 0);
-  const avgLatency = traces.length
-    ? Math.round(traces.reduce((a, t) => a + t.latency_ms, 0) / traces.length)
-    : 0;
-  const activeAgents = new Set(traces.map((t) => t.agent_name)).size;
+  const totalTokensIn = last30.reduce((a, t) => a + t.tokens_in, 0);
+  const totalTokensOut = last30.reduce((a, t) => a + t.tokens_out, 0);
+  const avgLatency = meanLatencyMs(last30);
+  const activeAgents = new Set(last30.map((t) => t.agent_name)).size;
+  const kpiNote = kpiQualifier(coverage, now, traces.length);
 
-  // (Spend chart now built from active range below)
+  // Spend chart data, bucketed by granularity. The true figures: rounding the
+  // data to 4 places drew a sub-cent cost as 0 (R202); the tooltip formats
+  // it. A bucket the read does not reach is null, a gap, never $0 (R598).
+  const spendChart = useMemo(
+    () => spendBuckets(traces, { start: rangeStart, end: rangeEnd, granularity }, coverage),
+    // `coverage` is derived from these two each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [traces, exactTotal, rangeStart, rangeEnd, granularity],
+  );
+  const chartNote = fetching ? null : chartGapNote(coverage, rangeStart, traces.length);
 
-  // Resolve active range
-  const { rangeStart, rangeEnd, granularity, rangeLabel } = useMemo(() => {
-    const now = new Date();
-    let start: Date;
-    let end: Date = now;
-    let label = "";
-    if (preset === "24h") {
-      start = subHours(now, 24);
-      label = "Last 24 hours";
-    } else if (preset === "7d") {
-      start = subDays(now, 7);
-      label = "Last 7 days";
-    } else if (preset === "1m") {
-      start = subDays(now, 30);
-      label = "Last 30 days";
-    } else if (preset === "6m") {
-      start = subMonths(now, 6);
-      label = "Last 6 months";
-    } else {
-      start = customRange?.from ?? subDays(now, 7);
-      end = customRange?.to ?? now;
-      label = `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
-    }
-    const hours = differenceInHours(end, start);
-    const days = differenceInDays(end, start);
-    let g: "hour" | "day" | "week" = "day";
-    if (hours <= 36) g = "hour";
-    else if (days > 60) g = "week";
-    return { rangeStart: start, rangeEnd: end, granularity: g, rangeLabel: label };
-  }, [preset, customRange]);
-
-  // Spend chart data, bucketed by granularity
-  const spendChart = useMemo(() => {
-    const buckets: Record<string, { date: string; ts: number; cost: number; tokens: number }> = {};
-    const startMs = rangeStart.getTime();
-    const endMs = rangeEnd.getTime();
-    const stepMs =
-      granularity === "hour" ? 3_600_000 : granularity === "day" ? 86_400_000 : 604_800_000;
-    const fmt =
-      granularity === "hour" ? "MMM d HH:00" : granularity === "day" ? "MMM dd" : "'W'ww MMM d";
-    const bucketStart = (d: Date) =>
-      granularity === "hour"
-        ? startOfHour(d)
-        : granularity === "day"
-          ? startOfDay(d)
-          : startOfWeek(d, { weekStartsOn: 1 });
-
-    for (let t = bucketStart(rangeStart).getTime(); t <= endMs; t += stepMs) {
-      const key = format(new Date(t), fmt);
-      buckets[key] = { date: key, ts: t, cost: 0, tokens: 0 };
-    }
-    traces.forEach((tr) => {
-      const ts = new Date(tr.created_at).getTime();
-      if (ts < startMs || ts > endMs) return;
-      const key = format(bucketStart(new Date(ts)), fmt);
-      if (buckets[key]) {
-        buckets[key].cost += Number(tr.cost_usd);
-        buckets[key].tokens += tr.tokens_in + tr.tokens_out;
-      }
-    });
-    // The true figures: rounding the data to 4 places drew a sub-cent cost as
-    // 0 (R202). The tooltip formats it.
-    return Object.values(buckets).sort((a, b) => a.ts - b.ts);
-  }, [traces, rangeStart, rangeEnd, granularity]);
-
-  // Cost by provider
+  // Cost by provider, over the 30 days its card names
   const costByProvider = useMemo(() => {
     const m: Record<string, number> = {};
-    traces.forEach((t) => {
+    lastDays(traces, KPI_DAYS, new Date()).forEach((t) => {
       m[t.llm_provider] = (m[t.llm_provider] ?? 0) + Number(t.cost_usd);
     });
     return Object.entries(m).map(([name, value]) => ({
@@ -342,10 +359,10 @@ function AnalyticsPage() {
     }));
   }, [traces]);
 
-  // Cost by agent
+  // Cost by agent, over the same 30 days
   const costByAgent = useMemo(() => {
     const m: Record<string, number> = {};
-    traces.forEach((t) => {
+    lastDays(traces, KPI_DAYS, new Date()).forEach((t) => {
       m[t.agent_name] = (m[t.agent_name] ?? 0) + Number(t.cost_usd);
     });
     return Object.entries(m)
@@ -383,7 +400,7 @@ function AnalyticsPage() {
             it right now. Sample data is deliberately not offered here: seeding from a failed read
             would mix example traces into an account that may hold real ones.
           </p>
-          <Button variant="outline" onClick={() => void load()}>
+          <Button variant="outline" onClick={() => void load(wantedSince)}>
             Try again
           </Button>
         </Card>
@@ -418,15 +435,11 @@ function AnalyticsPage() {
           description={ANALYTICS_DESCRIPTION}
           meta={
             <TitleCount>
-              {traceCountHeadline({ fetched: traces.length, total: exactTotal })}
+              {traceCountHeadline({ fetched: traces.length, total: exactTotal }, loadLabel)}
             </TitleCount>
           }
         />
-        {!windowComplete({ fetched: traces.length, total: exactTotal }) && (
-          <p className="mt-0.5 text-xs text-warning">
-            {traceKpiQualifier({ fetched: traces.length, total: exactTotal })}
-          </p>
-        )}
+        {kpiNote && <p className="mt-0.5 text-xs text-warning">{kpiNote}</p>}
       </div>
 
       {/* Admin-only: instance-wide spend by user and group */}
@@ -450,13 +463,13 @@ function AnalyticsPage() {
           icon={Cpu}
           label="Total tokens"
           value={`${((totalTokensIn + totalTokensOut) / 1000).toFixed(1)}K`}
-          subtext={`${(totalTokensIn / 1000).toFixed(0)}K in · ${(totalTokensOut / 1000).toFixed(0)}K out`}
+          subtext={`${(totalTokensIn / 1000).toFixed(0)}K in · ${(totalTokensOut / 1000).toFixed(0)}K out, last 30 days`}
         />
         <KpiCard
           icon={Gauge}
           label="Avg latency"
           value={`${avgLatency}ms`}
-          subtext="p50 across all models"
+          subtext="mean across all models, last 30 days"
         />
         <KpiCard
           icon={Bot}
@@ -473,7 +486,9 @@ function AnalyticsPage() {
             <CardTitle className="text-base">Spend over time</CardTitle>
             <p className="text-xs text-muted-foreground">
               {rangeLabel} · bucketed by {granularity}
+              {fetching ? " · loading…" : ""}
             </p>
+            {chartNote && <p className="mt-0.5 text-xs text-warning">{chartNote}</p>}
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <div className="inline-flex rounded-md border border-border bg-background p-0.5">
@@ -537,11 +552,16 @@ function AnalyticsPage() {
                 contentStyle={tooltipStyle}
                 labelStyle={{ color: "var(--foreground)" }}
                 itemStyle={{ color: "var(--foreground)" }}
-                formatter={(v: number) => [formatUsd(v), "Cost"]}
+                formatter={(v: unknown) => [
+                  typeof v === "number" ? formatUsd(v) : "not loaded",
+                  "Cost",
+                ]}
               />
               <Area
                 type="monotone"
                 dataKey="cost"
+                // A bucket the read did not reach is a gap, not a fall to $0.
+                connectNulls={false}
                 stroke="var(--primary)"
                 strokeWidth={2}
                 fill="url(#costGradient)"
@@ -600,7 +620,7 @@ function AnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Cost by agent</CardTitle>
-            <p className="text-xs text-muted-foreground">Top 6 spenders</p>
+            <p className="text-xs text-muted-foreground">Top 6 spenders, last 30 days</p>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={260}>

@@ -9,6 +9,8 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -45,7 +47,56 @@ function EtlBuildingPage() {
         and what it can reach.
       </P>
 
+      <H2 id="building-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Somewhere to read from and somewhere to write to that the platform already knows: a
+            source crawled in the <DocLink to="/docs/data/catalog">Data Catalog</DocLink>, a
+            warehouse or database connection, a platform dataset, or a lakehouse table. A sample
+            pipeline needs none of these; it uses the bundled demo datasets.
+          </>,
+          <>
+            Any credential the pipeline needs (an API token, a bucket key) saved under{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>: a pipeline names secrets, never values.
+          </>,
+          <>
+            For the AI assist panel, a model you can use (see{" "}
+            <DocLink to="/docs/models">Models</DocLink>).
+          </>,
+        ]}
+      />
+
       <H2 id="building">Building one</H2>
+      <Steps
+        items={[
+          {
+            title: "Start a pipeline",
+            body: (
+              <>
+                On <strong>ETL Pipelines</strong>, press <strong>New pipeline</strong>. Give it a{" "}
+                <strong>Name</strong> (required; for example <C>orders_daily</C>), then choose{" "}
+                <strong>Visual canvas</strong> (sources, transforms, targets) or{" "}
+                <strong>Code</strong> (hand-written or AI-generated Python), or pick a sample
+                pipeline instead. Press <strong>Create</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Build it",
+            body: "On the canvas, add nodes and connect them, as below; in code, write the entrypoint. Save as you go: a graph that does not compile yet still saves.",
+          },
+          {
+            title: "Run it",
+            body: (
+              <>
+                A first run by hand, then a schedule: see{" "}
+                <DocLink to="/docs/etl/running">Running and scheduling</DocLink>.
+              </>
+            ),
+          },
+        ]}
+      />
       <H3 id="canvas">The visual canvas</H3>
       <P>
         A pipeline is a graph: source nodes on the left, transform nodes in the middle, target nodes

@@ -53,6 +53,7 @@ function SwarmsPage() {
             title: "Build a swarm",
             body: "Agents and steps joined on a canvas, with state that flows through them all.",
             links: [
+              { to: "/docs/swarms", hash: "first-swarm", label: "Build your first swarm" },
               { to: "/docs/swarms", hash: "worked-example", label: "Follow a worked example" },
               { to: "/docs/swarms/nodes", hash: "flow-state", label: "Pass values between steps" },
               { to: "/docs/swarms/nodes", hash: "nodes", label: "Choose the right node" },
@@ -114,12 +115,21 @@ function SwarmsPage() {
         the <strong>inspector</strong> on the right, and configure it there. Connect nodes by
         dragging from one handle to another.
       </P>
+      <P>
+        On a narrow window the canvas keeps the room: the palette starts hidden below about 1,100
+        pixels of page (the first button on the canvas toolbar shows and hides it), the inspector
+        opens over the canvas instead of beside it below about 1,000, and the Run panel stacks its
+        input, events and output when it is too narrow for three columns. The minimap in the bottom
+        corner steps aside below about 770 pixels, where it would cover the graph.{" "}
+        <strong>Fit view</strong> in the canvas&apos;s corner zooms out as far as a template&apos;s
+        whole graph needs.
+      </P>
       <Shot
-        src="/docs-shots/swarms/canvas.jpg"
-        alt="The swarm canvas with the Support Copilot template open: the node palette on the left, the graph in the middle with a guided tour open at Step 1, Input, the selected node's inspector on the right, and the Run swarm panel below with the template's sample question"
-        width={670}
-        height={380}
-        caption="Build → Agent Swarms. Palette, canvas, inspector and the Run panel; a template opens with a guided tour of its nodes."
+        src="/docs-shots/swarms/canvas.png"
+        alt="The swarm canvas with the Support Copilot template open in an 800-pixel window: the toolbar with Gallery, the swarm's name, Save, Chat, Deploy and Run; the whole graph from Customer request through Intake router, KB retrieval, Grounded answerer, Answer judge, Confident enough?, Account assistant and Human approval to Reply sent; and the Run swarm panel below with the template's sample question"
+        width={800}
+        height={752}
+        caption="Build → Agent Swarms in an 800-pixel window, with the sidebar collapsed: the palette hidden, the whole graph after Fit view, and the Run panel holding the template's sample question. Click any node to open its inspector."
       />
 
       <H2 id="concepts">Key concepts</H2>
@@ -178,6 +188,119 @@ function SwarmsPage() {
         ]}
       />
 
+      <H2 id="first-swarm">Tutorial: your first swarm in fifteen minutes</H2>
+      <P>
+        Two agents in a line: a researcher that lists facts, and an editor that turns them into a
+        short explainer. You will add and connect nodes, name the value one step hands the next, run
+        it, and see each step&apos;s output and cost. No data, keys or tools are needed.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create an empty swarm",
+            body: (
+              <>
+                Open <strong>Build → Agent Swarms</strong> and press <strong>New swarm</strong>. The
+                canvas opens on an empty graph called <C>Swarm N</C>; click the name in the toolbar
+                and call it <C>Draft and edit</C>.
+              </>
+            ),
+          },
+          {
+            title: "Add four nodes",
+            body: (
+              <>
+                In the node palette, click <strong>Input</strong>, then <strong>Agent</strong>{" "}
+                twice, then <strong>Output</strong>. A click drops each node in the middle of what
+                you can see, so they land on top of one another; press{" "}
+                <strong>Auto-arrange nodes</strong> on the toolbar and they stand in a column in the
+                order you added them. (On a narrow window, show the palette first with the button at
+                the start of the toolbar.)
+              </>
+            ),
+          },
+          {
+            title: "Connect them",
+            body: (
+              <>
+                Each node has a handle at the top marked IN and one at the bottom marked OUT. Drag
+                from Input&apos;s OUT to the first Agent&apos;s IN, then from that Agent to the
+                second, then from the second to Output. An edge does two things: it sets the order
+                the steps run in, and it makes the step it points to read the step it comes from.
+                Click the Output node and its <strong>Inputs</strong> already name the second
+                Agent&apos;s variable.
+              </>
+            ),
+          },
+          {
+            title: "Make the first agent the researcher",
+            body: (
+              <>
+                Click the first Agent to open its inspector. Set <strong>Label</strong> to{" "}
+                <C>Researcher</C>, and <strong>System prompt</strong> to{" "}
+                <C>
+                  List five facts a beginner needs about the topic you are given. One per line,
+                  nothing else.
+                </C>{" "}
+                Set <strong>Output variable</strong> to <C>notes</C>: that is the name the rest of
+                the swarm can read its answer by. When you leave the field, the editor&apos;s Inputs
+                follow the new name.
+              </>
+            ),
+          },
+          {
+            title: "Make the second agent the editor",
+            body: (
+              <>
+                Click the second Agent. <strong>Label</strong>: <C>Editor</C>.{" "}
+                <strong>System prompt</strong>:{" "}
+                <C>
+                  The reader asked about: {"{{input}}"}. Turn the notes you are given into a
+                  120-word explainer for them. Keep every fact and add none.
+                </C>{" "}
+                <strong>Inputs</strong> already reads <C>notes</C>, so its message is the
+                researcher&apos;s list; <C>{"{{input}}"}</C> in the prompt is the question the run
+                started with, which any step can name. Set <strong>Output variable</strong> to{" "}
+                <C>explainer</C>, and the Output node&apos;s Inputs follow.
+              </>
+            ),
+          },
+          {
+            title: "Save and run",
+            body: (
+              <>
+                Press <strong>Save</strong>. In the <strong>Run swarm</strong> panel under the
+                canvas, type <C>How a heat pump works</C> and press <strong>Run</strong>. Each node
+                lights up as it runs; the events list shows it starting and finishing, and the
+                editor&apos;s answer appears as the final output.
+              </>
+            ),
+          },
+          {
+            title: "Read what each step did",
+            body: (
+              <>
+                Click the Researcher: <strong>Last output</strong> in its inspector shows the five
+                lines it handed on. Compare them with the explainer: every fact in the explainer
+                should be one of the five. Then open{" "}
+                <DocLink to="/docs/swarms/running" hash="running">
+                  the run&apos;s trace
+                </DocLink>{" "}
+                for each step&apos;s tokens and cost.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        Then change one thing at a time and run again: give the editor a different model, ask the
+        researcher for ten facts and the editor for 60 words, or remove <C>notes</C> from the
+        editor&apos;s Inputs (with no inputs, a node is given the previous node&apos;s output, which
+        here is the same thing; with two upstream steps it would not be). If a run&apos;s final
+        output is your own question, click Output: a name in amber under Inputs is one no step sets,
+        and <C>input</C> there is the question itself.
+      </P>
+
       <H2 id="worked-example">Worked example — a support triage swarm</H2>
       <Diagram caption="Router splits by intent; refunds pass a human gate before the API call.">{`input ──▶ extract ──▶ router ─┬─[billing]──▶ agent(billing) ──┐
         (customer,          │                                │
@@ -190,65 +313,79 @@ function SwarmsPage() {
       <Steps
         items={[
           {
-            title: "input",
+            title: "Input",
             body: (
               <>
-                One field: <C>message</C>, type <C>textarea</C>, required.
+                Under <strong>Start form (typed inputs)</strong>, press <strong>Add field</strong>:
+                name <C>message</C>, type <C>textarea</C>, and tick its required box. The Run panel
+                then asks for it, and the run cannot start without it.
               </>
             ),
           },
           {
-            title: "extract",
+            title: "Extract (JSON)",
             body: (
               <>
-                Schema as shown above. <C>outputVar</C> = <C>ticket</C>. Now{" "}
-                <C>{"{{ticket.refund_amount}}"}</C> is available downstream.
+                Under <strong>Fields to extract</strong>, add <C>customer</C>, <C>order_id</C> and{" "}
+                <C>refund_amount</C>, each with a line saying what to look for. Set{" "}
+                <strong>Output variable</strong> to <C>ticket</C>. Every later step can now read{" "}
+                <C>{"{{ticket.refund_amount}}"}</C>.
               </>
             ),
           },
           {
-            title: "router",
+            title: "Router agent",
             body: (
               <>
-                Three outgoing edges labelled <C>billing</C>, <C>technical</C>, <C>refund</C>.
-                routerPrompt: <em>"Classify this message as billing, technical or refund."</em>{" "}
-                Model: a small fast one — this is classification, so temperature 0.
+                Draw three edges out of it and click each to label it: <C>billing</C>,{" "}
+                <C>technical</C>, <C>refund</C>. <strong>Router prompt</strong>:{" "}
+                <em>Classify this message as billing, technical or refund.</em> Pick a small, fast
+                model and set <strong>Temperature</strong> to 0: this is classification, and the
+                same message should always take the same route.
               </>
             ),
           },
           {
-            title: "agent nodes",
+            title: "Agent (billing, technical)",
             body: (
               <>
-                Each links a saved agent and sets its own <C>knowledgeBaseId</C>. All write to{" "}
-                <C>outputVar</C> = <C>reply</C>.
+                Each starts from a saved agent (<strong>Import from agent library</strong>) and sets
+                its own <strong>Knowledge base</strong>: billing policies for one, product docs for
+                the other. Both set <strong>Output variable</strong> to <C>reply</C>, since only one
+                of them runs.
               </>
             ),
           },
           {
-            title: "approval",
+            title: "Approval",
             body: (
               <>
-                Title "Approve refund", risk <C>high</C>, approverGroupIds = your finance group. No
-                timeout, so it waits.
+                <strong>Approval title</strong> <C>Approve refund</C>, <strong>Risk level</strong>{" "}
+                High, and your finance group under <strong>Approvers</strong>. Leave{" "}
+                <strong>Timeout</strong> empty: the run waits in the approvals inbox until someone
+                decides.
               </>
             ),
           },
           {
-            title: "http",
+            title: "HTTP request",
             body: (
               <>
-                POST to your refunds API with{" "}
-                <C>Authorization: Bearer {"{{secret:REFUND_API_TOKEN}}"}</C>. onError <C>fail</C> —
-                a silently failed refund is worse than a stopped run.
+                <strong>Method &amp; URL</strong>: POST to your refunds API. Under{" "}
+                <strong>Headers</strong>,{" "}
+                <C>Authorization: Bearer {"{{secret:REFUND_API_TOKEN}}"}</C>, a{" "}
+                <DocLink to="/docs/secrets">secret</DocLink> named in the header, never pasted into
+                it. Keep <strong>On failure</strong> at <strong>Fail the run</strong>: a refund that
+                silently did not happen is worse than a stopped run.
               </>
             ),
           },
           {
-            title: "merge → output",
+            title: "Merge (aggregator) → Output",
             body: (
               <>
-                mergeMode <C>first</C>, since exactly one branch ran.
+                <strong>Combine strategy</strong>: <strong>First non-empty</strong>, since exactly
+                one branch ran and the others produced nothing.
               </>
             ),
           },
@@ -303,7 +440,8 @@ function SwarmsPage() {
             "Function node times out",
             "Loop or heavy work in sandbox",
             <>
-              Raise <C key="t">functionTimeoutMs</C>, or move the work to an http node.
+              Raise the node&apos;s <strong>Timeout (ms)</strong> (up to 5,000), or move the work to
+              an http node.
             </>,
           ],
           [

@@ -7,6 +7,7 @@ import {
   H2,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -48,16 +49,50 @@ function SwarmsRunningPage() {
         graph is drawn: running it, putting it to work, and checking it still answers well.
       </P>
 
+      <H2 id="running-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A swarm on the canvas: one of your own, or a template from the gallery (see{" "}
+            <DocLink to="/docs/swarms">Swarm Canvas</DocLink>).
+          </>,
+          <>
+            A model every agent node may use. A node whose model cannot run for you runs on the
+            platform&apos;s default model, and its trace says so.
+          </>,
+          <>
+            For an approval node, someone to decide: the run waits in the approvals inbox until a
+            person does.
+          </>,
+          <>
+            To deploy behind an endpoint or a schedule, the swarm saved: publishing pins the last
+            saved version, not unsaved edits on the canvas.
+          </>,
+        ]}
+      />
+
       {/* ── RUNNING ── */}
       <H2 id="running">Running and observing</H2>
       <Steps
         items={[
           {
+            title: "Give it an input",
+            body: (
+              <>
+                The <strong>Run swarm</strong> dock sits under the canvas. Type the swarm&apos;s
+                input in its box, or press <strong>Use example input</strong> on a template; a swarm
+                whose Start node defines fields shows a form instead.
+              </>
+            ),
+          },
+          {
             title: "Run it",
             body: (
               <>
-                On the canvas, select <strong>Run swarm</strong>. The Run panel asks for the
-                swarm&apos;s input, then lights each node as it runs.
+                Press <strong>Run</strong> (<strong>Stop</strong> while it runs). Each node lights
+                as it runs, the middle column streams the run&apos;s events, the right column shows
+                the final output, and a meter in the dock&apos;s header adds up tokens and cost.
+                Leave <strong>Trace</strong> ticked to record the run for the trace canvas.
               </>
             ),
           },

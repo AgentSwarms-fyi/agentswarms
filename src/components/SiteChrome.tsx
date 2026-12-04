@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Mail, LayoutDashboard } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { cn } from "@/lib/utils";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 
 function XIcon({ className }: { className?: string }) {
@@ -165,21 +166,51 @@ export function SiteFooter() {
 }
 
 // Slimmer header used on /about, /contact, /privacy, /pricing, /curriculum etc.
-export function SiteHeader() {
+export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) {
   const { isAuthenticated, loading } = useAuth();
+  // The handbook's bar is the app's own chrome — near-black, full width —
+  // so the docs read as part of the product rather than a marketing page,
+  // and the page under it can use the whole window.
+  const docs = variant === "docs";
   return (
-    <nav className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-        <Link to="/" className="inline-flex items-center gap-2 font-semibold">
-          <img
-            src={agentSwarmsLogo}
-            alt="AgentSwarms AI School logo"
-            width={32}
-            height={32}
-            className="h-8 w-8 shrink-0 rounded-lg object-cover"
-          />
-          <span>AgentSwarms</span>
-        </Link>
+    <nav
+      data-docs-chrome={docs ? "" : undefined}
+      className={
+        docs
+          ? "sticky top-0 z-50 border-b border-white/10 bg-docs-chrome text-docs-chrome-foreground"
+          : "sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md"
+      }
+    >
+      <div
+        className={
+          docs
+            ? "flex h-14 items-center justify-between px-4 sm:px-6"
+            : "mx-auto flex h-16 max-w-7xl items-center justify-between px-6"
+        }
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/" className="inline-flex items-center gap-2 font-semibold">
+            <img
+              src={agentSwarmsLogo}
+              alt="AgentSwarms AI School logo"
+              width={32}
+              height={32}
+              className={cn("shrink-0 rounded-lg object-cover", docs ? "h-7 w-7" : "h-8 w-8")}
+            />
+            <span>AgentSwarms</span>
+          </Link>
+          {docs ? (
+            <>
+              <span aria-hidden className="h-5 w-px bg-white/20" />
+              <Link
+                to="/docs"
+                className="truncate text-sm font-medium text-docs-chrome-muted hover:text-docs-chrome-foreground"
+              >
+                Documentation
+              </Link>
+            </>
+          ) : null}
+        </div>
         <div className="flex items-center gap-4 text-sm text-muted-foreground sm:gap-5">
           <Link to="/docs" className="hidden hover:text-foreground sm:inline">
             Docs

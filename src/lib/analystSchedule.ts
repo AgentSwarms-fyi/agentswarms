@@ -28,8 +28,45 @@
 // confident as a correct one.
 import { scenarioDelta, type MetricDelta } from "@/lib/analystScenario";
 import type { AnalystStep, AnalystTurn } from "@/lib/aiAnalyst";
+import { nextRunAfter } from "@/lib/biScheduleCadence";
 
 export type ScheduleCadence = "hourly" | "daily" | "weekly";
+
+/**
+ * The row Schedule, Update, Pause and Resume store (R595).
+ *
+ * It carries the next run. Without one the table's default applied, the
+ * moment of saving, so the scheduler's next pass ran it: an "every Monday at
+ * 06:00 UTC" schedule saved on a Friday ran that Friday (measured on 8080), and
+ * an Update from 06:00 to 09:00 left the next run at 06:00. The time comes
+ * from the function the server advances a schedule with after each run, so the
+ * dialog and the runner never disagree about when "Monday at 06:00" is.
+ * Recomputed on Resume too: a schedule paused for a month does not run the
+ * moment it is resumed.
+ */
+export function scheduleRow(
+  s: {
+    threadId: string;
+    userId: string;
+    enabled: boolean;
+    cadence: ScheduleCadence;
+    atHour: number;
+    weekday: number;
+    emailReport: boolean;
+  },
+  now: Date,
+) {
+  return {
+    thread_id: s.threadId,
+    user_id: s.userId,
+    enabled: s.enabled,
+    cadence: s.cadence,
+    at_hour: s.atHour,
+    weekday: s.weekday,
+    email_report: s.emailReport,
+    next_run_at: nextRunAfter(s.cadence, s.atHour, s.weekday, now).toISOString(),
+  };
+}
 
 /**
  * Why this analysis cannot be scheduled, or null when it can.

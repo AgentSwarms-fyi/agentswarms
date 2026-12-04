@@ -10,6 +10,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -54,33 +55,111 @@ function DebuggingDoc() {
         description="Every run on the platform — playground chats, swarm nodes, notebook calls — is recorded as a trace. Reading traces is the core debugging skill in agentic systems, and the one course environments almost never let you practice."
       />
 
+      <H2 id="debugging-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A signed-in account. <strong>Traces &amp; Logs</strong> shows your own calls; nothing
+            needs turning on, because every model call is recorded as it happens.
+          </>,
+          <>
+            At least one call to read: send a message in{" "}
+            <DocLink to="/docs/playground">Agent Chat</DocLink>, or run a swarm. Swarm runs are
+            listed under <strong>Swarm Traces</strong> (see <a href="#swarm-traces">Swarm traces</a>{" "}
+            below).
+          </>,
+        ]}
+      />
+
       <H2 id="traces-table">The traces table</H2>
       <P>
-        <DocLink to="/traces">/traces</DocLink> lists every run with the agent name, provider and
-        model, latency, tokens in and out, dollar cost, status, and timestamp. Sort or scan for the
-        rows that look wrong — the red statuses, the latency outliers, the runs that cost ten times
-        their neighbours.
+        <DocLink to="/traces">Traces &amp; Logs</DocLink> lists your calls newest first, 25 to a
+        page. It loads the most recent 1,000 in the chosen date range; when there are more, a line
+        under the title says so, and the filters and counts cover only the loaded ones. Scan for the
+        rows that look wrong (an error status, a latency outlier, a call that cost ten times its
+        neighbours) and click one to open it.
       </P>
-
-      <H2 id="trace-detail">What a trace contains</H2>
-      <P>Selecting a run opens the full record:</P>
+      <Table
+        headers={["Column", "What it shows"]}
+        rows={[
+          ["Timestamp", "When the call was made, to the second."],
+          [
+            "Source",
+            "The agent, swarm or feature that made the call. The model calls inside one chat turn (its tool rounds) sit under the turn, indented and marked ↳.",
+          ],
+          [
+            "Model",
+            "The model that answered. A fallback badge means the chosen model could not run and the platform's default answered instead (see Model fallback below).",
+          ],
+          ["Latency", "How long the call took."],
+          [
+            "Tokens",
+            "Tokens in / tokens out. On a chat turn, the whole turn including its tool rounds; hover for the number of rounds.",
+          ],
+          ["Status", "ok, stopped (cancelled by the person) or error."],
+          [
+            "Cost",
+            "The estimated dollar cost. unpriced means no price is known for the model: the amount is missing, not zero. A +? after an amount means part of the turn is unpriced.",
+          ],
+        ]}
+      />
       <FieldList
         items={[
           {
-            name: "Metrics",
-            body: "Latency, tokens in, tokens out, and cost computed from model pricing — attributed to the user, agent and credential that caused it.",
+            name: "Search",
+            body: "Matches the prompt, the source and the model of the loaded traces.",
+            example: "gpt-4o",
           },
           {
-            name: "Resolved system prompt",
-            body: "What the model was ACTUALLY told, after retrieval, memory and routing guidance were folded in — not the template you configured. Usually the most surprising part of the record, and the first thing to read.",
+            name: "Source",
+            default: "All sources",
+            body: "One agent, swarm or feature.",
+          },
+          {
+            name: "Model",
+            default: "All models",
+            body: "One model.",
+          },
+          {
+            name: "Date range",
+            default: "Last 90 days",
+            limits: "Last 24h, 7 days, 30 days or 90 days",
+            body: "Which calls are loaded. Narrow it when the line under the title says not every trace is loaded.",
+          },
+          {
+            name: "Notebooks",
+            body: "A toggle that shows only the calls made from notebooks; its badge counts them.",
+          },
+        ]}
+      />
+
+      <H2 id="trace-detail">What a trace contains</H2>
+      <P>Selecting a run opens the full record, in this order:</P>
+      <FieldList
+        items={[
+          {
+            name: "Latency, tokens and cost",
+            body: "How long the call took, the tokens in and out, and the cost, attributed to the user, agent and credential that caused it. On a chat turn that used tools, the figures are the whole turn: the answer and every call the model made while using tools, with a line under them saying how many calls. Each of those calls is also its own row under the turn in the table, marked ↳.",
+          },
+          {
+            name: "Prompt",
+            body: "The message the turn answered, as it was kept: personal data the agent's guardrails take out of prompts is already replaced with placeholders here.",
+          },
+          {
+            name: "Provenance",
+            body: "What the answer read: each knowledge-base search, table query or other data read, with where it read from and how (for example kb.search on a collection, via auto_rag). See the next section.",
           },
           {
             name: "Tool calls",
-            body: "Each tool the model called, with the arguments it chose and the result it got back. If a tool you expected is never called, check the request payload to confirm it was offered at all.",
+            body: "Each tool the model called, with the arguments it chose, followed by the result it got back (marked result, or failed). The number in the heading counts the calls, not the results. If a tool you expected is never called, check the request payload to confirm it was offered at all.",
           },
           {
-            name: "Request / response payloads",
-            body: "The raw provider request and response. This is the ground truth: the exact message array, parameters, and tool definitions the model actually received, and exactly what it returned.",
+            name: "Request payload",
+            body: "What the turn ran with. For an Agent Chat turn: the provider and model, the agent, the temperature and reply cap the turn used, the message array, the system prompt as configured and as resolved, citations, and the memory settings. The resolved system prompt is what the model was actually told, after retrieval, memory and routing guidance were folded in: a knowledge-base answer's passages are in it, under === SOURCES ===, numbered as the answer cites them. It is usually the most surprising part of the record, and the first thing to read.",
+          },
+          {
+            name: "Response payload",
+            body: "A preview of the answer: its first 2,000 characters. Personal data the agent's guardrails redact from answers is redacted here too. Left out when prompt bodies are turned off (see Retention below).",
           },
           {
             name: "Error",
@@ -160,12 +239,25 @@ function DebuggingDoc() {
 
       <H2 id="playground-inspector">The playground inspector</H2>
       <P>
-        While chatting in the <DocLink to="/docs/playground">Playground</DocLink>, the inspector
-        panel shows the same information live, in three tabs: the latest request/response exchange,
-        the stream of tool events as they happen (with a running call count), and the trace for the
-        current conversation. For swarm runs, the{" "}
+        While chatting in <DocLink to="/docs/playground">Agent Chat</DocLink>, press{" "}
+        <strong>Inspector</strong> at the top right; its number counts the latest answer&apos;s tool
+        calls. The panel shows the same information live, in three tabs. <strong>Request</strong> is
+        what the page sent and what came back, event by event. <strong>Tools</strong> lists each
+        call with its arguments and result as it happens. <strong>Trace</strong> is the latest
+        turn&apos;s record: latency, the whole turn&apos;s tokens and cost, the model, and the
+        calls. The{" "}
+        <DocLink to="/docs/concepts" hash="see-the-loop">
+          watch the loop run
+        </DocLink>{" "}
+        tutorial walks through all three. For swarm runs, the{" "}
         <DocLink to="/docs/analytics">observability view</DocLink> adds the per-node timeline.
       </P>
+      <Callout kind="info" title="Why the answer's own row can say $0">
+        A turn that uses tools is several calls to the model: one for each round of tool calls, and
+        the answer. When the answer is the last round&apos;s text sent on, its own row records $0
+        and no tokens, so the spend is counted once, on the rounds; budgets and spend reports add
+        the rounds. The table, the detail and the chat&apos;s Trace tab all show the whole turn.
+      </Callout>
 
       <Callout kind="why">
         An agent's explanation of its own reasoning is generated text — it is a plausible story

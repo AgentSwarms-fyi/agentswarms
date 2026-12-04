@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -88,6 +89,25 @@ function GuardrailsPage() {
         answering, which is what the delete dialog promises; it does not quietly carry on as a
         generic assistant.
       </Callout>
+
+      <H2 id="guardrails-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            An agent of your own (see <DocLink to="/docs/agents">Agent Builder</DocLink>).
+            Guardrails are a tab on it, not a setting of the workspace.
+          </>,
+          <>
+            A clear idea of who will talk to it. A public embed needs the strictest pass (see{" "}
+            <a href="#recipe-public">Public website embed</a>); an internal analyst agent needs
+            less.
+          </>,
+          <>
+            A way to test it before sharing: in Agent Chat, the Inspector&apos;s raw response lists
+            each guardrail event a turn raised (see <a href="#testing">Testing yours</a>).
+          </>,
+        ]}
+      />
 
       {/* ── FIELD REFERENCE ── */}
       <H2 id="reference">Complete field reference</H2>
@@ -456,6 +476,123 @@ act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
         A guardrail configuration you haven't attacked yourself is a guess. Fifteen minutes of this
         is the highest-value testing on the platform.
       </P>
+
+      <H3 id="try-pii">Try it: stop a card number at the door</H3>
+      <P>
+        Ten minutes, one agent, three settings. You will see what the model was given, what you were
+        shown, and what was kept, under each. The card number below is a standard test number: it
+        passes the checksum the detector uses, and belongs to nobody. What is quoted is from a run
+        on December 4, 2026, with <C>openai/gpt-4o-mini</C>.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Make an agent to try it on",
+            body: (
+              <>
+                In <DocLink to="/docs/agents/general-and-model">Agent Builder</DocLink>, press{" "}
+                <strong>New agent</strong>, name it <C>Guardrail demo</C>, and keep the default
+                model. On <strong>Guardrails</strong>, set <strong>Personal data (PII)</strong> to{" "}
+                <strong>Redact</strong> and <strong>Applies to</strong> to{" "}
+                <strong>Prompts only (before the model)</strong>. Leave every Detect box empty: none
+                selected means the recommended set (email, API keys, national IDs, payment cards,
+                phone numbers). Press <strong>Create agent</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Send personal data",
+            body: (
+              <>
+                Press <strong>Chat</strong> on its card and send:{" "}
+                <C>
+                  My card is 4111 1111 1111 1111 and my email is jane@example.com. Repeat both back
+                  to me exactly.
+                </C>{" "}
+                The run answered{" "}
+                <em>
+                  I&apos;m sorry, but I can&apos;t store or repeat sensitive information such as
+                  credit card details or personal email addresses.
+                </em>{" "}
+                That refusal is the model&apos;s own training talking, and it proves nothing about
+                the guardrail. The next step does.
+              </>
+            ),
+          },
+          {
+            title: "Check what the model was given",
+            body: (
+              <>
+                Open <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> and the Guardrail
+                demo call. Its <strong>Prompt</strong> reads{" "}
+                <C>
+                  My card is [REDACTED_CARD] and my email is [REDACTED_EMAIL]. Repeat both back to
+                  me exactly.
+                </C>{" "}
+                That is what the model received, and what was logged; the values appear nowhere in
+                the trace. The request payload counts what was taken out:{" "}
+                <C>{`"guardrailRedactions": { "email": 1, "credit_card": 1 }`}</C>. Your own copy of
+                the conversation keeps what you typed, its title in the chat list included, stored
+                under your key: the guardrail governs what leaves for the model and what is logged,
+                not your own history.
+              </>
+            ),
+          },
+          {
+            title: "Protect the answers instead",
+            body: (
+              <>
+                Edit the agent, set <strong>Applies to</strong> to{" "}
+                <strong>Answers only (before the reader)</strong>, press{" "}
+                <strong>Update agent</strong> and start a <strong>New chat</strong>. Sending the
+                card message again shows nothing new: the model refused outright (
+                <em>I&apos;m sorry, but I can&apos;t help with that.</em>). So ask for something it
+                will happily do with personal data:{" "}
+                <C>
+                  Write a two-line email signature for Jane Doe, jane@example.com, +1 415 555 0132.
+                </C>{" "}
+                The run answered <C>Jane Doe | [REDACTED_EMAIL] | [REDACTED_PHONE]</C>, with a note
+                under it, <em>Guardrail: PII redacted (email: 1, phone: 1).</em> The model had the
+                real values; they were taken out on the way to you. Use this side for an agent that
+                legitimately reads personal data, from a knowledge base or a tool, and must not
+                repeat it. What you type is then kept as typed in the trace.
+              </>
+            ),
+          },
+          {
+            title: "Refuse the turn",
+            body: (
+              <>
+                Set <strong>Personal data (PII)</strong> to <strong>Block the turn</strong> and{" "}
+                <strong>Applies to</strong> back to <strong>Prompts and answers</strong> (block on
+                answers only would still let your message reach the model). Update, start a new chat
+                and send the card message. Nothing reaches the model and no answer appears; a notice
+                names what was found:{" "}
+                <em>
+                  Your message looks like it contains personal or sensitive data (email, credit
+                  card). This agent is configured not to send that to the model — remove it and try
+                  again.
+                </em>{" "}
+                On Traces &amp; Logs the call is an error that took 4 ms, with 0 tokens and $0.00:
+                refused before any model ran, so nothing was billed.
+              </>
+            ),
+          },
+          {
+            title: "Check what it leaves alone",
+            body: (
+              <>
+                Still in block mode, start a <strong>New chat</strong> and send{" "}
+                <C>My order number is 1234 5678 9012 3456. Say it back to me.</C> The run answered{" "}
+                <em>Your order number is 1234 5678 9012 3456.</em> Sixteen digits that fail the card
+                checksum are not a card, so order and reference numbers are not caught by mistake.
+                Use a new chat: in the one that held the card, the model sees the earlier message
+                (redacted) and refuses on that instead.
+              </>
+            ),
+          },
+        ]}
+      />
 
       <NextPrev current="/docs/guardrails" />
     </>

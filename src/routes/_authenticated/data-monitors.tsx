@@ -53,6 +53,7 @@ import {
   MONITOR_KIND_LABEL,
   MONITOR_SCHEDULES,
   MONITOR_SEVERITIES,
+  monitorScheduleProblem,
   type MonitorConfig,
   type MonitorKind,
 } from "@/utils/dataMonitors/core";
@@ -108,6 +109,17 @@ type Sources = {
   };
   warehouses: { id: string; name: string; provider: string }[];
 };
+
+/** Why an active monitor's schedule never comes round, without a closing full stop. */
+function neverRunsReason(m: {
+  schedule: string;
+  cron_expr: string | null;
+  timezone: string | null;
+  is_active: boolean;
+}): string | null {
+  if (!m.is_active) return null;
+  return monitorScheduleProblem(m.schedule, m.cron_expr, m.timezone)?.replace(/\.$/, "") ?? null;
+}
 
 function StatusChip({ status }: { status: string | null | undefined }) {
   if (status === "ok") return <Badge className="bg-emerald-600 hover:bg-emerald-600">ok</Badge>;
@@ -438,6 +450,14 @@ function DataMonitorsPage() {
                           m.schedule
                         )}
                         {!m.is_active ? <div className="text-muted-foreground">paused</div> : null}
+                        {neverRunsReason(m) ? (
+                          <p
+                            data-schedule-problem
+                            className="mt-1 max-w-[14rem] text-amber-700 dark:text-amber-400"
+                          >
+                            Never runs on its own: {neverRunsReason(m)}. Edit it to fix.
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
@@ -762,8 +782,14 @@ function NewMonitorDialog({
   }, [kind, column, timestampColumns]);
 
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
+  // Said under the box as it is typed; an empty box is said on Create.
+  const timezone = editing?.timezone ?? null;
+  const cronProblem =
+    schedule === "cron" && cron.trim() ? monitorScheduleProblem("cron", cron, timezone) : null;
 
   async function submit() {
+    const scheduleProblem = monitorScheduleProblem(schedule, cron, timezone);
+    if (scheduleProblem) return toast.error(scheduleProblem);
     const isLake = sourceKind === "lakehouse";
     const schemaName = isLake ? (selectedLake?.schema ?? "") : schema.trim();
     const tableName = isLake ? (selectedLake?.table ?? "") : table.trim();
@@ -1175,7 +1201,15 @@ function NewMonitorDialog({
                   onChange={(e) => setCron(e.target.value)}
                   placeholder="*/30 * * * *"
                   className="font-mono"
+                  aria-invalid={cronProblem ? true : undefined}
                 />
+                {cronProblem ? (
+                  <p data-cron-problem className="text-xs text-amber-700 dark:text-amber-400">
+                    {cronProblem}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Read in {timezone || "UTC"}.</p>
+                )}
               </div>
             ) : null}
             <div className="space-y-1">

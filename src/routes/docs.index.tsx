@@ -45,7 +45,7 @@ function IntroductionPage() {
     <>
       <DocsHeader
         eyebrow="Getting started"
-        title="Documentation"
+        title="Introduction"
         description="AgentSwarms is a platform for building agentic AI on your own data — agents and multi-agent swarms, the knowledge and tables they work from, the dashboards beside them, and the controls that make all of it safe to hand to other people."
       />
 
@@ -91,6 +91,53 @@ function IntroductionPage() {
               { to: "/docs/embedding", label: "Embed an agent or dashboard" },
             ],
           },
+        ]}
+      />
+
+      <H2 id="learn-by-doing">Learn by doing</H2>
+      <P>
+        Five hands-on tutorials, in the order they build on each other. Each was run end to end on a
+        real install, and quotes what happened, including the answers that came out wrong and how
+        they were put right: that is where most of the learning is.
+      </P>
+      <Table
+        headers={["Tutorial", "Time", "What you will see"]}
+        rows={[
+          [
+            <DocLink key="q" to="/docs/quickstart">
+              Build your first agent
+            </DocLink>,
+            "30 min",
+            "An agent answering from your own data, with its sources and a trace of what it did.",
+          ],
+          [
+            <DocLink key="c" to="/docs/concepts" hash="see-the-loop">
+              Watch the loop run
+            </DocLink>,
+            "10 min",
+            "A model asking the platform to run tools, and a right tool given the wrong sum.",
+          ],
+          [
+            <DocLink key="k" to="/docs/knowledge" hash="first-kb">
+              Your first knowledge base
+            </DocLink>,
+            "10 min",
+            "A citation, a refusal to guess, and a cited answer that misread its source, fixed with one line.",
+          ],
+          [
+            <DocLink key="g" to="/docs/guardrails" hash="try-pii">
+              Stop a card number at the door
+            </DocLink>,
+            "10 min",
+            "What the model was given, what you were shown and what was kept, under each personal-data setting.",
+          ],
+          [
+            <DocLink key="s" to="/docs/swarms" hash="first-swarm">
+              Your first swarm
+            </DocLink>,
+            "15 min",
+            "Two agents in a line, one handing the other a named value, and each step's output and cost.",
+          ],
         ]}
       />
 

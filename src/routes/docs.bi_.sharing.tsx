@@ -4,10 +4,13 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -51,11 +54,33 @@ function BiSharingPage() {
         people who need it, and keeping it right.
       </P>
 
+      <H2 id="sharing-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A saved dashboard you own. Schedule, History and <strong>Publish &amp; share</strong>{" "}
+            are in the owner&apos;s toolbar only; someone it is shared with sees it read-only.
+          </>,
+          <>
+            On a self-hosted deployment, the scheduler running: refreshes, alerts and emails come
+            from it (<DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink>).
+          </>,
+          <>
+            For anything sent by email, mail set up on the server (
+            <DocLink to="/docs/self-hosting/configuration" hash="env-email">
+              Email delivery
+            </DocLink>
+            ).
+          </>,
+          <>To share with groups: IAM groups, which a superadmin creates under Admin → IAM.</>,
+        ]}
+      />
+
       <H2 id="alerts">Alerts and scheduled reports</H2>
       <UL>
         <li>
           <strong>Alerts</strong> — watch a metric against a threshold and notify when it crosses.
-          Delivered in-app and by email.
+          Delivered in-app, and by email to you when you turn on the alert&apos;s envelope.
         </li>
         <li>
           <strong>Scheduled refresh</strong> — rebuild imported data on a cadence, from every 5
@@ -120,13 +145,103 @@ function BiSharingPage() {
         against the model as it is now, from the toolbar as on a schedule. A metric whose definition
         was corrected shows the corrected numbers at the next refresh, whichever button ran it.
       </P>
+      <H3 id="schedule-alert-fields">Schedule &amp; alerts fields</H3>
+      <P>
+        Select <strong>Schedule</strong> in the dashboard&apos;s toolbar. Each change saves as you
+        make it; there is no Save button. The first refresh is the first time the schedule names,
+        and changing the time moves it.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Scheduled refresh",
+            body: "Switches the schedule on. Switching it off removes the schedule, after asking: its settings are not kept.",
+            default: "Off",
+          },
+          {
+            name: "How often",
+            body: "Every few minutes refreshes the data and checks alerts only; the emailed report and the what-changed note come with hourly, daily and weekly.",
+            default: "Daily",
+            limits: "Every 5, 15 or 30 minutes, Hourly, Daily or Weekly",
+          },
+          {
+            name: "Day",
+            body: "The day of a weekly refresh. Shown for weekly only.",
+            default: "Monday",
+          },
+          {
+            name: "Hour",
+            body: "The hour of a daily or weekly refresh, in UTC.",
+            default: "06:00 UTC",
+            limits: "00:00 to 23:00 UTC, on the hour",
+          },
+          {
+            name: "Email me a report after each refresh (KPIs + refresh summary)",
+            body: "Emails you the dashboard's KPIs and a summary of the refresh. Not offered for a refresh every few minutes.",
+            default: "Off",
+          },
+        ]}
+      />
+      <P>
+        Under <strong>Data alerts</strong>, build a rule from left to right and select{" "}
+        <strong>Add alert</strong>. Alerts are checked after each scheduled refresh: without a
+        schedule they are never checked, and the dialog says so. A rule notifies once when it trips
+        and again only after the condition has cleared.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Widget",
+            required: true,
+            body: "A chart widget with a query, named as it reads at the parameters' defaults; the alert checks it at those defaults.",
+          },
+          {
+            name: "Aggregation",
+            body: "How the widget's rows become one number: first, sum, avg, min, max or row count.",
+            default: "first",
+          },
+          {
+            name: "Column",
+            body: "The widget's column to aggregate. Not asked for row count.",
+          },
+          {
+            name: "Basis",
+            body: "latest values reads the refreshed rows; forecast (next periods) reads the projected periods of a single-series line or area widget.",
+            default: "latest values",
+          },
+          {
+            name: "Periods ahead",
+            body: "How many projected periods a forecast rule adds up. Shown for a forecast basis.",
+            default: "3",
+            limits: "At least 1",
+          },
+          {
+            name: "Operator",
+            body: "> greater than, ≥ at least, < less than, ≤ at most, = equals or ≠ not equal.",
+            default: "> greater than",
+          },
+          {
+            name: "Threshold",
+            required: true,
+            body: "The number the result is compared with.",
+            example: "50000",
+          },
+        ]}
+      />
+      <P>
+        Each rule is listed with a switch to turn it off and on, an envelope that also emails you
+        when it trips (off at first), and a bin that deletes it after asking. A rule that has
+        tripped shows <strong>triggered</strong> with the value it read.
+      </P>
       <H3 id="dashboard-schedule">Sending a dashboard on a schedule</H3>
       <P>
         <strong>Export</strong>, then <strong>Email on a schedule</strong>, sends the saved
         dashboard as a PDF attachment to the people you name, with the same timing, recipient rules,
         Preview PDF, Send to me, Send now and delivery log as{" "}
         <DocLink to="/docs/bi/reports#report-schedule">a report&apos;s schedule</DocLink>. Only the
-        dashboard&apos;s owner sees it.
+        dashboard&apos;s owner sees it. You choose when it is sent (every day, on weekdays, every
+        week on a day such as Monday, or every month on a day), the hour in a time zone, and the
+        people to email; each recipient gets an email of their own with the dashboard attached.
       </P>
       <UL>
         <li>
@@ -180,6 +295,26 @@ function BiSharingPage() {
       </P>
 
       <H2 id="sharing">Sharing, export and embedding</H2>
+      <Steps
+        items={[
+          {
+            title: "Select Publish & share in the dashboard's toolbar",
+            body: "Viewers see the saved data snapshots, never your connections or credentials.",
+          },
+          {
+            title: "To publish a public link, switch on Public link",
+            body: "Anyone with the link can view the dashboard, read-only, without signing in. Copy copies the link; Copy embed code copies an iframe of it without the app around it, for a page of your own. Switching it off disables the link.",
+          },
+          {
+            title: "Choose a Reader AI model",
+            body: "The text model signed-in viewers ask questions about the dashboard's data with. Groups you share with must be allowed it under IAM. The public link shows data only.",
+          },
+          {
+            title: "Tick groups under Share with groups, then Save group access",
+            body: "Members see the dashboard read-only in their BI Workspace. Unticking a group and saving removes its access. Access for one person is granted under Admin → IAM, and the dialog counts those grants.",
+          },
+        ]}
+      />
       <Table
         headers={["Method", "Who can see it", "Notes"]}
         rows={[
@@ -188,7 +323,11 @@ function BiSharingPage() {
             "Named users or IAM groups",
             "Read-only; respects the underlying data grants",
           ],
-          ["Public link", "Anyone with the URL", "No sign-in — treat the URL as the secret"],
+          [
+            "Public link",
+            "Anyone with the URL",
+            "No sign-in — treat the URL as the secret. Its embed code works on any site, unless the server's EMBED_FRAME_ANCESTORS names the sites",
+          ],
           ["Embed key", "Any site you allow", "Domain-restricted; see Web embedding"],
           [
             "Export",

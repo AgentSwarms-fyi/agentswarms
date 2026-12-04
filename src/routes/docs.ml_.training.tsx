@@ -5,10 +5,12 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -51,6 +53,26 @@ function MlTrainingPage() {
         <DocLink to="/docs/ml/predictions">Predictions</DocLink> is what happens once it exists.
       </P>
 
+      <H2 id="training-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A <DocLink to="/docs/lakehouse">lakehouse</DocLink> table, yours or shared with you,
+            with one row per example and the column you want to predict in it. With none, the wizard
+            reads &ldquo;No lakehouse tables yet&rdquo;: load one on the Lakehouse page or through
+            an <DocLink to="/docs/etl">ETL pipeline</DocLink> first.
+          </>,
+          <>
+            For a forecast, a date or timestamp column; for recommendations, a column naming the
+            user and one naming the item.
+          </>,
+          <>
+            Time: a job trains in a sandbox for up to its time budget, 30 minutes unless you or the
+            operator (<C>ML_TRAIN_TIME_BUDGET_MINUTES</C>) set another.
+          </>,
+        ]}
+      />
+
       <H2 id="prepare">Prepare a training set</H2>
       <P>
         The wizard&apos;s <strong>Prepare the data</strong> panel filters rows and fills, scales and
@@ -67,8 +89,12 @@ function MlTrainingPage() {
       <Steps
         items={[
           {
+            title: "Open the wizard",
+            body: "On ML Models, choose Train a model (Train your first model when there are none yet). The wizard has four steps, Data, Goal, Options and Review; Next moves on once the step is complete, and Back keeps what you entered.",
+          },
+          {
             title: "Data",
-            body: "Pick a lakehouse table you own or that was shared with you. The profile shows each column's kind, distinct count, nulls and samples.",
+            body: "Pick a lakehouse table you own or that was shared with you; Filter tables… narrows the list, which is grouped by schema. The profile shows each column's kind, distinct count, nulls and samples.",
           },
           {
             title: "Goal",
@@ -105,6 +131,158 @@ function MlTrainingPage() {
         model&apos;s owner is under a customer key in AWS KMS (on S3), the artifact, and the rows
         the run stages, are written under that key.
       </Callout>
+
+      <H3 id="goal-fields">Goal fields</H3>
+      <P>
+        <strong>Predict a column</strong> lists every column as a target. Identifiers, free text and
+        constant columns are greyed out; each of the others shows the task it suggests. Pick one,
+        then <strong>Classification</strong> (which category a row belongs to),{" "}
+        <strong>Regression</strong> (a number for each row) or <strong>Forecast</strong> (the next
+        periods of a series; offered only when the table has a date or timestamp column). A forecast
+        asks for more:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Time column",
+            body: "The date or timestamp the series runs along.",
+            default: "The table's first date column",
+          },
+          {
+            name: "Period",
+            body: "How the rows are bucketed: hourly, daily, weekly, monthly or quarterly, or read from the spacing of the dates.",
+            default: "automatic (from the dates)",
+          },
+          {
+            name: "Periods ahead",
+            body: "How far the forecast reaches, in periods.",
+            default: "12",
+            limits: "1 to 1,000",
+          },
+          {
+            name: "Rows in one period",
+            body: "How the rows that fall in one period combine: add up (totals) for amounts and counts, average for levels and rates.",
+            default: "add up (totals)",
+          },
+          {
+            name: "Forecast each",
+            body: "One forecast for the total, or one per value of a category column (a region, a product), each with its own method, beside the total. The 25 largest values are forecast one by one.",
+            default: "One series: the total",
+          },
+          {
+            name: "Known ahead (optional)",
+            body: "Number columns already planned for the periods ahead, such as a price, a promotion flag or a holiday count. Put the planned values in rows past the last actual, with the target left empty; the backtest shows whether they helped.",
+            limits: "At most 10",
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Number of groups (Find groups)",
+            body: "Leave it blank and the trainer tries two to ten groups and keeps the number with the best silhouette.",
+            default: "automatic",
+            limits: "2 to 50",
+          },
+          {
+            name: "Expected share of anomalies (%) (Find anomalies)",
+            body: "The share of rows flagged as anomalies. Every row gets a score either way.",
+            default: "2",
+            limits: "0.1 to 50",
+          },
+          {
+            name: "User column and Item column (Recommend items)",
+            body: "Each row is one interaction between a user and an item. Items the same users chose are recommended to each other's users; a user with no history gets the most popular items.",
+            required: true,
+          },
+          {
+            name: "Strength (optional) (Recommend items)",
+            body: "A number column, such as a rating, a quantity or an amount, that weighs each interaction.",
+            default: "every row counts once",
+          },
+        ]}
+      />
+
+      <H3 id="options-fields">Options fields</H3>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            body: "Filled in from the table and the goal, such as “orders · churned” or “orders · anomalies”, until you type your own.",
+            required: true,
+          },
+          {
+            name: "Description (optional)",
+            body: "What the model is for and who relies on it.",
+          },
+          {
+            name: "Features",
+            body: "The columns the model learns from (not shown for a forecast or a recommender). Identifier-like columns start unticked; the trainer also drops constant and empty columns, and says so.",
+            default: "Every other column, except identifiers",
+          },
+          {
+            name: "Are these rows ordered in time?",
+            body: "For classification and regression on a table with a date column. Yes, ordered by a column sorts the rows, keeps the most recent back for scoring, and trains every fold strictly before the rows it scores, so the score describes predicting forward.",
+            default: "No — rows are independent",
+          },
+          {
+            name: "Row filter (SQL WHERE)",
+            body: "Narrows the rows. Check runs it through the lakehouse guard as you and says how many rows match.",
+            example: "region = 'EU' AND net_usd > 0",
+          },
+          {
+            name: "Use a custom SELECT instead of a filter",
+            body: "Swaps the filter for Custom SELECT (advanced): any single SELECT over tables you can read, which must return the target column. Joins and derived columns are fine.",
+            default: "Off",
+          },
+          {
+            name: "Missing numbers / Missing categories",
+            body: "How gaps are filled: the median, the mean or 0 for numbers; the most frequent value, or a category of its own, for categories.",
+            default: "fill with the median / fill with the most frequent",
+          },
+          {
+            name: "Categories",
+            body: "One-hot (one column per value) or ordinal (one integer column).",
+            default: "one-hot",
+          },
+          {
+            name: "Numbers",
+            body: "Standardise (zero mean, unit variance).",
+            default: "On",
+          },
+          {
+            name: "Balance classes (classification)",
+            body: "Weights rare classes up, so a 95/5 split does not train a model that always says the 95.",
+            default: "Off",
+          },
+          {
+            name: "Clip target outliers (regression)",
+            body: "Winsorises the target to a percentile range for training.",
+            default: "Off; 1 to 99 when ticked",
+          },
+          {
+            name: "Hyperparameter tuning (classification and regression)",
+            body: "No tuning (each algorithm with its defaults), Quick search (six random trials, 3-fold) or Thorough search (twenty, 5-fold), on the two best candidates.",
+            default: "No tuning",
+          },
+          {
+            name: "Time budget (minutes)",
+            body: "Candidates stop being tried once 85% of it is spent; the best so far is kept.",
+            default: "ML_TRAIN_TIME_BUDGET_MINUTES (30)",
+          },
+          {
+            name: "Max training rows",
+            body: "Larger tables are reservoir-sampled down to it.",
+            default: "ML_TRAIN_MAX_ROWS (2,000,000)",
+            limits: "At least 100",
+          },
+        ]}
+      />
+      <P>
+        <strong>Review</strong> lists the name, task, table and target (or the user and item
+        columns) before you choose <strong>Train</strong>. Every choice under Prepare the data is
+        recorded on the version.
+      </P>
 
       <H3 id="search-workers">A search across several sandboxes</H3>
       <P>

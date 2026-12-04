@@ -71,11 +71,18 @@ import {
 import {
   listDatasets,
   runQuery,
+  runQueryUnlimited,
   deleteDataset,
   PLAYGROUND_ROW_CAP,
   type DatasetMeta,
   type QueryResult,
 } from "@/lib/sqlEngine";
+import {
+  exportFileName,
+  exportMessage,
+  resultCountLabel,
+  workbenchExportRows,
+} from "@/lib/workbenchExport";
 import { SqlEngineStatus } from "@/components/data/SqlEngineStatus";
 import { ResultValue } from "@/components/data/ResultValue";
 import { downloadCsv, downloadXlsx } from "@/lib/exportData";
@@ -440,6 +447,10 @@ function DataSqlPage({
     });
   };
   const [result, setResult] = useState<QueryResult | null>(null);
+  // The query that produced `result`, which a download runs again on the
+  // local engine: the editor's text may have changed since (R599).
+  const [ranQuery, setRanQuery] = useState<{ sql: string; local: boolean } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -663,6 +674,10 @@ function DataSqlPage({
       row_count: j.row_count ?? 0,
       total_matched: j.row_count ?? 0,
       capped: Boolean(j.truncated),
+      // A warehouse says it stopped at its limit, never how many rows there
+      // were: "truncated from 1000" for a 1,000-row page was that page again,
+      // posing as a total (R599).
+      total_known: !j.truncated,
       duration_ms: j.duration_ms ?? 0,
     };
   }
@@ -696,6 +711,7 @@ function DataSqlPage({
             : await runWarehouseSql(seed.dataSource, seed.sql);
         }
         setResult(r);
+        setRanQuery({ sql: seed.sql, local: seed.dataSource === "local" });
         // A run the Catalog started is a run like any other: it was missing
         // from Recent queries (found in R531).
         remember(
@@ -890,6 +906,7 @@ function DataSqlPage({
             : await runWarehouseSql(dataSource, sql);
       if (dataSource === "local") auditLocalQuery(sql);
       setResult(r);
+      setRanQuery({ sql, local: dataSource === "local" });
       remember(sql, {
         rowCount: r.row_count,
         durationMs: r.duration_ms ?? Date.now() - started,
@@ -933,14 +950,27 @@ function DataSqlPage({
     setSql(out);
   }
 
-  function handleExport() {
-    if (!result) return;
-    downloadCsv(result.columns, result.rows, "query-result");
-  }
-
-  function handleExportXlsx() {
-    if (!result) return;
-    void downloadXlsx(result.columns, result.rows, "query-result", { sheet: "Query result" });
+  /**
+   * Write the query's rows, not the grid's: the grid shows 50 from the local
+   * engine, and the buttons used to write those 50 under a plain file name
+   * (R599). A partial file says so in its name and in the message.
+   */
+  async function handleDownload(kind: "csv" | "xlsx") {
+    if (!result || !ranQuery || exporting) return;
+    setExporting(true);
+    try {
+      const out = await workbenchExportRows(result, ranQuery, runQueryUnlimited);
+      const name = exportFileName(out);
+      if (kind === "csv") downloadCsv(out.columns, out.rows, name);
+      else await downloadXlsx(out.columns, out.rows, name, { sheet: "Query result" });
+      const msg = exportMessage(out);
+      if (msg.kind === "success") toast.success(msg.text);
+      else toast.warning(msg.text, { duration: 12_000 });
+    } catch (e) {
+      toast.error(`The download was not made: ${(e as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
   }
 
   /**
@@ -1653,8 +1683,7 @@ function DataSqlPage({
                     variant="outline"
                     className="text-[10px] h-5 border-slate-200 bg-slate-50 text-slate-600 dark:border-border dark:bg-muted dark:text-foreground"
                   >
-                    {result.row_count} rows{" "}
-                    {result.capped && `· truncated from ${result.total_matched}`}
+                    {resultCountLabel(result)}
                   </Badge>
                   <Badge
                     variant="outline"
@@ -1670,7 +1699,9 @@ function DataSqlPage({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={handleExport}
+                  disabled={exporting}
+                  title="Download the query's rows as CSV"
+                  onClick={() => void handleDownload("csv")}
                   className="h-7 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-foreground dark:hover:text-foreground dark:hover:bg-accent"
                 >
                   <Download className="h-3.5 w-3.5 mr-1.5" /> CSV
@@ -1678,7 +1709,9 @@ function DataSqlPage({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={handleExportXlsx}
+                  disabled={exporting}
+                  title="Download the query's rows as Excel"
+                  onClick={() => void handleDownload("xlsx")}
                   className="h-7 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-foreground dark:hover:text-foreground dark:hover:bg-accent"
                 >
                   <Download className="h-3.5 w-3.5 mr-1.5" /> Excel

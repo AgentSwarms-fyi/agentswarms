@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -170,6 +171,131 @@ function ConceptsPage() {
         richest. The platform mitigates this by injecting explicit routing rules into the prompt,
         but the real fix is giving each agent a narrow job and only the tools for it.
       </Callout>
+
+      <H3 id="see-the-loop">Try it: watch the loop run</H3>
+      <P>
+        Ten minutes, no data needed. You will ask one question twice, once with tools and once
+        without, and read in the inspector exactly what the model asked the platform to do. The
+        figures below are from a real run on December 4, 2026; yours will differ in the details.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Open a chat",
+            body: (
+              <>
+                Open <DocLink to="/docs/playground">Agent Chat</DocLink> and pick any agent; a
+                sample agent is fine. The run below used Predictive Analyst.
+              </>
+            ),
+          },
+          {
+            title: "Switch on two tools for this chat",
+            body: (
+              <>
+                Under the message box, press <strong>Tools</strong> and switch on{" "}
+                <strong>Calculator</strong> and <strong>Date &amp; time</strong>. The menu says they
+                are for this chat only; the agent&apos;s saved settings do not change, and the
+                button now reads <strong>Tools 2</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Ask a question the model cannot answer from memory",
+            body: (
+              <>
+                Send: <C>How many days are left in this quarter, and what is 15% of 2,480?</C> A
+                model has no clock, and arithmetic is the kind of fact it guesses.
+              </>
+            ),
+          },
+          {
+            title: "Open the inspector",
+            body: (
+              <>
+                Press <strong>Inspector</strong> at the top right of the chat; its number counts
+                this answer&apos;s tool calls. The <strong>Request</strong> tab shows what the page
+                sent, including <C>{`"extraTools": ["calculator", "datetime"]`}</C>, the two
+                switches you turned on.
+              </>
+            ),
+          },
+          {
+            title: "Read the Tools tab",
+            body: (
+              <>
+                Each call, with the arguments the model wrote and the result the platform sent back.
+                The run made three: <C>datetime</C> with <C>{"{}"}</C>, which returned{" "}
+                <C>Friday, December 4, 2026 at 6:10:22 PM UTC</C>; <C>calculator</C> with{" "}
+                <C>{`{"expression": "0.15 * 2480"}`}</C>, which returned <C>372</C>; and{" "}
+                <C>calculator</C> again with <C>{`{"expression": "31 - 4"}`}</C>, which returned{" "}
+                <C>27</C>.
+              </>
+            ),
+          },
+          {
+            title: "Check the answer against the calls",
+            body: (
+              <>
+                The answer said <em>27 days remaining (including today)</em>. Every number came back
+                from a tool, and one is still wrong: <C>31 - 4</C> counts the days after the 4th, so
+                with today it is 28. The calculator did the sum it was given; the model chose the
+                sum. Tools make the arithmetic right, not the question, which is why the inspector
+                shows arguments as well as results. Note too that the date is UTC: late in the
+                evening west of Greenwich, or early in the morning east of it, &quot;today&quot; may
+                not be yours.
+              </>
+            ),
+          },
+          {
+            title: "Ask again without the tools",
+            body: (
+              <>
+                Press <strong>New chat</strong>; a new chat starts with no extra tools. Send the
+                same question. In the run, the model said it had no access to today&apos;s date and
+                asked for it, and worked out 372 itself, a sum easy enough to get right unaided. The
+                Request tab has no <C>extraTools</C> and the Tools tab is empty. Another model, or
+                the same one on another day, may name a date from its training instead, just as
+                confidently.
+              </>
+            ),
+          },
+          {
+            title: "Look at the cost",
+            body: (
+              <>
+                The <strong>Trace</strong> tab gives the whole turn: latency, tokens in and out,
+                cost, the model, and the tool calls. The answer with tools took 18.8 seconds and
+                three calls to the model, 4,973 tokens in and 391 out, $0.0063; a line under the
+                figures says how many calls it made. More calls is the price of an answer you can
+                check. <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> lists the same turn
+                with each call under it.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Table
+        headers={["If you see", "It means"]}
+        rows={[
+          [
+            "No tool calls, although the tools were on",
+            'The model did not think it needed them. Make the question explicit ("use the calculator"), or narrow the agent\'s job so the choice is obvious.',
+          ],
+          [
+            "A tool call whose result is an error",
+            "The arguments the model wrote did not parse. The model usually reads the error and tries again; the Tools tab shows both attempts.",
+          ],
+          [
+            "Every number came from a tool, and the answer is still wrong",
+            'The model asked the wrong question of a right tool, as with 31 - 4 above. Read the arguments. An instruction such as "count today as a day left" in the agent\'s prompt fixes a recurring one.',
+          ],
+          [
+            "The right numbers with tools off",
+            "A sum easy enough to get right unaided. Ask for 17.5% of 2,483 and compare.",
+          ],
+        ]}
+      />
 
       <H2 id="retrieval">Retrieval, or "RAG"</H2>
       <P>

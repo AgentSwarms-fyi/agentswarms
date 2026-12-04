@@ -91,10 +91,10 @@ function QuickstartPage() {
         symptom below will otherwise look like something else.
       </Callout>
       <Shot
-        src="/docs-shots/quickstart/agent-model.jpg"
+        src="/docs-shots/quickstart/agent-model.png"
         alt="The Model tab of the Create agent form: LLM provider OpenRouter, the model openai/gpt-4o-mini, and a row of free models to pick from"
-        width={524}
-        height={442}
+        width={672}
+        height={592}
         caption="Build → Agent Builder → New agent → Model. A provider and a list of models means the key works."
       />
 
@@ -123,10 +123,10 @@ function QuickstartPage() {
         </li>
       </UL>
       <Shot
-        src="/docs-shots/quickstart/templates.jpg"
+        src="/docs-shots/quickstart/templates.png"
         alt="The Templates page: a search box, filters by kind (Swarms, Agents, MCP servers, Skills, Pipelines and more), and cards for Approval durability check, Support Copilot and Revenue Ops Analyst, each with a Use template button"
-        width={600}
-        height={530}
+        width={784}
+        height={596}
         caption="Overview → Templates. Support Copilot is a swarm: router, knowledge-base retrieval, grounded answer, LLM judge, human approval."
       />
       <P>
@@ -136,10 +136,10 @@ function QuickstartPage() {
       </P>
       <P>Run it with the question it ships with, which that sample base genuinely covers:</P>
       <Shot
-        src="/docs-shots/swarms/canvas.jpg"
-        alt="The swarm canvas with the Support Copilot template open: the node palette on the left, the graph in the middle with a guided tour open at Step 1, Input, the selected node's inspector on the right, and the Run swarm panel below with the template's sample question"
-        width={670}
-        height={380}
+        src="/docs-shots/swarms/canvas.png"
+        alt="The swarm canvas with the Support Copilot template open in an 800-pixel window: the toolbar with Gallery, the swarm's name, Save, Chat, Deploy and Run; the whole graph from Customer request through Intake router, KB retrieval, Grounded answerer, Answer judge, Confident enough?, Account assistant and Human approval to Reply sent; and the Run swarm panel below with the template's sample question"
+        width={800}
+        height={752}
         caption="Support Copilot on the canvas. Its sample question is already in the Run panel; press Run."
       />
       <Code lang="text">{`How does retrieval-augmented generation reduce hallucinations,
@@ -207,10 +207,10 @@ and when should I use it instead of fine-tuning?`}</Code>
         and skip the rest for now:
       </P>
       <Shot
-        src="/docs-shots/quickstart/create-agent.jpg"
+        src="/docs-shots/quickstart/create-agent.png"
         alt="The Create agent form on its General tab, with tabs for Model, Knowledge, Memory, Guardrails and Tools, and fields for name, description and system prompt"
-        width={524}
-        height={509}
+        width={672}
+        height={652}
         caption="The Create agent form. General holds the name and the system prompt; the tabs along the top hold the rest."
       />
       <Steps
@@ -316,10 +316,10 @@ Always state which source you used.`}</Code>
         cost.
       </P>
       <Shot
-        src="/docs-shots/quickstart/traces.jpg"
+        src="/docs-shots/quickstart/traces.png"
         alt="The Traces & Logs page: filters for source, model and time, and a table of AI calls with timestamp, source, model, latency, tokens in and out, status and cost"
-        width={600}
-        height={530}
+        width={784}
+        height={680}
         caption="Observability → Traces & Logs. One row per AI call; click a row for the resolved prompt, each tool call and its result."
       />
       <P>

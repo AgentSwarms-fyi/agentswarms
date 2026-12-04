@@ -1,5 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, Callout, DocLink, DocsHeader, H2, NextPrev, P } from "@/components/docs/DocsShell";
+import {
+  C,
+  Callout,
+  DocLink,
+  DocsHeader,
+  FieldList,
+  H2,
+  NextPrev,
+  P,
+  Prereqs,
+  Steps,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/querying")({
   head: () => ({
@@ -34,6 +45,29 @@ function LakehouseQueryingPage() {
         it, and getting them quickly.
       </P>
 
+      <H2 id="querying-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A signed-in account. The lakehouse is part of every install, with its catalog and
+            bundled object store; see the <DocLink to="/docs/lakehouse">Lakehouse overview</DocLink>{" "}
+            for what it is.
+          </>,
+          <>
+            To query files in place, an object-storage source of your own, crawled in the{" "}
+            <DocLink to="/docs/data/catalog">Data Catalog</DocLink>: a mount lists the datasets the
+            crawl found.
+          </>,
+          <>
+            To run a query on Spark, a Spark engine set up under Admin → Developer runtime (the one{" "}
+            <DocLink to="/docs/etl/running" hash="engines">
+              ETL pipelines
+            </DocLink>{" "}
+            use).
+          </>,
+        ]}
+      />
+
       <H2 id="lake">Querying your data lake</H2>
       <P>
         <strong>Mount data lake</strong> turns a crawled object-storage source into a read-only
@@ -45,6 +79,49 @@ function LakehouseQueryingPage() {
         refused with a message saying why. Crawl the source in the Data Catalog first; that is where
         the dataset list comes from.
       </P>
+      <Steps
+        items={[
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                On the <strong>Lakehouse</strong> page, press <strong>Mount data lake</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Choose the source and name the schema",
+            body: "Pick the storage source; the schema name is filled in from it, and you can change it (the fields are below).",
+          },
+          {
+            title: "Mount",
+            body: (
+              <>
+                Press <strong>Mount</strong>. The message says how many tables were mounted and how
+                many datasets were skipped; query them as <C>schema.dataset</C>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Storage source",
+            required: true,
+            body: "One of your crawled object-storage sources, listed with how many datasets its crawl found.",
+          },
+          {
+            name: "Mount as schema",
+            required: true,
+            default:
+              "The source's name, in lowercase with _ for anything else, cut to 40 characters",
+            limits: "Starts with a letter; lowercase letters, digits and _; at most 63 characters",
+            example: <C>raw_lake</C>,
+            body: "The schema the views appear under. Queries name the tables through it.",
+          },
+        ]}
+      />
 
       <H2 id="fast">Making queries fast</H2>
       <P>

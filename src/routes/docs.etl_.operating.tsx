@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, DocLink, DocsHeader, H2, NextPrev, P, Table } from "@/components/docs/DocsShell";
+import { C, DocLink, DocsHeader, H2, H3, NextPrev, P, Table } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/etl_/operating")({
   head: () => ({
@@ -37,9 +37,11 @@ function EtlOperatingPage() {
       <H2 id="observability">Observability, logs, audit and IAM</H2>
       <P>
         The Runs tab is the record: status, trigger, attempt count, pinned parameters, duration,
-        rows loaded per target, and the sandbox&apos;s output with secret values scrubbed —{" "}
-        <strong>streamed live</strong> while the run executes, so a long job narrates itself instead
-        of going dark until the end. A failed scheduled run also sends a notification — a pipeline
+        rows loaded and how many targets they went to, and the sandbox&apos;s output with secret
+        values scrubbed — <strong>streamed live</strong> while the run executes, so a long job
+        narrates itself instead of going dark until the end. A failed run also sends an alert, on by
+        default (see the Alerts card under{" "}
+        <DocLink to="/docs/etl/running#pipeline-settings">Settings fields</DocLink>) — a pipeline
         that fails silently at 3am is the failure mode the runs table exists to prevent. Pipeline
         creation, edits, deletion, run starts and outcomes are written to the{" "}
         <DocLink to="/docs/analytics">audit log</DocLink>; runs are server-written rows a client
@@ -53,6 +55,44 @@ function EtlOperatingPage() {
         or a newer compiler building the graph differently), the card says{" "}
         <strong>changed since this run</strong> under the chip, and the next run clears it.
       </P>
+
+      <H3 id="runs-tab">Reading the Runs tab</H3>
+      <P>
+        Open a pipeline and choose <strong>Runs</strong>. Each row is one run, newest first, and the
+        list refreshes every five seconds while a run is queued, running or retrying. With no runs
+        yet it reads &ldquo;No runs yet&rdquo;: <strong>Run now</strong> starts one, and a schedule
+        or the trigger endpoint starts the rest.
+      </P>
+      <Table
+        headers={["On the row", "What it says"]}
+        rows={[
+          [
+            "Status chip",
+            "queued, running, retrying, succeeded, failed or cancelled. A retrying run adds when its next try is.",
+          ],
+          ["Time", "When the run was created."],
+          [
+            "Trigger",
+            "What started it: Manual (Run now), Schedule, Chain (the pipeline it runs after) or Trigger (the external trigger endpoint).",
+          ],
+          ["attempt N", "Shown from the second attempt, after a failure was retried."],
+          ["params", "Shown when the run had parameters; point at it to see them as JSON."],
+          ["Duration", "From start to finish, or so far."],
+          [
+            "Rows",
+            "Rows loaded, the number of ticks for a streaming run, and how many targets they went to.",
+          ],
+          ["Error", "The last line of the error, in red, when the run failed."],
+          [
+            "Cancel",
+            "On a queued, running or retrying run. A cancel that could not be made says so, and the run keeps going.",
+          ],
+          [
+            "Logs",
+            "Run logs: the sandbox's output with secret values scrubbed, refreshed every few seconds while the run is live, then the error under it.",
+          ],
+        ]}
+      />
 
       <H2 id="sizing">Data-size limits and machine sizing</H2>
       <P>
@@ -90,7 +130,8 @@ function EtlOperatingPage() {
         starts each run as its own Fargate task on AWS, and <C>e2b</C> rents externally hosted
         sandboxes. The unit of parallelism is the run: ten pipelines can execute on ten nodes, but
         one run&apos;s dataframe lives on one machine — unless the pipeline is on the Spark engine,
-        where the data is spread across the cluster&apos;s executors (see Engines above).
+        where the data is spread across the cluster&apos;s executors (see{" "}
+        <DocLink to="/docs/etl/running#engines">Engines</DocLink>).
       </P>
       <P>
         <strong>The app tier is safe behind a load balancer.</strong> Replicas are stateless (all

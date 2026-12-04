@@ -23,6 +23,30 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "analysis-schedule-first-run",
+    date: "2026-12-04",
+    title: "A scheduled analysis first runs when its schedule says",
+    body: "A weekly analysis saved on a Friday waits for the day you picked instead of running at once, and changing its time moves the next run. Run now still refreshes it straight away.",
+    link: { to: "/docs/bi/analyst" },
+    cta: "Schedule an analysis",
+  },
+  {
+    id: "monitor-schedule-checked",
+    date: "2026-12-04",
+    title: "A data monitor's schedule is checked when you save it",
+    body: "A cron expression a monitor could never run on is refused with the reason, such as the number to write for MON, and a monitor saved before reads Never runs on its own until it is edited.",
+    link: { to: "/docs/data-monitors" },
+    cta: "Create a monitor",
+  },
+  {
+    id: "agent-answers-checked",
+    date: "2026-12-03",
+    title: "An agent's answer is checked before it reaches you",
+    body: "Redacting personal data, masking profanity and a safety level on an agent's answers now apply in Agent Chat, swarm runs and the assistant, and the agent's own temperature and reply length are used in Agent Chat.",
+    link: { to: "/docs/agents/guardrails" },
+    cta: "Guardrails",
+  },
+  {
     id: "analyst-own-governed-models",
     date: "2026-12-02",
     title: "Each analyst uses the governed metrics over its own data",

@@ -75,10 +75,10 @@ function AgentsKnowledgeMemoryPage() {
       {/* ── KNOWLEDGE ── */}
       <H2 id="knowledge">Knowledge</H2>
       <Shot
-        src="/docs-shots/agents/knowledge.jpg"
+        src="/docs-shots/agents/knowledge.png"
         alt="The Knowledge tab: a retrieval re-ranker provider, and knowledge base collections to switch on, each with a toggle"
-        width={524}
-        height={442}
+        width={672}
+        height={592}
         caption="The first collection switched on is the primary; the others are searched alongside it."
       />
       <Steps
@@ -189,10 +189,10 @@ function AgentsKnowledgeMemoryPage() {
       {/* ── MEMORY ── */}
       <H2 id="memory">Memory</H2>
       <Shot
-        src="/docs-shots/agents/memory.jpg"
+        src="/docs-shots/agents/memory.png"
         alt="The Memory tab: a panel explaining short-term and long-term memory, then short-term memory switched on with a sliding window of the last 20 messages, auto-summarize on, and chat history kept for 7 days"
-        width={524}
-        height={442}
+        width={672}
+        height={586}
         caption="Short-term memory is on for a new agent: the last 20 messages, older turns folded into a summary."
       />
       <H3 id="stm">Short-term memory, on by default</H3>

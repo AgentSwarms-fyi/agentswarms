@@ -72,3 +72,34 @@ describe("where it is used", () => {
     expect(FORM).not.toMatch(/agent\?\.temperature \|\|/);
   });
 });
+
+describe("the Model tab offers only settings that reach the model (R597)", () => {
+  const FORM = readFileSync("src/components/agents/AgentForm.tsx", "utf8");
+  const CHAT = readFileSync("src/routes/api/chat.ts", "utf8");
+
+  it("has no input for a setting nothing saves or sends", () => {
+    // These four were inputs bound to no state: a value typed into them
+    // vanished on Save and never reached a provider.
+    for (const label of ["Top-P", "Frequency penalty", "Presence penalty", "Stop sequences"]) {
+      expect(FORM).not.toContain(`<Label>${label}`);
+    }
+    // No uncontrolled number input left on the form: every one is bound.
+    expect(FORM).not.toMatch(/<Input type="number" defaultValue=/);
+  });
+
+  it("says what a turn sends, and what is left to the provider", () => {
+    // Read as the page reads it: the formatter may wrap a sentence anywhere.
+    const words = FORM.replace(/\s+/g, " ");
+    expect(words).toContain(
+      "Temperature and Max tokens are the sampling settings sent with every turn.",
+    );
+    expect(words).toContain(
+      "frequency and presence penalties and stop sequences stay at the provider&apos;s defaults.",
+    );
+  });
+
+  it("and the turn indeed sends no other sampling setting", () => {
+    expect(CHAT).not.toMatch(/\b(topP|top_p|frequencyPenalty|presencePenalty|stopSequences)\b/);
+    expect(CHAT).toContain('.select("name, tools, n8n_webhook_url, temperature, max_tokens")');
+  });
+});

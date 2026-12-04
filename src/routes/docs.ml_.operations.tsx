@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, DocLink, DocsHeader, H2, NextPrev, P, Table, UL } from "@/components/docs/DocsShell";
+import {
+  C,
+  DocLink,
+  DocsHeader,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Table,
+  UL,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/ml_/operations")({
   head: () => ({
@@ -51,8 +61,11 @@ function MlOperationsPage() {
       <P>
         Every limit resolves settings row → environment variable → default and is edited under{" "}
         <strong>Admin → Developer runtime</strong>; nothing in the code caps them. A large VM or a
-        Kubernetes node pool is allowed to use itself.
+        Kubernetes node pool is allowed to use itself. A value saved there wins over the environment
+        variable.
       </P>
+
+      <H3 id="limits-training">Training</H3>
       <Table
         headers={["Setting", "Default", "What it bounds"]}
         rows={[
@@ -68,17 +81,126 @@ function MlOperationsPage() {
             "2",
             "Training jobs one user may have live at once",
           ],
+          [
+            <C key="w">ML_TRAIN_WORKERS</C>,
+            "1",
+            "Sandboxes a classification or regression search is spread across (see A search across several sandboxes on the Training page)",
+          ],
+          [<C key="g">ML_TRAIN_GPUS</C>, "0", "GPUs a training sandbox that runs XGBoost asks for"],
+          [
+            <C key="cv">ML_CV_MIN_HOLDOUT_ROWS</C>,
+            "2,000",
+            "Holdout rows below which candidates are scored by k-fold cross-validation instead of one split",
+          ],
+          [
+            <C key="pm">ML_PARALLEL_MIN_ROWS</C>,
+            "25,000",
+            "Fewest rows each worker of a split refit may get; with fewer, the table is sampled down and fitted in one container",
+          ],
+          [
+            <C key="am">ML_ARTIFACT_MAX_MB</C>,
+            "512",
+            "Largest model a notebook run may save through the app",
+          ],
+          [
+            <C key="im">ML_IMPORT_MAX_MB</C>,
+            "500",
+            "Largest zipped MLflow model that may be brought in as a version (1 to 4,096)",
+          ],
+        ]}
+      />
+
+      <H3 id="limits-predictions">Predictions and explanations</H3>
+      <Table
+        headers={["Setting", "Default", "What it bounds"]}
+        rows={[
           [<C key="e">ML_PREDICT_MAX_ROWS</C>, "5,000,000", "Rows one batch prediction may score"],
           [
             <C key="f">ML_API_RATE_LIMIT_PER_MIN</C>,
             "60",
             "Calls a minute one ML API key may make",
           ],
-          [<C key="g">ML_TRAIN_GPUS</C>, "0", "GPUs a training sandbox that runs XGBoost asks for"],
+          [
+            <C key="xr">ML_EXPLAIN_MAX_ROWS</C>,
+            "20",
+            "Rows of one request that get an explanation; the rest are scored without",
+          ],
+          [<C key="xk">ML_EXPLAIN_TOP_K</C>, "8", "Features returned for each explained row"],
+          [
+            <C key="xb">ML_EXPLAIN_BATCH_MAX_ROWS</C>,
+            "50,000",
+            "Most rows a batch asking for reason codes may have; a larger one is refused before its sandbox starts",
+          ],
+          [<C key="xbk">ML_EXPLAIN_BATCH_TOP_K</C>, "3", "Reasons written per row of a batch"],
+          [
+            <C key="xc">ML_EXPLAIN_CHUNK_ROWS</C>,
+            "2,000",
+            "Rows explained at a time, which bounds the sandbox's memory but not the time taken",
+          ],
+        ]}
+      />
+
+      <H3 id="limits-serving">Serving</H3>
+      <Table
+        headers={["Setting", "Default", "What it bounds"]}
+        rows={[
+          [
+            <C key="du">ML_MAX_DEPLOYMENTS_PER_USER</C>,
+            "2",
+            "Warm endpoints one person may hold open",
+          ],
+          [
+            <C key="dt">ML_MAX_DEPLOYMENTS_TOTAL</C>,
+            "10",
+            "Warm endpoints this instance may hold open",
+          ],
+          [
+            <C key="sm">ML_SERVE_MEM_LIMIT_MB</C>,
+            "2048",
+            "Memory ceiling of one copy of a deployed model",
+          ],
+          [
+            <C key="sr">ML_SERVE_TARGET_RPM_PER_REPLICA</C>,
+            "120",
+            "Requests a minute one copy is sized for; a copy is added as soon as the measured rate needs one",
+          ],
+          [
+            <C key="sc">ML_SERVE_SCALE_COOLDOWN_SECONDS</C>,
+            "180",
+            "How long after the last change, and how long the quietest copy must be idle, before a copy is removed",
+          ],
+        ]}
+      />
+      <P>
+        <C>ML_SERVING_BACKEND</C> (<C>sandbox</C>, or <C>kserve</C> on Kubernetes) is set in the
+        environment only and shown read-only under Admin → Developer runtime: it decides where
+        models are deployed, with the cluster&apos;s permissions, so it is set with the cluster
+        rather than from a page.
+      </P>
+
+      <H3 id="limits-monitoring">Monitoring</H3>
+      <Table
+        headers={["Setting", "Default", "What it bounds"]}
+        rows={[
           [
             <C key="h">ML_DRIFT_ALERT_PSI</C>,
             "0.25",
             "PSI above which a prediction run raises a drift alert",
+          ],
+          [
+            <C key="dr">ML_DECAY_ALERT_RATIO</C>,
+            "0.1",
+            "How much worse than its validation score a model may do against real outcomes before its owner is told (0.1 is ten per cent)",
+          ],
+          [
+            <C key="fr">ML_FAIRNESS_MIN_RATIO</C>,
+            "0.8",
+            "Selection-rate ratio against the best-treated group below which a fairness check asks for a review",
+          ],
+          [
+            <C key="es">ML_EVALUATIONS_PER_SWEEP</C>,
+            "20",
+            "Prediction runs measured against real outcomes in one scheduler pass",
           ],
         ]}
       />

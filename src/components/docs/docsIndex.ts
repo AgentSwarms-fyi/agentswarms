@@ -130,11 +130,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "where-settings-apply",
-        "text": "Where the model settings apply",
-        "level": 3
-      },
-      {
         "id": "after-create",
         "text": "After you create it",
         "level": 2
@@ -324,6 +319,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "ai-sql-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "try-ai-sql",
+        "text": "Try it",
+        "level": 2
+      },
+      {
         "id": "functions",
         "text": "The functions",
         "level": 2
@@ -362,7 +367,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "audit_events",
       "audit_retention_days",
       "execution_traces",
-      "maxIters",
       "model.call",
       "pricing_missing",
       "swarm.run",
@@ -371,6 +375,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "trace_retention_days"
     ],
     "headings": [
+      {
+        "id": "analytics-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "overview",
         "text": "Cost analytics",
@@ -444,6 +453,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "runId",
       "scopes",
       "sha256=<hex>",
+      "sk_swarm_",
       "sk_swarm_…",
       "swarm.run.completed",
       "user",
@@ -451,6 +461,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "webhook_secret"
     ],
     "headings": [
+      {
+        "id": "api-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "api-quickstart",
+        "text": "Run a swarm from your code",
+        "level": 2
+      },
       {
         "id": "keys",
         "text": "API keys",
@@ -577,6 +597,26 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "analyst-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "create-analyst",
+        "text": "Create an analyst",
+        "level": 2
+      },
+      {
+        "id": "analyst-fields",
+        "text": "Every field",
+        "level": 3
+      },
+      {
+        "id": "ask-analyst",
+        "text": "Ask a question",
+        "level": 2
+      },
+      {
         "id": "ai-analyst",
         "text": "AI Analyst — conversational analysis",
         "level": 2
@@ -609,6 +649,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "analyst-runs",
         "text": "Concurrency and schedules",
+        "level": 3
+      },
+      {
+        "id": "schedule-fields",
+        "text": "Schedule fields",
         "level": 3
       },
       {
@@ -657,9 +702,24 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "building-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "build",
         "text": "Building a dashboard",
         "level": 2
+      },
+      {
+        "id": "ai-analyst-pane",
+        "text": "The AI analyst pane",
+        "level": 3
+      },
+      {
+        "id": "generate-fields",
+        "text": "Generate entire dashboard",
+        "level": 3
       },
       {
         "id": "generate-every-visual",
@@ -913,6 +973,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "sharing-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "alerts",
         "text": "Alerts and scheduled reports",
         "level": 2
@@ -920,6 +985,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "keep-current",
         "text": "Keeping a dashboard current",
+        "level": 3
+      },
+      {
+        "id": "schedule-alert-fields",
+        "text": "Schedule & alerts fields",
         "level": 3
       },
       {
@@ -1218,13 +1288,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "BUDGET_FAIL_CLOSED=true",
       "ENFORCE_BUDGET_CAP",
       "ENFORCE_BUDGET_CAP=true",
-      "budget_settings.monthly_cap_usd",
+      "budget_limits",
       "embed_key",
       "gateway_key",
       "group",
-      "is_active",
       "monthly_cap_usd",
       "pricing_missing",
+      "scope_type",
       "swarm_api_key",
       "tokens_estimated",
       "true",
@@ -1238,18 +1308,23 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "budgets-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "caps",
         "text": "Setting caps",
         "level": 2
       },
       {
         "id": "cap-user",
-        "text": "Per-user cap",
+        "text": "Your monthly cap",
         "level": 3
       },
       {
         "id": "cap-scoped",
-        "text": "Scoped caps",
+        "text": "Group, key and embed caps",
         "level": 3
       },
       {
@@ -1304,8 +1379,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Core concepts",
     "description": "The words this platform uses, and what each one corresponds to mechanically. Worth twenty minutes — most agent problems are really a misunderstanding of one of these.",
     "terms": [
+      "27",
+      "372",
       "calculator",
       "datetime",
+      "extraTools",
       "kb_graph_search",
       "kb_search",
       "mcp_call_tool",
@@ -1333,6 +1411,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "tools",
         "text": "Tools",
         "level": 2
+      },
+      {
+        "id": "see-the-loop",
+        "text": "Try it: watch the loop run",
+        "level": 3
       },
       {
         "id": "retrieval",
@@ -1551,7 +1634,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "DATA_MONITOR_ANOMALY_SIGMA",
       "data.incident.acknowledged",
       "data.incident.resolved",
-      "data.monitor.alert"
+      "data.monitor.alert",
+      "updated_at"
     ],
     "headings": [
       {
@@ -1560,9 +1644,24 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "monitor-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "checks",
         "text": "What a monitor checks",
         "level": 2
+      },
+      {
+        "id": "create-monitor",
+        "text": "Create a monitor",
+        "level": 2
+      },
+      {
+        "id": "monitor-fields",
+        "text": "Every field",
+        "level": 3
       },
       {
         "id": "baselines",
@@ -1633,6 +1732,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "unpivot"
     ],
     "headings": [
+      {
+        "id": "prep-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "canvas",
         "text": "The canvas",
@@ -1757,6 +1861,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "The catalog of every table you can read, a dataset's own page with its columns, owner, quality and personal data, and giving an agent access to a table.",
     "terms": [
       "/data-sql/<id>",
+      "CATALOG_MAX_OBJECTS",
       "SELECT",
       "address_id",
       "birth_date_sk",
@@ -1766,13 +1871,25 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "email_confirmed_at",
       "email_id",
       "is_email_verified",
+      "my-data-lake",
       "phone_type",
+      "raw/sales/",
       "sql_query"
     ],
     "headings": [
       {
         "id": "catalog",
         "text": "The catalog",
+        "level": 2
+      },
+      {
+        "id": "catalog-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "add-source",
+        "text": "Add a data source",
         "level": 2
       },
       {
@@ -1890,6 +2007,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "connection-prereqs",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "connect-steps",
+        "text": "Connect one",
+        "level": 3
+      },
+      {
         "id": "c-postgres",
         "text": "PostgreSQL",
         "level": 3
@@ -1997,9 +2124,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "The SQL workbench: writing a query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
     "terms": [
       "20261127000000",
-      "20261128000000"
+      "20261128000000",
+      "Ctrl",
+      "Enter",
+      "SELECT",
+      "WAREHOUSE_MAX_ROWS",
+      "query-result-first-N-rows"
     ],
     "headings": [
+      {
+        "id": "workbench-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "workbench",
         "text": "SQL workbench",
@@ -2040,6 +2177,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "trace_retention_days"
     ],
     "headings": [
+      {
+        "id": "debugging-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "traces-table",
         "text": "The traces table",
@@ -2122,6 +2264,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Web embedding",
     "description": "Publish an agent, a swarm or a dashboard to your own site — where the visitors are anonymous, which changes what you must think about.",
     "terms": [
+      "*.acme.com",
       "--as-accent",
       "--as-accent-fg",
       "--as-bg",
@@ -2141,37 +2284,31 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ENFORCE_BUDGET_CAP",
       "Origin",
       "POST",
+      "acme.com",
       "activeTurn",
-      "agent",
-      "ai_analyst",
-      "allow_ai",
-      "allowed_domains",
-      "bi_dashboard",
       "createSseParser",
       "docs.example.com",
       "emk_",
       "error",
-      "expires_at",
       "https://example.com",
       "https://www.example.com",
       "iframe",
-      "is_active",
-      "last_used_at",
       "mapAnalystFrame",
       "mapChatFrame",
       "region",
-      "resource_type",
       "sdk/react",
-      "swarm",
       "tenant",
-      "transcript_retention_days",
       "turns",
       "useAgentChat",
-      "use_count",
       "www.",
       "www.example.com"
     ],
     "headings": [
+      {
+        "id": "embed-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "setup",
         "text": "Setting one up",
@@ -2301,10 +2438,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "append",
       "entrypoint(inputs=None)",
       "merge",
+      "orders_daily",
       "raw/orders/*.csv",
       "replace"
     ],
     "headings": [
+      {
+        "id": "building-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "building",
         "text": "Building one",
@@ -2344,6 +2487,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "200",
       "api.hubapi.com",
+      "domain",
       "email",
       "numErrors",
       "success"
@@ -2353,6 +2497,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "reverse-etl-saas",
         "text": "Reverse ETL into a SaaS tool",
         "level": 2
+      },
+      {
+        "id": "saas-target-prereqs",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "saas-target-fields",
+        "text": "The target's fields",
+        "level": 3
       },
       {
         "id": "ecosystem",
@@ -2376,6 +2530,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "observability",
         "text": "Observability, logs, audit and IAM",
         "level": 2
+      },
+      {
+        "id": "runs-tab",
+        "text": "Reading the Runs tab",
+        "level": 3
       },
       {
         "id": "sizing",
@@ -2438,6 +2597,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "pipeline-settings",
+        "text": "Settings fields",
+        "level": 3
+      },
+      {
         "id": "chain-beyond",
         "text": "Beyond pipelines: SQL models and ML schedules",
         "level": 3
@@ -2470,6 +2634,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "An OpenAI-compatible endpoint in front of your agents and connected models, and a metrics API in front of the semantic layer. Point any OpenAI SDK, IDE plugin, evaluation harness or other agent at /api/v1/ with a gateway key; every call runs as the key's owner, under that owner's model rules, budgets, traces and audit trail.",
     "terms": [
       "AI_GATEWAY_METRICS_MAX_ROWS",
+      "AI_GATEWAY_RATE_LIMIT_PER_MIN",
       "Cache",
       "X-Gateway-Cache",
       "X-Gateway-Fallback",
@@ -2478,6 +2643,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "access_note",
       "agent.chat",
       "agentswarms",
+      "anthropic/claude-*",
       "cached",
       "compare",
       "dimensions",
@@ -2505,6 +2671,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "model_not_allowed",
       "model_not_found",
       "off",
+      "openrouter/*",
       "order_by",
       "params",
       "provider/model",
@@ -2531,6 +2698,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "keys",
         "text": "Keys",
         "level": 2
+      },
+      {
+        "id": "gateway-prereqs",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "gateway-key-fields",
+        "text": "Every field on a key",
+        "level": 3
       },
       {
         "id": "calling",
@@ -2590,10 +2767,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "email",
       "iban",
       "ip",
+      "openai/gpt-4o-mini",
       "phone",
       "ssn"
     ],
     "headings": [
+      {
+        "id": "guardrails-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "reference",
         "text": "Complete field reference",
@@ -2673,6 +2856,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "testing",
         "text": "Testing yours",
         "level": 2
+      },
+      {
+        "id": "try-pii",
+        "text": "Try it: stop a card number at the door",
+        "level": 3
       }
     ]
   },
@@ -2699,6 +2887,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "userName"
     ],
     "headings": [
+      {
+        "id": "iam-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "tabs",
         "text": "The seven tabs",
@@ -2793,13 +2986,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   },
   {
     "route": "/docs",
-    "title": "Documentation",
+    "title": "Introduction",
     "description": "AgentSwarms is a platform for building agentic AI on your own data — agents and multi-agent swarms, the knowledge and tables they work from, the dashboards beside them, and the controls that make all of it safe to hand to other people.",
     "terms": [],
     "headings": [
       {
         "id": "start-here",
         "text": "Start with what you want to do",
+        "level": 2
+      },
+      {
+        "id": "learn-by-doing",
+        "text": "Learn by doing",
         "level": 2
       },
       {
@@ -2848,6 +3046,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "providers",
         "text": "LLM providers (bring your own key)",
         "level": 2
+      },
+      {
+        "id": "provider-prereqs",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "connect-provider",
+        "text": "Connect a provider",
+        "level": 3
       },
       {
         "id": "gateway",
@@ -2924,10 +3132,12 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "PROVIDER_CREDS_SECRET_OLD",
       "acme-staff",
       "agentswarms-bootstrap",
+      "arn:aws:kms:eu-west-1:111122223333:key/…",
       "docs/KEY_MANAGEMENT.md",
       "kms:Decrypt",
       "kms:DescribeKey",
-      "kms:GenerateDataKey"
+      "kms:GenerateDataKey",
+      "transit/keys/<name>"
     ],
     "headings": [
       {
@@ -2991,6 +3201,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "keys-prereqs",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
         "id": "tutorial-check",
         "text": "Check what protects your deployment",
         "level": 3
@@ -3038,14 +3253,23 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies.",
     "terms": [
       "/docs",
+      "[1]",
+      "auto_rag",
       "final_v3.pdf",
+      "kb.search",
       "kb_search",
+      "openai/gpt-4o-mini",
       "refund-policy-2026.pdf"
     ],
     "headings": [
       {
         "id": "guide",
         "text": "What you can do here",
+        "level": 2
+      },
+      {
+        "id": "first-kb",
+        "text": "Tutorial: your first knowledge base in ten minutes",
         "level": 2
       },
       {
@@ -3228,12 +3452,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Adding files, web pages and crawls, GitHub repositories, pasted text and connected services to a knowledge base, and keeping them in sync on a schedule without duplicates.",
     "terms": [
       "DOCUMENT_VISION_MAX_PAGES",
+      "FIRECRAWL_API_KEY",
       "GITHUB_TOKEN",
       "error",
+      "https://example.com/docs/intro",
       "kb.document.ocr",
-      "ok"
+      "main",
+      "ok",
+      "vercel/next.js"
     ],
     "headings": [
+      {
+        "id": "sources-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "sources",
         "text": "Adding sources",
@@ -3356,10 +3589,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "day",
       "hour",
       "month",
+      "raw_lake",
+      "schema.dataset",
       "spark",
       "year"
     ],
     "headings": [
+      {
+        "id": "querying-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "lake",
         "text": "Querying your data lake",
@@ -3523,26 +3763,22 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "agentswarms",
       "api.internal.example.com",
       "app",
-      "auth_token",
-      "auth_type",
       "cancelled",
-      "description",
-      "endpoint",
       "fastmcp",
       "greet",
+      "https://mcp.example.com/mcp",
+      "https://…",
       "httpx",
       "initialize",
       "initialized",
       "langchain",
       "langgraph",
-      "last_ping",
       "llama_index",
       "mcp",
       "mcp.run()",
       "mcp.server.fastmcp.FastMCP",
       "mcp_call_tool",
       "name",
-      "none",
       "numpy",
       "os.environ",
       "pandas",
@@ -3551,14 +3787,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "requirements.txt",
       "server",
       "server_name",
-      "status",
-      "token",
+      "sse://mcp.example.com/sse",
+      "sse://…",
       "tools/call",
       "tools/list",
-      "tools_count",
       "trust_env=True"
     ],
     "headings": [
+      {
+        "id": "mcp-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "connect",
         "text": "Connecting a server",
@@ -3689,17 +3929,37 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "LimitRange",
       "ML_API_RATE_LIMIT_PER_MIN",
+      "ML_ARTIFACT_MAX_MB",
+      "ML_CV_MIN_HOLDOUT_ROWS",
+      "ML_DECAY_ALERT_RATIO",
       "ML_DRIFT_ALERT_PSI",
+      "ML_EVALUATIONS_PER_SWEEP",
+      "ML_EXPLAIN_BATCH_MAX_ROWS",
+      "ML_EXPLAIN_BATCH_TOP_K",
+      "ML_EXPLAIN_CHUNK_ROWS",
+      "ML_EXPLAIN_MAX_ROWS",
+      "ML_EXPLAIN_TOP_K",
+      "ML_FAIRNESS_MIN_RATIO",
+      "ML_IMPORT_MAX_MB",
       "ML_MAX_CONCURRENT_TRAININGS_PER_USER",
+      "ML_MAX_DEPLOYMENTS_PER_USER",
+      "ML_MAX_DEPLOYMENTS_TOTAL",
+      "ML_PARALLEL_MIN_ROWS",
       "ML_PREDICT_MAX_ROWS",
+      "ML_SERVE_MEM_LIMIT_MB",
+      "ML_SERVE_SCALE_COOLDOWN_SECONDS",
+      "ML_SERVE_TARGET_RPM_PER_REPLICA",
+      "ML_SERVING_BACKEND",
       "ML_TRAIN_GPUS",
       "ML_TRAIN_MAX_ROWS",
       "ML_TRAIN_MEM_LIMIT_MB",
       "ML_TRAIN_TIME_BUDGET_MINUTES",
+      "ML_TRAIN_WORKERS",
       "NOTEBOOK_K8S_GPU_NODE_SELECTOR",
       "NOTEBOOK_K8S_GPU_TOLERATIONS",
       "ResourceQuota",
       "gpu_node_max",
+      "kserve",
       "ml-artifacts/",
       "ml.predict_query",
       "ml.train.start",
@@ -3708,7 +3968,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ml_model.create",
       "ml_model.delete",
       "ml_model.update",
-      "nvidia-smi"
+      "nvidia-smi",
+      "sandbox"
     ],
     "headings": [
       {
@@ -3720,6 +3981,26 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "limits",
         "text": "Limits",
         "level": 2
+      },
+      {
+        "id": "limits-training",
+        "text": "Training",
+        "level": 3
+      },
+      {
+        "id": "limits-predictions",
+        "text": "Predictions and explanations",
+        "level": 3
+      },
+      {
+        "id": "limits-serving",
+        "text": "Serving",
+        "level": 3
+      },
+      {
+        "id": "limits-monitoring",
+        "text": "Monitoring",
+        "level": 3
       },
       {
         "id": "ml-operations",
@@ -3753,13 +4034,12 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "FEATURE_STORE_URL",
       "ML_API_RATE_LIMIT_PER_MIN",
       "ML_DRIFT_ALERT_PSI",
+      "ML_EXPLAIN_TOP_K",
       "ML_IMPORT_MAX_MB",
       "ML_PREDICT_MAX_ROWS",
       "MLmodel",
       "TreePredictor",
       "VALKEY_PASSWORD",
-      "_model_version",
-      "_predicted_at",
       "classes",
       "dbfs:/",
       "decision_threshold",
@@ -3787,9 +4067,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "positive_label",
       "predict",
       "predict_proba",
-      "prediction",
-      "proba_<class>",
-      "probability",
       "production",
       "read",
       "redis://:PASSWORD@host:6379",
@@ -3806,6 +4083,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "unique"
     ],
     "headings": [
+      {
+        "id": "predictions-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "predictions",
         "text": "Predictions",
@@ -3926,9 +4208,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "serving-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "warm",
         "text": "Warm endpoints",
         "level": 2
+      },
+      {
+        "id": "deploy-endpoint",
+        "text": "Start an endpoint",
+        "level": 3
       },
       {
         "id": "replicas",
@@ -3986,6 +4278,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/api/ml/experiments/register",
       "ML_ARTIFACT_MAX_MB",
       "ML_CV_MIN_HOLDOUT_ROWS",
+      "ML_TRAIN_TIME_BUDGET_MINUTES",
       "ML_TRAIN_WORKERS",
       "SELECT",
       "TimeSeriesSplit",
@@ -4008,6 +4301,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "training-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "prepare",
         "text": "Prepare a training set",
         "level": 2
@@ -4016,6 +4314,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "train",
         "text": "Train a model",
         "level": 2
+      },
+      {
+        "id": "goal-fields",
+        "text": "Goal fields",
+        "level": 3
+      },
+      {
+        "id": "options-fields",
+        "text": "Options fields",
+        "level": 3
       },
       {
         "id": "search-workers",
@@ -4132,6 +4440,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "threshold_applied"
     ],
     "headings": [
+      {
+        "id": "trust-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "drift",
         "text": "Drift",
@@ -4383,6 +4696,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "publishing-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "publish",
         "text": "Publishing a notebook as an API",
         "level": 2
@@ -4418,6 +4736,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "~/.local"
     ],
     "headings": [
+      {
+        "id": "running-code-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "how-cells-run",
         "text": "How cells run",
@@ -4707,6 +5030,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "playground-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "chatting",
         "text": "Chatting with an agent",
         "level": 2
@@ -4817,6 +5145,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "A vault for the credentials the platform uses on your behalf. Store once, reference by name, rotate in one place.",
     "terms": [
       "*.",
+      "*.example.com",
       "*.snowflakecomputing.com",
       "10.0.0.5",
       "200",
@@ -4825,9 +5154,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "PROVIDER_CREDS_SECRET",
       "SNOWFLAKE_ANALYTICS_RO",
       "SNOWFLAKE_ANALYTICS_RO_V2",
+      "SNOWFLAKE_PROD_TOKEN",
       "STRIPE_KEY",
       "SUPPORT_STRIPE_KEY",
       "^[A-Za-z][A-Za-z0-9_]*$",
+      "acme.snowflakecomputing.com",
       "api.stripe.com",
       "bucket.endpoint-host",
       "jiraToken",
@@ -4838,9 +5169,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "secrets-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "using",
         "text": "Creating and referencing",
         "level": 2
+      },
+      {
+        "id": "secret-fields",
+        "text": "Every field on a secret",
+        "level": 3
       },
       {
         "id": "naming",
@@ -6203,6 +6544,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "net_revenue",
       "one_to_many",
       "one_to_one",
+      "order_id",
       "orders",
       "quarter",
       "sql",
@@ -6213,6 +6555,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "year"
     ],
     "headings": [
+      {
+        "id": "modelling-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "create-model",
+        "text": "Create a model",
+        "level": 2
+      },
       {
         "id": "model",
         "text": "The pieces — exact fields",
@@ -6402,6 +6754,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "=SUM(Revenue)*TaxRate",
       "=TEXT(2.675,\"0.00\")",
       "A2#",
+      "Orders",
       "Orders[amount]",
       "ROUND(1.005,2)",
       "SHEETS_AI_FILL_MAX_ROWS",
@@ -6418,8 +6771,12 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "[<10]",
       "[h]:mm",
       "_)",
+      "amount",
       "javascript:",
       "lakehouse.import",
+      "price",
+      "qty",
+      "region",
       "sheet.share",
       "sheet.unshare",
       "£1,234.50"
@@ -6428,6 +6785,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "what",
         "text": "Two kinds of sheet",
+        "level": 2
+      },
+      {
+        "id": "sheets-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "first-workbook",
+        "text": "Create a workbook",
         "level": 2
       },
       {
@@ -6520,6 +6887,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "skills-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "skill-fields",
         "text": "Creating a skill",
         "level": 2
@@ -6565,6 +6937,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "model-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "create-model",
+        "text": "Create a model",
+        "level": 2
+      },
+      {
         "id": "writing",
         "text": "Writing a model",
         "level": 2
@@ -6606,15 +6988,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Swarm Canvas",
     "description": "A swarm is a directed graph of nodes. Output flows along the edges, shared state flows through all of them. The guide documents all eighteen node kinds and every field on each.",
     "terms": [
+      "Editor",
+      "Researcher",
       "billing",
-      "fail",
+      "customer",
+      "explainer",
       "first",
-      "functionTimeoutMs",
-      "high",
-      "knowledgeBaseId",
+      "input",
       "message",
-      "outputVar",
+      "notes",
+      "order_id",
       "refund",
+      "refund_amount",
       "reply",
       "technical",
       "textarea",
@@ -6634,6 +7019,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "swarm-limits",
         "text": "Limits",
+        "level": 2
+      },
+      {
+        "id": "first-swarm",
+        "text": "Tutorial: your first swarm in fifteen minutes",
         "level": 2
       },
       {
@@ -6659,95 +7049,29 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "How a swarm's nodes share state and template it into their fields, every one of the eighteen node kinds with each of its fields, and how errors are handled.",
     "terms": [
       "BLOCK_PRIVATE_NETWORK_FETCH=true",
-      "a2aAgentCard",
-      "a2aAuthHeader",
-      "a2aEndpoint",
-      "a2aSkillId",
-      "a2aStreaming",
       "a2a_remote",
       "agent",
-      "agentId",
-      "approvalRisk",
-      "approvalTimeoutMs",
-      "approvalTitle",
-      "approverGroupIds",
-      "approverUserIds",
-      "array",
       "billing",
-      "concat",
-      "conditionPrompt",
-      "continue",
       "ctx",
-      "enabledTools",
-      "errorFallback",
-      "evalCustomInstructions",
-      "evalMetrics",
-      "evalPassThreshold",
-      "evalReferenceInput",
-      "evalRubric",
+      "data.items[0].name",
       "evaluate",
       "extract",
-      "extractSchema",
-      "fail",
       "features_served_from",
-      "first",
       "foreach",
-      "foreachInput",
-      "foreachItemVar",
       "function",
-      "functionTimeoutMs",
-      "guardrails",
       "http",
-      "httpBody",
-      "httpHeaders",
-      "httpMethod",
-      "httpResponsePath",
-      "httpTimeoutMs",
-      "httpUrl",
-      "inputFields[].label",
-      "inputFields[].name",
-      "inputFields[].options",
-      "inputFields[].placeholder",
-      "inputFields[].required",
-      "inputFields[].type",
       "inputs",
       "keys",
       "keys_not_found",
-      "knowledgeBaseId",
       "loop",
-      "maxIters",
-      "memory",
-      "mergeSeparator",
       "ml_predict",
-      "model",
-      "nodeTimeoutMs",
       "none",
-      "object",
-      "onError",
-      "options",
       "other",
-      "outputVar",
-      "provider",
-      "reranker",
-      "retrieveQuery",
-      "retrieveTopK",
-      "retryCount",
-      "retryDelayMs",
       "return",
-      "routerPrompt",
       "rows",
-      "select",
-      "skillIds",
-      "stateAssignments",
-      "subSwarmId",
       "swarm",
-      "systemPrompt",
       "technical",
-      "temperature",
-      "tool",
-      "toolArgs",
-      "toolConfigs",
-      "toolId"
+      "tool"
     ],
     "headings": [
       {
@@ -6867,7 +7191,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Swarm Canvas · Patterns",
     "description": "The shapes most swarms are built from: a router to specialists, a pipeline, fan-out and merge, generate-judge-revise, and a human gate before anything irreversible.",
     "terms": [
-      "maxIters",
       "outputVar"
     ],
     "headings": [
@@ -6912,6 +7235,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "running-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "running",
         "text": "Running and observing",
         "level": 2
@@ -6954,6 +7282,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "404",
       "409",
       "422",
+      "DISABLE_INPROCESS_SCHEDULER",
+      "Europe/London",
+      "MON",
+      "WORKFLOW_STEP_TIMEOUT_MINUTES",
       "WORKFLOW_TRIGGER_PER_MIN",
       "all_done",
       "api",
@@ -6961,19 +7293,28 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "commit",
       "cron",
       "cron_expr",
+      "day",
       "deployed",
       "false",
       "onAlert",
       "one_success",
+      "overlap",
       "partial",
+      "queue",
       "ref",
       "schedule",
+      "skip",
       "trigger",
       "true",
       "workflow.repo.deploy",
       "workflow.run"
     ],
     "headings": [
+      {
+        "id": "workflow-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "steps",
         "text": "The eighteen kinds of step",
@@ -6997,6 +7338,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "building",
         "text": "Building a graph",
+        "level": 2
+      },
+      {
+        "id": "step-fields",
+        "text": "How the run treats a step — every field",
+        "level": 3
+      },
+      {
+        "id": "settings",
+        "text": "Workflow settings — every field",
+        "level": 2
+      },
+      {
+        "id": "workflow-example",
+        "text": "Worked example — load, build, check, retrain",
         "level": 2
       },
       {

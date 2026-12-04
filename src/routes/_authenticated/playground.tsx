@@ -73,6 +73,7 @@ import { BI_FELL_THROUGH_NOTE, generateChatWidget } from "@/lib/chatBi";
 import { parseWidgets } from "@/lib/biDashboards";
 import { useServerFn } from "@tanstack/react-start";
 import { traceById } from "@/lib/traceReads";
+import { traceToolCallList, type TurnRollup } from "@/lib/traceTurn";
 import { DOC_FORMAT_LABEL } from "@/lib/docGen/types";
 import type {
   DocScope,
@@ -2719,6 +2720,8 @@ type TraceRow = {
   created_at: string;
   body_dropped?: boolean;
   body_unreadable?: string | null;
+  /** The whole turn when it made tool rounds (R602). */
+  turn?: TurnRollup | null;
 };
 
 function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thinking: boolean }) {
@@ -2826,12 +2829,12 @@ function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thi
   }
 
   const isError = trace.status !== "success";
-  // Each recorded call, in the shapes the providers write: a name, or a function's name.
-  const toolCalls = (Array.isArray(trace.tool_calls) ? trace.tool_calls : []) as {
-    name?: string;
-    function?: { name?: string };
-    arguments?: unknown;
-  }[];
+  // The calls alone: the column holds each call followed by its result, and
+  // counting both said six calls for three (R602).
+  const toolCalls = traceToolCallList(trace.tool_calls);
+  // A turn that used tools is counted on its rounds; the answer's own row is
+  // $0 when it replays the last one. Show the whole turn (R602).
+  const turn = trace.turn ?? null;
 
   return (
     <div className="h-full rounded-lg border border-border bg-background/60 flex flex-col overflow-hidden">
@@ -2859,10 +2862,20 @@ function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thi
         <div className="p-3 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <Stat label="Latency" value={`${trace.latency_ms} ms`} />
-            <Stat label="Cost" value={formatUsd(trace.cost_usd)} />
-            <Stat label="Tokens in" value={String(trace.tokens_in)} />
-            <Stat label="Tokens out" value={String(trace.tokens_out)} />
+            <Stat
+              label="Cost"
+              value={`${formatUsd(turn ? turn.cost_usd : trace.cost_usd)}${turn?.unpriced ? "+?" : ""}`}
+            />
+            <Stat label="Tokens in" value={String(turn ? turn.tokens_in : trace.tokens_in)} />
+            <Stat label="Tokens out" value={String(turn ? turn.tokens_out : trace.tokens_out)} />
           </div>
+          {turn && (
+            <p data-trace-whole-turn className="text-[11px] text-muted-foreground">
+              The whole turn: the answer and the {turn.rounds} call
+              {turn.rounds === 1 ? "" : "s"} to the model it made while using tools.
+              {turn.unpriced ? " Partial: a model in it has no known price." : ""}
+            </p>
+          )}
 
           <div className="rounded-md border border-border/60 bg-muted/20 p-2 space-y-1">
             <p className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wide">
@@ -2910,12 +2923,9 @@ function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thi
               <ul className="space-y-1 font-mono text-[11px]">
                 {toolCalls.map((tc, i) => (
                   <li key={i} className="text-foreground/80 truncate">
-                    {tc?.name || tc?.function?.name || "tool"}
-                    {tc?.arguments ? (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {String(tc.arguments).slice(0, 60)}
-                      </span>
+                    {tc.name}
+                    {tc.args ? (
+                      <span className="text-muted-foreground"> · {tc.args.slice(0, 60)}</span>
                     ) : null}
                   </li>
                 ))}

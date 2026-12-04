@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -53,6 +54,24 @@ function EmbeddingPage() {
         snippet into your page.
       </P>
 
+      <H2 id="embed-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The agent, swarm, dashboard or AI Analyst to publish, owned by you. A dashboard shared
+            with you cannot be published.
+          </>,
+          <>The host names of the pages that will show it, such as www.example.com.</>,
+          <>
+            A look at what an anonymous visitor could reach through it (
+            <DocLink to="/docs/embedding" hash="what-visitors-get">
+              below
+            </DocLink>
+            ): the visitor asks with your credentials.
+          </>,
+        ]}
+      />
+
       <H2 id="setup">Setting one up</H2>
       <Steps
         items={[
@@ -91,47 +110,66 @@ function EmbeddingPage() {
       </P>
 
       <H3 id="key-fields">Every field on an embed key</H3>
-      <Table
-        headers={["Field", "Default", "Notes"]}
-        rows={[
-          ["Name", "—", "1–80 characters. Your label; not shown to visitors."],
-          [
-            <C key="a">resource_type</C>,
-            "—",
-            <>
-              One of <C key="x">agent</C>, <C key="y">swarm</C>, <C key="z">bi_dashboard</C> or{" "}
-              <C key="w">ai_analyst</C>. Fixed at creation.
-            </>,
-          ],
-          [
-            <C key="b">allowed_domains</C>,
-            "empty",
-            "Origins permitted to load it. EMPTY MEANS NO DOMAIN RESTRICTION — set this.",
-          ],
-          [
-            <C key="c">allow_ai</C>,
-            "false",
-            "For dashboard embeds: whether viewers may use the Ask-AI follow-up. Off by default because each question is a model call billed to you.",
-          ],
-          [
-            <C key="d">is_active</C>,
-            "true",
-            "Turn off to disable the placement without deleting the key.",
-          ],
-          [
-            <C key="e">transcript_retention_days</C>,
-            "30",
-            "1–3650. How long embed conversations are kept before the scheduled purge.",
-          ],
-          [<C key="f">expires_at</C>, "null", "Optional expiry."],
-          [
-            <C key="g">use_count</C>,
-            "0",
-            "Requests served — read-only, useful for spotting an abandoned placement.",
-          ],
-          [<C key="h">last_used_at</C>, "null", "Read-only."],
+      <P>
+        The dialog that opens from <strong>Create embed</strong> on one of the four cards (chat
+        agent, swarm, dashboard, AI Analyst), by the names it shows. The card you chose sets the
+        kind of embed, which cannot be changed later.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Agent, Swarm, Dashboard or Analyst",
+            required: true,
+            body: "The one this key publishes. Only your own are listed. It cannot be changed later.",
+          },
+          {
+            name: "Embed name",
+            body: "Your label in the list of keys; visitors never see it.",
+            default: "The resource's name and today's date",
+            limits: "1 to 80 characters.",
+            example: "Support widget on acme.com",
+          },
+          {
+            name: "Allowed domains",
+            required: true,
+            body: (
+              <>
+                The sites that may show it, separated by commas or spaces. <C>acme.com</C> is that
+                host only; <C>*.acme.com</C> is any subdomain and acme.com itself; <C>*</C> is any
+                site, and also lets the embed&apos;s URL open on its own. A page on any other site
+                is refused. The dialog will not create a key without at least one entry.
+              </>
+            ),
+            example: <C>acme.com, *.acme.com</C>,
+          },
+          {
+            name: "Expires",
+            body: "After this the key stops working everywhere, until you issue a new one. The key sits in the host page's HTML, so a bounded life limits a leak.",
+            default: "90 days",
+            limits: "30 days, 90 days, 1 year or Never expires.",
+          },
+          {
+            name: "Keep visitor messages for",
+            body: "What visitors type is kept in your traces for this long, then purged on schedule.",
+            default: "30 days",
+            limits: "7 days, 30 days, 90 days or 1 year.",
+          },
+          {
+            name: "Monthly AI budget (USD, optional)",
+            body: "What this embed's visitors may spend of your AI credits in a month. Once reached, the embed answers with a polite notice instead of calling the model — but only on a deployment that enforces caps (ENFORCE_BUDGET_CAP); otherwise the spend is tracked and nothing is stopped. It is saved when the embed is created (see Budgets).",
+            default: "No key-level limit",
+          },
+          {
+            name: "Enable AI analyst",
+            body: "Dashboards only: viewers may ask questions about it. Each question is a model call billed to you.",
+            default: "Off",
+          },
         ]}
       />
+      <P>
+        In the list, each key then has a switch to turn it off without deleting it (on when
+        created), and a read-only count of requests served, which shows an abandoned placement.
+      </P>
 
       <H2 id="react-sdk">Two ways to embed: iframe or React SDK</H2>
       <P>

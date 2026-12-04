@@ -19,6 +19,7 @@ import {
   MONITOR_SCHEDULES,
   MONITOR_SEVERITIES,
   defaultMonitorName,
+  monitorScheduleProblem,
   validateMonitorConfig,
   type MonitorConfig,
 } from "@/utils/dataMonitors/core";
@@ -239,9 +240,8 @@ export const dataMonitorCreate = createServerFn({ method: "POST" })
           .maybeSingle();
         if (!wh) return { ok: false, error: "That warehouse connection is not yours." };
       }
-      if (data.schedule === "cron" && !data.cron_expr?.trim()) {
-        return { ok: false, error: "A cron schedule needs an expression." };
-      }
+      const scheduleProblem = monitorScheduleProblem(data.schedule, data.cron_expr, data.timezone);
+      if (scheduleProblem) return { ok: false, error: scheduleProblem };
       const name = data.name?.trim() || defaultMonitorName(data.kind, data.table_name, config);
       const nextRun = data.run_now
         ? new Date().toISOString()
@@ -334,8 +334,8 @@ export const dataMonitorUpdate = createServerFn({ method: "POST" })
       data.timezone !== undefined ||
       data.is_active === true
     ) {
-      if (schedule === "cron" && !cron?.trim())
-        return { ok: false, error: "A cron schedule needs an expression." };
+      const scheduleProblem = monitorScheduleProblem(schedule, cron, tz);
+      if (scheduleProblem) return { ok: false, error: scheduleProblem };
       patch.schedule = schedule;
       patch.cron_expr = schedule === "cron" ? cron : null;
       patch.timezone = tz;

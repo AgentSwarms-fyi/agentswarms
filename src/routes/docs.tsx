@@ -1,7 +1,13 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
-import { BackToTop, DocsSidebar, DocsToc, DocsTocCompact } from "@/components/docs/DocsShell";
+import {
+  BackToTop,
+  DocsBand,
+  DocsSidebar,
+  DocsToc,
+  DocsTocCompact,
+} from "@/components/docs/DocsShell";
 import { movedSectionHref } from "@/components/docs/movedSections";
 
 export const Route = createFileRoute("/docs")({
@@ -67,37 +73,46 @@ function DocsLayout() {
           carry print:hidden (the shared components are wrapped here rather
           than edited, since only the docs make this call), and the grid
           collapses to one column so the article uses the page. */}
-      <div className="print:hidden">
-        <SiteHeader />
+      {/* Sticky here, not only on the bar: a sticky element cannot leave its
+          parent, and this wrapper is exactly the bar's height, so the bar
+          scrolled away while the rails below stayed pinned 3.5rem down. */}
+      <div className="sticky top-0 z-50 print:hidden">
+        <SiteHeader variant="docs" />
       </div>
-      <div className="mx-auto max-w-7xl px-6 py-12">
-        <div className="grid gap-10 print:block lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_180px]">
-          <aside className="print:hidden lg:sticky lg:top-20 lg:self-start">
-            <DocsSidebar current={current} />
-          </aside>
-          {/* min-w-0 is load-bearing. A grid item defaults to min-width:auto,
-              so this column cannot shrink below its widest child — and the
-              reference tables carry min-w-[32rem] so they stay readable. The
-              desktop template already says minmax(0,1fr) for exactly this
-              reason, but that only applies from lg up; below it the single
-              column took the tables' width and every docs page scrolled
-              sideways on a phone, with the tables' own overflow-x never
-              engaging because their container was never constrained. */}
-          {/* tabIndex -1 so the skip link can move focus here, not merely
-              scroll — otherwise the next Tab continues from the header and the
-              link has saved nothing. */}
-          <article
-            id="docs-content"
-            tabIndex={-1}
-            className="min-w-0 max-w-none focus:outline-none"
-          >
+      <DocsBand current={current} />
+      {/* The whole window, as a handbook is read: the page list flush left on
+          its own tinted rail, the article in the middle at a reading measure,
+          and the page's sections flush right. It used to sit in a centred
+          max-w-7xl box, which on a wide screen left a third of the window
+          empty on either side. */}
+      <div className="grid print:block lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_15rem]">
+        <aside className="border-b border-border/60 bg-docs-rail px-4 py-5 print:hidden lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-6">
+          <DocsSidebar current={current} />
+        </aside>
+        {/* min-w-0 is load-bearing. A grid item defaults to min-width:auto,
+            so this column cannot shrink below its widest child — and the
+            reference tables carry min-w-[32rem] so they stay readable. The
+            desktop template already says minmax(0,1fr) for exactly this
+            reason, but that only applies from lg up; below it the single
+            column took the tables' width and every docs page scrolled
+            sideways on a phone, with the tables' own overflow-x never
+            engaging because their container was never constrained. */}
+        {/* tabIndex -1 so the skip link can move focus here, not merely
+            scroll — otherwise the next Tab continues from the header and the
+            link has saved nothing. */}
+        <article
+          id="docs-content"
+          tabIndex={-1}
+          className="min-w-0 px-5 py-8 focus:outline-none sm:px-8 lg:px-12 lg:py-10 xl:px-14"
+        >
+          <div className="max-w-[58rem]">
             <DocsTocCompact pathname={current} />
             <Outlet />
-          </article>
-          <aside className="hidden print:hidden xl:sticky xl:top-20 xl:block xl:self-start">
-            <DocsToc pathname={current} />
-          </aside>
-        </div>
+          </div>
+        </article>
+        <aside className="hidden border-l border-border/50 px-6 py-10 print:hidden xl:sticky xl:top-14 xl:block xl:h-[calc(100vh-3.5rem)] xl:self-start xl:overflow-y-auto">
+          <DocsToc pathname={current} />
+        </aside>
       </div>
       <div className="print:hidden">
         <SiteFooter />

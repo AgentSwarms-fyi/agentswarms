@@ -5,10 +5,12 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -63,35 +65,120 @@ function GatewayDocsPage() {
         <C>gw_…</C> is shown once; the row keeps a hash and the first characters. Revoking is
         immediate and permanent, and every change to a key is audited by trigger.
       </P>
-      <Table
-        headers={["Setting", "What it does"]}
-        rows={[
-          [
-            "Scopes",
-            "agents lets the key call your saved agents (model = agent:<name or id>); models lets it call a connected model directly (model = <provider>/<model>); metrics lets it read the semantic layer (GET /metrics, POST /metrics/query).",
-          ],
-          [
-            "Agents",
-            "With the agents scope, an optional allow-list; none ticked means every agent you own.",
-          ],
-          [
-            "Model patterns",
-            "With the models scope, provider/model patterns the key may call (openrouter/*, anthropic/claude-*); empty means anything your IAM model rules allow.",
-          ],
-          [
-            "Semantic models",
-            "With the metrics scope, an optional allow-list of semantic models the key may query; none ticked means every model you own or are granted. Naming a model never grants access you lack.",
-          ],
-          [
-            "Fallback chain",
-            "Ordered provider/model entries tried when the requested model fails with a provider error, before the instance-wide chain.",
-          ],
-          ["Calls a minute", "A per-key rate limit; blank uses the instance default."],
-          [
-            "Monthly budget",
-            "A ceiling in USD on what this key may spend, measured from the traces it makes.",
-          ],
-          ["Expires", "Optional; an expired key answers 401 the moment it lapses."],
+      <H3 id="gateway-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            Something for the key to reach: an active <DocLink to="/docs/agents">agent</DocLink> of
+            yours, a connected model provider, or a{" "}
+            <DocLink to="/docs/semantics">semantic model</DocLink>.
+          </>,
+          <>
+            A place to keep the key where the caller runs, such as its own secret store: it is shown
+            once.
+          </>,
+        ]}
+      />
+
+      <H3 id="gateway-key-fields">Every field on a key</H3>
+      <P>
+        The <strong>Create a gateway key</strong> dialog, by the names it shows.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            body: "Your label for the key, in the list and in its audit rows.",
+            limits: "1 to 80 characters.",
+            example: "Support bot in Slack",
+          },
+          {
+            name: "Scopes",
+            required: true,
+            body: (
+              <>
+                <strong>Agents</strong> calls your saved agents (
+                <C>model = agent:&lt;name or id&gt;</C>); <strong>Models</strong> calls a connected
+                model directly (<C>model = &lt;provider&gt;/&lt;model&gt;</C>);{" "}
+                <strong>Metrics</strong> reads the semantic layer (<C>GET /metrics</C>,{" "}
+                <C>POST /metrics/query</C>).
+              </>
+            ),
+            default: "Agents",
+            limits: "At least one.",
+          },
+          {
+            name: "Agents this key may call",
+            body: "With the Agents scope, an allow-list of your active agents.",
+            default: "None ticked: every agent you own",
+            limits: "Up to 200.",
+          },
+          {
+            name: "Models this key may call directly",
+            body: (
+              <>
+                With the Models scope, one <C>provider/model</C> pattern per line; <C>*</C> matches
+                anything.
+              </>
+            ),
+            default: "Empty: anything your IAM model rules allow",
+            limits: "Up to 50 patterns, 160 characters each.",
+            example: (
+              <>
+                <C>openrouter/*</C>, <C>anthropic/claude-*</C>
+              </>
+            ),
+          },
+          {
+            name: "Semantic models this key may query",
+            body: "With the Metrics scope, an allow-list. Naming a model never grants access you lack.",
+            default: "None ticked: every model you own or are granted",
+            limits: "Up to 200.",
+          },
+          {
+            name: "Fallback chain",
+            body: "Tried in order when the requested model fails with a provider error, before the instance-wide chain. One provider/model per line.",
+            default: "Empty",
+            limits: "Up to 10 entries.",
+          },
+          {
+            name: "Answer repeated questions from the semantic cache",
+            body: (
+              <>
+                A question close enough in meaning to one this key already asked is answered from
+                the stored answer. Single-question calls only, nothing that used a tool, never
+                across users, agents or system prompts. See{" "}
+                <DocLink to="/docs/gateway" hash="cache">
+                  Semantic cache
+                </DocLink>
+                .
+              </>
+            ),
+            default: "Off",
+          },
+          {
+            name: "Calls per minute",
+            body: "This key's rate limit.",
+            default: (
+              <>
+                The instance default, <C>AI_GATEWAY_RATE_LIMIT_PER_MIN</C> (60)
+              </>
+            ),
+            limits: "1 to 100,000.",
+          },
+          {
+            name: "Monthly budget (USD)",
+            body: "A ceiling on what this key may spend in a month, measured from the traces it makes.",
+            default: "none",
+            limits: "0 to 1,000,000.",
+          },
+          {
+            name: "Expires",
+            body: "An expired key answers 401 the moment it lapses.",
+            default: "never",
+            limits: "never, in 30 days, in 90 days or in a year.",
+          },
         ]}
       />
 

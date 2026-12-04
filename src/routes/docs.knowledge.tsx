@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
+  Callout,
   Code,
   DocLink,
   DocsHeader,
@@ -142,6 +143,140 @@ function KnowledgePage() {
         ]}
       />
 
+      <H2 id="first-kb">Tutorial: your first knowledge base in ten minutes</H2>
+      <P>
+        A short policy pasted in as text, an agent that answers only from it, and three questions.
+        No files and no connections are needed. By the end you will have seen a citation, the
+        refusal to guess, where to check what the model was given, and how to fix an answer that
+        cites the right passage and still gets it wrong. Everything quoted below is from a real run
+        on December 4, 2026, with <C>openai/gpt-4o-mini</C>; your wording will differ.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create the knowledge base",
+            body: (
+              <>
+                On <strong>Knowledge Base</strong>, press <strong>New knowledge base</strong>. Name
+                it <C>Billing policies</C>; the description is optional. Press{" "}
+                <strong>Create</strong>, then click the new base at the top of the list to open it.
+              </>
+            ),
+          },
+          {
+            title: "Add the policy as text",
+            body: (
+              <>
+                Press <strong>Add source</strong> and choose the <strong>Manual</strong> tab (beside
+                File, URL and GitHub). Name it <C>Refund policy 2026</C>, paste the policy below
+                into <strong>Content</strong>, and press <strong>Add source</strong>. In about ten
+                seconds the document is listed with three badges: <strong>Manual</strong>,{" "}
+                <strong>Indexed · 1 chunk</strong>, and the embedding model that indexed it.
+              </>
+            ),
+          },
+          {
+            title: "Make an agent that answers only from it",
+            body: (
+              <>
+                In <DocLink to="/docs/agents/general-and-model">Agent Builder</DocLink>, press{" "}
+                <strong>New agent</strong>. On <strong>General</strong>, name it{" "}
+                <C>Billing helper</C> and paste the grounding block below as its system prompt. On{" "}
+                <strong>Knowledge</strong>, under Knowledge base collections, switch on{" "}
+                <C>Billing policies</C>; the panel says 1 collection selected, and on{" "}
+                <strong>Tools</strong>, Knowledge base search is now marked <strong>Auto</strong>.
+                Keep the default model or pick one, and press <strong>Create agent</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Ask something the policy answers",
+            body: (
+              <>
+                Press <strong>Chat</strong> on the agent&apos;s card and send:{" "}
+                <C>I&apos;m on an annual plan and paid 20 days ago. Can I still get a refund?</C>{" "}
+                Under the answer, <strong>Sources (1)</strong> lists <C>Refund policy 2026</C>, and
+                the answer cites <C>[1]</C>. Now read what it says. In the run:{" "}
+                <em>
+                  No, you cannot get a refund since it has been more than 30 days since the charge.
+                </em>{" "}
+                Twenty days is inside thirty. The right passage was found and cited, and the model
+                misread it.
+              </>
+            ),
+          },
+          {
+            title: "Ask something it does not",
+            body: (
+              <>
+                Send: <C>Do you offer student discounts?</C> The run answered{" "}
+                <em>I don&apos;t have that in my documentation.</em>, the sentence the grounding
+                block asks for, with no sources under it: nothing in the base was close enough to
+                send, so the model had nothing to cite and did not invent anything.
+              </>
+            ),
+          },
+          {
+            title: "See what the model was given",
+            body: (
+              <>
+                Open <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink>. Each question made
+                two calls: <strong>KB: Query Embedding</strong>, which turned the question into a
+                vector (20 tokens, a fraction of a cent), then <strong>Billing helper</strong>. Open
+                the Billing helper call for the refund question. Under Provenance, the read is
+                listed: <C>kb.search</C>, <C>Billing policies</C>, via <C>auto_rag</C>. Under
+                Request payload, the system prompt ends with <C>=== SOURCES ===</C> and{" "}
+                <C>[1] Refund policy 2026 (collection: Billing policies)</C>, followed by the
+                passage. The model had the right words in front of it, so the fault is in the
+                reading, not the retrieval. The student-discount call is about 120 tokens shorter
+                in: no passage was sent.
+              </>
+            ),
+          },
+          {
+            title: "Fix the reading, then ask again",
+            body: (
+              <>
+                Edit the agent and add one line to its system prompt:{" "}
+                <C>
+                  When a rule has a limit (days, amounts), quote the rule, then compare the
+                  customer&apos;s figure with the limit before you answer.
+                </C>{" "}
+                Press <strong>Update agent</strong>, start a <strong>New chat</strong>, and send the
+                refund question again. The run:{" "}
+                <em>
+                  According to the refund policy, for annual plans, a refund can be requested within
+                  30 days of the charge. Since you paid 20 days ago, you are still within the 30-day
+                  limit and can request a refund [1].
+                </em>{" "}
+                Making the model write the comparison out is what made it do the comparison.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info" title="One answer is not a test">
+        Each step above is one run, at the default temperature of 0.7, so the same question can be
+        answered differently next time. Before you trust a change to a prompt, ask each question
+        three times, in a new chat each time; for an agent that applies rules, lower the temperature
+        on the <strong>Model</strong> tab.
+      </Callout>
+      <Code lang="The policy to paste (Content)">{`Refund policy (2026)
+
+Monthly plans: a refund can be requested within 14 days of the charge.
+Annual plans: a refund can be requested within 30 days of the charge.
+After that, the unused months are credited to the account, not refunded.
+Refunds go back to the original payment method within 5 to 10 business days.
+Enterprise contracts follow the terms of their order form, not this policy.`}</Code>
+      <P>
+        Then try the edges, which is where retrieval earns its keep or does not: ask about a monthly
+        plan charged 20 days ago (the answer should be no: 14 days), ask{" "}
+        <C>how long does the money take?</C> (the policy never says &ldquo;money&rdquo;, but the
+        passage about refunds should still be found, because retrieval matches meaning rather than
+        words), and ask about an enterprise customer (the policy points elsewhere, and so should the
+        answer).
+      </P>
+
       <H2 id="using">Attaching a collection to an agent</H2>
       <Steps
         items={[
@@ -210,6 +345,11 @@ Never fill a gap with general knowledge.`}</Code>
           ],
           [
             "5",
+            "Cited correctly, and the answer still contradicts the passage?",
+            "The model misread it, often a number against a limit. Make it quote the rule and compare before it answers (the tutorial's last step), or use a stronger model.",
+          ],
+          [
+            "6",
             "Are knowledge sources listed under the answer?",
             "They appear when the answer cites them, or when nothing else grounded it. If a web search answered instead, you will see links — that is correct, not a bug.",
           ],

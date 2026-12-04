@@ -1,6 +1,6 @@
 // Side panel for editing the currently-selected swarm node.
 // Renders different controls based on node.kind.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Node } from "@xyflow/react";
 import type { SwarmNodeData, SwarmToolId, EvalMetricConfig } from "@/lib/swarmRuntime";
 import { DEFAULT_EVAL_METRICS, runSwarm } from "@/lib/swarmRuntime";
@@ -402,6 +402,8 @@ type Props = {
   knowledgeBases: { id: string; name: string }[];
   agentLibrary: ImportableAgent[];
   onChange: (patch: Partial<SwarmNodeData>) => void;
+  /** This node's Output variable went from `from` to `to`; later steps follow (R603). */
+  onRenameOutputVar?: (nodeId: string, from: string, to: string) => void;
   onDelete: () => void;
   onDuplicate?: () => void;
   onClose: () => void;
@@ -464,11 +466,25 @@ export function NodeInspector({
   knowledgeBases,
   agentLibrary,
   onChange,
+  onRenameOutputVar,
   onDelete,
   onDuplicate,
   onClose,
 }: Props) {
   const data = node.data;
+  // The Output variable as it was when the field was entered, so leaving it
+  // renames the old name wherever later steps read it (R603). Also committed
+  // if the inspector closes with the field still focused.
+  const outputVarAtFocus = useRef<string | null>(null);
+  const latestOutputVar = useRef(data.outputVar || "");
+  latestOutputVar.current = data.outputVar || "";
+  const commitOutputVarRename = useCallback(() => {
+    const from = outputVarAtFocus.current;
+    outputVarAtFocus.current = null;
+    const to = latestOutputVar.current;
+    if (from && to && from !== to) onRenameOutputVar?.(node.id, from, to);
+  }, [node.id, onRenameOutputVar]);
+  useEffect(() => () => commitOutputVarRename(), [commitOutputVarRename]);
   const tokens = varTokens(variables);
   // The system prompt takes variables (agent, loop, For Each); the condition
   // and router prompts do not — the runtime sends those as written.
@@ -1733,6 +1749,13 @@ export function NodeInspector({
           <Section label="Output variable (name written to context)">
             <Input
               value={data.outputVar || ""}
+              onFocus={() => {
+                outputVarAtFocus.current = data.outputVar || "";
+              }}
+              onBlur={commitOutputVarRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
               onChange={(e) =>
                 onChange({ outputVar: e.target.value.replace(/[^a-zA-Z0-9_]/g, "") })
               }

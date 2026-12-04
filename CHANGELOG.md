@@ -170,6 +170,20 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The handbook uses the whole window, with a frame of its own.** The docs
+  sat in a centred box that left a third of a wide screen empty on either
+  side. The page list is now a tinted rail flush left that scrolls on its
+  own, the article sits beside it at a reading width, and "On this page" is
+  flush right. A dark bar in the app's own chrome carries the logo, the theme
+  switch and the way back into the app; under it, a deep teal band says
+  which part of the handbook a page belongs to, and on the docs home becomes
+  the front door: Start, Build, Analyse and Operate, and the latest changes.
+  Task cards each carry their own accent, sections are ruled, and body text
+  is darker for long reading. Screenshots are never stretched past the size
+  they were taken at, and every one is retaken at 1:1 as a lossless PNG,
+  with a new one of the Model tab's sampling settings. The
+  bar stays pinned as the page scrolls, and Introduction is no longer
+  marked in the page list on every page.
 - **The BI Workspace, Knowledge Base, Data Catalog, ETL Pipelines,
   Lakehouse and Semantic Layer guides are split into pages.** BI Workspace, at 2,847 lines the
   longest page in the handbook, opens on a map of its tasks, with the AI
@@ -1280,6 +1294,100 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A swarm's steps read what its arrows and names say** (R603). A node from
+  the palette reads the run's input until told otherwise, and drawing an edge
+  into it added the upstream step beside that; renaming the upstream step's
+  output variable afterwards left the old name behind, read as empty. So the
+  first line anyone builds (Input, two Agents, Output, then naming the steps)
+  ended with its own question as the final output. The first edge into a node
+  that still reads only the run's input now replaces it with the step the
+  edge comes from, and renaming a step's output variable renames it wherever
+  a later step reads it, once the field is left.
+- **A chat turn's trace shows what the whole turn used, and counts each tool
+  call once** (R602). A turn that uses tools is several calls to the model,
+  each recorded under it, and the answer's own row is $0 when it repeats the
+  last of them, so the spend is counted once. Agent Chat's Trace tab read
+  that row alone and said a three-call turn cost $0.00 with 0 tokens in and
+  out; the rounds held 4,973 tokens in, 391 out and $0.0063. The Traces
+  page's detail did the same beside a list row that added them up. Both now
+  show the whole turn, with a line saying how many calls it made, and both
+  count tool calls, not calls and their results: "Tool calls (6)" was three.
+- **The swarm canvas fits a narrow window** (R600). At 800 pixels the page
+  kept a 256px node palette and a 320px inspector beside the canvas, which
+  left the graph about 220px; the Run panel split into three columns on the
+  window's width, so its input box was one character wide; a template's
+  guided tour covered the canvas toolbar's Save and Run; and Fit view
+  stopped at its minimum zoom with nodes cut at both edges. The palette now
+  starts hidden on a page under about 1,100px, with a button at the start of
+  the canvas toolbar to show it; the inspector opens over the canvas on a
+  page under 64rem; the Run panel lays out its columns on its own width and
+  stacks them when narrow; the tour stays below the toolbar; the minimap
+  steps aside on a page under 48rem, where it covered a third of the graph;
+  and the canvas can zoom out far enough to show a whole template.
+- **Workbench downloads hold the query's rows, and its counts claim no
+  uncounted total** (R599). CSV and Excel wrote the rows on screen: 50 from
+  the local engine, under the name `query-result`, while the header said the
+  result had more. A local download now runs the same query again without
+  the display limit, up to 100,000 rows. A warehouse query is not run again,
+  since each run is billed: its file holds the rows that came back. A file
+  holding fewer rows than the query returned is named
+  `query-result-first-N-rows`, and the message says so. A warehouse result
+  cut at its row limit read "1000 rows · truncated from 1000", a total nobody
+  had counted; it now reads "first 1,000 rows · more not fetched", and a
+  local one "first 50 of 1,234 rows".
+- **Analytics charts the range it offers** (R598). The page read the last 30
+  days of calls, while Spend over time offered 6 months and custom ranges, so
+  every week before the 30 days was drawn at $0. It now reads back as far as
+  the chosen range, and the cards and donuts stay on the last 30 days (Spend
+  MTD on the month) however much is loaded. When a read stops at its
+  5,000-call ceiling, the chart leaves the time before its oldest call blank,
+  rather than drawing $0, and says where the blank begins; the cards say how
+  far back they reach. A custom range now includes its last day, and the
+  latency card, which said "p50" over a mean, says mean.
+- **A workflow set to wait for its last run now waits** (R596). A workflow's
+  `overlap` setting (`skip` or `queue`) was stored, accepted from workflow
+  files and the API, and read by nothing: when the schedule came round
+  during a run, the clock moved on and the start was refused as "already
+  running", so `queue` dropped starts exactly as `skip` does. The scheduler
+  now leaves a queue-mode workflow due, its clock untouched, while its run
+  is in flight, and starts it on the first pass after the run ends; starts
+  that come due meanwhile fold into that one. A waiting workflow is kept out
+  of the pass's query so it does not take a place from one that can start,
+  and a run that begins between the check and the claim puts the clock
+  back. Workflow settings now show the choice for a scheduled workflow: "If
+  the last run is still going when it is due" — Skip that start, or Start
+  it once the run finishes.
+- **The agent's Model tab shows only settings that reach the model** (R597).
+  Top-P, Frequency penalty, Presence penalty and Stop sequences were inputs
+  bound to nothing: never saved, never sent, so a value typed into them
+  vanished on Save. They are removed, and the tab says that Temperature and
+  Max tokens are the sampling settings sent with every turn and the rest
+  stay at the provider's defaults.
+- **A scheduled analysis first runs when its schedule says** (R595). Saving
+  an analysis's schedule stored no next run, so the table's default, the
+  moment of saving, applied and the scheduler's next pass ran it. Driven on
+  8080: "every Monday at 06:00 UTC", saved on a Friday at 04:30 UTC, ran on
+  that Friday a minute later; and changing it to 09:00 with Update left the
+  next run at Monday 06:00. Schedule, Update, Pause and Resume now store the
+  next run, from the same function the server advances a schedule with after
+  each run. Run now still refreshes at once. A schedule already saved
+  corrects itself after its next run.
+  - The AI Analyst guide now opens with Before you begin, creating an
+    analyst and asking a question, and lists every field of New analyst,
+    Schedule and sharing. The "Ask your data a question" tutorial no longer
+    asks for a name the dialog has no box for.
+
+- **A data monitor's schedule is checked when it is saved** (R594). A
+  monitor accepted any cron text. One the scheduler could not read, such
+  as `0 7 * * MON`, was created without a word and never ran on its own,
+  while the list showed it active. Saving now refuses such an expression
+  with the reason, said under the Cron box as you type, as pipelines, SQL
+  models and workflows already did. A monitor saved before this reads
+  "Never runs on its own" under its schedule until it is edited.
+  - Every cron refusal now names the field in words and, for a weekday or
+    month name, the number to use: "The weekday field takes numbers, not
+    names: 1 for MON".
+
 - **An agent's answer is checked before any of it is sent** (R593). An
   agent's output guardrails (personal data on answers, Block profanity, a
   content-safety level) did not apply in Agent Chat, in swarm runs on the
@@ -1341,6 +1449,17 @@ development branch and may be ahead of the latest tag.
   agent runs. The other nine are saved with the agent and listed when it is
   exported as code, and the tab now says so.
 
+- **Personal data's "Applies to" says where the text is stopped** (R593).
+  It read "Prompts only (outbound)" and "Answers only (inbound)", the
+  model's point of view, so the setting that cleans what the reader sees
+  was labelled "inbound". It now reads "Prompts only (before the model)"
+  and "Answers only (before the reader)"; the saved values are unchanged.
+
+- **The handbook's contents list headings without a "#"** (R593). The row
+  of sections under each guide's title and the "On this page" rail read
+  every heading together with its hover link, so each entry ended in "#"
+  ("Limits#").
+
 - **Every value reads the same in the browser as on the server** (R589).
   The DuckDB engine in your browser handed back time spans, times of day,
   bytes, lists, records and maps as raw data. Over the SaaS sales sample,
@@ -1374,8 +1493,8 @@ development branch and may be ahead of the latest tag.
   uploaded data, dashboards and reports as you open them, Explore, the data
   prep preview and document generation) read every DECIMAL result as its
   unscaled digits: `0.1` came back as 1, `CAST(SUM("Sales") AS
-  DECIMAL(12,2))` as 39,883,761 for 398,837.61, and a sum of `CASE … THEN
-  1.0 ELSE 0 END` ten times too high. The server engine read them right, so the same query gave one number
+DECIMAL(12,2))` as 39,883,761 for 398,837.61, and a sum of `CASE … THEN
+1.0 ELSE 0 END` ten times too high. The server engine read them right, so the same query gave one number
   in the workbench and another on a schedule. Each decimal column is now read
   at its scale, by the same rules as the server's; a test runs the browser's
   engine beside the server's on the same queries.

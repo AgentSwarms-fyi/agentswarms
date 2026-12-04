@@ -603,7 +603,12 @@ describe("nothing in the inspector asks for a notation", () => {
     expect(src).toMatch(
       /\.eq\("workflow_id", workflow\.id\)[\s\S]{0,120}?\.eq\("state", "running"\)/,
     );
-    expect(src).toContain('return { ok: false, error: "This workflow is already running" };');
+    // The message is one constant now (R596), so the scheduler can tell this
+    // refusal from any other.
+    expect(src).toContain("return { ok: false, error: WORKFLOW_ALREADY_RUNNING };");
+    expect(rd("src/lib/workflows.ts")).toContain(
+      'export const WORKFLOW_ALREADY_RUNNING = "This workflow is already running";',
+    );
   });
 
   it("does not let a stale read overwrite a newer selection", () => {
@@ -896,7 +901,8 @@ describe("the wiring", () => {
     expect(src).toContain('state: "running", started_at: new Date().toISOString(), retry_at: null');
     expect(src).toContain('.eq("state", "pending")');
     // And the scheduler claim is the clock advance, as everywhere else.
-    expect(src).toContain("next_run_at: nextWorkflowRunAt(");
+    expect(src).toContain("const nextAt = nextWorkflowRunAt(");
+    expect(src).toContain(".update({ next_run_at: nextAt })");
     expect(src).toContain('claim.eq("next_run_at", workflow.next_run_at)');
   });
 
@@ -908,7 +914,7 @@ describe("the wiring", () => {
 
   it("refuses a second run of the same graph while one is in flight", () => {
     const src = rd("src/utils/workflows/run.server.ts");
-    expect(src).toContain("already running");
+    expect(src).toContain("error: WORKFLOW_ALREADY_RUNNING");
   });
 
   it("the database admits every kind the model declares", () => {

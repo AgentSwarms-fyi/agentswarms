@@ -102,8 +102,12 @@ import {
   MessagesSquare,
   History,
   Puzzle,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CANVAS_MIN_ZOOM, paletteStartsOpen } from "@/lib/swarmLayout";
+import { inputsAfterConnect, renameVarInInputs } from "@/lib/swarmWiring";
 import { chooseInitialSwarm } from "@/lib/swarmInitialLoad";
 import { repairSwarmNodes, shownFieldLabel, shownNodeLabel } from "@/lib/swarmNames";
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
@@ -1295,10 +1299,14 @@ function SwarmsCanvas({
         }
         return addEdge({ ...params, ...defaultEdgeStyle, ...(label ? { label } : {}) }, eds);
       });
-      // Auto-wire the target node's `inputs` to include the source node's
-      // `outputVar` so downstream nodes (especially `output`) receive the
-      // upstream value without the user having to type the variable name.
+      // Auto-wire the target node's `inputs` to the source node's `outputVar`
+      // so downstream nodes (especially `output`) receive the upstream value
+      // without the user having to type the variable name. A node nothing
+      // fed yet, still reading only the palette's `input`, reads the upstream
+      // step INSTEAD: kept beside it, an Output node answered with the run's
+      // own question once the step's name changed (R603).
       if (params.source && params.target) {
+        const targetHasIncoming = edges.some((e: Edge) => e.target === params.target);
         setNodes((nds: Node<SwarmNodeData>[]) => {
           const src = nds.find((n) => n.id === params.source);
           if (!src) return nds;
@@ -1306,14 +1314,13 @@ function SwarmsCanvas({
             src.data.outputVar || (src.data.kind === "input" ? "input" : `out_${src.id.slice(-4)}`);
           return nds.map((n) => {
             if (n.id !== params.target) return n;
-            const existing = Array.isArray(n.data.inputs) ? n.data.inputs : [];
-            if (existing.includes(srcVar)) return n;
-            return { ...n, data: { ...n.data, inputs: [...existing, srcVar] } };
+            const inputs = inputsAfterConnect(n.data.inputs, srcVar, targetHasIncoming);
+            return { ...n, data: { ...n.data, inputs } };
           });
         });
       }
     },
-    [setEdges, setNodes, nodes],
+    [setEdges, setNodes, nodes, edges],
   );
 
   // Click an edge to rename its route label. Used by router nodes (route name)
@@ -1339,6 +1346,19 @@ function SwarmsCanvas({
   // in from the palette lands in the middle of what you can see
   // (src/lib/canvasPlacement.ts), wherever the canvas is panned or zoomed.
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
+  // The node palette starts hidden on a page too narrow to spare it, so the
+  // canvas keeps the room (R600); the toolbar's first button shows it.
+  // Decided when the row first mounts, not on the editor's mount: the editor
+  // shows a spinner while it loads, and an effect run then measured nothing
+  // and kept the palette at 800px (found on 8080). A ref callback runs in the
+  // commit, so the hidden palette never paints.
+  const [paletteOpen, setPaletteOpen] = useState(true);
+  const paletteDecided = useRef(false);
+  const pageRowRef = useCallback((row: HTMLDivElement | null) => {
+    if (!row || paletteDecided.current) return;
+    paletteDecided.current = true;
+    setPaletteOpen(paletteStartsOpen(row.getBoundingClientRect().width));
+  }, []);
   const clickedNodeSpot = useCallback(() => {
     const area = canvasAreaRef.current?.getBoundingClientRect();
     const center = area
@@ -1428,6 +1448,18 @@ function SwarmsCanvas({
       );
     },
     [selectedNodeId, setNodes],
+  );
+
+  // A step's Output variable renamed: every later step that read the old
+  // name reads the new one (R603). Called when the field is left, not on each
+  // keystroke, so a name typed on the way past another step's cannot take
+  // that step's readers. It names its node, so it holds whichever node is
+  // selected by the time it runs.
+  const renameOutputVar = useCallback(
+    (producerId: string, from: string, to: string) => {
+      setNodes((nds: Node<SwarmNodeData>[]) => renameVarInInputs(nds, producerId, from, to));
+    },
+    [setNodes],
   );
 
   const deleteSelected = useCallback(() => {
@@ -2040,9 +2072,16 @@ function SwarmsCanvas({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="flex h-canvas w-full">
+      {/* A named container, so the inspector can float over the canvas when
+          the PAGE is narrow, whatever the window is (R600). */}
+      <div ref={pageRowRef} className="@container/swarm relative flex h-canvas w-full">
         {/* Palette */}
-        <aside className="w-64 border-r border-border bg-card/40 flex flex-col overflow-y-auto">
+        <aside
+          className={`w-64 shrink-0 border-r border-border bg-card/40 flex-col overflow-y-auto ${
+            paletteOpen ? "flex" : "hidden"
+          }`}
+          data-testid="node-palette"
+        >
           <div className="p-3 border-b border-border">
             <h3 className="text-sm font-semibold">Node palette</h3>
             <p className="text-[11px] text-muted-foreground">Drag onto canvas or click to add</p>
@@ -2189,6 +2228,21 @@ function SwarmsCanvas({
           >
             <div className="absolute top-3 left-3 right-3 z-10 flex items-center gap-2 flex-wrap pr-2">
               <Button
+                onClick={() => setPaletteOpen((v) => !v)}
+                variant="outline"
+                size="sm"
+                className="h-8 w-8 p-0 bg-card/80 backdrop-blur"
+                aria-label={paletteOpen ? "Hide the node palette" : "Show the node palette"}
+                title={paletteOpen ? "Hide the node palette" : "Show the node palette"}
+                aria-pressed={paletteOpen}
+              >
+                {paletteOpen ? (
+                  <PanelLeftClose className="h-3.5 w-3.5" />
+                ) : (
+                  <PanelLeftOpen className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
                 onClick={onBackToGallery}
                 variant="outline"
                 size="sm"
@@ -2201,7 +2255,7 @@ function SwarmsCanvas({
                 value={swarmName}
                 onChange={(e) => setSwarmName(e.target.value)}
                 maxLength={NAME_MAX_LENGTH}
-                className="h-8 w-64 text-sm font-semibold bg-card/80 backdrop-blur"
+                className="h-8 w-64 min-w-0 max-w-full text-sm font-semibold bg-card/80 backdrop-blur"
                 placeholder="Swarm name"
               />
               {swarmId && (
@@ -2465,9 +2519,12 @@ function SwarmsCanvas({
               onPaneClick={() => setSelectedNodeId(null)}
               nodeTypes={nodeTypes}
               fitView
+              // Far enough out for Fit View to show a whole template in a
+              // narrow canvas; the default 0.5 stopped first (R600).
+              minZoom={CANVAS_MIN_ZOOM}
               // XYFlow's colorMode is light|dark only, and Native's canvas sits on
               // the light content surface — so anything but dark maps to light.
-              fitViewOptions={{ padding: 0.2 }}
+              fitViewOptions={{ padding: 0.2, minZoom: CANVAS_MIN_ZOOM }}
               colorMode={theme === "dark" ? "dark" : "light"}
               proOptions={{ hideAttribution: true }}
             >
@@ -2480,7 +2537,9 @@ function SwarmsCanvas({
               <MiniMap
                 pannable
                 zoomable
-                className="!bg-card !border-border"
+                // Under 48rem of page the map covered a third of the graph
+                // it maps (found on 8080 at 800px, R600); Fit view does its job.
+                className="!bg-card !border-border @max-3xl/swarm:!hidden"
                 maskColor={theme === "dark" ? "oklch(0 0 0 / 0.6)" : "oklch(0.95 0.01 260 / 0.6)"}
                 nodeColor={() => "oklch(0.62 0.22 265)"}
                 nodeStrokeColor={() => "oklch(0.7 0.18 265)"}
@@ -2498,9 +2557,11 @@ function SwarmsCanvas({
                   </div>
                   <p className="text-sm font-medium text-foreground">Start wiring your swarm</p>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Drag a node in from the palette on the left — begin with an{" "}
-                    <span className="font-medium text-foreground">Input</span>, add an{" "}
-                    <span className="font-medium text-foreground">Agent</span>, connect them, and
+                    {paletteOpen
+                      ? "Drag a node in from the palette on the left"
+                      : "Show the node palette with the button at the top left, then drag a node in"}{" "}
+                    — begin with an <span className="font-medium text-foreground">Input</span>, add
+                    an <span className="font-medium text-foreground">Agent</span>, connect them, and
                     press Run. Or open the Gallery for a ready-made template.
                   </p>
                 </div>
@@ -2542,21 +2603,29 @@ function SwarmsCanvas({
           </div>
         </div>
 
-        {/* Right side: inspector when a node is selected */}
+        {/* Right side: inspector when a node is selected. On a page narrower
+            than 64rem it floats over the canvas instead of taking its width,
+            which had left the graph about 220px (R600). */}
         {selectedNode && (
-          <NodeInspector
-            // One inspector per node: its mount effect prunes MCP servers that
-            // no longer exist from THIS node's selection (R323).
-            key={selectedNode.id}
-            node={selectedNode}
-            variables={selectedNodeVars}
-            knowledgeBases={knowledgeBases}
-            agentLibrary={agentLibrary}
-            onChange={updateSelectedNode}
-            onDelete={deleteSelected}
-            onDuplicate={duplicateSelected}
-            onClose={() => setSelectedNodeId(null)}
-          />
+          <div
+            className="flex h-full shrink-0 @max-5xl/swarm:absolute @max-5xl/swarm:inset-y-0 @max-5xl/swarm:right-0 @max-5xl/swarm:z-30 @max-5xl/swarm:bg-background @max-5xl/swarm:shadow-2xl"
+            data-testid="node-inspector-dock"
+          >
+            <NodeInspector
+              // One inspector per node: its mount effect prunes MCP servers that
+              // no longer exist from THIS node's selection (R323).
+              key={selectedNode.id}
+              node={selectedNode}
+              variables={selectedNodeVars}
+              knowledgeBases={knowledgeBases}
+              agentLibrary={agentLibrary}
+              onChange={updateSelectedNode}
+              onRenameOutputVar={renameOutputVar}
+              onDelete={deleteSelected}
+              onDuplicate={duplicateSelected}
+              onClose={() => setSelectedNodeId(null)}
+            />
+          </div>
         )}
       </div>
 

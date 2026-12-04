@@ -5,10 +5,12 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -52,6 +54,28 @@ function KnowledgeSourcesPage() {
         how a source stays current.
       </P>
 
+      <H2 id="sources-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A knowledge base of your own. Collections shared with you are read-only, so only their
+            owner adds sources.
+          </>,
+          <>
+            For scanned PDFs and images, a model that reads images: the one set under Admin →
+            Developer runtime → Document intelligence, or the platform&apos;s default model.
+          </>,
+          <>
+            For a private GitHub repository, or more than 60 GitHub requests an hour,{" "}
+            <C>GITHUB_TOKEN</C> on the server.
+          </>,
+          <>
+            For <strong>Connect</strong>, the provider&apos;s token or app credentials (the table
+            below says which), with read access to what you will sync.
+          </>,
+        ]}
+      />
+
       {/* ── INGESTION ── */}
       <H2 id="sources">Adding sources</H2>
       <P>
@@ -67,8 +91,20 @@ function KnowledgeSourcesPage() {
         paste.
       </P>
 
+      <P>
+        Open the knowledge base and press <strong>Add source</strong>. The dialog has four tabs,{" "}
+        <strong>File</strong>, <strong>URL</strong>, <strong>GitHub</strong> and{" "}
+        <strong>Manual</strong>; fill one in and press <strong>Add source</strong> at the bottom.
+        For Google Drive, Notion, SharePoint or Dropbox, <strong>Connect a source</strong> under the
+        button switches to the connect wizard.
+      </P>
+
       <H3 id="s-file">File upload</H3>
-      <P>Accepted extensions, exactly:</P>
+      <P>
+        Drop files on the <strong>File</strong> tab or click it to browse; each is listed with its
+        size and can be removed before you add. Up to <strong>50 MB</strong> a file. Accepted
+        extensions, exactly:
+      </P>
       <Code lang="Accepted file types">{`.txt   .md   .markdown   .csv   .tsv   .log
 .html  .htm  .xml        .yaml  .yml  .json
 .rtf   .pdf  .docx
@@ -89,14 +125,63 @@ function KnowledgeSourcesPage() {
 
       <H3 id="s-url">Web page / crawl</H3>
       <P>
-        Give a URL and the page is fetched and converted to text. Use it for public documentation
-        and policy pages. Pages behind a login cannot be fetched.
+        The <strong>URL</strong> tab adds one page: it is fetched and its main content (no menus or
+        footer) converted to text. Use it for public documentation and policy pages. Pages behind a
+        login cannot be fetched. To take a whole site, use the <strong>Website</strong> connector
+        below, which follows its sitemap.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "URL to scrape",
+            required: true,
+            example: <C>https://example.com/docs/intro</C>,
+            body: (
+              <>
+                The page to add. With <C>FIRECRAWL_API_KEY</C> set on the server, Firecrawl fetches
+                it; otherwise the built-in fetcher does, which reads pages the server renders but
+                does not run JavaScript.
+              </>
+            ),
+          },
+          {
+            name: "Label",
+            required: false,
+            default: "The page's title",
+            body: "The name the source and its document are listed under.",
+          },
+        ]}
+      />
 
       <H3 id="s-github">GitHub repository</H3>
       <P>
         Ingests source and docs from a repository so an agent can answer questions about a codebase.
+        The import walks the repository&apos;s file tree and takes up to{" "}
+        <strong>50 matching files</strong>, each at most <strong>1 MB</strong>.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Repo (owner/name)",
+            required: true,
+            example: <C>vercel/next.js</C>,
+            body: "The repository, as owner and name with a slash between.",
+          },
+          {
+            name: "Branch",
+            required: false,
+            default: "The repository's default branch",
+            example: <C>main</C>,
+            body: "Which branch to read.",
+          },
+          {
+            name: "File patterns",
+            required: false,
+            default: <C>*.md, *.mdx, *.txt</C>,
+            body: "Comma-separated patterns; only files that match are imported.",
+          },
+        ]}
+      />
       <P>
         Public repositories work with no credentials at GitHub's anonymous limit of{" "}
         <strong>60 requests an hour</strong>, which a large repository can exhaust mid-import. Set{" "}

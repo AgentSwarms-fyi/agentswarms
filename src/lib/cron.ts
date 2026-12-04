@@ -35,15 +35,47 @@ const BOUNDS: Record<keyof CronSpec, [number, number]> = {
   dow: [0, 7],
 };
 
+/** A field as a person names it, in the messages below. */
+const FIELD_WORD: Record<keyof CronSpec, string> = {
+  minute: "minute",
+  hour: "hour",
+  dom: "day-of-month",
+  month: "month",
+  dow: "weekday",
+};
+
+/** The names other cron dialects accept, so a refusal can give the number. */
+const FIELD_NAMES: Partial<Record<keyof CronSpec, string[]>> = {
+  dow: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+  month: ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"],
+};
+
+/**
+ * Why a field part cannot be read. FOUND IN R594: "0 7 * * MON" was refused
+ * as `Invalid cron dow field: "MON"`, naming neither the field nor the number
+ * to write instead.
+ */
+function unreadablePart(part: string, name: keyof CronSpec): string {
+  const names = FIELD_NAMES[name] ?? [];
+  const found = (part.toUpperCase().match(/[A-Z]+/g) ?? [])
+    .map((n) => ({ n, i: names.indexOf(n) }))
+    .filter((x) => x.i >= 0);
+  if (found.length > 0) {
+    const numbers = found.map(({ n, i }) => `${name === "month" ? i + 1 : i} for ${n}`);
+    return `The ${FIELD_WORD[name]} field takes numbers, not names: ${numbers.join(", ")}`;
+  }
+  return `The ${FIELD_WORD[name]} field cannot read "${part}"`;
+}
+
 function parseField(raw: string, name: keyof CronSpec): CronField {
   const [lo, hi] = BOUNDS[name];
   if (raw === "*") return { any: true, values: new Set() };
   const values = new Set<number>();
   for (const part of raw.split(",")) {
     const m = /^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/.exec(part);
-    if (!m) throw new Error(`Invalid cron ${name} field: "${part}"`);
+    if (!m) throw new Error(unreadablePart(part, name));
     const step = m[2] ? Number(m[2]) : 1;
-    if (step < 1) throw new Error(`Invalid cron step in ${name}: "${part}"`);
+    if (step < 1) throw new Error(`The ${FIELD_WORD[name]} step must be 1 or more: "${part}"`);
     let start = lo;
     let end = hi;
     if (m[1] !== "*") {
@@ -52,7 +84,9 @@ function parseField(raw: string, name: keyof CronSpec): CronField {
       end = b ?? (m[2] ? hi : a); // "5/10" means 5,15,25…; plain "5" means 5
     }
     if (start < lo || end > hi || start > end) {
-      throw new Error(`Cron ${name} out of range (${lo}-${hi}): "${part}"`);
+      throw new Error(
+        `The ${FIELD_WORD[name]} field runs ${lo} to ${hi}; "${part}" is out of range`,
+      );
     }
     for (let v = start; v <= end; v += step) values.add(name === "dow" && v === 7 ? 0 : v);
   }

@@ -114,10 +114,10 @@ function AgentsToolsPage() {
       {/* ── TOOLS ── */}
       <H2 id="tools">The tools</H2>
       <Shot
-        src="/docs-shots/agents/tools.jpg"
+        src="/docs-shots/agents/tools.png"
         alt="The Tools tab: built-in tools grouped as Search and retrieval, Knowledge and Data, each with a switch: Web search, Web browser, Knowledge base search set to Auto, Knowledge graph search, SQL query and Semantic metrics; a count of tools enabled at the top"
-        width={524}
-        height={442}
+        width={672}
+        height={544}
         caption="Tools are grouped by what they reach. Knowledge base search turns itself on when a collection is attached."
       />
       <P>Each tool is a toggle. The "Needs" column says what to configure once it is on.</P>

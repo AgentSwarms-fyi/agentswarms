@@ -13,6 +13,7 @@ import {
   refreshedTurn,
   runDigest,
   scheduleRefusal,
+  scheduleRow,
 } from "@/lib/analystSchedule";
 import type { AnalystStep, AnalystTurn } from "@/lib/aiAnalyst";
 
@@ -259,6 +260,76 @@ describe("saying it in words", () => {
     const d = runDigest("Headcount", ["total: 100 → 130 (+30, 30.0%)"]);
     expect(d.title).toContain("What changed");
     expect(d.body).toContain("100 → 130");
+  });
+});
+
+describe("when a saved schedule first runs (R595)", () => {
+  // Measured on 8080: saved on Friday 2026-12-04 at 04:30:56 UTC, "every
+  // Monday at 06:00 UTC" ran at 04:31:56 that Friday, because the row carried
+  // no next run and the table's default is the moment of saving.
+  const friday = new Date("2026-12-04T04:30:56Z");
+  const base = {
+    threadId: "t-1",
+    userId: "u-1",
+    enabled: true,
+    cadence: "weekly" as const,
+    atHour: 6,
+    weekday: 1,
+    emailReport: false,
+  };
+
+  it("first runs on the day and hour it names, not when it was saved", () => {
+    expect(scheduleRow(base, friday).next_run_at).toBe("2026-12-07T06:00:00.000Z");
+  });
+
+  it("moves the next run when Update changes the time", () => {
+    expect(scheduleRow({ ...base, atHour: 9 }, friday).next_run_at).toBe(
+      "2026-12-07T09:00:00.000Z",
+    );
+    expect(scheduleRow({ ...base, weekday: 5 }, friday).next_run_at).toBe(
+      "2026-12-04T06:00:00.000Z",
+    );
+  });
+
+  it("runs daily at the hour still to come today, or tomorrow once it has passed", () => {
+    const daily = { ...base, cadence: "daily" as const };
+    expect(scheduleRow(daily, friday).next_run_at).toBe("2026-12-04T06:00:00.000Z");
+    expect(scheduleRow(daily, new Date("2026-12-04T07:15:00Z")).next_run_at).toBe(
+      "2026-12-05T06:00:00.000Z",
+    );
+  });
+
+  it("runs hourly on the next hour", () => {
+    expect(scheduleRow({ ...base, cadence: "hourly" }, friday).next_run_at).toBe(
+      "2026-12-04T05:00:00.000Z",
+    );
+  });
+
+  it("saved at the very hour it names, waits for the next one", () => {
+    const monday6 = new Date("2026-12-07T06:00:00Z");
+    expect(scheduleRow(base, monday6).next_run_at).toBe("2026-12-14T06:00:00.000Z");
+  });
+
+  it("stores what the dialog shows, under the table's names", () => {
+    const row = scheduleRow({ ...base, enabled: false, emailReport: true }, friday);
+    expect(row).toEqual({
+      thread_id: "t-1",
+      user_id: "u-1",
+      enabled: false,
+      cadence: "weekly",
+      at_hour: 6,
+      weekday: 1,
+      email_report: true,
+      next_run_at: "2026-12-07T06:00:00.000Z",
+    });
+  });
+
+  it("is the row the dialog stores", () => {
+    const dialog = readFileSync("src/components/bi/ScheduleAnalysisDialog.tsx", "utf8");
+    const save = dialog.slice(dialog.indexOf("async function save("));
+    const body = save.slice(0, save.indexOf("async function remove("));
+    expect(body).toMatch(/const payload = scheduleRow\(/);
+    expect(body).toMatch(/\.upsert\(payload,/);
   });
 });
 

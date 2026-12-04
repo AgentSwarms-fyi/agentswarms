@@ -59,10 +59,10 @@ function DashboardLearnDoc() {
         by hand, so the list is never ahead of you, and what you make is yours to keep.
       </P>
       <Shot
-        src="/docs-shots/dashboard/learn.jpg"
-        alt="The Learn page: tutorial cards for Ask your data a question and Build a dashboard that comes to you, each with its area, its length, its three steps and a Start or Resume button; the second shows its first step ticked"
-        width={600}
-        height={450}
+        src="/docs-shots/dashboard/learn.png"
+        alt="The Learn page: tutorial cards for Ask your data a question and Build a dashboard that comes to you, each with its area, its length, its three steps and a Start or Resume button; the second, already started, shows Resume, Start again and 0 of 3 done"
+        width={784}
+        height={552}
         caption="Overview → Learn. A tutorial shows its steps; a step ticks when what it asks for exists."
       />
       <Table

@@ -5,6 +5,9 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
+  Prereqs,
+  Steps,
   H2,
   H3,
   NextPrev,
@@ -80,6 +83,124 @@ function SqlModelsDocsPage() {
         A model and a materialized view cannot claim the same <C>schema.table</C>. Saving a model
         over an existing view&apos;s target is refused by name.
       </P>
+
+      <H2 id="model-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A lakehouse schema you can write to. <strong>New model</strong> stays disabled until
+            there is one; see <DocLink to="/docs/lakehouse">Lakehouse</DocLink>.
+          </>,
+          <>The tables the model reads, in the lakehouse or as other models.</>,
+        ]}
+      />
+
+      <H2 id="create-model">Create a model</H2>
+      <Steps
+        items={[
+          {
+            title: "Start one",
+            body: (
+              <>
+                In <strong>Data engineering → SQL Models</strong>, select <strong>New model</strong>
+                .
+              </>
+            ),
+          },
+          {
+            title: "Name it and write its SELECT",
+            body: (
+              <>
+                Fill in the fields below. Refer to another model as <C>{"ref('name')"}</C>, which
+                also tells the build to make that one first.
+              </>
+            ),
+          },
+          {
+            title: "Preview it",
+            body: (
+              <>
+                Select <strong>Preview</strong> to run the SELECT and see its first rows before
+                anything is written.
+              </>
+            ),
+          },
+          {
+            title: "Create it, then build",
+            body: (
+              <>
+                Select <strong>Create</strong> (or <strong>Save</strong> for an existing model).
+                Building writes the table: <strong>Build this and what it reads</strong> builds it
+                with the models it reads, and <strong>Build all</strong> builds every active model
+                in order. See{" "}
+                <DocLink to="/docs/sql-models" hash="building">
+                  Building
+                </DocLink>
+                .
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            example: <C>stg_orders</C>,
+            body: "The table it becomes, and how other models refer to it with ref().",
+          },
+          {
+            name: "Schema",
+            required: true,
+            default: "the first lakehouse schema you can write to",
+            body: "Where the table is written. Only schemas you can write to are offered.",
+          },
+          {
+            name: "Stored as",
+            required: false,
+            default: "Table",
+            limits: "Table (rows written at build time) or View (the query runs on every read).",
+            body: "See Table or view below for when each is right.",
+          },
+          {
+            name: "SQL",
+            required: true,
+            body: "One SELECT. No Jinja or macros: the only templating is ref().",
+          },
+          {
+            name: "Rebuild",
+            required: false,
+            default: "manual",
+            limits: "manual, hourly, daily, weekly, or cron.",
+            body: (
+              <>
+                How often it rebuilds on its own. With <em>cron</em>, a <strong>Cron</strong>{" "}
+                expression (for example <C>0 6 * * *</C>) and a <strong>Timezone</strong> (default
+                UTC).
+              </>
+            ),
+          },
+          {
+            name: "Description",
+            required: false,
+            body: "One line on what the model is for.",
+          },
+          {
+            name: "Tests",
+            required: false,
+            body: (
+              <>
+                Checks on its columns that run after each build; see{" "}
+                <DocLink to="/docs/sql-models" hash="tests">
+                  Tests
+                </DocLink>
+                .
+              </>
+            ),
+          },
+        ]}
+      />
 
       <H2 id="writing">Writing a model</H2>
       <Code>{`select

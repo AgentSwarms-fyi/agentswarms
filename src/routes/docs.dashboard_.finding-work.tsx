@@ -67,10 +67,10 @@ function DashboardFindingDoc() {
         colleague. With nothing typed it is an overview of everything you have, one tile per kind.
       </P>
       <Shot
-        src="/docs-shots/dashboard/search.jpg"
-        alt="Search open with the word revenue: ML models, dashboards and a report whose names contain it, each with its kind and when it last changed, then See all 48 results and Ask the assistant"
-        width={450}
-        height={427}
+        src="/docs-shots/dashboard/search.png"
+        alt="Search open with the word revenue: a metric, a semantic model, ML models, dashboards and a report whose names contain it, each with its kind and when it last changed, and the keys to move, open and close"
+        width={580}
+        height={551}
         caption="Ctrl/⌘ K, then a word. Your own work first, each result with its kind; See all results opens the full page."
       />
       <P>

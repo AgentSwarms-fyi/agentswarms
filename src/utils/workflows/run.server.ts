@@ -26,6 +26,8 @@ import { nextCronOccurrence } from "@/lib/cron";
 import { envInt } from "@/utils/rateLimit.server";
 import {
   NODE_KIND_LABEL,
+  WORKFLOW_ALREADY_RUNNING,
+  dueAction,
   isFinished,
   readyNodes,
   resolveParams,
@@ -140,7 +142,7 @@ export async function startWorkflowRun(
     .eq("workflow_id", workflow.id)
     .eq("state", "running")
     .limit(1);
-  if (live?.length) return { ok: false, error: "This workflow is already running" };
+  if (live?.length) return { ok: false, error: WORKFLOW_ALREADY_RUNNING };
 
   const params = resolveParams(graph, opts.params ?? {});
   const { data: run, error } = await supabaseAdmin
@@ -690,9 +692,24 @@ export function nextWorkflowRunAt(
  *
  * The clock advance doubles as the claim, exactly as the pipeline sweep does
  * it: only the replica that still sees the old `next_run_at` wins the row.
+ *
+ * A workflow whose last run is still going is handled as its overlap setting
+ * says (R596, `dueAction`): `skip` claims the start and drops it, `queue`
+ * leaves the clock alone so the workflow stays due until the run ends.
  */
 export async function processDueWorkflows(force = false): Promise<number> {
   const nowIso = new Date().toISOString();
+  // Which workflows have a run in flight. A queue-mode workflow among them is
+  // waiting, and is kept out of this pass's query: it stays due for as long as
+  // the run lasts, and would otherwise take one of runsPerSweep's places on
+  // every pass from workflows that can start.
+  const { data: liveRows } = await supabaseAdmin
+    .from("workflow_runs")
+    .select("workflow_id")
+    .eq("state", "running")
+    .limit(1000);
+  const running = new Set((liveRows ?? []).map((r) => String(r.workflow_id)));
+
   let query = supabaseAdmin
     .from("workflows")
     .select("*")
@@ -701,20 +718,20 @@ export async function processDueWorkflows(force = false): Promise<number> {
     .order("next_run_at", { ascending: true })
     .limit(runsPerSweep());
   if (!force) query = query.lte("next_run_at", nowIso);
+  if (running.size > 0) query = query.or(`overlap.neq.queue,id.not.in.(${[...running].join(",")})`);
 
   const { data: due } = await query;
   let started = 0;
   for (const workflow of (due ?? []) as unknown as WorkflowRow[]) {
+    const nextAt = nextWorkflowRunAt(
+      workflow.schedule,
+      new Date(),
+      workflow.cron_expr,
+      workflow.timezone,
+    );
     let claim = supabaseAdmin
       .from("workflows")
-      .update({
-        next_run_at: nextWorkflowRunAt(
-          workflow.schedule,
-          new Date(),
-          workflow.cron_expr,
-          workflow.timezone,
-        ),
-      })
+      .update({ next_run_at: nextAt })
       .eq("id", workflow.id);
     claim =
       workflow.next_run_at === null
@@ -723,8 +740,21 @@ export async function processDueWorkflows(force = false): Promise<number> {
     const { data: won } = await claim.select("id");
     if (!won?.length) continue;
     const res = await startWorkflowRun(workflow, "schedule");
-    if (res.ok) started++;
-    else if (res.error !== "This workflow is already running") {
+    if (res.ok) {
+      started++;
+    } else if (res.error === WORKFLOW_ALREADY_RUNNING) {
+      // A run began between the check above and the claim. Skip mode drops
+      // this start, as it says; queue mode puts the clock back, so the start
+      // waits for that run instead of being lost.
+      if (dueAction(workflow.overlap, true) === "wait") {
+        let undo = supabaseAdmin
+          .from("workflows")
+          .update({ next_run_at: workflow.next_run_at })
+          .eq("id", workflow.id);
+        undo = nextAt === null ? undo.is("next_run_at", null) : undo.eq("next_run_at", nextAt);
+        await undo;
+      }
+    } else {
       console.warn(`[workflow] "${workflow.name}" did not start: ${res.error}`);
     }
   }

@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -50,30 +51,118 @@ function BiBuildingPage() {
         widgets on real data.
       </P>
 
+      <H2 id="building-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Data to chart: a table in <DocLink to="/docs/data">Data Catalog &amp; SQL</DocLink> (an
+            upload, or a sample such as <C>saas_sales</C>), a{" "}
+            <DocLink to="/docs/data/connections">warehouse connection</DocLink>, or a published{" "}
+            <DocLink to="/docs/semantics">semantic model</DocLink> for governed metrics.
+          </>,
+          <>
+            For the AI analyst and <strong>Generate entire dashboard</strong>, a model you can use,
+            set up under <DocLink to="/docs/models">Models &amp; providers</DocLink>.
+          </>,
+          <>
+            Only the person who created a dashboard edits it. Anyone it is shared with sees it
+            read-only, without the editing toolbar.
+          </>,
+        ]}
+      />
+
       <H2 id="build">Building a dashboard</H2>
       <Steps
         items={[
           {
-            title: "Create a dashboard",
-            body: "Give it a home folder — folders are how you keep dev and production content apart.",
+            title: "Create the project",
+            body: "On BI Workspace, Projects tab, select New BI project. Enter a Name (required, such as Q3 Revenue Overview) and, if you like, a Description of what it tracks and who it is for, then Create project. The editor opens on an empty first page. A new project is yours alone and in no folder: the card's Move button puts it in a workspace or a folder, and, once your organisation has workspaces, Promote publishes a governed copy into one, which promoting again brings up to date (see Versioning and promotion on the Sharing page).",
           },
           {
-            title: "Add a visual",
-            body: "The right-hand builder pane takes your source (table, prepared table, or a governed metric). Click fields to group and add up — it writes the query, picks the chart and names it (see Build a visual from fields below) — or switch to SQL and write the query yourself. Until the visual can be added, the line under Add to dashboard says what is still missing: a query to run, the columns to chart, or the title.",
+            title: "Add a chart",
+            body: "Select + Chart. The pane on the right opens on Build a chart: pick the visual, then the Data source (Local datasets (Data & SQL), Governed metrics (Semantic Layer), or one of your warehouse connections), and click fields to group and add up — it writes the query, picks the chart and names it (see Build a visual from fields below). Or switch to SQL and write the query yourself. Until the visual can be added, the line under Add to dashboard says what is still missing: a query to run, the columns to chart, or the title.",
           },
           {
-            title: "Or describe it",
-            body: "The AI tab writes a whole dashboard, or a single visual, from a sentence. Point it at a table and it writes SQL you should read before trusting the chart; point it at a semantic model and the compiler writes the SQL instead.",
+            title: "Or ask for one",
+            body: "Select AI analyst, in the toolbar or as the pane's second tab, and ask a business question. It writes and runs the SQL, picks a chart and explains the result; Insert into dashboard puts the answer on the page. Read the SQL it wrote before trusting the chart.",
           },
           {
-            title: "Arrange and publish",
-            body: "Drag and resize, then publish to make it visible to the people you've shared it with.",
+            title: "Or generate the whole dashboard",
+            body: "Generate entire dashboard reads one table, or a governed model, and proposes a set of visuals with an executive summary. You pick which to build (see the fields below).",
+          },
+          {
+            title: "Add text and pictures",
+            body: "Text adds a heading or a note; Image adds a logo or a picture.",
+          },
+          {
+            title: "Arrange it, then share it",
+            body: "Drag a widget by its title strip to move it, and by its bottom-right corner to resize it, on a 12-column grid; the others make room as you drag. Changes save as you go, and the dot beside Saved turns amber while a save is under way. Then Publish & share: Public link lets anyone with the link view it read-only, and Share with groups gives signed-in people access (see Sharing, alerts and publishing).",
           },
         ]}
       />
       <P>
-        You can also send a chart straight from the SQL workbench with{" "}
-        <strong>Add to dashboard</strong> once a query returns something worth keeping.
+        On a phone the dashboard is one column in reading order, and widgets cannot be dragged. You
+        can also send a chart straight from the SQL workbench with <strong>Add to dashboard</strong>{" "}
+        once a query returns something worth keeping.
+      </P>
+
+      <H3 id="ai-analyst-pane">The AI analyst pane</H3>
+      <FieldList
+        items={[
+          {
+            name: "Data source",
+            body: "Where the questions are answered: Local datasets (Data & SQL) or one of your warehouse connections. Governed metrics are offered on Build a chart only.",
+            default: "Local datasets (Data & SQL)",
+          },
+          {
+            name: "AI model",
+            body: "The model that writes the SQL and the explanation. Shown when the dashboard lets you choose one.",
+          },
+          {
+            name: "Tables to analyse",
+            body: "Limits which tables the analyst may read. Leave it empty to let it use every table in the source.",
+            default: "All tables",
+          },
+          {
+            name: "Knowledge documents",
+            body: "Documents from your knowledge bases to read beside the data, so an answer can cite a policy or a contract as well as the numbers. Only documents with text content are listed.",
+            default: "None — structured data only",
+            limits: "Up to 6 per question",
+          },
+        ]}
+      />
+
+      <H3 id="generate-fields">Generate entire dashboard</H3>
+      <FieldList
+        items={[
+          {
+            name: "Source",
+            body: "Table, or Governed metrics when a semantic model is available. A governed source builds every widget from the model's certified metrics; the AI chooses which to show, never how they are calculated (see Generate a dashboard from a governed model below).",
+            default: "Table",
+          },
+          {
+            name: "The table, or the model",
+            body: "With Table: the connection (shown when you have warehouses as well as local datasets), then the table, listed with its row count when that is known. A warehouse table is queried live; nothing is copied into the app. With Governed metrics: the model, listed with its number of metrics.",
+            required: true,
+          },
+          {
+            name: "Focus (optional)",
+            body: "Steers the suggestions. Leave it blank to cover the whole table.",
+            example: "revenue and retention by plan",
+          },
+          {
+            name: "AI model",
+            body: "The model that reads the table and plans the visuals. Shown when the dashboard lets you choose one.",
+          },
+        ]}
+      />
+      <P>
+        <strong>Analyze &amp; suggest widgets</strong> reads the table&apos;s structure (or the
+        model&apos;s metrics) and returns an executive summary and a list of proposed visuals, each
+        with its chart type and the reason it was chosen. Untick any you do not want, or use{" "}
+        <strong>Select all</strong> and <strong>Clear all</strong>, then{" "}
+        <strong>Generate N widgets</strong>. Each one shows a tick when it is built, or a cross with
+        the reason it could not be. <strong>Back</strong> returns to the fields without losing them.
       </P>
 
       <P>

@@ -4,10 +4,13 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -54,6 +57,24 @@ function DataMonitorsDocsPage() {
         under <strong>Data engineering → Data monitors</strong>.
       </P>
 
+      <H2 id="monitor-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The table to watch: a <DocLink to="/docs/lakehouse">lakehouse</DocLink> table you can
+            read, or a table in a warehouse reached through a{" "}
+            <DocLink to="/docs/data/connections">connection</DocLink> you own.
+          </>,
+          <>
+            For a freshness check, a column that holds a date or time, such as <C>updated_at</C>.
+          </>,
+          <>
+            For notifications outside the app, a channel connected under{" "}
+            <DocLink to="/docs/integrations">Integrations</DocLink>: Slack, Teams or a webhook.
+          </>,
+        ]}
+      />
+
       <H2 id="checks">What a monitor checks</H2>
       <Table
         headers={["Check", "Asks", "Alerts when"]}
@@ -93,6 +114,151 @@ function DataMonitorsDocsPage() {
         other lakehouse read, audited as a data read and stamped with the snapshot it saw.
       </P>
 
+      <H2 id="create-monitor">Create a monitor</H2>
+      <Steps
+        items={[
+          {
+            title: "Start one",
+            body: (
+              <>
+                In <strong>Data engineering → Data monitors</strong>, select{" "}
+                <strong>New monitor</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Pick the table",
+            body: "Lakehouse, then the table; or Connected warehouse, the connection, then the schema and table. These cannot be changed later.",
+          },
+          {
+            title: "Pick the check and its rule",
+            body: "The fields below the six checks change with the one you pick. The kind of check cannot be changed later; its rule can.",
+          },
+          {
+            title: "Say how often and how loud",
+            body: "Every, Severity and, if you like, a name.",
+          },
+          {
+            title: "Create it",
+            body: (
+              <>
+                Select <strong>Create monitor</strong>. With <strong>Run once now</strong> ticked,
+                the first answer appears as a notice straight away, and the schedule takes over from
+                there.
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <H3 id="monitor-fields">Every field</H3>
+      <FieldList
+        items={[
+          {
+            name: "Where the table lives",
+            required: true,
+            body: "The lakehouse, or a connected warehouse you own.",
+            default: "Lakehouse",
+          },
+          {
+            name: "Table",
+            required: true,
+            body: "Lakehouse: picked from the tables you can read, with their columns offered below. Warehouse: a Schema and a Table typed by name.",
+            limits: "Warehouse schema and table names up to 200 characters each.",
+          },
+          {
+            name: "Check",
+            required: true,
+            body: "Freshness, Volume, Schema, Null rate, Uniqueness or Custom SQL. Schema has no rule to set: its first run records the columns.",
+            default: "Freshness",
+          },
+          {
+            name: "Column",
+            required: true,
+            body: "Freshness and Null rate. For freshness the list offers date and time columns.",
+            limits: "Up to 200 characters.",
+          },
+          {
+            name: "Newest row must be younger than (minutes)",
+            required: true,
+            body: "Freshness. The check alerts when the newest value is older, or the column is empty.",
+            default: "1440 (a day)",
+            limits: "More than 0, up to 525,600 (a year).",
+          },
+          {
+            name: "Maximum null share (%)",
+            required: true,
+            body: "Null rate. The check alerts above it.",
+            default: "5",
+            limits: "0 to 100.",
+          },
+          {
+            name: "Judge",
+            body: "Volume. What the history is kept of: rows added since the last run, for a table that is appended to, or the total, for one that is replaced.",
+            default: "rows added since the last run",
+          },
+          {
+            name: "Minimum rows, Maximum rows (total)",
+            body: "Volume. Bounds on the total row count, whichever Judge says; checked before the history.",
+            default: "none",
+            limits: "0 or more, the minimum not above the maximum.",
+          },
+          {
+            name: "Alert when the value is unusual",
+            body: "Volume. Compares the judged value with the history once there are five runs. A volume check needs this, a bound, or both.",
+            default: "On",
+          },
+          {
+            name: "Columns that must be unique together",
+            required: true,
+            body: "Uniqueness. Typed as a comma-separated list for a warehouse table.",
+            limits: "1 to 20 columns.",
+            example: <C>order_id, line_no</C>,
+          },
+          {
+            name: "SELECT returning one number",
+            required: true,
+            body: "Custom SQL. One SELECT, or WITH … SELECT. The first column of its first row is the number judged; a query that returns no number alerts.",
+            limits: "One statement, up to 20,000 characters, with a Minimum, a Maximum or both.",
+            example: <C>SELECT count(*) FROM analytics.orders WHERE amount &lt; 0</C>,
+          },
+          {
+            name: "Every",
+            body: (
+              <>
+                How often it runs. Hourly, daily and weekly count from when it was created, then
+                from each run. A cron expression is five fields, minute hour day-of-month month
+                weekday, in numbers (<C>1</C> for Monday), read in UTC.
+              </>
+            ),
+            default: "hourly",
+            limits: "hourly, daily, weekly or cron expression.",
+            example: <C>0 7 * * 1-5</C>,
+          },
+          {
+            name: "Severity",
+            body: "Critical marks the incident in red and starts its notification with Critical:.",
+            default: "warning",
+            limits: "warning or critical.",
+          },
+          {
+            name: "Name",
+            body: "Shown in the list, on the incident and in the notification.",
+            default: (
+              <>
+                From the check, such as <C>orders · fresh within 24 h</C>
+              </>
+            ),
+            limits: "Up to 120 characters.",
+          },
+          {
+            name: "Run once now",
+            body: "New monitors only. Runs the check as it is created and shows the answer.",
+            default: "On",
+          },
+        ]}
+      />
+
       <H2 id="baselines">Baselines</H2>
       <P>
         Volume is the check where &quot;normal&quot; is not a number you know in advance. A volume
@@ -109,11 +275,14 @@ function DataMonitorsDocsPage() {
         <li>
           <strong>Schedules.</strong> Hourly, daily, weekly or a cron expression, on the scheduler
           sweep the ETL pipelines and ML schedules share, claimed by clock so several replicas never
-          run one monitor twice. <strong>Run now</strong> runs a check on demand; creating a monitor
-          runs it once by default. <strong>Edit</strong> (the pencil) changes what a check reads,
-          its thresholds, schedule, severity and name; its table and kind stay, and a changed rule
-          starts over on the next pass. A check that keeps failing the same way may also be fixed
-          from the Runs page (Overview → Runs → Suggest a fix).
+          run one monitor twice. A cron expression is checked when the monitor is saved, and one
+          that could never run is refused with the reason; a monitor saved before that check reads{" "}
+          <strong>Never runs on its own</strong> under its schedule until it is edited.{" "}
+          <strong>Run now</strong> runs a check on demand; creating a monitor runs it once by
+          default. <strong>Edit</strong> (the pencil) changes what a check reads, its thresholds,
+          schedule, severity and name; its table and kind stay, and a changed rule starts over on
+          the next pass. A check that keeps failing the same way may also be fixed from the Runs
+          page (Overview → Runs → Suggest a fix).
         </li>
         <li>
           <strong>Incidents.</strong> The first failing run opens one and notifies you, in-app and

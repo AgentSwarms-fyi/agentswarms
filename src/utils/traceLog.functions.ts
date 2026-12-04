@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { callerFailure } from "@/utils/callerLookup.server";
 import type { Json } from "@/integrations/supabase/types";
+import { turnRollup, type TurnRollup, type TurnRow } from "@/lib/traceTurn";
 
 const TraceLogInput = z.object({
   accessToken: z.string().min(1),
@@ -44,6 +45,8 @@ export type ExecutionTraceRow = {
   body_dropped?: boolean;
   /** Why its text cannot be read now. */
   body_unreadable?: string | null;
+  /** The whole turn, when it made tool rounds: on a detail row (R602). */
+  turn?: TurnRollup | null;
 };
 
 // pricing_missing is projected out of the jsonb payload rather than selecting
@@ -142,11 +145,33 @@ export const getExecutionTraceDetail = createServerFn({ method: "POST" })
         }
       ).request_payload;
       const from = payload?.model_fallback?.from;
+      const pricingMissing =
+        payload?.pricing_missing === true || payload?.pricing_missing === "true" ? "true" : null;
+      // The turn's tool rounds, so the panel can show what the whole turn
+      // used: an answer that replays its last round is $0 on its own row
+      // (R602). Only the spend columns; the rounds' bodies stay sealed.
+      const { data: rounds, error: roundsError } = await supabaseAdmin
+        .from("execution_traces")
+        .select(
+          "tokens_in, tokens_out, cost_usd, pricing_missing:request_payload->>pricing_missing",
+        )
+        .eq("parent_trace_id", data.id)
+        .eq("user_id", userId);
+      if (roundsError) return { ok: false, error: roundsError.message };
+      const r = row as { tokens_in: number; tokens_out: number; cost_usd: number };
       const trace = {
         ...(opened as object),
-        pricing_missing:
-          payload?.pricing_missing === true || payload?.pricing_missing === "true" ? "true" : null,
+        pricing_missing: pricingMissing,
         fell_back_from: typeof from === "string" ? from : null,
+        turn: turnRollup(
+          {
+            tokens_in: r.tokens_in,
+            tokens_out: r.tokens_out,
+            cost_usd: r.cost_usd,
+            pricing_missing: pricingMissing,
+          },
+          (rounds ?? []) as TurnRow[],
+        ),
       };
       return { ok: true, trace: trace as ExecutionTraceRow };
     },

@@ -8,6 +8,8 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -51,10 +53,54 @@ function DataConnectionsPage() {
 
       {/* ── CONNECTORS ── */}
       <H2 id="connectors">External connections — every field</H2>
+      <H3 id="connection-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            The host, account or project, and a <strong>read-only</strong> user or role for it. The
+            app refuses anything but reading through a connection; a read-only login keeps that true
+            even outside the app.
+          </>,
+          <>
+            Its password, token or key saved under <DocLink to="/docs/secrets">Secrets</DocLink>, or
+            created there from the form: the connection keeps which secret, never its value.
+          </>,
+          <>
+            A network path from where the app runs to the database. A database that only answers
+            inside your office or VPC needs a private path (see below).
+          </>,
+        ]}
+      />
+
+      <H3 id="connect-steps">Connect one</H3>
+      <Steps
+        items={[
+          {
+            title: "Pick the source",
+            body: (
+              <>
+                In <strong>Integrations → Data sources</strong>, select <strong>Connect</strong> on
+                its card.
+              </>
+            ),
+          },
+          {
+            title: "Fill in its fields",
+            body: "A Connection name (your label), then the fields listed for that connector below.",
+          },
+          {
+            title: "Save and test",
+            body: (
+              <>
+                Select <strong>Save &amp; test</strong>. The connection is saved and tried at once;
+                its row shows the result, and <strong>Test</strong> on the row tries it again later.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
-        Configure these under <strong>Integrations → Data sources → Add connection</strong>. Every
-        connector has a <strong>Name</strong> (your label) and a <strong>Test connection</strong>{" "}
-        button; the last test result and its error are kept on the connection so you can see when it
+        The last test result and its error are kept on the connection, so you can see when it
         started failing. All secrets are encrypted at rest and never returned to the browser.
       </P>
       <Callout kind="info">
@@ -67,7 +113,7 @@ function DataConnectionsPage() {
         <br />
         <strong>Over a private path:</strong> the form&rsquo;s <strong>Network</strong> box says how
         each engine is reached privately (a cloud private endpoint keeping its name,
-        Snowflake&rsquo;s <C>.privatelink</C> account, a VPN). <strong>Test connection</strong>{" "}
+        Snowflake&rsquo;s <C>.privatelink</C> account, a VPN). <strong>Save &amp; test</strong>{" "}
         reports the address it reached, and <strong>Require a private network path</strong> refuses
         every connection that would not be private, before it is opened. A Postgres, MySQL or SQL
         Server host that is, or resolves to, the cloud metadata address is always refused, and both

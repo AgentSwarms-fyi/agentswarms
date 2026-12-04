@@ -169,10 +169,10 @@ function AgentsGuardrailsPage() {
       {/* ── FIELDS ── */}
       <H2 id="guardrails">The fields</H2>
       <Shot
-        src="/docs-shots/agents/guardrails.jpg"
+        src="/docs-shots/agents/guardrails.png"
         alt="The Guardrails tab of the Create agent form: a panel saying guardrails are enforced on the server, which settings are actively enforced and which are saved but not yet enforced, then Content safety with the safety level and the personal data setting"
-        width={524}
-        height={442}
+        width={672}
+        height={588}
         caption="Build → Agent Builder → New agent → Guardrails. The panel at the top says which settings act today."
       />
       <H3 id="guardrail-content">Content safety</H3>

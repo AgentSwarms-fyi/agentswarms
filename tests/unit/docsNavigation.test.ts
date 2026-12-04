@@ -153,6 +153,18 @@ describe("page families — a long guide is an overview and its sub-pages", () =
     expect(SHELL).toContain("{item.parent ? null : <item.icon");
   });
 
+  it("the docs home is not marked as the parent of every page", () => {
+    // Every page's path starts with /docs/, so without this Introduction was
+    // drawn as the open family on every page of the handbook.
+    expect(SHELL.replace(/\s+/g, " ")).toContain(
+      '!item.parent && item.to !== "/docs" && current !== item.to && inFamily(item.to)',
+    );
+  });
+
+  it("the docs header stays pinned, so the rails below it never leave a gap", () => {
+    expect(rd("src/routes/docs.tsx")).toContain('<div className="sticky top-0 z-50 print:hidden">');
+  });
+
   it("the old anchor into the ML page's API section follows the section", () => {
     expect(rd("src/routes/docs.api.tsx")).toContain('<DocLink to="/docs/ml/predictions#api">');
     expect(rd("src/routes/docs.ml_.predictions.tsx")).toContain('<H2 id="api">');
@@ -182,6 +194,28 @@ describe("the reading aids", () => {
     expect((SHELL.match(/<Anchor id=\{id\} \/>/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
+  it("the contents list a heading by its words, not its anchor's '#'", async () => {
+    const { headingText, HEADING_ANCHOR_ATTR } = await import("@/components/docs/headingText");
+    const anchor = { textContent: "#", hasAttribute: (n: string) => n === HEADING_ANCHOR_ATTR };
+    const plain = (t: string) => ({ textContent: t, hasAttribute: () => false });
+    // "Limits" + its hover anchor read "Limits#" before.
+    expect(headingText({ childNodes: [{ textContent: "Limits" }, anchor] })).toBe("Limits");
+    // Inline markup inside a heading keeps its words; only the anchor goes.
+    expect(headingText({ childNodes: [plain("Snowflake "), plain("(PAT)"), anchor] })).toBe(
+      "Snowflake (PAT)",
+    );
+    // Space left before the anchor is not part of the entry.
+    expect(headingText({ childNodes: [plain("Versions "), anchor] })).toBe("Versions");
+    // A "#" that is part of the title stays.
+    expect(headingText({ childNodes: [{ textContent: "C# notebooks" }, anchor] })).toBe(
+      "C# notebooks",
+    );
+    // The shell marks the anchor and reads headings through the helper.
+    expect(SHELL).toContain('data-heading-anchor=""');
+    expect(SHELL).toContain("text: headingText(el)");
+    expect(SHELL).not.toMatch(/text: el\.textContent/);
+  });
+
   it("the layout renders back-to-top and the header renders the map", () => {
     expect(rd("src/routes/docs.tsx")).toContain("<BackToTop />");
     expect(SHELL).toContain("<DocsContents />");
@@ -204,6 +238,7 @@ describe("the AI Analyst section has subsections", () => {
       "analyst-verified",
       "analyst-charts",
       "analyst-runs",
+      "schedule-fields",
       "analyst-sharing",
       "analyst-provenance",
     ]);

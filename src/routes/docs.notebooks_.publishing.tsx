@@ -5,10 +5,13 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -49,22 +52,76 @@ function NotebooksPublishingPage() {
         notebook outlives the session it was written in.
       </P>
 
+      <H2 id="publishing-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A notebook of your own that runs: the runtime on (see{" "}
+            <DocLink to="/docs/notebooks/running" hash="runtimes">
+              Running code
+            </DocLink>
+            ), and its cells run cleanly top to bottom.
+          </>,
+          <>
+            For an entrypoint, a function in any cell that takes the posted inputs and returns
+            something JSON can carry (the example below).
+          </>,
+          <>
+            For Git, a repository and a token that may push to it, saved under{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>.
+          </>,
+        ]}
+      />
+
       <H2 id="publish">Publishing a notebook as an API</H2>
       <P>
-        A notebook can be called by your own systems. Open it and click <strong>Publish</strong> to
-        mint an API key; anything that can send an HTTP request can then run it.
+        A notebook can be called by your own systems: anything that can send an HTTP request can run
+        it with a key.
       </P>
-      <UL>
-        <li>
-          <strong>Key name</strong> — how you will recognise it later. Mint one per caller so you
-          can revoke a single integration without breaking the others.
-        </li>
-        <li>
-          <strong>Entrypoint function</strong> — the function called with the request body, defaults
-          to <C>entrypoint</C>. Leave it empty to run the notebook top to bottom and return the last
-          expression instead.
-        </li>
-      </UL>
+      <Steps
+        items={[
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                Open the notebook and press <strong>Publish</strong>. The dialog,{" "}
+                <strong>Publish as an API</strong>, lists the keys already made.
+              </>
+            ),
+          },
+          {
+            title: "Make a key",
+            body: (
+              <>
+                Fill in the fields below and press <strong>Create key</strong>. Mint one per caller,
+                so you can revoke one integration without breaking the others.
+              </>
+            ),
+          },
+          {
+            title: "Copy it",
+            body: "The key is shown once, above the form; it is stored hashed. The dialog's How to call it gives the request to paste.",
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Key name",
+            required: true,
+            limits: "1–80 characters",
+            example: "Nightly summariser",
+            body: "How you recognise the key in the list, and which caller a run came from.",
+          },
+          {
+            name: "Entrypoint function",
+            required: false,
+            default: <C>entrypoint</C>,
+            limits: "At most 120 characters",
+            body: "The function called with the request body. Leave it empty to run the notebook top to bottom and return the last expression instead.",
+          },
+        ]}
+      />
       <P>
         Define the entrypoint in any cell. It receives the JSON you post under <C>inputs</C> and its
         return value becomes the response:

@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -210,9 +211,11 @@ function EtlRunningPage() {
           beside it (see below).
         </li>
         <li>
-          <strong>Hourly / daily / weekly</strong> — simple presets, swept by the same scheduler
-          that drives BI refreshes and catalog crawls. A pipeline that overruns its interval skips a
-          beat rather than queueing a backlog behind itself.
+          <strong>Hourly / daily / weekly</strong> — every 1, 24 or 168 hours, counted from when the
+          schedule was saved and then from each scheduled start, not at a time of day; for a time of
+          day, use Cron. Swept by the same scheduler that drives BI refreshes and catalog crawls. A
+          pipeline that overruns its interval skips a beat rather than queueing a backlog behind
+          itself.
         </li>
         <li>
           <strong>Cron</strong> — a five-field expression evaluated in an IANA timezone:{" "}
@@ -231,11 +234,12 @@ function EtlRunningPage() {
           <C>ETL_CONTINUOUS_ROLLOVER_MINUTES</C>, <C>ETL_CONTINUOUS_RESTART_BACKOFF_SECONDS</C>.
         </li>
         <li>
-          <strong>External trigger</strong> — mint a token under Settings and{" "}
-          <C>POST /api/etl/run</C> with it as a bearer plus <C>{'{"pipeline_id": "…"}'}</C>{" "}
-          (optionally <C>{'"params"'}</C>). This is how a swarm&apos;s http node, an n8n workflow or
-          CI starts a load. Tokens are shown once and stored only as a hash; triggering is
-          rate-limited (<C>ETL_TRIGGER_PER_MIN</C>, default 6/min per pipeline).
+          <strong>External trigger</strong> — on the Settings tab&apos;s External trigger card,
+          select <strong>Mint / rotate token</strong> and <C>POST /api/etl/run</C> with it as a
+          bearer plus <C>{'{"pipeline_id": "…"}'}</C> (optionally <C>{'"params"'}</C>). This is how
+          a swarm&apos;s http node, an n8n workflow or CI starts a load. Tokens are shown once and
+          stored only as a hash; triggering is rate-limited (<C>ETL_TRIGGER_PER_MIN</C>, default
+          6/min per pipeline).
         </li>
         <li>
           <strong>Chaining</strong> — set <em>Run after</em> in Settings and this pipeline starts
@@ -243,6 +247,95 @@ function EtlRunningPage() {
           save time.
         </li>
       </UL>
+
+      <H3 id="pipeline-settings">Settings fields</H3>
+      <P>
+        Open the pipeline and its <strong>Settings</strong> tab; changes are kept when you select{" "}
+        <strong>Save</strong>. The Run configuration card holds these:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Engine",
+            body: "Sandbox (pandas) runs one container with an in-memory program. Spark cluster runs transforms and table loads on the cluster; it is offered only when one is configured, and says why when it is not.",
+            default: "Sandbox (pandas)",
+          },
+          {
+            name: "Schedule",
+            body: "Manual only, Hourly, Daily, Weekly, Cron expression or Continuous (stream). Hourly, daily and weekly count from when the schedule was saved. Changing the schedule restarts that count; other edits leave a due run due.",
+            default: "Manual only",
+          },
+          {
+            name: "Timeout (minutes)",
+            body: "How long one run may take before it is stopped.",
+            default: "30",
+            limits: "1 to 240",
+          },
+          {
+            name: "Poll every (seconds)",
+            body: "Continuous only: the pause before the next tick when one found nothing.",
+            default: "5",
+            limits: "1 to 3,600",
+          },
+          {
+            name: "Cron (min hour day month weekday)",
+            body: "Cron only: five fields of numbers, ranges, lists and steps. Names such as MON are refused with the number to write.",
+            example: "0 6 * * 1-5",
+          },
+          {
+            name: "Timezone (IANA)",
+            body: "Cron only: the zone the expression is read in.",
+            default: "UTC",
+            example: "Europe/Berlin",
+          },
+          {
+            name: "Retries on failure",
+            body: "None (fail fast), or 1 to 5 attempts with a backoff that doubles from 1 minute.",
+            default: "None (fail fast)",
+          },
+          {
+            name: "Run after (chaining)",
+            body: "Another of your pipelines; this one starts when that one succeeds. A cycle is refused when you save.",
+            default: "— none —",
+          },
+          {
+            name: "Build SQL models",
+            body: "After a successful run: Every active model, or Only these models (with their ancestors), picked below.",
+            default: "— none —",
+          },
+          {
+            name: "Run ML schedules",
+            body: "After a successful run: the retrain and batch-predict schedules you tick. They are created on a model's Operations tab.",
+          },
+          {
+            name: "Allow concurrent runs",
+            body: "Off refuses a new start while a run is queued, running or waiting on a retry, because an append target loads twice under overlap.",
+            default: "Off",
+          },
+          {
+            name: "Default parameters (JSON, sent to entrypoint)",
+            body: "A JSON object every run receives; Run with parameters overrides it for one run.",
+            example: '{"lookback_days": 7}',
+          },
+          {
+            name: "Active",
+            body: "Off pauses the pipeline: it skips its schedule and the trigger endpoint refuses it.",
+            default: "On",
+          },
+          {
+            name: "Default destination (storage source)",
+            body: "The bucket storage targets use when they do not pick one, and the one code-mode pipelines are given. It is crawled again after each successful run.",
+            default: "— none —",
+          },
+        ]}
+      />
+      <P>
+        Beside it, the <strong>Alerts</strong> card chooses what is announced in-app and to every
+        notification channel connected under Integrations: <strong>Run fails</strong> (after the
+        last retry) and <strong>Run recovers</strong> (the first success after a failure), both on
+        at first, and <strong>Every success</strong>, off at first because it is noisy on a tight
+        schedule.
+      </P>
 
       <H3 id="chain-beyond">Beyond pipelines: SQL models and ML schedules</H3>
       <P>

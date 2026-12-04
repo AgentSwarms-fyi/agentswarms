@@ -123,10 +123,10 @@ function DashboardDoc() {
       />
 
       <Shot
-        src="/docs-shots/dashboard/home.jpg"
-        alt="The dashboard: a panel reading 11 things need attention with chips for warehouses unreachable, schedules failing, open data incidents and workflows failed; four figures for runs, spend against the cap, success rate and average latency; an Activity chart of runs per hour and a Model mix by tokens"
-        width={600}
-        height={434}
+        src="/docs-shots/dashboard/home.png"
+        alt="The dashboard: a panel reading 11 things need attention with chips for warehouses unreachable, schedules failing, open data incidents and workflows failed; four figures for runs, spend against the cap, success rate and average latency; and an Activity chart of runs per hour"
+        width={768}
+        height={724}
         caption="Overview → Dashboard. The attention panel first, then the four figures, then the last 24 hours."
       />
 

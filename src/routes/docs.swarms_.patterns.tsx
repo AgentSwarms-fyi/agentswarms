@@ -117,10 +117,11 @@ input ──▶ split ┼──▶ legal analysis ─────┼──▶ me
         invented figures, follows a house format — and getting it wrong is worse than being slow.
       </P>
       <P>
-        <strong>Watch for</strong> unbounded revision. Give the loop a <C>maxIters</C> and decide
-        what happens when it runs out: shipping the last attempt unmarked is the failure mode,
-        because it looks identical to one that passed. Route the exhausted case to an approval node
-        or label it in the output.
+        <strong>Watch for</strong> endless revision. Keep the loop&apos;s{" "}
+        <strong>Max iterations</strong> low (3 by default, 6 at most) and decide what happens when
+        it runs out: shipping the last attempt unmarked is the failure mode, because it looks
+        identical to one that passed. Route the exhausted case to an approval node or label it in
+        the output.
       </P>
 
       <H3 id="pattern-gate">Human gate before something irreversible</H3>

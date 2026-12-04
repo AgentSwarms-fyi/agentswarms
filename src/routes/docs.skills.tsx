@@ -11,6 +11,7 @@ import {
   NextPrev,
   Note,
   P,
+  Prereqs,
   Shot,
   Table,
   UL,
@@ -55,10 +56,10 @@ function SkillsDoc() {
 
       <H2 id="skills">Skill Library</H2>
       <Shot
-        src="/docs-shots/skills/library.jpg"
+        src="/docs-shots/skills/library.png"
         alt="The Skill Library on its Sample skills tab: Code Reviewer, SQL Analyst, Research Synthesizer and Customer Support Tone, each with tags, Show skill.md and Duplicate to my skills, and a New skill button"
-        width={600}
-        height={490}
+        width={760}
+        height={590}
         caption="Library → Skill Library. Sample skills cannot be edited; duplicate one to make it your own."
       />
       <P>
@@ -195,10 +196,10 @@ function SkillsDoc() {
         library for reuse across agents.
       </P>
       <Shot
-        src="/docs-shots/skills/prompts.jpg"
+        src="/docs-shots/skills/prompts.png"
         alt="The Prompt Library: a search box and a category filter, Built-in and My prompts tabs, and prompt cards for Tier-1 Customer Support Agent, Senior Code Reviewer and Research Analyst, each with its category, tags, the opening of the prompt, Preview and Copy"
-        width={600}
-        height={510}
+        width={784}
+        height={562}
         caption="Library → Prompt Library. Preview reads the whole prompt; in the Agent Builder, Use prompt from library puts one in the system prompt."
       />
 
@@ -220,6 +221,21 @@ function SkillsDoc() {
         for…"), it belongs in the Prompt Library. If it is a technique an agent should apply on top
         of its identity ("when reviewing code, always…"), it is a skill.
       </Note>
+
+      <H2 id="skills-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A procedure worth writing down: something an agent should do the same way every time
+            (see <a href="#skill-tool-prompt">Skill, tool, or just the system prompt?</a>).
+          </>,
+          <>
+            To draft one with <strong>Generate with AI</strong>, a model you can use (see{" "}
+            <DocLink to="/docs/models">Models</DocLink>). Writing one by hand needs nothing.
+          </>,
+          <>An agent or a swarm node to attach it to; until then it only sits in the library.</>,
+        ]}
+      />
 
       <H2 id="skill-fields">Creating a skill</H2>
       <Steps

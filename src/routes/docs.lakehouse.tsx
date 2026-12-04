@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  DocLink,
   DocsHeader,
   GuideMap,
   H2,
@@ -9,6 +10,7 @@ import {
   NextPrev,
   P,
   Steps,
+  Table,
   UL,
 } from "@/components/docs/DocsShell";
 
@@ -138,9 +140,10 @@ function LakehouseDocsPage() {
       <P>
         The lakehouse stores table data as zstd-compressed Parquet in your object storage and keeps
         the transactional catalog — schemas, table manifests, snapshots — in a Postgres the
-        deployment provides. Every request opens an ephemeral DuckDB, attaches that shared catalog
-        and storage, runs, and closes. Nothing lives on a single machine&apos;s disk, so the
-        lakehouse scales exactly like the app tier.
+        deployment provides. Storage and compute are separate: each app worker keeps one DuckDB
+        engine with that catalog and storage attached, and every query takes its own connection on
+        it. No table lives on a machine&apos;s disk, so the data grows without touching the app, and
+        adding or removing app replicas adds or removes query capacity without moving any data.
       </P>
       <UL>
         <li>
@@ -193,6 +196,36 @@ function LakehouseDocsPage() {
         the speed story, not a cluster) unless it is sent to Spark, and cold reads pay
         object-storage latency. Small inserts are held inlined in the catalog until flushed, so a
         fresh table can show real row counts with little Parquet yet written.
+      </P>
+      <Table
+        headers={["One query on DuckDB", "Default", "Where to change it"]}
+        rows={[
+          [
+            "Memory before it spills to disk",
+            "2GB",
+            "Admin → Developer runtime → Data platform, or LAKEHOUSE_MEMORY_LIMIT",
+          ],
+          ["Threads", "4", "Admin → Developer runtime → Data platform, or LAKEHOUSE_THREADS"],
+          ["Disk it may spill to", "20GB", "LAKEHOUSE_SPILL_LIMIT"],
+          ["Time before it is stopped", "60 seconds", "Fixed for the Query tab"],
+          ["Rows shown in the grid", "10,000", "Fixed; the query itself reads everything it needs"],
+        ]}
+      />
+      <P>
+        The engine is shared by the worker&apos;s other requests, so these are the size of one
+        query, not a reserved machine. What makes a large table fast on one node is reading less:
+        only the columns a query names, only the files its filter can match (partitioning and
+        clustering, under{" "}
+        <DocLink to="/docs/lakehouse/querying" hash="fast">
+          Making queries fast
+        </DocLink>
+        ), and the Parquet footers already cached. When a query still needs more than one machine,
+        run it on{" "}
+        <DocLink to="/docs/lakehouse/querying" hash="spark">
+          Spark
+        </DocLink>
+        , which reads the same snapshot&apos;s files across a cluster, or build a materialized view
+        so the heavy work happens once.
       </P>
       <Callout>
         Configure the engine with <C>LAKEHOUSE_CATALOG_URL</C> and the <C>LAKEHOUSE_*</C> storage

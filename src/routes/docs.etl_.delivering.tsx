@@ -4,9 +4,12 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
+  H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   UL,
 } from "@/components/docs/DocsShell";
@@ -53,6 +56,53 @@ function EtlDeliveringPage() {
         property such as <C>email</C>, or a Salesforce External ID field. Every other column is sent
         as a field, and it is an upsert — the same row twice updates rather than duplicates.
       </P>
+      <H3 id="saas-target-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            Your own HubSpot or Salesforce connection, made under{" "}
+            <strong>Integrations → Apps</strong> (see{" "}
+            <DocLink to="/docs/data/connections#apps">Apps — SaaS sources</DocLink>). A connection
+            shared with you can feed a source but not this target.
+          </>,
+          <>
+            A field in the CRM that identifies a record: a HubSpot property marked unique (
+            <C>email</C> for contacts, <C>domain</C> for companies), or a Salesforce field marked
+            External ID. Your rows need a column of the same name.
+          </>,
+          <>The CRM&apos;s host on the egress allow-list, as described under this section.</>,
+        ]}
+      />
+      <H3 id="saas-target-fields">The target&apos;s fields</H3>
+      <P>
+        Add a target node, choose <strong>SaaS tool (HubSpot, Salesforce)</strong>, and fill in its
+        panel:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Connection",
+            body: "Your connected tools that can be written to, listed as name · HubSpot or name · Salesforce. When none can, the panel says so: HubSpot and Salesforce are the writable ones, the rest are read-only sources.",
+            required: true,
+          },
+          {
+            name: "Object",
+            body: "HubSpot: Contacts, Companies, Deals, Tickets or Products. Salesforce: Accounts, Contacts, Leads, Opportunities, Cases or Campaigns. Choosing another connection clears it.",
+            required: true,
+          },
+          {
+            name: "Rows per request",
+            body: "How many records go in one request. A larger number is held to the API's cap, because the API rejects an oversized batch whole.",
+            default: "The cap: 100 for HubSpot, 200 for Salesforce",
+          },
+          {
+            name: "Unique property (HubSpot) or External ID field (Salesforce)",
+            body: "The column that identifies a record, typed rather than picked, because an upstream node's columns are often unknown until it runs; known columns are offered as suggestions. A run whose rows lack the column stops before the first request and lists the columns it has.",
+            required: true,
+            example: "email",
+          },
+        ]}
+      />
       <Callout title="Why not just the HTTP API target">
         These APIs answer <C>200</C> and report per-record failures inside the body. The HTTP target
         checks the status code, sees 200, and records every row as loaded — so a run that pushed

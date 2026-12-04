@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -56,6 +57,24 @@ function SecretsPage() {
         and forgot. A reference means the value exists once and every consumer follows it.
       </Callout>
 
+      <H2 id="secrets-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The credential itself — a password, an API key or a token — from the system it unlocks.
+            Prefer a read-only or narrowly scoped one: whatever the secret can do, every agent and
+            connection that references it can do.
+          </>,
+          <>
+            Nothing to set up first: every signed-in person has their own secrets, private to them.
+          </>,
+          <>
+            To let a colleague or a group use one without seeing its value, an administrator (see{" "}
+            <a href="#access">Access</a>).
+          </>,
+        ]}
+      />
+
       <H2 id="using">Creating and referencing</H2>
       <Steps
         items={[
@@ -76,6 +95,48 @@ function SecretsPage() {
           {
             title: "Rotate in place",
             body: "Update the value here and every consumer picks it up on its next call. No redeploy, no hunting.",
+          },
+        ]}
+      />
+
+      <H3 id="secret-fields">Every field on a secret</H3>
+      <P>
+        The <strong>New secret</strong> dialog, from the Secrets page or from{" "}
+        <strong>New secret</strong> beside any field that takes one.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            body: "How forms list it and how a reference names it. See the rules below.",
+            limits: "A letter, then letters, digits and underscores; up to 64 characters.",
+            example: <C>SNOWFLAKE_PROD_TOKEN</C>,
+          },
+          {
+            name: "Description",
+            body: "What it is for, for you and anyone it is shared with.",
+            limits: "Up to 300 characters.",
+          },
+          {
+            name: "Value",
+            required: true,
+            body: "The key, token or password. Encrypted on save; it can be replaced later, never viewed.",
+            limits: "Up to 20,000 characters.",
+          },
+          {
+            name: "Allowed hosts (for people it is shared with)",
+            body: (
+              <>
+                One host per line. Someone the secret is shared with can send it only to these, and
+                only as a credential. Your own use is never limited. <C>*.example.com</C> matches
+                every name under example.com, not example.com itself; a pasted URL keeps its host. A
+                field that creates a secret fills in where it sends it.
+              </>
+            ),
+            default: "Empty: only you can use it",
+            limits: "Up to 50 hosts.",
+            example: <C>acme.snowflakecomputing.com</C>,
           },
         ]}
       />
