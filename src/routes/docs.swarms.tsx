@@ -271,8 +271,9 @@ function SwarmsPage() {
               <>
                 Press <strong>Save</strong>. In the <strong>Run swarm</strong> panel under the
                 canvas, type <C>How a heat pump works</C> and press <strong>Run</strong>. Each node
-                lights up as it runs; the events list shows it starting and finishing, and the
-                editor&apos;s answer appears as the final output.
+                lights up as it runs; the events list shows each step, by its node id, starting and
+                finishing, and the editor&apos;s answer appears as the final output. The run on
+                December 5, 2026, with the default model, took 405 tokens, about $0.0008.
               </>
             ),
           },
@@ -281,8 +282,17 @@ function SwarmsPage() {
             body: (
               <>
                 Click the Researcher: <strong>Last output</strong> in its inspector shows the five
-                lines it handed on. Compare them with the explainer: every fact in the explainer
-                should be one of the five. Then open{" "}
+                lines it handed on, one fact each, from{" "}
+                <em>A heat pump transfers existing heat from one place to another</em> to the
+                compressor and expansion valve. Compare them with the explainer: every fact in it
+                should be one of the five. In the run, all five were there, and so was a sixth
+                claim, that the heat pump is <em>efficient</em>, which none of the notes made. The
+                editor had been told to add nothing. Catching that is what reading each step is for;
+                tightening the editor&apos;s prompt, or adding an{" "}
+                <DocLink to="/docs/swarms/nodes" hash="nodes">
+                  Evaluate node
+                </DocLink>{" "}
+                that checks the explainer against the notes, is how you stop it. Then open{" "}
                 <DocLink to="/docs/swarms/running" hash="running">
                   the run&apos;s trace
                 </DocLink>{" "}

@@ -17,9 +17,9 @@ kept for review.
 
 ## 2026-12-05 — R603: a swarm's steps read what its arrows and names say
 
-Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size (1508 px), on the 19:47 UTC build (before), following the Swarm Canvas guide's first-swarm tutorial.
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size (1508 and 1597 px), on the 19:47 UTC build (before) and this round's build (22:06 UTC, after), following the Swarm Canvas guide's first-swarm tutorial.
 
-- **Fixtures left:** swarm **Draft and edit** (Input, Researcher, Editor, Output), one run.
+- **Fixtures left:** swarms **Draft and edit** (before) and **Draft and edit 2** (after), one run each.
 
 | Surface | What was driven | Result |
 | --- | --- | --- |
@@ -27,6 +27,10 @@ Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browse
 | Same | Three edges, OUT to IN | 3 edges; the Output node's Inputs: `input` and the second Agent's `out_29_3` |
 | Inspector | First Agent: Label Researcher, Output variable `notes`; second: Editor, `explainer` | The Editor's Inputs: `input`, **`out_50_2` in amber** ("No step before this one sets it"), then `notes` once picked; the Output's: `input`, **`out_29_3` in amber** |
 | Run swarm | Save → "How a heat pump works" → **Run** | Researcher and Editor ran; **FINAL OUTPUT "How a heat pump works"**, the question |
+| Agent Swarms, **22:06 build** (R603) | New swarm "Draft and edit 2": Input, Agent, Agent, Output, Auto-arrange, three edges | The second Agent's Inputs: **`out_13_2` only**; the Output's: **`out_92_3` only** (the default `input` replaced) |
+| Inspector | First Agent: Researcher, prompt typed, Output variable `notes` + Tab | The second Agent's Inputs: **"notes — Output of Researcher"** |
+| Same | Second Agent: Editor, prompt with `{{input}}`, Output variable `explainer` + Enter | The Output's Inputs: **"explainer — Output of Editor"** |
+| Run swarm | Save ("Swarm saved") → "How a heat pump works" → Run | **FINAL OUTPUT: the editor's explainer** ("A heat pump transfers existing heat between locations instead of generating it…"); 405 tokens, ~$0.0008. Researcher's Last output: five lines, one fact each; the explainer kept all five and added a sixth claim ("efficient"), quoted in the tutorial. Events list names steps by node id, not label |
 
 ## 2026-12-04 — R602: a chat turn's trace shows the whole turn
 
