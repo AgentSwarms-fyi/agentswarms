@@ -125,8 +125,13 @@ export type SwarmToolConfigs = {
   n8n_workflow_ids?: string[];
   mcp_server_names?: string[];
   // Allow-list of CSV-derived data table names the sql_query tool may read.
-  // Empty / undefined = every table the user can see.
+  // With sql_connection_names below it is ONE pick (src/lib/sqlToolScope.ts):
+  // both empty / undefined = every table and connection the user can see;
+  // either set = exactly what the two lists name.
   sql_table_names?: string[];
+  // Allow-list of warehouse connection names (the lakehouse among them) the
+  // SQL query toggle may reach through warehouse_query (R613).
+  sql_connection_names?: string[];
   // Allow-list of semantic model names the metric_query tool may read.
   // DENY BY DEFAULT — note this is the OPPOSITE of sql_table_names above:
   // empty / undefined means NO models and the tool is not given to the node

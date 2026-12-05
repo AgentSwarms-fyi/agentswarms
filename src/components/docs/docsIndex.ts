@@ -2182,21 +2182,32 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Every run on the platform — playground chats, swarm nodes, notebook calls — is recorded as a trace. Reading traces is the core debugging skill in agentic systems, and the one course environments almost never let you practice.",
     "terms": [
       "LIMIT",
+      "Lakehouse",
+      "OK",
       "PERSIST_PROMPT_BODIES",
       "PROVENANCE_SIGNING_SECRET",
       "docs/PROVENANCE.md",
       "false",
+      "kb.search",
       "now()",
       "null",
+      "openai/gpt-4o-mini",
       "provenance_retention_days",
       "random()",
       "sql_query",
-      "trace_retention_days"
+      "trace_retention_days",
+      "tutorial.orders",
+      "warehouse_query"
     ],
     "headings": [
       {
         "id": "debugging-prereqs",
         "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "follow-an-answer",
+        "text": "Tutorial: follow an answer to the rows it read",
         "level": 2
       },
       {

@@ -121,6 +121,10 @@ export function importableToolConfigs(tools: unknown): SwarmToolConfigs {
   // agent's list widens what the node may read rather than narrowing it.
   const sqlTables = strings(obj(cfgs.sql_query).table_names);
   if (sqlTables.length) out.sql_table_names = sqlTables;
+  // Same pick (R613): dropping the connections would widen a node whose agent
+  // was narrowed to them, and keeping only them would hide its tables.
+  const sqlConns = strings(obj(cfgs.sql_query).connection_names);
+  if (sqlConns.length) out.sql_connection_names = sqlConns;
 
   // DENY by default: an absent list means no models. Carrying it over is what
   // keeps the tool working, not what keeps it safe.

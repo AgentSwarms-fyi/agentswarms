@@ -63,7 +63,7 @@ function LakehouseSharingPage() {
           ],
           [
             "AI Analyst & agents",
-            "The warehouse_query tool runs against it, as the connection's owner.",
+            "The warehouse_query tool runs against it, as the connection's owner, for an agent with SQL query on whose picker allows the connection (or picks nothing).",
           ],
           [
             "Data Catalog",

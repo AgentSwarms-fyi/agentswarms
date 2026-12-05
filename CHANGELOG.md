@@ -16,6 +16,14 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **An agent whose SQL query tool is narrowed to tables no longer reaches
+  warehouses** (R613). Until now the warehouse tools came with SQL query
+  whatever tables were picked. After upgrading, an agent or swarm node with
+  tables ticked queries only those tables; to let it reach a warehouse or the
+  lakehouse as well, tick the connection under **Allowed connections**, below
+  the tables. Agents with nothing ticked keep every table and connection, as
+  before. No migration.
+
 - **Apply migration `20261216000000`** (R576) so a dashboard can refresh
   every 5, 15 or 30 minutes. It widens what the schedule's cadence accepts;
   every existing schedule keeps its value. Until it is applied, choosing a
@@ -1294,6 +1302,29 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Replay no longer accuses an untouched table** (R614). An agent that
+  summed a decimal column through the Lakehouse connection had its answer
+  replayed as **does NOT match the record**, the verdict meant for a record
+  that cannot be trusted, on a table nobody had changed. Two causes, both
+  found running the new Logs & traces tutorial. The agent's read was
+  fingerprinted after decimal text such as `310.0000` had become the number
+  310, and replay fingerprinted the text. And a `GROUP BY` with no
+  `ORDER BY` returns its rows in any order, which the fingerprint counted.
+  Replay now shapes a re-run the way the read was shaped, and new reads are
+  fingerprinted as a set of rows. A read recorded before this counted the
+  order: up to 8 rows, replay tries every order; above that, a query with no
+  `ORDER BY` is shown as **cannot be checked** rather than as a mismatch.
+- **An agent's table pick bounds its warehouse connections too** (R613).
+  Turning on SQL query also gives an agent the warehouse tools when its owner
+  has a warehouse or the lakehouse connected, and the **Allowed tables**
+  picker bounded only the uploaded tables. An agent narrowed to one sample
+  table, with "Agent will only see 1 selected table" under the picker, could
+  still query every connection, on a swarm run as its owner. The picker now
+  lists **Allowed connections** under the tables, in Agent Builder and on a
+  swarm's agent node; one pick covers both, and the line under it says what
+  the agent will see. A connection the agent was not given is refused if the
+  model names it anyway. Document generation and a dataset's "agents that can
+  read it" follow the same pick.
 - **"Reproducible" means every read can be run again as it was** (R612).
   An answer's provenance badge said **reproducible · snapshot n** whenever a
   lakehouse snapshot was recorded, and one is recorded for every answer

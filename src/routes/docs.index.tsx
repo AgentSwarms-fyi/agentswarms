@@ -96,7 +96,7 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Nine hands-on tutorials, in the order they build on each other. Each was run end to end on a
+        Ten hands-on tutorials, in the order they build on each other. Each was run end to end on a
         real install, and quotes what happened, including the answers that came out wrong and how
         they were put right: that is where most of the learning is.
       </P>
@@ -165,6 +165,13 @@ function IntroductionPage() {
             </DocLink>,
             "15 min",
             "A pipeline that loads 308 rows, then none, then the one new order, and never the late one.",
+          ],
+          [
+            <DocLink key="d" to="/docs/debugging" hash="follow-an-answer">
+              Follow an answer to its rows
+            </DocLink>,
+            "15 min",
+            "An agent's totals traced to the query and snapshot behind them, replayed before and after the table changes.",
           ],
         ]}
       />

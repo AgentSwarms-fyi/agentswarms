@@ -4,6 +4,7 @@
 // is held by a test and the page only lays the answers out.
 import { describeFreshness, STALE_AFTER_MS } from "@/lib/biFreshness";
 import type { QualityRollup } from "@/lib/dataQualityCore";
+import { sqlToolScope } from "@/lib/sqlToolScope";
 
 /** Who is looking: the dataset's owner, anyone at a bundled sample, or a grantee. */
 export type DatasetRole = "owner" | "sample" | "shared";
@@ -383,13 +384,18 @@ export function agentsReading(
   for (const a of agents) {
     const tools = (a.tools ?? {}) as {
       sql_query?: unknown;
-      toolConfigs?: { sql_query?: { table_names?: unknown } };
+      toolConfigs?: { sql_query?: { table_names?: unknown; connection_names?: unknown } };
     };
     if (tools.sql_query !== true) continue;
-    const names = tools.toolConfigs?.sql_query?.table_names;
-    const list = Array.isArray(names) ? names.filter((n) => typeof n === "string" && n.trim()) : [];
-    if (list.length === 0) out.everything++;
-    else if (list.includes(tableName)) out.named.push({ id: a.id, name: a.name });
+    const pick = tools.toolConfigs?.sql_query;
+    // One pick with the connections (R613): an agent narrowed to a connection
+    // alone reads no uploaded table, so it is not counted as "everything".
+    const tables = sqlToolScope(
+      Array.isArray(pick?.table_names) ? pick.table_names : [],
+      Array.isArray(pick?.connection_names) ? pick.connection_names : [],
+    ).tables;
+    if (tables === null) out.everything++;
+    else if (tables.includes(tableName)) out.named.push({ id: a.id, name: a.name });
   }
   return out;
 }

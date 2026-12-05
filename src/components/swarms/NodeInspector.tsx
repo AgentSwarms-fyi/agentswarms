@@ -86,6 +86,7 @@ import { useRowKeys } from "@/hooks/use-row-keys";
 import { SecretHeaderValue } from "@/components/secrets/SecretHeaderValue";
 import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { webToolKeyHost, webToolKeySecretName } from "@/lib/webToolProviders";
+import { sqlScopeHint, sqlToolScope } from "@/lib/sqlToolScope";
 import { headerSecretValue, parseHeaderSecret, parseSecretRef, secretRef } from "@/lib/secretRefs";
 import {
   TemplateInsertMenu,
@@ -503,6 +504,11 @@ export function NodeInspector({
     { id: string; name: string; is_sample: boolean }[]
   >([]);
   const [dataTablesLoaded, setDataTablesLoaded] = useState(false);
+  // Warehouse connections, the lakehouse among them: the same SQL query toggle
+  // reaches them, so the same pick bounds them (R613). Never credentials.
+  const [availableConnections, setAvailableConnections] = useState<
+    { id: string; name: string; provider: string }[]
+  >([]);
   // Semantic models — the metric_query per-node allow-list. RLS returns the
   // user's own plus IAM-shared, which is exactly the set the tool could reach,
   // so the picker cannot offer something that would then be refused at run time.
@@ -567,6 +573,13 @@ export function NodeInspector({
         ).sort((a, b) => a.name.localeCompare(b.name));
       if (dtErr) noteError("tables", dtErr.message);
       else if (dt) setAvailableDataTables(dt);
+      const { data: conns, error: connErr } = await supabase
+        .from("data_warehouse_connections")
+        .select("id, name, provider")
+        .eq("is_active", true)
+        .order("name", { ascending: true });
+      if (connErr) noteError("tables", connErr.message);
+      else if (conns) setAvailableConnections(conns);
       setDataTablesLoaded(true);
       const { data: sm, error: smErr } = await supabase
         .from("semantic_models")
@@ -1346,12 +1359,55 @@ export function NodeInspector({
                                         );
                                       })}
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground">
-                                      {(tc.sql_table_names ?? []).length === 0
-                                        ? "No selection — node can query every table you can read."
-                                        : `Node will only see ${(tc.sql_table_names ?? []).length} selected table${(tc.sql_table_names ?? []).length === 1 ? "" : "s"}.`}
-                                    </p>
                                   </>
+                                )}
+                                {availableConnections.length > 0 && (
+                                  <>
+                                    <Label className="text-[10px] text-muted-foreground block pt-1">
+                                      Allowed connections (optional)
+                                    </Label>
+                                    <div
+                                      data-testid="node-sql-connections"
+                                      className="max-h-32 overflow-y-auto space-y-1 rounded-md border border-border/40 bg-background/40 p-2"
+                                    >
+                                      {availableConnections.map((c) => {
+                                        const list = tc.sql_connection_names ?? [];
+                                        return (
+                                          <label
+                                            key={c.id}
+                                            className="flex items-start gap-2 cursor-pointer text-[10px]"
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              className="mt-0.5"
+                                              checked={list.includes(c.name)}
+                                              onChange={(e) => {
+                                                const next = e.target.checked
+                                                  ? Array.from(new Set([...list, c.name]))
+                                                  : list.filter((n) => n !== c.name);
+                                                patchToolConfig({ sql_connection_names: next });
+                                              }}
+                                            />
+                                            <span className="truncate flex-1">{c.name}</span>
+                                            <Badge variant="outline" className="text-[9px]">
+                                              {c.provider}
+                                            </Badge>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  </>
+                                )}
+                                {dataTablesLoaded && !listErrors.tables && (
+                                  <p
+                                    data-testid="node-sql-scope-hint"
+                                    className="text-[10px] text-muted-foreground"
+                                  >
+                                    {sqlScopeHint(
+                                      sqlToolScope(tc.sql_table_names, tc.sql_connection_names),
+                                      "The node",
+                                    )}
+                                  </p>
                                 )}
                               </div>
                             )}

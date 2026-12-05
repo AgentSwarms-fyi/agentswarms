@@ -1035,6 +1035,7 @@ async function chatPost(request: Request): Promise<Response> {
         n8n_workflow_ids?: string[];
         mcp_server_names?: string[];
         sql_table_names?: string[];
+        sql_connection_names?: string[];
         metric_model_names?: string[];
         ontology_names?: string[];
         ml_model_names?: string[];
@@ -1269,6 +1270,7 @@ async function chatPost(request: Request): Promise<Response> {
       n8n_workflow_ids?: string[];
       mcp_server_names?: string[];
       sql_table_names?: string[];
+      sql_connection_names?: string[];
       metric_model_names?: string[];
       ontology_names?: string[];
       ml_model_names?: string[];
@@ -1376,6 +1378,14 @@ async function chatPost(request: Request): Promise<Response> {
             (s): s is string => typeof s === "string" && s.trim().length > 0,
           );
         }
+        // The connections the same pick allows (R613), under
+        // tools.toolConfigs.sql_query.connection_names.
+        const conns = (sqlCfg as { connection_names?: unknown }).connection_names;
+        if (Array.isArray(conns)) {
+          agentToolConfigs.sql_connection_names = conns.filter(
+            (s): s is string => typeof s === "string" && s.trim().length > 0,
+          );
+        }
       }
       // Semantic model allow-list — saved under
       // tools.toolConfigs.metric_query.model_names. Unlike the SQL
@@ -1441,8 +1451,14 @@ async function chatPost(request: Request): Promise<Response> {
         if (Array.isArray(c.mcp_server_names) && c.mcp_server_names.length > 0) {
           merged.mcp_server_names = c.mcp_server_names;
         }
-        if (Array.isArray(c.sql_table_names) && c.sql_table_names.length > 0) {
-          merged.sql_table_names = c.sql_table_names;
+        // Tables and connections are ONE pick (R613): a node that names either
+        // replaces both, so the agent's saved connections cannot widen a node
+        // narrowed to tables.
+        const callTables = Array.isArray(c.sql_table_names) ? c.sql_table_names : [];
+        const callConns = Array.isArray(c.sql_connection_names) ? c.sql_connection_names : [];
+        if (callTables.length > 0 || callConns.length > 0) {
+          merged.sql_table_names = callTables;
+          merged.sql_connection_names = callConns;
         }
         if (Array.isArray(c.metric_model_names) && c.metric_model_names.length > 0) {
           merged.metric_model_names = c.metric_model_names;

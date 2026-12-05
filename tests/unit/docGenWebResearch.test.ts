@@ -124,7 +124,9 @@ describe("doc-gen runs the web tools with the agent's own configuration", () => 
   it("reads the agent row once and reuses it for the SQL allow-list", () => {
     // Two fetches of the same row is how the two configs drifted apart.
     expect(GATHER.match(/\.from\("agents"\)/g) ?? []).toHaveLength(1);
-    expect(GATHER).toContain("agentToolConfigs?.sql_query?.table_names");
+    // R613: the pick is read whole (tables and connections) through the shared rule.
+    expect(GATHER).toContain("const sqlPick = agentToolConfigs?.sql_query;");
+    expect(GATHER).toMatch(/sqlToolScope\(\s*Array\.isArray\(sqlPick\?\.table_names\)/);
   });
 });
 

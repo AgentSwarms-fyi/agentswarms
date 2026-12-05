@@ -156,8 +156,8 @@ function AgentsToolsPage() {
             <>
               SQL query <C key="e">sql_query</C>
             </>,
-            "Allowed tables",
-            "Read-only SELECT over the tables you list. Writes and DDL are rejected before execution.",
+            "Allowed tables and connections",
+            "Read-only SELECT over your uploaded tables and, when you have any, your warehouse connections and the lakehouse (as list_warehouse_tables and warehouse_query). Writes and DDL are rejected before execution.",
           ],
           [
             <>
@@ -287,9 +287,9 @@ function AgentsToolsPage() {
         rows={[
           [
             "SQL query",
-            "Allowed tables",
-            <strong key="a">Every table you can read</strong>,
-            "No selection — the agent can query every table you can read.",
+            "Allowed tables, and Allowed connections when you have any",
+            <strong key="a">Every table and every connection you can read</strong>,
+            "No selection: the agent can query every table and every connection you can read.",
           ],
           [
             "MCP tool",
@@ -318,10 +318,21 @@ function AgentsToolsPage() {
         ]}
       />
       <Callout kind="warn" title="An empty table list is the widest, not the narrowest">
-        An agent with SQL query on and no tables picked can query every table its owner can read,
-        including any shared with them. For anything other people talk to, pick the tables. The same
-        holds for MCP servers.
+        An agent with SQL query on and nothing picked can query every table its owner can read,
+        including any shared with them, and every warehouse connection they have made, the lakehouse
+        among them. For anything other people talk to, pick what it may read. The same holds for MCP
+        servers.
       </Callout>
+      <P>
+        Tables and connections are one pick. Once anything is ticked the agent reads exactly what is
+        ticked: tick two tables and no connection, and it can query those two tables and no
+        warehouse; tick only <strong>Lakehouse</strong>, and it can query the lakehouse and no
+        uploaded table. The line under the picker says which, for example{" "}
+        <em>The agent will only see 1 table, and no connection.</em> A connection the agent was not
+        given is refused if the model names it anyway, with the names it may use. A swarm&apos;s
+        agent node has the same two lists in its inspector, and a node that ticks either replaces
+        both of its agent&apos;s lists for that run.
+      </P>
 
       <H2 id="workflow-engines">Workflow and automation engines</H2>
       <P>

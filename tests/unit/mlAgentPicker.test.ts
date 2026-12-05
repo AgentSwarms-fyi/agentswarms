@@ -140,7 +140,10 @@ describe("the save path", () => {
   });
 
   it("writes each list under its own condition and nothing else writes them", () => {
-    expect(savePath).toContain("if (sqlTableNames.length > 0) {\n          out.sql_query = {");
+    // R613: tables and connections are one pick, saved together.
+    expect(savePath).toContain(
+      "if (sqlTableNames.length > 0 || sqlConnectionNames.length > 0) {\n          out.sql_query = {",
+    );
     expect(savePath).toContain("if (metricKept.length > 0) {\n          out.metric_query = {");
     expect(savePath).toContain("if (mlConfigured) {\n          out.ml_predict = {");
     for (const key of ["sql_query", "metric_query", "ml_predict"]) {

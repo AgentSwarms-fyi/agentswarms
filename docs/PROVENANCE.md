@@ -65,11 +65,11 @@ the claim is made read by read, by one rule (`reproducibility` in
 `src/utils/provenance/actions.ts`) that the trace sheet, the passport and the
 chain all use:
 
-| Badge | When |
-| --- | --- |
-| **reproducible · snapshot n** | at least one data read, and every one is a lakehouse read with its query text recorded |
-| **partly reproducible · k of n reads · snapshot n** | some of the reads are, the others went to stores without history |
-| **recorded, not reproducible** | none are: no lakehouse read, no read at all, or no snapshot |
+| Badge                                               | When                                                                                   |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **reproducible · snapshot n**                       | at least one data read, and every one is a lakehouse read with its query text recorded |
+| **partly reproducible · k of n reads · snapshot n** | some of the reads are, the others went to stores without history                       |
+| **recorded, not reproducible**                      | none are: no lakehouse read, no read at all, or no snapshot                            |
 
 That distinction is rendered, never papered over: a passport that implied
 replay was always possible would be lying about exactly the cases an auditor
@@ -151,17 +151,54 @@ comparing against the digest taken at the time is what shows the answer's data
 was what the record says it was.
 
 The fingerprint is taken over a **normalised** result — these column names, in
-this order, holding these values — not over whatever shape the calling code
+this order, holding these rows — not over whatever shape the calling code
 happened to hold. That is not a detail: `executeWarehouseQuery` returns rows as
 objects keyed by column name while the lakehouse runner returns arrays of
 cells, and fingerprinting them as-is made every lakehouse read replay as _"does
 not match the record"_ — a false accusation of tampering, on data nothing had
 touched.
 
-Digests carry their format (`v1:…`). A fingerprint this build cannot reproduce
-is reported as **unknown**, never as a mismatch — otherwise changing the format
-would fire the loudest alarm the system has on every historical read at once,
-for a reason with nothing to do with the data.
+The same accusation came back twice more (R614), both found running the Logs &
+traces tutorial on an agent's `GROUP BY` through the Lakehouse connection:
+
+- **Values, shaped by the path they took.** The warehouse layer turns a numeric
+  column's text into numbers (`src/utils/warehouse/values.ts`), so the agent's
+  read recorded `310` where the lake itself returns the decimal as `310.0000`.
+  Replay now shapes a re-run the way the original read was shaped: a
+  `warehouse.query` read through those rules, a `lakehouse.select` as the lake
+  returned it.
+- **Rows, as a set.** A `GROUP BY` with no `ORDER BY` returns its rows in any
+  order; the same query answered Initech, Globex, Acme for the agent and Acme,
+  Initech, Globex a minute later. Since format `v2` the rows are sorted by
+  their own canonical bytes before hashing. A changed value, a missing, extra
+  or duplicated row, or a value that moved to another row still changes the
+  fingerprint; only the order does not. Without an `ORDER BY` the order means
+  nothing, and with one, the same rows come back in the same order.
+
+Digests carry their format (`v1:…`, `v2:…`). Replay recomputes a re-run **in
+the recorded digest's own format**, so a read recorded as `v1` is still
+compared rather than turned into a mismatch by the change. A `v1` fingerprint
+counted row order, and an unordered query does not keep one: on 8080 the
+Orders analyst's `v1` read replayed as _"does NOT match the record"_ against
+its snapshot, beside _"unchanged since the answer was given"_ for today, the
+same rows in another order. So when a `v1` comparison misses in the order the
+rows came back:
+
+- **Up to 8 rows**, every order is tried (8! = 40,320 hashes, a few tens of
+  milliseconds). A match in any order is the same rows; no match in any order
+  is a measured difference.
+- **More rows, and an `ORDER BY` in the query**: compared in order, as it was
+  recorded.
+- **More rows, and no `ORDER BY`**: reported as _"older record, order not fixed
+  — cannot be checked"_, with the reason. A difference there may be only the
+  order, and the record is not accused on the strength of an order nobody
+  asked for. Asking the question again records the read in `v2`.
+
+The confirming run (below) compares two runs the same way the record was
+compared: as row sets, unless the verdict counted the order. A fingerprint in a format this build
+does not know is reported as **unknown**, never as a mismatch — otherwise
+changing the format would fire the loudest alarm the system has on every
+historical read at once, for a reason with nothing to do with the data.
 
 Every read runs under the caller's own grants and row policies, from a
 read-only attachment. A replay can never read more than the caller may read,
@@ -185,8 +222,10 @@ the record, the same query is run **again against the same immutable snapshot**:
   disagreement, reported as such.
 
 The extra query is only ever paid on a mismatch, never on the happy path. To
-make such a read checkable, make the query deterministic: an explicit
-`ORDER BY`, and no `random()` or `now()`.
+make such a read checkable, make the query deterministic: no `random()` or
+`now()`, and an `ORDER BY` wherever a `LIMIT` picks which rows come back. Row
+order alone no longer counts (format `v2`, above), so a plain `GROUP BY` needs
+no `ORDER BY` to be checked.
 
 ### What cannot be replayed says so
 

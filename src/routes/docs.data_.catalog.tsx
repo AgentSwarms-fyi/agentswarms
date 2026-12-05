@@ -299,7 +299,7 @@ function DataCatalogPage() {
           },
           {
             title: "Set Allowed tables",
-            body: "Only tables in this list are visible to the agent. Leaving it empty means sql_query has nothing to query.",
+            body: "Tick the tables the agent may read; it sees only those. Leave every box empty, tables and connections alike, and it can read every table and every warehouse connection you can. Tick only tables, and it reaches no warehouse or lakehouse connection.",
           },
           {
             title: "Mention the data in the system prompt",

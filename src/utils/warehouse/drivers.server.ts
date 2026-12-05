@@ -37,6 +37,7 @@ import {
 import { connectorFetch } from "@/utils/http/connectorFetch.server";
 import { cloudRegion } from "@/utils/providers/cloudRegion";
 import { bigqueryTokenUrl, warehouseApiOrigin } from "./endpoints";
+import { toObjects } from "./values";
 import {
   assertWarehouseNetwork,
   connectionLookup,
@@ -110,27 +111,6 @@ export function assertReadOnlySql(sql: string): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
-}
-
-const NUMERIC_TYPE_RE = /INT|NUM|DEC|FLOAT|DOUBLE|REAL|FIXED|LONG|BIGNUMERIC/i;
-
-function coerceValue(value: unknown, typeName: string): unknown {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string" && NUMERIC_TYPE_RE.test(typeName)) {
-    const n = Number(value);
-    return Number.isNaN(n) ? value : n;
-  }
-  return value;
-}
-
-function toObjects(columns: WarehouseColumn[], data: unknown[][]): Record<string, unknown>[] {
-  return data.map((row) => {
-    const obj: Record<string, unknown> = {};
-    columns.forEach((c, i) => {
-      obj[c.name] = coerceValue(row[i], c.type);
-    });
-    return obj;
-  });
 }
 
 async function readError(res: Response, provider: string): Promise<string> {

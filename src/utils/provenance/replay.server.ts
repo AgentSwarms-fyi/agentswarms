@@ -26,9 +26,16 @@
 // see the ones this cannot check.
 import { auditEvent } from "@/utils/audit.server";
 import { runLakehouseStatement } from "@/utils/lakehouse/core.server";
+import { toObjects } from "@/utils/warehouse/values";
 
 import { isDataRead, isLakehouseRead } from "./actions";
-import { isComparableDigest, resultDigest } from "./canonical";
+import {
+  compareWithRecord,
+  digestLike,
+  resultDigest,
+  V1_ORDER_SEARCH_MAX_ROWS,
+  type RecordComparison,
+} from "./canonical";
 import { getDecisionChain, type DecisionEvent } from "./decision.server";
 
 /** One re-run, against one point in time. */
@@ -48,6 +55,12 @@ export type ReplayRun = {
    * be concluded from comparing it to anything.
    */
   nondeterministic?: boolean;
+  /**
+   * Recorded in v1, which counted row order; the rows came back in another
+   * order, there were too many to try every order, and the query has no ORDER
+   * BY. `matchesRecord` is null: a difference may be only the order.
+   */
+  orderUnknown?: boolean;
   rowCount: number | null;
   durationMs: number | null;
   error: string | null;
@@ -83,9 +96,29 @@ export type ReplayResult = {
     movedSince: number;
     /** The query does not answer the same way twice, so it proves nothing. */
     nondeterministic: number;
+    /** Recorded in the older, order-counting format and impossible to tell apart from an order change. */
+    orderUnknown: number;
     notReplayable: number;
   };
 };
+
+/**
+ * Whether the query fixes the order of its rows. Deliberately crude: an ORDER
+ * BY anywhere, even inside a window, keeps a v1 record compared in order, as
+ * it always was. Only a query with none at all is spared that comparison.
+ */
+function ordersRows(sql: string): boolean {
+  return /\border\s+by\b/i.test(sql);
+}
+
+const ORDER_UNKNOWN_REASON = `This read was recorded before 5 December 2026, when its fingerprint still counted the order the rows came back in. The query has no ORDER BY, so that order can change from one run to the next, and with more than ${V1_ORDER_SEARCH_MAX_ROWS} rows there are too many orders to try each one, so a difference here may be only the order. Compare the rows by hand, or ask the question again to record the read in today's format.`;
+
+/** The fields of a run that come from holding it up against the record. */
+function verdict(cmp: RecordComparison): Pick<ReplayRun, "matchesRecord" | "orderUnknown"> {
+  return cmp.orderUnknown
+    ? { matchesRecord: null, orderUnknown: true }
+    : { matchesRecord: cmp.matches };
+}
 
 function detailOf(e: DecisionEvent): Record<string, unknown> {
   return (e.detail ?? {}) as Record<string, unknown>;
@@ -193,13 +226,12 @@ async function runCurrentOnWarehouse(
       userId,
       log: { via: "replay", connection: conn },
     });
-    const digest = resultDigest(
-      res.columns.map((c) => c.name),
-      res.rows,
-    );
+    const columns = res.columns.map((c) => c.name);
     return {
-      digest,
-      matchesRecord: isComparableDigest(recordedDigest) ? digest === recordedDigest : null,
+      digest: fingerprint(recordedDigest, columns, res.rows),
+      ...verdict(
+        compareWithRecord(recordedDigest, columns, res.rows, { orderFixed: ordersRows(sql) }),
+      ),
       rowCount: res.row_count,
       durationMs: Date.now() - started,
       error: null,
@@ -215,12 +247,54 @@ async function runCurrentOnWarehouse(
   }
 }
 
+/**
+ * Which code path the original read's result passed through before its
+ * fingerprint was taken: a read through a warehouse connection was shaped by
+ * the warehouse layer, a read of the lake itself was not.
+ */
+type ReadPath = "warehouse" | "lakehouse";
+
+/**
+ * A re-run's result, shaped the way the original read's result was shaped
+ * when it was fingerprinted.
+ *
+ * FOUND FROM THE UI (R614). An agent's warehouse_query on the Lakehouse
+ * connection is fingerprinted after the warehouse layer has turned numeric
+ * text into numbers (a DECIMAL sum, "310.0000", becomes 310). Replay re-ran the
+ * query on the lake directly and fingerprinted the text, so a read of an
+ * untouched table with any decimal in it replayed as "does NOT match the
+ * record": the tampering verdict, every time.
+ */
+function shapedAsRead(
+  res: Awaited<ReturnType<typeof runLakehouseStatement>>,
+  path: ReadPath,
+): { columns: string[]; rows: readonly unknown[] } {
+  return {
+    columns: res.columns.map((c) => c.name),
+    rows: path === "warehouse" ? toObjects(res.columns, res.rows) : res.rows,
+  };
+}
+
+/**
+ * A re-run's fingerprint in the recorded one's own format, so a read recorded
+ * before a format change is still compared by the rules it was taken under;
+ * today's format when nothing comparable was recorded.
+ */
+function fingerprint(
+  recordedDigest: string | null,
+  columns: readonly string[],
+  rows: readonly unknown[],
+): string {
+  return digestLike(recordedDigest, columns, rows) ?? resultDigest(columns, rows);
+}
+
 async function runOnce(
   userId: string,
   sql: string,
   rowCap: number,
   recordedDigest: string | null,
   asOfSnapshot: string | null,
+  path: ReadPath,
 ): Promise<ReplayRun> {
   try {
     const res = await runLakehouseStatement(userId, sql, {
@@ -231,14 +305,16 @@ async function runOnce(
       auditVia: asOfSnapshot ? "replay-as-of" : "replay-current",
       asOfSnapshot,
     });
-    const digest = resultDigest(
-      res.columns.map((c) => c.name),
-      res.rows,
-    );
+    const first = shapedAsRead(res, path);
+    const digest = fingerprint(recordedDigest, first.columns, first.rows);
     // Unknown-format digests compare to nothing. Reporting one as a mismatch
     // would accuse the record of being wrong on the strength of a fingerprint
-    // this build cannot even reproduce.
-    let matchesRecord = isComparableDigest(recordedDigest) ? digest === recordedDigest : null;
+    // this build cannot even reproduce. A v1 record is compared as a set where
+    // that can be decided, and not at all where only the order could differ.
+    const cmp = compareWithRecord(recordedDigest, first.columns, first.rows, {
+      orderFixed: ordersRows(sql),
+    });
+    let { matchesRecord } = verdict(cmp);
     let nondeterministic: boolean | undefined;
 
     // FOUND FROM THE UI. `SELECT random()` replayed as "does NOT match the
@@ -260,11 +336,14 @@ async function runOnce(
         auditVia: "replay-determinism-check",
         asOfSnapshot,
       });
-      const confirm = resultDigest(
-        again.columns.map((c) => c.name),
-        again.rows,
-      );
-      if (confirm !== digest) {
+      const second = shapedAsRead(again, path);
+      // The same terms the record was judged in: as row sets, unless that
+      // verdict counted the order (a v1 record of an ordered query), when
+      // an order that wanders between two runs is the query being unstable.
+      const sameTwice = cmp.countsOrder
+        ? fingerprint(recordedDigest, second.columns, second.rows) === digest
+        : resultDigest(second.columns, second.rows) === resultDigest(first.columns, first.rows);
+      if (!sameTwice) {
         nondeterministic = true;
         matchesRecord = null;
       }
@@ -274,6 +353,7 @@ async function runOnce(
       digest,
       matchesRecord,
       nondeterministic,
+      orderUnknown: cmp.orderUnknown || undefined,
       rowCount: res.row_count,
       durationMs: res.duration_ms,
       error: null,
@@ -330,24 +410,28 @@ export async function replayDecision(
       // No snapshot to read as-of, so there is no faithfulness verdict to give
       // and none is invented. `reason` already says what this can and cannot
       // establish.
+      const current = await runCurrentOnWarehouse(
+        userId,
+        e.resource_name,
+        sql as string,
+        rowCap,
+        recordedDigest,
+      );
       reads.push({
         ...base,
         asOf: null,
-        current: await runCurrentOnWarehouse(
-          userId,
-          e.resource_name,
-          sql as string,
-          rowCap,
-          recordedDigest,
-        ),
-        reason,
+        current,
+        reason: current.orderUnknown ? `${reason} ${ORDER_UNKNOWN_REASON}` : reason,
       });
       continue;
     }
-    const current = await runOnce(userId, sql as string, rowCap, recordedDigest, null);
+    // Fingerprinted the way the read itself was, or the comparison measures
+    // the code path rather than the data.
+    const path: ReadPath = e.action === "warehouse.query" ? "warehouse" : "lakehouse";
+    const current = await runOnce(userId, sql as string, rowCap, recordedDigest, null, path);
     const asOf =
       snapshot && !snapshot.startsWith("nosnap")
-        ? await runOnce(userId, sql as string, rowCap, recordedDigest, snapshot)
+        ? await runOnce(userId, sql as string, rowCap, recordedDigest, snapshot, path)
         : null;
     // A query that does not answer the same way twice cannot be compared to
     // anything -- including today's data, where a difference would otherwise
@@ -361,10 +445,12 @@ export async function replayDecision(
       asOf,
       current,
       reason: asOf?.nondeterministic
-        ? "This query does not return the same result twice against the same unchanged snapshot, so nothing can be concluded by comparing it — check it by hand, or make it deterministic (an explicit ORDER BY, no random() or now())."
-        : asOf
-          ? null
-          : "No lakehouse snapshot was recorded for this decision, so the read could only be run against today's data.",
+        ? "This query does not return the same result twice against the same unchanged snapshot, so nothing can be concluded by comparing it — check it by hand, or make it deterministic (no random() or now(), and an ORDER BY wherever a LIMIT picks the rows)."
+        : asOf?.orderUnknown || current.orderUnknown
+          ? ORDER_UNKNOWN_REASON
+          : asOf
+            ? null
+            : "No lakehouse snapshot was recorded for this decision, so the read could only be run against today's data.",
     });
   }
 
@@ -376,6 +462,7 @@ export async function replayDecision(
     unfaithful: reads.filter((r) => r.asOf?.matchesRecord === false).length,
     movedSince: reads.filter((r) => r.current?.matchesRecord === false).length,
     nondeterministic: reads.filter((r) => r.asOf?.nondeterministic === true).length,
+    orderUnknown: reads.filter((r) => r.asOf?.orderUnknown || r.current?.orderUnknown).length,
     notReplayable: reads.filter((r) => r.current === null).length,
   };
 

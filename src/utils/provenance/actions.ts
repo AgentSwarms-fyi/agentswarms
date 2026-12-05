@@ -27,6 +27,25 @@ export function isDataRead(action: string): boolean {
   return action.endsWith("query") || action === "kb.search" || action === "lakehouse.select";
 }
 
+/**
+ * The result-fingerprint formats this build can recompute, oldest first.
+ *
+ * v1 hashed the rows in the order the query returned them. v2 (R614) hashes
+ * them as a set: a GROUP BY with no ORDER BY returns the same rows in a
+ * different order from one run to the next, and v1 called that "does NOT
+ * match the record". Here, not beside the hashing, because the traces page
+ * must say "older format" only of a fingerprint that truly cannot be compared,
+ * and it cannot import the hashing (node:crypto).
+ */
+export const DIGEST_FORMATS = ["v1", "v2"] as const;
+export type DigestFormat = (typeof DIGEST_FORMATS)[number];
+
+/** The format a recorded fingerprint was taken in, or null when this build knows none. */
+export function digestFormatOf(recorded: string | null | undefined): DigestFormat | null {
+  const m = typeof recorded === "string" ? /^(v\d+):[0-9a-f]+$/.exec(recorded) : null;
+  return m && (DIGEST_FORMATS as readonly string[]).includes(m[1]) ? (m[1] as DigestFormat) : null;
+}
+
 /** What these rules need from an audit row. */
 export type ReadEvent = { action: string; detail: unknown };
 

@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
+import { sqlScopeHint, sqlToolScope } from "@/lib/sqlToolScope";
 import {
   DESCRIPTION_MAX_LENGTH,
   LIST_MAX_LENGTH,
@@ -139,7 +140,7 @@ const BUILT_IN_TOOLS: BuiltInTool[] = [
     id: "sql_query",
     name: "SQL query",
     description:
-      "Run read-only SELECT against the user's local CSV-derived tables. Manage datasets in Data & SQL Agents.",
+      "Run read-only SELECT against your uploaded tables, and against your warehouse connections and the lakehouse when any are connected. Pick below what it may read.",
     icon: Database,
     category: "data",
     requiresConfig: true,
@@ -648,6 +649,7 @@ const RERANK_PROVIDERS: { id: string; label: string; models: string[] }[] = [
   { id: "qwen", label: "Qwen", models: ["gte-rerank"] },
 ];
 type DataTable = { id: string; name: string; is_sample: boolean; columns: unknown };
+type WarehouseConn = { id: string; name: string; provider: string };
 
 // Per-agent memory configuration. Backed by the `agent_memory_config` table —
 // one row per agent. Defaults match DEFAULT_MEMORY_CONFIG in
@@ -712,6 +714,8 @@ type AgentDraft = {
   routeThroughGateway: boolean;
   biVisuals: boolean;
   sqlTableNames: string[];
+  /** Optional: drafts saved before R613 have none. */
+  sqlConnectionNames?: string[];
   metricModelNames: string[];
   memoryConfig: MemoryConfigForm;
 };
@@ -844,6 +848,19 @@ export function AgentForm({
       )
     : [];
   const [sqlTableNames, setSqlTableNames] = useState<string[]>(initialSqlTables);
+  // Warehouse connections, the lakehouse among them: the same SQL query
+  // toggle reaches them through warehouse_query, so the same pick bounds them
+  // (R613, src/lib/sqlToolScope.ts). Name and provider only, never credentials.
+  const [availableConnections, setAvailableConnections] = useState<WarehouseConn[]>([]);
+  const initialSqlConns: string[] = Array.isArray(
+    (existingTools.toolConfigs?.sql_query as { connection_names?: unknown } | undefined)
+      ?.connection_names,
+  )
+    ? (
+        existingTools.toolConfigs!.sql_query as { connection_names: unknown[] }
+      ).connection_names.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+    : [];
+  const [sqlConnectionNames, setSqlConnectionNames] = useState<string[]>(initialSqlConns);
 
   // Semantic models — the metric_query tool's per-agent allow-list. Unlike the
   // SQL list this is DENY BY DEFAULT: an empty selection means the tool is not
@@ -1022,6 +1039,17 @@ export function AgentForm({
         setDataTablesLoaded(true);
       });
 
+    // And the warehouse connections the same tool can reach (R613). RLS
+    // returns the user's own, the set the tool offers on their runs.
+    supabase
+      .from("data_warehouse_connections")
+      .select("id, name, provider")
+      .eq("is_active", true)
+      .order("name", { ascending: true })
+      .then(({ data }) => {
+        if (data) setAvailableConnections(data as WarehouseConn[]);
+      });
+
     // Load semantic models for the metric_query allow-list. RLS returns the
     // user's own models plus any IAM-shared with them — the same set the tool
     // could ever reach, so the picker cannot offer something that would then
@@ -1165,6 +1193,7 @@ export function AgentForm({
     setRouteThroughGateway(draft.routeThroughGateway);
     setBiVisuals(draft.biVisuals);
     setSqlTableNames(draft.sqlTableNames);
+    setSqlConnectionNames(draft.sqlConnectionNames ?? []);
     setMetricModelNames(draft.metricModelNames);
     setMemoryConfig(draft.memoryConfig);
     setDraftRestored(true);
@@ -1213,6 +1242,7 @@ export function AgentForm({
       routeThroughGateway,
       biVisuals,
       sqlTableNames,
+      sqlConnectionNames,
       metricModelNames,
       memoryConfig,
     };
@@ -1242,6 +1272,7 @@ export function AgentForm({
     routeThroughGateway,
     biVisuals,
     sqlTableNames,
+    sqlConnectionNames,
     metricModelNames,
     memoryConfig,
   ]);
@@ -1277,6 +1308,7 @@ export function AgentForm({
     setRouteThroughGateway(false);
     setBiVisuals(false);
     setSqlTableNames([]);
+    setSqlConnectionNames([]);
     setMetricModelNames([]);
     setMemoryConfig(DEFAULT_MEMORY_CONFIG_FORM);
   }
@@ -1355,10 +1387,16 @@ export function AgentForm({
           ...others
         } = toolConfigs as Record<string, Record<string, unknown>>;
         const out: Record<string, Record<string, unknown>> = { ...others };
-        // SQL allow-list — only persist when the user picked specific tables.
-        // Empty means "all tables", so the key stays absent.
-        if (sqlTableNames.length > 0) {
-          out.sql_query = { ...(sqlCfg || {}), table_names: sqlTableNames };
+        // SQL allow-list — only persist when something was picked. Tables and
+        // connections are one pick (R613): both empty means every table and
+        // connection, so the key stays absent; otherwise both lists are saved,
+        // an empty one meaning none of that kind.
+        if (sqlTableNames.length > 0 || sqlConnectionNames.length > 0) {
+          out.sql_query = {
+            ...(sqlCfg || {}),
+            table_names: sqlTableNames,
+            connection_names: sqlConnectionNames,
+          };
         }
         // Semantic-model allow-list. Persist only models still offered by the
         // picker, so a model the user lost access to cannot linger in the
@@ -2780,12 +2818,53 @@ export function AgentForm({
                                             );
                                           })}
                                         </div>
-                                        <p className="text-[11px] text-muted-foreground leading-snug">
-                                          {sqlTableNames.length === 0
-                                            ? "No selection — the agent can query every table you can read."
-                                            : `Agent will only see ${sqlTableNames.length} selected table${sqlTableNames.length === 1 ? "" : "s"}.`}
-                                        </p>
                                       </>
+                                    )}
+                                    {availableConnections.length > 0 && (
+                                      <>
+                                        <Label className="text-xs pt-1 block">
+                                          Allowed connections
+                                        </Label>
+                                        <div
+                                          data-testid="sql-connections"
+                                          className="max-h-32 overflow-y-auto space-y-1 rounded-md border border-border/50 p-2 bg-background/40"
+                                        >
+                                          {availableConnections.map((c) => (
+                                            <label
+                                              key={c.id}
+                                              className="flex items-start gap-2 cursor-pointer text-[11px]"
+                                            >
+                                              <input
+                                                type="checkbox"
+                                                className="mt-0.5"
+                                                checked={sqlConnectionNames.includes(c.name)}
+                                                onChange={(e) =>
+                                                  setSqlConnectionNames((prev) =>
+                                                    e.target.checked
+                                                      ? Array.from(new Set([...prev, c.name]))
+                                                      : prev.filter((n) => n !== c.name),
+                                                  )
+                                                }
+                                              />
+                                              <span className="truncate flex-1">{c.name}</span>
+                                              <Badge variant="outline" className="text-[9px]">
+                                                {c.provider}
+                                              </Badge>
+                                            </label>
+                                          ))}
+                                        </div>
+                                      </>
+                                    )}
+                                    {dataTablesLoaded && (
+                                      <p
+                                        data-testid="sql-scope-hint"
+                                        className="text-[11px] text-muted-foreground leading-snug"
+                                      >
+                                        {sqlScopeHint(
+                                          sqlToolScope(sqlTableNames, sqlConnectionNames),
+                                          "The agent",
+                                        )}
+                                      </p>
                                     )}
                                   </div>
                                 ) : tool.id === "metric_query" ? (

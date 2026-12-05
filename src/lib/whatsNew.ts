@@ -23,6 +23,22 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "replay-checks-what-was-read",
+    date: "2026-12-05",
+    title: "Replay checks the rows an answer read, in any order",
+    body: "Replaying an agent's lakehouse read no longer says it does not match the record when nothing changed. A new tutorial follows an answer to its query and snapshot, before and after the table changes.",
+    link: { to: "/docs/debugging" },
+    cta: "Follow an answer to its rows",
+  },
+  {
+    id: "sql-pick-bounds-connections",
+    date: "2026-12-05",
+    title: "An agent's SQL pick covers its connections too",
+    body: "Under SQL query, Agent Builder and a swarm's agent node list Allowed connections beside Allowed tables. One pick covers both, so an agent narrowed to a few tables reaches no warehouse until you tick one.",
+    link: { to: "/docs/agents/tools" },
+    cta: "SQL query",
+  },
+  {
     id: "analysis-schedule-first-run",
     date: "2026-12-04",
     title: "A scheduled analysis first runs when its schedule says",

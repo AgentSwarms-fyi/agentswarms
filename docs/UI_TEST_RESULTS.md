@@ -15,6 +15,37 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R614: replay accused an untouched table
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size. Before: the 16:59 UTC build (R613, not this round). After: the 19:35 UTC build (this round), running the Logs & traces tutorial from a new chat.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Traces & Logs → the Orders analyst's turn (R613's last row) | Open it; read **Provenance**; press **Replay reads** | Provenance: *decision 801bda71 · chat turn · reproducible · snapshot 1013*, *1 model turn · 1 data read* (the failed first query is not counted), `warehouse.query` · Lakehouse · *via agent_tool*. **Bug:** Replay said *"warehouse.query does NOT match the record"* and *"returns different data today than when the answer was given"*, toast *"1 read(s) do not match the record"*. Nothing had written to `tutorial.orders` |
+| Audit row, read-only query | The read's `result_digest` | `v1:3aa0e2a538a6804e`, which is the three rows as **numbers** in the agent's order (Initech 310, Globex 75, Acme 160.5), recomputed locally. The lake returns the sum as text (`310.0000`); fingerprinted as text, the same rows give another digest |
+| Lakehouse → Query | The agent's SQL, `group by` in lower case so no cached answer is served | 3 rows in 310 ms: **Acme** 160.5000, **Initech** 310.0000, **Globex** 75.0000, in `decimal(38,4)`. The same rows in another order than the agent's read |
+| Agent Chat, Orders analyst, New chat | After: *"What is the total order amount per customer in tutorial.orders?"* | Two `warehouse_query` calls on Lakehouse, as before: the first guessed `customer_id` and `order_amount` (*Binder Error*, candidate bindings `customer`, `ordered_on`, `amount`), the second `SELECT customer AS customer_id, SUM(amount) AS total_order_amount FROM tutorial.orders GROUP BY customer;`. Answer: Acme $160.50, Initech $310.00, Globex $75.00, with that SQL and one source, *Warehouse query*. Both calls badged *ok* in the inspector (S4, not changed) |
+| Traces & Logs, the new turn | Read the rows | *Orders analyst* 33.7s, 1484/189, $0.00034; under it three *↳ Chat: tool-round* rows, 387/39 ($0.000081), 491/39 ($0.000097) and 606/111 ($0.00016), which sum to the turn |
+| Same turn, Trace details | Read **Provenance**; press **Replay reads** | *decision 6596a21f · chat turn · reproducible · snapshot 1013*, *1 model turn · 1 data read*, `warehouse.query` · Lakehouse · *via agent_tool*. **Fixed:** *"warehouse.query matches the record"*, *"unchanged since the answer was given"*; toast *Replayed — the data still matches* |
+| Lakehouse, Query | `UPDATE tutorial.orders SET amount = 80 WHERE id = 2` | `Count 1` (5160 ms) |
+| Traces & Logs, the same turn | **Replay reads** | *"matches the record"* and *"returns different data today than when the answer was given"*; toast *1 read(s) return different data today* |
+| Lakehouse, Query, then the same turn | `UPDATE tutorial.orders SET amount = 75 WHERE id = 2`; **Replay reads** | `Count 1` (635 ms); *"matches the record"*, *"unchanged since the answer was given"*: two snapshots on, the same rows |
+| Traces & Logs, the R613 turn (decision 801bda71, recorded in v1) | **Replay reads**, Globex back at 75 | **Still wrong for an older record:** *"does NOT match the record"* beside *"unchanged since the answer was given"*. Today's run came back in the recorded order and the as-of run did not; the v1 fingerprint counts the order. Fixed in this round's code after this run (every order tried up to 8 rows; a test replays this case); 8080 check on the next build |
+| Traces & Logs, Billing helper turn (Dec 04 22:24:51) | Read **Provenance**; **Replay reads** | *recorded, not reproducible*, `kb.search` on Billing policies via auto_rag; *not replayable* with *"A knowledge-base search cannot be run again as it was …"*; toast *Nothing on this decision could be replayed* |
+
+## 2026-12-05 — R613: an agent's table pick bounds its warehouse connections too
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 15:12 UTC build (before: it has R611 and R612, not this round).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Builder, New agent | Name **Uploads-only analyst**, gpt-4o-mini; Tools → **SQL query** on; Allowed tables: tick `ecom_returns` only; Create agent | Under the picker: *"Agent will only see 1 selected table."* No connection list. Agent created; kept for the after rows |
+| Agent Chat → Uploads-only analyst | *"Using warehouse_query on the Lakehouse connection, what is the total amount per customer in tutorial.orders?"* | **Bug:** the inspector's events show `list_warehouse_tables {connection: "Lakehouse"}` returning every lakehouse table (`analytics.authz_probe`, `analytics.bi_demo_sales`, …), then `warehouse_query` with `SELECT customer, SUM(amount) … FROM tutorial.orders GROUP BY customer` returning 3 rows. The answer: Globex 75, Initech 310, Acme 160.5, "retrieved using the warehouse_query tool on the Lakehouse connection". 16.7 s, $0.00134 |
+| Agent Builder, Uploads-only analyst, Edit, Tools tab | After: the **16:59 UTC build** (this round) | Under **SQL query**: **Allowed tables** (`ecom_returns` ticked), then **Allowed connections**: Lakehouse (`lakehouse`) and the four kept R424/R426 fixtures (`postgres`, `athena`, `bigquery`). The line under them: *"The agent will only see 1 table, and no connection."* Closed without saving |
+| Agent Chat → Uploads-only analyst, new chat | The same question | **Fixed:** one call, `list_data_tables {}`, returning only `ecom_returns`; the answer: *"It appears that the only available table in your data is ecom_returns, which does not contain an orders table."* No warehouse tool was offered, though the question named it. 9.9 s, 1230/87 tokens, $0.00024 |
+| Agent Builder, New agent, Tools tab | **Orders analyst** (the Logs & traces tutorial's agent): SQL query on, nothing ticked, then **Lakehouse** ticked | Nothing ticked: *"No selection: the agent can query every table and every connection you can read."* Lakehouse ticked: *"The agent will only see 1 connection, and no uploaded table."* Create agent: *"Agent created"* |
+| Agent Chat → Orders analyst | *"What is the total order amount per customer in tutorial.orders?"* | Two `warehouse_query` calls on Lakehouse: the first guessed `customer_id` and `order_amount` and got *"Binder Error: Referenced column \"customer_id\" not found in FROM clause! Candidate bindings: \"customer\", \"ordered_on\", \"amount\""*; the second, `SELECT customer AS customer_id, SUM(amount) AS total_order_amount FROM tutorial.orders GROUP BY customer`, returned 3 rows. Answer: Initech $310, Globex $75, Acme $160.5, with that SQL. 18.8 s, 1481/180 tokens, $0.00033 over 3 rounds |
+
 ## 2026-12-05 — R612: "reproducible" is said read by read
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 12:26 UTC build (before) and this round's build (15:12 UTC, after).

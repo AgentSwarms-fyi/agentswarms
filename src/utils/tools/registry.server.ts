@@ -42,6 +42,7 @@ import { parseJsonOrSse } from "@/utils/mcpApps/sse";
 import { resolveIntegrationConfig } from "@/utils/providers/integrationConfig.server";
 import { integrationHosts } from "@/utils/providers/integrationHosts";
 import { containsSecretRef, resolveSecretRefs } from "@/utils/secrets.server";
+import { sqlToolScope } from "@/lib/sqlToolScope";
 import { webToolKeyHost } from "@/lib/webToolProviders";
 import {
   docsSearchTool,
@@ -410,6 +411,11 @@ export type ToolConfigs = {
   // catalog so the model sees ONLY those tables. Empty / undefined = every
   // table the user can read (own + public samples).
   sql_table_names?: string[];
+  // Allow-list of warehouse connection NAMES (the lakehouse among them) the
+  // same SQL query toggle may reach through warehouse_query. One pick with the
+  // tables above (src/lib/sqlToolScope.ts, R613): neither set = every table and
+  // every connection; either set = exactly what is listed in both.
+  sql_connection_names?: string[];
   // Allow-list of semantic model NAMES the metric_query tool may read.
   // DENY BY DEFAULT: unlike sql_table_names, absent or empty means NOTHING,
   // and the tool is not registered at all. The catalog is injected into the
@@ -2116,10 +2122,11 @@ export async function resolveAgentTools(
       .not("name", "like", "__upload_%");
     const dtQuery = await scopeToVisibleTables(ctx, dtBase);
     const dt = dtQuery ? (await dtQuery).data : null;
-    // Per-call allow-list — when set, restrict to those table names only.
-    const allowedTableNames = (cfg.sql_table_names ?? []).map((s) => s.trim()).filter(Boolean);
+    // Per-call allow-list, shared with the warehouse tools below: a pick of
+    // tables, connections or both means exactly what is picked (R613).
+    const allowedTableNames = sqlToolScope(cfg.sql_table_names, cfg.sql_connection_names).tables;
     const visible =
-      allowedTableNames.length > 0
+      allowedTableNames !== null
         ? (dt ?? []).filter((t) => allowedTableNames.includes(t.name))
         : (dt ?? []);
     if (visible.length > 0) {
@@ -2153,7 +2160,7 @@ export async function resolveAgentTools(
           description: `${sqlQueryTool.function.description}\n\nAvailable tables: ${summary.text}`,
         },
       };
-      const allowSet = allowedTableNames.length > 0 ? new Set(allowedTableNames) : null;
+      const allowSet = allowedTableNames !== null ? new Set(allowedTableNames) : null;
       tools.push(listDataTablesTool, sqlTool);
       handlers.set("list_data_tables", (c, a) => runListDataTables(c, a, allowSet));
       handlers.set("sql_query", (c, a) => runSqlQuery(c, a, allowSet));
@@ -2604,12 +2611,29 @@ export async function resolveAgentTools(
   // user has connected at least one warehouse under /integrations. Queries
   // run server-side against the vendor API with decrypted credentials; the
   // model only ever sees result rows.
+  //
+  // BOUNDED BY THE SAME PICK (R613). These tools ignored the table pick: an
+  // agent narrowed to one uploaded table could query every warehouse and the
+  // lakehouse its owner had connected. A pick now names connections too, and
+  // the handlers refuse any other name, since the model can type one it was
+  // not offered.
   if (allows("sql_query")) {
-    const { data: whConns } = await ownedBy(
+    const allowedConns = sqlToolScope(cfg.sql_table_names, cfg.sql_connection_names).connections;
+    const { data: allConns } = await ownedBy(
       ctx,
       ctx.sb.from("data_warehouse_connections").select("name, provider").eq("is_active", true),
     );
-    if (whConns && whConns.length > 0) {
+    const whConns = (allConns ?? []).filter(
+      (c) => allowedConns === null || allowedConns.includes(c.name),
+    );
+    // Refused in words the model can relay: which connection, and which it may use.
+    const refuse = (name: string) =>
+      allowedConns === null || allowedConns.includes(name)
+        ? null
+        : JSON.stringify({
+            error: `This agent may not use the connection "${name}". It may use: ${whConns.map((c) => c.name).join(", ")}.`,
+          });
+    if (whConns.length > 0) {
       const connList = whConns.map((c) => `"${c.name}" (${c.provider})`).join(", ");
       tools.push(
         {
@@ -2648,6 +2672,8 @@ export async function resolveAgentTools(
         },
       );
       handlers.set("list_warehouse_tables", async (c, a) => {
+        const refused = refuse(String(a.connection ?? ""));
+        if (refused) return refused;
         try {
           const conn = await loadWarehouseConnectionForUser(
             c.sb,
@@ -2668,6 +2694,8 @@ export async function resolveAgentTools(
         }
       });
       handlers.set("warehouse_query", async (c, a) => {
+        const refused = refuse(String(a.connection ?? ""));
+        if (refused) return refused;
         try {
           const conn = await loadWarehouseConnectionForUser(
             c.sb,

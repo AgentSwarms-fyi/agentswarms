@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { Database } from "@/integrations/supabase/types";
+import { sqlToolScope } from "@/lib/sqlToolScope";
 import { retrieveCitationsServer } from "@/utils/tools/kb.server";
 import { relevantExcerpt, searchQueryFromPrompt } from "@/utils/webResearch";
 import {
@@ -112,7 +113,7 @@ const WEB_CUE =
 type StoredToolConfigs = {
   web_search?: ToolConfigs["web_search"];
   web_browse?: ToolConfigs["web_browse"];
-  sql_query?: { table_names?: unknown };
+  sql_query?: { table_names?: unknown; connection_names?: unknown };
 };
 
 /**
@@ -290,17 +291,15 @@ export const gatherDocContext = createServerFn({ method: "POST" })
         // obey the same restriction — otherwise doc-gen is a way around the
         // agent's own configuration, and the deck is built on data the agent
         // itself is not allowed to read.
-        let allowedTableNames: string[] | null = null;
-        {
-          const raw = agentToolConfigs?.sql_query?.table_names;
-          if (Array.isArray(raw)) {
-            const names = raw.filter(
-              (s): s is string => typeof s === "string" && s.trim().length > 0,
-            );
-            // An empty list means "no restriction", matching the chat tool path.
-            if (names.length > 0) allowedTableNames = names.map((s) => s.trim());
-          }
-        }
+        //
+        // The same rule as the chat tool path (src/lib/sqlToolScope.ts, R613):
+        // nothing picked means no restriction, and a pick of connections alone
+        // means no uploaded table.
+        const sqlPick = agentToolConfigs?.sql_query;
+        const allowedTableNames: string[] | null = sqlToolScope(
+          Array.isArray(sqlPick?.table_names) ? sqlPick.table_names : [],
+          Array.isArray(sqlPick?.connection_names) ? sqlPick.connection_names : [],
+        ).tables;
 
         // Data tables the user can see (own + samples), with a small row sample.
         //

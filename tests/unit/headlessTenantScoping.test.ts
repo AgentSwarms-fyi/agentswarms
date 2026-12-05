@@ -152,6 +152,7 @@ describe("agent data access is governed and recorded", () => {
     // Otherwise the row says a user queried a warehouse and cannot say what
     // was acting for them.
     const block = c.slice(c.indexOf('handlers.set("warehouse_query"'));
-    expect(block.slice(0, 900)).toContain("agent_id: c.agentId ?? null");
+    // 1,100: R613 put the connection refusal at the top of the handler.
+    expect(block.slice(0, 1100)).toContain("agent_id: c.agentId ?? null");
   });
 });

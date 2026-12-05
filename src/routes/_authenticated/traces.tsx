@@ -59,7 +59,7 @@ import {
   replayDecision,
   type DecisionChain,
 } from "@/utils/provenance.functions";
-import { isDataRead, reproducibility } from "@/utils/provenance/actions";
+import { digestFormatOf, isDataRead, reproducibility } from "@/utils/provenance/actions";
 import { recordOf, textOf } from "@/lib/jsonRecord";
 import { traceToolCallList, turnRollup, type TurnRollup } from "@/lib/traceTurn";
 import type { ReplayResult } from "@/utils/provenance/replay.server";
@@ -827,6 +827,10 @@ function TracesPage() {
                                   toast.warning(
                                     `${r.summary.movedSince} read(s) return different data today`,
                                   );
+                                else if (r.summary.orderUnknown > 0)
+                                  toast.info(
+                                    `${r.summary.orderUnknown} older read(s) could not be checked: see why under each one`,
+                                  );
                                 else if (r.summary.replayed > 0)
                                   toast.success("Replayed — the data still matches");
                                 else toast.info("Nothing on this decision could be replayed");
@@ -866,9 +870,15 @@ function TracesPage() {
                                       query is not deterministic — cannot be checked
                                     </span>
                                   )}
+                                  {r.asOf?.orderUnknown && (
+                                    <span className="text-muted-foreground">
+                                      older record, order not fixed — cannot be checked
+                                    </span>
+                                  )}
                                   {r.asOf?.matchesRecord === null &&
                                     !r.asOf.error &&
-                                    !r.asOf.nondeterministic && (
+                                    !r.asOf.nondeterministic &&
+                                    !r.asOf.orderUnknown && (
                                       <span className="text-muted-foreground">
                                         re-ran; nothing to compare against
                                       </span>
@@ -906,7 +916,7 @@ function TracesPage() {
                                   !r.current.error &&
                                   !r.current.nondeterministic &&
                                   r.recordedDigest !== null &&
-                                  !r.recordedDigest.startsWith("v1:") && (
+                                  digestFormatOf(r.recordedDigest) === null && (
                                     <div className="text-muted-foreground">
                                       the fingerprint recorded for this read is in an older format,
                                       so today&rsquo;s result cannot be compared to it

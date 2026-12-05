@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   FieldList,
@@ -68,6 +69,220 @@ function DebuggingDoc() {
             listed under <strong>Swarm Traces</strong> (see <a href="#swarm-traces">Swarm traces</a>{" "}
             below).
           </>,
+        ]}
+      />
+
+      <H2 id="follow-an-answer">Tutorial: follow an answer to the rows it read</H2>
+      <P>
+        An answer that quotes a number is only as good as the read behind it. In this tutorial an
+        agent totals the orders in <C>tutorial.orders</C>, and you follow its answer from the trace
+        to the query it ran, the lakehouse snapshot it ran against, and back again after the table
+        has changed. On the way you will meet the two questions anyone checking an old answer asks,
+        and see why they get different replies.
+      </P>
+      <Prereqs
+        items={[
+          <>
+            The table <C>tutorial.orders</C> from the{" "}
+            <DocLink to="/docs/lakehouse" hash="first-table">
+              Lakehouse tutorial
+            </DocLink>
+            : four orders, Acme twice (120.50 and 40), Globex once (75) and Initech once (310). That
+            tutorial ends with Globex at 95; if yours still is, run{" "}
+            <C>UPDATE tutorial.orders SET amount = 75 WHERE id = 2</C> on the Lakehouse page&apos;s{" "}
+            <strong>Query</strong> tab first.
+          </>,
+          <>
+            A connection to the lakehouse, which is how an agent reaches it. In{" "}
+            <strong>Integrations → Data sources</strong>, find{" "}
+            <strong>AgentSwarms Lakehouse (built-in)</strong> and press <strong>Connect</strong>.
+            Change the <strong>Connection name</strong> from <C>My AgentSwarms</C> to{" "}
+            <C>Lakehouse</C> (agents name the connection in their tool calls, so keep it short) and
+            press <strong>Save &amp; test</strong>. It needs no credentials: its queries run under
+            your own schema grants. It then sits under <strong>Your connections</strong> with status{" "}
+            <C>OK</C>.
+          </>,
+          <>
+            A chat model. The run quoted here used <C>openai/gpt-4o-mini</C> through OpenRouter; the
+            whole tutorial cost under a cent.
+          </>,
+        ]}
+      />
+      <Steps
+        items={[
+          {
+            title: "Make an agent that can read only the lakehouse",
+            body: (
+              <>
+                In <strong>Agent Builder</strong>, select <strong>New agent</strong>. Name it{" "}
+                <C>Orders analyst</C>, and give it this system prompt:
+                <Code lang="System prompt">{`Answer questions about orders by querying the Lakehouse connection with warehouse_query. State each figure and the SQL that produced it.`}</Code>
+                <p className="mt-3">
+                  The <strong>Model</strong> tab can stay as it opens (OpenRouter,{" "}
+                  <C>openai/gpt-4o-mini</C> in the run). On the <strong>Tools</strong> tab, turn on{" "}
+                  <strong>SQL query</strong>. Two lists open under it,{" "}
+                  <strong>Allowed tables</strong> (your uploaded tables) and{" "}
+                  <strong>Allowed connections</strong> (your warehouses and the lakehouse), and a
+                  line under them says what the agent will be able to read. With nothing ticked it
+                  reads{" "}
+                  <em>
+                    No selection: the agent can query every table and every connection you can read.
+                  </em>{" "}
+                  Tick <strong>Lakehouse</strong> and it reads{" "}
+                  <em>The agent will only see 1 connection, and no uploaded table.</em> One pick
+                  covers both lists: ticking only a connection leaves the agent none of your
+                  uploaded tables. Press <strong>Create agent</strong>; the toast says{" "}
+                  <em>Agent created</em>.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask it for the totals",
+            body: (
+              <>
+                Select <strong>Chat</strong> on the new agent and ask:
+                <Code lang="Message">{`What is the total order amount per customer in tutorial.orders?`}</Code>
+                <p className="mt-3">
+                  In the run quoted here the agent answered Acme 160.50, Initech 310.00 and Globex
+                  75.00, quoted its SQL, and listed one source, <em>Warehouse query</em>. Open{" "}
+                  <strong>Inspector</strong> and its <strong>Tools</strong> tab to see how it got
+                  there: two <C>warehouse_query</C> calls on <C>Lakehouse</C>. The first guessed the
+                  columns:
+                </p>
+                <Code lang="First call, and its result">{`SELECT customer_id, SUM(order_amount) AS total_order_amount
+FROM tutorial.orders GROUP BY customer_id;
+
+{"error": "Binder Error: Referenced column \\"customer_id\\" not found in FROM clause!
+Candidate bindings: \\"customer\\", \\"ordered_on\\", \\"amount\\" ..."}`}</Code>
+                <p className="mt-3">
+                  The engine named the real columns, and the second call used them:
+                </p>
+                <Code lang="Second call">{`SELECT customer AS customer_id, SUM(amount) AS total_order_amount
+FROM tutorial.orders GROUP BY customer;`}</Code>
+                <p className="mt-3">
+                  Both calls carry the badge <em>ok</em>, because the tool ran both times; only the
+                  result says the first query failed. Read the result, not the badge. Your model may
+                  get the columns right first time, or take a different route to the same three
+                  totals.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Find the answer in Traces & Logs",
+            body: (
+              <>
+                Open <strong>Observability</strong>, then <strong>Traces &amp; Logs</strong>. The
+                newest rows are the turn and the three model calls it made:
+                <Table
+                  headers={["Source", "Latency", "Tokens", "Cost"]}
+                  rows={[
+                    ["Orders analyst", "33.7s", "1484/189", "$0.00034"],
+                    ["↳ Chat: tool-round", "2.5s", "387/39", "$0.000081"],
+                    ["↳ Chat: tool-round", "1.5s", "491/39", "$0.000097"],
+                    ["↳ Chat: tool-round", "1.7s", "606/111", "$0.00016"],
+                  ]}
+                />
+                <p className="mt-3">
+                  The turn row holds the whole turn: its tokens and cost are the sums of the rounds
+                  under it (387 + 491 + 606 = 1,484 in). The rounds are the model choosing the first
+                  call, choosing the second after the error, and writing the answer. Their latencies
+                  add up to under 6 seconds of the turn&apos;s 33.7; the rest is the time the two
+                  queries took, which only the turn row shows.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Read where it came from",
+            body: (
+              <>
+                Click the <strong>Orders analyst</strong> row. Under <strong>Provenance</strong> the
+                run showed:
+                <Code lang="Provenance">{`decision 6596a21f   chat turn   reproducible · snapshot 1013
+1 model turn · 1 data read
+warehouse.query    Lakehouse        via agent_tool
+agent.chat (not a data read)        Orders analyst`}</Code>
+                <p className="mt-3">
+                  The <strong>decision</strong> is this answer&apos;s id; everything it read is
+                  recorded against it. <strong>Snapshot 1013</strong> is the version of the
+                  lakehouse that was current when the answer was given (yours will have another
+                  number). <strong>Reproducible</strong> means every read went to a store that keeps
+                  its history, so each can be run again exactly as it was. Two tool calls, but{" "}
+                  <strong>1 data read</strong>: the failed query read nothing, so nothing was
+                  recorded. Under <strong>Tool calls (2)</strong> are both calls with their results,
+                  and the request payload holds the same with the turn&apos;s totals.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Replay the reads",
+            body: (
+              <>
+                Press <strong>Replay reads</strong>. It runs the recorded query twice: once as of
+                snapshot 1013 and once against today&apos;s data. The run showed:
+                <Code lang="Replay">{`warehouse.query                                    matches the record
+unchanged since the answer was given`}</Code>
+                <p className="mt-3">
+                  and the toast <em>Replayed — the data still matches</em>. These are two questions.{" "}
+                  <em>Matches the record</em> answers whether the record can be trusted: a snapshot
+                  never changes, so the same query on it must return what the agent was given.{" "}
+                  <em>Unchanged since</em> answers whether the answer still holds today.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Change the table, then replay again",
+            body: (
+              <>
+                Open <strong>Data engineering</strong>, then <strong>Lakehouse</strong>, and on the{" "}
+                <strong>Query</strong> tab run:
+                <Code lang="SQL">{`UPDATE tutorial.orders SET amount = 80 WHERE id = 2`}</Code>
+                <p className="mt-3">
+                  The result is <C>Count 1</C>: Globex&apos;s order is now 80. Back in Traces &amp;
+                  Logs, open the same row and press <strong>Replay reads</strong> again:
+                </p>
+                <Code lang="Replay">{`warehouse.query                                    matches the record
+returns different data today than when the answer was given`}</Code>
+                <p className="mt-3">
+                  The toast says <em>1 read(s) return different data today</em>. The record is still
+                  faithful (as of snapshot 1013 Globex was 75, and still is), but the answer no
+                  longer holds: asked today, the agent would say 80. That is the world moving on,
+                  not a fault. The red <em>does NOT match the record</em> is kept for the other
+                  case: the snapshot itself disagrees with the record, which an update can never
+                  cause.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Put it back, and compare an answer from a knowledge base",
+            body: (
+              <>
+                Run <C>UPDATE tutorial.orders SET amount = 75 WHERE id = 2</C> (<C>Count 1</C>) and
+                replay once more: <em>unchanged since the answer was given</em> again. The table is
+                two snapshots on, but replay compares rows, not snapshot numbers, and the rows are
+                the same.
+                <p className="mt-3">
+                  Now open an answer from the{" "}
+                  <DocLink to="/docs/knowledge" hash="first-kb">
+                    knowledge-base tutorial
+                  </DocLink>{" "}
+                  (the run used the <strong>Billing helper</strong>). Its provenance reads{" "}
+                  <em>recorded, not reproducible</em>, with one data read, <C>kb.search</C> on{" "}
+                  <strong>Billing policies</strong>. <strong>Replay reads</strong> marks it{" "}
+                  <em>not replayable</em>, because a knowledge base keeps no history of its
+                  passages, and points you to the passages the answer was given, in its trace. The
+                  toast says <em>Nothing on this decision could be replayed</em>. Both answers are
+                  recorded; only the one that read the lakehouse can be checked against what it
+                  read.
+                </p>
+              </>
+            ),
+          },
         ]}
       />
 
@@ -235,6 +450,17 @@ function DebuggingDoc() {
         unordered <C>LIMIT</C> — and the read is reported as unable to be checked rather than as a
         disagreement. Only a query that answers consistently and still differs from the record is
         called a disagreement.
+      </P>
+      <P>
+        The fingerprint covers the column names and the rows as a set: what came back, not the order
+        it came back in. A <C>GROUP BY</C> with no <C>ORDER BY</C> returns the same rows in any
+        order, one run to the next, and that is not a change. A different value, or a row added,
+        dropped or repeated, is. A read recorded before this rule came in, on 5 December 2026, has a
+        fingerprint that counted the order. Up to 8 rows, replay tries every order of them, so the
+        same rows still match. Above that, a query with an <C>ORDER BY</C> is compared in order, and
+        one without is shown as <em>older record, order not fixed — cannot be checked</em>, because
+        a difference could be only the order. Ask the question again to record a read that can be
+        checked.
       </P>
       <P>
         Replays run under your own grants and row policies from a read-only attachment: one can
