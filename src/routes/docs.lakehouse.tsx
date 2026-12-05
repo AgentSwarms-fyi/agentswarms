@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   GuideMap,
@@ -52,6 +53,11 @@ function LakehouseDocsPage() {
             title: "Query it",
             body: "SQL over its tables and over files already in your object store.",
             links: [
+              {
+                to: "/docs/lakehouse",
+                hash: "first-table",
+                label: "Tutorial: your first table in ten minutes",
+              },
               { to: "/docs/lakehouse", hash: "use", label: "Work in the Lakehouse" },
               {
                 to: "/docs/lakehouse/querying",
@@ -185,6 +191,161 @@ function LakehouseDocsPage() {
           },
         ]}
       />
+
+      <H2 id="first-table">Tutorial: your first table in ten minutes</H2>
+      <P>
+        A table of four orders, made by hand. Then a question asked in plain language, the plan the
+        engine chose for it, a change to one row, and the table as it was before the change. You
+        need nothing beyond what the install already has: no files, no connections, no storage
+        setup. Everything quoted below is from a real run on December 5, 2026; your timings and
+        snapshot numbers will differ.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create a schema",
+            body: (
+              <>
+                Open <strong>Data engineering → Lakehouse</strong> and press{" "}
+                <strong>New schema</strong>. Type <C>tutorial</C> and press <strong>Create</strong>.
+                Names are lowercased as you type, so <C>Tutorial</C> becomes <C>tutorial</C>. The
+                toast says <em>Schema &quot;tutorial&quot; created</em>, and the schema joins the
+                Object explorer with <C>(0)</C> tables.
+              </>
+            ),
+          },
+          {
+            title: "Define a table",
+            body: (
+              <>
+                Hover over <C>tutorial</C> in the Object explorer and press the <strong>+</strong>{" "}
+                that appears beside it (<em>New table in this schema</em>). Keep{" "}
+                <strong>Define columns</strong> and name the table <C>orders</C>. The first column,{" "}
+                <C>id</C> <C>INTEGER</C>, is already there. Press <strong>Add column</strong> three
+                times for <C>customer</C> <C>VARCHAR</C>, <C>amount</C> <C>DECIMAL(18,4)</C> and{" "}
+                <C>ordered_on</C> <C>DATE</C>. Press <strong>Create table</strong>, and the schema
+                shows <C>(1)</C>.
+              </>
+            ),
+          },
+          {
+            title: "Insert four orders",
+            body: (
+              <>
+                On the <strong>Query</strong> tab, paste the <C>INSERT</C> below into the editor and
+                press <strong>Ctrl+Enter</strong>. An insert answers with one row, <C>Count 4</C>:
+                the number of rows it wrote (the run took 976 ms). Running it again would write four
+                more. Only a second press while the first is still running is ignored.
+              </>
+            ),
+          },
+          {
+            title: "Ask in plain language",
+            body: (
+              <>
+                In the box above the editor, type{" "}
+                <C>total amount by customer in tutorial.orders, largest first</C> and press{" "}
+                <strong>Enter</strong> (or <strong>Draft SQL</strong>). The draft replaces what is
+                in the editor, with a one-line explanation above it. Nothing has run yet. The run
+                drafted{" "}
+                <C>
+                  SELECT customer, SUM(amount) AS total_amount FROM tutorial.orders GROUP BY
+                  customer ORDER BY total_amount DESC
+                </C>
+                . Read the draft before you press <strong>Run</strong>: the model only writes it,
+                and the same access checks apply to its SQL as to yours. The answer was{" "}
+                <C>Initech 310.0000</C>, <C>Acme 160.5000</C>, <C>Globex 75.0000</C>. Notice the
+                total&apos;s type in the grid header, <C>decimal(38,4)</C> rather than the
+                column&apos;s <C>(18,4)</C>: a <C>SUM</C> widens a decimal so that it cannot
+                overflow.
+              </>
+            ),
+          },
+          {
+            title: "See what it read",
+            body: (
+              <>
+                Press <strong>Explain</strong>. The panel above the grid reads{" "}
+                <C>0 files read · 4 rows from the scans · 3 returned</C>, then the time, and under
+                it the plan, bottom to top: a <C>TABLE_SCAN</C> of <C>orders</C>, a{" "}
+                <C>HASH_GROUP_BY</C>, an <C>ORDER_BY</C>. No file was opened. Rows from a small
+                insert are kept in the catalog itself until a flush writes them out as Parquet, and
+                the scan&apos;s box in the plan says the same: <C>Total Files Read: 0</C>,{" "}
+                <C>Inlined Tables Read: 1</C>. That lasts until the top of the hour, when the{" "}
+                <DocLink to="/docs/lakehouse/tables" hash="maintenance">
+                  hourly maintenance pass
+                </DocLink>{" "}
+                writes inlined rows out as Parquet. Press Explain again after it and the panel reads{" "}
+                <C>1 file read · 4 rows from the scans · 3 returned</C>, with the file&apos;s name
+                in the scan&apos;s box: the same rows, now in a file. On a table that has been
+                written to files, files read is the figure to watch (see{" "}
+                <DocLink to="/docs/lakehouse/querying" hash="fast">
+                  Making queries fast
+                </DocLink>
+                ).
+              </>
+            ),
+          },
+          {
+            title: "Change a row",
+            body: (
+              <>
+                Replace the editor&apos;s text with{" "}
+                <C>UPDATE tutorial.orders SET amount = 95 WHERE id = 2</C> and press{" "}
+                <strong>Ctrl+Enter</strong>. It answers <C>Count 1</C>.
+              </>
+            ),
+          },
+          {
+            title: "Read the table's history",
+            body: (
+              <>
+                Click <C>orders</C> under <C>tutorial</C>. The table tab shows its four columns, the
+                rows as they are now (Globex at <C>95.0000</C>), and{" "}
+                <strong>Snapshots of this table</strong>: <C>v1002 inserted, deleted</C>,{" "}
+                <C>v1001 inserted</C>, <C>v1000 created</C>. An update is recorded as the old row
+                deleted and the new one inserted. The numbers belong to the whole lakehouse, not to
+                this table: every write anywhere takes the next one, so yours will differ and need
+                not be consecutive. Press <strong>rows</strong> beside the newest snapshot. The note
+                reads <em>Rows changed in v1002: 1 updated</em>, and the grid shows Globex twice:{" "}
+                <C>update_preimage</C> at <C>75.0000</C> and <C>update_postimage</C> at{" "}
+                <C>95.0000</C>. Come back after the hour turns and a newer snapshot sits on top,{" "}
+                <C>v1003 flushed</C> in the run: the maintenance pass moved the rows into a file. It
+                changed no row, so it has no <strong>rows</strong> button.
+              </>
+            ),
+          },
+          {
+            title: "Query the table as it was",
+            body: (
+              <>
+                Click the snapshot before the update (<C>v1001 inserted</C> in the run). The Query
+                tab opens with{" "}
+                <C>SELECT * FROM &quot;tutorial&quot;.&quot;orders&quot; AT (VERSION =&gt; 1001)</C>
+                , limited to 100 rows. Press <strong>Run</strong>, and Globex is back at{" "}
+                <C>75.0000</C>. Nothing was restored: the past is read in place, and the table
+                itself still says 95.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Code lang="The insert to paste (step 3)">{`INSERT INTO tutorial.orders VALUES
+  (1, 'Acme',    120.50, DATE '2026-11-02'),
+  (2, 'Globex',   75,    DATE '2026-11-03'),
+  (3, 'Acme',     40,    DATE '2026-11-10'),
+  (4, 'Initech', 310,    DATE '2026-11-12')`}</Code>
+      <Callout kind="info" title="Where to go from here">
+        On the table&apos;s toolbar, <strong>Security</strong> limits which rows and columns each
+        person sees (
+        <DocLink to="/docs/lakehouse/security" hash="policies">
+          Row and column security
+        </DocLink>
+        ), <strong>Partition</strong> and <strong>Layout</strong> decide which files a filter opens,
+        and <strong>Monitor this table</strong> watches it for staleness or a drop in rows. To clean
+        up, press <strong>Drop</strong> on the table&apos;s toolbar. It asks first, and it cannot be
+        undone: the rows, the files and the history all go.
+      </Callout>
 
       <H2 id="scaling">Scaling and limits</H2>
       <P>

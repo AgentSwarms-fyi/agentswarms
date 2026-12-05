@@ -1294,6 +1294,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Explain says what a lakehouse query really read** (R605). Its header
+  showed "rows scanned", which for a lakehouse table or a data-lake mount is
+  the whole table once per engine thread, whatever the filter pruned: 16 for
+  a four-row table, 1,401,600 for a 350,400-row one. It now shows the data
+  files the scans opened (counted after pruning), the rows the scans passed
+  on, the rows returned, and the plan's own total time, which the header used
+  to contradict.
 - **A swarm run's events name each step** (R604). The canvas's Run panel
   listed "▶ start n_1796422278743_1" for a step the canvas called
   Researcher, in its event list and in the expanded run alike. Steps now go

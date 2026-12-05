@@ -3509,22 +3509,45 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Lakehouse",
     "description": "The built-in columnar warehouse — DuckDB attached to a DuckLake catalog. Use it wherever you'd reach for a data warehouse: fast analytical SQL over tables you own, with open Parquet in your own object storage, a transactional catalog, and stateless compute on every app replica.",
     "terms": [
+      "(0)",
+      "(1)",
+      "(18,4)",
       ".env.example",
+      "75.0000",
+      "95.0000",
+      "DATE",
+      "DECIMAL(18,4)",
       "DELETE",
+      "HASH_GROUP_BY",
       "INSERT",
+      "INTEGER",
       "LAKEHOUSE_*",
       "LAKEHOUSE_CATALOG_URL",
       "LAKEHOUSE_S3_*",
       "MERGE",
       "MINIO_*",
+      "ORDER_BY",
+      "SUM",
       "SUMMARIZE",
+      "TABLE_SCAN",
+      "Tutorial",
       "UPDATE",
+      "VARCHAR",
       "agentswarms-lake-dev",
+      "amount",
       "change-me",
+      "customer",
+      "decimal(38,4)",
       "docs/LAKEHOUSE.md",
+      "id",
       "minio",
       "minio:9000",
-      "pgsty/silo"
+      "ordered_on",
+      "orders",
+      "pgsty/silo",
+      "tutorial",
+      "update_postimage",
+      "update_preimage"
     ],
     "headings": [
       {
@@ -3540,6 +3563,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "use",
         "text": "Working in the Lakehouse",
+        "level": 2
+      },
+      {
+        "id": "first-table",
+        "text": "Tutorial: your first table in ten minutes",
         "level": 2
       },
       {

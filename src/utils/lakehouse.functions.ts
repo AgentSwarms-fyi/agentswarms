@@ -1245,7 +1245,11 @@ export const clearLakehouseLayout = createServerFn({ method: "POST" })
 
 export type LakehouseProfile = {
   plan: string;
-  rows_scanned: number | null;
+  /** Data files the scans opened (lib/lakehouseProfile: never DuckDB's rows_scanned, R605). */
+  files_read: number | null;
+  /** Rows the scans passed on after their pushed-down filters. */
+  scan_rows: number | null;
+  /** The plan's own Total Time, so the header agrees with the plan under it. */
   latency_ms: number | null;
   result_rows: number | null;
 };
@@ -1277,34 +1281,35 @@ export const profileLakehouseQuery = createServerFn({ method: "POST" })
       const textRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
       const plan = textRows.map((r) => String(r[r.length - 1])).join("\n");
 
-      let rowsScanned: number | null = null;
-      let latency: number | null = null;
-      let resultRows: number | null = null;
+      const { profileFigures, planTotalMs } = await import("@/lib/lakehouseProfile");
+      let figures: ReturnType<typeof profileFigures> = {
+        files_read: null,
+        scan_rows: null,
+        result_rows: null,
+      };
       try {
         await c.run("SET enable_profiling='json'");
         const jsonRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
-        const parsed = JSON.parse(String(jsonRows[0][jsonRows[0].length - 1])) as {
-          cumulative_rows_scanned?: number;
-          latency?: number;
-          rows_returned?: number;
-          result_set_size?: number;
-        };
-        rowsScanned = Number(parsed.cumulative_rows_scanned ?? 0) || null;
-        latency = parsed.latency != null ? Math.round(Number(parsed.latency) * 1000) : null;
-        resultRows = Number(parsed.rows_returned ?? 0) || null;
+        figures = profileFigures(JSON.parse(String(jsonRows[0][jsonRows[0].length - 1])));
       } catch {
         // Plan text alone is still worth showing.
       } finally {
-        await c.run("SET enable_profiling=false").catch(() => {});
+        // Setting enable_profiling to false is a parser error ("Unrecognized
+        // print format false"); it was caught and ignored, leaving profiling on
+        // for the rest of this connection's life.
+        await c.run("PRAGMA disable_profiling").catch(() => {});
       }
       auditEvent({
         userId,
         action: "lakehouse.profile",
         resourceType: "lakehouse",
         resourceName: "EXPLAIN ANALYZE",
-        detail: { rows_scanned: rowsScanned ?? undefined },
+        detail: {
+          files_read: figures.files_read ?? undefined,
+          scan_rows: figures.scan_rows ?? undefined,
+        },
       });
-      return { plan, rows_scanned: rowsScanned, latency_ms: latency, result_rows: resultRows };
+      return { plan, ...figures, latency_ms: planTotalMs(plan) };
     } finally {
       c.closeSync();
     }

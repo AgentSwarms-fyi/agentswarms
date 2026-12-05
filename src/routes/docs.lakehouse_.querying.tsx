@@ -170,12 +170,24 @@ function LakehouseQueryingPage() {
         which changes timing but never the answer.
       </P>
       <P>
-        <strong>Explain</strong> runs <C>EXPLAIN ANALYZE</C> and shows the plan the engine chose
-        alongside what it cost — rows scanned, engine time, rows returned. Rows scanned is the
-        number to watch: if a filtered query scans close to the whole table, the filter isn&apos;t
-        matching a partition key. Only SELECTs can be profiled, because <C>EXPLAIN ANALYZE</C>{" "}
-        executes the statement.
+        <strong>Explain</strong> runs <C>EXPLAIN ANALYZE</C> and shows the plan the engine chose,
+        with four figures above it: the data files the table scans opened, the rows the scans passed
+        on after the filters pushed into them, the rows returned, and the plan&apos;s total time.
+        Files read is the number to watch. A filter on a partition or cluster key opens only the
+        files that can hold a match, so a filtered query that opens every file of its table is not
+        filtering on how the table is laid out (<strong>Layout</strong> shows how many files a
+        lookup on each column opens). Rows from recent small inserts are still held in the catalog
+        and are read without opening a file, so a new table can show 0 files read. Only SELECTs can
+        be profiled, because <C>EXPLAIN ANALYZE</C> executes the statement.
       </P>
+      <Callout kind="warn" title="Why there is no rows-scanned figure">
+        The engine has its own rows-scanned counter, and Explain showed it until December 2026. For
+        a lakehouse table, and for the files behind a data-lake mount, it reports the whole table
+        once per engine thread, whatever the filter pruned. Measured: a 350,400-row table read as
+        1,401,600 rows scanned at four threads, and a filter that opened one file of eight still
+        counted every row of all eight, four times. The files a scan opened are counted correctly,
+        so that is what is shown.
+      </Callout>
       <P>
         Reading remote Parquet costs a footer round trip per file per query, so the engine caches
         that metadata — measured about 20% faster across <em>different</em> queries over the same

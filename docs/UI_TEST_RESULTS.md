@@ -15,6 +15,30 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R605: Explain says what a lakehouse query read, and the Lakehouse tutorial
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 23:57 UTC build (before), following the Lakehouse guide's new tutorial as it was written, then on this round's build (02:02 UTC, after).
+
+- **Fixtures left:** schema **tutorial** with table **orders** (four rows, Globex updated to 95), kept as the tutorial's worked example; table **tutorial.r605_check** (the same four rows, never flushed when checked), made to read a freshly inlined table after the fix.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Lakehouse, **23:57 build** | First open after the rebuild | Skeletons for about 30 s while the engine started, then 16 schemas · 72 tables |
+| New schema | Typed `Tutorial` → **Create** | The field read `tutorial` as typed; toast "Schema "tutorial" created"; rail `tutorial (0)` |
+| + beside `tutorial` (shown on hover) | Define columns: `orders`; `id` INTEGER, Add column ×3: `customer` VARCHAR, `amount` DECIMAL(18,4), `ordered_on` DATE → **Create table** | Rail `tutorial (1)`, 73 tables |
+| Query tab | `INSERT INTO tutorial.orders VALUES (1,'Acme',120.50,…), (2,'Globex',75,…), (3,'Acme',40,…), (4,'Initech',310,…)` + Ctrl+Enter | One row, **Count 4**; 976 ms |
+| Ask in plain language (Server default model) | "total amount by customer in tutorial.orders, largest first" + Enter | Draft: `SELECT customer, SUM(amount) AS total_amount FROM tutorial.orders GROUP BY customer ORDER BY total_amount DESC`, with the explanation line; nothing ran. **Run**: Initech 310.0000, Acme 160.5000, Globex 75.0000; `total_amount decimal(38,4)`; 375 ms |
+| **Explain** (before R605) | The drafted GROUP BY | **"16 rows scanned · 41 ms engine time"** over a plan saying TABLE_SCAN 4 rows, `Total Files Read: 0`, `Inlined Tables Read: 1`, Total Time 0.341s; no "returned" |
+| Explain, larger tables | `bikeshare.bike_stations WHERE station_id = 'S0001'`; `bikeshare.bike_station_days WHERE station_id = 'S0001'` | **1,920** rows scanned for 480 rows; **1,401,600** for 350,400 rows; "23 ms engine time" over "Total Time: 0.959s" — filed as R605 |
+| Query tab | `UPDATE tutorial.orders SET amount = 95 WHERE id = 2` | **Count 1**; 917 ms |
+| Table tab (`tutorial` → `orders`) | Opened | 4 row(s); Snapshots: **v1002 inserted, deleted**, v1001 inserted, v1000 created |
+| Same → **rows** beside v1002 | Pressed | "Rows changed in v1002: 1 updated": `update_preimage` Globex 75.0000, `update_postimage` Globex 95.0000 |
+| Same → **v1001** | Clicked, then **Run** | Query tab with `SELECT * FROM "tutorial"."orders" AT (VERSION => 1001) LIMIT 100`; Globex **75.0000** again; 4 rows, 341 ms |
+| Lakehouse, **02:02 build** | First open, the catalog Postgres still replaying its log after the restart | "The lakehouse could not be reached" with the catalog's "not yet accepting connections"; **Try again**, pressed once the catalog reported ready, still showed that card 5 s later with nothing to say a retry was running (the button has no busy state, and the VM was at load 13, mostly waiting on disk); a reload once the load had settled opened 17 schemas · 73 tables |
+| **Explain** (after) | The tutorial's GROUP BY on `tutorial.orders` | **"1 file read · 4 rows from the scans · 3 returned · 99 ms"**; plan Total Time 0.0993s, `Total Files Read: 1`, `Inlined Tables Read: 1`, the file named. The table's snapshots now start **v1003 flushed** (02:00 UTC): the hourly maintenance pass had written the rows out. The tutorial now says so in steps 5 and 7 |
+| Explain, a fresh inlined table | `CREATE TABLE tutorial.r605_check (…)`, the tutorial's INSERT (Count 4), the same GROUP BY | **"0 files read · 4 rows from the scans · 3 returned · 89 ms"**; plan Total Time 0.0886s, `Total Files Read: 0`, `Inlined Tables Read: 1` — as tutorial step 5 says |
+| Explain, pruned | `bikeshare.bike_station_days WHERE station_id = 'S0001'` | **"1 file read · 730 rows from the scans · 730 returned · 3,770 ms"** (was 1,401,600 rows scanned); plan Total Time 3.77s, `Total Files Read: 1` |
+
 ## 2026-12-05 — R604: a swarm run's events name each step
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on this round's build (23:57 UTC). The "before" is the last R603 row: the events list named steps by node id (`▶ start n_1796422278743_1`).

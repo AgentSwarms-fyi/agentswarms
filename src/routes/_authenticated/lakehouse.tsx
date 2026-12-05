@@ -922,14 +922,29 @@ function QueryTab({
             <span className="font-medium uppercase tracking-wide text-muted-foreground">
               Query profile
             </span>
-            {profile.rows_scanned !== null && (
-              <span className="flex items-center gap-1">
-                <Rows3 className="h-3 w-3 text-muted-foreground" />
-                {profile.rows_scanned.toLocaleString()} rows scanned
+            {profile.files_read !== null && (
+              <span
+                data-testid="profile-files"
+                title="Data files the table scans opened. A filter on a partition or cluster key opens only the files that can hold a match; rows a recent small insert left in the catalog are read without opening a file."
+              >
+                {profile.files_read.toLocaleString()} file{profile.files_read === 1 ? "" : "s"} read
               </span>
             )}
-            {profile.latency_ms !== null && <span>{profile.latency_ms} ms engine time</span>}
-            {profile.result_rows !== null && <span>{profile.result_rows} returned</span>}
+            {profile.scan_rows !== null && (
+              <span
+                className="flex items-center gap-1"
+                data-testid="profile-scan-rows"
+                title="Rows the table scans passed on, after the filters the engine pushed into them"
+              >
+                <Rows3 className="h-3 w-3 text-muted-foreground" />
+                {profile.scan_rows.toLocaleString()} row{profile.scan_rows === 1 ? "" : "s"} from
+                the scans
+              </span>
+            )}
+            {profile.result_rows !== null && (
+              <span>{profile.result_rows.toLocaleString()} returned</span>
+            )}
+            {profile.latency_ms !== null && <span>{profile.latency_ms.toLocaleString()} ms</span>}
             <button
               className="ml-auto text-muted-foreground hover:text-foreground"
               onClick={() => setProfile(null)}

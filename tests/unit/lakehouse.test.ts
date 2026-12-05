@@ -364,14 +364,23 @@ describe("performance surfaces", () => {
     expect(fns).toContain("EXPLAIN ANALYZE ${clean}");
     expect(fns).toContain('action: "lakehouse.profile"');
     // Profiling must be turned back off or the connection keeps emitting it.
-    expect(fns).toContain("SET enable_profiling=false");
+    // "SET enable_profiling=false" is a parser error in DuckDB 1.5 and was
+    // swallowed by its .catch, so it never did (R605, measured in the app's
+    // own container).
+    expect(fns).toContain('c.run("PRAGMA disable_profiling")');
+    expect(fns).not.toContain("SET enable_profiling=false");
+    // The header's figures come from lib/lakehouseProfile, never from
+    // DuckDB's rows_scanned (the table's rows × threads for a DuckLake scan).
+    expect(fns).toContain("profileFigures(JSON.parse(");
+    expect(fns).not.toContain("cumulative_rows_scanned");
   });
 
   it("the UI exposes all four surfaces", () => {
     const page = read("src/routes/_authenticated/lakehouse.tsx");
     expect(page).toContain("Explain");
     expect(page).toContain("Query profile");
-    expect(page).toContain("rows scanned");
+    expect(page).toContain('data-testid="profile-files"');
+    expect(page).not.toContain("rows scanned");
     expect(page).toContain("partitioned by");
     expect(page).toContain("PartitionDialog");
     // The cached badge is how a user knows a 3 ms answer is not a broken one.

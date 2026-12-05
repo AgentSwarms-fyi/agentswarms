@@ -109,6 +109,26 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R605: an Explain that counted every row four times
+
+**Why this round.** Found writing the Lakehouse guide's new tutorial ("your first table") on 8080: **Explain** on a `GROUP BY` over four rows read **16 rows scanned**.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| "Rows scanned" was the table's rows × the engine's threads | S3 | The header showed the JSON profile's `cumulative_rows_scanned`. For a DuckLake scan (every lakehouse table) and for `read_parquet` (every data-lake mount), DuckDB reports the table's whole row count once per thread, whatever the filter pruned. Measured on 8080: 4 rows → 16, the 480-row `bikeshare.bike_stations` → 1,920, the 350,400-row `bike_station_days` → 1,401,600. Measured with a local DuckLake in the app's container: a table of eight files, a filter that opened **one** file, 480,000 × 1/2/4/8 at 1/2/4/8 threads. Native tables count right. The Querying guide told people to watch this figure for pruning. |
+| The header's time contradicted the plan under it | S4 | "23 ms engine time" above "Total Time: 0.959s": two executions, the header from the second, which read the file the first had cached. |
+| "Returned" never showed | S4 | The root's `rows_returned` is 0 under `EXPLAIN ANALYZE`, and 0 was turned into "unknown". |
+| Profiling was never turned off | S4 | Setting `enable_profiling` to false is a parser error in DuckDB 1.5 ("Unrecognized print format false"); its `.catch` swallowed it. Harmless only because the connection is closed next. A unit test asserted the broken statement. |
+
+**What changed.**
+- **`lib/lakehouseProfile.ts`.** `profileFigures(tree)`: the files the scans opened (their `Total Files Read`, which DuckLake counts after pruning: 1 of 8 in the measurement), the rows the scans passed on (the leaves' cardinality), and the rows returned (the statement's top operator, under the `EXPLAIN_ANALYZE` wrapper). `planTotalMs(plan)`: the plan's own Total Time, from a line of the plan's box only, so a literal in the echoed statement is never read.
+- **The profile server function** returns those, turns profiling off with `PRAGMA disable_profiling`, and audits files and rows instead of the old figure.
+- **The Query tab's profile header**: files read, rows from the scans, returned, the time; each with a tooltip.
+- **Checked:** `lakehouseProfile.test.ts`, 13 tests on trees captured from DuckLake in the app's container; `lakehouse.test.ts` updated; lint; typecheck. **20 mutants, all killed** (one survived first: a blank file count read as 0; a test added).
+- **Docs:** the Querying guide's Explain paragraph, and a callout on why there is no rows-scanned figure; the Lakehouse guide's new tutorial.
+- **On 8080 after the fix (02:02 UTC build):** a fresh four-row table read "0 files read · 4 rows from the scans · 3 returned · 89 ms" over a plan of 0.0886 s; `bike_station_days` for one station "1 file read · 730 rows from the scans · 730 returned · 3,770 ms" over 3.77 s.
+- **Learned on the re-run:** the tutorial's own table had meanwhile read "1 file read". The hourly maintenance pass had flushed its inlined rows into Parquet (snapshot `v1003 flushed`, 02:00 UTC). The tutorial now says when its "0 files read" stops being true, and what the new snapshot is.
+
 ### 2026-12-05 — R604: a run that named its steps by id
 
 **Why this round.** Seen re-running the first-swarm tutorial for R603's after-test; the user asked for it to be fixed in the same session.
