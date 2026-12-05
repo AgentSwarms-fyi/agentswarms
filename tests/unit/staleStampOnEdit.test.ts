@@ -101,6 +101,10 @@ beforeEach(() => {
   rec.current = {
     id: MONITOR,
     user_id: "user-1",
+    // NOT NULL in the table; the name rule (R606) reads both.
+    name: "customers · nulls in email",
+    schema_name: "crm",
+    table_name: "customers",
     kind: "nulls",
     config: { max_null_pct: 5, column: "email" },
     schedule: "hourly",
@@ -141,6 +145,18 @@ describe("a data monitor's rule changed", () => {
   it("the same rule sent back, in another key order, keeps its result", async () => {
     await update({ config: { column: "email", max_null_pct: 5 } });
     expect(written()).not.toHaveProperty("last_status");
+  });
+
+  it("a name the old rule made follows the new rule; a sent name wins (R606)", async () => {
+    await update({ config: { column: "phone", max_null_pct: 5 } });
+    expect(written()).toMatchObject({ name: "customers · nulls in phone" });
+    rec.writes = [];
+    await update({ name: "phones filled in", config: { column: "phone", max_null_pct: 5 } });
+    expect(written()).toMatchObject({ name: "phones filled in" });
+    rec.writes = [];
+    rec.current.name = "emails filled in";
+    await update({ config: { column: "phone", max_null_pct: 5 } });
+    expect(written()).not.toHaveProperty("name");
   });
 
   it("a rename or a pause keeps its result", async () => {

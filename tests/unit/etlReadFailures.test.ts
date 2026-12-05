@@ -55,7 +55,8 @@ describe("reconcileOrphanedEtlRuns", () => {
 describe("the logs", () => {
   it("skips a live-log tick whose secrets cannot be resolved, instead of writing it raw", () => {
     const fn = body("export async function appendPartialLogs");
-    const write = fn.indexOf(".update({ logs: scrubSecrets(");
+    const write = fn.indexOf("scrubSecrets(logs, secretValues)");
+    expect(write).toBeGreaterThan(-1);
     expect(fn).toMatch(/if \(pipelineErr \|\| !pipeline\) return;/);
     expect(fn).toMatch(
       /secretValues = \(await resolveRunEnv\(pipeline\)\)\.secretValues;\s*\} catch \{\s*return;\s*\}/,

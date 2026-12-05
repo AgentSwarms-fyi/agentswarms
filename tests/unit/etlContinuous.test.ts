@@ -348,7 +348,8 @@ describe("the wiring", () => {
     const page = rd("src/routes/_authenticated/etl.tsx");
     expect(page).toContain('<SelectItem value="continuous">Continuous (stream)</SelectItem>');
     expect(page).toContain("Poll every (seconds)");
-    expect(page).toContain("streaming · {p.live_run.rows_loaded.toLocaleString()} rows");
+    // "1 row" since R607: counts on the page go through countOf().
+    expect(page).toContain('streaming · {countOf(p.live_run.rows_loaded, "row")}');
     expect(page).toContain('p.schedule === "continuous" && p.live_run ? (');
     expect(page).toContain("run_id: p.live_run.id");
   });

@@ -15,6 +15,33 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R607: a pipeline run's log tells each attempt once, and the ETL tutorial
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 04:11 UTC build (before), following the ETL guide's new tutorial as it was being written.
+
+- **Fixtures left:** pipeline **orders_incremental** (the watermark sample, destination **MinIO local etl demo**, manual), kept as the tutorial's worked example; in that bucket, `incremental/orders` and `_state/orders_watermark.json`.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| ETL Pipelines → **New pipeline** | Tile **Incremental load with watermark**, Name `orders_incremental`, Enter | The editor opened on Build with the sample's Python. Choosing the tile left the Name box empty; Create waited for a name |
+| **Settings** | Default destination (storage source): **MinIO local etl demo** → Save | Offered: — none —, MinIO local etl demo, R422 private store - kept fixture |
+| **Run now** (from Settings) | — | Runs tab: Queued → Running → **Succeeded, 1m 58s, 308 rows** |
+| Runs → **Logs** | — | `[etl] installing 5 package(s)`, a blank line, `[etl] installing 5 package(s)` again, then `{"rows_loaded": 308, "previous_watermark": "1970-01-01T00:00:00Z", "new_watermark": "2026-08-27T22:34:00Z", "source_rows_seen": 308}` — the first line twice, filed as R607 |
+| **Run now** with the Runs tab open | — | The trigger returned a run id; the list still showed only run 1 after 20 s — filed as R607. Opening Settings and Runs again showed it: **Succeeded, 35s, 0 rows** |
+| Its **Logs** | — | The install line twice again, then `{"rows_loaded": 0, "previous_watermark": "2026-08-27T22:34:00Z", "new_watermark": "2026-08-27T22:34:00Z", "source_rows_seen": 308}` |
+
+After, on the 06:26 UTC build (R607), the same pipeline:
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| **Run now** with the Runs tab open | — | The button spun about 18 s while the sandbox started (the first run after the rebuild); with the "Run started" toast the list showed the new run, **Running**, on top. Succeeded, 2m 47s, 0 rows |
+| Its **Logs**, while running | — | `[etl] installing 5 package(s)` once |
+| Its **Logs**, finished | — | The install line once, then `{"rows_loaded": 0, …, "source_rows_seen": 308}` |
+| Tutorial step 5: **Build**, two lines after `df = _fetch_csv('orders.csv')` adding ORD-1300 at `2026-12-05T10:00:00Z` → **Run now** | — | Saved, then ran: **Succeeded, 57s, "1 rows"** — wording filed and fixed in this round. Logs: `{"rows_loaded": 1, "previous_watermark": "2026-08-27T22:34:00Z", "new_watermark": "2026-12-05T10:00:00Z", "source_rows_seen": 309}` |
+| Run now again | The test's first click, sent within a moment of Escape closing the Logs dialog (while it faded), started nothing; a click a minute later did | Succeeded, 30s, 0 rows |
+| Step 6: the order changed to ORD-1301 at `2026-11-30T00:00:00Z` → Run now | — | Succeeded, 26s, 0 rows. Logs: `{"rows_loaded": 0, "previous_watermark": "2026-12-05T10:00:00Z", "new_watermark": "2026-12-05T10:00:00Z", "source_rows_seen": 309}` |
+| Step 7: the two lines removed → **Save** | — | "Saved"; Save greyed out. The pipeline is the sample again |
+
 ## 2026-12-05 — R606: a data monitor says what it checks now, and the Data monitors tutorial
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 02:02 UTC build (before), following the Data monitors guide's new tutorial on `tutorial.orders`.
@@ -41,6 +68,12 @@ After, on the 04:11 UTC build (R606's first fix):
 | Data monitors, first open | — | **R238 freshness on a text column**: "The newest value in this column is not a date or time: EMEA. Freshness needs a timestamp column." then **Opened with: The table has no rows, or the timestamp column is empty.** (seen 1,027 times). The other two cards, whose message never changed, show one line |
 | **Edit** (pencil) on the tutorial's freshness monitor | — | Placeholder **orders · fresh within 30.0 days**, but the Name box still held **orders · fresh within 24 h**: a name made before the fix matched no current rule and read as typed. Not saved — filed as the shape check |
 | **History** (clock) on it | — | Column **Age of newest row**: 23.1 days, 23.1 days, 23.1 days, 23.1 days, **2.8 h**, 23.1 days (newest first, the two scheduled runs and the tutorial's manual ones) |
+
+After, on the 06:26 UTC build (the shape check):
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| **Edit** (pencil) on the tutorial's freshness monitor | Title "Edit orders · fresh within 24 h"; rule **43200**; the Name box **blank**, placeholder **orders · fresh within 30.0 days** → **Save changes** unchanged | Toast "Saved. It runs with the new settings on the next pass."; the row now reads **orders · fresh within 30.0 days** |
 
 ## 2026-12-05 — R605: Explain says what a lakehouse query read, and the Lakehouse tutorial
 

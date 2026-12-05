@@ -1294,6 +1294,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A pipeline run's log tells each attempt once** (R607). The live log a
+  run streams was left in place when the run ended, and the full output
+  appended after it, so every run longer than a few seconds opened with its
+  first lines twice. On a retried run the stream also replaced the earlier
+  attempts' output and their "attempt failed" headers, which nothing put
+  back. A run's log now keeps earlier attempts as they were, and the running
+  attempt's output, live or final, replaces only its own part. **Run now**
+  with the Runs tab open now shows the run it started; the list used to
+  stay as it was until the tab was opened again. A run that loaded one row
+  says "1 row", not "1 rows".
 - **A data monitor says what it checks now** (R606). An open incident showed
   only the message it opened with: one seen 1,025 times still said the table
   had no rows, while every run since had said its column held text. The card

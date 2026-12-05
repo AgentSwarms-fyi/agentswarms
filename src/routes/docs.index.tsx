@@ -96,7 +96,7 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Seven hands-on tutorials, in the order they build on each other. Each was run end to end on
+        Eight hands-on tutorials, in the order they build on each other. Each was run end to end on
         a real install, and quotes what happened, including the answers that came out wrong and how
         they were put right: that is where most of the learning is.
       </P>
@@ -151,6 +151,13 @@ function IntroductionPage() {
             </DocLink>,
             "10 min",
             "Two checks on one table, a bad row that trips one and satisfies the other, and incidents that open and close as you put it right.",
+          ],
+          [
+            <DocLink key="e" to="/docs/etl" hash="first-pipeline">
+              Load only what changed
+            </DocLink>,
+            "15 min",
+            "A pipeline that loads 308 rows, then none, then the one new order, and never the late one.",
           ],
         ]}
       />

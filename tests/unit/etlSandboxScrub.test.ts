@@ -287,8 +287,10 @@ describe("the platform's own scrub", () => {
   }
 
   it("scrubs before it cuts, live and final", () => {
-    expect(body("export async function appendPartialLogs")).toContain(
-      "scrubSecrets(logs, secretValues).slice(-LOG_CAP)",
+    // R607: the live write cuts inside logsWithAttempt, which is handed the
+    // scrubbed text, so the scrub still comes first.
+    expect(body("export async function appendPartialLogs")).toMatch(
+      /logsWithAttempt\(\s*run\.logs,\s*run\.attempt \?\? 1,\s*scrubSecrets\(logs, secretValues\),\s*LOG_CAP,?\s*\)/,
     );
     expect(body("export async function finalizeEtlRun")).toContain(
       'scrubSecrets(body.logs ?? "", secretValues).slice(0, LOG_CAP)',

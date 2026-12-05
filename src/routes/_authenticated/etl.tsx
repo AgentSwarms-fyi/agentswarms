@@ -234,6 +234,14 @@ function fmtDuration(start: string | null, end: string | null): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
+/**
+ * "1 row", "308 rows". FOUND IN R607 on 8080: the run that loaded the
+ * tutorial's one new order said "1 rows".
+ */
+function countOf(n: number, noun: string): string {
+  return `${n.toLocaleString()} ${n === 1 ? noun : `${noun}s`}`;
+}
+
 // ── Page ────────────────────────────────────────────────────────────────────
 
 type OverviewData = Awaited<ReturnType<typeof getEtlOverview>>;
@@ -554,7 +562,7 @@ function RecentRunRow({ r, onOpen }: { r: EtlRecentRun; onOpen: () => void }) {
       </span>
       {r.rows_loaded > 0 && (
         <span className="text-xs tabular-nums text-muted-foreground">
-          {r.rows_loaded.toLocaleString()} rows
+          {countOf(r.rows_loaded, "row")}
         </span>
       )}
       <span className="text-xs text-muted-foreground">{fmtWhen(r.created_at)}</span>
@@ -664,11 +672,11 @@ function PipelineRow({
             {p.live_run && p.schedule === "continuous" && (
               <span
                 className="flex items-center gap-1 text-emerald-600"
-                title={`Live since ${fmtWhen(p.live_run.started_at)} · last tick ${fmtWhen(p.live_run.last_tick_at)} loaded ${p.live_run.last_tick_rows} row(s)`}
+                title={`Live since ${fmtWhen(p.live_run.started_at)} · last tick ${fmtWhen(p.live_run.last_tick_at)} loaded ${countOf(p.live_run.last_tick_rows, "row")}`}
               >
                 <Radio className="h-3 w-3 animate-pulse" />
-                streaming · {p.live_run.rows_loaded.toLocaleString()} rows · {p.live_run.ticks} tick
-                {p.live_run.ticks === 1 ? "" : "s"}
+                streaming · {countOf(p.live_run.rows_loaded, "row")} ·{" "}
+                {countOf(p.live_run.ticks, "tick")}
               </span>
             )}
             {(p.retry_count ?? 0) > 0 && <span>retries: {p.retry_count}</span>}
@@ -981,6 +989,8 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [tab, setTab] = useState("build");
+  // Runs started from this editor; the Runs tab reloads on each (R607).
+  const [runsStarted, setRunsStarted] = useState(0);
   // The fingerprint of the definition this editor opened or last saved
   // (R287, sweep 9). Save sends it back and is refused when the stored
   // pipeline has moved on; then the editor says so.
@@ -1139,6 +1149,7 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
       const res = await runFn({ data: { access_token: token, id: p.id, params } });
       if (res.ok) {
         toast.success("Run started");
+        setRunsStarted((n) => n + 1);
         setTab("runs");
       } else toast.error(res.error ?? "Run did not start");
     } catch (e) {
@@ -1285,7 +1296,7 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
           )}
         </TabsContent>
         <TabsContent value="runs" className="mt-3 min-h-0 flex-1 overflow-auto">
-          <RunsTab pipelineId={p.id} />
+          <RunsTab pipelineId={p.id} runsStarted={runsStarted} />
         </TabsContent>
         <TabsContent value="settings" className="mt-3 min-h-0 flex-1 overflow-auto">
           <SettingsTab p={p} onPatch={patch} onDeleted={onBack} onRestored={reloadPipeline} />
@@ -1431,7 +1442,7 @@ function PlatformDatasetPicker({
           {tables.map((t) => (
             <SelectItem key={t.id} value={t.id}>
               {t.name}
-              {t.parquet_rows != null ? ` (${t.parquet_rows} rows)` : ""}
+              {t.parquet_rows != null ? ` (${countOf(t.parquet_rows, "row")})` : ""}
             </SelectItem>
           ))}
         </SelectContent>
@@ -1519,7 +1530,7 @@ function NodePreview({
               Data preview
               {result ? (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {result.rows.length} of {result.total_sampled} sampled row(s)
+                  {result.rows.length} of {countOf(result.total_sampled, "sampled row")}
                 </span>
               ) : null}
             </DialogTitle>
@@ -3467,7 +3478,14 @@ function lastErrorLine(err: string): string {
   return lines[lines.length - 1] ?? err;
 }
 
-function RunsTab({ pipelineId }: { pipelineId: string }) {
+function RunsTab({
+  pipelineId,
+  runsStarted = 0,
+}: {
+  pipelineId: string;
+  /** Counts the runs this editor started; each one reloads the list. */
+  runsStarted?: number;
+}) {
   const { session } = useAuth();
   const token = session?.access_token ?? "";
   const listFn = useServerFn(listEtlRuns);
@@ -3487,9 +3505,13 @@ function RunsTab({ pipelineId }: { pipelineId: string }) {
     }
   }, [token, pipelineId, listFn]);
 
+  // FOUND IN R607. The list loaded when the tab opened, and polled only while
+  // a run it already showed was live. Run now from the Build or Settings tab
+  // switched here and so loaded the new run; Run now with this tab open left
+  // the list as it was, the new run unseen until the tab was opened again.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, runsStarted]);
   useEffect(() => {
     if (!runs?.some((r) => ["running", "queued", "retrying"].includes(r.status))) return;
     const t = setInterval(() => void load(), 5000);
@@ -3562,9 +3584,13 @@ function RunsTab({ pipelineId }: { pipelineId: string }) {
                   </span>
                   {typeof metrics.rows_loaded === "number" && (
                     <span className="text-xs text-muted-foreground">
-                      {metrics.rows_loaded.toLocaleString()} rows
-                      {typeof metrics.ticks === "number" ? ` · ${metrics.ticks} tick(s)` : ""}
-                      {metrics.targets?.length ? ` → ${metrics.targets.length} target(s)` : ""}
+                      {countOf(metrics.rows_loaded, "row")}
+                      {typeof metrics.ticks === "number"
+                        ? ` · ${countOf(metrics.ticks, "tick")}`
+                        : ""}
+                      {metrics.targets?.length
+                        ? ` → ${countOf(metrics.targets.length, "target")}`
+                        : ""}
                     </span>
                   )}
                   {r.error && (

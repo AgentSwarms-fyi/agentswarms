@@ -2413,7 +2413,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "ETL Pipelines",
     "description": "Move data from APIs, databases, warehouses and files into destinations the Data Catalog, BI, the AI Analyst and agents can query. Build on a visual canvas, write Python, or generate it with AI — every run executes in the same sandboxed runtime with full logs and audit.",
     "terms": [
-      "/etl-samples/"
+      "/etl-samples/",
+      "2026-08-01T07:13:00Z",
+      "2026-11-30T00:00:00Z",
+      "ORD-1301",
+      "Queued",
+      "Running",
+      "Succeeded",
+      "_state/orders_watermark.json",
+      "entrypoint",
+      "orders.csv",
+      "orders_incremental",
+      "since",
+      "updated_at"
     ],
     "headings": [
       {
@@ -2429,6 +2441,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "samples",
         "text": "Sample pipelines",
+        "level": 2
+      },
+      {
+        "id": "first-pipeline",
+        "text": "Tutorial: load only what changed",
         "level": 2
       },
       {

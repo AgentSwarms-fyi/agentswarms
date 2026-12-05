@@ -54,6 +54,7 @@ import {
 import { egressPortRefusal, egressReaches, staticEgressHost } from "@/utils/notebookRuntime/egress";
 import { platformEgressHosts } from "@/utils/notebookRuntime/egressApply.server";
 import { scanDatasetRows } from "@/utils/data/datasetRows.server";
+import { logsWithAttempt } from "@/utils/etl/runLogs";
 
 export type EtlPipelineRow = Database["public"]["Tables"]["etl_pipelines"]["Row"];
 export type EtlRunRow = Database["public"]["Tables"]["etl_runs"]["Row"];
@@ -1425,7 +1426,8 @@ async function failOrRetry(
   runId: string,
   pipeline: EtlPipelineRow,
   errorMessage: string,
-  extraLogs = "",
+  /** What the attempt printed, when it ran at all. */
+  attemptLogs = "",
 ): Promise<void> {
   const { data: run } = await supabaseAdmin
     .from("etl_runs")
@@ -1436,7 +1438,8 @@ async function failOrRetry(
 
   const stamp = new Date().toISOString();
   const attemptHeader = `\n\n===== attempt ${run.attempt} failed at ${stamp} =====\n${errorMessage}\n`;
-  const logs = `${run.logs ?? ""}${extraLogs}${attemptHeader}`.slice(-LOG_CAP);
+  // R607: the attempt's output replaces its own live tail; it is not appended to it.
+  const logs = logsWithAttempt(run.logs, run.attempt ?? 1, attemptLogs, LOG_CAP, attemptHeader);
 
   if ((run.retries_remaining ?? 0) > 0) {
     const retryAt = new Date(Date.now() + backoffMs(run.attempt)).toISOString();
@@ -1517,7 +1520,7 @@ async function failOrRetry(
 export async function appendPartialLogs(etlRunId: string, logs: string): Promise<void> {
   const { data: run } = await supabaseAdmin
     .from("etl_runs")
-    .select("id, pipeline_id, status")
+    .select("id, pipeline_id, status, logs, attempt")
     .eq("id", etlRunId)
     .maybeSingle();
   if (!run || run.status !== "running") return;
@@ -1541,7 +1544,10 @@ export async function appendPartialLogs(etlRunId: string, logs: string): Promise
   }
   const { error: logErr } = await supabaseAdmin
     .from("etl_runs")
-    .update({ logs: scrubSecrets(logs, secretValues).slice(-LOG_CAP) })
+    // R607: replaces the running attempt's part only; earlier attempts stay.
+    .update({
+      logs: logsWithAttempt(run.logs, run.attempt ?? 1, scrubSecrets(logs, secretValues), LOG_CAP),
+    })
     .eq("id", etlRunId)
     .eq("status", "running");
   if (logErr) {
@@ -1769,7 +1775,7 @@ export async function finalizeEtlRun(
 ): Promise<void> {
   const { data: run } = await supabaseAdmin
     .from("etl_runs")
-    .select("id, pipeline_id, user_id, status, logs")
+    .select("id, pipeline_id, user_id, status, logs, attempt")
     .eq("id", etlRunId)
     .maybeSingle();
   if (!run || run.status === "cancelled") return;
@@ -1822,20 +1828,16 @@ export async function finalizeEtlRun(
   // notifyUser fires only when the ladder is exhausted (inside failOrRetry).
   if (!ok) {
     if (pipeline) {
-      await failOrRetry(
-        etlRunId,
-        pipeline,
-        error ?? "The run ended with an error.",
-        attemptLogs ? `\n${attemptLogs}` : "",
-      );
+      await failOrRetry(etlRunId, pipeline, error ?? "The run ended with an error.", attemptLogs);
     }
     return;
   }
 
-  // Success. Attempt logs append to any prior attempts' logs so the whole
-  // story of a retried run reads top to bottom in one place.
-  const priorLogs = (run as { logs?: string | null }).logs ?? "";
-  const logs = `${priorLogs}${priorLogs ? "\n" : ""}${attemptLogs}`.slice(-LOG_CAP);
+  // Success. Attempt logs follow any prior attempts' logs so the whole story
+  // of a retried run reads top to bottom in one place. R607: they replace the
+  // live tail of this attempt the stream left in the log, instead of being
+  // appended to it, which repeated the opening lines of every streamed run.
+  const logs = logsWithAttempt(run.logs, run.attempt ?? 1, attemptLogs, LOG_CAP);
   // The terminal write is also the CLAIM: only a run still in a live status
   // can be finalised, and exactly one caller wins it — so a duplicate result
   // callback (or an orphan-reaper race with the real callback, or two app

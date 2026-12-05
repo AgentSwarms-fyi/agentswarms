@@ -109,6 +109,26 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R607: a run log that told its start twice, and a run the list did not show
+
+**Why this round.** Found running the ETL guide's new tutorial ("load only what changed") on 8080, with the **Incremental load with watermark** sample.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every streamed run's log repeated its opening lines | S3 | Both runs' logs read `[etl] installing 5 package(s)`, a blank line, then `[etl] installing 5 package(s)` again and the metrics line. The sandbox prints the line once. The live stream (`appendPartialLogs`) *replaces* the run's log with the output so far; the end of the attempt (`finalizeEtlRun`, `failOrRetry`) *appends* the full output to the run's log, taking it to be earlier attempts. It was the attempt's own partial. Any run longer than one stream tick showed it, failed runs too. |
+| A retried run lost its earlier attempts | S2 | Same cause, read the other way: the first partial of attempt 2 replaced attempt 1's output and its `===== attempt 1 failed =====` header, and the final append went after attempt 2's partial. The "whole story of a retried run, top to bottom" that the append was written for was gone from the moment the next attempt printed anything, so the log of a run that failed twice and then succeeded showed only the success. |
+| Run now with the Runs tab open showed nothing | S3 | The trigger answered with a run id, the toast said "Run started", and the list still showed only the previous run, 20 seconds later too. The list loads when its tab opens and polls only while a run it already shows is live; Run now from Build or Settings switched tabs and so loaded, Run now on Runs did not. |
+| A run that loaded one row said "1 rows" | S4 | Found in the after-test, on the tutorial's step with one new order. The run list, the pipeline card's streaming line and the source table picker's row count all wrote "rows" after any number; the run row's ticks and targets said "tick(s)", "target(s)". |
+
+**What changed.**
+- **`etl/runLogs.ts` (new).** A run's log is the earlier attempts' part, then the running attempt's part, opened from attempt 2 on by a mark line (`===== attempt N =====`). `logsWithAttempt()` replaces only the running attempt's part (found by the first mark for that attempt; attempt 1 has nothing before it), adds a failure header after it, and keeps the result to the cap by cutting earlier attempts first, never the running attempt's mark, so a long attempt does not start repeating again.
+- **The three writers** (the live stream, a finished attempt, a failed one) read the run's `attempt` and use it. A failed attempt's output is no longer given a leading newline; the header carries the spacing.
+- **The Runs tab** reloads whenever the editor starts a run.
+- **Counts on the ETL page** go through one `countOf()`: "1 row", "308 rows", "1 tick".
+- **On 8080 (the 06:26 UTC build):** Run now on the Runs tab put the new run on top with the "Run started" toast; its log, live and finished, printed the install line once. The tutorial's last steps ran as written: the new order loaded 1 row (309 seen, watermark to `2026-12-05T10:00:00Z`), the next run 0, the late order 0.
+- **Checked:** `etlRunLogs.test.ts`, 18 tests, the 8080 log as the before, a twice-streamed retry, a start failure, output that prints the mark itself, and the cap; the two scrub tests that pinned the live write's text now pin that it scrubs before it cuts. Mutants: 21 of 23 killed; the two survivors are equivalent (the attempt-1 guard, since attempt 1's mark is empty; `n < 0` for `n <= 0`, since both cut to nothing).
+- **Docs:** the ETL guide's new tutorial, and the docs home lists eight tutorials.
+
 ### 2026-12-05 — R606: a monitor that described an old problem under an old name
 
 **Why this round.** Found running the Data monitors guide's new tutorial ("watch a table") on 8080, on `tutorial.orders`.
@@ -132,6 +152,7 @@ Never infer it from what rendered.
   - the incident card leads with the latest message, plus "Opened with:" when the first differs;
   - the edit dialog shows a made name as the box's placeholder, the live name from the rule as you edit it;
   - the history heads its value column by check and formats each value.
+- **On 8080 (the 06:26 UTC build):** editing the tutorial's monitor showed a blank Name box with the placeholder "orders · fresh within 30.0 days"; saving it unchanged renamed the row to that.
 - **Checked:** `dataMonitorSays.test.ts`, 26 tests, the R238 incident and the stale tutorial name among them; the four monitor test files; lint; typecheck. Mutants: 25 of 26 killed in the first fix (the survivor is equivalent: a prefix cut one short leaves a space the message is trimmed of), 18 of 18 in the shape check.
 - **On 8080:** the R238 card leads with the EMEA message, with "Opened with: The table has no rows, or the timestamp column is empty." under it; the history heads its column "Age of newest row" and reads "23.1 days" and "2.8 h". The shape check was found there.
 - **Docs:** the Data monitors guide's new tutorial, the Name field, and how an incident reads.
