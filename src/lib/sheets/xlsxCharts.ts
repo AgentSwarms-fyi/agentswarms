@@ -386,6 +386,12 @@ function chartFromXml(
         : vals.every((r) => r.r0 === r.r1) && !vals.every((r) => r.c0 === r.c1)
           ? "rows"
           : "auto";
+  // What the file's first row and column hold, as it says, not as the cells
+  // would be read (R611): values that all start below the block's first row
+  // leave that row to names; to the right of its first column, labels.
+  const headerRow = vals.length ? vals.every((r) => r.r0 > range.r0) : undefined;
+  const labelCol =
+    vals.length && type !== "scatter" ? vals.every((r) => r.c0 > range.c0) : undefined;
   // The chart's own title (not an axis's): the first <c:title> directly under <c:chart>.
   const chartTitle = /<c:chart>\s*<c:title>([\s\S]*?)<\/c:title>/.exec(xml)?.[1];
   const title = chartTitle
@@ -413,6 +419,8 @@ function chartFromXml(
       range: rangeA1(range),
       ...(title ? { title } : {}),
       ...(seriesIn !== "auto" ? { seriesIn } : {}),
+      ...(headerRow !== undefined ? { headerRow } : {}),
+      ...(labelCol !== undefined ? { labelCol } : {}),
       ...(stacked && type !== "pie" && type !== "doughnut" ? { stacked } : {}),
       legend,
       ...(labels ? { labels } : {}),

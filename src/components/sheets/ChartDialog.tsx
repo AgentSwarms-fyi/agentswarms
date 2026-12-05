@@ -1,5 +1,6 @@
 // Insert → Chart (and a chart's Edit): the type, drawn from the chosen range
-// as a live preview, and the options Excel's chart elements offer (title,
+// as a live preview, what the range's first row and column are (read from
+// the cells, or set), and the options Excel's chart elements offer (title,
 // series by rows or columns, stacking, legend, data labels, axis titles).
 
 import { useMemo, useState } from "react";
@@ -15,7 +16,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseRangeA1 } from "@/lib/sheets/a1";
-import { CHART_TYPES, chartData, type ChartDef, type ChartType } from "@/lib/sheets/charts";
+import {
+  CHART_TYPES,
+  chartData,
+  chartLayout,
+  type ChartDef,
+  type ChartType,
+} from "@/lib/sheets/charts";
 import type { Scalar } from "@/lib/sheets/formula/values";
 import { cn } from "@/lib/utils";
 import { SheetChart } from "./SheetChart";
@@ -52,8 +59,12 @@ export function ChartDialog({
   const data = useMemo(
     () => chartData(live, value, display, formatOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live.range, live.type, live.seriesIn],
+    [live.range, live.type, live.seriesIn, live.headerRow, live.labelCol],
   );
+  // What the chart takes the range's first row and column to be, shown so it
+  // can be changed (R611: a first row of data was read as a header, unseen).
+  const layout = validRange ? chartLayout(live, validRange, value, formatOf) : null;
+  const guessed = o.headerRow === undefined && o.labelCol === undefined;
   const stackable =
     o.type === "column" || o.type === "bar" || o.type === "area" || o.type === "line";
   const axes = o.type !== "pie" && o.type !== "doughnut" && o.type !== "radar";
@@ -122,6 +133,46 @@ export function ChartDialog({
                 }}
               />
             </div>
+            {layout && (
+              <div className="space-y-1" data-testid="chart-layout">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={layout.headerRow}
+                    onChange={(e) => set({ headerRow: e.target.checked })}
+                    data-testid="chart-header-row"
+                  />
+                  First row is a header
+                </label>
+                {o.type !== "scatter" && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={layout.labelCol}
+                      onChange={(e) => set({ labelCol: e.target.checked })}
+                      data-testid="chart-label-col"
+                    />
+                    First column is labels
+                  </label>
+                )}
+                <p className="text-xs text-muted-foreground" data-testid="chart-layout-source">
+                  {guessed ? (
+                    "Read from the cells, as Excel does."
+                  ) : (
+                    <>
+                      Set for this chart.{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2 hover:text-foreground"
+                        onClick={() => set({ headerRow: undefined, labelCol: undefined })}
+                      >
+                        Read from the cells instead
+                      </button>
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
             <div className="space-y-1">
               <Label htmlFor="chart-title">Title</Label>
               <Input

@@ -27,7 +27,7 @@
 import { auditEvent } from "@/utils/audit.server";
 import { runLakehouseStatement } from "@/utils/lakehouse/core.server";
 
-import { isDataRead } from "./actions";
+import { isDataRead, isLakehouseRead } from "./actions";
 import { isComparableDigest, resultDigest } from "./canonical";
 import { getDecisionChain, type DecisionEvent } from "./decision.server";
 
@@ -117,6 +117,17 @@ export function replayability(e: DecisionEvent): {
   reason: string | null;
 } {
   const d = detailOf(e);
+  // A knowledge-base search runs no query text. R612: it fell into the branch
+  // below and was told "no query text was recorded … reads made before query
+  // recording shipped", on a search made the day before.
+  if (e.action === "kb.search") {
+    return {
+      sql: null,
+      mode: null,
+      reason:
+        "A knowledge-base search cannot be run again as it was: a knowledge base keeps no history of its passages. While prompt bodies are kept, the passages this answer was given are in its trace: in the request payload under === SOURCES ===, or as the kb_search tool's result.",
+    };
+  }
   const sql = str(d, "sql");
   if (!sql) {
     return {
@@ -127,7 +138,8 @@ export function replayability(e: DecisionEvent): {
     };
   }
   const provider = str(d, "provider");
-  if (e.action === "lakehouse.select" || provider === "lakehouse") {
+  // The same test the reproducible badge uses, so the two cannot disagree.
+  if (isLakehouseRead(e)) {
     return { sql, mode: "time-travel", reason: null };
   }
   // An external warehouse can be re-queried, just not as it was. That answers

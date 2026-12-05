@@ -95,11 +95,32 @@ describe("canonicalJson", () => {
 describe("the document", () => {
   it("carries the decision, its snapshot, and whether it can be re-run", async () => {
     const { buildPassportDocument } = await subject();
+    // R612. A snapshot is recorded for every decision while the lakehouse is
+    // on. This chain read a knowledge base and a Postgres warehouse, neither of
+    // which keeps history, so its passport must not say its queries can be
+    // re-run -- whatever the chain handed in claims (`reproducible: true`).
     const doc = buildPassportDocument(CHAIN as never);
     expect(doc.format).toBe("agentswarms.answer-passport/1");
     expect(doc.decision.lakehouse_snapshot).toBe("167");
-    expect(doc.decision.reproducible).toBe(true);
-    expect(doc.notes.join(" ")).toMatch(/re-run as of that state/);
+    expect(doc.decision.reproducible).toBe(false);
+    expect(doc.notes.join(" ")).toMatch(/No data read went to the lakehouse/);
+    expect(doc.notes.join(" ")).not.toMatch(/re-run as of that state/);
+
+    const lake = {
+      id: "e3",
+      action: "warehouse.query",
+      resource_type: "warehouse",
+      resource_name: "lake",
+      detail: { via: "agent_tool", provider: "lakehouse", sql: "SELECT 1" } as unknown,
+      created_at: "2026-09-03T02:05:13.000Z",
+    };
+    const all = buildPassportDocument({ ...CHAIN, events: [lake] } as never);
+    expect(all.decision.reproducible).toBe(true);
+    expect(all.notes.join(" ")).toMatch(/each read can be re-run as of that state/);
+
+    const some = buildPassportDocument({ ...CHAIN, events: [...CHAIN.events, lake] } as never);
+    expect(some.decision.reproducible).toBe(false);
+    expect(some.notes.join(" ")).toMatch(/1 of the 3 data reads went to the lakehouse/);
   });
 
   it("counts only actual reads as data reads", async () => {

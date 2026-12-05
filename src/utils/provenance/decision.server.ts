@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-import { isDataRead } from "./actions";
+import { isDataRead, reproducibility } from "./actions";
 
 export { isDataRead };
 import { lakehouseEnabled, lakehouseSnapshotId } from "@/utils/lakehouse/core.server";
@@ -127,7 +127,10 @@ export type DecisionChain = {
   decision: DecisionRecord;
   traces: DecisionTrace[];
   events: DecisionEvent[];
-  /** Whether the lakehouse state this answer saw can be re-queried. */
+  /**
+   * Whether every data read this answer made can be re-run against the
+   * lakehouse snapshot it saw. See `reproducibility` in ./actions.
+   */
   reproducible: boolean;
 };
 
@@ -171,11 +174,13 @@ export async function getDecisionChain(
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   const rec = decision as DecisionRecord;
+  const evidence = (events ?? []) as unknown as DecisionEvent[];
   return {
     decision: rec,
     traces: (traces ?? []) as unknown as DecisionTrace[],
-    events: (events ?? []) as unknown as DecisionEvent[],
-    reproducible:
-      rec.lakehouse_snapshot_id !== null && !rec.lakehouse_snapshot_id.startsWith("nosnap"),
+    events: evidence,
+    // Read by read (R612): a recorded snapshot makes only lakehouse reads
+    // re-runnable as they were, not a knowledge-base search or a Postgres read.
+    reproducible: reproducibility(rec.lakehouse_snapshot_id, evidence).reproducible,
   };
 }

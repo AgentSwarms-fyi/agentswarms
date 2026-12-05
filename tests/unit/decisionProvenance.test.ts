@@ -217,10 +217,12 @@ describe("reading it back", () => {
 
   it("says honestly whether the answer can be reproduced", () => {
     // NULL snapshot = recorded, not reproducible. The passport must render
-    // that distinction rather than imply replay is always possible.
+    // that distinction rather than imply replay is always possible. R612: and
+    // a recorded snapshot is not enough on its own -- the chain is judged read
+    // by read with the shared rule (provenanceReproducible.test.ts).
     // Whitespace-tolerant: the expression is long enough for Prettier to wrap.
     expect(code(decision)).toMatch(
-      /reproducible:\s*rec\.lakehouse_snapshot_id !== null\s*&&\s*!rec\.lakehouse_snapshot_id\.startsWith\("nosnap"\)/,
+      /reproducible:\s*reproducibility\(rec\.lakehouse_snapshot_id,\s*evidence\)\.reproducible/,
     );
   });
 });

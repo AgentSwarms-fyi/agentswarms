@@ -1294,6 +1294,27 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **"Reproducible" means every read can be run again as it was** (R612).
+  An answer's provenance badge said **reproducible · snapshot n** whenever a
+  lakehouse snapshot was recorded, and one is recorded for every answer
+  while the lakehouse is on. An answer grounded in a knowledge-base search
+  was badged reproducible, its tooltip said its queries could be re-run, and
+  its passport said the same, while **Replay reads** on the same answer re-ran
+  nothing. Only lakehouse reads can be run again as of a snapshot, so the
+  badge now says **reproducible** when every data read went to the
+  lakehouse, **partly reproducible · k of n reads** when some did, and
+  **recorded, not reproducible** otherwise; the passport's notes say the
+  same. Replay now says why a knowledge-base search cannot be run again,
+  instead of claiming its query text was never recorded.
+- **A chart shows what it takes the first row and column to be** (R611).
+  A pie of `A2:B4`, three customers and their totals with no header row,
+  drew two slices. Any text in the range's first row made it a header, the
+  first column's label included, so the first customer silently became the
+  series name. The chart now reads a range as Excel does: the first row is
+  a header when a cell of it over the numbers is text, or when the top-left
+  cell is blank. Insert chart shows the reading as two boxes, **First row
+  is a header** and **First column is labels**, and either can be changed;
+  the chart keeps the choice, in Excel files too.
 - **Recalculate (F9) asks a grid's table formulas again** (R610). A grid
   cell that totals a table sheet, such as
   `=SUMIFS(Orders[amount], Orders[customer], A2)`, asked the lakehouse once

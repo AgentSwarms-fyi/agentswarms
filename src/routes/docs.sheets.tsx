@@ -423,6 +423,19 @@ function SheetsDocsPage() {
           scatter, column-and-line and radar charts of a range, previewed as you choose, with
           titles, legends, labels and stacking. A chart floats over the grid, redraws as its cells
           change, and moves, resizes and undoes like everything else.
+          <p className="mt-2">
+            The dialog reads the range as Excel does and shows what it read, under{" "}
+            <strong>Data range</strong>. <strong>First row is a header</strong> is ticked when a
+            cell of the first row over the numbers is text, or when the top-left cell is blank; that
+            row then names the series. <strong>First column is labels</strong> is ticked when the
+            first column holds text or dates, and those become the categories (a pie&apos;s slices).
+            So <C>A1:B4</C> with <C>customer</C> and <C>total</C> on top gives three slices named by
+            column A and a series called <C>total</C>, and <C>A2:B4</C>, the same rows without their
+            header, still gives three slices. Untick or tick either box to decide for yourself; the
+            chart keeps your choice, and <strong>Read from the cells instead</strong> goes back to
+            the reading. To have numbers such as years head the columns, leave the top-left cell
+            empty, as in Excel.
+          </p>
         </li>
         <li>
           <strong>Links and zoom.</strong> Ctrl+K links a cell to a web address, an email or a place

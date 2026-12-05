@@ -15,6 +15,30 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R612: "reproducible" is said read by read
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 12:26 UTC build (before) and this round's build (15:12 UTC, after).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Traces & Logs | Search `Billing`, open the Dec 04 22:24:51 **Billing helper** turn (the knowledge-base tutorial's refund question) | Provenance: *1 model turn · 1 data read*, the read `kb.search` via auto_rag on **Billing policies**. **Bug:** badged **reproducible · snapshot 998** in green, tooltip *"its queries can be re-run against it"* |
+| Same sheet → **Replay reads** | | The one read is **not replayable**: *"No query text was recorded for this read … Reads made before query recording shipped are permanently in this state"*. **Bug:** the badge claims a re-run Replay cannot make, and the reason is wrong for a search made the day before |
+| Traces & Logs (after) | The same turn | Badge **recorded, not reproducible** in amber; tooltip *"None of this answer's reads went to the lakehouse, the one store here that keeps snapshot history, so none can be re-run as it was. What it read is listed below."* |
+| Same sheet → **Replay reads** (after) | | `kb.search` **not replayable**: *"A knowledge-base search cannot be run again as it was: a knowledge base keeps no history of its passages. While prompt bodies are kept, the passages this answer was given are in its trace …"*; toast *Nothing on this decision could be replayed* |
+
+## 2026-12-05 — R611: a chart shows what it takes the first row and column to be
+
+Reported by the user on the 8080 stack, in the tutorial's workbook **Orders by customer**, on the 10:26 UTC build (before); driven on this round's build (15:12 UTC, after), signed in as the owner, in a fronted tab in the Browser pane at its own size.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Sheet1 → Insert → Chart | A2:B4 selected (Acme 160.5, Globex 75, Initech 310), Pie | **Bug:** the preview had two slices, Globex and Initech; Acme was missing, and nothing in the dialog said why or offered a header choice |
+| Sheet1 → Insert → Chart (after) | A2:B4 selected, after B2:B4 loaded from `#BUSY!` | Column preview: three bars, Acme, Globex, Initech. Under Data range: **First row is a header** unticked, **First column is labels** ticked, *"Read from the cells, as Excel does."* |
+| Same dialog → Pie | | Three slices, Acme, Globex, Initech |
+| Tick **First row is a header** | | Two slices, Globex and Initech, as before the fix; the line reads *"Set for this chart. Read from the cells instead"* |
+| Untick it, **Insert** | | Three slices again, still *"Set for this chart."*; toast *Chart inserted*; the chart sits over C1 |
+| Reload, select the chart → edit | | Three slices after the reload; Edit chart: header unticked, labels ticked, *"Set for this chart. Read from the cells instead"*: the choice was saved. Escape, nothing changed. The chart is kept in the tutorial's workbook |
+
 ## 2026-12-05 — R610: Recalculate asks a grid's table formulas again, and the Sheets tutorial
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 10:26 UTC build (before), following the Sheets guide's new tutorial as drafted, then on this round's build (12:26 UTC, after).

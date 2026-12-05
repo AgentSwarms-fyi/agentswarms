@@ -59,7 +59,7 @@ import {
   replayDecision,
   type DecisionChain,
 } from "@/utils/provenance.functions";
-import { isDataRead } from "@/utils/provenance/actions";
+import { isDataRead, reproducibility } from "@/utils/provenance/actions";
 import { recordOf, textOf } from "@/lib/jsonRecord";
 import { traceToolCallList, turnRollup, type TurnRollup } from "@/lib/traceTurn";
 import type { ReplayResult } from "@/utils/provenance/replay.server";
@@ -107,6 +107,9 @@ function TracesPage() {
   // Counted with the SAME predicate the passport uses, so the screen and the
   // exported document can never disagree about how many reads there were.
   const readCount = chain?.events.filter((e) => isDataRead(e.action)).length ?? 0;
+  // R612: judged read by read. A recorded snapshot alone used to badge a
+  // knowledge-base answer "reproducible", while Replay re-ran nothing.
+  const rep = chain ? reproducibility(chain.decision.lakehouse_snapshot_id, chain.events) : null;
   const [replay, setReplay] = useState<ReplayResult | null>(null);
   const [replaying, setReplaying] = useState(false);
   useEffect(() => {
@@ -714,17 +717,34 @@ function TracesPage() {
                           <span className="rounded bg-muted px-1.5 py-0.5">
                             {chain.decision.kind.replace("_", " ")}
                           </span>
-                          {chain.reproducible ? (
+                          {rep?.reproducible ? (
                             <span
+                              data-testid="provenance-reproducible"
                               className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400"
-                              title="The lakehouse snapshot this answer saw is recorded; its queries can be re-run against it."
+                              title={`Every data read went to the lakehouse and can be re-run as of snapshot ${chain.decision.lakehouse_snapshot_id}.`}
                             >
                               reproducible · snapshot {chain.decision.lakehouse_snapshot_id}
                             </span>
+                          ) : rep && rep.rerunnable > 0 ? (
+                            <span
+                              data-testid="provenance-reproducible"
+                              className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400"
+                              title={`${rep.rerunnable} of the ${rep.reads} reads went to the lakehouse and can be re-run as of snapshot ${chain.decision.lakehouse_snapshot_id}. The others went to stores that keep no history.`}
+                            >
+                              partly reproducible · {rep.rerunnable} of {rep.reads} reads · snapshot{" "}
+                              {chain.decision.lakehouse_snapshot_id}
+                            </span>
                           ) : (
                             <span
+                              data-testid="provenance-reproducible"
                               className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400"
-                              title="No lakehouse snapshot was recorded, so this answer is recorded but cannot be re-run as of that moment."
+                              title={
+                                !rep?.snapshot
+                                  ? "No lakehouse snapshot was recorded, so this answer is recorded but cannot be re-run as of that moment."
+                                  : rep.reads > 0
+                                    ? "None of this answer's reads went to the lakehouse, the one store here that keeps snapshot history, so none can be re-run as it was. What it read is listed below."
+                                    : "This answer recorded no read that could be re-run."
+                              }
                             >
                               recorded, not reproducible
                             </span>

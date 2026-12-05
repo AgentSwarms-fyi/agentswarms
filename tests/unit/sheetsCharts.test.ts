@@ -6,7 +6,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
 import { parseRangeA1 } from "@/lib/sheets/a1";
-import { chartData, type ChartDef, type ChartType } from "@/lib/sheets/charts";
+import { chartData, chartLayout, type ChartDef, type ChartType } from "@/lib/sheets/charts";
 import type { Scalar } from "@/lib/sheets/formula/values";
 import {
   addChartsToXlsx,
@@ -121,6 +121,112 @@ describe("reading a range as Excel does", () => {
     expect(mixed.series).toHaveLength(3);
   });
 
+  // FOUND IN R611 on 8080: a pie of A2:B4, three customers and their totals
+  // with no header row, drew two slices. Any text in the first row, the
+  // first column's label included, made it a header and dropped Acme.
+  it("R611: a first row like the rows below it is data, not a header", () => {
+    const totals = cells({
+      A1: "customer",
+      B1: "total",
+      A2: "Acme",
+      B2: 160.5,
+      A3: "Globex",
+      B3: 75,
+      A4: "Initech",
+      B4: 310,
+    });
+    const noHeader = chartData(def("pie", "A2:B4"), totals);
+    expect(noHeader.categories).toEqual(["Acme", "Globex", "Initech"]);
+    expect(noHeader.series).toEqual([{ name: "Series 1", values: [160.5, 75, 310] }]);
+    // Selected with its header, the header names the series.
+    const withHeader = chartData(def("pie", "A1:B4"), totals);
+    expect(withHeader.categories).toEqual(["Acme", "Globex", "Initech"]);
+    expect(withHeader.series).toEqual([{ name: "total", values: [160.5, 75, 310] }]);
+    // One column: its own first cell is all there is to judge.
+    const one = chartData(def("column", "B1:B4"), totals);
+    expect(one.series).toEqual([{ name: "total", values: [160.5, 75, 310] }]);
+  });
+
+  it("R611: a blank top-left cell makes the first row names and the first column categories, as in Excel", () => {
+    const years = cells({
+      A1: null,
+      B1: 2024,
+      C1: 2025,
+      A2: "North",
+      B2: 10,
+      C2: 20,
+      A3: "South",
+      B3: 30,
+      C3: 40,
+    });
+    const d = chartData(def("column", "A1:C3"), years);
+    expect(d.categories).toEqual(["North", "South"]);
+    expect(d.series).toEqual([
+      { name: "2024", values: [10, 30] },
+      { name: "2025", values: [20, 40] },
+    ]);
+    // A numeric first column under a blank corner is the categories too.
+    const xs = cells({ A1: "", B1: "Sales", A2: 1, B2: 10, A3: 2, B3: 20 });
+    const n = chartData(def("line", "A1:B3"), xs);
+    expect(n.categories).toEqual(["1", "2"]);
+    expect(n.series).toEqual([{ name: "Sales", values: [10, 20] }]);
+    // With a word in the corner and numbers beside it, Excel reads the first
+    // row as data; clearing the corner is how a sheet says "these are names".
+    const worded = cells({
+      A1: "Region",
+      B1: 2024,
+      C1: 2025,
+      A2: "North",
+      B2: 10,
+      C2: 20,
+      A3: "South",
+      B3: 30,
+      C3: 40,
+    });
+    expect(chartData(def("column", "A1:C3"), worded).categories).toEqual([
+      "Region",
+      "North",
+      "South",
+    ]);
+  });
+
+  // The user, on seeing the A2:B4 pie: the reading should be shown, with the
+  // choice of a header row. A reading is a guess; the chart dialog shows it
+  // as two boxes, and a box changed is kept on the chart.
+  it("R611: a chart that says what its first row and column are keeps it", () => {
+    const totals = cells({
+      A1: "customer",
+      B1: "total",
+      A2: "Acme",
+      B2: 160.5,
+      A3: "Globex",
+      B3: 75,
+      A4: "Initech",
+      B4: 310,
+    });
+    // Read as Excel does: A1:B4 has a header row and a label column.
+    expect(chartLayout(def("pie"), parseRangeA1("A1:B4")!, totals)).toMatchObject({
+      headerRow: true,
+      labelCol: true,
+    });
+    // Told the first row is a header, A2:B4 names its series "160.5" and
+    // keeps two slices: what the old reading did, now only when asked.
+    const told = chartData(def("pie", "A2:B4", { headerRow: true }), totals);
+    expect(told.categories).toEqual(["Globex", "Initech"]);
+    expect(told.series[0].name).toBe("160.5");
+    // Told there is none, A1:B4's first row is a slice with no number.
+    const none = chartData(def("pie", "A1:B4", { headerRow: false }), totals);
+    expect(none.categories).toEqual(["customer", "Acme", "Globex", "Initech"]);
+    expect(none.series[0].values).toEqual([null, 160.5, 75, 310]);
+    // Told the first column is not labels, it is a series of its own.
+    const noLabels = chartData(def("column", "A1:B4", { labelCol: false }), totals);
+    expect(noLabels.series.map((s) => s.name)).toEqual(["customer", "total"]);
+    expect(noLabels.categories).toEqual(["1", "2", "3"]);
+    // A scatter's first column is x, whatever labelCol says.
+    const xy = cells({ A1: "Spend", B1: "Sales", A2: 1, B2: 10, A3: 2, B3: 19 });
+    expect(chartData(def("scatter", "A1:B3", { labelCol: true }), xy).xs).toEqual([1, 2]);
+  });
+
   it("says why there is nothing to draw", () => {
     const text = cells({ A1: "a", A2: "b" });
     expect(chartData(def("column", "A1:A2"), text).problem).toMatch(/no numbers/);
@@ -177,6 +283,27 @@ describe("charts in an .xlsx", () => {
     expect(xml).toContain("<c:barChart>");
     expect(xml).toContain("<c:lineChart>");
     expect(xml).toContain("R&amp;D &lt;spend&gt;");
+  });
+
+  // R611: the file says which row and column the series take their names
+  // and categories from; reading it back keeps that, not a guess from cells.
+  it("R611: a chart's chosen first row and column go out to Excel and come back", async () => {
+    const charts = [
+      def("column", "A1:C4", { id: "h", headerRow: true }),
+      def("column", "A1:C4", { id: "n", headerRow: false, y: 340 }),
+    ];
+    const out = addChartsToXlsx(await workbook(), [sheetOf(charts)]);
+    const files = unzipSync(new Uint8Array(out));
+    const xml = (n: number) => strFromU8(files[`xl/charts/chart${n}.xml`]);
+    // With a header, the series are named from row 1; without, row 1 is data.
+    expect(xml(1)).toContain("<c:f>'Sales 2024'!$B$1</c:f>");
+    expect(xml(1)).toContain("'Sales 2024'!$B$2:$B$4");
+    expect(xml(2)).not.toContain("'Sales 2024'!$B$1<");
+    expect(xml(2)).toContain("'Sales 2024'!$B$1:$B$4");
+    const back = readXlsxCharts(files, () => ({ colPx: () => 100, rowPx: () => 24 }));
+    const got = back.charts.get("Sales 2024")!;
+    expect(got[0]).toMatchObject({ range: "A1:C4", headerRow: true, labelCol: true });
+    expect(got[1]).toMatchObject({ range: "A1:C4", headerRow: false, labelCol: true });
   });
 
   it("adds chart, drawing and relationship parts that ExcelJS still opens, and reads them back", async () => {
@@ -276,6 +403,9 @@ describe("charts on the sheet", () => {
     expect(ok({ ...def("line"), range: "A1:B9;DROP" })).toBe(false);
     expect(ok({ ...def("line"), onclick: "alert(1)" })).toBe(false);
     expect(ok({ ...def("line"), w: 5 })).toBe(false);
+    // R611: the first row and column, when chosen, are saved; as yes/no only.
+    expect(ok(def("pie", "A2:B4", { headerRow: false, labelCol: true }))).toBe(true);
+    expect(ok({ ...def("pie"), headerRow: "yes" })).toBe(false);
   });
 
   it("travel through the workbook's own Excel writer and reader", async () => {

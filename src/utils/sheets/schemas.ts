@@ -342,6 +342,8 @@ const chartSchema = z
     range: z.string().regex(A1_RANGE),
     title: z.string().max(255).optional(),
     seriesIn: z.enum(["auto", "cols", "rows"]).optional(),
+    headerRow: z.boolean().optional(),
+    labelCol: z.boolean().optional(),
     stacked: z.enum(["none", "normal", "percent"]).optional(),
     legend: z.enum(["top", "bottom", "right", "none"]).optional(),
     labels: z.boolean().optional(),

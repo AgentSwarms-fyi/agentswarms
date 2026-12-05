@@ -1,7 +1,9 @@
-// Charts over a range of cells, read as Excel reads one: a first row of text
-// is the series names, a first column of text is the categories, and the
-// series run down the columns when the range is at least as tall as it is
-// wide (across the rows otherwise), unless the chart says which.
+// Charts over a range of cells, read as Excel reads one: a first row with
+// text over the data (or under a blank top-left cell) is the series names, a
+// first column of text or dates is the categories, and the series run down
+// the columns when the range is at least as tall as it is wide (across the
+// rows otherwise), unless the chart says which, or says what its first row
+// and column are.
 
 import { parseRangeA1, type RangeAddr } from "./a1";
 import { isDateFormat } from "./format";
@@ -18,6 +20,10 @@ export type ChartDef = {
   title?: string;
   /** Series down the columns or across the rows; "auto" follows Excel's rule. */
   seriesIn?: "auto" | "cols" | "rows";
+  /** The range's first row holds names, not data. Unset: read from the cells as Excel does. */
+  headerRow?: boolean;
+  /** The range's first column holds labels, not data. Unset: read from the cells. */
+  labelCol?: boolean;
   stacked?: "none" | "normal" | "percent";
   legend?: "top" | "bottom" | "right" | "none";
   /** Values (or a pie's percentages) printed on the marks. */
@@ -80,6 +86,7 @@ export type FormatOf = (row: number, col: number) => string | null | undefined;
 
 const isText = (v: Scalar) =>
   typeof v === "string" && v.trim() !== "" && !Number.isFinite(Number(v));
+const isBlank = (v: Scalar) => v === null || (typeof v === "string" && v.trim() === "");
 const num = (v: Scalar): number | null => {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v !== "string" || !v.trim()) return null;
@@ -97,9 +104,12 @@ const label = (v: Scalar, fallback: string): string =>
           : "FALSE"
         : String(v);
 
-/** Excel's reading of a range: which row holds names, which column holds categories. */
+/**
+ * Which row holds names and which column holds categories: the chart's own
+ * choice where it made one (headerRow, labelCol), Excel's reading otherwise.
+ */
 export function chartLayout(
-  def: Pick<ChartDef, "seriesIn" | "type">,
+  def: Pick<ChartDef, "seriesIn" | "type" | "headerRow" | "labelCol">,
   r: RangeAddr,
   value: (row: number, col: number) => Scalar,
   formatOf?: FormatOf,
@@ -107,14 +117,25 @@ export function chartLayout(
   const rows = r.r1 - r.r0 + 1;
   const cols = r.c1 - r.c0 + 1;
   const cell = (dr: number, dc: number) => value(r.r0 + dr, r.c0 + dc);
-  // A header row: a first row whose cells over the data are text.
-  let headerRow = false;
-  if (rows > 1) for (let c = 0; c < cols; c++) if (isText(cell(0, c))) headerRow = true;
+  // Excel's rule. A blank top-left cell says the first row holds names and
+  // the first column categories (so years can head the columns). Otherwise
+  // the first row is a header when a cell of it over the data is text; the
+  // top-left cell is not over the data unless the range is one column.
+  // FOUND IN R611 on 8080: a pie of A2:B4 (Acme 160.5, Globex 75, Initech
+  // 310, no header row) drew two slices. "Acme", the first row's label, was
+  // taken for a header and the row dropped.
+  // A reading is a guess, so the chart dialog shows it and lets it be set
+  // (R611): a chart that says headerRow or labelCol keeps it.
+  const blankCorner = rows > 1 && cols > 1 && isBlank(cell(0, 0));
+  let headerRow = blankCorner;
+  if (rows > 1)
+    for (let c = cols > 1 ? 1 : 0; c < cols; c++) if (isText(cell(0, c))) headerRow = true;
+  if (def.headerRow !== undefined) headerRow = def.headerRow;
   // A label column: a first column holding text, or dates, under the header.
   // FOUND IN R141: a first column of months (=DATE(2026,m,1), shown "Jan")
   // was drawn as a series, a flat line at 46,000, over an axis numbered 1-12.
   // Excel makes a column of dates the category axis.
-  let labelCol = false;
+  let labelCol = blankCorner && def.type !== "scatter";
   if (cols > 1 && def.type !== "scatter") {
     let dates = 0;
     let others = 0;
@@ -129,6 +150,8 @@ export function chartLayout(
     }
     if (dates > 0 && others === 0) labelCol = true;
   }
+  // A scatter's first column is always x.
+  if (def.labelCol !== undefined && def.type !== "scatter") labelCol = def.labelCol;
   const byCols =
     def.type === "scatter" || def.seriesIn === "cols"
       ? true
@@ -143,7 +166,7 @@ export function chartLayout(
  * shown text (a date as a date) for category labels.
  */
 export function chartData(
-  def: Pick<ChartDef, "range" | "seriesIn" | "type">,
+  def: Pick<ChartDef, "range" | "seriesIn" | "type" | "headerRow" | "labelCol">,
   value: (row: number, col: number) => Scalar,
   display?: (row: number, col: number) => string,
   formatOf?: FormatOf,

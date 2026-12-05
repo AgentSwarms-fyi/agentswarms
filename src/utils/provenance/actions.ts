@@ -26,3 +26,67 @@
 export function isDataRead(action: string): boolean {
   return action.endsWith("query") || action === "kb.search" || action === "lakehouse.select";
 }
+
+/** What these rules need from an audit row. */
+export type ReadEvent = { action: string; detail: unknown };
+
+function detailField(detail: unknown, key: string): unknown {
+  return detail && typeof detail === "object"
+    ? (detail as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/**
+ * Did this read go to the lakehouse, the one store here that keeps snapshot
+ * history? Replay time-travels exactly these reads, and nothing else.
+ */
+export function isLakehouseRead(e: ReadEvent): boolean {
+  return e.action === "lakehouse.select" || detailField(e.detail, "provider") === "lakehouse";
+}
+
+/**
+ * Can this read be re-run against the data exactly as it was? A lakehouse read
+ * whose query text was recorded, and only that.
+ */
+export function canRerunAsOfSnapshot(e: ReadEvent): boolean {
+  const sql = detailField(e.detail, "sql");
+  return isLakehouseRead(e) && typeof sql === "string" && sql !== "";
+}
+
+export type Reproducibility = {
+  /** A lakehouse snapshot was recorded when the decision began. */
+  snapshot: boolean;
+  /** Data reads the decision made. */
+  reads: number;
+  /** Of those, the ones that can be re-run as of the snapshot (0 without one). */
+  rerunnable: number;
+  /** Every data read can be re-run as of the snapshot, and there was one. */
+  reproducible: boolean;
+};
+
+/**
+ * Can this answer be asked again against the data exactly as it was?
+ *
+ * FOUND IN R612. "Reproducible" used to mean only that a lakehouse snapshot was
+ * recorded, and one is recorded for every decision while the lakehouse is on.
+ * An answer grounded in a knowledge-base search, an uploaded dataset or an
+ * external Postgres — none of which keep history — was badged "reproducible ·
+ * snapshot 998", its tooltip said "its queries can be re-run against it", and
+ * the passport wrote the same, while Replay on the same answer re-ran nothing.
+ * The snapshot only makes LAKEHOUSE reads re-runnable as they were, so the
+ * claim is now made read by read: all of them, some of them, or none.
+ */
+export function reproducibility(
+  snapshotId: string | null,
+  events: readonly ReadEvent[],
+): Reproducibility {
+  const snapshot = snapshotId !== null && !snapshotId.startsWith("nosnap");
+  const reads = events.filter((e) => isDataRead(e.action));
+  const rerunnable = snapshot ? reads.filter(canRerunAsOfSnapshot).length : 0;
+  return {
+    snapshot,
+    reads: reads.length,
+    rerunnable,
+    reproducible: reads.length > 0 && rerunnable === reads.length,
+  };
+}

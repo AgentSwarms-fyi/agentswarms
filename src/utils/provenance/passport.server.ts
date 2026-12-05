@@ -19,6 +19,7 @@
 // It is evidence, not compliance. No document grants that.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { reproducibility } from "./actions";
 import { canonicalJson } from "./canonical";
 import { getDecisionChain, isDataRead, type DecisionChain } from "./decision.server";
 
@@ -98,10 +99,21 @@ export function buildPassportDocument(chain: DecisionChain): PassportDocument {
   const reads = chain.events.filter((e) => isDataRead(e.action));
   const others = chain.events.filter((e) => !isDataRead(e.action));
   const notes: string[] = [];
+  // Judged here from the reads themselves, with the rule the traces page uses,
+  // so a chain handed in by any caller cannot claim more than its reads allow
+  // (R612: a knowledge-base answer's passport said its queries could be re-run).
+  const rep = reproducibility(chain.decision.lakehouse_snapshot_id, chain.events);
+  const snap = chain.decision.lakehouse_snapshot_id;
   notes.push(
-    chain.reproducible
-      ? `The lakehouse snapshot in force was ${chain.decision.lakehouse_snapshot_id}; queries against it can be re-run as of that state.`
-      : "No lakehouse snapshot was recorded, so this answer is documented but cannot be regenerated as of the moment it was given.",
+    rep.reproducible
+      ? `Every data read went to the lakehouse. The snapshot in force was ${snap}, and each read can be re-run as of that state.`
+      : rep.rerunnable > 0
+        ? `The lakehouse snapshot in force was ${snap}. ${rep.rerunnable} of the ${rep.reads} data reads went to the lakehouse and can be re-run as of that state; the others went to stores that keep no history, so they are documented but cannot be regenerated as they were.`
+        : !rep.snapshot
+          ? "No lakehouse snapshot was recorded, so this answer is documented but cannot be regenerated as of the moment it was given."
+          : rep.reads > 0
+            ? "No data read went to the lakehouse, the one store here that keeps snapshot history, so this answer is documented but cannot be regenerated as of the moment it was given."
+            : "No read was recorded that could be re-run, so this answer is documented but cannot be regenerated as of the moment it was given.",
   );
   if (reads.length === 0) {
     notes.push(
@@ -119,7 +131,7 @@ export function buildPassportDocument(chain: DecisionChain): PassportDocument {
       kind: chain.decision.kind,
       at: chain.decision.created_at,
       lakehouse_snapshot: chain.decision.lakehouse_snapshot_id,
-      reproducible: chain.reproducible,
+      reproducible: rep.reproducible,
     },
     model_turns: chain.traces.map((t) => ({
       at: t.created_at,

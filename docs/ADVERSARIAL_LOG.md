@@ -109,6 +109,42 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R612: a knowledge-base answer badged "reproducible"
+
+**Why this round.** Found planning a Logs & traces tutorial: the provenance badge was decided by `lakehouse_snapshot_id !== null` alone, and the docs promised more (*"recorded, not reproducible touched no lakehouse"*; `docs/PROVENANCE.md`: Postgres and MySQL reads *"fall on the same side of it"*). Checked on 8080 against the knowledge-base tutorial's answer.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A claim of reproducibility the reads did not support | S3 | A snapshot is recorded for every decision while the lakehouse is on. The answer to *"I'm on an annual plan and paid 20 days ago. Can I still get a refund?"* read one thing, a knowledge-base search, and its sheet said **reproducible · snapshot 998** in green, *"its queries can be re-run against it"*. Its passport wrote `reproducible: true` and *"queries against it can be re-run as of that state"*. Replay on the same sheet re-ran nothing. Uploaded datasets and external warehouses were badged the same way. The code's own comment calls overstating the evidence "the one failure this whole feature exists to prevent". |
+| The wrong reason for a search | S4 | Replay told the search *"No query text was recorded … Reads made before query recording shipped are permanently in this state"*, which describes an old SQL read, not a knowledge-base search made the day before. |
+
+**What changed.**
+- **One rule, `reproducibility`** (`provenance/actions.ts`, import-free): a read can be run again as it was only when it went to the lakehouse with its query text recorded. The answer is **reproducible** when there was at least one data read and every one can be; the count of those that can is kept for the other cases. The chain, the passport and the trace sheet all call it, and Replay's time-travel test uses the same `isLakehouseRead`.
+- **The badge:** *reproducible · snapshot n*, *partly reproducible · k of n reads · snapshot n*, or *recorded, not reproducible*, whose tooltip says which: no snapshot, no lakehouse read, or no read at all.
+- **The passport** judges its chain from the reads (a chain that claims `reproducible: true` cannot make it say more) and its note says all, k of n, or none. Its shape is unchanged: `reproducible` always documented *"whether the questions below can be re-run against the data as it was"*.
+- **Replay** says a knowledge base keeps no history of its passages, and where the passages the answer was given are kept.
+- **Docs:** Logs & traces' "Reproducible, or only recorded" lists the three badges; `docs/PROVENANCE.md` gains the rule and its table.
+- **Checked:** new `provenanceReproducible.test.ts` (11): the 8080 case exactly; lakehouse-only, partial, no-history stores, a lakehouse read without SQL, no snapshot or `nosnap`, no reads; Replay time-travels exactly the reads the rule calls re-runnable; the search's reason; the sheet's three badges. `answerPassport.test.ts` now expects its own fixture (a search and a Postgres read) to be not reproducible, and adds all and 1-of-3 cases; `decisionProvenance.test.ts` pins the chain to the rule.
+- **On 8080** (15:12 UTC build): the same Billing helper turn is badged **recorded, not reproducible**, its tooltip saying none of its reads went to the lakehouse; Replay gives the knowledge-base reason.
+
+### 2026-12-05 — R611: a pie that dropped its first slice
+
+**Why this round.** Reported by the user on 8080, in the tutorial's workbook. With A2:B4 selected (Acme 160.5, Globex 75, Initech 310), Insert chart's Pie preview had two slices, Globex and Initech, and nothing said why Acme was missing. The user asked for the reading to be stated and for the choice of a header row.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The first row of data taken for a header | S2 | `chartLayout` made the first row a header when any of its cells was text, the top-left included. In a range of label-then-number rows, the first row's own label ("Acme") was text, so that row became the series name ("160.5") and left the chart. Any chart over rows selected without their header lost its first category. |
+| The reading was invisible | S3 | The dialog offered only "As Excel reads the range" for the series direction. Nothing showed which row and column the chart had taken as names, and nothing could change it. |
+| Years could not head the columns | S4 | A blank top-left cell is Excel's way of saying "names on top, categories down the side". A range with years on top was read as data, years included. |
+
+**What changed.**
+- **The rule is Excel's:** a header when a first-row cell over the data is text (the top-left counts only for a single column), or when the top-left cell is blank; a blank corner also makes the first column the categories.
+- **Two new options on a chart:** `headerRow` and `labelCol`. The dialog shows them under Data range as **First row is a header** and **First column is labels**, ticked as read, with "Read from the cells, as Excel does." Changing either keeps it on the chart ("Set for this chart." and **Read from the cells instead**). A scatter has no label box: its first column is x.
+- **Saved and exported:** the save schema takes both as yes/no. Export lays the series out by them. Import sets them from the file's own references (values that start below the block's first row leave it to names), so a chart from Excel draws as Excel drew it.
+- **Docs:** the Sheets guide's Charts entry explains the reading, the boxes and the blank-corner rule.
+- **Checked:** `sheetsCharts.test.ts`, 19 tests (+4). A2:B4 gives three slices; A1:B4 names the series "total"; years under a blank corner name the series; a word in the corner over numbers is data, as in Excel. The choices override the reading both ways, a scatter ignores the label choice, the save check accepts only yes/no, and both choices go out to Excel and come back. All 86 Sheets test files pass (1,832 tests).
+- **On 8080** (15:12 UTC build), in the user's case: A2:B4's pie has three slices, the boxes show the reading, ticking the header brings back the two-slice chart with *"Set for this chart."*, and a chart inserted with a set choice keeps it after a reload.
+
 ### 2026-12-05 — R610: a grid that kept an old total
 
 **Why this round.** Found writing the Sheets tutorial ("total a lakehouse table from a grid"): the code that asks a grid's table formulas again, commented "F9", had no caller. Running the tutorial on 8080 showed what that costs.

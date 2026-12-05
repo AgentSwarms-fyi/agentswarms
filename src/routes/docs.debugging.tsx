@@ -182,12 +182,29 @@ function DebuggingDoc() {
       </P>
       <Callout kind="info" title="Reproducible, or only recorded">
         The decision also records which <strong>lakehouse snapshot</strong> was current when it
-        began. The lakehouse can re-run a query as of that snapshot, so an answer marked{" "}
-        <em>reproducible</em> can be asked again against the data exactly as it was. An answer
-        marked <em>recorded, not reproducible</em> touched no lakehouse (or the snapshot could not
-        be read) — the chain is still complete, but the numbers cannot be regenerated as of that
-        moment. The distinction is shown rather than hidden, because it is exactly what an auditor
-        would test.
+        began. The lakehouse is the one store here that keeps its history, so only a lakehouse read
+        can be run again as of that snapshot; a knowledge-base search, an uploaded dataset or an
+        external Postgres has no &ldquo;as it was&rdquo; to go back to. The badge beside the
+        decision says which reads that leaves:
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <em>reproducible · snapshot 1003</em>: every data read went to the lakehouse and can be
+            asked again against the data exactly as it was.
+          </li>
+          <li>
+            <em>partly reproducible · 1 of 2 reads · snapshot 1003</em>: some reads can, the others
+            went to stores that keep no history.
+          </li>
+          <li>
+            <em>recorded, not reproducible</em>: no read went to the lakehouse, none was recorded,
+            or the snapshot could not be read. The chain is still complete; the numbers cannot be
+            regenerated as of that moment. Hover the badge for which of these it is.
+          </li>
+        </ul>
+        An answer grounded in a knowledge base is therefore <em>recorded, not reproducible</em>{" "}
+        however recent it is: the passages it was given are kept with its trace, but the search
+        cannot be run again against the collection as it was. The distinction is shown rather than
+        hidden, because it is exactly what an auditor would test.
       </Callout>
       <P>
         <strong>Passport</strong> downloads the whole chain as a portable JSON document — the

@@ -56,10 +56,26 @@ rewrite we performed.
 
 When the lakehouse is not configured, or the snapshot could not be read, the
 column is `NULL` and the answer is shown as **recorded, not reproducible**.
-That distinction is rendered, never papered over: external warehouses without
-time travel (Postgres, MySQL) fall on the same side of it, and a passport that
-implied replay was always possible would be lying about exactly the cases an
-auditor would test.
+
+A recorded snapshot is not enough on its own. It is recorded for every
+decision while the lakehouse is on, and it makes only **lakehouse reads**
+re-runnable as they were: a knowledge-base search, an uploaded dataset and an
+external warehouse without time travel (Postgres, MySQL) keep no history. So
+the claim is made read by read, by one rule (`reproducibility` in
+`src/utils/provenance/actions.ts`) that the trace sheet, the passport and the
+chain all use:
+
+| Badge | When |
+| --- | --- |
+| **reproducible · snapshot n** | at least one data read, and every one is a lakehouse read with its query text recorded |
+| **partly reproducible · k of n reads · snapshot n** | some of the reads are, the others went to stores without history |
+| **recorded, not reproducible** | none are: no lakehouse read, no read at all, or no snapshot |
+
+That distinction is rendered, never papered over: a passport that implied
+replay was always possible would be lying about exactly the cases an auditor
+would test. Until R612 the badge looked only at the snapshot, and an answer
+grounded in a knowledge base was badged reproducible while Replay re-ran
+nothing.
 
 Capture is best-effort and fire-and-forget, like an audit write. A provenance
 failure must never fail the answer it describes.
