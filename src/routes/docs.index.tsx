@@ -96,8 +96,8 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Eight hands-on tutorials, in the order they build on each other. Each was run end to end on
-        a real install, and quotes what happened, including the answers that came out wrong and how
+        Nine hands-on tutorials, in the order they build on each other. Each was run end to end on a
+        real install, and quotes what happened, including the answers that came out wrong and how
         they were put right: that is where most of the learning is.
       </P>
       <Table
@@ -144,6 +144,13 @@ function IntroductionPage() {
             </DocLink>,
             "10 min",
             "Rows kept in the catalog before any file is written, a drafted query you read before it runs, and the table as it was before a change.",
+          ],
+          [
+            <DocLink key="t" to="/docs/sheets" hash="total-a-table">
+              Total a table from a grid
+            </DocLink>,
+            "10 min",
+            "Spreadsheet cells whose totals the lakehouse computes, a grid still holding an old answer after the table changed, and asking again.",
           ],
           [
             <DocLink key="m" to="/docs/data-monitors" hash="first-monitor">

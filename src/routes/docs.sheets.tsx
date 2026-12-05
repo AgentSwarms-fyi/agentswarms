@@ -146,6 +146,131 @@ function SheetsDocsPage() {
         ]}
       />
 
+      <H2 id="total-a-table">Tutorial: total a lakehouse table from a grid</H2>
+      <P>
+        A grid sheet is the spreadsheet you know; a table sheet is a window on a lakehouse table
+        that never comes into the browser. This tutorial joins the two: a summary on the grid whose
+        totals the lakehouse computes, over the four orders the{" "}
+        <DocLink to="/docs/lakehouse" hash="first-table">
+          Lakehouse tutorial
+        </DocLink>{" "}
+        left in <C>tutorial.orders</C>. You will see where each number is computed, and what a
+        change to the table does to the sheet.
+      </P>
+      <Prereqs
+        items={[
+          <>
+            The table <C>tutorial.orders</C> from the Lakehouse tutorial: four orders, Acme twice
+            (120.50 and 40), Globex once (95 after that tutorial&apos;s update) and Initech once
+            (310).
+          </>,
+        ]}
+      />
+      <Steps
+        items={[
+          {
+            title: "Create the workbook",
+            body: (
+              <>
+                In <strong>Analysis → Sheets</strong>, select <strong>New workbook</strong>, name it{" "}
+                <C>Orders by customer</C> and press <strong>Create</strong>. It opens on one empty
+                grid sheet.
+              </>
+            ),
+          },
+          {
+            title: "Add the table",
+            body: (
+              <>
+                Select <strong>+</strong> beside the sheet tabs at the bottom, then{" "}
+                <strong>Table sheet (lakehouse, catalog, import)…</strong>. In{" "}
+                <strong>Add a table sheet</strong>, on the <strong>Lakehouse</strong> tab, type{" "}
+                <C>tutorial</C> in the search box and pick <C>tutorial.orders</C> (4 columns). The{" "}
+                <strong>Sheet name (used in formulas)</strong> fills in as <C>Orders</C>, and the
+                line under it says formulas refer to it as <C>Orders[column]</C>. Press{" "}
+                <strong>Open table</strong>.
+                <p className="mt-3">
+                  The new <C>Orders</C> sheet heads its rows with <em>tutorial.orders 4 rows</em>{" "}
+                  and how long the read took (about a second on the test install). Nothing was
+                  copied: the sheet asks the lakehouse for a page of rows as you scroll. The amounts
+                  read <C>120.5</C>, not the <C>120.5000</C> the Lakehouse grid printed; the column
+                  is the same <C>decimal(18,4)</C>, shown as a number.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Give each row a calculated column",
+            body: (
+              <>
+                On the <C>Orders</C> sheet, select <strong>+ Column</strong>. Name it{" "}
+                <C>with_vat</C>. The <strong>Formula</strong> box starts with <C>=</C>; type{" "}
+                <C>[@amount] * 1.2</C> after it. The line under the box, <em>Write a formula</em>{" "}
+                until then, now reads <em>Gives a number for each row.</em>: the dialog has checked
+                the formula against the table&apos;s columns before anything is saved. Press{" "}
+                <strong>Add column</strong>.
+                <p className="mt-3">
+                  <C>with_vat</C> appears marked Σ, with <C>144.6</C>, <C>114</C>, <C>48</C> and{" "}
+                  <C>372</C>. The lakehouse computed them, the same way however many rows the table
+                  holds. The column lives in the workbook; the table itself is unchanged.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Total it on the grid",
+            body: (
+              <>
+                Open <C>Sheet1</C> from the tabs. Type <C>customer</C> in A1, press Tab, type{" "}
+                <C>total</C> and press Enter (Enter after Tabs goes back to column A), then{" "}
+                <C>Acme</C>, <C>Globex</C> and <C>Initech</C> down A2 to A4. In B2 type
+                <Code lang="B2">{`=SUMIFS(Orders[amount], Orders[customer], A2)`}</Code>
+                <p className="mt-3">
+                  and press Enter. The cell shows <C>#BUSY!</C> for a moment (under two seconds on
+                  the test install) while the lakehouse adds up Acme&apos;s rows, then <C>160.5</C>.
+                  Click B2, Shift+click B4 and press <strong>Ctrl+D</strong> to fill the formula
+                  down: B3 and B4 show <C>#BUSY!</C>, then <C>95</C> and <C>310</C>. In B5,{" "}
+                  <C>=SUM(B2:B4)</C> gives <C>565.5</C>. That one the browser computes, from the
+                  three cells above it; only formulas that name a table go to the lakehouse.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Change the table while the workbook is open",
+            body: (
+              <>
+                Open the Lakehouse in a second browser tab, so the workbook stays open, and run{" "}
+                <C>UPDATE tutorial.orders SET amount = 75 WHERE id = 2</C> to put Globex back (Count
+                1). Back in the workbook, B3 still says <C>95</C>. The grid asked about Globex once
+                and keeps the answer; nothing has told it the table changed.
+                <p className="mt-3">
+                  Now open the <C>Orders</C> sheet. A table sheet reads the table each time it is
+                  shown, so Globex is <C>75</C> there and its <C>with_vat</C> <C>90</C>, and the row
+                  is now listed last: an UPDATE writes the changed row anew, and a table sheet shows
+                  rows in the order the lakehouse holds them until you sort (
+                  <strong>Sort smallest to largest</strong> in the <C>id</C> column&apos;s menu).
+                  The table says 75 and the grid says 95.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask again",
+            body: (
+              <>
+                Go back to <C>Sheet1</C> and press <strong>F9</strong>, or{" "}
+                <strong>Data → Recalculate</strong>. B2 to B4 show <C>#BUSY!</C>, then <C>160.5</C>,{" "}
+                <C>75</C> and <C>310</C>, and B5 follows with <C>545.5</C>. Recalculate asks every
+                table formula on the grid again. The <C>Orders</C> sheet&apos;s{" "}
+                <strong>Refresh</strong> does the same for the formulas that read that one table,
+                and reopening the workbook asks everything afresh.
+              </>
+            ),
+          },
+        ]}
+      />
+
       <H2 id="page">The Sheets page</H2>
       <P>
         Your workbooks, most recently edited first (any change to a sheet counts). Each shows the
@@ -232,7 +357,8 @@ function SheetsDocsPage() {
         <li>
           <strong>Keyboard.</strong> Enter/Tab commit and move, and Enter after a run of Tabs
           returns to the row&apos;s first column. Ctrl+arrows jump across data, Shift extends, F2
-          edits, Ctrl+D/R fill, and Ctrl+Z/Y undo and redo, including row and column inserts.
+          edits, Ctrl+D/R fill, Ctrl+Z/Y undo and redo, including row and column inserts, and F9
+          asks every formula over a table again.
         </li>
         <li>
           <strong>Fill and clipboard.</strong> The fill handle continues number series, dates (by
@@ -377,6 +503,14 @@ function SheetsDocsPage() {
         SUM, AVERAGE, COUNT(A), MIN, MAX, MEDIAN, SUMPRODUCT, the IF(S) family, XLOOKUP, VLOOKUP,
         INDEX/MATCH, RANK and ROWS are computed this way. Like a structured reference in Excel,
         these formulas see every row of the table, not the sheet&apos;s filtered view.
+      </P>
+      <P>
+        An answer is kept until the table changes in the workbook: its source, its columns or a
+        calculated column (a pivot&apos;s settings are its source), or its <strong>Refresh</strong>.
+        A filter on the table sheet changes no answer, since these formulas read every row. A change
+        made elsewhere, by a pipeline or an <C>UPDATE</C> in the Lakehouse, reaches the grid when
+        something asks again: the table sheet&apos;s Refresh, or <strong>Data → Recalculate</strong>{" "}
+        (F9), which asks every table formula on the grid at once.
       </P>
 
       <H2 id="files">Excel and CSV files</H2>

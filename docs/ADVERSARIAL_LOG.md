@@ -109,6 +109,21 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R610: a grid that kept an old total
+
+**Why this round.** Found writing the Sheets tutorial ("total a lakehouse table from a grid"): the code that asks a grid's table formulas again, commented "F9", had no caller. Running the tutorial on 8080 showed what that costs.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A grid kept an old answer after the table changed | S3 | `useWorkbook`'s `recalculate` forgets every table answer and recomputes their readers, and nothing called it: no key, no button. On 8080, with the workbook open, `UPDATE tutorial.orders SET amount = 75 WHERE id = 2` ran in another tab (Count 1). Back on the grid, `=SUMIFS(Orders[amount], Orders[customer], A3)` still said **95**, and F9 changed nothing. The Orders table sheet, which reads the table each time it is shown, already said 75. The same workbook showed two figures for one order. Only that table sheet's Refresh, or reopening the workbook, put the grid right. |
+| The tutorial as drafted from the code | S4 | Running it corrected three steps. The Formula box starts with `=`, so typing `=[@amount]…` gives `==`. Copying B2 down needs the clipboard; Ctrl+D fills it without. The changed row moves last on the table sheet, which shows rows in stored order until sorted. |
+
+**What changed.**
+- **F9** on a grid sheet, and **Recalculate** (with its F9 hint) on the Data tab, call `recalculate`: every table formula on the grid shows `#BUSY!` and asks again, in one batch.
+- **Docs:** the Sheets guide's new tutorial (`total-a-table`, six steps, run on 8080) shows the stale total and the ask again. "Formulas over tables" says when an answer is kept and what asks again; a filter does not, since these formulas read every row. The Keyboard list gains F9. The docs home lists nine tutorials.
+- **Checked:** `sheetsTableCalls.test.ts` +2. One drives the engine and `GridTableResolver`: a total of 95, the table changes, the cell still 95, then `invalidate` + `tableChanged` gives `#BUSY!` and 75, in two fetches. The other pins the F9 key, the button and `recalculate`'s body.
+- **On 8080** (12:26 UTC build): with the workbook open, Globex's order set to 80 in another tab, then F9 on the grid. Every total showed `#BUSY!`, then 80 and 550.5. Set back to 75, **Data → Recalculate** gave 75 and 545.5.
+
 ### 2026-12-05 — R609: twenty-four more controls only the pointer could see
 
 **Why this round.** Asked for by name after R608: show hover-only actions on keyboard focus everywhere.

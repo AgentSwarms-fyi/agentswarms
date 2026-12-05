@@ -1294,6 +1294,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Recalculate (F9) asks a grid's table formulas again** (R610). A grid
+  cell that totals a table sheet, such as
+  `=SUMIFS(Orders[amount], Orders[customer], A2)`, asked the lakehouse once
+  and kept the answer while the workbook stayed open. A change made
+  elsewhere, by a pipeline or an UPDATE in the Lakehouse, reached it only
+  through that table sheet's **Refresh**: the table sheet showed the new
+  figure while the grid kept the old one. F9 was meant to ask again, but
+  nothing called it. F9 on a grid, and a new **Recalculate** on the Data
+  tab, now ask every table formula on the grid again. The Sheets guide
+  gains a tutorial that totals the Lakehouse tutorial's orders from a grid.
 - **What hover shows, the keyboard shows too** (R609). Twenty-four more
   controls across the app waited for the pointer the way the Lakehouse's
   schema actions did: delete on datasets, folders, dashboard pages,

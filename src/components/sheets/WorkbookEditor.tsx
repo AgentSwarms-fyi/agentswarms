@@ -1682,6 +1682,12 @@ export function WorkbookEditor({
       openPasteSpecial();
       return;
     }
+    if (e.key === "F9" && !mod && !e.altKey) {
+      // Excel's F9: ask every formula over a table sheet again (R610).
+      e.preventDefault();
+      wb.recalculate();
+      return;
+    }
     if (e.key === "F2" && e.shiftKey) {
       // Excel's Shift+F2: the active cell's note (R152).
       e.preventDefault();
@@ -2110,6 +2116,7 @@ export function WorkbookEditor({
                     painter: startPainter,
                     link: openLinkDialog,
                     saveToLakehouse: openSave,
+                    recalculate: wb.recalculate,
                     zoom: setZoom,
                     toggleGridlines: () =>
                       wb.setGridMeta(tabId, { hideGrid: grid?.hideGrid ? undefined : true }),

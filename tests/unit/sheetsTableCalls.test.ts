@@ -3,6 +3,7 @@
 // arguments' values; the server writes it back as formula text and compiles
 // it with the table compiler. Here: the request the engine builds, the text
 // the server rebuilds, the answer DuckDB gives, and the browser-side batching.
+import { readFileSync } from "node:fs";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -264,5 +265,71 @@ describe("the browser batches and forgets", () => {
     await vi.runAllTimersAsync();
     expect(r.call(a)).toBe(99);
     vi.useRealTimers();
+  });
+});
+
+// FOUND IN R610 writing the Sheets tutorial: useWorkbook's recalculate
+// ("F9") was never called, so a grid summary over a table kept the answers it
+// was first given until a table sheet's Refresh. Nothing on the page asked
+// again after a pipeline or an UPDATE changed the rows.
+describe("Recalculate (F9) asks every table formula again", () => {
+  it("a total the lakehouse gave goes #BUSY! and comes back with the table's new answer", async () => {
+    vi.useFakeTimers();
+    let amount = 95;
+    const fetch = vi.fn(async (calls: { key: string; req: TableCallRequest }[]) =>
+      Object.fromEntries(calls.map((c) => [c.key, { v: amount }])),
+    );
+    let engine: WorkbookEngine | null = null;
+    const r = new GridTableResolver({
+      isTable: (n) => n.toLowerCase() === "orders",
+      fetch,
+      // As useWorkbook wires it: answers recalculate the cells that read the table.
+      onAnswers: (tables) => tables.forEach((t) => engine?.tableChanged(t)),
+      onError: () => {},
+    });
+    engine = engineWith(r, {
+      "0,0": "Globex",
+      "0,1": "=SUMIFS(Orders[amount], Orders[customer], A1)",
+    });
+    expect(engine.getValue("g", 0, 1)).toMatchObject({ err: "#BUSY!" });
+    await vi.runAllTimersAsync();
+    expect(engine.getValue("g", 0, 1)).toBe(95);
+
+    // The table changes in the lakehouse. Without asking again, the cell keeps 95.
+    amount = 75;
+    engine.tableChanged("Orders");
+    expect(engine.getValue("g", 0, 1)).toBe(95);
+
+    // What recalculate does: forget every answer, recompute every table's readers.
+    r.invalidate();
+    engine.tableChanged("Orders");
+    expect(engine.getValue("g", 0, 1)).toMatchObject({ err: "#BUSY!" });
+    await vi.runAllTimersAsync();
+    expect(engine.getValue("g", 0, 1)).toBe(75);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("recalculate does exactly that, and F9 and the Data tab's Recalculate call it", () => {
+    const hook = readFileSync("src/components/sheets/useWorkbook.ts", "utf8");
+    const body = hook.slice(hook.indexOf("const recalculate = useCallback"));
+    expect(body).toMatch(
+      /^const recalculate = useCallback\(\(\) => \{\s*resolverRef\.current\?\.invalidate\(\);/,
+    );
+    expect(body.slice(0, 400)).toMatch(
+      /if \(t\.kind === "table"\) engine\.tableChanged\(t\.name\)/,
+    );
+
+    const editor = readFileSync("src/components/sheets/WorkbookEditor.tsx", "utf8");
+    expect(editor).toMatch(/e\.key === "F9"[^\n]*\)\s*\{[\s\S]{0,160}wb\.recalculate\(\);/);
+    expect(editor).toMatch(/recalculate: wb\.recalculate,/);
+
+    const toolbar = readFileSync("src/components/sheets/SheetToolbar.tsx", "utf8");
+    expect(toolbar).toMatch(/recalculate: \(\) => void;/);
+    const dataTab = toolbar.slice(
+      toolbar.indexOf('tab === "data"'),
+      toolbar.indexOf('tab === "view"'),
+    );
+    expect(dataTab).toMatch(/onClick=\{a\.recalculate\}[\s\S]{0,120}Recalculate/);
   });
 });

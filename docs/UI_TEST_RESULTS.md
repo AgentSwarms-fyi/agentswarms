@@ -15,6 +15,29 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R610: Recalculate asks a grid's table formulas again, and the Sheets tutorial
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 10:26 UTC build (before), following the Sheets guide's new tutorial as drafted, then on this round's build (12:26 UTC, after).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Lakehouse → Query | `SELECT * FROM tutorial.orders ORDER BY id` | 4 rows: Acme 120.5000, Globex 95.0000, Acme 40.0000, Initech 310.0000 (`decimal(18,4)`) |
+| Sheets → New workbook | Name **Orders by customer**, Create | Opens on one empty grid, `Sheet1` |
+| + → Table sheet | **Add a table sheet**, Lakehouse tab, search `tutorial`, pick `tutorial.orders` | Sheet name **Orders**, "Formulas refer to it as Orders[column]"; Open table → *tutorial.orders 4 rows*, 1,029 ms; amounts shown 120.5, 95, 40, 310 |
+| Orders → + Column | Name `with_vat`, after the `=` the box starts with type `[@amount] * 1.2` | "Write a formula" became *Gives a number for each row.*; Add column → Σ with_vat 144.6, 114, 48, 372. **Drift:** the draft said to type `=[@amount] * 1.2`, which gives `==` |
+| Sheet1 | A1:B1 `customer`, `total`; A2:A4 the three customers; B2 the SUMIFS, Enter | `#BUSY!`, then **160.5** within two seconds |
+| Sheet1 | Ctrl+C on B2, Ctrl+V on B3:B4 | Nothing pasted in the pane (no clipboard there); the tutorial now uses Ctrl+D |
+| Sheet1 | B2:B4, Ctrl+D | B3, B4 `#BUSY!`, then **95** and **310**; B5 `=SUM(B2:B4)` **565.5** |
+| Second tab → Lakehouse | `UPDATE tutorial.orders SET amount = 75 WHERE id = 2` | Count 1 |
+| Back on Sheet1 | Look, then F9 on an empty cell | **Bug:** B3 still **95**, B5 565.5; F9 changed nothing, no `#BUSY!` |
+| Orders sheet | Open it | Already reads Globex **75**, with_vat **90**, now listed **last** (row 4) |
+| Orders sheet → Refresh, then Sheet1 | | B3 **75**, B5 **545.5**: only the table sheet's Refresh asked again |
+| **Reopen** (after) | **Orders by customer** from the Sheets list, first open after the restart | Opens on Sheet1 with 160.5, 75, 310 and **545.5** |
+| Second tab → Lakehouse (after) | `UPDATE tutorial.orders SET amount = 80 WHERE id = 2` | Count 1, 2,669 ms |
+| **F9** on Sheet1 (after) | B3 selected, still **75**; press F9 | B2:B5 all `#BUSY!`, then 160.5, **80**, 310 and **550.5** within three seconds |
+| Second tab → Lakehouse (after) | `UPDATE tutorial.orders SET amount = 75 WHERE id = 2` | Count 1 |
+| **Data → Recalculate F9** (after) | The Data tab shows **Recalculate** with its F9 hint between Names and Save to lakehouse; press it | All `#BUSY!`, then **75** and **545.5**. The tutorial's step 6 as written |
+
 ## 2026-12-05 — R609: what hover shows, the keyboard shows too
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 08:38 UTC build (after). Before this round the scanner flagged the 17 files these controls live in. Each was read from source: an `opacity-0` or `invisible` control with only a `group-hover` reveal.

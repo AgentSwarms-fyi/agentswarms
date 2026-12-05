@@ -26,6 +26,7 @@ import {
   Percent,
   Plus,
   Redo2,
+  RefreshCw,
   Strikethrough,
   TableCellsMerge,
   Underline,
@@ -79,6 +80,8 @@ export type ToolbarActions = {
   painter: () => void;
   link: () => void;
   saveToLakehouse: () => void;
+  /** Ask every formula over a table sheet again (F9). */
+  recalculate: () => void;
   zoom: (z: number) => void;
   toggleGridlines: () => void;
 };
@@ -596,6 +599,21 @@ export function SheetToolbar({
         {tab === "data" && (
           <>
             {extra?.data}
+            {/* FOUND IN R610 writing the Sheets tutorial: F9 was meant to
+                ask every table formula again (useWorkbook's recalculate) but
+                nothing called it, so a grid kept its answers until a table
+                sheet's Refresh. */}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 gap-1 px-2 text-xs"
+              title="Ask every formula over a table sheet again: the lakehouse may hold new rows (F9)"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={a.recalculate}
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Recalculate
+              <span className="text-muted-foreground">F9</span>
+            </Button>
             <Button
               size="sm"
               variant="ghost"
