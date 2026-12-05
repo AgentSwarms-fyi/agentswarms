@@ -27,6 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { FILE_INPUT_ACCEPT, FILE_INPUT_MAX_CHARS } from "@/lib/swarmFileInput";
 import { shownFieldLabel } from "@/lib/swarmNames";
+import { stepName, type StepNames } from "@/lib/swarmRunNames";
 import { extractImages } from "./runImages";
 import type { FoundImage } from "./runImages";
 
@@ -56,6 +57,8 @@ type Props = {
   }[];
   fieldValues?: Record<string, string>;
   onFieldChange?: (name: string, value: string) => void;
+  /** Each step's name by node id, so events say "Researcher", not an id (R604). */
+  stepNames?: StepNames;
 };
 
 export function RunPanel({
@@ -75,6 +78,7 @@ export function RunPanel({
   inputFields,
   fieldValues,
   onFieldChange,
+  stepNames,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -235,7 +239,7 @@ export function RunPanel({
                 </p>
               )}
               {events.map((e, i) => (
-                <EventLine key={i} ev={e} />
+                <EventLine key={i} ev={e} names={stepNames} />
               ))}
             </div>
 
@@ -272,6 +276,7 @@ export function RunPanel({
           finalOutput={finalOutput}
           images={images}
           isRunning={isRunning}
+          stepNames={stepNames}
         />
       </div>
     );
@@ -351,7 +356,7 @@ export function RunPanel({
           </p>
         )}
         {events.map((e, i) => (
-          <EventLine key={i} ev={e} />
+          <EventLine key={i} ev={e} names={stepNames} />
         ))}
       </div>
 
@@ -377,6 +382,7 @@ export function RunPanel({
         finalOutput={finalOutput}
         images={images}
         isRunning={isRunning}
+        stepNames={stepNames}
       />
     </div>
   );
@@ -617,13 +623,15 @@ function StateInspector({ state }: { state?: Record<string, string> }) {
   );
 }
 
-function EventLine({ ev }: { ev: SwarmRunEvent }) {
+function EventLine({ ev, names }: { ev: SwarmRunEvent; names?: StepNames }) {
+  // The step's name, with its id kept for anyone who needs it (R604).
+  const step = (id: string) => <span title={id}>{stepName(names, id)}</span>;
   switch (ev.type) {
     case "node_start":
       return (
         <p>
           <span className="text-primary">▶</span>{" "}
-          <span className="text-muted-foreground">start</span> {ev.nodeId}
+          <span className="text-muted-foreground">start</span> {step(ev.nodeId)}
         </p>
       );
     case "node_done":
@@ -631,7 +639,7 @@ function EventLine({ ev }: { ev: SwarmRunEvent }) {
         <div>
           <p>
             <span className="text-emerald-400">✓</span>{" "}
-            <span className="text-muted-foreground">done</span> {ev.nodeId}
+            <span className="text-muted-foreground">done</span> {step(ev.nodeId)}
           </p>
           <p className="text-[10px] text-muted-foreground/70 pl-4 line-clamp-2">
             {ev.output.slice(0, 200)}
@@ -641,15 +649,15 @@ function EventLine({ ev }: { ev: SwarmRunEvent }) {
     case "node_error":
       return (
         <p className="text-destructive">
-          ✗ error {ev.nodeId}: {ev.error}
+          ✗ error {step(ev.nodeId)}: {ev.error}
         </p>
       );
     case "loop_iteration_start":
       return (
         <p>
           <span className="text-orange-400">↻</span>{" "}
-          <span className="text-muted-foreground">loop</span> {ev.nodeId} iteration {ev.iteration}/
-          {ev.maxIterations}
+          <span className="text-muted-foreground">loop</span> {step(ev.nodeId)} iteration{" "}
+          {ev.iteration}/{ev.maxIterations}
         </p>
       );
     case "loop_iteration_done":
@@ -662,7 +670,7 @@ function EventLine({ ev }: { ev: SwarmRunEvent }) {
             <span className="text-muted-foreground">
               {ev.done ? "loop stopped" : "loop pass done"}
             </span>{" "}
-            {ev.nodeId} #{ev.iteration}
+            {step(ev.nodeId)} #{ev.iteration}
           </p>
           <p className="text-[10px] text-muted-foreground/70 pl-4 line-clamp-2">
             {ev.output.slice(0, 200)}
@@ -729,6 +737,7 @@ function ExpandedRunDialog({
   finalOutput,
   images,
   isRunning,
+  stepNames,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -737,6 +746,7 @@ function ExpandedRunDialog({
   finalOutput: string | null;
   images: FoundImage[];
   isRunning: boolean;
+  stepNames?: StepNames;
 }) {
   const nodeEvents = events.filter((e) => e.type === "node_done" || e.type === "node_error");
   const usage = events.reduce<UsageSummary>(
@@ -802,7 +812,9 @@ function ExpandedRunDialog({
                         ) : (
                           <span className="text-destructive text-sm">✗</span>
                         )}
-                        <span className="font-mono text-sm font-medium">{ev.nodeId}</span>
+                        <span className="text-sm font-medium" title={ev.nodeId}>
+                          {stepName(stepNames, ev.nodeId)}
+                        </span>
                       </div>
                       <div className="text-sm whitespace-pre-wrap leading-relaxed text-foreground/80">
                         {ev.type === "node_done" ? ev.output : ev.error}

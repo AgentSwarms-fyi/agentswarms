@@ -15,6 +15,18 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R604: a swarm run's events name each step
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on this round's build (23:57 UTC). The "before" is the last R603 row: the events list named steps by node id (`▶ start n_1796422278743_1`).
+
+- **Fixtures left:** two runs of **Draft and edit 2**. The label change in the third row was typed back and never saved.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Agent Swarms → **Draft and edit 2** → Run swarm | "Why do onions make you cry?" → **Run** | Events: **▶ start Input, ✓ done Input, ▶ start Researcher, ✓ done Researcher, ▶ start Editor, ✓ done Editor, ▶ start Output, ✓ done Output**; each name's tooltip is its node id (`n_1796422279813_2` for Researcher); 366 tokens, ~$0.00073 |
+| Same → **Expand run details** | Dialog "Swarm run details" | AGENT OUTPUTS (4): **Input, Researcher, Editor, Output**, each with its id in the tooltip |
+| Inspector → Editor | Label typed to **Researcher** (not saved) → Run | Events: **Researcher (notes)** and **Researcher (explainer)**, the two told apart by Output variable; label typed back to Editor afterwards |
+
 ## 2026-12-05 — R603: a swarm's steps read what its arrows and names say
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size (1508 and 1597 px), on the 19:47 UTC build (before) and this round's build (22:06 UTC, after), following the Swarm Canvas guide's first-swarm tutorial.

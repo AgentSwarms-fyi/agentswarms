@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R604: a run that named its steps by id
+
+**Why this round.** Seen re-running the first-swarm tutorial for R603's after-test; the user asked for it to be fixed in the same session.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The Run panel named steps by id | S4 | `EventLine` printed `ev.nodeId` for start, done, error and loop events, and the expanded run printed it over each step's output: "n_1796422279813_2" for a node the canvas called Researcher. The swarm chat and the public embed already used labels. |
+
+**What changed.**
+- **`lib/swarmRunNames.ts`.** `stepNamesOf(nodes)`: the label, else the kind, else the id; a label two steps share gets the step's output variable (its card shows it), or its id when it has none. `stepName(names, id)` falls back to the id for a step deleted since the run.
+- **The Run panel** names every node event and the expanded run's outputs by step, with the id as a tooltip; the canvas passes the names in.
+- **Checked:** `swarmRunNames.test.ts`, 8 tests; lint; typecheck. **11 mutants, all killed.**
+- **Docs:** the first-swarm tutorial's "Save and run" step.
+
 ### 2026-12-05 — R603: a first swarm that answered with its own question
 
 **Why this round.** Found running the Swarm Canvas guide's new tutorial ("your first swarm") on 8080: Input, two Agents and Output from the palette, Auto-arrange, three edges, then the agents named Researcher (`notes`) and Editor (`explainer`).

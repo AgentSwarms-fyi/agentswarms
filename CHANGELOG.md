@@ -1294,6 +1294,11 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A swarm run's events name each step** (R604). The canvas's Run panel
+  listed "▶ start n_1796422278743_1" for a step the canvas called
+  Researcher, in its event list and in the expanded run alike. Steps now go
+  by their label, two steps sharing a label are told apart by their output
+  variable ("Agent (out_13_2)"), and the id stays in the tooltip.
 - **A swarm's steps read what its arrows and names say** (R603). A node from
   the palette reads the run's input until told otherwise, and drawing an edge
   into it added the upstream step beside that; renaming the upstream step's

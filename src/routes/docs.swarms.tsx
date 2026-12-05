@@ -271,8 +271,10 @@ function SwarmsPage() {
               <>
                 Press <strong>Save</strong>. In the <strong>Run swarm</strong> panel under the
                 canvas, type <C>How a heat pump works</C> and press <strong>Run</strong>. Each node
-                lights up as it runs; the events list shows each step, by its node id, starting and
-                finishing, and the editor&apos;s answer appears as the final output. The run on
+                lights up as it runs; the events list shows each step by name (▶ start Researcher, ✓
+                done Researcher, then the Editor) with the first lines of what it wrote, and the
+                editor&apos;s answer appears as the final output. Two steps with the same name are
+                told apart by their output variable, as in <C>Agent (out_13_2)</C>. The run on
                 December 5, 2026, with the default model, took 405 tokens, about $0.0008.
               </>
             ),

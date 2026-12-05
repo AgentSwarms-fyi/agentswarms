@@ -108,6 +108,7 @@ import {
 import { toast } from "sonner";
 import { CANVAS_MIN_ZOOM, paletteStartsOpen } from "@/lib/swarmLayout";
 import { inputsAfterConnect, renameVarInInputs } from "@/lib/swarmWiring";
+import { stepNamesOf } from "@/lib/swarmRunNames";
 import { chooseInitialSwarm } from "@/lib/swarmInitialLoad";
 import { repairSwarmNodes, shownFieldLabel, shownNodeLabel } from "@/lib/swarmNames";
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
@@ -1272,6 +1273,8 @@ function SwarmsCanvas({
     () => nodes.find((n) => n.id === selectedNodeId) ?? null,
     [nodes, selectedNodeId],
   );
+  // What the Run panel calls each step: its label, not its id (R604).
+  const stepNames = useMemo(() => stepNamesOf(nodes), [nodes]);
   // What the selected node can reference as {{name}}: the inspector offers
   // these instead of asking for names to be typed (R495).
   const selectedNodeVars = useMemo(
@@ -2599,6 +2602,7 @@ function SwarmsCanvas({
               inputFields={inputFields}
               fieldValues={fieldValues}
               onFieldChange={(name, val) => setFieldValues((v) => ({ ...v, [name]: val }))}
+              stepNames={stepNames}
             />
           </div>
         </div>
