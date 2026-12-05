@@ -20,8 +20,10 @@ import {
   MONITOR_SEVERITIES,
   defaultMonitorName,
   monitorScheduleProblem,
+  nameAfterRuleChange,
   validateMonitorConfig,
   type MonitorConfig,
+  type MonitorKind,
 } from "@/utils/dataMonitors/core";
 import {
   nextMonitorRunAt,
@@ -322,6 +324,16 @@ export const dataMonitorUpdate = createServerFn({ method: "POST" })
       );
       if (invalid) return { ok: false, error: invalid };
       patch.config = data.config as Json;
+      // A name the old rule made follows the new one; a typed name stays.
+      const name = nameAfterRuleChange({
+        kind: current.kind as MonitorKind,
+        table: current.table_name,
+        currentName: current.name,
+        currentConfig: (current.config ?? {}) as MonitorConfig,
+        nextConfig: data.config as MonitorConfig,
+        sentName: data.name,
+      });
+      if (name !== current.name) patch.name = name;
     }
     if (data.severity !== undefined) patch.severity = data.severity;
     if (data.is_active !== undefined) patch.is_active = data.is_active;

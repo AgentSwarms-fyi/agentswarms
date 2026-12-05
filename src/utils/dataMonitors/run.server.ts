@@ -334,8 +334,12 @@ async function reconcileIncident(
         user_id: m.user_id,
         severity: m.severity,
         title: `${m.name}: ${message}`.slice(0, 300),
+        // The opening message is kept apart from the title (which leads with
+        // the monitor's name and is cut at 300 characters), so the card can
+        // say what the incident opened with beside what the last run said.
         detail: {
           ...detail,
+          first_message: message,
           last_message: message,
           last_run_id: runId,
         } as Database["public"]["Tables"]["data_incidents"]["Insert"]["detail"],

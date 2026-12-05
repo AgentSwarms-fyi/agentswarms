@@ -1630,11 +1630,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Data monitors",
     "description": "Standing checks on your tables, run on the platform's own clock, with the history to know what normal looks like, an incident opened when a check fails and closed when it passes again, and a notification either way.",
     "terms": [
+      "1440",
+      "43200",
       "DATA_MONITORS_PER_SWEEP",
       "DATA_MONITOR_ANOMALY_SIGMA",
+      "acknowledged",
+      "daily",
       "data.incident.acknowledged",
       "data.incident.resolved",
       "data.monitor.alert",
+      "id",
+      "manual",
+      "tutorial.orders",
       "updated_at"
     ],
     "headings": [
@@ -1662,6 +1669,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "monitor-fields",
         "text": "Every field",
         "level": 3
+      },
+      {
+        "id": "first-monitor",
+        "text": "Tutorial: watch a table in ten minutes",
+        "level": 2
       },
       {
         "id": "baselines",

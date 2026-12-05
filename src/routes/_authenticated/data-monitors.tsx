@@ -53,6 +53,11 @@ import {
   MONITOR_KIND_LABEL,
   MONITOR_SCHEDULES,
   MONITOR_SEVERITIES,
+  MONITOR_VALUE_LABEL,
+  defaultMonitorName,
+  formatMonitorValue,
+  incidentMessages,
+  isMadeMonitorName,
   monitorScheduleProblem,
   type MonitorConfig,
   type MonitorKind,
@@ -329,63 +334,81 @@ function DataMonitorsPage() {
           <CardContent className="p-4">
             <p className="mb-3 text-sm font-medium">Open incidents</p>
             <ul className="space-y-2">
-              {openIncidents.map((i) => (
-                <li
-                  key={i.id}
-                  className="flex flex-wrap items-start justify-between gap-2 rounded-md border p-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Badge variant={i.severity === "critical" ? "destructive" : "secondary"}>
-                        {i.severity}
-                      </Badge>
-                      {i.status === "acknowledged" ? (
-                        <Badge variant="outline">acknowledged</Badge>
+              {openIncidents.map((i) => {
+                const said = incidentMessages({
+                  title: i.title,
+                  detail: i.detail,
+                  monitorName: monitorName(i.monitor_id),
+                });
+                return (
+                  <li
+                    key={i.id}
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-md border p-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={i.severity === "critical" ? "destructive" : "secondary"}>
+                          {i.severity}
+                        </Badge>
+                        {i.status === "acknowledged" ? (
+                          <Badge variant="outline">acknowledged</Badge>
+                        ) : null}
+                        <span className="text-sm font-medium">{monitorName(i.monitor_id)}</span>
+                      </div>
+                      <p
+                        className="mt-1 text-sm text-muted-foreground"
+                        data-testid="incident-latest"
+                      >
+                        {said.latest}
+                      </p>
+                      {said.first ? (
+                        <p
+                          className="mt-0.5 text-xs text-muted-foreground"
+                          data-testid="incident-first"
+                        >
+                          Opened with: {said.first}
+                        </p>
                       ) : null}
-                      <span className="text-sm font-medium">{monitorName(i.monitor_id)}</span>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Opened {relTime(i.opened_at)} · seen {i.occurrences}{" "}
+                        {i.occurrences === 1 ? "time" : "times"} · last {relTime(i.last_seen_at)}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {i.title.replace(/^[^:]+:\s*/, "")}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Opened {relTime(i.opened_at)} · seen {i.occurrences}{" "}
-                      {i.occurrences === 1 ? "time" : "times"} · last {relTime(i.last_seen_at)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {i.status === "open" ? (
+                    <div className="flex items-center gap-1">
+                      {i.status === "open" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy === i.id}
+                          onClick={() =>
+                            void act(i.id, () =>
+                              incidentFn({
+                                data: { access_token: token, id: i.id, action: "acknowledge" },
+                              }),
+                            )
+                          }
+                        >
+                          Acknowledge
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         disabled={busy === i.id}
                         onClick={() =>
                           void act(i.id, () =>
                             incidentFn({
-                              data: { access_token: token, id: i.id, action: "acknowledge" },
+                              data: { access_token: token, id: i.id, action: "resolve" },
                             }),
                           )
                         }
                       >
-                        Acknowledge
+                        <Check className="mr-1 h-3.5 w-3.5" /> Resolve
                       </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy === i.id}
-                      onClick={() =>
-                        void act(i.id, () =>
-                          incidentFn({
-                            data: { access_token: token, id: i.id, action: "resolve" },
-                          }),
-                        )
-                      }
-                    >
-                      <Check className="mr-1 h-3.5 w-3.5" /> Resolve
-                    </Button>
-                  </div>
-                </li>
-              ))}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </CardContent>
         </Card>
@@ -628,7 +651,9 @@ function DataMonitorsPage() {
                   <tr>
                     <th className="py-1 pr-3 font-medium">When</th>
                     <th className="py-1 pr-3 font-medium">Status</th>
-                    <th className="py-1 pr-3 font-medium">Value</th>
+                    <th className="py-1 pr-3 font-medium">
+                      {history ? MONITOR_VALUE_LABEL[history.monitor.kind as MonitorKind] : "Value"}
+                    </th>
                     <th className="py-1 pr-3 font-medium">Message</th>
                   </tr>
                 </thead>
@@ -642,12 +667,8 @@ function DataMonitorsPage() {
                       <td className="py-1.5 pr-3">
                         <StatusChip status={r.status} />
                       </td>
-                      <td className="py-1.5 pr-3 tabular-nums text-xs">
-                        {r.value === null
-                          ? "—"
-                          : Number.isInteger(r.value)
-                            ? r.value.toLocaleString()
-                            : r.value.toFixed(2)}
+                      <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums text-xs">
+                        {formatMonitorValue(history.monitor.kind as MonitorKind, r.value)}
                       </td>
                       <td className="py-1.5 pr-3 text-xs">{r.message}</td>
                     </tr>
@@ -760,7 +781,16 @@ function NewMonitorDialog({
     setSchedule(editing.schedule as (typeof MONITOR_SCHEDULES)[number]);
     setCron(editing.cron_expr ?? "");
     setSeverity(editing.severity as (typeof MONITOR_SEVERITIES)[number]);
-    setName(editing.name);
+    // A name a rule made (this one or an earlier one) is shown as the rule's
+    // name, not as typed text, so it follows the rule (the server applies the
+    // same test on save).
+    const made = isMadeMonitorName(
+      editing.kind as MonitorKind,
+      editing.table_name,
+      editing.name,
+      c,
+    );
+    setName(made ? "" : editing.name);
   }, [open, editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lakeTables = sources?.lakehouse.tables ?? [];
@@ -782,6 +812,23 @@ function NewMonitorDialog({
   }, [kind, column, timestampColumns]);
 
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
+  // The name a blank Name box gives, from the rule as it stands in the form.
+  const nameTable = sourceKind === "lakehouse" ? (selectedLake?.table ?? "") : table.trim();
+  const nameFromRule = nameTable
+    ? defaultMonitorName(kind, nameTable, {
+        column: column.trim(),
+        // A warehouse table's columns are typed into the one box.
+        columns:
+          sourceKind === "lakehouse"
+            ? columns
+            : column
+                .split(",")
+                .map((c) => c.trim())
+                .filter(Boolean),
+        max_age_minutes: Number(maxAge),
+        max_null_pct: Number(maxNull),
+      })
+    : "from the check";
   // Said under the box as it is typed; an empty box is said on Create.
   const timezone = editing?.timezone ?? null;
   const cronProblem =
@@ -1231,7 +1278,7 @@ function NewMonitorDialog({
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="from the check"
+                placeholder={nameFromRule}
               />
             </div>
           </div>

@@ -109,6 +109,33 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R606: a monitor that described an old problem under an old name
+
+**Why this round.** Found running the Data monitors guide's new tutorial ("watch a table") on 8080, on `tutorial.orders`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An incident showed the message it opened with, never the latest | S3 | The card cut the message out of the incident's title, written once when it opened. Every later failing run stored its message in `detail.last_message`, which nothing read. On 8080 an incident seen 1,025 times, last 20 minutes earlier, said "The table has no rows, or the timestamp column is empty." Every run since R238 had said the newest value "is not a date or time: EMEA", so the reader was sent to look at an empty table that was full. The cut was also at the first colon, so a monitor named "Revenue: daily" lost half its message. |
+| A name the rule made did not follow the rule | S3 | A blank name was made from the rule at creation ("orders · fresh within 24 h") and stored like a typed one; the edit dialog showed it as typed text and sent it back. After the limit was edited to 30 days, the list, the incident and the notification all kept "24 h": "Recovered: orders · fresh within 24 h — Newest row is 23.1 days old." |
+| The history's values had no unit | S4 | One column, "Value", for every check: a freshness run read "33286.69" (minutes), a null-rate run a bare percentage. |
+| The first fix left every name the bug had already reached stale | S3 | Found in the after-test on 8080. The first fix knew a made name by comparing it with the name the monitor's *current* rule makes. The tutorial's monitor had been edited to 30 days before the fix, so its stored "fresh within 24 h" matched no rule and read as typed: the edit dialog showed it in the Name box, and saving kept it, for good. Every install that edited a rule before this round was in the same state. |
+
+**What changed.**
+- **`dataMonitors/core.ts`.**
+  - `incidentMessages()`: the latest message, and the opening one when it differs. The opening message is taken from the detail, or else from the title after the monitor's name.
+  - `nameAfterRuleChange()`: a name that is still a made one is made again from the new rule; a typed name, then or now, stays.
+  - `isMadeMonitorName()`: a name is made when it has the shape a rule gives it, the table, a middle dot, then the check's own words with only the figure or the columns free ("orders · fresh within 24 h", "orders · unique (id, ordered_on)"). An extra word, another table or another case means typed. The dialog and the update both use it, so opening and saving a stale monitor renames it.
+  - `formatMonitorValue()` and `MONITOR_VALUE_LABEL`: an age, a percentage or a count, under a heading named for the check.
+- **The runner** stores `first_message` on a new incident.
+- **The update** applies the name rule from the stored row.
+- **The page:**
+  - the incident card leads with the latest message, plus "Opened with:" when the first differs;
+  - the edit dialog shows a made name as the box's placeholder, the live name from the rule as you edit it;
+  - the history heads its value column by check and formats each value.
+- **Checked:** `dataMonitorSays.test.ts`, 26 tests, the R238 incident and the stale tutorial name among them; the four monitor test files; lint; typecheck. Mutants: 25 of 26 killed in the first fix (the survivor is equivalent: a prefix cut one short leaves a space the message is trimmed of), 18 of 18 in the shape check.
+- **On 8080:** the R238 card leads with the EMEA message, with "Opened with: The table has no rows, or the timestamp column is empty." under it; the history heads its column "Age of newest row" and reads "23.1 days" and "2.8 h". The shape check was found there.
+- **Docs:** the Data monitors guide's new tutorial, the Name field, and how an incident reads.
+
 ### 2026-12-05 — R605: an Explain that counted every row four times
 
 **Why this round.** Found writing the Lakehouse guide's new tutorial ("your first table") on 8080: **Explain** on a `GROUP BY` over four rows read **16 rows scanned**.

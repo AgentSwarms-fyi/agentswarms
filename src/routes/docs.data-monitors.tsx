@@ -243,7 +243,7 @@ function DataMonitorsDocsPage() {
           },
           {
             name: "Name",
-            body: "Shown in the list, on the incident and in the notification.",
+            body: "Shown in the list, on the incident and in the notification. Left blank, the box shows the name the rule gives, and that name follows the rule when you edit it; a name you type stays as typed.",
             default: (
               <>
                 From the check, such as <C>orders · fresh within 24 h</C>
@@ -258,6 +258,130 @@ function DataMonitorsDocsPage() {
           },
         ]}
       />
+
+      <H2 id="first-monitor">Tutorial: watch a table in ten minutes</H2>
+      <P>
+        Two checks on one small table, a bad row that trips one of them and quietly satisfies the
+        other, and the incidents opening and closing as you put it right. It uses{" "}
+        <C>tutorial.orders</C>, the four orders from the{" "}
+        <DocLink to="/docs/lakehouse" hash="first-table">
+          lakehouse tutorial
+        </DocLink>
+        ; do its first three steps first if you have not. What follows is what one run on 5 December
+        2026 showed. Your ages will differ by however long ago the orders&apos; dates are.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Watch for staleness",
+            body: (
+              <>
+                In <strong>Data engineering → Data monitors</strong>, select{" "}
+                <strong>New monitor</strong>. Leave <strong>Lakehouse</strong>, pick{" "}
+                <C>tutorial.orders</C>, and leave the check on <strong>Freshness</strong>. The{" "}
+                <strong>Column</strong> list offers only <C>ordered_on · DATE</C>, the table&apos;s
+                one date column. Keep <C>1440</C> minutes, set <strong>Every</strong> to{" "}
+                <C>daily</C>, leave the name blank and <strong>Run once now</strong> ticked, and
+                select <strong>Create monitor</strong>. It fails at once: an open incident named{" "}
+                <C>orders · fresh within 24 h</C> reads{" "}
+                <em>Newest row is 23.1 days old; the limit is 24 h.</em> A date counts as midnight
+                UTC, and the newest order is dated 12 November.
+              </>
+            ),
+          },
+          {
+            title: "Watch for duplicates",
+            body: (
+              <>
+                Select <strong>New monitor</strong> again. The dialog keeps the table and the
+                schedule from the last one, since several checks on one table is the usual case.
+                Pick <strong>Uniqueness</strong>, tick <C>id</C>, and create it. The list shows{" "}
+                <C>orders · unique (id)</C>: <em>No duplicates on (id).</em>
+              </>
+            ),
+          },
+          {
+            title: "Add a bad row",
+            body: (
+              <>
+                In the Lakehouse <strong>Query</strong> tab, run{" "}
+                <C>
+                  INSERT INTO tutorial.orders VALUES (4, &apos;Initech&apos;, 55, DATE
+                  &apos;2026-12-05&apos;)
+                </C>
+                , with today&apos;s date. It answers <C>Count 1</C>: a lakehouse table keeps no
+                keys, so nothing stops a second order 4.
+              </>
+            ),
+          },
+          {
+            title: "Run both checks",
+            body: (
+              <>
+                Back in Data monitors, press <strong>Run now</strong> (the pulse icon) on each row.
+                Uniqueness alerts, <em>1 duplicate row on (id)</em>, and opens an incident.
+                Freshness passes, <em>Newest row is 2.8 h old</em>, closes its own incident and
+                sends <em>Recovered: orders · fresh within 24 h</em>. The bad row made a stale table
+                look fresh. Each check answers only its own question, which is why a table worth
+                watching usually has several.
+              </>
+            ),
+          },
+          {
+            title: "Put it right",
+            body: (
+              <>
+                Run <C>DELETE FROM tutorial.orders WHERE id = 4 AND amount = 55</C> (Count 1), then{" "}
+                <strong>Run now</strong> on both again. Uniqueness recovers and its incident closes;
+                freshness fails again and opens a new one. The bell holds every turn: each alert,
+                and each <em>Recovered</em>.
+              </>
+            ),
+          },
+          {
+            title: "Read the history",
+            body: (
+              <>
+                Press <strong>History</strong> (the clock) on the freshness row. Every run is there,
+                newest first, marked <C>manual</C> because you started them, with the{" "}
+                <strong>Age of newest row</strong> each one measured: <C>23.1 days</C>, <C>2.8 h</C>
+                , <C>23.1 days</C>.
+              </>
+            ),
+          },
+          {
+            title: "Acknowledge the incident",
+            body: (
+              <>
+                Press <strong>Acknowledge</strong> on the freshness incident. It gains an{" "}
+                <C>acknowledged</C> badge and keeps only <strong>Resolve</strong>. Run the check
+                again: the card now says <em>seen 2 times</em>, and no new notification is sent. An
+                incident notifies when it opens and when it closes, not on every failing run.
+              </>
+            ),
+          },
+          {
+            title: "Give it a rule it can meet",
+            body: (
+              <>
+                The sample never gets new orders, so a day is the wrong limit for it. Press{" "}
+                <strong>Edit</strong> (the pencil), set{" "}
+                <strong>Newest row must be younger than</strong> to <C>43200</C> (30 days), and
+                save. The row says <C>not run yet</C>, because a changed rule starts over, and the
+                name follows the rule, since you never typed one:{" "}
+                <C>orders · fresh within 30.0 days</C>. <strong>Run now</strong> passes,{" "}
+                <em>Newest row is 23.1 days old</em>, and the incident closes.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info" title="Cleaning up">
+        <strong>Pause</strong> (the two bars) stops a monitor&apos;s schedule and keeps its history;{" "}
+        <strong>Delete</strong> moves it to the trash, from which it can be restored. Left running,
+        the freshness check passes until the newest order is 30 days old (12 December in this run),
+        then opens an incident that each daily run extends.
+      </Callout>
 
       <H2 id="baselines">Baselines</H2>
       <P>
@@ -289,7 +413,9 @@ function DataMonitorsDocsPage() {
           on any connected channel (Slack, Teams, a webhook). Further failing runs extend it and
           count occurrences without notifying again. The first passing run resolves it and notifies
           &quot;Recovered&quot;. <strong>Acknowledge</strong> marks it seen;{" "}
-          <strong>Resolve</strong> closes it by hand.
+          <strong>Resolve</strong> closes it by hand. The card leads with what the latest failing
+          run said, and adds <em>Opened with:</em> and the first message when the failure has
+          changed since, as it does when a fix to the check turns one problem into another.
         </li>
         <li>
           <strong>Errors are not findings.</strong> A check that cannot answer — a timeout, a

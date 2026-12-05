@@ -429,3 +429,121 @@ export function defaultMonitorName(
       return `${table} · custom check`;
   }
 }
+
+/**
+ * The name a monitor keeps when its rule changes.
+ *
+ * FOUND IN R606. A name left blank was made from the rule once, at creation,
+ * and stored like a typed one: "orders · fresh within 24 h" kept that name
+ * after its limit became 30 days, and the next notification read "Recovered:
+ * orders · fresh within 24 h — Newest row is 23.1 days old." A name that is
+ * still the one the old rule made is remade from the new rule. A name the
+ * person typed, now or before, is theirs and stays.
+ */
+export function nameAfterRuleChange(args: {
+  kind: MonitorKind;
+  table: string;
+  currentName: string;
+  currentConfig: MonitorConfig;
+  nextConfig: MonitorConfig;
+  /** The name sent with the change; undefined when none was. */
+  sentName?: string;
+}): string {
+  const { kind, table, currentName, currentConfig, nextConfig } = args;
+  const sent = args.sentName?.trim();
+  if (sent && sent !== currentName) return sent;
+  const wasMade = isMadeMonitorName(kind, table, currentName, currentConfig);
+  return wasMade ? defaultMonitorName(kind, table, nextConfig) : currentName;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether a monitor's name is one defaultMonitorName() made, from this rule
+ * or an earlier one.
+ *
+ * FOUND IN R606 on 8080. Comparing with the current rule's name missed every
+ * monitor the bug had already reached: "orders · fresh within 24 h" was made
+ * from a 24-hour rule and stored before the limit became 30 days, so it no
+ * longer matched the rule's name and read as typed — stale for good. A made
+ * name has a fixed shape per kind (the table, a middle dot, then the kind's
+ * wording with only the rule's figure or columns varying), so the shape is
+ * what decides. Anything else (an extra word, another table) was typed.
+ */
+export function isMadeMonitorName(
+  kind: MonitorKind,
+  table: string,
+  name: string,
+  config: MonitorConfig,
+): boolean {
+  if (name === defaultMonitorName(kind, table, config)) return true;
+  const head = `^${escapeRe(table)} · `;
+  const column = String.raw`[^\s·(),]+`;
+  const shape: Record<MonitorKind, string> = {
+    freshness: String.raw`fresh within (\d+ min|\d+(\.\d)? h|\d+\.\d days)$`,
+    volume: "volume$",
+    schema: "schema$",
+    nulls: `nulls in ${column}$`,
+    uniqueness: `unique \\((${column}(, ${column})*)?\\)$`,
+    custom_sql: "custom check$",
+  };
+  return new RegExp(head + shape[kind]).test(name);
+}
+
+/** What a run's number is, per check: the history's column heading. */
+export const MONITOR_VALUE_LABEL: Record<MonitorKind, string> = {
+  freshness: "Age of newest row",
+  volume: "Rows",
+  schema: "Columns",
+  nulls: "Null share",
+  uniqueness: "Duplicate rows",
+  custom_sql: "Value",
+};
+
+/**
+ * A run's number as the check means it. FOUND IN R606: the history showed a
+ * freshness run as "33286.69", the age in minutes with no unit.
+ */
+export function formatMonitorValue(kind: MonitorKind, value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  switch (kind) {
+    case "freshness":
+      return describeMinutes(value);
+    case "nulls":
+      return `${fmt(value)}%`;
+    default:
+      return fmt(value);
+  }
+}
+
+/**
+ * What an incident says: the latest failing run's message, and the one it
+ * opened with when that was different.
+ *
+ * FOUND IN R606. The card showed only the message the incident opened with,
+ * cut from its title. An incident open for 62 days and seen 1,025 times said
+ * "The table has no rows, or the timestamp column is empty." while every run
+ * since had said the newest value "is not a date or time: EMEA" — the reader
+ * was told to look at an empty table that was full. Older incidents keep no
+ * opening message of their own; it is read from the title, after the
+ * monitor's name as it was then (the name may have changed since).
+ */
+export function incidentMessages(incident: {
+  title: string;
+  detail: unknown;
+  monitorName?: string | null;
+}): { latest: string; first: string | null } {
+  const d =
+    incident.detail && typeof incident.detail === "object"
+      ? (incident.detail as Record<string, unknown>)
+      : {};
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const name = incident.monitorName ?? null;
+  const fromTitle =
+    name && incident.title.startsWith(`${name}: `)
+      ? incident.title.slice(name.length + 2)
+      : incident.title.replace(/^[^:]+:\s*/, "");
+  const first = text(d.first_message) ?? text(fromTitle);
+  const latest = text(d.last_message) ?? first ?? "";
+  return { latest, first: first && first !== latest ? first : null };
+}

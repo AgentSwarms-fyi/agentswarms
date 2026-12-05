@@ -1294,6 +1294,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A data monitor says what it checks now** (R606). An open incident showed
+  only the message it opened with: one seen 1,025 times still said the table
+  had no rows, while every run since had said its column held text. The card
+  now leads with the latest failing run's message, and adds what it opened
+  with when that differs. A name left blank was made from the rule once and
+  kept when the rule changed, so a monitor edited to a 30-day limit still
+  read "fresh within 24 h", down to its "Recovered" notification. Such a
+  name now follows the rule, and one already left stale is put right the
+  next time the monitor is saved; a typed name stays. A run's history shows a
+  freshness value as an age ("23.1 days") under "Age of newest row", not
+  as minutes with no unit, and the same for each check.
 - **Explain says what a lakehouse query really read** (R605). Its header
   showed "rows scanned", which for a lakehouse table or a data-lake mount is
   the whole table once per engine thread, whatever the filter pruned: 16 for

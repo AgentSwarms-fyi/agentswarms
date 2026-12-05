@@ -15,6 +15,33 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R606: a data monitor says what it checks now, and the Data monitors tutorial
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 02:02 UTC build (before), following the Data monitors guide's new tutorial on `tutorial.orders`.
+
+- **Fixtures left:** monitors **orders · unique (id)** and the freshness monitor on `tutorial.orders` (daily); `tutorial.orders` back to its four rows (the duplicate was deleted).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Data monitors, first open | — | 8 monitors · 3 alerting · 3 open incidents. **R238 freshness on a text column**: card "The table has no rows, or the timestamp column is empty." (opened 62d ago, seen 1,025 times, last 20m ago) while its row's last run read "The newest value in this column is not a date or time: EMEA." — filed as R606 |
+| New monitor | Lakehouse, `tutorial.orders`, Freshness; Column offered only `ordered_on · DATE`; 1440; Every daily; name blank; Run once now → **Create monitor** | Incident **orders · fresh within 24 h**: "Newest row is 23.1 days old; the limit is 24 h."; notification the same |
+| New monitor again | Dialog reopened with `tutorial.orders` and daily kept; **Uniqueness**, tick `id` → Create | **orders · unique (id)** ok: "No duplicates on (id)." |
+| Lakehouse Query | `INSERT INTO tutorial.orders VALUES (4, 'Initech', 55, DATE '2026-12-05')` | Count 1 |
+| **Run now** (pulse) on both | — | Uniqueness alert "1 duplicate row on (id)." (toast, incident); freshness ok "Newest row is 2.8 h old." (toast), its incident closed; bell: "Recovered: orders · fresh within 24 h" |
+| Lakehouse Query | `DELETE FROM tutorial.orders WHERE id = 4 AND amount = 55` | Count 1 |
+| Run now on both | — | Uniqueness ok, incident closed, "Recovered: orders · unique (id)"; freshness alert again, a new incident |
+| **History** (clock) on freshness | — | Three runs, each `manual`; **Value** column "33286.69", "165.70", "33284.51" — minutes with no unit — filed as R606 |
+| **Acknowledge** | On the new freshness incident | `acknowledged` badge; Acknowledge gone, Resolve kept. Run now again: "seen 2 times", no new notification |
+| **Edit** (pencil) on freshness | Newest row must be younger than **43200**; the Name box held "orders · fresh within 24 h" as typed text → **Save changes** | Row "not run yet"; name still **orders · fresh within 24 h**. Run now: ok "Newest row is 23.1 days old."; incident closed; bell **"Recovered: orders · fresh within 24 h — tutorial.orders: Newest row is 23.1 days old."** — filed as R606 |
+
+After, on the 04:11 UTC build (R606's first fix):
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Data monitors, first open | — | **R238 freshness on a text column**: "The newest value in this column is not a date or time: EMEA. Freshness needs a timestamp column." then **Opened with: The table has no rows, or the timestamp column is empty.** (seen 1,027 times). The other two cards, whose message never changed, show one line |
+| **Edit** (pencil) on the tutorial's freshness monitor | — | Placeholder **orders · fresh within 30.0 days**, but the Name box still held **orders · fresh within 24 h**: a name made before the fix matched no current rule and read as typed. Not saved — filed as the shape check |
+| **History** (clock) on it | — | Column **Age of newest row**: 23.1 days, 23.1 days, 23.1 days, 23.1 days, **2.8 h**, 23.1 days (newest first, the two scheduled runs and the tutorial's manual ones) |
+
 ## 2026-12-05 — R605: Explain says what a lakehouse query read, and the Lakehouse tutorial
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 23:57 UTC build (before), following the Lakehouse guide's new tutorial as it was written, then on this round's build (02:02 UTC, after).

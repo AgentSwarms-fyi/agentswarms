@@ -342,9 +342,12 @@ function LakehouseDocsPage() {
           Row and column security
         </DocLink>
         ), <strong>Partition</strong> and <strong>Layout</strong> decide which files a filter opens,
-        and <strong>Monitor this table</strong> watches it for staleness or a drop in rows. To clean
-        up, press <strong>Drop</strong> on the table&apos;s toolbar. It asks first, and it cannot be
-        undone: the rows, the files and the history all go.
+        and <strong>Monitor this table</strong> watches it for staleness or a drop in rows (the{" "}
+        <DocLink to="/docs/data-monitors" hash="first-monitor">
+          next tutorial
+        </DocLink>{" "}
+        does that to this table). To clean up, press <strong>Drop</strong> on the table&apos;s
+        toolbar. It asks first, and it cannot be undone: the rows, the files and the history all go.
       </Callout>
 
       <H2 id="scaling">Scaling and limits</H2>
