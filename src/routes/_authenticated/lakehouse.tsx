@@ -442,9 +442,18 @@ function SchemaRail({
           );
           return (
             <div key={s.id}>
-              <div className="group flex items-center justify-between rounded-md px-1 py-1 hover:bg-muted">
+              {/* The row's actions wait for the pointer, and show as well
+                  when the keyboard is anywhere in the row: on the schema's
+                  own button or on an action. FOUND on 8080: Tab reached
+                  "New table" while it stayed invisible, so a keyboard user
+                  pressed buttons they could not see. Only keyboard focus
+                  counts (a click leaves focus here too, and the actions
+                  would stay after the pointer left); a screen with no hover
+                  shows them always. */}
+              <div className="group flex items-center justify-between rounded-md px-1 py-1 hover:bg-muted has-[:focus-visible]:bg-muted">
                 <button
                   className="flex min-w-0 flex-1 items-center gap-1 text-left text-sm"
+                  aria-expanded={open}
                   onClick={() =>
                     setOpenSchemas((prev) => {
                       const next = new Set(prev);
@@ -485,7 +494,7 @@ function SchemaRail({
                     </Badge>
                   )}
                 </button>
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
                   {!s.lake_source_id && !s.iceberg_catalog_id && (
                     <NewTableDialog schema={s.name} onCreated={onChanged} />
                   )}
@@ -494,6 +503,11 @@ function SchemaRail({
                       size="icon"
                       variant="ghost"
                       className="h-6 w-6"
+                      aria-label={
+                        s.lake_source_id || s.iceberg_catalog_id
+                          ? `Remove the mount ${s.name}`
+                          : `Drop schema ${s.name}`
+                      }
                       title={
                         s.lake_source_id || s.iceberg_catalog_id
                           ? "Remove this mount (the source's tables are not touched)"
@@ -2776,7 +2790,13 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-6 w-6" title="New table in this schema">
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-6 w-6"
+          title="New table in this schema"
+          aria-label={`New table in ${schema}`}
+        >
           <Plus className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>

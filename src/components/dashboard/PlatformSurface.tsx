@@ -64,7 +64,7 @@ export function PlatformSurface({ items, loading }: { items: SurfaceItem[]; load
                         bases" clipped to "Knowledge ba…", and a label that
                         cannot say its own name is worse than a two-line row. */}
                     <p className="text-sm font-medium leading-tight">{it.label}</p>
-                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100" />
                   </div>
                   {loading ? (
                     <p className="mt-1 h-4 w-20 animate-pulse rounded bg-muted" />

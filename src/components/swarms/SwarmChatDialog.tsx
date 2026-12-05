@@ -460,12 +460,13 @@ export function SwarmChatDialog({
                         >
                           <span className="truncate flex-1">{c.title}</span>
                           <button
-                            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                            className="opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 text-muted-foreground hover:text-destructive"
                             onClick={(ev) => {
                               ev.stopPropagation();
                               void deleteChat(c.id);
                             }}
                             title="Delete chat"
+                            aria-label={`Delete chat ${c.title}`}
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>

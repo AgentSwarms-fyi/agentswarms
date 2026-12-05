@@ -1565,6 +1565,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "what-is-kept",
         "text": "What is kept, and who can read it",
         "level": 3
+      },
+      {
+        "id": "keyboard",
+        "text": "Working from the keyboard",
+        "level": 2
       }
     ]
   },

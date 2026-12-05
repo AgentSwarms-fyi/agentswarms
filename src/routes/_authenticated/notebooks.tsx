@@ -393,7 +393,7 @@ function PythonLabCatalog({
                   <Badge variant="outline" className="text-[10px]">
                     {s.framework}
                   </Badge>
-                  <Sparkles className="h-3.5 w-3.5 text-primary opacity-0 transition group-hover:opacity-100" />
+                  <Sparkles className="h-3.5 w-3.5 text-primary opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100" />
                 </div>
                 <h3 className="text-sm font-semibold leading-snug">{s.title}</h3>
                 <p className="mt-1 flex-1 text-xs leading-relaxed text-muted-foreground">{s.tag}</p>
@@ -461,8 +461,9 @@ function PythonLabCatalog({
                 <button
                   type="button"
                   title="Delete notebook"
+                  aria-label={`Delete notebook ${nb.title}`}
                   onClick={() => onDelete(nb.id)}
-                  className="absolute bottom-3 right-3 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
+                  className="absolute bottom-3 right-3 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

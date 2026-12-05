@@ -282,8 +282,9 @@ function BiPageTabs({
             {!readOnly && pages.length > 1 && (
               <button
                 type="button"
-                className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
                 title="Delete page"
+                aria-label={`Delete page ${p.name}`}
                 onClick={async (e) => {
                   e.stopPropagation();
                   if (

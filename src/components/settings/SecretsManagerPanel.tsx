@@ -235,7 +235,7 @@ export function SecretsManagerPanel() {
                         {copiedId === s.id ? (
                           <Check className="h-3 w-3 text-emerald-500" />
                         ) : (
-                          <Copy className="h-3 w-3 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
+                          <Copy className="h-3 w-3 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100" />
                         )}
                       </button>
                     </TableCell>

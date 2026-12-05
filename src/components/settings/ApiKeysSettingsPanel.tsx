@@ -206,7 +206,7 @@ function CategoryCard({
         <p className="text-sm font-medium text-foreground">{category.label}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{category.description}</p>
       </div>
-      <span className="mt-auto flex items-center gap-1 pt-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="mt-auto flex items-center gap-1 pt-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
         <Settings2 className="h-3 w-3" /> Manage
       </span>
     </button>

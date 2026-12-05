@@ -212,6 +212,22 @@ function DashboardFindingDoc() {
         favourites stay, and your own work is listed by when it last changed again.
       </P>
 
+      <H2 id="keyboard">Working from the keyboard</H2>
+      <P>
+        Lists keep their rows quiet: a row&apos;s own buttons, such as delete, edit, copy or a
+        schema&apos;s <strong>New table</strong>, wait out of sight until they are wanted. The
+        pointer over a row brings them up, and so does the keyboard. Tab onto a row and its buttons
+        appear; Tab again to move through them, and they stay while focus is anywhere in the row.
+        Each one is named for what it acts on (&ldquo;Delete notebook Q3 churn&rdquo;, not just
+        &ldquo;Delete&rdquo;), so a screen reader can tell the rows apart. On a touch screen, which
+        has no pointer to hover with, they are always shown.
+      </P>
+      <P>
+        A click does not keep them up: the buttons follow the pointer away, and appear for focus
+        only when it came from the keyboard. Menus that open on hover, like <strong>More</strong> on
+        the home page, open when Tab reaches them too.
+      </P>
+
       <NextPrev current="/docs/dashboard/finding-work" />
     </>
   );

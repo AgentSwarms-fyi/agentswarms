@@ -520,7 +520,7 @@ function PyNotebookPage() {
                   {cell.type === "code" ? "Python" : "Markdown"}
                 </Badge>
                 <span className="text-[10px] text-muted-foreground">#{idx + 1}</span>
-                <div className="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                <div className="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
                   {cell.type === "markdown" && (
                     <Button
                       size="sm"
@@ -643,7 +643,7 @@ function PyNotebookPage() {
               )}
 
               {/* Add-below strip */}
-              <div className="flex justify-center gap-2 border-t border-border/40 py-1 opacity-0 transition group-hover:opacity-100">
+              <div className="flex justify-center gap-2 border-t border-border/40 py-1 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"

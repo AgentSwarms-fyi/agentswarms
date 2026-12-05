@@ -1359,16 +1359,18 @@ function DataSqlPage({
                     />
                     <button
                       onClick={() => handleOpenSemantics(d)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-primary dark:text-muted-foreground"
+                      className="opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 p-1 text-slate-400 hover:text-primary dark:text-muted-foreground"
                       title="Edit semantic layer"
+                      aria-label={`Edit the semantic layer of ${d.name}`}
                     >
                       <BookOpen className="h-3 w-3" />
                     </button>
                     {!d.is_sample && d.user_id === user?.id && (
                       <button
                         onClick={() => setDeleteTarget({ id: d.id, name: d.name })}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-600 dark:text-muted-foreground dark:hover:text-red-400"
+                        className="opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 p-1 text-slate-400 hover:text-red-600 dark:text-muted-foreground dark:hover:text-red-400"
                         title="Delete"
+                        aria-label={`Delete ${d.name}`}
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -1847,7 +1849,7 @@ function DataSqlPage({
                           e.stopPropagation();
                           handleDeleteMetric(m.id);
                         }}
-                        className="ml-1 opacity-0 group-hover:opacity-100 hover:text-red-600"
+                        className="ml-1 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-600"
                       >
                         <Trash2 className="h-2 w-2" />
                       </button>

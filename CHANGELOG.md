@@ -1294,6 +1294,26 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **What hover shows, the keyboard shows too** (R609). Twenty-four more
+  controls across the app waited for the pointer the way the Lakehouse's
+  schema actions did: delete on datasets, folders, dashboard pages,
+  notebooks, chats, MCP servers, MCP projects and query history; a notebook
+  cell's toolbar and its add-below strip; a chat message's copy and edit;
+  the semantic-layer button on a dataset. Each now shows while keyboard
+  focus is in its row and always on a touch screen, and the buttons that
+  act on one item name it ("Delete notebook Q3 churn"). The home page's
+  **More** menu opens when Tab reaches it; it could not be opened from the
+  keyboard at all. Escape closes it and puts focus back on **More**. A test
+  now fails on any new control that only hover reveals.
+- **The Lakehouse's schema actions show for the keyboard** (R608). In the
+  Object explorer, a schema's **New table** and **Drop schema** (or
+  **Remove mount**) buttons appeared only under the pointer: Tab reached
+  them while they stayed invisible, and a touch screen had no hover to
+  show them by.
+  They now show while keyboard focus is anywhere in the schema's row, and
+  always on a screen with no hover. Each names its schema to a screen
+  reader ("New table in analytics"), and the schema's toggle says whether
+  it is open.
 - **A pipeline run's log tells each attempt once** (R607). The live log a
   run streams was left in place when the run ended, and the full output
   appended after it, so every run longer than a few seconds opened with its

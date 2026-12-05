@@ -15,6 +15,46 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-05 — R609: what hover shows, the keyboard shows too
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 08:38 UTC build (after). Before this round the scanner flagged the 17 files these controls live in. Each was read from source: an `opacity-0` or `invisible` control with only a `group-hover` reveal.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Home page → header | Focus **Docs**, then Tab | Focus on **More**; the menu visible at opacity 1, the chevron turned |
+| The same | Tab once more | Focus on **Architecture**, inside the menu. Before, the menu stayed `invisible` and Tab skipped its links |
+| The same | Escape | **Found:** nothing happened; the menu stayed open over the hero until focus moved away. Fixed in this round; checked on the 10:26 UTC build (below) |
+| Developer workspace → My notebooks | Tab onto the first card, then Tab | **Delete notebook R406 kernel image check** at opacity 1 from the first Tab, focused by the second. The other six cards' deletes at 0 |
+| BI Workspace → folders | Tab onto `r214 after`, then Tab | **Delete folder r214 after** at opacity 1, then focused |
+| Agent Chat → messages | Tab into the last answer | Its Copy, Regenerate and Delete at opacity 1; the three earlier messages' rows at 0 |
+| Developer workspace, 375 px touch viewport | Load the page, touch nothing | `(hover: none)` true; every notebook's delete at opacity 1 |
+
+**The More menu's Escape, on the 10:26 UTC build.**
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Home page → header | Focus **Docs**, Tab, then Escape | The menu opened at visibility visible, then hid at opacity 0; focus stayed on **More** |
+| The same | Enter on **More** | The menu opened again |
+| The same | Tab into the menu, then Escape | The menu hid; focus went back to **More** |
+| The same | Shift+Tab to **Docs**, then Tab | Back on **More**, the menu opened: leaving re-arms it |
+
+## 2026-12-05 — R608: the Lakehouse's schema actions show for the keyboard
+
+Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 06:26 UTC build (before) and the 08:38 UTC build (after).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Lakehouse → Object explorer | Click in **Search schemas and tables…**, then Tab, Tab | Focus on the `analytics` row's **New table in this schema** (`:focus-visible` true); the row's actions at computed opacity **0**: nothing on screen showed where focus was |
+| The same | Tab once more | Focus on **Drop schema and everything in it**, opacity still **0**; its accessible name the title alone, the same on every schema row |
+
+**After, on the 08:38 UTC build.** The page took about 70 s to list schemas, the lake engine's first start after the restart.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Lakehouse → Object explorer | Click in the search box, then Tab, Tab | Focus on **New table in analytics** (named so); the actions at opacity **1**, the row in its hover background, the pointer still over the search box |
+| The same | Tab once more | Focus on **Drop schema analytics**, actions at opacity **1** |
+| The same | Click `bikeshare` with the mouse, move the pointer to the editor | The schema opens (`aria-expanded` true); focus stays on its toggle with `:focus-visible` false; the actions at opacity **0**, the row background clear |
+
 ## 2026-12-05 — R607: a pipeline run's log tells each attempt once, and the ETL tutorial
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size, on the 04:11 UTC build (before), following the ETL guide's new tutorial as it was being written.

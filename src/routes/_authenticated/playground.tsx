@@ -3269,7 +3269,7 @@ function MessageBubble({
           {/* Hover-revealed action row — hidden while a response is streaming
               so actions can't target a message mid-turn. */}
           {!disabled && (
-            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
               <button
                 type="button"
                 onClick={handleCopy}

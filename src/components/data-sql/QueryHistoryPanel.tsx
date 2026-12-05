@@ -110,8 +110,9 @@ export function QueryHistoryPanel({
                 <span className="shrink-0">{describeFreshness(e.created_at)?.relative}</span>
                 <button
                   type="button"
-                  className="shrink-0 opacity-0 transition-opacity hover:text-destructive group-hover/hist:opacity-100"
+                  className="shrink-0 opacity-0 transition-opacity hover:text-destructive group-hover/hist:opacity-100 group-has-[:focus-visible]/hist:opacity-100 [@media(hover:none)]:opacity-100"
                   title="Remove from history"
+                  aria-label="Remove this query from history"
                   onClick={(ev) => {
                     ev.stopPropagation();
                     void deleteQueryHistoryEntry(e.id)

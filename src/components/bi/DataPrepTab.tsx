@@ -1117,8 +1117,9 @@ export function DataPrepTab() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-5 w-5 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-destructive"
+                        className="h-5 w-5 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 hover:text-destructive"
                         title={`Delete dataset "${d.name}"`}
+                        aria-label={`Delete dataset ${d.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           setDeleteTarget({ id: d.id, name: d.name });
@@ -1313,7 +1314,7 @@ export function DataPrepTab() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-5 shrink-0 px-1.5 text-[9px] text-muted-foreground opacity-0 transition group-hover/ext:opacity-100"
+                                  className="h-5 shrink-0 px-1.5 text-[9px] text-muted-foreground opacity-0 transition group-hover/ext:opacity-100 group-has-[:focus-visible]/ext:opacity-100 [@media(hover:none)]:opacity-100"
                                   disabled={Boolean(importingKey)}
                                   onClick={() => void importExternal(conn, t)}
                                   title="Import a snapshot (up to 1,000 rows) as a local table"

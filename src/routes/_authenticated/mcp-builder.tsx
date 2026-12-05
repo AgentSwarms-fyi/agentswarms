@@ -223,7 +223,7 @@ function McpBuilderPage() {
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-destructive"
+                  className="h-7 w-7 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 hover:text-destructive"
                   onClick={() => setPendingDelete(app)}
                   aria-label={`Delete ${app.name}`}
                 >
@@ -265,7 +265,7 @@ function McpBuilderPage() {
                 <Link
                   to="/mcp-builder/$appId"
                   params={{ appId: app.id }}
-                  className="inline-flex items-center gap-1 font-medium text-primary opacity-0 transition group-hover:opacity-100"
+                  className="inline-flex items-center gap-1 font-medium text-primary opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   Open <ArrowUpRight className="h-3 w-3" />
                 </Link>

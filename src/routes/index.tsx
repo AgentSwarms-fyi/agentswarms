@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
@@ -95,19 +96,48 @@ function HoverMoreMenu() {
     { to: "/about", label: "About" },
     { to: "/contact", label: "Contact" },
   ] as const;
+  // The menu opens for the pointer and for focus. Escape closes it where it
+  // is, focus going back to More, until the pointer or focus leaves; More
+  // pressed again opens it. FOUND IN R609 on 8080: once Tab could open it,
+  // nothing but moving away closed it, and it covers the page beneath.
+  const [dismissed, setDismissed] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div className="group relative hidden sm:inline-flex">
+    <div
+      className="group relative hidden sm:inline-flex"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || dismissed) return;
+        setDismissed(true);
+        trigger.current?.focus();
+      }}
+      onMouseLeave={() => setDismissed(false)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDismissed(false);
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
+        onClick={() => setDismissed(false)}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         More
-        <ChevronDown className="h-3 w-3 transition group-hover:rotate-180" />
+        <ChevronDown
+          className={
+            dismissed
+              ? "h-3 w-3 transition"
+              : "h-3 w-3 transition group-hover:rotate-180 group-focus-within:rotate-180"
+          }
+        />
       </button>
       {/* invisible bridge so the menu doesn't collapse between trigger & panel */}
       <div className="pointer-events-none absolute left-0 right-0 top-full h-2 group-hover:pointer-events-auto" />
       <div
-        className="invisible absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 rounded-xl border border-border/60 bg-popover/95 p-1 opacity-0 shadow-2xl backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100"
+        className={
+          dismissed
+            ? "invisible absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 rounded-xl border border-border/60 bg-popover/95 p-1 opacity-0 shadow-2xl backdrop-blur-xl transition-all duration-150"
+            : "invisible absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 rounded-xl border border-border/60 bg-popover/95 p-1 opacity-0 shadow-2xl backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        }
         role="menu"
       >
         {items.map((it) => (

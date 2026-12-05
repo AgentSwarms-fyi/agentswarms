@@ -219,12 +219,13 @@ function LakehouseDocsPage() {
             body: (
               <>
                 Hover over <C>tutorial</C> in the Object explorer and press the <strong>+</strong>{" "}
-                that appears beside it (<em>New table in this schema</em>). Keep{" "}
-                <strong>Define columns</strong> and name the table <C>orders</C>. The first column,{" "}
-                <C>id</C> <C>INTEGER</C>, is already there. Press <strong>Add column</strong> three
-                times for <C>customer</C> <C>VARCHAR</C>, <C>amount</C> <C>DECIMAL(18,4)</C> and{" "}
-                <C>ordered_on</C> <C>DATE</C>. Press <strong>Create table</strong>, and the schema
-                shows <C>(1)</C>.
+                that appears beside it (<em>New table in this schema</em>). From the keyboard, Tab
+                onto the schema and once more; the <strong>+</strong> shows while focus is in the
+                row, and a touch screen shows it always. Keep <strong>Define columns</strong> and
+                name the table <C>orders</C>. The first column, <C>id</C> <C>INTEGER</C>, is already
+                there. Press <strong>Add column</strong> three times for <C>customer</C>{" "}
+                <C>VARCHAR</C>, <C>amount</C> <C>DECIMAL(18,4)</C> and <C>ordered_on</C> <C>DATE</C>
+                . Press <strong>Create table</strong>, and the schema shows <C>(1)</C>.
               </>
             ),
           },

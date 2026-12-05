@@ -416,8 +416,9 @@ function BiWorkspacePage() {
                       <button
                         type="button"
                         title="Delete folder"
+                        aria-label={`Delete folder ${f.name}`}
                         onClick={() => void removeFolder(f)}
-                        className="opacity-0 transition group-hover/f:opacity-100 hover:text-destructive"
+                        className="opacity-0 transition group-hover/f:opacity-100 group-has-[:focus-visible]/f:opacity-100 [@media(hover:none)]:opacity-100 hover:text-destructive"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -562,7 +563,7 @@ function BiWorkspacePage() {
                               {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
                             </span>
                             <span
-                              className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100"
+                              className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <StarButton kind="dashboard" id={d.id} name={d.name} />

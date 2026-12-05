@@ -109,6 +109,55 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-05 — R609: twenty-four more controls only the pointer could see
+
+**Why this round.** Asked for by name after R608: show hover-only actions on keyboard focus everywhere.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Destructive buttons the keyboard reached unseen | S3 | Delete on a dataset (Data prep and the SQL page's list), a BI folder, a dashboard page, a notebook, a swarm chat, an MCP server, an MCP project, a query-history entry and a saved metric: each `opacity-0` until its row was hovered, each still in the tab order. Every one asks first or is undoable except the history entry and the saved metric, which go on the press. |
+| A notebook cell's toolbar and add-below strip | S3 | Edit, move up, move down, delete and "+ Code / + Markdown" under every cell were hover-only, so a keyboard user could not see how to move or add a cell from the cell they were typing in. |
+| A chat message's actions | S3 | Copy, edit and resend in the Playground: hover-only. |
+| The home page's More menu | S3 | `invisible` until hovered. `visibility: hidden` takes the links out of the tab order, so the menu could not be opened from the keyboard at all; the More button did nothing on Enter. |
+| Buttons named the same on every row | S4 | Delete folder, Delete page, Delete notebook, Delete chat, the dataset's Delete and Edit semantic layer, Remove from history: a title alone, the same on every row, so a screen reader's list of buttons could not tell the rows apart. |
+| Hover hints with nothing to press | S4 | The arrow on a platform tile, Manage on an API-key category, the copy icon beside a secret's reference, the sparkle on a sample notebook, an image's source caption: decoration on a link or button that showed for the pointer only. |
+| The More menu, once Tab opened it, would not close | S4 | Found on 8080 after the fix. Escape did nothing; only moving focus away closed the menu, and it covers the hero beneath. Content that appears on focus should close where it is. |
+
+**What changed.**
+- **One recipe everywhere:** `group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100` beside each `group-hover:opacity-100` (with the group's name where it has one: `/ext`, `/hist`, `/f`). Keyboard focus anywhere in the row shows it; a click does not keep it; a touch screen shows it always. The decoration follows too, so focus looks like hover.
+- **The More menu** opens on `group-focus-within`: there a click should open it, so any focus counts. Escape closes it and puts focus back on **More**, and it stays closed until the pointer or focus leaves it or **More** is pressed.
+- **Names:** each button that acts on one row names it ("Delete notebook Q3 churn", "Edit the semantic layer of orders").
+- **Kept, with a reason:** the corner a chart is resized by dragging, `aria-hidden` and a pointer gesture with nothing to press.
+- **Checked:** `revealOnFocus.test.ts`, 12 tests. It scans every `className` in `src`, a `cn()` list split over lines as one, and fails on a hover reveal with no focus counterpart; it keeps a known list that must shrink. Run over the files as they were before this round it flags all 17 (the Lakehouse page among them). One more test pins the More menu's Escape. Tailwind 4.3 compiled each new variant, the named groups included.
+- **Docs:** Finding your work gains "Working from the keyboard".
+
+**On 8080** (the 08:38 UTC build):
+- **Home page:** Tab from Docs onto **More** opened the menu (visibility visible, opacity 1, the chevron turned), and the next Tab landed on **Architecture** inside it.
+- **Notebooks:** Tab onto the first card showed its **Delete notebook R406 kernel image check**, and the next Tab focused it at opacity 1. The other cards stayed at 0.
+- **BI Workspace:** Tab onto the `r214 after` folder showed **Delete folder r214 after**.
+- **Agent Chat:** Tab into the last message showed its Copy, Regenerate and Delete; the three earlier messages' rows stayed at 0.
+- **Touch screen:** a 375 px touch viewport (`(hover: none)` true) showed every notebook's delete with nothing focused.
+- **Escape** (the 10:26 UTC build): on **More**, Escape hid the menu with focus left on **More**, and Enter opened it again. From inside the menu, Escape hid it and put focus back on **More**. Shift+Tab away and Tab back opened it.
+
+### 2026-12-05 — R608: schema actions the keyboard reached and could not see
+
+**Why this round.** Asked for by name: show the Lakehouse schema actions on keyboard focus.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A schema's actions were invisible to the keyboard | S3 | In the Object explorer each schema row holds **New table in this schema** and **Drop schema** (or **Remove the mount**), at `opacity-0` until the pointer is over the row. On 8080, Tab from the search box went to the `analytics` toggle, then to New table: `:focus-visible` true, the actions' computed opacity `"0"`. One more Tab put focus on the invisible **Drop schema and everything in it**, opacity still `"0"`. Pressing it asks first, so nothing is lost by accident, but a keyboard user worked blind beside a destructive button. A touch screen has no hover to show them by. |
+| They did not say which schema | S4 | Both icon buttons were named by their `title` alone, "New table in this schema", the same on every row, so a screen reader's list of buttons could not tell the schemas apart. The schema's toggle did not say whether it was open. |
+
+**What changed.**
+- **The actions** show on hover, while keyboard focus (`:focus-visible`) is anywhere in the row, the toggle or an action, and always where the screen has no hover. Not on any focus: a click leaves focus on the toggle, and the actions would stay up after the pointer left.
+- **The row** takes the hover background under keyboard focus too, so the row being acted on is plain.
+- **Names:** `aria-label` "New table in analytics", "Drop schema analytics", "Remove the mount lake_orders"; the toggle has `aria-expanded`.
+- **Docs:** the Lakehouse tutorial's "Define a table" step says how to reach the **+** from the keyboard.
+- **Checked:** `lakehouseSchemaActionsFocus.test.ts`, 6 tests.
+- **The same pattern elsewhere:** about two dozen other hover-only reveals across the app had the same gap; R609, above, fixed them.
+
+**On 8080** (the 08:38 UTC build): Tab from the search box onto **New table in analytics**, then **Drop schema analytics**: the actions at opacity 1 and the row in its hover background each time, with the pointer over the search box. A mouse click on `bikeshare` with the pointer then moved away: the toggle holds focus (`:focus-visible` false), `aria-expanded` true, the actions at opacity 0.
+
 ### 2026-12-05 — R607: a run log that told its start twice, and a run the list did not show
 
 **Why this round.** Found running the ETL guide's new tutorial ("load only what changed") on 8080, with the **Incremental load with watermark** sample.

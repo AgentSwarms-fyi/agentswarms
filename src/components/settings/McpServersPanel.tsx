@@ -451,7 +451,7 @@ export function McpServersPanel({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity"
                       aria-label={`Remove ${server.name}`}
                       title="Remove"
                       onClick={() => removeServer(server.id)}

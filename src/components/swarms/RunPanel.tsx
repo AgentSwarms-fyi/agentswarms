@@ -719,7 +719,7 @@ function MediaGallery({ images, compact }: { images: FoundImage[]; compact?: boo
                 (e.currentTarget.parentElement as HTMLElement).style.display = "none";
               }}
             />
-            <span className="absolute bottom-0 left-0 right-0 truncate bg-background/80 px-1.5 py-0.5 text-[9px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+            <span className="absolute bottom-0 left-0 right-0 truncate bg-background/80 px-1.5 py-0.5 text-[9px] text-muted-foreground opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
               {img.source}
             </span>
           </a>
