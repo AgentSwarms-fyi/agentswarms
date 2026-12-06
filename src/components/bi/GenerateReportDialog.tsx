@@ -285,7 +285,7 @@ export function GenerateReportDialog({
                     if (v !== LOCAL_SOURCE_KEY) ctx.ensureSchema(v);
                   }}
                 >
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger className="h-9" aria-label="Source">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Database className="h-3.5 w-3.5 shrink-0 text-primary" />
                       <SelectValue />
@@ -304,7 +304,7 @@ export function GenerateReportDialog({
             <div className="space-y-1.5">
               <Label className="text-xs">Table</Label>
               <Select value={selectedTable} onValueChange={setTable}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="h-9" aria-label="Table">
                   <SelectValue placeholder={gen.notReady ?? "Pick a table…"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -327,6 +327,7 @@ export function GenerateReportDialog({
               <Label className="text-xs">What is the report for? (optional)</Label>
               <Textarea
                 rows={3}
+                aria-label="What is the report for? (optional)"
                 placeholder="The monthly pack the finance team reviews — headline revenue, the split by region, and the line-level detail behind it."
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
@@ -363,6 +364,7 @@ export function GenerateReportDialog({
                     <Checkbox
                       checked={picked.has(i)}
                       disabled={building}
+                      aria-label={`Build the section ${s.heading}`}
                       onCheckedChange={(v) => {
                         const next = new Set(picked);
                         if (v) next.add(i);

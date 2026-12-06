@@ -1611,7 +1611,7 @@ export function BiBuilderPane({
         Data source
       </Label>
       <Select value={sourceKey} onValueChange={changeSource}>
-        <SelectTrigger className="h-8 text-xs">
+        <SelectTrigger aria-label="Data source" className="h-8 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -1737,6 +1737,7 @@ export function BiBuilderPane({
                     Widget title
                   </Label>
                   <Input
+                    aria-label="Widget title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Revenue by month"
@@ -2084,6 +2085,7 @@ export function BiBuilderPane({
                                     Max (optional)
                                   </Label>
                                   <Input
+                                    aria-label="Max (optional)"
                                     value={maxInput}
                                     onChange={(e) => setMaxInput(e.target.value)}
                                     className="h-8 text-xs"
@@ -2097,6 +2099,7 @@ export function BiBuilderPane({
                                   Label
                                 </Label>
                                 <Input
+                                  aria-label="Label"
                                   value={kpiLabel}
                                   onChange={(e) => setKpiLabel(e.target.value)}
                                   className="h-8 text-xs"
@@ -2142,6 +2145,7 @@ export function BiBuilderPane({
                             Widget title
                           </Label>
                           <Input
+                            aria-label="Widget title"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder="e.g. Revenue by month"
@@ -2162,7 +2166,10 @@ export function BiBuilderPane({
                                   if (v !== "full" && !incColumn) setIncColumn(dateColumns[0]);
                                 }}
                               >
-                                <SelectTrigger className="h-8 text-xs">
+                                <SelectTrigger
+                                  aria-label="Scheduled refresh"
+                                  className="h-8 text-xs"
+                                >
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -2178,7 +2185,7 @@ export function BiBuilderPane({
                                 onValueChange={setIncColumn}
                                 disabled={!incDays}
                               >
-                                <SelectTrigger className="h-8 text-xs">
+                                <SelectTrigger aria-label="Date column" className="h-8 text-xs">
                                   <SelectValue placeholder="Date column" />
                                 </SelectTrigger>
                                 <SelectContent>

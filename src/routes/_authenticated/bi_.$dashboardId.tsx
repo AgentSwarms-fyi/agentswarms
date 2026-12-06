@@ -238,6 +238,7 @@ function BiPageTabs({
         if (!readOnly && editingId === p.id) {
           return (
             <input
+              aria-label={`New name for ${p.name}`}
               key={p.id}
               autoFocus
               value={draft}
@@ -1735,6 +1736,7 @@ function BiProjectPage() {
                 <h1 className="min-w-0 truncate text-[15px] font-semibold">{row.name}</h1>
               ) : (
                 <Input
+                  aria-label="Dashboard name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onBlur={() => void saveName()}
@@ -2517,6 +2519,7 @@ function ImageWidgetDialog({
           <div className="space-y-1.5">
             <Label>Title</Label>
             <Input
+              aria-label="Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Company logo"
@@ -2544,6 +2547,7 @@ function ImageWidgetDialog({
             <div className="space-y-1.5">
               <Label>Image URL</Label>
               <Input
+                aria-label="Image URL"
                 value={src.startsWith("data:") ? "" : src}
                 onChange={(e) => setSrc(e.target.value)}
                 placeholder="https://my-bucket.s3.amazonaws.com/logo.png"
@@ -2555,7 +2559,12 @@ function ImageWidgetDialog({
           ) : (
             <div className="space-y-1.5">
               <Label>Image file (max 3 MB)</Label>
-              <Input type="file" accept="image/*" onChange={onFile} />
+              <Input
+                aria-label="Image file (max 3 MB)"
+                type="file"
+                accept="image/*"
+                onChange={onFile}
+              />
               {src.startsWith("data:") && (
                 <p className="text-[11px] text-muted-foreground">
                   Image loaded — stored with the dashboard.
@@ -2593,6 +2602,7 @@ function ImageWidgetDialog({
             <div className="space-y-1.5">
               <Label>Link (optional)</Label>
               <Input
+                aria-label="Link (optional)"
                 value={href}
                 onChange={(e) => setHref(e.target.value)}
                 placeholder="https://…"

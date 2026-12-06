@@ -513,7 +513,7 @@ export function ApiKeysSettingsPanel() {
                   <div className="space-y-1.5">
                     <Label className="text-xs">Swarm</Label>
                     <Select value={targetSwarmId} onValueChange={setTargetSwarmId}>
-                      <SelectTrigger className="h-9">
+                      <SelectTrigger aria-label="Swarm" className="h-9">
                         <SelectValue placeholder="Pick a swarm" />
                       </SelectTrigger>
                       <SelectContent>
@@ -528,6 +528,7 @@ export function ApiKeysSettingsPanel() {
                   <div className="space-y-1.5">
                     <Label className="text-xs">Name</Label>
                     <Input
+                      aria-label="Name"
                       className="h-9"
                       value={keyName}
                       onChange={(e) => setKeyName(e.target.value)}
@@ -540,7 +541,7 @@ export function ApiKeysSettingsPanel() {
                       value={String(expiryDays)}
                       onValueChange={(v) => setExpiryDays(Number(v))}
                     >
-                      <SelectTrigger className="h-9">
+                      <SelectTrigger aria-label="Expires" className="h-9">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

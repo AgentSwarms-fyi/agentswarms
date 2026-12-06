@@ -661,6 +661,7 @@ with agentswarms.start_run("churn-v2", params={"lr": 0.01}) as run:
                                               </p>
                                               <div className="flex flex-wrap items-center gap-2">
                                                 <select
+                                                  aria-label="Model to register into"
                                                   className="h-8 rounded-md border bg-background px-2 text-xs"
                                                   value={target[r.id] ?? ""}
                                                   onChange={(e) =>

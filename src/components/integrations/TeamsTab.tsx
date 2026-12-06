@@ -381,7 +381,7 @@ export function TeamsTab() {
                       })
                     }
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Answers with">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -398,7 +398,7 @@ export function TeamsTab() {
                       value={draft.target_id}
                       onValueChange={(v) => setDraft({ ...draft, target_id: v })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="Which one">
                         <SelectValue placeholder="Pick…" />
                       </SelectTrigger>
                       <SelectContent>

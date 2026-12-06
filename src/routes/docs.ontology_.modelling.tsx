@@ -8,6 +8,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -48,6 +49,31 @@ function OntologyModellingPage() {
         eyebrow="Data & analytics"
         title="Modelling a business"
         description="How to choose object types, properties, links, metrics, rules and actions, with examples from the Northwind Outfitters sample. Every expression here has been run on the sample, so what you copy works."
+      />
+
+      <H2 id="modelling-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            The <strong>Northwind Outfitters</strong> sample, to try each example as you read: under{" "}
+            <strong>Analysis → Enterprise Ontology</strong> it is created in one click, six tables
+            and a full model, and it is yours to change. A second copy is called{" "}
+            <em>Northwind Outfitters 2</em>.
+          </>,
+          <>
+            For your own model, the tables in the lakehouse, in a schema you own or were given: a
+            type binds to a lakehouse table, one row per object (
+            <DocLink to="/docs/ontology" hash="binding">
+              Binding to the lakehouse
+            </DocLink>
+            ).
+          </>,
+          <>
+            For an action that writes, write access to that table&apos;s schema: an action changes
+            data through the lakehouse as the person who runs it, or as the owner when it waited for
+            the owner&apos;s approval.
+          </>,
+        ]}
       />
 
       <H2 id="types">Object types: the nouns</H2>

@@ -421,6 +421,7 @@ function SchemaRail({
           <DatabaseIcon className="h-3.5 w-3.5" /> Object explorer
         </div>
         <Input
+          aria-label="Search schemas and tables"
           placeholder="Search schemas and tables…"
           className="h-8"
           value={filter}
@@ -772,6 +773,7 @@ function QueryTab({
               line, so the ask bar costs 40px instead of three stacked rows. */}
           <div className="flex flex-wrap items-center gap-2">
             <Input
+              aria-label="Ask in plain language"
               className="h-8 w-full min-w-40 flex-1 sm:w-auto"
               value={nl}
               onChange={(e) => setNl(e.target.value)}
@@ -798,6 +800,7 @@ function QueryTab({
           </div>
           {explanation && <p className="text-xs text-muted-foreground">{explanation}</p>}
           <Textarea
+            aria-label="SQL statement"
             ref={areaRef}
             value={sql}
             onChange={(e) => setSql(e.target.value)}
@@ -818,6 +821,7 @@ function QueryTab({
             {spark?.configured && (
               <Select value={engine} onValueChange={(v) => setEngine(v as "duckdb" | "spark")}>
                 <SelectTrigger
+                  aria-label="Where the statement runs"
                   className="h-9 w-44"
                   title="Where the statement runs: this worker's lakehouse engine, or the Spark cluster the ETL engine uses — one query spread across the cluster's executors, in Spark's SQL dialect"
                 >
@@ -1656,7 +1660,7 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
             <div className="space-y-1">
               <label className="text-xs font-medium">Schema</label>
               <Select value={schema} onValueChange={setSchema}>
-                <SelectTrigger className="text-xs">
+                <SelectTrigger aria-label="Schema" className="text-xs">
                   <SelectValue placeholder="Pick one" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1671,6 +1675,7 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
             <div className="space-y-1">
               <label className="text-xs font-medium">Table name</label>
               <Input
+                aria-label="Table name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="daily_revenue"
@@ -1791,6 +1796,7 @@ function PolicyDialog({
           <div className="space-y-1.5">
             <label className="text-xs font-medium">Rows they can see</label>
             <Input
+              aria-label="Rows they can see"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="owner_email = @me"
@@ -2295,6 +2301,7 @@ function LayoutDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Target file size (MB)</Label>
                 <Input
+                  aria-label="Target file size (MB)"
                   className="h-8"
                   type="number"
                   min={1}
@@ -2431,7 +2438,7 @@ function MountLakeDialog({ onMounted }: { onMounted: () => void }) {
                 }
               }}
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Storage source" className="h-8">
                 <SelectValue placeholder="Choose a crawled source" />
               </SelectTrigger>
               <SelectContent>
@@ -2446,6 +2453,7 @@ function MountLakeDialog({ onMounted }: { onMounted: () => void }) {
           <div>
             <Label className="text-xs">Mount as schema</Label>
             <Input
+              aria-label="Mount as schema"
               value={name}
               onChange={(e) => setName(e.target.value.toLowerCase())}
               className="h-8 font-mono"
@@ -2600,6 +2608,7 @@ function TagPoliciesDialog() {
               <div className="space-y-1">
                 <Label className="text-xs">Tag</Label>
                 <Input
+                  aria-label="Tag"
                   value={tag}
                   onChange={(e) => setTag(e.target.value)}
                   placeholder="pii"
@@ -2609,7 +2618,7 @@ function TagPoliciesDialog() {
               <div className="space-y-1">
                 <Label className="text-xs">Applies to</Label>
                 <Select value={scope} onValueChange={(v) => setScope(v as "column" | "table")}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Applies to" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2623,7 +2632,7 @@ function TagPoliciesDialog() {
               <div className="space-y-1">
                 <Label className="text-xs">How</Label>
                 <Select value={style} onValueChange={(v) => setStyle(v as "null" | "hash")}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="How" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2638,6 +2647,7 @@ function TagPoliciesDialog() {
               <div className="space-y-1">
                 <Label className="text-xs">Rows they can see</Label>
                 <Input
+                  aria-label="Rows they can see"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="region = 'east'  or  owner_email = @me"
@@ -2685,6 +2695,7 @@ function NewSchemaDialog({ onCreated }: { onCreated: () => void }) {
         <div className="space-y-2">
           <Label>Name</Label>
           <Input
+            aria-label="Name"
             value={name}
             onChange={(e) => setName(e.target.value.toLowerCase())}
             placeholder="analytics"
@@ -2824,6 +2835,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
           <div>
             <Label className="text-xs">Table name</Label>
             <Input
+              aria-label="Table name"
               value={name}
               onChange={(e) => setName(e.target.value.toLowerCase())}
               placeholder="orders"
@@ -2835,6 +2847,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
               {cols.map((c, i) => (
                 <div key={i} className="flex gap-1.5">
                   <Input
+                    aria-label={`Column ${i + 1} name`}
                     value={c.name}
                     onChange={(e) =>
                       setCols(
@@ -2856,7 +2869,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
                       )
                     }
                   >
-                    <SelectTrigger className="h-8 w-36 text-xs">
+                    <SelectTrigger aria-label={`Column ${i + 1} type`} className="h-8 w-36 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -2893,7 +2906,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
             <div>
               <Label className="text-xs">Platform dataset</Label>
               <Select value={datasetId} onValueChange={setDatasetId}>
-                <SelectTrigger className="h-8">
+                <SelectTrigger aria-label="Platform dataset" className="h-8">
                   <SelectValue placeholder="Choose a dataset" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2986,6 +2999,7 @@ function InsertRowDialog({
                 {c.name} <span className="text-muted-foreground">({c.type.toLowerCase()})</span>
               </Label>
               <Input
+                aria-label={c.name}
                 value={values[c.name] ?? ""}
                 onChange={(e) => setValues({ ...values, [c.name]: e.target.value })}
                 className="h-8 font-mono text-xs"

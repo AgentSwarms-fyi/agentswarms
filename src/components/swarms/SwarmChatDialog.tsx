@@ -584,6 +584,7 @@ export function SwarmChatDialog({
               <div className="border-t border-border/60 p-3 shrink-0">
                 <div className="flex items-end gap-2">
                   <Textarea
+                    aria-label="Message the swarm"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => {

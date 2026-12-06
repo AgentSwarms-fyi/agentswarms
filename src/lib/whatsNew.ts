@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "field-names",
+    date: "2026-12-06",
+    title: "Every field says what it is",
+    body: "Screen readers and speech control now find each text box, list, switch and slider by the words printed beside it, or by what it sets where none are printed.",
+    link: { to: "/docs/dashboard/finding-work" },
+    cta: "Working from the keyboard",
+  },
+  {
     id: "mcp-server-names",
     date: "2026-12-06",
     title: "Every MCP server keeps a name of its own",

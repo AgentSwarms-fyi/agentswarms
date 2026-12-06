@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -51,6 +52,26 @@ function SwarmsNodesPage() {
         Part of the <DocLink to="/docs/swarms">Swarm Canvas</DocLink> guide. Click a node on the
         canvas to open its inspector on the right; every field below is one of the inspector's.
       </P>
+
+      <H2 id="nodes-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A swarm open on the canvas: <strong>Build → Agent Swarms</strong>, then a swarm or a
+            template. Every field below is in the inspector of the node you click.
+          </>,
+          <>
+            What the nodes point at, made first: agents for agent nodes (
+            <DocLink to="/docs/agents">Agent Builder</DocLink>), a knowledge base for retrieve, and
+            for an http node&apos;s credential a secret under <strong>Integrations → Secrets</strong>,
+            picked by name and filled in by the server at run time.
+          </>,
+          <>
+            Someone to answer an approval node: it waits in the approvals inbox (
+            <strong>Pending approvals</strong> in the top bar).
+          </>,
+        ]}
+      />
 
       {/* ── FLOW STATE ── */}
       <H2 id="flow-state">Flow state and templating</H2>

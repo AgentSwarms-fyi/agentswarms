@@ -619,7 +619,7 @@ function IntegrationsPage() {
                 <div className="space-y-2">
                   <Label>Gateway provider</Label>
                   <Select value={gatewayProvider} onValueChange={setGatewayProvider}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Gateway provider">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -634,6 +634,7 @@ function IntegrationsPage() {
                 <div className="space-y-2">
                   <Label>Gateway base URL</Label>
                   <Input
+                    aria-label="Gateway base URL"
                     placeholder="https://gateway.example.com"
                     value={gatewayUrl}
                     onChange={(e) => setGatewayUrl(e.target.value)}
@@ -663,7 +664,11 @@ function IntegrationsPage() {
                       use it. Enabling runs a live validation first.
                     </p>
                   </div>
-                  <Switch checked={gatewayRoute} onCheckedChange={setGatewayRoute} />
+                  <Switch
+                    aria-label="Enable gateway"
+                    checked={gatewayRoute}
+                    onCheckedChange={setGatewayRoute}
+                  />
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
@@ -684,6 +689,7 @@ function IntegrationsPage() {
                     </p>
                   </div>
                   <Switch
+                    aria-label="Route all LLM traffic"
                     checked={gatewayRouteAll}
                     onCheckedChange={setGatewayRouteAll}
                     disabled={!gatewayRoute}
@@ -998,6 +1004,7 @@ function IntegrationsPage() {
                 <div className="space-y-2">
                   <Label>n8n instance URL</Label>
                   <Input
+                    aria-label="n8n instance URL"
                     placeholder="https://n8n.example.com"
                     value={n8nUrl}
                     onChange={(e) => setN8nUrl(e.target.value)}
@@ -1006,7 +1013,7 @@ function IntegrationsPage() {
                 <div className="space-y-2">
                   <Label>Authentication type</Label>
                   <Select value={n8nAuthType} onValueChange={setN8nAuthType}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Authentication type">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

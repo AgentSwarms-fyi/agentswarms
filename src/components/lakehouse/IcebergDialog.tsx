@@ -293,6 +293,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Name</Label>
                   <Input
+                    aria-label="Name"
                     className="h-8 font-mono text-xs"
                     value={form.name}
                     onChange={(e) => set("name", e.target.value.toLowerCase())}
@@ -302,6 +303,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Warehouse</Label>
                   <Input
+                    aria-label="Warehouse"
                     className="h-8 font-mono text-xs"
                     value={form.warehouse}
                     onChange={(e) => set("warehouse", e.target.value)}
@@ -311,6 +313,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1 sm:col-span-2">
                   <Label className="text-xs">REST endpoint</Label>
                   <Input
+                    aria-label="REST endpoint"
                     className="h-8 font-mono text-xs"
                     value={form.endpoint}
                     onChange={(e) => set("endpoint", e.target.value)}
@@ -320,6 +323,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Authentication</Label>
                   <select
+                    aria-label="Authentication"
                     className={selectClass}
                     value={form.auth_type}
                     onChange={(e) =>
@@ -336,6 +340,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Table files are read with</Label>
                   <select
+                    aria-label="Table files are read with"
                     className={selectClass}
                     value={form.storage}
                     onChange={(e) =>
@@ -405,6 +410,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                     <div className="space-y-1 sm:col-span-2">
                       <Label className="text-xs">OAuth2 server URI (optional)</Label>
                       <Input
+                        aria-label="OAuth2 server URI (optional)"
                         className="h-8 font-mono text-xs"
                         value={form.oauth2_server_uri}
                         onChange={(e) => set("oauth2_server_uri", e.target.value)}
@@ -504,6 +510,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Catalog</Label>
                   <select
+                    aria-label="Catalog"
                     className={selectClass}
                     value={mountCatalog}
                     onChange={(e) => void loadNamespaces(e.target.value)}
@@ -519,6 +526,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Namespace</Label>
                   <select
+                    aria-label="Namespace"
                     className={selectClass}
                     value={namespace}
                     onChange={(e) => {
@@ -538,6 +546,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                 <div className="space-y-1">
                   <Label className="text-xs">Mount as schema</Label>
                   <Input
+                    aria-label="Mount as schema"
                     className="h-8 font-mono text-xs"
                     value={schemaName}
                     onChange={(e) => setSchemaName(e.target.value.toLowerCase())}
@@ -701,6 +710,7 @@ export function PublishToIcebergDialog({
             <div className="space-y-1">
               <Label className="text-xs">Catalog</Label>
               <select
+                aria-label="Catalog"
                 className={selectClass}
                 value={catalogId}
                 onChange={async (e) => {
@@ -724,6 +734,7 @@ export function PublishToIcebergDialog({
             <div className="space-y-1">
               <Label className="text-xs">Namespace (existing, or a new one)</Label>
               <Input
+                aria-label="Namespace (existing, or a new one)"
                 className="h-8 font-mono text-xs"
                 list="iceberg-namespaces"
                 value={namespace}
@@ -739,6 +750,7 @@ export function PublishToIcebergDialog({
             <div className="space-y-1">
               <Label className="text-xs">Table name in the catalog</Label>
               <Input
+                aria-label="Table name in the catalog"
                 className="h-8 font-mono text-xs"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -747,6 +759,7 @@ export function PublishToIcebergDialog({
             <div className="space-y-1">
               <Label className="text-xs">If it exists</Label>
               <select
+                aria-label="If it exists"
                 className={selectClass}
                 value={mode}
                 onChange={(e) => setMode(e.target.value as "create" | "replace" | "upsert")}

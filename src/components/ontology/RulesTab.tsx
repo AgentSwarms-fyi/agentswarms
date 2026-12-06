@@ -479,6 +479,7 @@ function RuleDialog(props: {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" className="sm:col-span-2">
             <Input
+              aria-label="Name"
               value={r.name}
               onChange={(e) => set({ name: e.target.value })}
               placeholder="Order totals are not negative"
@@ -490,6 +491,7 @@ function RuleDialog(props: {
             className="sm:col-span-2"
           >
             <Textarea
+              aria-label="In words"
               value={r.statement}
               onChange={(e) => set({ statement: e.target.value })}
               rows={2}
@@ -501,7 +503,7 @@ function RuleDialog(props: {
               value={r.objectType}
               onValueChange={(v) => set({ objectType: v, property: undefined, link: undefined })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="About">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -515,7 +517,7 @@ function RuleDialog(props: {
           </Field>
           <Field label="Kind">
             <Select value={r.kind} onValueChange={(v) => set({ kind: v as RuleKind })}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Kind">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -530,7 +532,7 @@ function RuleDialog(props: {
           {needsProp && (
             <Field label="Property">
               <Select value={r.property ?? ""} onValueChange={(v) => set({ property: v })}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Property">
                   <SelectValue placeholder="Choose" />
                 </SelectTrigger>
                 <SelectContent>
@@ -546,7 +548,7 @@ function RuleDialog(props: {
           {r.kind === "referential" && (
             <Field label="Link">
               <Select value={r.link ?? ""} onValueChange={(v) => set({ link: v })}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Link">
                   <SelectValue placeholder="Choose" />
                 </SelectTrigger>
                 <SelectContent>
@@ -567,6 +569,7 @@ function RuleDialog(props: {
               hint={`Uses ${t?.name ?? ""} properties: ${props_.slice(0, 8).join(", ")}${props_.length > 8 ? "…" : ""}`}
             >
               <Input
+                aria-label="Condition every object meets"
                 value={r.predicate ?? ""}
                 onChange={(e) => set({ predicate: e.target.value })}
                 className="font-mono text-xs"
@@ -577,6 +580,7 @@ function RuleDialog(props: {
           {r.kind === "pattern" && (
             <Field label="Pattern (regular expression)" className="sm:col-span-2">
               <Input
+                aria-label="Pattern (regular expression)"
                 value={r.pattern ?? ""}
                 onChange={(e) => set({ pattern: e.target.value })}
                 className="font-mono text-xs"
@@ -587,6 +591,7 @@ function RuleDialog(props: {
             <>
               <Field label="At least">
                 <Input
+                  aria-label="At least"
                   type="number"
                   value={r.min ?? ""}
                   onChange={(e) =>
@@ -596,6 +601,7 @@ function RuleDialog(props: {
               </Field>
               <Field label="At most">
                 <Input
+                  aria-label="At most"
                   type="number"
                   value={r.max ?? ""}
                   onChange={(e) =>
@@ -608,6 +614,7 @@ function RuleDialog(props: {
           {r.kind === "allowed_values" && (
             <Field label="Allowed values" hint="One per line" className="sm:col-span-2">
               <Textarea
+                aria-label="Allowed values"
                 value={(r.values ?? []).join("\n")}
                 onChange={(e) =>
                   set({
@@ -627,7 +634,7 @@ function RuleDialog(props: {
               value={r.severity}
               onValueChange={(v) => set({ severity: v as OntologyRule["severity"] })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Severity">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

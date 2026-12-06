@@ -394,8 +394,10 @@ function BiBuildingPage() {
         before, the next period&apos;s forecast (8 or more periods) and the latest anomaly (5 or
         more); with a category, the top and the bottom members. A sentence the data cannot carry is
         not offered. <strong>Add</strong> puts it on the dashboard as its own{" "}
-        <a href="#ch-narrative">narrative</a> visual over the same query, so it follows filters and
-        refreshes like the chart beside it.
+        <DocLink to="/docs/bi/visuals" hash="ch-narrative">
+          narrative
+        </DocLink>{" "}
+        visual over the same query, so it follows filters and refreshes like the chart beside it.
       </P>
       <P>
         The sentences are about the visual&apos;s own measure and category when it has them — a
@@ -445,9 +447,12 @@ LIMIT 1000`}</Code>
         <strong>3. This month against last month.</strong> Build example 2 with Sales alone and pick{" "}
         <strong>KPI</strong>. The grouped month becomes the KPI&apos;s date: the tile shows the
         latest month, its change against the month before and a trend line of the months behind it
-        (see <a href="#kpi-periods">KPIs that compare periods</a>). Set{" "}
-        <strong>Compare with</strong> to the same period last year for a year-on-year tile, and tick{" "}
-        <strong>Lower is better</strong> for a cost.
+        (see{" "}
+        <DocLink to="/docs/bi/visuals" hash="kpi-periods">
+          KPIs that compare periods
+        </DocLink>
+        ). Set <strong>Compare with</strong> to the same period last year for a year-on-year tile,
+        and tick <strong>Lower is better</strong> for a cost.
       </P>
       <P>
         <strong>4. Top 10 customers in EMEA by profit.</strong> Click <strong>Customer</strong> and{" "}

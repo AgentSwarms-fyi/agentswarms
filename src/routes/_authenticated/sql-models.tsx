@@ -913,6 +913,7 @@ function SqlModelsPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium">Tests</p>
                       <select
+                        aria-label="Test to add"
                         className="h-8 rounded-md border bg-background px-2 text-xs"
                         value=""
                         onChange={(e) => {
@@ -955,6 +956,7 @@ function SqlModelsPage() {
                             <span className="w-32 shrink-0 font-medium">{TEST_LABELS[t.kind]}</span>
                             {t.kind !== "row_count_min" ? (
                               <Input
+                                aria-label={`${TEST_LABELS[t.kind]} test column`}
                                 className="h-8 w-40 font-mono text-xs"
                                 placeholder="column"
                                 value={t.column ?? ""}
@@ -967,6 +969,7 @@ function SqlModelsPage() {
                             ) : null}
                             {t.kind === "accepted_values" ? (
                               <Input
+                                aria-label={`Accepted values (test ${i + 1})`}
                                 className="h-8 w-56 text-xs"
                                 placeholder="one, two, three"
                                 value={(t.values ?? []).join(", ")}
@@ -986,6 +989,7 @@ function SqlModelsPage() {
                             {t.kind === "range" ? (
                               <>
                                 <Input
+                                  aria-label={`Lowest value (test ${i + 1})`}
                                   className="h-8 w-24 text-xs"
                                   type="number"
                                   placeholder="min"
@@ -1000,6 +1004,7 @@ function SqlModelsPage() {
                                   }}
                                 />
                                 <Input
+                                  aria-label={`Highest value (test ${i + 1})`}
                                   className="h-8 w-24 text-xs"
                                   type="number"
                                   placeholder="max"
@@ -1017,6 +1022,7 @@ function SqlModelsPage() {
                             ) : null}
                             {t.kind === "row_count_min" ? (
                               <Input
+                                aria-label={`Minimum row count (test ${i + 1})`}
                                 className="h-8 w-28 text-xs"
                                 type="number"
                                 value={t.count ?? 0}
@@ -1028,6 +1034,7 @@ function SqlModelsPage() {
                               />
                             ) : null}
                             <select
+                              aria-label={`${TEST_LABELS[t.kind]} test severity`}
                               className="h-8 rounded-md border bg-background px-2 text-xs"
                               value={t.severity}
                               onChange={(e) => {

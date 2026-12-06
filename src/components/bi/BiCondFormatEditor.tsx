@@ -167,6 +167,7 @@ export function BiCondFormatEditor({
               )}
               {r.op === "between" && (
                 <Input
+                  aria-label={`Rule ${i + 1} second value`}
                   value={
                     r.value2 !== undefined && Number.isFinite(r.value2) ? String(r.value2) : ""
                   }

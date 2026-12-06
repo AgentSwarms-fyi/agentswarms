@@ -449,7 +449,7 @@ function NodeLabelField({ label, onCommit }: { label: string; onCommit: (label: 
   const edit = useNameEdit(label, onCommit, nodeLabelToCommit);
   return (
     <>
-      <Input {...edit.inputProps} maxLength={NODE_LABEL_MAX_LENGTH} />
+      <Input {...edit.inputProps} aria-label="Label" maxLength={NODE_LABEL_MAX_LENGTH} />
       {!edit.accepted && (
         <p className="text-[11px] text-destructive">
           {nodeLabelToCommit(label) === null
@@ -819,7 +819,7 @@ export function NodeInspector({
               data.kind !== "extract" && (
                 <Section label="Import from agent library">
                   <Select value="" onValueChange={importFromLibrary}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Import from agent library">
                       <SelectValue
                         placeholder={
                           agentLibrary.length === 0
@@ -877,7 +877,7 @@ export function NodeInspector({
                   onChange({ provider: v, ...(first ? { model: first } : {}) });
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Provider">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -941,6 +941,7 @@ export function NodeInspector({
 
             <Section label={`Temperature: ${(data.temperature ?? 0.4).toFixed(2)}`}>
               <Slider
+                aria-label="Temperature"
                 value={[data.temperature ?? 0.4]}
                 min={0}
                 max={1}
@@ -1049,6 +1050,7 @@ export function NodeInspector({
             {data.kind === "loop" && (
               <Section label={`Max iterations: ${data.maxIters ?? 3}`}>
                 <Slider
+                  aria-label="Max iterations"
                   value={[data.maxIters ?? 3]}
                   min={1}
                   max={6}
@@ -1104,6 +1106,7 @@ export function NodeInspector({
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-medium">{t.label}</span>
                                   <Switch
+                                    aria-label={t.label}
                                     checked={on}
                                     onCheckedChange={(v) => toggleTool(t.id, v)}
                                   />
@@ -1134,7 +1137,10 @@ export function NodeInspector({
                                           })
                                         }
                                       >
-                                        <SelectTrigger className="h-8 text-xs">
+                                        <SelectTrigger
+                                          aria-label={`Provider for ${t.label}`}
+                                          className="h-8 text-xs"
+                                        >
                                           <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -1198,6 +1204,7 @@ export function NodeInspector({
                                   Allowed workflow IDs (optional)
                                 </Label>
                                 <Input
+                                  aria-label="Allowed workflow IDs (optional)"
                                   className="h-8 text-xs font-mono"
                                   placeholder="wf_abc123, wf_xyz789"
                                   value={(tc.n8n_workflow_ids ?? []).join(", ")}
@@ -1593,7 +1600,7 @@ export function NodeInspector({
                         onChange({ knowledgeBaseId: v === "__none__" ? null : v })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label="Knowledge base (optional, for grounding)">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1630,7 +1637,7 @@ export function NodeInspector({
                           })
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger aria-label="Re-ranker provider">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1654,6 +1661,7 @@ export function NodeInspector({
                       </Select>
                       {data.reranker && (
                         <Input
+                          aria-label="Re-ranker model"
                           value={data.reranker.model}
                           onChange={(e) =>
                             onChange({
@@ -1696,6 +1704,7 @@ export function NodeInspector({
           <>
             <Section label="Approval title (shown in inbox)">
               <Input
+                aria-label="Approval title (shown in inbox)"
                 value={data.approvalTitle || ""}
                 onChange={(e) => onChange({ approvalTitle: e.target.value })}
                 placeholder="Approve action: send email"
@@ -1706,7 +1715,7 @@ export function NodeInspector({
                 value={data.approvalRisk || "medium"}
                 onValueChange={(v) => onChange({ approvalRisk: v as "low" | "medium" | "high" })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Risk level">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1719,6 +1728,7 @@ export function NodeInspector({
             <Section label="Timeout (seconds)">
               <div className="flex items-center gap-2">
                 <Input
+                  aria-label="Timeout (seconds)"
                   type="number"
                   min={0}
                   step={30}
@@ -1804,6 +1814,7 @@ export function NodeInspector({
         {data.kind !== "output" && (
           <Section label="Output variable (name written to context)">
             <Input
+              aria-label="Output variable (name written to context)"
               value={data.outputVar || ""}
               onFocus={() => {
                 outputVarAtFocus.current = data.outputVar || "";
@@ -1910,7 +1921,7 @@ function GuardrailsSection({
               patch({ contentSafetyLevel: v as "off" | "low" | "medium" | "high" })
             }
           >
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger aria-label="Content safety level" className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1935,7 +1946,7 @@ function GuardrailsSection({
               })
             }
           >
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger aria-label="Personal data (PII)" className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1957,6 +1968,7 @@ function GuardrailsSection({
             </p>
           </div>
           <Switch
+            aria-label="Block profanity"
             checked={!!g.blockProfanity}
             onCheckedChange={(v) => patch({ blockProfanity: v })}
           />
@@ -1966,6 +1978,7 @@ function GuardrailsSection({
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
           <Label className="text-xs">Enable input filters</Label>
           <Switch
+            aria-label="Enable input filters"
             checked={!!g.enableInputFilters}
             onCheckedChange={(v) => patch({ enableInputFilters: v })}
           />
@@ -1975,6 +1988,7 @@ function GuardrailsSection({
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">Max input length (chars)</Label>
               <Input
+                aria-label="Max input length (chars)"
                 type="number"
                 className="h-8 text-xs"
                 value={g.maxInputLength ?? 4000}
@@ -1988,6 +2002,7 @@ function GuardrailsSection({
                 Blocked input patterns (regex, one per line)
               </Label>
               <Textarea
+                aria-label="Blocked input patterns (regex, one per line)"
                 rows={2}
                 className="text-xs font-mono"
                 value={g.blockedPatterns ?? ""}
@@ -2002,6 +2017,7 @@ function GuardrailsSection({
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
           <Label className="text-xs">Enable output filters</Label>
           <Switch
+            aria-label="Enable output filters"
             checked={!!g.enableOutputFilters}
             onCheckedChange={(v) => patch({ enableOutputFilters: v })}
           />
@@ -2016,6 +2032,7 @@ function GuardrailsSection({
                 </p>
               </div>
               <Switch
+                aria-label="Citation check"
                 checked={!!g.enableCitationCheck}
                 onCheckedChange={(v) => patch({ enableCitationCheck: v })}
               />
@@ -2028,6 +2045,7 @@ function GuardrailsSection({
                 </p>
               </div>
               <Switch
+                aria-label="Hallucination heuristic"
                 checked={!!g.enableHallucinationFilter}
                 onCheckedChange={(v) => patch({ enableHallucinationFilter: v })}
               />
@@ -2041,6 +2059,7 @@ function GuardrailsSection({
             Allowed topics (one per line, optional)
           </Label>
           <Textarea
+            aria-label="Allowed topics (one per line, optional)"
             rows={2}
             className="text-xs"
             value={g.allowedTopics ?? ""}
@@ -2053,6 +2072,7 @@ function GuardrailsSection({
             Restricted topics (one per line, optional)
           </Label>
           <Textarea
+            aria-label="Restricted topics (one per line, optional)"
             rows={2}
             className="text-xs"
             value={g.topicRestrictions ?? ""}
@@ -2409,6 +2429,7 @@ function ApproverPicker({
           <div className="relative flex-1">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
+              aria-label="Search users or groups"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search users or groups…"
@@ -2579,6 +2600,7 @@ function NodeTestButton({ node }: { node: Node<SwarmNodeData> }) {
           </DialogHeader>
           <div className="space-y-3">
             <Textarea
+              aria-label="Test input for this node"
               value={testInput}
               onChange={(e) => setTestInput(e.target.value)}
               rows={4}
@@ -2668,6 +2690,7 @@ function ErrorPolicySection({
           <div>
             <Label className="text-[10px] text-muted-foreground mb-1 block">Retries</Label>
             <Input
+              aria-label="Retries"
               type="number"
               min={0}
               max={5}
@@ -2681,6 +2704,7 @@ function ErrorPolicySection({
           <div>
             <Label className="text-[10px] text-muted-foreground mb-1 block">Retry delay (s)</Label>
             <Input
+              aria-label="Retry delay (s)"
               type="number"
               min={0}
               max={30}
@@ -2699,7 +2723,7 @@ function ErrorPolicySection({
             value={onErr}
             onValueChange={(v) => onChange({ onError: v as "fail" | "continue" })}
           >
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger aria-label="On failure" className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2712,6 +2736,7 @@ function ErrorPolicySection({
           <div>
             <Label className="text-[10px] text-muted-foreground mb-1 block">Fallback output</Label>
             <Textarea
+              aria-label="Fallback output"
               rows={2}
               value={data.errorFallback ?? ""}
               onChange={(e) => onChange({ errorFallback: e.target.value })}
@@ -2726,6 +2751,7 @@ function ErrorPolicySection({
               Timeout (s, 0 = default 240s)
             </Label>
             <Input
+              aria-label="Timeout (s, 0 = default 240s)"
               type="number"
               min={0}
               max={600}
@@ -2770,6 +2796,7 @@ function InputFieldsPanel({
           <InputFieldRow
             key={i}
             field={f}
+            row={i + 1}
             otherNames={fields.filter((_, idx) => idx !== i).map((o) => o.name)}
             onUpdate={(patch) => update(i, patch)}
             onRemove={() => onChange({ inputFields: fields.filter((_, idx) => idx !== i) })}
@@ -2802,11 +2829,14 @@ function InputFieldsPanel({
  */
 function InputFieldRow({
   field: f,
+  row,
   otherNames,
   onUpdate,
   onRemove,
 }: {
   field: InputFieldT;
+  /** Its place in the list, from 1: names the row's own name box. */
+  row: number;
   otherNames: string[];
   onUpdate: (patch: Partial<InputFieldT>) => void;
   onRemove: () => void;
@@ -2824,12 +2854,16 @@ function InputFieldRow({
       <div className="flex gap-1.5">
         <Input
           {...name.inputProps}
+          aria-label={`Field name (row ${row})`}
           maxLength={FIELD_NAME_MAX_LENGTH}
           placeholder="name"
           className="w-28 font-mono text-xs"
         />
         <Select value={f.type} onValueChange={(v) => onUpdate({ type: v as InputFieldT["type"] })}>
-          <SelectTrigger className="h-8 flex-1 text-xs">
+          <SelectTrigger
+            aria-label={f.name ? `Field type for ${f.name}` : "Field type"}
+            className="h-8 flex-1 text-xs"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -2857,6 +2891,7 @@ function InputFieldRow({
         </p>
       )}
       <Input
+        aria-label={f.name ? `Label for ${f.name}` : "Field label"}
         value={f.label ?? ""}
         onChange={(e) => onUpdate({ label: fieldLabelToCommit(e.target.value) })}
         maxLength={FIELD_LABEL_MAX_LENGTH}
@@ -2865,6 +2900,7 @@ function InputFieldRow({
       />
       {f.type === "select" && (
         <Input
+          aria-label={f.name ? `Options for ${f.name}` : "Field options"}
           value={(f.options ?? []).join(", ")}
           onChange={(e) =>
             onUpdate({
@@ -2931,7 +2967,7 @@ function SubSwarmPanel({
           value={data.subSwarmId || "__none__"}
           onValueChange={(v) => onChange({ subSwarmId: v === "__none__" ? null : v })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Swarm to run">
             <SelectValue placeholder={loaded ? "Pick a swarm" : "Loading…"} />
           </SelectTrigger>
           <SelectContent>
@@ -2972,7 +3008,7 @@ function MergePanel({
       </div>
       <Section label="Combine strategy">
         <Select value={mode} onValueChange={(v) => onChange({ mergeMode: v as typeof mode })}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Combine strategy">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -2986,6 +3022,7 @@ function MergePanel({
       {mode === "concat" && (
         <Section label="Separator">
           <Input
+            aria-label="Separator"
             value={data.mergeSeparator ?? "\\n\\n"}
             onChange={(e) => onChange({ mergeSeparator: e.target.value.replace(/\\n/g, "\n") })}
             placeholder="\n\n"
@@ -3023,7 +3060,7 @@ function RetrievePanel({
           value={data.knowledgeBaseId || "__none__"}
           onValueChange={(v) => onChange({ knowledgeBaseId: v === "__none__" ? null : v })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Knowledge base">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -3049,6 +3086,7 @@ function RetrievePanel({
       </Section>
       <Section label={`Top K: ${data.retrieveTopK ?? 5}`}>
         <Slider
+          aria-label="Top K"
           value={[data.retrieveTopK ?? 5]}
           min={1}
           max={12}
@@ -3216,7 +3254,7 @@ function HttpPanel({
             value={method}
             onValueChange={(v) => onChange({ httpMethod: v as SwarmNodeData["httpMethod"] })}
           >
-            <SelectTrigger className="w-24">
+            <SelectTrigger aria-label="Method" className="w-24">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -3317,6 +3355,7 @@ function HttpPanel({
       )}
       <Section label="Response JSON path (optional)">
         <Input
+          aria-label="Response JSON path (optional)"
           value={data.httpResponsePath || ""}
           onChange={(e) => onChange({ httpResponsePath: e.target.value })}
           placeholder="data.items[0].name"
@@ -3328,6 +3367,7 @@ function HttpPanel({
       </Section>
       <Section label="Timeout (seconds)">
         <Input
+          aria-label="Timeout (seconds)"
           type="number"
           min={1}
           max={120}
@@ -3531,7 +3571,7 @@ function ToolPanel({
           value={toolId}
           onValueChange={(v) => onChange({ toolId: v as SwarmToolId, toolArgs: {} })}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Tool">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -3581,7 +3621,7 @@ function ToolPanel({
             value={data.knowledgeBaseId || "__none__"}
             onValueChange={(v) => onChange({ knowledgeBaseId: v === "__none__" ? null : v })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Knowledge base">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -3601,7 +3641,7 @@ function ToolPanel({
             value={args.model || "__none__"}
             onValueChange={(v) => setArg("model", v === "__none__" ? "" : v)}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Model">
               <SelectValue />
             </SelectTrigger>
             {/* FOUND FROM THE UI. An ML model's name is not bounded, and the
@@ -3667,6 +3707,7 @@ function ForEachPanel({
       </Section>
       <Section label="Item variable name">
         <Input
+          aria-label="Item variable name"
           value={data.foreachItemVar || "item"}
           onChange={(e) =>
             onChange({ foreachItemVar: e.target.value.replace(/[^a-zA-Z0-9_]/g, "") })
@@ -3681,6 +3722,7 @@ function ForEachPanel({
       </Section>
       <Section label={`Max items: ${data.maxIters ?? 25}`}>
         <Slider
+          aria-label="Max items"
           value={[data.maxIters ?? 25]}
           min={1}
           max={100}
@@ -3727,13 +3769,17 @@ function ExtractPanel({
           >
             <div className="flex gap-1.5">
               <Input
+                aria-label={`Name of field ${i + 1}`}
                 value={f.name}
                 onChange={(e) => update(i, { name: e.target.value.replace(/[^a-zA-Z0-9_]/g, "") })}
                 placeholder="field_name"
                 className="flex-1 font-mono text-xs"
               />
               <Select value={f.type} onValueChange={(v) => update(i, { type: v as typeof f.type })}>
-                <SelectTrigger className="w-24 text-xs">
+                <SelectTrigger
+                  aria-label={f.name ? `Field type for ${f.name}` : `Type of field ${i + 1}`}
+                  className="w-24 text-xs"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3756,6 +3802,9 @@ function ExtractPanel({
               </Button>
             </div>
             <Input
+              aria-label={
+                f.name ? `What to extract for ${f.name}` : `What to extract for field ${i + 1}`
+              }
               value={f.description ?? ""}
               onChange={(e) => update(i, { description: e.target.value })}
               placeholder="what to extract for this field"
@@ -3828,6 +3877,7 @@ function A2APanel({
     <>
       <Section label="Remote A2A endpoint URL">
         <Input
+          aria-label="Remote A2A endpoint URL"
           value={endpoint}
           onChange={(e) => onChange({ a2aEndpoint: e.target.value })}
           placeholder="https://my-agent.example.com"
@@ -3909,7 +3959,7 @@ function A2APanel({
                 value={data.a2aSkillId || "__any__"}
                 onValueChange={(v) => onChange({ a2aSkillId: v === "__any__" ? undefined : v })}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Skill (optional)" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3964,6 +4014,7 @@ function A2APanel({
           </p>
         </div>
         <Switch
+          aria-label="Stream responses (SSE)"
           checked={!!data.a2aStreaming}
           disabled={!card?.capabilities?.streaming}
           onCheckedChange={(v) => onChange({ a2aStreaming: v })}
@@ -4028,7 +4079,11 @@ function MemorySection({
               Sliding window + rolling summary across this conversation.
             </p>
           </div>
-          <Switch checked={stmEnabled} onCheckedChange={(v) => patch({ stm_enabled: v })} />
+          <Switch
+            aria-label="Short-term memory (STM)"
+            checked={stmEnabled}
+            onCheckedChange={(v) => patch({ stm_enabled: v })}
+          />
         </div>
 
         {stmEnabled && (
@@ -4037,6 +4092,7 @@ function MemorySection({
               Window: last <strong>{window}</strong> messages
             </Label>
             <Slider
+              aria-label="Messages in the window"
               min={4}
               max={50}
               step={2}
@@ -4053,7 +4109,11 @@ function MemorySection({
               Recall + auto-extract durable facts across runs.
             </p>
           </div>
-          <Switch checked={ltmEnabled} onCheckedChange={(v) => patch({ ltm_enabled: v })} />
+          <Switch
+            aria-label="Long-term memory (LTM)"
+            checked={ltmEnabled}
+            onCheckedChange={(v) => patch({ ltm_enabled: v })}
+          />
         </div>
 
         {ltmEnabled && (
@@ -4063,7 +4123,7 @@ function MemorySection({
               value={scope}
               onValueChange={(v) => patch({ ltm_scope: v as "agent" | "swarm" | "none" })}
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="LTM scope" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -4234,6 +4294,7 @@ function FunctionPanel({
         }
       >
         <Textarea
+          aria-label="JavaScript code"
           value={code}
           onChange={(e) => onChange({ functionCode: e.target.value })}
           className="font-mono text-[11px] min-h-[180px] leading-relaxed"
@@ -4249,6 +4310,7 @@ function FunctionPanel({
 
       <Section label="Timeout (ms)">
         <Input
+          aria-label="Timeout (ms)"
           type="number"
           min={100}
           max={5000}
@@ -4269,6 +4331,7 @@ function FunctionPanel({
 
       <Section label="Test on sample input (JSON)">
         <Textarea
+          aria-label="Test on sample input (JSON)"
           value={sample}
           onChange={(e) => setSample(e.target.value)}
           className="font-mono text-[11px] min-h-[60px]"
@@ -4365,16 +4428,18 @@ function EvaluatePanel({
           compute a weighted overall score.
         </p>
         <div className="space-y-2">
-          {metrics.map((m) => (
+          {metrics.map((m, mi) => (
             <div key={m.id} className="rounded-md border border-border p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Switch
+                    aria-label={`Enable ${m.name}`}
                     checked={m.enabled}
                     onCheckedChange={(v) => patchMetric(m.id, { enabled: v })}
                   />
                   {m.id.startsWith("custom_") ? (
                     <Input
+                      aria-label={`Custom metric name (row ${mi + 1})`}
                       value={m.name}
                       onChange={(e) => patchMetric(m.id, { name: e.target.value })}
                       className="h-6 text-xs font-semibold"
@@ -4409,6 +4474,7 @@ function EvaluatePanel({
                 <>
                   {m.id.startsWith("custom_") && (
                     <Textarea
+                      aria-label={`Description of ${m.name}`}
                       value={m.description}
                       onChange={(e) => patchMetric(m.id, { description: e.target.value })}
                       placeholder="Describe what this metric evaluates…"
@@ -4418,6 +4484,7 @@ function EvaluatePanel({
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-muted-foreground">Weight:</span>
                     <Slider
+                      aria-label={`Weight of ${m.name}`}
                       min={0}
                       max={100}
                       step={5}
@@ -4457,6 +4524,7 @@ function EvaluatePanel({
       <Section label="Pass threshold">
         <div className="flex items-center gap-3">
           <Slider
+            aria-label="Pass threshold"
             min={0}
             max={100}
             step={5}
@@ -4475,6 +4543,7 @@ function EvaluatePanel({
 
       <Section label="Reference variable (original question / context)">
         <Input
+          aria-label="Reference variable (original question / context)"
           value={data.evalReferenceInput || ""}
           onChange={(e) =>
             onChange({ evalReferenceInput: e.target.value.replace(/[^a-zA-Z0-9_]/g, "") })
@@ -4490,6 +4559,7 @@ function EvaluatePanel({
 
       <Section label="Evaluation rubric (optional)">
         <Textarea
+          aria-label="Evaluation rubric (optional)"
           value={data.evalRubric || ""}
           onChange={(e) => onChange({ evalRubric: e.target.value })}
           placeholder="Describe specific criteria, grading standards, or domain-specific expectations…"
@@ -4503,6 +4573,7 @@ function EvaluatePanel({
 
       <Section label="Custom instructions for the judge (optional)">
         <Textarea
+          aria-label="Custom instructions for the judge (optional)"
           value={data.evalCustomInstructions || ""}
           onChange={(e) => onChange({ evalCustomInstructions: e.target.value })}
           placeholder="e.g. 'Be strict about citation accuracy' or 'Penalize any response that mentions competitor products'"

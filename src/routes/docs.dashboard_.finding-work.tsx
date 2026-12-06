@@ -228,6 +228,25 @@ function DashboardFindingDoc() {
         the home page, open when Tab reaches them too.
       </P>
 
+      <H3 id="field-names">Every field says what it is</H3>
+      <P>
+        Each text box, list, switch, checkbox and slider carries a name, so a screen reader says{" "}
+        <em>Heading text, edit text</em> where it would otherwise say only <em>edit text</em>. Where
+        words are printed beside a field, they are its name: the report designer&apos;s{" "}
+        <strong>Margin (pt)</strong>, a pipeline step&apos;s <strong>Files per run</strong>. Where
+        nothing is printed, because the field sits in a sentence or a table, it is named for what it
+        sets. A field repeated on every row names its row as well, so five <em>Label</em> boxes in a
+        list of columns read as five different fields: <em>Type (row 3)</em>, or{" "}
+        <em>Type for supply_shipments.Carrier</em> where the row has a name of its own. Code editors
+        are named too: a notebook&apos;s cells read as <em>Cell 1 code</em>, <em>Cell 2 code</em>,
+        and a pipeline&apos;s editor as <em>Pipeline code</em>.
+      </P>
+      <P>
+        Speech control relies on the same names. Saying <em>click Files per run</em> moves to the
+        box under those words, because the name is the words on the screen and not a different
+        description of them.
+      </P>
+
       <NextPrev current="/docs/dashboard/finding-work" />
     </>
   );

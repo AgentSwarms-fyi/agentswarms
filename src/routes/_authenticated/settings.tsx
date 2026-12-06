@@ -90,7 +90,7 @@ function SettingsPage() {
           better than a row that scrolls off-screen on a phone width. */}
       <div className="mb-4 sm:hidden">
         <Select value={activeId} onValueChange={(v) => goToTab(v as TabId)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Settings section">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

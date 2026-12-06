@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/swarms_/patterns")({
@@ -46,6 +47,29 @@ function SwarmsPatternsPage() {
         Part of the <DocLink to="/docs/swarms">Swarm Canvas</DocLink> guide. Most swarms are one of
         these shapes, or two of them joined.
       </P>
+
+      <H2 id="patterns-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A swarm built once, so the canvas, its nodes and wiring are familiar:{" "}
+            <DocLink to="/docs/swarms" hash="first-swarm">
+              Your first swarm in fifteen minutes
+            </DocLink>{" "}
+            builds one.
+          </>,
+          <>
+            The agents each shape places, built in the{" "}
+            <DocLink to="/docs/agents">Agent Builder</DocLink>: an agent node runs an agent you
+            have, with its own prompt, tools and model.
+          </>,
+          <>
+            For a human gate, someone to answer it: an approval node waits in the approvals inbox (
+            <strong>Pending approvals</strong> in the top bar) until a person approves or rejects
+            it.
+          </>,
+        ]}
+      />
 
       <H2 id="patterns">Patterns that recur</H2>
       <P>

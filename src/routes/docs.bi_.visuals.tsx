@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -46,6 +47,37 @@ function BiVisualsPage() {
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. Which visual answers which
         question, and how it looks.
       </P>
+
+      <H2 id="visuals-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A dashboard with a widget open in the builder (
+            <DocLink to="/docs/bi/building">Building a dashboard</DocLink>), over rows a chart can
+            draw. The <C>saas_sales</C> sample is enough to try the comparison and part-of-whole
+            charts; the others say below which fields they need.
+          </>,
+          <>
+            Nothing more for most visuals. Country and US state shapes are bundled with the app, a
+            narrative is arithmetic over the widget&apos;s rows, and the forecast line is computed
+            here. Streets under a point map need a tile server (
+            <DocLink to="/docs/bi/interactive" hash="pointmap-tiles">
+              Streets under a point map
+            </DocLink>
+            ); an <strong>AI insight</strong> needs a model you can use.
+          </>,
+          <>
+            A widget keeps at most 500 rows unless an administrator raises{" "}
+            <C>PUBLIC_BI_SNAPSHOT_ROWS_CAP</C> (
+            <DocLink to="/docs/bi/building" hash="row-cap">
+              The row cap
+            </DocLink>
+            ). A chart over raw rows past that adds up only the first 500 and is badged{" "}
+            <strong>Partial</strong>; turn on <strong>Aggregate in SQL</strong> so the database does
+            the adding.
+          </>,
+        ]}
+      />
 
       <H2 id="charts">Chart types — all 38, with required fields</H2>
       <P>
@@ -224,10 +256,12 @@ function BiVisualsPage() {
         <strong>Period</strong> decides what one period is. <em>As the rows are</em> keeps each date
         as its own period; picking a month, week, quarter or year puts the rows inside each one
         together. Rows that share a period combine as the column says (see{" "}
-        <a href="#combine-rows">Rows that share a bar or a period</a>): an average per region and
-        month is averaged across the regions, a headcount by quarter is the quarter&apos;s last
-        month, and an amount is added up. Quarter labels such as <C>2026-Q3</C> and week labels such
-        as <C>2026-W05</C> are read as dates.
+        <DocLink to="/docs/bi/building" hash="combine-rows">
+          Rows that share a bar or a period
+        </DocLink>
+        ): an average per region and month is averaged across the regions, a headcount by quarter is
+        the quarter&apos;s last month, and an amount is added up. Quarter labels such as{" "}
+        <C>2026-Q3</C> and week labels such as <C>2026-W05</C> are read as dates.
       </P>
       <Callout kind="warn" title="A missing month is said, not skipped">
         When the period being compared with has no row — November against an October the query did
@@ -415,7 +449,15 @@ function BiVisualsPage() {
             <C key="i">pointmap</C>,
             "latField, lngField",
             "colorField, sizeField, labelField",
-            "Points at a latitude and longitude — stations, stores, sensors — coloured by a category (or a #rrggbb column), sized by a measure, with zoom and pan. Streets appear only if the deployment names a tile server (see below)",
+            <>
+              Points at a latitude and longitude — stations, stores, sensors — coloured by a
+              category (or a #rrggbb column), sized by a measure, with zoom and pan. Streets appear
+              only if the deployment names a tile server (
+              <DocLink to="/docs/bi/interactive" hash="pointmap-tiles">
+                Streets under a point map
+              </DocLink>
+              )
+            </>,
           ],
           [
             <C key="j">journey</C>,
@@ -671,8 +713,12 @@ function BiVisualsPage() {
 
       <H3 id="design-cap">Fitting under the snapshot cap</H3>
       <P>
-        A widget keeps at most 500 rows (see <a href="#row-cap">the row cap</a>). Detail-level data
-        — every lap of every car — is past that, so write the query at the level the chart draws:
+        A widget keeps at most 500 rows (see{" "}
+        <DocLink to="/docs/bi/building" hash="row-cap">
+          the row cap
+        </DocLink>
+        ). Detail-level data — every lap of every car — is past that, so write the query at the
+        level the chart draws:
       </P>
       <UL>
         <li>

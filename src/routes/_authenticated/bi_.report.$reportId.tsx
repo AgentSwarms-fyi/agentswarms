@@ -89,6 +89,7 @@ import {
   BLOCK_LABEL,
   PAGE_SIZES,
   REPORT_TOKENS,
+  blockName,
   fillParamTokens,
   newBlockId,
   reportParams,
@@ -601,6 +602,7 @@ function ReportDesigner() {
         </Button>
         <Input
           className="h-8 w-64 font-medium"
+          aria-label="Report name"
           value={report.name}
           onChange={(e) => patch({ name: e.target.value })}
         />
@@ -768,14 +770,11 @@ function ReportDesigner() {
                     onClick={() => setSelected(b.id)}
                   >
                     {b.kind === "table" ? <Table2 className="mr-1 inline h-3 w-3" /> : null}
-                    {BLOCK_LABEL[b.kind]}
-                    {"text" in b && b.text ? ` · ${b.text.slice(0, 22)}` : ""}
-                    {"widget" in b && b.widget.title ? ` · ${b.widget.title.slice(0, 22)}` : ""}
-                    {b.kind === "barcode" && b.value ? ` · ${b.value.slice(0, 22)}` : ""}
-                    {b.kind === "image" && b.alt ? ` · ${b.alt.slice(0, 22)}` : ""}
+                    {blockName(b)}
                   </button>
                   <button
                     title="Move up"
+                    aria-label={`Move ${blockName(b)} up`}
                     disabled={i === 0}
                     className="disabled:opacity-30"
                     onClick={() =>
@@ -790,6 +789,7 @@ function ReportDesigner() {
                   </button>
                   <button
                     title="Move down"
+                    aria-label={`Move ${blockName(b)} down`}
                     disabled={i === report.blocks.length - 1}
                     className="disabled:opacity-30"
                     onClick={() =>
@@ -804,6 +804,7 @@ function ReportDesigner() {
                   </button>
                   <button
                     title="Delete block"
+                    aria-label={`Delete ${blockName(b)}`}
                     className="text-destructive"
                     onClick={() => setBlocks((bl) => bl.filter((x) => x.id !== b.id))}
                   >
@@ -862,7 +863,7 @@ function ReportDesigner() {
                   patch({ page: { ...report.page, size: v as BiReport["page"]["size"] } })
                 }
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="h-8 text-xs" aria-label="Size">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -884,7 +885,7 @@ function ReportDesigner() {
                   })
                 }
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="h-8 text-xs" aria-label="Orientation">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -898,6 +899,7 @@ function ReportDesigner() {
               <Input
                 className="h-8 text-xs"
                 type="number"
+                aria-label="Margin (pt)"
                 value={report.page.margin}
                 onChange={(e) =>
                   patch({ page: { ...report.page, margin: Number(e.target.value) || 0 } })
@@ -1092,6 +1094,7 @@ function BlockEditor({
         <>
           <Input
             className="h-7 text-xs"
+            aria-label="Heading text"
             value={block.text}
             onChange={(e) => update({ text: e.target.value } as Partial<ReportBlock>)}
           />
@@ -1099,7 +1102,7 @@ function BlockEditor({
             value={String(block.level ?? 2)}
             onValueChange={(v) => update({ level: Number(v) as 1 | 2 | 3 } as Partial<ReportBlock>)}
           >
-            <SelectTrigger className="h-7 text-xs">
+            <SelectTrigger className="h-7 text-xs" aria-label="Heading level">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1118,12 +1121,18 @@ function BlockEditor({
         />
       ) : null}
       {block.kind === "spacer" ? (
-        <Input
-          className="h-7 text-xs"
-          type="number"
-          value={block.height}
-          onChange={(e) => update({ height: Number(e.target.value) || 0 } as Partial<ReportBlock>)}
-        />
+        <div className="space-y-1">
+          <Label className="text-[11px]">Height (pt)</Label>
+          <Input
+            className="h-7 text-xs"
+            type="number"
+            aria-label="Spacer height (pt)"
+            value={block.height}
+            onChange={(e) =>
+              update({ height: Number(e.target.value) || 0 } as Partial<ReportBlock>)
+            }
+          />
+        </div>
       ) : null}
       {block.kind === "chart" ? (
         <div className="space-y-1">
@@ -1131,6 +1140,7 @@ function BlockEditor({
           <Input
             className="h-7 text-xs"
             type="number"
+            aria-label="Chart height (pt)"
             value={block.height ?? 200}
             onChange={(e) =>
               update({ height: Number(e.target.value) || 200 } as Partial<ReportBlock>)
@@ -1144,6 +1154,7 @@ function BlockEditor({
           <Input
             className="h-7 text-xs"
             type="number"
+            aria-label="Max rows (blank = every row)"
             value={block.maxRows ?? ""}
             onChange={(e) =>
               update({

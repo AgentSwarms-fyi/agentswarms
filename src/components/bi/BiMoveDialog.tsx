@@ -103,7 +103,7 @@ export function BiMoveDialog({
                 setFolderId(NO_FOLDER); // folders are scoped to a workspace
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Workspace">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -119,7 +119,7 @@ export function BiMoveDialog({
           <div className="space-y-1.5">
             <Label>Folder</Label>
             <Select value={folderId} onValueChange={setFolderId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Folder">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

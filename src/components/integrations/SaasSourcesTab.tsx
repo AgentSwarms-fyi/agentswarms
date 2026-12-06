@@ -500,7 +500,10 @@ export function SaasSourcesTab({
                           value={c.sync_schedule}
                           onValueChange={(v) => void onSchedule(c, v as SyncSchedule)}
                         >
-                          <SelectTrigger className="h-7 text-xs">
+                          <SelectTrigger
+                            aria-label={`Schedule for ${c.name}`}
+                            className="h-7 text-xs"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -585,6 +588,7 @@ export function SaasSourcesTab({
             <div className="space-y-1">
               <Label className="text-xs">Name</Label>
               <Input
+                aria-label="Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={dialogProvider ? `My ${SAAS_LABELS[dialogProvider]}` : "My source"}
@@ -627,6 +631,7 @@ export function SaasSourcesTab({
                     />
                   ) : f.type === "textarea" ? (
                     <Textarea
+                      aria-label={f.label}
                       value={values[f.key] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                       placeholder={f.placeholder}
@@ -634,6 +639,7 @@ export function SaasSourcesTab({
                     />
                   ) : (
                     <Input
+                      aria-label={f.label}
                       type={f.type === "password" ? "password" : "text"}
                       value={values[f.key] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
@@ -753,7 +759,7 @@ export function SaasSourcesTab({
               <div className="space-y-1">
                 <Label className="text-xs">Sync automatically</Label>
                 <Select value={schedule} onValueChange={(v) => setSchedule(v as SyncSchedule)}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Sync automatically" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

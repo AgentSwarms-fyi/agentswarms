@@ -247,7 +247,10 @@ export function MetricsTab() {
                       )
                     }
                   >
-                    <SelectTrigger className="h-7 w-24 text-xs" aria-label="Time grain">
+                    <SelectTrigger
+                      className="h-7 w-24 text-xs"
+                      aria-label={`Time grain for ${opt?.label ?? `group ${i + 1}`}`}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

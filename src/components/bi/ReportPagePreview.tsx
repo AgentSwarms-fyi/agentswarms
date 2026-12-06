@@ -14,6 +14,7 @@ import {
 import type { BiParamValues } from "@/lib/biParams";
 import {
   BAND_H,
+  blockName,
   TABLE_HEADER_H,
   TABLE_ROW_H,
   blockHeight,
@@ -147,6 +148,10 @@ function PreviewItem({
   const wrap = (children: React.ReactNode) => (
     <div
       role={onSelect ? "button" : undefined}
+      // A button reads as its name alone; without one, a picture or barcode
+      // block is a nameless button and a table is its whole text read aloud.
+      aria-label={onSelect ? blockName(block) : undefined}
+      aria-current={onSelect && selected ? "true" : undefined}
       tabIndex={onSelect ? 0 : undefined}
       onClick={onSelect ? () => onSelect(block.id) : undefined}
       onKeyDown={

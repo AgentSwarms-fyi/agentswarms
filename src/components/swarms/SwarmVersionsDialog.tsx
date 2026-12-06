@@ -155,6 +155,7 @@ export function SwarmVersionsDialog({
             <div className="flex items-end gap-2">
               <div className="flex-1">
                 <Input
+                  aria-label="Name this version (optional)"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="Name this version (optional)"

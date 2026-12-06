@@ -155,6 +155,7 @@ function MlPage() {
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Search by name, table or target"
             className="pl-8"
             placeholder="Search by name, table or target…"
             value={q}

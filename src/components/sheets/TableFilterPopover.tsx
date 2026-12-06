@@ -201,6 +201,7 @@ export function TableFilterPopover({
         {mode === "values" ? (
           <div className="grid gap-2">
             <Input
+              aria-label="Search values"
               className="h-7 text-xs"
               placeholder="Search values"
               value={search}
@@ -278,7 +279,7 @@ export function TableFilterPopover({
         ) : (
           <div className="grid gap-2">
             <Select value={op} onValueChange={(v) => setOp(v as FilterOp)}>
-              <SelectTrigger className="h-7 text-xs">
+              <SelectTrigger aria-label="Condition" className="h-7 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -291,6 +292,7 @@ export function TableFilterPopover({
             </Select>
             {op !== "blank" && op !== "not_blank" && (
               <Input
+                aria-label="Value"
                 className="h-7 text-xs"
                 value={value}
                 placeholder={

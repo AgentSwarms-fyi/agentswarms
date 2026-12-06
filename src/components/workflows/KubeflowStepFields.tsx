@@ -156,7 +156,7 @@ export function KubeflowStepFields({
             })
           }
         >
-          <SelectTrigger className="h-7 text-xs">
+          <SelectTrigger aria-label="Kubeflow connection" className="h-7 text-xs">
             <SelectValue placeholder={connections ? "Pick a connection…" : "Loading…"} />
           </SelectTrigger>
           {/* Long names are cut, with the whole name on hover. */}
@@ -194,7 +194,7 @@ export function KubeflowStepFields({
               });
             }}
           >
-            <SelectTrigger className="h-7 text-xs">
+            <SelectTrigger aria-label="Pipeline" className="h-7 text-xs">
               <SelectValue
                 placeholder={
                   pipelines ? "Pick a pipeline…" : error ? "Could not list them" : "Loading…"
@@ -232,7 +232,7 @@ export function KubeflowStepFields({
               );
             }}
           >
-            <SelectTrigger className="h-7 text-xs">
+            <SelectTrigger aria-label="Version" className="h-7 text-xs">
               <SelectValue>
                 {kf.versionId ? (kf.versionName ?? kf.versionId) : "Newest when the step runs"}
               </SelectValue>

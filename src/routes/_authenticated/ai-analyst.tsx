@@ -1391,6 +1391,7 @@ function AiAnalystPage() {
               </Button>
               {selected.user_id === user?.id ? (
                 <Input
+                  aria-label="Analyst name"
                   key={selected.id}
                   defaultValue={selected.name}
                   onBlur={(e) => void renameAnalyst(selected.id, e.target.value)}
@@ -1426,6 +1427,7 @@ function AiAnalystPage() {
                       }}
                     >
                       <SelectTrigger
+                        aria-label="Past analyses"
                         className="h-7 max-w-36 gap-1 text-xs lg:max-w-52"
                         title="Past analyses"
                       >
@@ -1597,6 +1599,7 @@ function AiAnalystPage() {
                 }}
               >
                 <Input
+                  aria-label="Ask the analyst"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onFocus={warmScope}
@@ -1697,7 +1700,7 @@ function AiAnalystPage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Data</Label>
               <Select value={draftData || undefined} onValueChange={setDraftData}>
-                <SelectTrigger className="h-9 text-sm">
+                <SelectTrigger aria-label="Data" className="h-9 text-sm">
                   <SelectValue placeholder="Choose the data it analyses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2023,6 +2026,7 @@ function TurnView({
           {editing === i ? (
             <div className="space-y-1.5">
               <Textarea
+                aria-label={`SQL for step ${i + 1}`}
                 value={draftSql}
                 onChange={(e) => setDraftSql(e.target.value)}
                 spellCheck={false}
@@ -2412,6 +2416,7 @@ function TurnView({
           )}
           <div className="flex flex-wrap items-center gap-1.5">
             <Input
+              aria-label="Your answer"
               value={clarifyDraft}
               onChange={(e) => setClarifyDraft(e.target.value)}
               placeholder="Answer it…"

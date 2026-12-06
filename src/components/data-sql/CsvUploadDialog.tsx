@@ -250,6 +250,7 @@ export function CsvUploadDialog({
             <div>
               <Label className="text-xs">Table name</Label>
               <Input
+                aria-label="Table name"
                 value={tableName}
                 onChange={(e) => setTableName(e.target.value)}
                 disabled={busy}

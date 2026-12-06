@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   UL,
 } from "@/components/docs/DocsShell";
 
@@ -48,6 +49,28 @@ function SelfHostingOperationsPage() {
         is for running the platform after it is up: scaling from one machine to many, keeping every
         service available, data residency, and the checks before exposing an instance.
       </P>
+
+      <H2 id="operations-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            An instance installed and answering: <C>/api/health</C> returns 200 (
+            <DocLink to="/docs/self-hosting" hash="quick">
+              One-command setup
+            </DocLink>
+            ).
+          </>,
+          <>
+            A shell on the host and its <C>.env</C>: every setting on this page is an environment
+            variable, each listed in{" "}
+            <DocLink to="/docs/self-hosting/settings">All settings</DocLink>.
+          </>,
+          <>
+            To run more than one instance: one database and one object store that every instance
+            reaches, and a load balancer whose health check you can set.
+          </>,
+        ]}
+      />
 
       <H2 id="scaling">Scaling</H2>
       <H3 id="scaling-up">One machine, all of it</H3>
@@ -97,7 +120,7 @@ function SelfHostingOperationsPage() {
       <H3 id="scaling-out">Then more machines</H3>
       <P>
         The app tier is stateless — no sticky sessions needed, so put as many instances behind a
-        load balancer as you like. Five things need attention when you do:
+        load balancer as you like. Six things need attention when you do:
       </P>
       <UL>
         <li>

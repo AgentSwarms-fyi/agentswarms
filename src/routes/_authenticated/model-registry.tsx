@@ -283,6 +283,7 @@ function ModelRegistryPage() {
             <div className="relative md:col-span-2">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search by name, id, developer, or description"
                 className="pl-8"
                 placeholder="Search by name, id, developer, or description"
                 value={search}
@@ -290,7 +291,7 @@ function ModelRegistryPage() {
               />
             </div>
             <Select value={provider} onValueChange={setProvider}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Provider">
                 <SelectValue placeholder="Provider" />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -303,7 +304,7 @@ function ModelRegistryPage() {
               </SelectContent>
             </Select>
             <Select value={capability} onValueChange={setCapability}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Capability">
                 <SelectValue placeholder="Capability" />
               </SelectTrigger>
               <SelectContent className="max-h-72">

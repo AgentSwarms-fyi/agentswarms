@@ -304,6 +304,7 @@ export function SwarmGallery() {
             <div className="relative min-w-0 max-w-md flex-1">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search your swarms and templates"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search your swarms and templates…"

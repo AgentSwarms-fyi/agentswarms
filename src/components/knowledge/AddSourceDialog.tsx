@@ -514,6 +514,7 @@ export function AddSourceDialog({
             <div className="space-y-1">
               <Label className="text-xs">URL to scrape</Label>
               <Input
+                aria-label="URL to scrape"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com/docs/intro"
@@ -522,6 +523,7 @@ export function AddSourceDialog({
             <div className="space-y-1">
               <Label className="text-xs">Label (optional)</Label>
               <Input
+                aria-label="Label (optional)"
                 value={urlLabel}
                 onChange={(e) => setUrlLabel(e.target.value)}
                 placeholder="Defaults to page title"
@@ -538,6 +540,7 @@ export function AddSourceDialog({
             <div className="space-y-1">
               <Label className="text-xs">Repo (owner/name)</Label>
               <Input
+                aria-label="Repo (owner/name)"
                 value={repo}
                 onChange={(e) => setRepo(e.target.value)}
                 placeholder="vercel/next.js"
@@ -548,6 +551,7 @@ export function AddSourceDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Branch (optional)</Label>
                 <Input
+                  aria-label="Branch (optional)"
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
                   placeholder="main"
@@ -557,6 +561,7 @@ export function AddSourceDialog({
               <div className="space-y-1">
                 <Label className="text-xs">File patterns</Label>
                 <Input
+                  aria-label="File patterns"
                   value={globs}
                   onChange={(e) => setGlobs(e.target.value)}
                   placeholder="*.md, *.mdx, *.txt"
@@ -574,6 +579,7 @@ export function AddSourceDialog({
             <div className="space-y-1">
               <Label className="text-xs">Name</Label>
               <Input
+                aria-label="Name"
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
                 placeholder="Product FAQ"
@@ -582,6 +588,7 @@ export function AddSourceDialog({
             <div className="space-y-1">
               <Label className="text-xs">Content</Label>
               <Textarea
+                aria-label="Content"
                 rows={8}
                 value={manualBody}
                 onChange={(e) => setManualBody(e.target.value)}

@@ -10,6 +10,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import { vscodeDark, vscodeLight } from "@uiw/codemirror-theme-vscode";
 import { EditorView } from "@codemirror/view";
+import { editorName } from "@/lib/editorName";
 import {
   ArrowDown,
   ArrowUp,
@@ -566,6 +567,7 @@ function PyNotebookPage() {
               {cell.type === "markdown" ? (
                 editingMd[cell.id] ? (
                   <Textarea
+                    aria-label={`Markdown cell ${idx + 1}`}
                     value={cell.source}
                     onChange={(e) => updateCell(cell.id, e.target.value)}
                     onBlur={() => setEditingMd((s) => ({ ...s, [cell.id]: false }))}
@@ -608,6 +610,7 @@ function PyNotebookPage() {
                           python(),
                           editorTheme,
                           EditorView.lineWrapping,
+                          editorName(`Cell ${idx + 1} code`),
                         ]}
                         theme={isDark ? vscodeDark : vscodeLight}
                         basicSetup={{ lineNumbers: true, foldGutter: false }}

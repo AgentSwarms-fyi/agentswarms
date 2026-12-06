@@ -282,6 +282,7 @@ export function FairnessPanel({
               <div>
                 <Label className="text-xs">The favourable answer</Label>
                 <Input
+                  aria-label="The favourable answer"
                   className="mt-1"
                   value={favourable}
                   onChange={(e) => setFavourable(e.target.value)}

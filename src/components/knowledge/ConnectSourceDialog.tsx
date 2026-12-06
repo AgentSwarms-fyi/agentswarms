@@ -584,7 +584,7 @@ export function ConnectSourceDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs">Sync schedule</Label>
                 <Select value={schedule} onValueChange={setSchedule}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Sync schedule">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -602,7 +602,7 @@ export function ConnectSourceDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs">Who can retrieve these documents</Label>
                 <Select value={scope} onValueChange={setScope}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Who can retrieve these documents">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

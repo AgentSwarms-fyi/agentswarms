@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/knowledge_/recipes")({
@@ -46,6 +47,31 @@ function KnowledgeRecipesPage() {
         Part of the <DocLink to="/docs/knowledge">Knowledge Base</DocLink> guide. Start from the
         content you have.
       </P>
+
+      <H2 id="recipes-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A knowledge base with a few of the documents you mean to index, so a setting can be
+            tried on them (<DocLink to="/docs/knowledge/sources">Adding sources</DocLink>).
+          </>,
+          <>
+            Where each setting lives: chunking, retrieval and the embedding model are the
+            collection&apos;s, under <strong>RAG settings</strong> on the Knowledge page; the
+            re-ranker is the agent&apos;s, on its <strong>Knowledge</strong> tab; the prompt is the
+            agent&apos;s <strong>System prompt</strong>.
+          </>,
+          <>
+            A new chunking mode applies to documents chunked after it. For the ones already there,{" "}
+            <strong>Re-index … with these settings</strong> on the Chunking tab embeds them again,
+            and pays for it (
+            <DocLink to="/docs/knowledge/indexing" hash="chunk-modes">
+              Chunking modes
+            </DocLink>
+            ).
+          </>,
+        ]}
+      />
 
       <H2 id="recipes">Configuration by what you are indexing</H2>
       <P>

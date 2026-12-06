@@ -299,6 +299,9 @@ export function AppSidebar() {
           size="sm"
           className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
           onClick={signOut}
+          // Collapsed, the rail shows the icon alone; the name stays.
+          aria-label={collapsed ? "Sign out" : undefined}
+          title={collapsed ? "Sign out" : undefined}
         >
           <LogOut className="h-4 w-4" />
           {!collapsed && <span>Sign out</span>}

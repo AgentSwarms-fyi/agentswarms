@@ -123,6 +123,7 @@ export function TypeEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" hint="PascalCase; how links, rules and exports refer to it">
             <Input
+              aria-label="Name"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={commitName}
@@ -132,6 +133,7 @@ export function TypeEditor({
           </Field>
           <Field label="Label">
             <Input
+              aria-label="Label"
               value={t.label ?? ""}
               onChange={(e) => update({ label: e.target.value || undefined })}
               disabled={ro}
@@ -144,6 +146,7 @@ export function TypeEditor({
             hint="What ONE object is. People and agents read this."
           >
             <Textarea
+              aria-label="Description"
               value={t.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
@@ -152,6 +155,7 @@ export function TypeEditor({
           </Field>
           <Field label="Also called" hint="Comma-separated words people use for it">
             <Input
+              aria-label="Also called"
               value={(t.synonyms ?? []).join(", ")}
               onChange={(e) =>
                 update({
@@ -168,6 +172,7 @@ export function TypeEditor({
           </Field>
           <Field label="Domain">
             <Input
+              aria-label="Domain"
               value={t.domain ?? ""}
               onChange={(e) => update({ domain: e.target.value || undefined })}
               disabled={ro}
@@ -180,7 +185,7 @@ export function TypeEditor({
               onValueChange={(v) => update({ status: v as ObjectType["status"] })}
               disabled={ro}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -198,7 +203,7 @@ export function TypeEditor({
               onValueChange={(v) => update({ extends: v === NONE ? undefined : v })}
               disabled={ro}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="A kind of">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -299,6 +304,7 @@ export function TypeEditor({
         description="How an assistant should treat this type: defaults, exclusions, the metric to prefer."
       >
         <Textarea
+          aria-label="Told to AI"
           value={t.aiInstructions ?? ""}
           onChange={(e) => update({ aiInstructions: e.target.value || undefined })}
           disabled={ro}
@@ -409,7 +415,7 @@ function BindingSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                 }
                 disabled={ro}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Table">
                   <SelectValue placeholder={error ?? "Pick a table"} />
                 </SelectTrigger>
                 <SelectContent className="max-h-72">
@@ -431,6 +437,7 @@ function BindingSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
               error={filterCheck && !filterCheck.ok ? filterCheck.error : undefined}
             >
               <Input
+                aria-label="Only rows where"
                 value={t.source?.filter ?? ""}
                 onChange={(e) =>
                   t.source &&
@@ -615,7 +622,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
             </tr>
           </thead>
           <tbody>
-            {t.properties.map((p) => {
+            {t.properties.map((p, pi) => {
               const isKey = t.primaryKey.includes(p.name);
               const exprCheck = p.expression
                 ? checkExpr(p.expression, "scalar", table ? table.columns.map((c) => c.name) : null)
@@ -674,7 +681,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                       onBlur={() => commitRename(p.name)}
                       disabled={ro}
                       className="h-8 font-mono text-xs"
-                      aria-label="Property name"
+                      aria-label={`Property name (row ${pi + 1})`}
                     />
                   </td>
                   <td className="py-1.5 pr-2">
@@ -683,7 +690,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                       onValueChange={(v) => patchProp(p.name, { type: v })}
                       disabled={ro}
                     >
-                      <SelectTrigger className="h-8 text-xs" aria-label="Type">
+                      <SelectTrigger className="h-8 text-xs" aria-label={`Type (row ${pi + 1})`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>{typeOptions(o.spec)}</SelectContent>
@@ -703,7 +710,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                             exprCheck && !exprCheck.ok && "border-destructive",
                           )}
                           placeholder="quantity * unit_price"
-                          aria-label="Derived expression"
+                          aria-label={`Derived expression (row ${pi + 1})`}
                         />
                         {exprCheck && !exprCheck.ok && (
                           <p className="mt-0.5 text-[10px] text-destructive">{exprCheck.error}</p>
@@ -727,7 +734,10 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                           }
                           disabled={ro || !table}
                         >
-                          <SelectTrigger className="h-8 text-xs" aria-label="Column">
+                          <SelectTrigger
+                            className="h-8 text-xs"
+                            aria-label={`Column (row ${pi + 1})`}
+                          >
                             <SelectValue placeholder={t.source ? "Column" : "Bind a table first"} />
                           </SelectTrigger>
                           <SelectContent className="max-h-64">
@@ -769,7 +779,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                       checked={!!p.required}
                       onCheckedChange={(v) => patchProp(p.name, { required: v || undefined })}
                       disabled={ro}
-                      aria-label="Required"
+                      aria-label={`Required (row ${pi + 1})`}
                     />
                   </td>
                   <td className="py-1.5 pr-2">
@@ -783,7 +793,10 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                       }
                       disabled={ro}
                     >
-                      <SelectTrigger className="h-8 text-xs" aria-label="Sensitivity">
+                      <SelectTrigger
+                        className="h-8 text-xs"
+                        aria-label={`Sensitivity (row ${pi + 1})`}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -804,7 +817,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                       }
                       disabled={ro}
                       className="h-8 text-xs"
-                      aria-label="Description"
+                      aria-label={`Description (row ${pi + 1})`}
                     />
                   </td>
                   <td className="py-1.5">
@@ -893,7 +906,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
         <p className="text-xs text-muted-foreground">No metrics.</p>
       ) : (
         <div className="space-y-2">
-          {t.metrics.map((m) => {
+          {t.metrics.map((m, mi) => {
             const c = checkExpr(m.expression, "aggregate", names);
             return (
               <div
@@ -904,7 +917,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                   value={m.name}
                   disabled
                   className="h-8 font-mono text-xs"
-                  aria-label="Metric name"
+                  aria-label={`Metric name (row ${mi + 1})`}
                 />
                 <Input
                   value={m.label ?? ""}
@@ -912,7 +925,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                   disabled={ro}
                   className="h-8 text-xs"
                   placeholder="Label"
-                  aria-label="Metric label"
+                  aria-label={`Metric label (row ${mi + 1})`}
                 />
                 <div>
                   <Input
@@ -920,7 +933,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                     onChange={(e) => patch(m.name, { expression: e.target.value })}
                     disabled={ro}
                     className={cn("h-8 font-mono text-xs", !c.ok && "border-destructive")}
-                    aria-label="Metric expression"
+                    aria-label={`Metric expression (row ${mi + 1})`}
                   />
                   {!c.ok && <p className="mt-0.5 text-[10px] text-destructive">{c.error}</p>}
                 </div>
@@ -931,7 +944,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                   }
                   disabled={ro}
                 >
-                  <SelectTrigger className="h-8 text-xs" aria-label="Format">
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Format (row ${mi + 1})`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -947,7 +960,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                     checked={!!m.certified}
                     onCheckedChange={(v) => patch(m.name, { certified: v || undefined })}
                     disabled={ro}
-                    aria-label="Certified"
+                    aria-label={`Certified (row ${mi + 1})`}
                   />
                   {m.certified ? (
                     <Badge

@@ -843,6 +843,7 @@ function ModelPage() {
             <div className="space-y-1">
               <Label className="text-xs">Time budget (minutes)</Label>
               <Input
+                aria-label="Time budget (minutes)"
                 type="number"
                 min={1}
                 placeholder={String(limits.train_time_budget_minutes)}
@@ -853,6 +854,7 @@ function ModelPage() {
             <div className="space-y-1">
               <Label className="text-xs">Max training rows</Label>
               <Input
+                aria-label="Max training rows"
                 type="number"
                 min={100}
                 placeholder={String(limits.train_max_rows)}
@@ -864,6 +866,7 @@ function ModelPage() {
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Periods ahead</Label>
                 <Input
+                  aria-label="Periods ahead"
                   type="number"
                   min={1}
                   max={1000}
@@ -886,6 +889,7 @@ function ModelPage() {
             <div className="space-y-1 sm:col-span-2">
               <Label className="text-xs">Hyperparameter tuning</Label>
               <select
+                aria-label="Hyperparameter tuning"
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={tuning}
                 onChange={(e) => setTuning(e.target.value as MlTuning)}

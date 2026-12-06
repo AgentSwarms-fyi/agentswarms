@@ -69,6 +69,7 @@ export function StepInspector({
 
       <Field label="Label">
         <Input
+          aria-label="Label"
           className="h-7 text-xs"
           placeholder={NODE_KIND_LABEL[node.kind]}
           value={node.label}
@@ -90,7 +91,7 @@ export function StepInspector({
               value={node.triggerRule ?? "all_success"}
               onValueChange={(v) => onChange({ triggerRule: v as WorkflowNode["triggerRule"] })}
             >
-              <SelectTrigger className="h-7 text-xs">
+              <SelectTrigger aria-label="Start this step" className="h-7 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -107,6 +108,7 @@ export function StepInspector({
         <div className="grid grid-cols-2 gap-2">
           <Field label="Retries">
             <Input
+              aria-label="Retries"
               className="h-7 text-xs"
               type="number"
               min={0}
@@ -117,6 +119,7 @@ export function StepInspector({
           </Field>
           <Field label="First wait (s)">
             <Input
+              aria-label="First wait (s)"
               className="h-7 text-xs"
               type="number"
               min={1}
@@ -133,6 +136,7 @@ export function StepInspector({
 
         <Field label="Give up after (minutes)">
           <Input
+            aria-label="Give up after (minutes)"
             className="h-7 text-xs"
             type="number"
             min={1}
@@ -185,7 +189,7 @@ function Picker({
           )
         }
       >
-        <SelectTrigger className="h-7 text-xs">
+        <SelectTrigger aria-label={label} className="h-7 text-xs">
           <SelectValue placeholder={pickPlaceholder(label)} />
         </SelectTrigger>
         {/* A long name is cut, with the whole name on hover. The list used to
@@ -365,6 +369,7 @@ function WhatItRuns({
       return (
         <Field label="Wait (seconds)">
           <Input
+            aria-label="Wait (seconds)"
             className="h-7 text-xs"
             type="number"
             min={1}
@@ -403,7 +408,7 @@ function WhatItRuns({
                 value={http.method}
                 onValueChange={(v) => set({ method: v as typeof http.method })}
               >
-                <SelectTrigger className="h-7 text-xs">
+                <SelectTrigger aria-label="Method" className="h-7 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

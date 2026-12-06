@@ -7,6 +7,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Shot,
   Table,
 } from "@/components/docs/DocsShell";
@@ -47,6 +48,27 @@ function DashboardRunsDoc() {
         open when you want to know what happened: what ran, how it was started, whether it worked,
         and what to do about what did not.
       </P>
+
+      <H2 id="runs-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Something that has run for you. A new account&apos;s list is empty until a pipeline,
+            workflow, swarm, scheduled email, training run, notebook, SQL model, data monitor check
+            or evaluation runs.
+          </>,
+          <>
+            For <strong>Ask about this</strong>, a model the assistant can use (
+            <DocLink to="/docs/dashboard/assistant">Assistant</DocLink>).{" "}
+            <strong>Suggest a fix</strong> reads your runs and the table a check reads, and calls no
+            model.
+          </>,
+          <>
+            For a fix the scheduler offers, the approvals inbox: <strong>Pending approvals</strong>{" "}
+            in the top bar.
+          </>,
+        ]}
+      />
 
       <H2 id="runs">Everything that ran, in one list</H2>
       <P>

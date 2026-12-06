@@ -250,7 +250,7 @@ export function NotebookGitDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs">Provider</Label>
                 <Select value={provider} onValueChange={(v) => setProvider(v as typeof provider)}>
-                  <SelectTrigger className="h-8 text-sm">
+                  <SelectTrigger aria-label="Provider" className="h-8 text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -262,6 +262,7 @@ export function NotebookGitDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs">Branch</Label>
                 <Input
+                  aria-label="Branch"
                   value={newBranch}
                   onChange={(e) => setNewBranch(e.target.value)}
                   className="h-8 text-sm"
@@ -275,6 +276,11 @@ export function NotebookGitDialog({
                   : "Project (group/project or id)"}
               </Label>
               <Input
+                aria-label={
+                  provider === "github"
+                    ? "Repository (owner/name)"
+                    : "Project (group/project or id)"
+                }
                 value={newRepo}
                 onChange={(e) => setNewRepo(e.target.value)}
                 className="h-8 font-mono text-xs"
@@ -322,6 +328,7 @@ export function NotebookGitDialog({
               <div className="flex-1 space-y-1.5">
                 <Label className="text-xs">Commit message (optional)</Label>
                 <Input
+                  aria-label="Commit message (optional)"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className="h-8 text-sm"

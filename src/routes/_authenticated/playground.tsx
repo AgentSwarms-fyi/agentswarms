@@ -1795,6 +1795,7 @@ function PlaygroundPage() {
               }}
             >
               <SelectTrigger
+                aria-label="Agent"
                 title={currentAgent?.name}
                 className="h-9 w-auto min-w-[170px] max-w-[260px] gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 font-semibold shadow-sm hover:bg-card"
               >
@@ -2088,6 +2089,9 @@ function PlaygroundPage() {
                 )}
               </Button>
               <Textarea
+                aria-label={
+                  armedDoc ? `Describe the ${DOC_FORMAT_LABEL[armedDoc]} to generate` : "Message"
+                }
                 ref={textareaRef}
                 value={input}
                 onChange={(e) => {
@@ -3302,6 +3306,7 @@ function MessageBubble({
         </div>
         <div className="flex-1 min-w-0 space-y-2">
           <Textarea
+            aria-label="Edit message"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             autoFocus

@@ -111,6 +111,7 @@ export function BiHistoryDialog({
 
         <div className="flex items-center gap-2">
           <Input
+            aria-label="Label this version"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !saving && void saveNow()}

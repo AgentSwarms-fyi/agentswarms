@@ -177,7 +177,10 @@ export function CapacityPanel({ userId }: { userId: string | undefined }) {
                   onValueChange={(v) => void setMode(r.id, v as StorageMode)}
                   disabled={saving === r.id}
                 >
-                  <SelectTrigger className="h-7 w-28 text-xs">
+                  <SelectTrigger
+                    aria-label={`Storage mode for ${r.name}`}
+                    className="h-7 w-28 text-xs"
+                  >
                     {saving === r.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
                     ) : (

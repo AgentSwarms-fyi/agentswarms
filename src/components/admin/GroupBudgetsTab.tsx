@@ -222,6 +222,7 @@ export function GroupBudgetsTab({ groups }: { groups: GroupOption[] }) {
                     <TableCell className="font-medium">{g.name}</TableCell>
                     <TableCell>
                       <Input
+                        aria-label={`Monthly cap for ${g.name}`}
                         type="number"
                         min={0}
                         step="1"
@@ -267,6 +268,7 @@ export function GroupBudgetsTab({ groups }: { groups: GroupOption[] }) {
                     <TableCell>
                       {row ? (
                         <Switch
+                          aria-label={`Enforce cap for ${g.name}`}
                           checked={row.is_active}
                           onCheckedChange={() => void toggleActive(row)}
                         />
@@ -280,6 +282,7 @@ export function GroupBudgetsTab({ groups }: { groups: GroupOption[] }) {
                       {row ? (
                         <div className="flex items-center gap-1.5">
                           <Switch
+                            aria-label={`Alerts for ${g.name}`}
                             checked={Boolean(row.alerts_enabled)}
                             onCheckedChange={() => void toggleAlerts(row)}
                           />

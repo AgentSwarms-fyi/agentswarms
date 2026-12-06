@@ -72,7 +72,7 @@ export function BiColumnFormats({
                   })
                 }
               >
-                <SelectTrigger className="h-7 w-24 text-[11px]">
+                <SelectTrigger aria-label={`Format for ${c}`} className="h-7 w-24 text-[11px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -97,7 +97,7 @@ export function BiColumnFormats({
                     setColFormats((prev) => ({ ...prev, [c]: { ...prev[c], currency: v } }))
                   }
                 >
-                  <SelectTrigger className="h-7 w-20 text-[11px]">
+                  <SelectTrigger aria-label={`Currency for ${c}`} className="h-7 w-20 text-[11px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

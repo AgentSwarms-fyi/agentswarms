@@ -86,7 +86,7 @@ export function BiPromoteDialog({
           <div className="space-y-1.5">
             <Label>Target workspace</Label>
             <Select value={targetWs} onValueChange={setTargetWs}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Target workspace">
                 <SelectValue
                   placeholder={workspaces.length ? "Pick a workspace…" : "No workspaces available"}
                 />
@@ -103,6 +103,7 @@ export function BiPromoteDialog({
           <div className="space-y-1.5">
             <Label>Note (optional)</Label>
             <Textarea
+              aria-label="Note (optional)"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={2}

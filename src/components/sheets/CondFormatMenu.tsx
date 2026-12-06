@@ -467,7 +467,7 @@ export function ManageRulesDialog({
               >
                 <span className="min-w-0 flex-1 truncate">{describeRule(cf.rule)}</span>
                 <Input
-                  aria-label="Applies to"
+                  aria-label={`Applies to (rule ${i + 1})`}
                   className="h-8 w-40 font-mono text-xs"
                   value={cf.ranges.join(", ")}
                   onChange={(e) => {

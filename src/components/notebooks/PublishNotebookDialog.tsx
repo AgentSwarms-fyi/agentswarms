@@ -182,6 +182,7 @@ export function PublishNotebookDialog({
             <div className="space-y-1.5">
               <Label className="text-xs">Key name</Label>
               <Input
+                aria-label="Key name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nightly summariser"
@@ -191,6 +192,7 @@ export function PublishNotebookDialog({
             <div className="space-y-1.5">
               <Label className="text-xs">Entrypoint function</Label>
               <Input
+                aria-label="Entrypoint function"
                 value={entrypoint}
                 onChange={(e) => setEntrypoint(e.target.value)}
                 placeholder="entrypoint"

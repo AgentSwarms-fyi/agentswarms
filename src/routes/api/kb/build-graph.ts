@@ -1,15 +1,16 @@
 // POST /api/kb/build-graph
 //
 // Builds a Graph RAG knowledge graph for a knowledge base by extracting
-// entities and relations from each document via OpenRouter.
+// entities and relations from each document with a chat model.
 //
-// MODEL: hardcoded to `google/gemini-2.5-flash` for v1 (fast + cheap, JSON
-// mode reliable). A user-facing model picker will be added later.
+// MODEL: the instance default (chooseModel, since R97), on the user's own
+// connection to its provider or the instance key; it must be on an
+// OpenAI-compatible provider, or the build is refused before anything is wiped.
 //
 // Steps:
 //   1. Verify caller owns the KB (sample KBs cannot be rebuilt by users).
 //   2. Wipe any existing graph for this KB.
-//   3. Stream docs in chunks (~3k chars), prompting Gemini to return JSON
+//   3. Stream docs in chunks (~3k chars), prompting the model to return JSON
 //      { entities:[{name,type,description}], relations:[{source,predicate,target}] }.
 //   4. Normalize, upsert entities (mention_count++), dedupe relations,
 //      store one snippet per mention.

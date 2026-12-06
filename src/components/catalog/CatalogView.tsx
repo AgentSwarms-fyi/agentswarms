@@ -1108,6 +1108,7 @@ export function CatalogView({
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Search assets, columns, tags"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search assets, columns, tags…"
@@ -1115,7 +1116,7 @@ export function CatalogView({
             />
           </div>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="h-8 w-32 text-xs">
+            <SelectTrigger aria-label="Asset type" className="h-8 w-32 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2075,7 +2076,7 @@ function AssetSheet({
                       value={status}
                       onValueChange={(v) => setStatus(v as CatalogAssetStatus)}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger aria-label="Status" className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -2096,6 +2097,7 @@ function AssetSheet({
                       Owner
                     </Label>
                     <Input
+                      aria-label="Owner"
                       value={owner}
                       onChange={(e) => setOwner(e.target.value)}
                       placeholder="team or person"
@@ -2125,6 +2127,7 @@ function AssetSheet({
                     </Button>
                   </div>
                   <Textarea
+                    aria-label="Description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={3}
@@ -2137,6 +2140,7 @@ function AssetSheet({
                     <Tag className="h-3 w-3" /> Tags (comma-separated)
                   </Label>
                   <Input
+                    aria-label="Tags (comma-separated)"
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
                     placeholder="finance, gold, daily"

@@ -211,6 +211,7 @@ export function RunPanel({
               ) : (
                 <>
                   <Textarea
+                    aria-label="Initial input"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={exampleInput || "Type the swarm's initial input..."}
@@ -318,6 +319,7 @@ export function RunPanel({
         ) : (
           <>
             <Textarea
+              aria-label="Initial input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={exampleInput || "Type the swarm's initial input..."}
@@ -548,6 +550,7 @@ function StartInputForm({
             />
           ) : f.type === "textarea" ? (
             <Textarea
+              aria-label={shownFieldLabel(f)}
               value={values[f.name] ?? ""}
               onChange={(e) => onChange(f.name, e.target.value)}
               rows={2}
@@ -557,6 +560,7 @@ function StartInputForm({
             />
           ) : f.type === "select" ? (
             <select
+              aria-label={shownFieldLabel(f)}
               value={values[f.name] ?? ""}
               onChange={(e) => onChange(f.name, e.target.value)}
               disabled={disabled}
@@ -571,6 +575,7 @@ function StartInputForm({
             </select>
           ) : (
             <input
+              aria-label={shownFieldLabel(f)}
               type={f.type === "number" ? "number" : "text"}
               value={values[f.name] ?? ""}
               onChange={(e) => onChange(f.name, e.target.value)}

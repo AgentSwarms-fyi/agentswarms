@@ -817,6 +817,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/bi/interactive",
   "page": "Making a dashboard interactive",
+  "id": "interactive-prereqs",
+  "heading": "Before you begin",
+  "text": "A dashboard you created, with a widget or two on it (Building a dashboard). Filters, parameters, click actions and drill levels are set in the builder, which only the dashboard's creator sees. For a parameter, a widget whose SQL you write: the value goes into the query as {{name}}. For people the dashboard is shared with to change a parameter themselves, a widget over a warehouse connection set to direct query. Every other widget shows them its saved snapshot. For AI insights, a model you can use, set up under Models & providers."
+ },
+ {
+  "route": "/docs/bi/interactive",
+  "page": "Making a dashboard interactive",
   "id": "interactive",
   "heading": "Making it interactive",
   "text": "Global filters: Dashboard-level controls — value pickers, numeric ranges and relative-date presets (last 7 days, this quarter). Save defaults so the dashboard opens on the right view. Parameters: Values people pick — a radio list, a dropdown, a date, a number box or a slider — that widget SQL reads as {{name}}, so the query itself changes: see Parameters below. Click actions: What clicking a mark does: filter the page it is on (the default), open another page filtered to what was clicked — a station's own page — or open a link built from it. See Clicks that open a page below. Titles that follow the picks: {{rider}} in a title or text widget shows the parameter's picked value, and {{selected|every station}} what the page is filtered to by a click. Cross-filtering: Click a bar and every other widget filters to it. The fastest way to answer \"what's driving that spike\" without building anything. Drill hierarchies: Define year → quarter → month, or region → country → city, and let readers descend a level at a time. Drill-through: Open the underlying rows behind any data point — the answer to \"is this number real?\" and the fastest way to spot a broken join. Everything narrowing the view goes into the query: the widget's own filters, the drill level you clicked into, the active cross-filter. The 1,000-row cap applies after that, so the count is the real number of matching rows and the cap is disclosed when it bites. A category computed in the widget's SELECT list (DATE_TRUNC(…) AS month) has no column to trace back to, and that is refused rather than answered with the whole table. Ask AI (embeds): On an EMBEDDED dashboard, readers can ask a follow-up question of its data in natural language, including a drill-down on what they clicked. Inside the app this is not a separate control — the AI analyst in the builder answers the same questions with more of the model behind it."
@@ -826,7 +833,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Making a dashboard interactive",
   "id": "parameters",
   "heading": "Parameters: values people pick that the query reads",
-  "text": "A filter narrows a widget's rows after its query, by a column the result still has. A map of stations grouped by station has no date column left to narrow, and its rows are already totals — the date has to go into the query, before it groups. A parameter does that. The widget's SQL names it, and the query runs again when the value changes: 1. Add the parameter. Add parameter in the filter bar: its name in SQL, a label, how it is picked (a radio list, a dropdown, a date, a number box or a slider), its choices as value | label lines or its lowest and highest values and step, and its default. Shown says whether it sits in the filter bar or only in a Controls visual on the canvas. 2. Write {{name}} in the query. Bare, not quoted: a choice goes in as a quoted literal ('member'), a date as DATE '2026-03-01' and a number as a number (10, or (-5) in brackets when negative). The builder's Run uses the defaults, so the preview is what a viewer first sees. 3. Put the controls where people look. The Controls visual shows the parameters you tick, under a line of your own; or leave them in the filter bar. What a value can be: Only one of the owner's choices, a real calendar date, or a number between the parameter's lowest and highest values on its steps, written as plain digits. Anything else — a value typed into a request, a 30 February, 1e3, 7 on a slider stepping by 5 — is replaced by the default before the query is built, so a parameter cannot carry SQL. Refreshes and alerts: Run at the defaults: the saved snapshot is what a viewer sees before picking anything, and what the controls say on open. Who can change them: The owner, for every widget: picking a value re-runs the widgets that read it. People a dashboard is shared with change them through Direct-query widgets (Use direct query in the widget's menu), which the server re-runs as the owner with the picked values. A public link or embed shows the saved snapshot. A viewer whose access masks columns gets the defaults: the server cannot tell which columns the SQL compares a parameter with."
+  "text": "A filter narrows a widget's rows after its query, by a column the result still has. A map of stations grouped by station has no date column left to narrow, and its rows are already totals — the date has to go into the query, before it groups. A parameter does that. The widget's SQL names it, and the query runs again when the value changes: 1. Add the parameter. Add parameter in the filter bar: its name in SQL, a label, how it is picked (a radio list, a dropdown, a date, a number box or a slider), its choices as value | label lines or its lowest and highest values and step, and its default. Shown says whether it sits in the filter bar or only in a Controls visual on the canvas. 2. Write {{name}} in the query. Bare, not quoted: a choice goes in as a quoted literal ('member'), a date as DATE '2026-03-01' and a number as a number (10, or (-5) in brackets when negative). The builder's Run uses the defaults, so the preview is what a viewer first sees. 3. Put the controls where people look. The Controls visual shows the parameters you tick, under a line of your own; or leave them in the filter bar. What a value can be: Only one of the owner's choices, a real calendar date, or a number between the parameter's lowest and highest values on its steps, written as plain digits. Anything else — a value typed into a request, a 30 February, 1e3, 7 on a slider stepping by 5 — is replaced by the default before the query is built, so a parameter cannot carry SQL. Refreshes and alerts: Run at the defaults: the saved snapshot is what a viewer sees before picking anything, and what the controls say on open. Who can change them: The owner, for every widget: picking a value re-runs the widgets that read it. For people a dashboard is shared with, a picked value reaches only widgets over a warehouse connection set to direct query (Use direct query (live) in the widget's menu, offered on warehouse widgets only), which the server re-runs as the owner with the picked values; every other widget keeps its saved snapshot. A public link or embed shows the saved snapshot. A viewer whose access masks columns gets the defaults: the server cannot tell which columns the SQL compares a parameter with."
  },
  {
   "route": "/docs/bi/interactive",
@@ -925,6 +932,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "paginated",
   "heading": "Paginated reports",
   "text": "A dashboard is a grid you scroll and resize. A paginated report is the other shape: a fixed page, a flow of blocks down it, and content that continues onto the next page when the room runs out — the thing a month-end pack, an invoice or a regulatory return has to be, because somebody prints it and the page count matters. Open Analysis → BI Workspace → Reports. Reports and dashboards share everything below the layout. A report's chart block is a dashboard widget — the same query, the same cached rows, the same chart spec and the same renderer — so nothing about a number changes when it moves from a tile to a page."
+ },
+ {
+  "route": "/docs/bi/reports",
+  "page": "Paginated reports",
+  "id": "report-prereqs",
+  "heading": "Before you begin",
+  "text": "Rows to put on the page: a table in Data Catalog & SQL (an upload, or a sample such as saas_sales, which is enough for every example on this page), a warehouse connection, or a dashboard whose widgets have been refreshed, so each holds its rows. A block keeps at most 500 rows, as a dashboard widget does: a query over your local datasets runs in your browser and stops there, and a warehouse query runs in the warehouse and returns that many. An administrator raises the limit with PUBLIC_BI_SNAPSHOT_ROWS_CAP, up to 100,000. For Generate with AI, a model you can use, set up under Models & providers. For Schedule, the scheduler running and a mail transport, as for a dashboard's schedules (Alerts and scheduled reports)."
  },
  {
   "route": "/docs/bi/reports",
@@ -1090,6 +1104,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/bi/visuals",
   "page": "Choosing and styling visuals",
+  "id": "visuals-prereqs",
+  "heading": "Before you begin",
+  "text": "A dashboard with a widget open in the builder (Building a dashboard), over rows a chart can draw. The saas_sales sample is enough to try the comparison and part-of-whole charts; the others say below which fields they need. Nothing more for most visuals. Country and US state shapes are bundled with the app, a narrative is arithmetic over the widget's rows, and the forecast line is computed here. Streets under a point map need a tile server (Streets under a point map); an AI insight needs a model you can use. A widget keeps at most 500 rows unless an administrator raises PUBLIC_BI_SNAPSHOT_ROWS_CAP (The row cap). A chart over raw rows past that adds up only the first 500 and is badged Partial; turn on Aggregate in SQL so the database does the adding."
+ },
+ {
+  "route": "/docs/bi/visuals",
+  "page": "Choosing and styling visuals",
   "id": "charts",
   "heading": "Chart types — all 38, with required fields",
   "text": "Each chart declares which fields it needs. The builder only offers types your selected columns can satisfy, so a chart missing a required field cannot be created."
@@ -1176,7 +1197,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Choosing and styling visuals",
   "id": "ch-special",
   "heading": "Specialised",
-  "text": "Type Required fields Optional Use for: barrace — xField, yField, timeField — — — Animated ranking over time. bump — xField, yField, seriesField — colorField, xBands — Rank over time: 1 at the top, every line named at the start and the end — positions lap by lap, standings round by round. range — categoryField, startField, endField — labelField, higherIsBetter — Where each row started and finished: green where it gained, red where it lost, a dot where it held. radialbar — nameField, valueField — colorField — Concentric arcs, the leader outermost — a standings table drawn as a ring. cards — title (a template) — layout, imageField, iconFields, heading, body, lead, value, max — One card per row from templates: a podium, a fastest lap, a top three, the races left. pointmap — latField, lngField — colorField, sizeField, labelField — Points at a latitude and longitude — stations, stores, sensors — coloured by a category (or a #rrggbb column), sized by a measure, with zoom and pan. Streets appear only if the deployment names a tile server (see below). journey — categoryField, valueField — colorField — One pin per row along a winding road, in the order the query returns them: the days of a week, the stages of a trip. controls — params — intro — The dashboard's parameters as controls on the canvas — no query of its own. See Parameters. pareto — categoryField, valueField — — — Bars largest first with the running share of the total on a 0–100% axis and a line at 80%, under a sentence naming how many rows make up 80%. At most 40 bars are drawn; the share and the sentence count every row. calendar — dateField, valueField — — — One square per day, a column per week, shaded by the day's total (rows on the same day are added). The latest 400 days are drawn. smallmultiples — xField, yField, splitField — kind (line | bar) — The same small chart once per value of splitField, all on one value scale so the panels compare by eye; panels ordered by their total, at most 12. pictogram — categoryField, valueField — icon (person, bike, car, house, coin, box), unit — A row of pictures per category, each worth unit (a round unit is picked when none is set), with the last picture cut to the remainder. wordcloud — textField — valueField — Term frequency; weight by valueField when you have one. insight — kind, valueField — categoryField, dateField, topN, periods, label, template, lowerIsBetter — A narrative sentence computed from the rows — see Narratives above. ontology — spec — — — AI-built knowledge graph: subject–predicate–object triples across datasets, warehouses and KB knowledge graphs; nodes and edges are clickable. A bar race starts playing when it is drawn and can be paused. Pausing it, and where it has got to, survive whatever the dashboard does around it — a filter changed on another widget, a refresh after a write, a session renewed in the background. It restarts only when the periods it is animating actually change. Pick the chart from the question, not the other way round. \"Which region is biggest\" is a bar; \"is it growing\" is a line; \"what share\" is a pie with few slices. If you cannot state the question a visual answers in one sentence, it is decoration — and decoration is what makes a dashboard stop being read."
+  "text": "Type Required fields Optional Use for: barrace — xField, yField, timeField — — — Animated ranking over time. bump — xField, yField, seriesField — colorField, xBands — Rank over time: 1 at the top, every line named at the start and the end — positions lap by lap, standings round by round. range — categoryField, startField, endField — labelField, higherIsBetter — Where each row started and finished: green where it gained, red where it lost, a dot where it held. radialbar — nameField, valueField — colorField — Concentric arcs, the leader outermost — a standings table drawn as a ring. cards — title (a template) — layout, imageField, iconFields, heading, body, lead, value, max — One card per row from templates: a podium, a fastest lap, a top three, the races left. pointmap — latField, lngField — colorField, sizeField, labelField — Points at a latitude and longitude — stations, stores, sensors — coloured by a category (or a #rrggbb column), sized by a measure, with zoom and pan. Streets appear only if the deployment names a tile server (Streets under a point map). journey — categoryField, valueField — colorField — One pin per row along a winding road, in the order the query returns them: the days of a week, the stages of a trip. controls — params — intro — The dashboard's parameters as controls on the canvas — no query of its own. See Parameters. pareto — categoryField, valueField — — — Bars largest first with the running share of the total on a 0–100% axis and a line at 80%, under a sentence naming how many rows make up 80%. At most 40 bars are drawn; the share and the sentence count every row. calendar — dateField, valueField — — — One square per day, a column per week, shaded by the day's total (rows on the same day are added). The latest 400 days are drawn. smallmultiples — xField, yField, splitField — kind (line | bar) — The same small chart once per value of splitField, all on one value scale so the panels compare by eye; panels ordered by their total, at most 12. pictogram — categoryField, valueField — icon (person, bike, car, house, coin, box), unit — A row of pictures per category, each worth unit (a round unit is picked when none is set), with the last picture cut to the remainder. wordcloud — textField — valueField — Term frequency; weight by valueField when you have one. insight — kind, valueField — categoryField, dateField, topN, periods, label, template, lowerIsBetter — A narrative sentence computed from the rows — see Narratives above. ontology — spec — — — AI-built knowledge graph: subject–predicate–object triples across datasets, warehouses and KB knowledge graphs; nodes and edges are clickable. A bar race starts playing when it is drawn and can be paused. Pausing it, and where it has got to, survive whatever the dashboard does around it — a filter changed on another widget, a refresh after a write, a session renewed in the background. It restarts only when the periods it is animating actually change. Pick the chart from the question, not the other way round. \"Which region is biggest\" is a bar; \"is it growing\" is a line; \"what share\" is a pie with few slices. If you cannot state the question a visual answers in one sentence, it is decoration — and decoration is what makes a dashboard stop being read."
  },
  {
   "route": "/docs/bi/visuals",
@@ -1545,6 +1566,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/dashboard/assistant",
   "page": "Dashboard · The assistant",
+  "id": "assistant-prereqs",
+  "heading": "Before you begin",
+  "text": "A default model for the workspace, which a super admin sets under Admin → Developer runtime → AI services → Default model, and room left in your AI budget: every answer is a model call. For @, something of yours or shared with you to name: the list holds what search finds. For a run or a pause it asks for, the approvals inbox: Pending approvals in the top bar, where your yes makes the change."
+ },
+ {
+  "route": "/docs/dashboard/assistant",
+  "page": "Dashboard · The assistant",
   "id": "assistant",
   "heading": "What it knows and answers",
   "text": "Assistant in the top bar (Ctrl/⌘ J) opens a panel beside whatever page you are on. It knows that page and the thing open on it, and it answers three kinds of question: what the page is for, how to do something, and where one of your things is. How-to answers come from this handbook, with a link to the section it used, and it says so when the handbook does not cover something rather than guess. It finds your things by name, shared ones included, and links them. When a piece of work belongs to a page with AI of its own, it sends you there: Ask AI in a workbook, the AI analyst tab on a dashboard, the Ask tab in an ontology, or the AI Analyst page. Assistant in the top bar, or Ctrl/⌘ J. It knows the page it opened on and suggests questions about it."
@@ -1620,6 +1648,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "text": "Lists keep their rows quiet: a row's own buttons, such as delete, edit, copy or a schema's New table, wait out of sight until they are wanted. The pointer over a row brings them up, and so does the keyboard. Tab onto a row and its buttons appear; Tab again to move through them, and they stay while focus is anywhere in the row. Each one is named for what it acts on (“Delete notebook Q3 churn”, not just “Delete”), so a screen reader can tell the rows apart. On a touch screen, which has no pointer to hover with, they are always shown. A click does not keep them up: the buttons follow the pointer away, and appear for focus only when it came from the keyboard. Menus that open on hover, like More on the home page, open when Tab reaches them too."
  },
  {
+  "route": "/docs/dashboard/finding-work",
+  "page": "Dashboard · Finding your work",
+  "id": "field-names",
+  "heading": "Every field says what it is",
+  "text": "Each text box, list, switch, checkbox and slider carries a name, so a screen reader says Heading text, edit text where it would otherwise say only edit text. Where words are printed beside a field, they are its name: the report designer's Margin (pt), a pipeline step's Files per run. Where nothing is printed, because the field sits in a sentence or a table, it is named for what it sets. A field repeated on every row names its row as well, so five Label boxes in a list of columns read as five different fields: Type (row 3), or Type for supply_shipments.Carrier where the row has a name of its own. Code editors are named too: a notebook's cells read as Cell 1 code, Cell 2 code, and a pipeline's editor as Pipeline code. Speech control relies on the same names. Saying click Files per run moves to the box under those words, because the name is the words on the screen and not a different description of them."
+ },
+ {
   "route": "/docs/dashboard/learn",
   "page": "Dashboard · Learn and templates",
   "id": "",
@@ -1653,6 +1688,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Dashboard · Runs",
   "text": "Everything that ran for you in one list: pipelines, workflows, swarms, scheduled emails, training, notebooks, monitors and evaluations, and the fixes the platform can make for what keeps failing. Part of the Dashboard guide. Runs is the page to open when you want to know what happened: what ran, how it was started, whether it worked, and what to do about what did not."
+ },
+ {
+  "route": "/docs/dashboard/runs",
+  "page": "Dashboard · Runs",
+  "id": "runs-prereqs",
+  "heading": "Before you begin",
+  "text": "Something that has run for you. A new account's list is empty until a pipeline, workflow, swarm, scheduled email, training run, notebook, SQL model, data monitor check or evaluation runs. For Ask about this, a model the assistant can use (Assistant). Suggest a fix reads your runs and the table a check reads, and calls no model. For a fix the scheduler offers, the approvals inbox: Pending approvals in the top bar."
  },
  {
   "route": "/docs/dashboard/runs",
@@ -2539,6 +2581,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/etl/operating",
   "page": "Operating pipelines",
+  "id": "operating-prereqs",
+  "heading": "Before you begin",
+  "text": "A pipeline that has run at least once, so its Runs tab has something to read (Running and scheduling a pipeline). Nothing for alerts in the app: a failed run is announced there by default. To hear of it elsewhere, connect a notification channel under Integrations, and the Alerts card sends to it too. The Audit Log shows your own pipelines' events; an administrator sees everyone's. The memory a run gets and the runtime backend it runs on are a superadmin's to change, under Admin → Developer runtime."
+ },
+ {
+  "route": "/docs/etl/operating",
+  "page": "Operating pipelines",
   "id": "observability",
   "heading": "Observability, logs, audit and IAM",
   "text": "The Runs tab is the record: status, trigger, attempt count, pinned parameters, duration, rows loaded and how many targets they went to, and the sandbox's output with secret values scrubbed — streamed live while the run executes, so a long job narrates itself instead of going dark until the end. A failed run also sends an alert, on by default (see the Alerts card under Settings fields) — a pipeline that fails silently at 3am is the failure mode the runs table exists to prevent. Pipeline creation, edits, deletion, run starts and outcomes are written to the audit log; runs are server-written rows a client cannot forge or edit. Connections honour IAM: a connection shared with you works in a pipeline exactly as it does in BI, and the AI assist obeys your model allow-lists. A pipeline card's status chip is its last finished run's outcome. When the program a run started now would execute differs from what that run ran (an edit, an engine switch, or a newer compiler building the graph differently), the card says changed since this run under the chip, and the next run clears it."
@@ -2570,6 +2619,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Running and scheduling a pipeline",
   "text": "How a pipeline run executes, the sandbox and Spark engines, and schedules, triggers, chaining, retries, parameters, backfills and incremental loads. Part of the ETL Pipelines guide. What happens when a pipeline runs, and how to make it run on its own."
+ },
+ {
+  "route": "/docs/etl/running",
+  "page": "Running and scheduling a pipeline",
+  "id": "running-prereqs",
+  "heading": "Before you begin",
+  "text": "A saved pipeline, built on the canvas or started from a sample (Building a pipeline). The Developer-workspace runtime switched on by an administrator, under Admin → Developer runtime (on a self-hosted install, with the notebooks Compose profile). Every run executes there; without it a run fails at once and says so. For a schedule, Run after or a continuous run, nothing more: the app's scheduler makes one pass a minute. A deployment that sets DISABLE_INPROCESS_SCHEDULER hands that pass to an external cron instead, which must then be running. For the Spark engine, a Spark Connect endpoint, set under Admin → Developer runtime → Spark engine or as SPARK_CONNECT_URL. docker compose up -d starts one locally; until one is set, the engine picker says so."
  },
  {
   "route": "/docs/etl/running",
@@ -3337,6 +3393,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/knowledge/indexing",
   "page": "How a knowledge base is indexed and searched",
+  "id": "indexing-prereqs",
+  "heading": "Before you begin",
+  "text": "A knowledge base with documents in it (Adding sources). Something to embed with: a connected model provider with an OpenAI-compatible /embeddings endpoint, or nothing at all on an install whose operator set OPENROUTER_API_KEY. A collection whose embeddings never ran still answers, from keyword search alone (Which model does the embedding). For graph search, the default model on an OpenAI-compatible provider: the graph is extracted with whatever is set under Admin → Developer runtime → AI services → Default model, and any other provider is refused before an existing graph is touched. For reranking, a provider that offers a re-rank model, chosen per agent on its Knowledge tab."
+ },
+ {
+  "route": "/docs/knowledge/indexing",
+  "page": "How a knowledge base is indexed and searched",
   "id": "pipeline",
   "heading": "What happens on ingest",
   "text": "Chunking matters more than people expect. Retrieval returns chunks, not documents — so if the sentence answering a question is split across two chunks, neither answers it well. Chunks overlap slightly to soften this. Embeddings match on meaning, not keywords: \"how long do I have to send it back\" finds a paragraph about the \"30-day return window\" with no shared words. The flip side is that meaning-similar but irrelevant text also scores well — which is why chunk boundaries and reranking matter."
@@ -3407,6 +3470,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/knowledge/recipes",
   "page": "Configuring a knowledge base for your content",
+  "id": "recipes-prereqs",
+  "heading": "Before you begin",
+  "text": "A knowledge base with a few of the documents you mean to index, so a setting can be tried on them (Adding sources). Where each setting lives: chunking, retrieval and the embedding model are the collection's, under RAG settings on the Knowledge page; the re-ranker is the agent's, on its Knowledge tab; the prompt is the agent's System prompt. A new chunking mode applies to documents chunked after it. For the ones already there, Re-index … with these settings on the Chunking tab embeds them again, and pays for it (Chunking modes)."
+ },
+ {
+  "route": "/docs/knowledge/recipes",
+  "page": "Configuring a knowledge base for your content",
   "id": "recipes",
   "heading": "Configuration by what you are indexing",
   "text": "The settings interact, so choosing them one at a time tends to produce a collection that is individually reasonable and collectively wrong. These are five shapes of content that come up constantly, with the whole configuration for each and the reasoning behind it. Start from the closest one and adjust."
@@ -3452,6 +3522,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Sharing a knowledge base",
   "text": "Sharing a knowledge base, and access scopes on each source so a document reaches only the people its source allows. Part of the Knowledge Base guide. Who can search what."
+ },
+ {
+  "route": "/docs/knowledge/sharing",
+  "page": "Sharing a knowledge base",
+  "id": "kb-sharing-prereqs",
+  "heading": "Before you begin",
+  "text": "A knowledge base you own. Sharing it is a superadmin's step, from Admin → IAM → Access with Knowledge base chosen. For a per-source scope, a connected source (Drive, SharePoint, Dropbox, Notion and the others under Adding sources). The scope is Who can retrieve these documents in the dialog that connects it. For Match source permissions, readers whose account here uses the same email the provider shared the file with: a match is by email or domain, nothing else."
  },
  {
   "route": "/docs/knowledge/sharing",
@@ -3638,6 +3715,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/lakehouse/security",
   "page": "Securing lakehouse tables",
+  "id": "security-prereqs",
+  "heading": "Before you begin",
+  "text": "A lakehouse schema you own. Only its owner sees a table's Security button, and a tag rule you write applies to tables in your own schemas. Someone to read it: a policy narrows a grant, so a reader needs the schema shared with them first, which a superadmin does from Admin → IAM → Access (Governance and access). For a rule by tag, the tags themselves, set on a table or a column in the Data Catalog. For files under a customer's key, S3 or Cloud Storage and a key in that cloud's KMS, assigned by a superadmin under Admin → IAM → Settings → Customer keys. Nothing here needs it."
+ },
+ {
+  "route": "/docs/lakehouse/security",
+  "page": "Securing lakehouse tables",
   "id": "policies",
   "heading": "Row and column security",
   "text": "A grant gives someone a whole schema; a policy narrows what they see inside one table. The Security button on a table sets which rows a reader gets and which column values are hidden — blanked, or scrambled to a digest that stays groupable and joinable but unreadable. Two placeholders make one rule serve everyone: @me becomes the reader's email and @user_id their id, so owner_email = @me gives each person exactly their own rows. Only the schema owner sees the button or the rule — showing a reader the filter would tell them precisely what they are denied. The owner is never filtered themselves, because a rule its author can't see through would be impossible to check. And a policed table is read-only for everyone else: a reader who sees part of a table must not be able to update or delete the parts hidden from them. Enforcement rewrites the reader's SELECT before it runs, turning each reference to a policed table into a subquery that carries the filter and the masks. The rewrite is applied to the AST DuckDB itself produced, not to the SQL text — text rewriting can be defeated by comments, casing, aliases or a CTE, while the parser sees through all of them. If the rewrite can't be completed, the query is refused rather than run unfiltered. A reader's SUMMARIZE goes through the same rewrite, so its minimums, maximums and counts are over the rows and values they may see. Filters are checked against the real table when you save, so a typo surfaces then rather than by blocking every reader at once."
@@ -3673,6 +3757,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/lakehouse/sharing",
   "page": "Sharing lakehouse tables",
+  "id": "sharing-prereqs",
+  "heading": "Before you begin",
+  "text": "Tables you own: a share takes only those, and a connection, dashboard or agent reads what its owner's grants allow. For a share, two addresses the recipient can reach. The profile they are given points at the address you opened the app at, followed by /api/delta-sharing, and the files arrive through links signed for LAKEHOUSE_S3_PUBLIC_ENDPOINT. On an install reached as localhost, both work only for someone on the same machine. For Iceberg, a REST catalog's endpoint and the warehouse it serves, with its bearer token or OAuth2 client credentials saved first under Integrations → Secrets: the form takes their names, not their values."
+ },
+ {
+  "route": "/docs/lakehouse/sharing",
+  "page": "Sharing lakehouse tables",
   "id": "ecosystem",
   "heading": "Across the ecosystem",
   "text": "The lakehouse registers as a warehouse connection (Integrations → Data sources → AgentSwarms Lakehouse — no credentials, it runs under your schema grants). That one connection wires it into everything: Surface How it reaches the lakehouse: BI Workbench & dashboards — Pick the Lakehouse connection as a query source, like any warehouse. AI Analyst & agents — The warehouse_query tool runs against it, as the connection's owner, for an agent with SQL query on whose picker allows the connection (or picks nothing). Data Catalog — Add a warehouse source over the connection — schemas and tables are crawled with row counts. ETL Pipelines — Dedicated Lakehouse table source and target nodes — replace, append or merge, checked against the pipeline owner's schema grants. A shared connection always runs as its owner: a dashboard or agent using it reads what the owner can read, never the viewer's own grants — the standard the rest of the platform's connections follow."
@@ -3704,6 +3795,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Managing lakehouse tables",
   "text": "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree. Part of the Lakehouse guide. What happens to a table over its life, and how to look after it."
+ },
+ {
+  "route": "/docs/lakehouse/tables",
+  "page": "Managing lakehouse tables",
+  "id": "tables-prereqs",
+  "heading": "Before you begin",
+  "text": "A table in a schema you own or were given, so it has a history to read. The tutorial Your first table in ten minutes makes one and changes it, which is enough for every section here. For a materialized view, a query in the Lakehouse editor whose answer you want kept: Save as view sits beside Explain. Its scheduled refreshes ride the app's scheduler, as dashboard refreshes do, so nothing else is needed. Nothing for maintenance or the integrity check: both run on their own, the first every hour and the second each time the table list loads."
  },
  {
   "route": "/docs/lakehouse/tables",
@@ -3914,6 +4012,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "ML Models · Operations",
   "text": "Sharing and governance, the configurable limits, day-to-day operations, and what to do when something reads wrong. Part of the ML Models guide. This page is for whoever runs the registry: sharing, the limits and the settings behind them, day-to-day operations and what to do when something reads wrong."
+ },
+ {
+  "route": "/docs/ml/operations",
+  "page": "ML Models · Operations",
+  "id": "operations-prereqs",
+  "heading": "Before you begin",
+  "text": "Nothing to set up for Data science → ML operations: it lists every model you can see, your own and those shared with you, and opens each on its own page. Sharing a model and changing a limit are a superadmin's: models are shared from Admin → IAM → Access, and every limit below is set under Admin → Developer runtime. Neither page opens for anyone else. Training, imports and batch predictions run in the notebook runtime: on one machine its services start with the rest (docker compose up -d); on Kubernetes they run as Jobs in the notebook namespace. For training on a GPU, the NVIDIA driver and the NVIDIA Container Toolkit on the Docker host, or a GPU node pool on Kubernetes, then Training GPUs above 0 (see Operations)."
  },
  {
   "route": "/docs/ml/operations",
@@ -4464,6 +4569,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/models",
   "page": "Models & providers",
+  "id": "models-prereqs",
+  "heading": "Before you begin",
+  "text": "An account with the provider you mean to use and an API key from it, or a model server of your own (Ollama, vLLM and the like) that this instance can reach. Where it goes: Integrations → LLM providers. A key there is yours; calls made as you use it. For the default model and the model rules on this page, a super admin: Admin → Developer runtime and Admin → IAM are theirs."
+ },
+ {
+  "route": "/docs/models",
+  "page": "Models & providers",
   "id": "byok",
   "heading": "Bring your own key",
   "text": "Connect provider credentials under Integrations and every call runs against your account: your rates, your quota, your data agreement with that provider. The operator's shared key exists only so a brand-new workspace works before anything is connected. BYOK is a data-governance property, not a billing convenience. Your prompts, documents and query results travel to a provider you chose and hold the contract with — including whatever that contract says about training on your data. Connecting your own key is the difference between \"some vendor sees this\" and \"the vendor we approved sees this\"."
@@ -4501,7 +4613,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Models & providers",
   "id": "registry",
   "heading": "AI model catalog",
-  "text": "Integrations → AI Model Catalog curates which models appear in pickers across the app. Left alone, every model your connected providers expose is offered — which is rarely what you want on a shared instance, where a handful of sensible defaults beats a list of two hundred. Enable or hide models per provider. Record context window and cost so pickers can show the trade-off at the point of choice. Set the workspace default for new agents. The catalogue comes from AIMLAPI. A superadmin refreshes it with Refresh now on the registry page; an external scheduler can do the same by sending a POST to /api/public/hooks/refresh-model-registry with Authorization: Bearer $BI_CRON_TOKEN. Nobody else can — a refresh rewrites the whole registry — and at most MODEL_REGISTRY_SYNC_PER_MIN refreshes run a minute (2 by default). The registry is about visibility. To control what a particular person is allowed to run, use model rules in Access control — those are enforced server-side on every request, not just hidden in the UI."
+  "text": "Integrations → AI Model Catalog lists the models the major providers ship, so you can find the exact id of one before you use it: Search by name, id, developer or description; narrow by provider, by capability, by kind (text, image and the rest) and by whether this platform can call it. Each card says so in a badge: Integration available, … not yet supported (the provider is, that kind of model is not) or Provider not yet supported. It also gives the context window (ctx) and the most the model writes in one answer (out). Copy id copies the id to paste into an agent or a swarm node. In the agent form, Browse registry beside Model opens the same list and fills the model in. It is a reference. Pickers do not read their lists from it, and it sets no default: the default model, used wherever nothing names one, is set under Admin → Developer runtime → AI services → Default model. The catalogue comes from AIMLAPI. A superadmin refreshes it with Refresh now on the catalog page; an external scheduler can do the same by sending a POST to /api/public/hooks/refresh-model-registry with Authorization: Bearer $BI_CRON_TOKEN. Nobody else can — a refresh rewrites the whole registry — and at most MODEL_REGISTRY_SYNC_PER_MIN refreshes run a minute (2 by default). To control what a particular person is allowed to run, use model rules in Access control: they are enforced on the server on every request, whatever a picker offers."
  },
  {
   "route": "/docs/models",
@@ -4816,7 +4928,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "A guide to the ontology",
   "id": "first-hour",
   "heading": "Your first hour: the Northwind Outfitters sample",
-  "text": "Analysis → Enterprise Ontology → Add the Northwind Outfitters sample creates six tables in a lakehouse schema and a complete model over them: an outdoor-gear retailer's customers, orders, order lines, products, suppliers and shipments. Some rows are wrong on purpose, so the rules have something to find. 1. Read the canvas (Overview). Each box is an object type, each line a link, labelled from both ends. Click a type to see its properties, its key and the table it reads. 2. Explore customers. Search, filter (Segment is Enterprise) and sort. Each row is an object. 3. Search around. From Customers, choose Search around → orders, then contains: every product those customers ordered, 40 of them. Up to four steps; a step through a join table (an order contains products through its lines) works like any other. The search box and Filter narrow whatever is listed, at every step: from Enterprise customers, Search around → orders (71), filter Status is delivered (18), then contains and search “gloves”: the 2 glove products in Enterprise customers' delivered orders. The trail above the table keeps what narrowed each set, and stepping back makes the last one editable again. 4. Open an object. Click a customer: its properties, its measures, the rules it breaks, every object it links to, and the actions you may take on it. 5. Draw its neighbourhood (Graph). Start from Ava Byrne; see Reading the graph below. 6. Measure. Metrics → Revenue, broken down by the customer's segment: an order has one customer, so this is safe. Now try revenue by product: it is refused, and the reason is the most important idea in the model (the worked example). 7. Check the rules. Rules → Run all rules. “Every order line has a quantity” reports 2 of 1,500 breaking it; Show examples lists them, with the values the rule read. 8. Ask. Try “revenue by month in 2025”, “customers in the Enterprise segment with open orders” or “units sold by product”. Each answer shows how it was produced. If one is right, Verify it: it answers again without a model call and joins the evaluation suite. 9. Publish. Publishing re-runs the verified questions against the draft and freezes it as a version. People you share with, agents and exports always read the published version. 10. Share and connect. Admin → IAM shares it, optionally with a row filter (only their region) or a hidden property (e-mail). Agent Builder → the Enterprise Ontology tool lets an agent use it."
+  "text": "The lakehouse running, since the sample writes its six tables into a new lakehouse schema of yours. On a fresh install it is (Lakehouse). For the Ask step, a model you can use (Models & providers). Every other step reads the tables and needs none. Analysis → Enterprise Ontology → Add the Northwind Outfitters sample creates six tables in a lakehouse schema and a complete model over them: an outdoor-gear retailer's customers, orders, order lines, products, suppliers and shipments. Some rows are wrong on purpose, so the rules have something to find. 1. Read the canvas (Overview). Each box is an object type, each line a link, labelled from both ends. Click a type to see its properties, its key and the table it reads. 2. Explore customers. Search, filter (Segment is Enterprise) and sort. Each row is an object. 3. Search around. From Customers, choose Search around → orders, then contains: every product those customers ordered, 40 of them. Up to four steps; a step through a join table (an order contains products through its lines) works like any other. The search box and Filter narrow whatever is listed, at every step: from Enterprise customers, Search around → orders (71), filter Status is delivered (18), then contains and search “gloves”: the 2 glove products in Enterprise customers' delivered orders. The trail above the table keeps what narrowed each set, and stepping back makes the last one editable again. 4. Open an object. Click a customer: its properties, its measures, the rules it breaks, every object it links to, and the actions you may take on it. 5. Draw its neighbourhood (Graph). Start from Ava Byrne; see Reading the graph below. 6. Measure. Metrics → Revenue, broken down by the customer's segment: an order has one customer, so this is safe. Now try revenue by product: it is refused, and the reason is the most important idea in the model (the worked example). 7. Check the rules. Rules → Run all rules. “Every order line has a quantity” reports 2 of 1,500 breaking it; Show examples lists them, with the values the rule read. 8. Ask. Try “revenue by month in 2025”, “customers in the Enterprise segment with open orders” or “units sold by product”. Each answer shows how it was produced. If one is right, Verify it: it answers again without a model call and joins the evaluation suite. 9. Publish. Publishing re-runs the verified questions against the draft and freezes it as a version. People you share with, agents and exports always read the published version. 10. Share and connect. Admin → IAM shares it, optionally with a row filter (only their region) or a hidden property (e-mail). Agent Builder → the Enterprise Ontology tool lets an agent use it."
  },
  {
   "route": "/docs/ontology/guide",
@@ -4831,6 +4943,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "next",
   "heading": "Next",
   "text": "The modelling guide — types, properties, links, metrics, rules and actions, with examples and patterns. Enterprise Ontology — the reference: the workspace, sharing, audit, agents, Apache Ossie and limits."
+ },
+ {
+  "route": "/docs/ontology/modelling",
+  "page": "Modelling a business",
+  "id": "modelling-prereqs",
+  "heading": "Before you begin",
+  "text": "The Northwind Outfitters sample, to try each example as you read: under Analysis → Enterprise Ontology it is created in one click, six tables and a full model, and it is yours to change. A second copy is called Northwind Outfitters 2. For your own model, the tables in the lakehouse, in a schema you own or were given: a type binds to a lakehouse table, one row per object (Binding to the lakehouse). For an action that writes, write access to that table's schema: an action changes data through the lakehouse as the person who runs it, or as the owner when it waited for the owner's approval."
  },
  {
   "route": "/docs/ontology/modelling",
@@ -5451,6 +5570,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/self-hosting/kubernetes",
   "page": "Install & deploy · Kubernetes",
+  "id": "kubernetes-prereqs",
+  "heading": "Before you begin",
+  "text": "kubectl, helm and openssl on the machine you install from. The installer checks for each first and stops naming the one that is missing. A cluster kubectl reaches: kubectl cluster-info answers. On Docker Desktop, Settings → Kubernetes → Enable Kubernetes. For any cluster but a local one, a release to install (AGENTSWARMS_VERSION): its nodes pull published images, and an image built only on your laptop ends in ImagePullBackOff. An e-mail address and password for the first admin (ADMIN_EMAIL, ADMIN_PASSWORD). Without them the install finishes and you sign up in the app instead."
+ },
+ {
+  "route": "/docs/self-hosting/kubernetes",
+  "page": "Install & deploy · Kubernetes",
   "id": "helm-chart",
   "heading": "The Helm chart",
   "text": "deploy/helm/agentswarms installs the app, Supabase's services against a PostgreSQL you run elsewhere (a managed one, for instance), and the sandboxes in a namespace of their own, from a release's published images. Its settings, with what each is for, are in the chart's values.yaml. On AWS the EKS target builds the cluster and installs it for you; see AWS. On another cluster it runs with its Ingress in place of the load balancer that Terraform makes there. The one-command install below is the other way in: it runs Supabase inside the cluster as well, from the community chart, with the manifests under deploy/k8s."
@@ -5514,6 +5640,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/self-hosting/operations",
   "page": "Install & deploy · Operations",
+  "id": "operations-prereqs",
+  "heading": "Before you begin",
+  "text": "An instance installed and answering: /api/health returns 200 (One-command setup). A shell on the host and its.env: every setting on this page is an environment variable, each listed in All settings. To run more than one instance: one database and one object store that every instance reaches, and a load balancer whose health check you can set."
+ },
+ {
+  "route": "/docs/self-hosting/operations",
+  "page": "Install & deploy · Operations",
   "id": "scaling-up",
   "heading": "One machine, all of it",
   "text": "A single instance already uses the whole machine. The container entrypoint forks one worker per available CPU and they share the port, so a 16- or 64-core host is used without configuration. Rendering a page costs roughly 30 ms of CPU, and that is what the extra workers buy — static assets were never the bottleneck. \"Available\" means the CPU quota, not the host: in a container the count is capped by the cgroup limit, so --cpus=2 forks two however large the machine underneath is. Override with WEB_CONCURRENCY only on purpose — 1 is the right value when you run many small one-core containers instead, so workers don't fight over a fraction of a CPU. The number chosen is logged at startup. Two things behave differently once workers multiply. The scheduler does not — it holds a fleet-wide lease, so exactly one sweep runs no matter how many workers or replicas exist, and Monitoring's Scheduler row reads when the latest sweep began anywhere, so whichever worker answers the page tells the same story. The lakehouse query engine does: it lives in each process, so its memory limit applies per worker. A 16-core host at LAKEHOUSE_MEMORY_LIMIT=16GB is 256 GB of intent, not 16 — size that limit against host RAM divided by workers. It is a ceiling rather than a reservation, so idle workers hold nothing, but the worst case is what an out-of-memory kill needs."
@@ -5530,7 +5663,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy · Operations",
   "id": "scaling-out",
   "heading": "Then more machines",
-  "text": "The app tier is stateless — no sticky sessions needed, so put as many instances behind a load balancer as you like. Five things need attention when you do: The scheduler. Alerts, refreshes and purges run in-process. A cross-instance lease means one pass at a time, at most one a minute, however many instances run it. The lease lasts two minutes and is renewed while a pass works, so a crashed holder is replaced within two minutes. If the lease can't be read, that minute is skipped, not run unguarded. Run it on two or more instances for availability, with DISABLE_INPROCESS_SCHEDULER on the rest, or drive it from one external cron hitting the cron endpoint. The health check. Point the load balancer at /api/health/ready?scope=local. It answers 503 while an instance drains or on an analytics node, and it does not check the database, so a database failover does not mark every instance unhealthy at once. Shutdown. On SIGTERM an instance stops taking connections and gives open requests, such as a chat reply mid-stream, DRAIN_TIMEOUT_MS (25 s) to finish. Keep the platform's stop timeout above that, and HTTP_KEEPALIVE_TIMEOUT_MS (75 s) above your load balancer's idle timeout. Behind a CDN that gives up early. CloudFront waits at most 60 s for a first byte, and an agent that queries data can take longer than that to start answering. Set EARLY_HEADERS_AFTER_MS (45000 behind CloudFront) and a chat turn not ready by then sends its headers at once, then its answer or its error as events. It is off unless set, so everywhere else a response keeps its real status; the AWS target sets it when it puts CloudFront in front. Limits hold across the fleet. Rate limits and concurrency slots are counted in Postgres, so the number you configure is the number you get however many instances are running. If the database is briefly unreachable an instance falls back to counting locally and logs that it has — the limit weakens rather than vanishing. Budget caps are the other ceiling, and they are counted the same way; see Budgets. Set the proxy depth. TRUSTED_PROXY_HOPS must match how many proxies of yours sit in front — 1 for a load balancer alone, 2 with a CDN in front of it. MCP key IP allow-lists are checked against the address it selects. The notebook Docker runtime is single-host by design — it launches containers on the host it runs on. Use the Kubernetes orchestrator to spread it."
+  "text": "The app tier is stateless — no sticky sessions needed, so put as many instances behind a load balancer as you like. Six things need attention when you do: The scheduler. Alerts, refreshes and purges run in-process. A cross-instance lease means one pass at a time, at most one a minute, however many instances run it. The lease lasts two minutes and is renewed while a pass works, so a crashed holder is replaced within two minutes. If the lease can't be read, that minute is skipped, not run unguarded. Run it on two or more instances for availability, with DISABLE_INPROCESS_SCHEDULER on the rest, or drive it from one external cron hitting the cron endpoint. The health check. Point the load balancer at /api/health/ready?scope=local. It answers 503 while an instance drains or on an analytics node, and it does not check the database, so a database failover does not mark every instance unhealthy at once. Shutdown. On SIGTERM an instance stops taking connections and gives open requests, such as a chat reply mid-stream, DRAIN_TIMEOUT_MS (25 s) to finish. Keep the platform's stop timeout above that, and HTTP_KEEPALIVE_TIMEOUT_MS (75 s) above your load balancer's idle timeout. Behind a CDN that gives up early. CloudFront waits at most 60 s for a first byte, and an agent that queries data can take longer than that to start answering. Set EARLY_HEADERS_AFTER_MS (45000 behind CloudFront) and a chat turn not ready by then sends its headers at once, then its answer or its error as events. It is off unless set, so everywhere else a response keeps its real status; the AWS target sets it when it puts CloudFront in front. Limits hold across the fleet. Rate limits and concurrency slots are counted in Postgres, so the number you configure is the number you get however many instances are running. If the database is briefly unreachable an instance falls back to counting locally and logs that it has — the limit weakens rather than vanishing. Budget caps are the other ceiling, and they are counted the same way; see Budgets. Set the proxy depth. TRUSTED_PROXY_HOPS must match how many proxies of yours sit in front — 1 for a load balancer alone, 2 with a CDN in front of it. MCP key IP allow-lists are checked against the address it selects. The notebook Docker runtime is single-host by design — it launches containers on the host it runs on. Use the Kubernetes orchestrator to spread it."
  },
  {
   "route": "/docs/self-hosting/operations",
@@ -5605,6 +5738,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/semantics/example",
   "page": "A semantic model, start to finish",
+  "id": "example-prereqs",
+  "heading": "Before you begin",
+  "text": "Two tables to model: one row per thing you count (here orders) and a table that describes it (customers), as a dataset, in a connected warehouse or in your lakehouse (Where a model's table comes from). Analysis → Semantic Layer → New model opens the editor every step below uses: Source & joins, Fields, Query and History & usage. For step 6, AI Analyst (also under Analysis) with a reasoning model you can use. For step 7, a super admin to share the model under Admin → IAM."
+ },
+ {
+  "route": "/docs/semantics/example",
+  "page": "A semantic model, start to finish",
   "id": "worked",
   "heading": "Worked example — one model, start to finish",
   "text": "Every piece above in one place, built in the order you would actually build it. The situation: an orders table, a customers table, and a finance team that has been arguing about what \"revenue\" means because three dashboards compute it three ways."
@@ -5649,14 +5789,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "A semantic model, start to finish",
   "id": "worked-6",
   "heading": "6. Check what the agent will see",
-  "text": "Open the agent catalogue view. It should read like a menu a human could use — clear labels, synonyms for the words your team actually says (\"turnover\", \"sales\"), and honest row counts. Then ask the analyst something the model covers and read the compiled SQL: the filters should be there, the join should be there, and the badge should say the answer came from the governed model rather than hand-written SQL."
+  "text": "An agent reads each field's name with its label, description and synonyms. On the Fields tab, the pencil at the end of a row (Agent details) opens them. They should read like a menu a human could use: clear labels, and synonyms for the words your team actually says (\"turnover\", \"sales\"). Then ask AI Analyst something the model covers and open the step. A step the model compiled carries a badge with a shield and the model's name, and its SQL holds the filters and the join. A step without the badge fell back to SQL the analyst wrote (Governed steps): usually a field it asked for that the model does not have."
  },
  {
   "route": "/docs/semantics/example",
   "page": "A semantic model, start to finish",
   "id": "worked-7",
   "heading": "7. Certify it, then share it",
-  "text": "Mark the model certified once the numbers have been checked by someone who owns them, and share it with row-level security if different readers should see different slices — a single grant filtered by {{user.region}} scopes every member of a group to their own region. See user attributes. One place where revenue is defined, a join whose shape is asserted rather than hoped for, a derived metric that cannot drift from its parent, and an agent that answers with the finance team's definition instead of inventing a plausible one per question. The dashboards that disagreed can now be pointed at the same metric — which is the argument ending, not a report about it."
+  "text": "Once someone who owns the numbers has checked them, set the status in the model's header (it appears once the model is saved) from Draft to Certify. That re-runs every validation check against the live source and refuses if one fails; editing the definition later drops it back to draft. Then share it under Admin → IAM, with a row filter if different readers should see different slices. For a semantic model the filter names a dimension, so one grant on region filtered by {{user.region}} scopes every member of a group to their own region. See user attributes. One place where revenue is defined, a join whose shape is asserted rather than hoped for, a derived metric that cannot drift from its parent, and an agent that answers with the finance team's definition instead of inventing a plausible one per question. The dashboards that disagreed can now be pointed at the same metric — which is the argument ending, not a report about it."
  },
  {
   "route": "/docs/semantics/modelling",
@@ -5724,6 +5864,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/semantics/practice",
   "page": "Sharing and certifying a model",
+  "id": "practice-prereqs",
+  "heading": "Before you begin",
+  "text": "A saved model of your own: sharing, certifying and its history all start from one (A semantic model, start to finish). To share it, a super admin: grants are written under Admin → IAM, and the {{user.<key>}} values on that page's Attributes tab. To certify it, its source reachable: Certify re-runs every check against the live table and refuses while one fails."
+ },
+ {
+  "route": "/docs/semantics/practice",
+  "page": "Sharing and certifying a model",
   "id": "practice",
   "heading": "Practical advice",
   "text": "Name for the business, not the schema. net_revenue, not sum_amt_filtered. The name is what people and agents select on. Write the exclusions into the description. \"Excludes refunds and internal test accounts\" prevents most of the arguments this layer exists to end. Start with the contested few. Five metrics everyone disputes are worth more than fifty nobody looks at. Declare dimensions deliberately. Every dimension you expose is a slice someone will screenshot — leave out the ones where the metric doesn't mean anything. Changing a definition changes history. Everything reading the metric moves with it. Announce it, and note the change in the description."
@@ -5748,6 +5895,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Making metrics trustworthy",
   "text": "Trust checks on grain, measurement and assertions; relative dates, period filters and fiscal calendars; rollups, parameters, hierarchies and period-over-period; and what an agent is shown of a model. Part of the Semantic Layer guide. The checks and conventions that make one number the right number."
+ },
+ {
+  "route": "/docs/semantics/trust",
+  "page": "Making metrics trustworthy",
+  "id": "trust-checks-prereqs",
+  "heading": "Before you begin",
+  "text": "A semantic model with a metric and a time dimension (Modelling a source), over a source that still answers: Validate and every assertion run against the live table, not a saved copy. For an assertion, a number you trust from somewhere else, such as last quarter's figure in the board pack. Pin current value records what the model says today, which is only as right as the model. For a calendar month arithmetic cannot express (4-4-5, 13 periods, ISO weeks), a calendar table with one row per day, named on the model's Source tab. A fiscal year that starts in another month needs only that month. For a rollup, the pre-aggregated table already built, by a pipeline, a SQL model or a materialized view: a model points at it and never fills it."
  },
  {
   "route": "/docs/semantics/trust",
@@ -6102,6 +6256,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/swarms/nodes",
   "page": "Swarm Canvas · Nodes and flow state",
+  "id": "nodes-prereqs",
+  "heading": "Before you begin",
+  "text": "A swarm open on the canvas: Build → Agent Swarms, then a swarm or a template. Every field below is in the inspector of the node you click. What the nodes point at, made first: agents for agent nodes (Agent Builder), a knowledge base for retrieve, and for an http node's credential a secret under Integrations → Secrets, picked by name and filled in by the server at run time. Someone to answer an approval node: it waits in the approvals inbox (Pending approvals in the top bar)."
+ },
+ {
+  "route": "/docs/swarms/nodes",
+  "page": "Swarm Canvas · Nodes and flow state",
   "id": "flow-state",
   "heading": "Flow state and templating",
   "text": "Every node can read from and write to a shared key/value flow state. This is what makes a graph more than a chain. Output variable (name written to context): The variable this node writes its result to. The palette names it out_ and a few characters; give it a name that says what it holds. When you leave the field, every step that read the old name reads the new one, unless another step also writes the old name. Default: out_ and part of the node's id. Inputs (variables read from upstream): Variables this node reads, picked from the ones set before it. A node from the palette starts with input, the value the run was started with. The first edge drawn into it replaces that with the step the edge comes from, and each edge after adds its step. With none picked it reads the previous step's output; a merge node combines exactly these. A name in amber is set by no step before this one, and reads as empty. Default: input, until the first edge is drawn in. Every field that takes a template — a system prompt, a query, an HTTP node's URL, body and text headers, a tool argument, a Set Variable value — has a Variable menu in the inspector. It lists what the node can read when it runs: the run's input and start-form fields, then the outputs of the steps that lead into it, nearest first, with an approval's _approved flag, a Set Variable's keys and an Extract node's fields. A step that runs later, or on another branch, is not listed: it has not set anything yet. Picking one puts it at the cursor. Typing works too, in these forms: Template Resolves to: {{input}} — What the run was started with (in a loop's prompt, what the loop gathered). {{myVar}} — A named variable from flow state. {{myVar.path.to.field}} — A nested field of a JSON value in state. {{secret:NAME}} — A stored secret. Resolved server-side only — the value never reaches the browser. {{secret:NAME}} is deliberately left untouched by the client-side interpolator and substituted on the server at call time. That is what lets an HTTP node authenticate to a third-party API without the credential ever being sent to, or visible in, the canvas."
@@ -6252,6 +6413,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "",
   "heading": "Swarm Canvas · Patterns",
   "text": "The shapes most swarms are built from: a router to specialists, a pipeline, fan-out and merge, generate-judge-revise, and a human gate before anything irreversible. Part of the Swarm Canvas guide. Most swarms are one of these shapes, or two of them joined."
+ },
+ {
+  "route": "/docs/swarms/patterns",
+  "page": "Swarm Canvas · Patterns",
+  "id": "patterns-prereqs",
+  "heading": "Before you begin",
+  "text": "A swarm built once, so the canvas, its nodes and wiring are familiar: Your first swarm in fifteen minutes builds one. The agents each shape places, built in the Agent Builder: an agent node runs an agent you have, with its own prompt, tools and model. For a human gate, someone to answer it: an approval node waits in the approvals inbox (Pending approvals in the top bar) until a person approves or rejects it."
  },
  {
   "route": "/docs/swarms/patterns",

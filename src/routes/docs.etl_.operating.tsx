@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, DocLink, DocsHeader, H2, H3, NextPrev, P, Table } from "@/components/docs/DocsShell";
+import {
+  C,
+  DocLink,
+  DocsHeader,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Prereqs,
+  Table,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/etl_/operating")({
   head: () => ({
@@ -33,6 +43,29 @@ function EtlOperatingPage() {
         Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. Watching pipelines run,
         and sizing what they run on.
       </P>
+
+      <H2 id="operating-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A pipeline that has run at least once, so its Runs tab has something to read (
+            <DocLink to="/docs/etl/running">Running and scheduling a pipeline</DocLink>).
+          </>,
+          <>
+            Nothing for alerts in the app: a failed run is announced there by default. To hear of it
+            elsewhere, connect a notification channel under <strong>Integrations</strong>, and the
+            Alerts card sends to it too.
+          </>,
+          <>
+            The <strong>Audit Log</strong> shows your own pipelines&apos; events; an administrator
+            sees everyone&apos;s.
+          </>,
+          <>
+            The memory a run gets and the runtime backend it runs on are a superadmin&apos;s to
+            change, under <strong>Admin → Developer runtime</strong>.
+          </>,
+        ]}
+      />
 
       <H2 id="observability">Observability, logs, audit and IAM</H2>
       <P>

@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -52,6 +53,36 @@ function KnowledgeIndexingPage() {
         Part of the <DocLink to="/docs/knowledge">Knowledge Base</DocLink> guide. From a document to
         the passages a question finds.
       </P>
+
+      <H2 id="indexing-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A knowledge base with documents in it (
+            <DocLink to="/docs/knowledge/sources">Adding sources</DocLink>).
+          </>,
+          <>
+            Something to embed with: a connected model provider with an OpenAI-compatible{" "}
+            <C>/embeddings</C> endpoint, or nothing at all on an install whose operator set{" "}
+            <C>OPENROUTER_API_KEY</C>. A collection whose embeddings never ran still answers, from
+            keyword search alone (
+            <DocLink to="/docs/knowledge/indexing" hash="embedding-provider">
+              Which model does the embedding
+            </DocLink>
+            ).
+          </>,
+          <>
+            For graph search, the default model on an OpenAI-compatible provider: the graph is
+            extracted with whatever is set under{" "}
+            <strong>Admin → Developer runtime → AI services → Default model</strong>, and any other
+            provider is refused before an existing graph is touched.
+          </>,
+          <>
+            For reranking, a provider that offers a re-rank model, chosen per agent on its{" "}
+            <strong>Knowledge</strong> tab.
+          </>,
+        ]}
+      />
 
       {/* ── PIPELINE ── */}
       <H2 id="pipeline">What happens on ingest</H2>

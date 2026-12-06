@@ -880,7 +880,11 @@ export function WarehousesTab() {
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label>Connection name</Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
+                <Input
+                  aria-label="Connection name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
                 <p className="text-xs text-muted-foreground">
                   Agents reference this name in tool calls — keep it short and unique.
                 </p>

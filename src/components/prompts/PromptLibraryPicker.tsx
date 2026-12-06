@@ -163,6 +163,7 @@ export function PromptLibraryPicker({
             <div className="relative flex-1">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
+                aria-label="Search by title, description, or tag"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by title, description, or tag…"
@@ -170,6 +171,7 @@ export function PromptLibraryPicker({
               />
             </div>
             <select
+              aria-label="Category"
               value={category}
               onChange={(e) => setCategory(e.target.value as PromptCategory | "all")}
               className="h-8 rounded-md border border-input bg-background px-2 text-xs"

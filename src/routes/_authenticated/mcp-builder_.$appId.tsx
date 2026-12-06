@@ -10,6 +10,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import { vscodeDark, vscodeLight } from "@uiw/codemirror-theme-vscode";
 import { EditorView } from "@codemirror/view";
+import { editorName } from "@/lib/editorName";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -395,6 +396,7 @@ function McpAppEditor() {
         </Button>
         <div className="min-w-0">
           <Input
+            aria-label="Server name"
             value={app.name}
             onChange={(e) => setApp({ ...app, name: e.target.value })}
             onBlur={(e) => void patch({ name: e.target.value.trim() || app.name })}
@@ -524,7 +526,7 @@ function McpAppEditor() {
           <CodeMirror
             value={source}
             onChange={setSource}
-            extensions={[python(), editorTheme, EditorView.lineWrapping]}
+            extensions={[python(), editorTheme, EditorView.lineWrapping, editorName("Server code")]}
             theme={isDark ? vscodeDark : vscodeLight}
             basicSetup={{ lineNumbers: true, foldGutter: true }}
             height="calc(100vh - 190px)"
@@ -723,7 +725,11 @@ function DeployTab({
           <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <Flame className="h-3.5 w-3.5" /> Keep warm
           </Label>
-          <Switch checked={app.keep_warm} onCheckedChange={(v) => void onPatch({ keep_warm: v })} />
+          <Switch
+            aria-label="Keep warm"
+            checked={app.keep_warm}
+            onCheckedChange={(v) => void onPatch({ keep_warm: v })}
+          />
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Off by default: the server starts on the first call, which waits around half a minute for
@@ -756,6 +762,7 @@ function DeployTab({
           Extra packages
         </Label>
         <Textarea
+          aria-label="Extra packages"
           value={requirements}
           onChange={(e) => setRequirements(e.target.value)}
           placeholder={"stripe\nboto3==1.34.0"}
@@ -1010,6 +1017,7 @@ function ToolsTab({
         <div className="space-y-2 rounded-lg border border-border p-2.5">
           <Label className="text-[11px] text-muted-foreground">Arguments (JSON)</Label>
           <Textarea
+            aria-label="Arguments (JSON)"
             value={argsText}
             onChange={(e) => setArgsText(e.target.value)}
             className="min-h-[80px] font-mono text-xs"
@@ -1144,6 +1152,7 @@ function AccessTab({
         </Label>
         <div className="flex items-center gap-1.5">
           <Input
+            aria-label="Key name"
             value={keyName}
             onChange={(e) => setKeyName(e.target.value)}
             placeholder="Key name"
@@ -1256,6 +1265,7 @@ function AccessTab({
           Browser origins
         </Label>
         <Input
+          aria-label="Browser origins"
           value={origins}
           onChange={(e) => setOrigins(e.target.value)}
           onBlur={() =>
@@ -1335,6 +1345,7 @@ function AiTab({
         <Sparkles className="h-3.5 w-3.5" /> Describe the server
       </Label>
       <Textarea
+        aria-label="Describe the server"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         placeholder="Tools to look up an order by id and to refund it, using our internal orders API at ORDERS_API_URL."

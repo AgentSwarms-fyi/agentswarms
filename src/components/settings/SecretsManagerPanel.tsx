@@ -319,11 +319,16 @@ export function SecretsManagerPanel() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Description</Label>
-              <Input value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
+              <Input
+                aria-label="Description"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>New value (optional)</Label>
               <Textarea
+                aria-label="New value (optional)"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
                 rows={3}

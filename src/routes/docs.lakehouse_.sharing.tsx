@@ -7,6 +7,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -47,6 +48,27 @@ function LakehouseSharingPage() {
         Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. Getting tables to the
         people and tools outside it.
       </P>
+
+      <H2 id="sharing-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Tables you own: a share takes only those, and a connection, dashboard or agent reads
+            what its owner&apos;s grants allow.
+          </>,
+          <>
+            For a share, two addresses the recipient can reach. The profile they are given points at
+            the address you opened the app at, followed by <C>/api/delta-sharing</C>, and the files
+            arrive through links signed for <C>LAKEHOUSE_S3_PUBLIC_ENDPOINT</C>. On an install
+            reached as <C>localhost</C>, both work only for someone on the same machine.
+          </>,
+          <>
+            For Iceberg, a REST catalog&apos;s endpoint and the warehouse it serves, with its bearer
+            token or OAuth2 client credentials saved first under{" "}
+            <strong>Integrations → Secrets</strong>: the form takes their names, not their values.
+          </>,
+        ]}
+      />
 
       <H2 id="ecosystem">Across the ecosystem</H2>
       <P>

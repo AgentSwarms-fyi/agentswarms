@@ -428,6 +428,7 @@ function BiWorkspacePage() {
                 {addingFolder && (
                   <div className="flex items-center gap-1 px-1 pt-1">
                     <Input
+                      aria-label="Folder name"
                       autoFocus
                       value={folderName}
                       onChange={(e) => setFolderName(e.target.value)}
@@ -641,6 +642,7 @@ function BiWorkspacePage() {
             <div className="space-y-1.5">
               <Label>Name</Label>
               <Input
+                aria-label="Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Q3 Revenue Overview"
@@ -650,6 +652,7 @@ function BiWorkspacePage() {
             <div className="space-y-1.5">
               <Label>Description (optional)</Label>
               <Textarea
+                aria-label="Description (optional)"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}

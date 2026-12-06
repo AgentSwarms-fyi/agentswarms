@@ -97,6 +97,7 @@ export function ModelRegistryPicker({ trigger, defaultModality = "text", onPick 
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search by name, id, or developer"
               className="pl-8"
               placeholder="Search by name, id, or developer"
               value={search}

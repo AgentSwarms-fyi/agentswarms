@@ -5,8 +5,8 @@
 // We use @xyflow/react for the visualization with a simple radial layout —
 // no heavy graph library needed for the v1 demo (typical KB has 50-200 nodes).
 //
-// CRITICAL: extraction model is currently hardcoded to google/gemini-2.5-flash
-// on the server. We surface that to the user so it's not a black box.
+// The extraction model is the instance default (chooseModel on the server);
+// the empty state says so, so the build is not a black box.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ReactFlow, Background, Controls, MiniMap, type Node, type Edge } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -308,10 +308,13 @@ export function KnowledgeGraphTab({ knowledgeBaseId, isSample }: Props) {
                 multi-hop questions like
                 <em> "if we change Auth, who is affected?"</em> — questions that vector RAG misses.
               </p>
+              {/* The build runs on the instance's default model (chooseModel in
+                  /api/kb/build-graph, since R97). This line named a hardcoded
+                  Gemini model long after that stopped being true. */}
               <p className="text-[11px] text-muted-foreground pt-2">
-                Extraction uses{" "}
-                <code className="px-1 bg-muted rounded">google/gemini-2.5-flash</code> via the
-                built-in AI gateway. Hardcoded for v1 — model picker coming soon.
+                Extraction reads each document with the default model, set under Admin → Developer
+                runtime → AI services, through your own connection to its provider when you have
+                one. That model must be on an OpenAI-compatible provider.
               </p>
             </div>
             {!isSample && (

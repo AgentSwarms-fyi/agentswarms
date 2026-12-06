@@ -318,6 +318,7 @@ function EmbedBiPage() {
               </div>
               <div className="flex gap-1.5 border-t border-border/60 p-2">
                 <input
+                  aria-label="Ask about this dashboard"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onKeyDown={(e) => {

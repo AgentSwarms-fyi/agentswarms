@@ -53,7 +53,10 @@ export function BiDrillHierarchy({
           key={drillList.length}
           onValueChange={(v) => !drillList.includes(v) && setDrillList([...drillList, v])}
         >
-          <SelectTrigger className="h-7 w-28 text-[10px]">
+          <SelectTrigger
+            aria-label="Drill hierarchy (top → detail)"
+            className="h-7 w-28 text-[10px]"
+          >
             <SelectValue placeholder="+ add level" />
           </SelectTrigger>
           <SelectContent>
@@ -118,7 +121,7 @@ export function BiTimeSeriesOptions({
             Date grain
           </Label>
           <Select value={grainSel} onValueChange={setGrainSel}>
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger aria-label="Date grain" className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -146,7 +149,7 @@ export function BiTimeSeriesOptions({
                 Compare
               </Label>
               <Select value={compareSel} onValueChange={setCompareSel}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Compare" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -177,6 +180,7 @@ export function BiTimeSeriesOptions({
                 <span className="flex items-center gap-1.5 text-xs">
                   Forecast
                   <Input
+                    aria-label="Forecast periods"
                     value={forecastN}
                     onChange={(e) => setForecastN(e.target.value)}
                     className="h-7 w-14 text-xs"
@@ -190,7 +194,7 @@ export function BiTimeSeriesOptions({
                 <span className="flex items-center gap-1.5 text-xs">
                   Source
                   <Select value={forecastSource ?? "auto"} onValueChange={setForecastSource}>
-                    <SelectTrigger className="h-7 w-56 text-xs">
+                    <SelectTrigger aria-label="Forecast source" className="h-7 w-56 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -238,7 +242,7 @@ export function BiRefLineOptions({
             Reference line
           </Label>
           <Select value={refMode} onValueChange={setRefMode}>
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger aria-label="Reference line" className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -260,6 +264,7 @@ export function BiRefLineOptions({
               Target
             </Label>
             <Input
+              aria-label="Target"
               value={refValue}
               onChange={(e) => setRefValue(e.target.value)}
               className="h-8 text-xs"
@@ -274,6 +279,7 @@ export function BiRefLineOptions({
               Line label
             </Label>
             <Input
+              aria-label="Line label"
               value={refLabel}
               onChange={(e) => setRefLabel(e.target.value)}
               className="h-8 text-xs"

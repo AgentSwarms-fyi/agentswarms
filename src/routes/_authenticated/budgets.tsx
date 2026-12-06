@@ -358,6 +358,7 @@ function BudgetsPage() {
             <div className="space-y-2">
               <Label className="text-xs">Cap amount</Label>
               <Slider
+                aria-label="Cap amount"
                 value={[cap]}
                 min={10}
                 max={5000}
@@ -368,6 +369,7 @@ function BudgetsPage() {
             <div className="space-y-2">
               <Label className="text-xs">USD / month</Label>
               <AmountInput
+                aria-label="USD / month"
                 min={10}
                 step={10}
                 value={cap}
@@ -425,6 +427,7 @@ function BudgetsPage() {
               </p>
             </div>
             <Switch
+              aria-label="Enable spend alerts"
               checked={budget.alerts_enabled}
               onCheckedChange={(v) => updateBudget({ alerts_enabled: v })}
             />

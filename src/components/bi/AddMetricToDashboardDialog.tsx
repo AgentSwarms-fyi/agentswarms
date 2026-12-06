@@ -162,6 +162,7 @@ export function AddMetricToDashboardDialog({
             <div className="space-y-1.5">
               <Label>Title</Label>
               <Input
+                aria-label="Title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Revenue by region"
@@ -174,7 +175,7 @@ export function AddMetricToDashboardDialog({
                   value={chartType}
                   onValueChange={(v) => setChartType(v as SemanticChartType)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Chart">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -189,7 +190,7 @@ export function AddMetricToDashboardDialog({
               <div className="space-y-1.5">
                 <Label>BI project</Label>
                 <Select value={target} onValueChange={setTarget}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="BI project">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -207,6 +208,7 @@ export function AddMetricToDashboardDialog({
               <div className="space-y-1.5">
                 <Label>New project name</Label>
                 <Input
+                  aria-label="New project name"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Sales overview"

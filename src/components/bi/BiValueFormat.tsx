@@ -40,7 +40,7 @@ export function BiValueFormat({
         Value format
       </Label>
       <Select value={numFormat} onValueChange={(v) => setNumFormat(v as typeof numFormat)}>
-        <SelectTrigger className="h-8 text-xs">
+        <SelectTrigger aria-label="Value format" className="h-8 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -60,7 +60,11 @@ export function BiValueFormat({
       <div className="flex gap-1.5">
         {numFormat === "currency" && (
           <Select value={currencyCode} onValueChange={setCurrencyCode}>
-            <SelectTrigger className="h-7 flex-1 text-[11px]" title="Currency (ISO 4217)">
+            <SelectTrigger
+              aria-label="Currency"
+              className="h-7 flex-1 text-[11px]"
+              title="Currency (ISO 4217)"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

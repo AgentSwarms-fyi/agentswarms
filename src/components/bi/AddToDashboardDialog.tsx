@@ -124,7 +124,7 @@ export function AddToDashboardDialog({
             <div className="space-y-1.5">
               <Label>BI project</Label>
               <Select value={target} onValueChange={setTarget}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="BI project">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -141,6 +141,7 @@ export function AddToDashboardDialog({
               <div className="space-y-1.5">
                 <Label>New project name</Label>
                 <Input
+                  aria-label="New project name"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Sales overview"

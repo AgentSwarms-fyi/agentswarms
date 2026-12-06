@@ -190,6 +190,7 @@ function NumberField({
     <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
       <Input
+        aria-label={label}
         type="number"
         step={step}
         value={value}
@@ -524,7 +525,7 @@ export function RuntimeTab({
               <div className="space-y-1">
                 <Label className="text-xs">Backend</Label>
                 <Select value={form.backend} onValueChange={(v) => set("backend", v)}>
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger aria-label="Backend" className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -543,6 +544,7 @@ export function RuntimeTab({
               <div className="space-y-1">
                 <Label className="text-xs">Kernel image</Label>
                 <Input
+                  aria-label="Kernel image"
                   value={form.default_image}
                   onChange={(e) => set("default_image", e.target.value)}
                   className="h-8"
@@ -696,6 +698,7 @@ export function RuntimeTab({
               proxy&apos;s allowlist file in sync when you change this.
             </p>
             <Textarea
+              aria-label="Egress allowlist"
               value={egressText}
               onChange={(e) => setEgressText(e.target.value)}
               rows={5}
@@ -756,6 +759,7 @@ export function RuntimeTab({
               <div className="space-y-1">
                 <Label className="text-xs">Memory limit</Label>
                 <Input
+                  aria-label="Memory limit"
                   value={form.lakehouse_memory_limit}
                   onChange={(e) => set("lakehouse_memory_limit", e.target.value)}
                   placeholder="2GB"
@@ -918,6 +922,7 @@ export function RuntimeTab({
               <div className="space-y-1">
                 <Label className="text-xs">Assistant model</Label>
                 <Input
+                  aria-label="Assistant model"
                   value={form.sheets_assist_model}
                   onChange={(e) => set("sheets_assist_model", e.target.value)}
                   placeholder="Empty: the default model"
@@ -962,7 +967,7 @@ export function RuntimeTab({
                   set("spark_provider", v as NbRuntimeSettings["spark_provider"])
                 }
               >
-                <SelectTrigger className="h-8">
+                <SelectTrigger aria-label="Clusters come from" className="h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -975,6 +980,7 @@ export function RuntimeTab({
             {form.spark_provider === "static" ? (
               <>
                 <Input
+                  aria-label="Spark Connect URL"
                   className="font-mono text-xs"
                   value={form.spark_connect_url}
                   onChange={(e) => set("spark_connect_url", e.target.value)}
@@ -994,6 +1000,7 @@ export function RuntimeTab({
                   <div className="space-y-1 sm:col-span-2">
                     <Label className="text-xs">Spark image</Label>
                     <Input
+                      aria-label="Spark image"
                       className="h-8 font-mono text-xs"
                       value={form.spark_image}
                       onChange={(e) => set("spark_image", e.target.value)}
@@ -1319,6 +1326,7 @@ export function RuntimeTab({
               <div className="space-y-1">
                 <Label className="text-xs">Default model</Label>
                 <Input
+                  aria-label="Default model"
                   value={form.ai_sql_default_model}
                   onChange={(e) => set("ai_sql_default_model", e.target.value)}
                   placeholder="Empty: the default model"
@@ -1342,6 +1350,7 @@ export function RuntimeTab({
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Vision model</Label>
                 <Input
+                  aria-label="Vision model"
                   value={form.document_vision_model}
                   onChange={(e) => set("document_vision_model", e.target.value)}
                   placeholder="Empty: the default model"
@@ -1372,6 +1381,7 @@ export function RuntimeTab({
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Gateway fallback chain</Label>
                 <Textarea
+                  aria-label="Gateway fallback chain"
                   value={fallbackText}
                   onChange={(e) => setFallbackText(e.target.value)}
                   rows={2}
@@ -1467,7 +1477,7 @@ export function RuntimeTab({
                     setGrantId("");
                   }}
                 >
-                  <SelectTrigger className="h-8 w-28">
+                  <SelectTrigger aria-label="Type" className="h-8 w-28">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1479,7 +1489,10 @@ export function RuntimeTab({
               <div className="min-w-0 flex-1 space-y-1">
                 <Label className="text-xs">{grantType === "group" ? "Group" : "User"}</Label>
                 <Select value={grantId} onValueChange={setGrantId}>
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger
+                    aria-label={grantType === "group" ? "Group" : "User"}
+                    className="h-8"
+                  >
                     <SelectValue placeholder={`Select a ${grantType}…`} />
                   </SelectTrigger>
                   <SelectContent>

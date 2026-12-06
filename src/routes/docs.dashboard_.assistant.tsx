@@ -7,6 +7,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Shot,
   Table,
 } from "@/components/docs/DocsShell";
@@ -46,6 +47,25 @@ function DashboardAssistantDoc() {
         Part of the <DocLink to="/docs/dashboard">Dashboard</DocLink> guide. The assistant answers
         from your own work and from these docs, and changes nothing without asking you first.
       </P>
+
+      <H2 id="assistant-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A default model for the workspace, which a super admin sets under{" "}
+            <strong>Admin → Developer runtime → AI services → Default model</strong>, and room left
+            in your AI budget: every answer is a model call.
+          </>,
+          <>
+            For <C>@</C>, something of yours or shared with you to name: the list holds what search
+            finds.
+          </>,
+          <>
+            For a run or a pause it asks for, the approvals inbox: <strong>Pending approvals</strong>{" "}
+            in the top bar, where your yes makes the change.
+          </>,
+        ]}
+      />
 
       <H2 id="assistant">What it knows and answers</H2>
       <P>

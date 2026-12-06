@@ -392,6 +392,7 @@ function NumFilterChip({
               Min
             </Label>
             <Input
+              aria-label="Min"
               type="number"
               value={min ?? ""}
               onChange={(e) => onChange(parse(e.target.value), max)}
@@ -404,6 +405,7 @@ function NumFilterChip({
               Max
             </Label>
             <Input
+              aria-label="Max"
               type="number"
               value={max ?? ""}
               onChange={(e) => onChange(min, parse(e.target.value))}
@@ -483,6 +485,7 @@ function DateFilterChip({
         <div className="space-y-1">
           <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">From</Label>
           <Input
+            aria-label="From"
             type="date"
             value={from}
             onChange={(e) => onChange(e.target.value, to)}
@@ -492,6 +495,7 @@ function DateFilterChip({
         <div className="space-y-1">
           <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">To</Label>
           <Input
+            aria-label="To"
             type="date"
             value={to}
             onChange={(e) => onChange(from, e.target.value)}
@@ -571,7 +575,7 @@ function AddFilterDialog({
           <div className="space-y-1.5">
             <Label>Column</Label>
             <Select value={column || undefined} onValueChange={setColumn}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Column">
                 <SelectValue placeholder="Pick a column" />
               </SelectTrigger>
               <SelectContent>
@@ -586,7 +590,7 @@ function AddFilterDialog({
           <div className="space-y-1.5">
             <Label>Type</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as BiFilterKind)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -599,6 +603,7 @@ function AddFilterDialog({
           <div className="space-y-1.5">
             <Label>Label (optional)</Label>
             <Input
+              aria-label="Label (optional)"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder={column || "Region"}

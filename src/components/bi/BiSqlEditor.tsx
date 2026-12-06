@@ -60,6 +60,7 @@ export function BiSqlEditor({
         </div>
       )}
       <Textarea
+        aria-label="SQL (SELECT only)"
         value={sql}
         onChange={(e) => setSql(e.target.value)}
         rows={5}

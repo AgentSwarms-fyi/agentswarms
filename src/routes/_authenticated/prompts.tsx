@@ -267,6 +267,7 @@ function PromptsPage() {
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search by title, description, or tag"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by title, description, or tag…"
@@ -274,7 +275,7 @@ function PromptsPage() {
             />
           </div>
           <Select value={category} onValueChange={(v) => setCategory(v as PromptCategory | "all")}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger aria-label="Category" className="w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -495,6 +496,7 @@ function PromptsPage() {
               <div className="space-y-2">
                 <Label>Title *</Label>
                 <Input
+                  aria-label="Title *"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. Marketing copy reviewer"
@@ -503,6 +505,7 @@ function PromptsPage() {
               <div className="space-y-2">
                 <Label>Description</Label>
                 <Input
+                  aria-label="Description"
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="One-line summary of what this prompt does"
@@ -515,7 +518,7 @@ function PromptsPage() {
                     value={form.category}
                     onValueChange={(v) => setForm({ ...form, category: v as PromptCategory })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Category">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -530,6 +533,7 @@ function PromptsPage() {
                 <div className="space-y-2">
                   <Label>Tags (comma-separated)</Label>
                   <Input
+                    aria-label="Tags (comma-separated)"
                     value={form.tags}
                     onChange={(e) => setForm({ ...form, tags: e.target.value })}
                     placeholder="marketing, copy, editor"
@@ -539,6 +543,7 @@ function PromptsPage() {
               <div className="space-y-2">
                 <Label>Prompt content *</Label>
                 <Textarea
+                  aria-label="Prompt content *"
                   rows={14}
                   value={form.content}
                   onChange={(e) => setForm({ ...form, content: e.target.value })}

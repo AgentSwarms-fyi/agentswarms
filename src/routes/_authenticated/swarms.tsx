@@ -2255,6 +2255,7 @@ function SwarmsCanvas({
                 <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Gallery
               </Button>
               <Input
+                aria-label="Swarm name"
                 value={swarmName}
                 onChange={(e) => setSwarmName(e.target.value)}
                 maxLength={NAME_MAX_LENGTH}

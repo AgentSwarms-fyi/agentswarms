@@ -167,12 +167,17 @@ export function SignedViewerDialog({
                   unfiltered view.
                 </p>
               </div>
-              <Switch checked={enabled} onCheckedChange={setEnabled} />
+              <Switch
+                aria-label="Require a signed viewer"
+                checked={enabled}
+                onCheckedChange={setEnabled}
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs">Scope data by</Label>
               <Input
+                aria-label="Scope data by"
                 value={attrs}
                 onChange={(e) => setAttrs(e.target.value)}
                 placeholder="tenant, region"

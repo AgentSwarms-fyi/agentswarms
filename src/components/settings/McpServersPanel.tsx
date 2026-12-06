@@ -520,6 +520,7 @@ function AddServerDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">Server name *</Label>
           <Input
+            aria-label="Server name *"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Production PostgreSQL"
@@ -529,7 +530,7 @@ function AddServerDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">Server type</Label>
           <Select value={type} onValueChange={(v: McpServerType) => setType(v)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Server type">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -544,6 +545,7 @@ function AddServerDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">MCP endpoint URL *</Label>
           <Input
+            aria-label="MCP endpoint URL *"
             value={endpoint}
             onChange={(e) => setEndpoint(e.target.value)}
             placeholder="https://mcp.example.com/mcp  or  sse://mcp.example.com/sse"
@@ -558,6 +560,7 @@ function AddServerDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">Description</Label>
           <Textarea
+            aria-label="Description"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -567,7 +570,7 @@ function AddServerDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">Auth type</Label>
           <Select value={authType} onValueChange={(v: McpAuthType) => setAuthType(v)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Auth type">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -247,9 +247,9 @@ function SemanticsModellingPage() {
               <C key="g6">fiscal_year</C> and <C key="g7">fiscal_quarter</C>, and — on a model with
               a fiscal calendar table — <C key="g8">fiscal_period</C> and{" "}
               <C key="g9">fiscal_week</C> (see{" "}
-              <a className="underline underline-offset-2" href="#fiscal">
+              <DocLink to="/docs/semantics/trust" hash="fiscal">
                 fiscal calendars
-              </a>
+              </DocLink>
               ) — the compiler emits the right truncation per warehouse dialect, so you write the
               raw column once and get monthly or quarterly buckets on demand. Local datasets support
               every grain on DuckDB, the default engine; on the <C key="t3">LOCAL_ENGINE=alasql</C>{" "}
@@ -316,15 +316,18 @@ function SemanticsModellingPage() {
         <strong>Validate</strong> compiles every dimension and metric and runs each one against the
         real source, reporting failures per field — and then goes further: it measures each join's
         real cardinality, checks the primary key's uniqueness, and re-computes every pinned
-        assertion (see <a href="#trust">Trust checks</a>). Use it before saving: a typo'd column
-        otherwise surfaces as an engine error much later, on a dashboard refresh. The{" "}
-        <strong>query runner</strong> below the editor picks metrics and dimensions, adds filters
-        (dimension filters become <C>WHERE</C>, metric filters <C>HAVING</C>) and time rollups, and
-        the result can be sent straight to a dashboard as a governed widget. Every governed query
-        fetches one row past its cap, so a result that stopped at the cap is known to be partial and
-        said to be: the preview says &ldquo;first 100 rows of a larger result&rdquo;, a widget wears
-        the Partial badge, and the AI Analyst notes it on the step &mdash; never presented as the
-        whole.
+        assertion (see{" "}
+        <DocLink to="/docs/semantics/trust" hash="trust">
+          Trust checks
+        </DocLink>
+        ). Use it before saving: a typo'd column otherwise surfaces as an engine error much later,
+        on a dashboard refresh. The <strong>query runner</strong> below the editor picks metrics and
+        dimensions, adds filters (dimension filters become <C>WHERE</C>, metric filters{" "}
+        <C>HAVING</C>) and time rollups, and the result can be sent straight to a dashboard as a
+        governed widget. Every governed query fetches one row past its cap, so a result that stopped
+        at the cap is known to be partial and said to be: the preview says &ldquo;first 100 rows of
+        a larger result&rdquo;, a widget wears the Partial badge, and the AI Analyst notes it on the
+        step &mdash; never presented as the whole.
       </P>
       <Code lang="Compiled preview">{`SELECT date_trunc('month', o.created_at) AS month,
        o.region                          AS region,

@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -49,6 +50,34 @@ function EtlRunningPage() {
         Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. What happens when a
         pipeline runs, and how to make it run on its own.
       </P>
+
+      <H2 id="running-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A saved pipeline, built on the canvas or started from a sample (
+            <DocLink to="/docs/etl/building">Building a pipeline</DocLink>).
+          </>,
+          <>
+            The Developer-workspace runtime switched on by an administrator, under{" "}
+            <strong>Admin → Developer runtime</strong> (on a self-hosted install, with the{" "}
+            <C>notebooks</C> Compose profile). Every run executes there; without it a run fails at
+            once and says so.
+          </>,
+          <>
+            For a schedule, <em>Run after</em> or a continuous run, nothing more: the app&apos;s
+            scheduler makes one pass a minute. A deployment that sets{" "}
+            <C>DISABLE_INPROCESS_SCHEDULER</C> hands that pass to an external cron instead, which
+            must then be running.
+          </>,
+          <>
+            For the Spark engine, a Spark Connect endpoint, set under{" "}
+            <strong>Admin → Developer runtime → Spark engine</strong> or as <C>SPARK_CONNECT_URL</C>
+            . <C>docker compose up -d</C> starts one locally; until one is set, the engine picker
+            says so.
+          </>,
+        ]}
+      />
 
       <H2 id="how-it-runs">How a run executes</H2>
       <P>

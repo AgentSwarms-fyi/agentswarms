@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -44,6 +45,24 @@ function ModelsPage() {
         eyebrow="Integrate & ship"
         title="Models & providers"
         description="Which models your workspace can reach, whose account pays for them, and how to pick sensibly between them."
+      />
+
+      <H2 id="models-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            An account with the provider you mean to use and an API key from it, or a model server
+            of your own (Ollama, vLLM and the like) that this instance can reach.
+          </>,
+          <>
+            Where it goes: <strong>Integrations → LLM providers</strong>. A key there is yours;
+            calls made as you use it.
+          </>,
+          <>
+            For the default model and the model rules on this page, a super admin:{" "}
+            <strong>Admin → Developer runtime</strong> and <strong>Admin → IAM</strong> are theirs.
+          </>,
+        ]}
       />
 
       <H2 id="byok">Bring your own key</H2>
@@ -303,30 +322,43 @@ vllm      http://vllm.internal:8000/v1`}</Code>
 
       <H2 id="registry">AI model catalog</H2>
       <P>
-        <strong>Integrations → AI Model Catalog</strong> curates which models appear in pickers
-        across the app. Left alone, every model your connected providers expose is offered — which
-        is rarely what you want on a shared instance, where a handful of sensible defaults beats a
-        list of two hundred.
+        <strong>Integrations → AI Model Catalog</strong> lists the models the major providers ship,
+        so you can find the exact id of one before you use it:
       </P>
       <UL>
-        <li>Enable or hide models per provider.</li>
         <li>
-          Record context window and cost so pickers can show the trade-off at the point of choice.
+          Search by name, id, developer or description; narrow by provider, by capability, by kind
+          (text, image and the rest) and by whether this platform can call it.
         </li>
-        <li>Set the workspace default for new agents.</li>
+        <li>
+          Each card says so in a badge: <em>Integration available</em>, <em>… not yet supported</em>{" "}
+          (the provider is, that kind of model is not) or <em>Provider not yet supported</em>. It
+          also gives the context window (<C>ctx</C>) and the most the model writes in one answer (
+          <C>out</C>).
+        </li>
+        <li>
+          <strong>Copy id</strong> copies the id to paste into an agent or a swarm node. In the
+          agent form, <strong>Browse registry</strong> beside Model opens the same list and fills
+          the model in.
+        </li>
       </UL>
       <P>
+        It is a reference. Pickers do not read their lists from it, and it sets no default: the
+        default model, used wherever nothing names one, is set under{" "}
+        <strong>Admin → Developer runtime → AI services → Default model</strong>.
+      </P>
+      <P>
         The catalogue comes from AIMLAPI. A superadmin refreshes it with{" "}
-        <strong>Refresh now</strong> on the registry page; an external scheduler can do the same by
+        <strong>Refresh now</strong> on the catalog page; an external scheduler can do the same by
         sending a POST to <C>/api/public/hooks/refresh-model-registry</C> with{" "}
         <C>Authorization: Bearer $BI_CRON_TOKEN</C>. Nobody else can — a refresh rewrites the whole
         registry — and at most <C>MODEL_REGISTRY_SYNC_PER_MIN</C> refreshes run a minute (2 by
         default).
       </P>
       <P>
-        The registry is about <em>visibility</em>. To control what a particular person is{" "}
-        <em>allowed</em> to run, use model rules in <DocLink to="/docs/iam">Access control</DocLink>{" "}
-        — those are enforced server-side on every request, not just hidden in the UI.
+        To control what a particular person is <em>allowed</em> to run, use model rules in{" "}
+        <DocLink to="/docs/iam">Access control</DocLink>: they are enforced on the server on every
+        request, whatever a picker offers.
       </P>
 
       <H2 id="choosing">Choosing a model</H2>

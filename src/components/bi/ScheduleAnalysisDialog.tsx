@@ -191,7 +191,7 @@ export function ScheduleAnalysisDialog({
               <div>
                 <Label className="text-[11px]">How often</Label>
                 <Select value={cadence} onValueChange={(v) => setCadence(v as ScheduleCadence)}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="How often" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -205,7 +205,7 @@ export function ScheduleAnalysisDialog({
                 <div>
                   <Label className="text-[11px]">At (UTC)</Label>
                   <Select value={String(atHour)} onValueChange={(v) => setAtHour(Number(v))}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="At (UTC)" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -222,7 +222,7 @@ export function ScheduleAnalysisDialog({
                 <div className="col-span-2">
                   <Label className="text-[11px]">On</Label>
                   <Select value={String(weekday)} onValueChange={(v) => setWeekday(Number(v))}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="On" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

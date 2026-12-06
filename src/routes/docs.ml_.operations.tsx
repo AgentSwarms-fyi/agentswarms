@@ -7,6 +7,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -44,6 +45,34 @@ function MlOperationsPage() {
         the registry: sharing, the limits and the settings behind them, day-to-day operations and
         what to do when something reads wrong.
       </P>
+
+      <H2 id="operations-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Nothing to set up for <strong>Data science → ML operations</strong>: it lists every
+            model you can see, your own and those shared with you, and opens each on its own page.
+          </>,
+          <>
+            Sharing a model and changing a limit are a superadmin&apos;s: models are shared from{" "}
+            <strong>Admin → IAM → Access</strong>, and every limit below is set under{" "}
+            <strong>Admin → Developer runtime</strong>. Neither page opens for anyone else.
+          </>,
+          <>
+            Training, imports and batch predictions run in the notebook runtime: on one machine its
+            services start with the rest (<C>docker compose up -d</C>); on Kubernetes they run as
+            Jobs in the notebook namespace.
+          </>,
+          <>
+            For training on a GPU, the NVIDIA driver and the NVIDIA Container Toolkit on the Docker
+            host, or a GPU node pool on Kubernetes, then <strong>Training GPUs</strong> above 0 (see{" "}
+            <DocLink to="/docs/ml/operations" hash="operations">
+              Operations
+            </DocLink>
+            ).
+          </>,
+        ]}
+      />
 
       <H2 id="sharing">Sharing and governance</H2>
       <P>

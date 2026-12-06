@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/semantics_/trust")({
@@ -46,6 +47,32 @@ function SemanticsTrustPage() {
         Part of the <DocLink to="/docs/semantics">Semantic Layer</DocLink> guide. The checks and
         conventions that make one number the right number.
       </P>
+
+      <H2 id="trust-checks-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A semantic model with a metric and a time dimension (
+            <DocLink to="/docs/semantics/modelling">Modelling a source</DocLink>), over a source
+            that still answers: <strong>Validate</strong> and every assertion run against the live
+            table, not a saved copy.
+          </>,
+          <>
+            For an assertion, a number you trust from somewhere else, such as last quarter&apos;s
+            figure in the board pack. <strong>Pin current value</strong> records what the model says
+            today, which is only as right as the model.
+          </>,
+          <>
+            For a calendar month arithmetic cannot express (4-4-5, 13 periods, ISO weeks), a
+            calendar table with one row per day, named on the model&apos;s <strong>Source</strong>{" "}
+            tab. A fiscal year that starts in another month needs only that month.
+          </>,
+          <>
+            For a rollup, the pre-aggregated table already built, by a pipeline, a SQL model or a
+            materialized view: a model points at it and never fills it.
+          </>,
+        ]}
+      />
 
       <H2 id="trust">Trust checks — grain, measurement, assertions</H2>
       <P>

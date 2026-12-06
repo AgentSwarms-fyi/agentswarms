@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -137,6 +138,20 @@ order_lines  order_id, product_id, ...   →   OrderLine ── order ──▶ 
       </P>
 
       <H2 id="first-hour">Your first hour: the Northwind Outfitters sample</H2>
+      <Prereqs
+        items={[
+          <>
+            The lakehouse running, since the sample writes its six tables into a new lakehouse
+            schema of yours. On a fresh install it is (
+            <DocLink to="/docs/lakehouse">Lakehouse</DocLink>).
+          </>,
+          <>
+            For the <strong>Ask</strong> step, a model you can use (
+            <DocLink to="/docs/models">Models &amp; providers</DocLink>). Every other step reads the
+            tables and needs none.
+          </>,
+        ]}
+      />
       <P>
         <strong>Analysis → Enterprise Ontology → Add the Northwind Outfitters sample</strong>{" "}
         creates six tables in a lakehouse schema and a complete model over them: an outdoor-gear

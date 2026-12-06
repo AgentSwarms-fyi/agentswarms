@@ -109,6 +109,35 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-06 — R620: the Graph tab named a model the build does not use
+
+**Why this round.** Found adding *Before you begin* to the knowledge base indexing guide: the guide had to say which model extracts a graph, and the Graph tab said `google/gemini-2.5-flash` through a built-in gateway.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The Graph tab named the wrong model | S3 | `/api/kb/build-graph` has called `chooseModel(user.id, null)`, the instance's default model on the caller's own connection, since R97, and refuses a default whose provider is not OpenAI-compatible with a message naming *Admin → Developer runtime → AI services → Default model*. The empty Graph tab still promised a hardcoded Gemini model, so an admin whose default was on another provider had no idea why the build refused |
+| Three guides described what is not there | S4 | Checked while adding *Before you begin*: the semantic model worked example sent readers to an "agent catalogue view" (no such view; an agent reads each field's *Agent details*); the Models page said the AI Model Catalog hides models, records costs and sets the default for new agents (it lists and copies ids; the default is under Developer runtime); Operations listed six scaling items under "five" |
+
+**What changed.** The Graph tab and the build route's comments name the default model and where it is set; `defaultModelSweep.test.ts` fails if the tab names a hardcoded model again. The three guides say what the screens do. Six same-page anchors left dead by the guide splits link to the pages that hold them, and `check-docs` fails a same-page `#anchor` the page does not have. Checked on 8080: the *Test* knowledge base's Graph tab.
+
+### 2026-12-06 — R619: 749 form fields had no name a screen reader could say
+
+**Why this round.** Found writing the paginated report tutorial: a step could not say "type in the Heading text box" about a box with no name to find. The report designer's words sat beside its inputs as a `<Label>` linked to nothing. Asked to do it app-wide.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Form fields with no accessible name | S3 | A scan of every screen's source (the TypeScript compiler) found 749 text boxes, lists, switches, checkboxes, radios and sliders in 120 files with no `aria-label`, `aria-labelledby`, linked `htmlFor` or wrapping label. A screen reader said *edit text* or *combo box*; speech control had nothing to aim at. 449 had their label printed right beside them |
+| The source scan missed four kinds | S3 | Found by checking every page of a running install rather than the source: a wrapper that passes its props on (`AmountInput`, the AI Budgets cap), CodeMirror's own text area (pipeline, notebook cell and MCP server code), `role="button"` blocks with no text (the report preview's picture and barcode), and an icon-only button (the collapsed sidebar's sign-out) |
+| One name for every row | S4 | 33 fields drawn once per row carried the same fixed name: five *Measure name* boxes in a data prep aggregate, *Property name*, *Type* and *Required* on every property of an ontology type, a semantic model's dimensions, metrics and assertions, a SQL model's tests. A report's *Move up*, *Move down* and *Delete block* read the same on every block; a QR code and a Code 128 barcode of the same order number were both *Barcode · {{order_id}}*; the MCP Builder list's nine links were all *Open* |
+
+**What changed.**
+- **Named from the words beside them:** 449 by a codemod that takes a preceding sibling `<Label>` (or a wrapper's static `label=`) when that label covers exactly one control; the other 300 by hand, named for what they set. Shared pickers take their name from the field around them (`SourcePickers`' `FieldName` context, data prep's `ColumnPicker`/`TypeSelect` `name`).
+- **The four kinds:** `AmountInput`'s first use named; `editorName()` (`src/lib/editorName.ts`) gives every `<CodeMirror>` a name through `EditorView.contentAttributes`; `blockName()` (`src/lib/biReports.ts`) names a report block in the list, its row buttons and the preview; the sign-out button keeps *Sign out* when the rail is collapsed.
+- **Rows:** a QR block says *QR code*; each MCP Builder card's link says *Open <server>*. Each repeated field says its row (*Type (row 3)*) or what the row is (*Provider for Web search*, *Calculation for On Time Pct*). Five fixed names stay, each drawn for one row at a time.
+- **Checked:** `formControlNames.test.ts` (5 tests): every control in `src` is named, following wrappers (a control spreading its caller's props makes its component one, and every use of it is checked) and code editors; a probe file proves the scan finds each unnamed shape and passes each named one; no fixed name inside a list loop but the five single-row ones; the report designer's names and `blockName()`.
+
+**Left for later.** 114 links and buttons are drawn once per row under one fixed word (*Open*, *Restore*, *Copy*, *Edit*), found by the same kind of source scan; menu items opened from a row's own button are fine, the rest want their row in the name. Their own round.
+
 ### 2026-12-06 — R618: a tool call that failed was badged ok
 
 **Why this round.** Noted since R613's Logs & traces tutorial, which had to tell readers to "read the result, not the badge", and met again running the MCP tutorial on 8080: three `mcp_list_tools` calls answered `{"error": "Unknown MCP server: Hello tools"}` under an **ok** badge.

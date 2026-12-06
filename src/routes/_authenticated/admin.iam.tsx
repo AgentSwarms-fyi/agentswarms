@@ -494,6 +494,7 @@ function UsersTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Input
+          aria-label="Search by email or name"
           placeholder="Search by email or name…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -938,11 +939,17 @@ function GroupsTab({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="eng" />
+              <Input
+                aria-label="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="eng"
+              />
             </div>
             <div className="space-y-2">
               <Label>Description (optional)</Label>
               <Textarea
+                aria-label="Description (optional)"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
@@ -988,9 +995,18 @@ function GroupsTab({
             <div className="mt-6 space-y-6">
               <div className="space-y-2">
                 <Label>Name</Label>
-                <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+                <Input
+                  aria-label="Name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
                 <Label>Description</Label>
-                <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={2} />
+                <Textarea
+                  aria-label="Description"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  rows={2}
+                />
                 <Button
                   size="sm"
                   onClick={async () => {
@@ -1049,7 +1065,7 @@ function GroupsTab({
                 </div>
                 <div className="flex gap-2">
                   <Select value={addUserId} onValueChange={setAddUserId}>
-                    <SelectTrigger className="flex-1">
+                    <SelectTrigger aria-label="Member to add" className="flex-1">
                       <SelectValue placeholder="Add a member…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1310,7 +1326,7 @@ function AccessTab({
                 setPrincipalId("");
               }}
             >
-              <SelectTrigger className="w-32">
+              <SelectTrigger aria-label="Group or user" className="w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1319,7 +1335,10 @@ function AccessTab({
               </SelectContent>
             </Select>
             <Select value={principalId} onValueChange={setPrincipalId}>
-              <SelectTrigger className="w-64">
+              <SelectTrigger
+                aria-label={principalType === "group" ? "Group" : "User"}
+                className="w-64"
+              >
                 <SelectValue
                   placeholder={principalType === "group" ? "Pick a group…" : "Pick a user…"}
                 />
@@ -1372,7 +1391,7 @@ function AccessTab({
 
               <div className="flex flex-wrap gap-2">
                 <Select value={newProvider} onValueChange={setNewProvider}>
-                  <SelectTrigger className="w-56">
+                  <SelectTrigger aria-label="Provider" className="w-56">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1384,6 +1403,7 @@ function AccessTab({
                   </SelectContent>
                 </Select>
                 <Input
+                  aria-label="Model pattern"
                   className="w-56 font-mono"
                   value={newPattern}
                   onChange={(e) => setNewPattern(e.target.value)}
@@ -1456,7 +1476,7 @@ function AccessTab({
                 setShareResourceId("");
               }}
             >
-              <SelectTrigger className="w-44">
+              <SelectTrigger aria-label="Resource type" className="w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1468,7 +1488,7 @@ function AccessTab({
               </SelectContent>
             </Select>
             <Select value={shareResourceId} onValueChange={setShareResourceId}>
-              <SelectTrigger className="w-72">
+              <SelectTrigger aria-label="Resource to share" className="w-72">
                 <SelectValue
                   placeholder={
                     shareableOfType.length === 0
@@ -1495,7 +1515,7 @@ function AccessTab({
                 setSharePrincipalId("");
               }}
             >
-              <SelectTrigger className="w-28">
+              <SelectTrigger aria-label="Share with group or user" className="w-28">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1504,7 +1524,12 @@ function AccessTab({
               </SelectContent>
             </Select>
             <Select value={sharePrincipalId} onValueChange={setSharePrincipalId}>
-              <SelectTrigger className="w-56">
+              <SelectTrigger
+                aria-label={
+                  sharePrincipalType === "group" ? "Group to share with" : "User to share with"
+                }
+                className="w-56"
+              >
                 <SelectValue
                   placeholder={sharePrincipalType === "group" ? "Pick a group…" : "Pick a user…"}
                 />
@@ -1855,6 +1880,7 @@ function SettingsTab({
         <CardContent>
           <div className="flex flex-wrap items-center gap-2">
             <Input
+              aria-label="Trace retention in days"
               type="number"
               min={0}
               max={3650}
@@ -2314,7 +2340,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
     <div className="space-y-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <div className="flex gap-2">
-        <Input readOnly value={value} className="font-mono text-xs" />
+        <Input aria-label={label} readOnly value={value} className="font-mono text-xs" />
         <Button
           type="button"
           variant="outline"
@@ -2593,6 +2619,7 @@ function SsoTab({
               <div className="space-y-2">
                 <Label>Metadata URL</Label>
                 <Input
+                  aria-label="Metadata URL"
                   value={metadataUrl}
                   onChange={(e) => setMetadataUrl(e.target.value)}
                   placeholder="https://your-org.okta.com/app/xxxx/sso/saml/metadata"
@@ -2603,6 +2630,7 @@ function SsoTab({
               <div className="space-y-2">
                 <Label>Metadata XML</Label>
                 <Textarea
+                  aria-label="Metadata XML"
                   value={metadataXml}
                   onChange={(e) => setMetadataXml(e.target.value)}
                   rows={6}
@@ -2614,6 +2642,7 @@ function SsoTab({
             <div className="space-y-2">
               <Label>Email domains (comma-separated)</Label>
               <Input
+                aria-label="Email domains (comma-separated)"
                 value={domainsInput}
                 onChange={(e) => setDomainsInput(e.target.value)}
                 placeholder="company.com, subsidiary.io"

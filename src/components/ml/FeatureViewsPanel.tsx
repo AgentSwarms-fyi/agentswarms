@@ -651,6 +651,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                       <div className="space-y-1">
                         <Label className="text-[11px]">Label table (in {spine.schema_name})</Label>
                         <Input
+                          aria-label={`Label table (in ${spine.schema_name})`}
                           className="h-7 w-48 font-mono text-xs"
                           placeholder="churn_labels"
                           value={spine.table_name}
@@ -660,6 +661,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                       <div className="space-y-1">
                         <Label className="text-[11px]">As of (its time column)</Label>
                         <Input
+                          aria-label="As of (its time column)"
                           className="h-7 w-40 font-mono text-xs"
                           placeholder="label_at"
                           value={spine.timestamp_column}
@@ -670,6 +672,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                         <div key={k} className="space-y-1">
                           <Label className="text-[11px]">Its column for {k}</Label>
                           <Input
+                            aria-label={`Its column for ${k}`}
                             className="h-7 w-36 font-mono text-xs"
                             placeholder={k}
                             value={spine.key_columns[i] ?? ""}
@@ -686,6 +689,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                           Max feature age (days)
                         </Label>
                         <Input
+                          aria-label="Max feature age (days)"
                           className="h-7 w-28 font-mono text-xs"
                           type="number"
                           min={1}
@@ -697,6 +701,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                       <div className="space-y-1">
                         <Label className="text-[11px]">Write to</Label>
                         <Input
+                          aria-label="Write to"
                           className="h-7 w-52 font-mono text-xs"
                           value={spine.output_table}
                           onChange={(e) => setSpine({ ...spine, output_table: e.target.value })}
@@ -742,6 +747,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                     <div key={c} className="space-y-1">
                       <Label className="text-[11px]">{c}</Label>
                       <Input
+                        aria-label={c}
                         className="h-7 w-40 font-mono text-xs"
                         value={probe[c] ?? ""}
                         onChange={(e) => setProbe({ ...probe, [c]: e.target.value })}
@@ -888,6 +894,7 @@ export function ModelFeatureView({
           </div>
           {!shared ? (
             <select
+              aria-label="Model input"
               className="h-8 rounded-md border bg-background px-2 text-xs"
               value={current ?? ""}
               disabled={busy}

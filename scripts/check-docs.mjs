@@ -206,6 +206,14 @@ for (const f of DOCS) {
     if (ids && !ids.has(hash)) fail("dead anchor", `${page}: ${route}#${hash}`);
   }
 
+  // A plain <a href="#id"> points at its own page. FOUND after the family
+  // splits: six of them named sections that had moved to a sibling page
+  // (the row cap, fiscal calendars, trust checks), and went nowhere. Such a
+  // link must be a DocLink to the page that now holds it.
+  const ownIds = new Set([...src.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of src.matchAll(/href="#([^"]+)"/g))
+    if (!ownIds.has(m[1])) fail("dead anchor", `${page}: #${m[1]} is not on this page`);
+
   // The on-this-page rail keys off ids, so a duplicate collides and a heading
   // without one is unreachable from the rail.
   const h2 = [...src.matchAll(/<H2 id="([^"]+)"/g)].map((m) => m[1]);

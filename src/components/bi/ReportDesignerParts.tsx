@@ -507,6 +507,7 @@ export function ImageBlockEditor({
           <Label className="text-[10px]">Height (pt)</Label>
           <Input
             type="number"
+            aria-label="Picture height (pt)"
             className="h-7 text-[11px]"
             value={block.height}
             onChange={(e) => onChange({ ...block, height: Number(e.target.value) || 48 })}
@@ -593,6 +594,7 @@ export function BarcodeBlockEditor({
           <Label className="text-[10px]">Height (pt)</Label>
           <Input
             type="number"
+            aria-label="Barcode height (pt)"
             className="h-7 text-[11px]"
             value={block.height}
             onChange={(e) => onChange({ ...block, height: Number(e.target.value) || 48 })}

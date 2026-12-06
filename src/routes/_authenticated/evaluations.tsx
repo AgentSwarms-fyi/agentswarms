@@ -605,17 +605,20 @@ function DatasetPanel({
         <div className="space-y-2 bg-muted/40 p-3">
           <div className="grid gap-2 md:grid-cols-2">
             <Input
+              aria-label="Case name"
               placeholder="Case name (optional)"
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
             <Input
+              aria-label="Expected answer"
               placeholder="Expected answer / reference (optional)"
               value={draft.expected}
               onChange={(e) => setDraft({ ...draft, expected: e.target.value })}
             />
           </div>
           <Textarea
+            aria-label="Input"
             placeholder="Input — what gets sent to the swarm"
             rows={2}
             value={draft.input}
@@ -707,7 +710,7 @@ function NewRunDialog({
           <div className="space-y-1.5">
             <Label>Swarm</Label>
             <Select value={swarmId} onValueChange={setSwarmId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Swarm">
                 <SelectValue placeholder="Pick a swarm…" />
               </SelectTrigger>
               <SelectContent>
@@ -736,7 +739,7 @@ function NewRunDialog({
           <div className="space-y-1.5">
             <Label>Evaluator</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as EvalEvaluator["kind"])}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Evaluator">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -754,7 +757,7 @@ function NewRunDialog({
               <div className="space-y-1.5">
                 <Label>Judge model</Label>
                 <Select value={judgeModel} onValueChange={setJudgeModel}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Judge model">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -771,6 +774,7 @@ function NewRunDialog({
                   Pass threshold: <span className="font-mono">{threshold.toFixed(2)}</span>
                 </Label>
                 <Slider
+                  aria-label="Pass threshold"
                   value={[threshold]}
                   min={0}
                   max={1}
@@ -820,7 +824,11 @@ function NewRunDialog({
                 Keeps batch runs side-effect-safe; swarms that require approval will error instead.
               </p>
             </div>
-            <Switch checked={rejectApprovals} onCheckedChange={setRejectApprovals} />
+            <Switch
+              aria-label="Auto-reject approval nodes"
+              checked={rejectApprovals}
+              onCheckedChange={setRejectApprovals}
+            />
           </div>
         </div>
         <DialogFooter>
@@ -1093,7 +1101,7 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Compare against</Label>
           <Select value={compareId} onValueChange={(v) => void loadCompare(v)}>
-            <SelectTrigger className="h-8 w-[320px]">
+            <SelectTrigger aria-label="Compare against" className="h-8 w-[320px]">
               <SelectValue placeholder="Pick a baseline run on this dataset…" />
             </SelectTrigger>
             <SelectContent>

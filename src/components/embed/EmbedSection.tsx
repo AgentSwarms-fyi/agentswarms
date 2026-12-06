@@ -449,6 +449,7 @@ export function EmbedSection({
                       </td>
                       <td className="px-3 py-2">
                         <Switch
+                          aria-label={`${k.name} active`}
                           checked={k.is_active}
                           onCheckedChange={() => void toggleActive(k)}
                         />
@@ -652,7 +653,18 @@ function CreateEmbedDialog({
                     : "Dashboard"}
             </Label>
             <Select value={resourceId} onValueChange={setResourceId}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger
+                aria-label={
+                  type === "agent"
+                    ? "Agent"
+                    : type === "swarm"
+                      ? "Swarm"
+                      : type === "ai_analyst"
+                        ? "Analyst"
+                        : "Dashboard"
+                }
+                className="h-9"
+              >
                 <SelectValue placeholder="Choose…" />
               </SelectTrigger>
               <SelectContent>
@@ -673,6 +685,7 @@ function CreateEmbedDialog({
           <div className="space-y-1.5">
             <Label className="text-xs">Embed name</Label>
             <Input
+              aria-label="Embed name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Support widget on acme.com"
@@ -682,6 +695,7 @@ function CreateEmbedDialog({
           <div className="space-y-1.5">
             <Label className="text-xs">Allowed domains</Label>
             <Input
+              aria-label="Allowed domains"
               value={domains}
               onChange={(e) => setDomains(e.target.value)}
               placeholder="acme.com, *.acme.com — or * for any site"
@@ -695,7 +709,7 @@ function CreateEmbedDialog({
           <div className="space-y-1.5">
             <Label className="text-xs">Expires</Label>
             <Select value={String(expiryDays)} onValueChange={(v) => setExpiryDays(Number(v))}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger aria-label="Expires" className="h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -717,7 +731,7 @@ function CreateEmbedDialog({
               value={String(retentionDays)}
               onValueChange={(v) => setRetentionDays(Number(v))}
             >
-              <SelectTrigger className="h-9">
+              <SelectTrigger aria-label="Keep visitor messages for" className="h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -735,6 +749,7 @@ function CreateEmbedDialog({
           <div className="space-y-1.5">
             <Label className="text-xs">Monthly AI budget (USD, optional)</Label>
             <Input
+              aria-label="Monthly AI budget (USD, optional)"
               type="number"
               min={0}
               step="1"
@@ -757,7 +772,11 @@ function CreateEmbedDialog({
                   model.
                 </p>
               </div>
-              <Switch checked={allowAi} onCheckedChange={setAllowAi} />
+              <Switch
+                aria-label="Enable AI analyst"
+                checked={allowAi}
+                onCheckedChange={setAllowAi}
+              />
             </div>
           )}
           {type === "ai_analyst" && (

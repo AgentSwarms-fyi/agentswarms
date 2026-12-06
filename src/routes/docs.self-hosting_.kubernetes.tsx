@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -60,6 +61,30 @@ function SelfHostingKubernetesPage() {
         <DocLink to="/docs/self-hosting#deploy-targets">deployment targets</DocLink> section of the
         install guide.
       </P>
+
+      <H3 id="kubernetes-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            <C>kubectl</C>, <C>helm</C> and <C>openssl</C> on the machine you install from. The
+            installer checks for each first and stops naming the one that is missing.
+          </>,
+          <>
+            A cluster <C>kubectl</C> reaches: <C>kubectl cluster-info</C> answers. On Docker
+            Desktop, <strong>Settings → Kubernetes → Enable Kubernetes</strong>.
+          </>,
+          <>
+            For any cluster but a local one, a release to install (<C>AGENTSWARMS_VERSION</C>): its
+            nodes pull published images, and an image built only on your laptop ends in{" "}
+            <C>ImagePullBackOff</C>.
+          </>,
+          <>
+            An e-mail address and password for the first admin (<C>ADMIN_EMAIL</C>,{" "}
+            <C>ADMIN_PASSWORD</C>). Without them the install finishes and you sign up in the app
+            instead.
+          </>,
+        ]}
+      />
 
       <H3 id="helm-chart">The Helm chart</H3>
       <P>

@@ -127,7 +127,7 @@ export function AddFromDashboardDialog({
         <div className="space-y-1.5">
           <Label className="text-xs">Dashboard</Label>
           <Select value={pickedId} onValueChange={setPickedId}>
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label="Dashboard" className="h-9">
               <SelectValue placeholder="Pick a dashboard…" />
             </SelectTrigger>
             <SelectContent>

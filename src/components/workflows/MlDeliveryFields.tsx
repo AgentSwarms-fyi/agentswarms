@@ -128,6 +128,7 @@ export function MlDeliveryFields({
           {mode === "canary" ? (
             <Field label="Share of requests (%)">
               <Input
+                aria-label="Share of requests (%)"
                 type="number"
                 min={1}
                 max={ML_CANARY_MAX_PERCENT}

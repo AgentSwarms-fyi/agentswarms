@@ -205,6 +205,7 @@ export function ReportsTab({
           <div className="space-y-1.5">
             <Label>Name</Label>
             <Input
+              aria-label="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="September month-end pack"

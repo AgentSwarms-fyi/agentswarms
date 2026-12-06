@@ -561,7 +561,7 @@ export function GenerateDashboardDialog({
                     onValueChange={setModelName}
                     disabled={busy}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger aria-label="Governed model" className="h-9 w-full text-xs">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
                         <SelectValue
@@ -617,7 +617,7 @@ export function GenerateDashboardDialog({
                       }}
                       disabled={busy}
                     >
-                      <SelectTrigger className="mb-1.5 h-9 w-full text-xs">
+                      <SelectTrigger aria-label="Source" className="mb-1.5 h-9 w-full text-xs">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Database className="h-3.5 w-3.5 shrink-0 text-primary" />
                           <SelectValue />
@@ -633,7 +633,7 @@ export function GenerateDashboardDialog({
                     </Select>
                   )}
                   <Select value={selectedTable} onValueChange={setTable} disabled={busy}>
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger aria-label="Table" className="h-9 w-full text-xs">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Table2 className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
                         <SelectValue placeholder={gen.notReady ?? "Pick a table…"} />
@@ -677,6 +677,7 @@ export function GenerateDashboardDialog({
                 Focus (optional)
               </Label>
               <Textarea
+                aria-label="Focus (optional)"
                 value={focus}
                 onChange={(e) => setFocus(e.target.value)}
                 rows={2}

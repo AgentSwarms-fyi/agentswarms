@@ -156,6 +156,7 @@ function EmbedSwarmPage() {
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-2">
           <textarea
+            aria-label="Describe the task"
             value={task}
             onChange={(e) => setTask(e.target.value)}
             rows={3}

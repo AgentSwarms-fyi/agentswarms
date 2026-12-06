@@ -276,6 +276,7 @@ export function AccuracyPanel({
                 <div>
                   <Label className="text-xs">Schema</Label>
                   <Input
+                    aria-label="Schema"
                     value={form.schema}
                     onChange={(e) => setForm({ ...form, schema: e.target.value })}
                     placeholder="analytics"
@@ -284,6 +285,7 @@ export function AccuracyPanel({
                 <div>
                   <Label className="text-xs">Table</Label>
                   <Input
+                    aria-label="Table"
                     value={form.table}
                     onChange={(e) => setForm({ ...form, table: e.target.value })}
                     placeholder="plan_outcomes"
@@ -292,6 +294,7 @@ export function AccuracyPanel({
                 <div>
                   <Label className="text-xs">Key columns</Label>
                   <Input
+                    aria-label="Key columns"
                     value={form.keys}
                     onChange={(e) => setForm({ ...form, keys: e.target.value })}
                     placeholder="customer_id"
@@ -303,6 +306,7 @@ export function AccuracyPanel({
                 <div>
                   <Label className="text-xs">Outcome column</Label>
                   <Input
+                    aria-label="Outcome column"
                     value={form.outcome}
                     onChange={(e) => setForm({ ...form, outcome: e.target.value })}
                     placeholder="actual_plan"

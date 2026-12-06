@@ -82,12 +82,14 @@ export function GlossaryDialog({
 
         <div className="flex gap-2">
           <Input
+            aria-label="Term"
             value={newTerm}
             onChange={(e) => setNewTerm(e.target.value)}
             placeholder="Term, e.g. ARR"
             className="h-8 w-36 text-xs"
           />
           <Input
+            aria-label="Definition"
             value={newDef}
             onChange={(e) => setNewDef(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !busy && void add()}

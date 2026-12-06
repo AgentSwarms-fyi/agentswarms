@@ -168,7 +168,7 @@ export function DbtImportDialog({
                 reset();
               }}
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Warehouse" className="h-8 text-xs">
                 <SelectValue placeholder="Where dbt builds these tables…" />
               </SelectTrigger>
               <SelectContent>

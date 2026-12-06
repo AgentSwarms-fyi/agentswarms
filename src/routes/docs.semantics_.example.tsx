@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/semantics_/example")({
@@ -46,6 +47,31 @@ function SemanticsExamplePage() {
         Part of the <DocLink to="/docs/semantics">Semantic Layer</DocLink> guide. Seven steps from a
         fact table to a certified, shared model.
       </P>
+
+      <H2 id="example-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            Two tables to model: one row per thing you count (here <C>orders</C>) and a table that
+            describes it (<C>customers</C>), as a dataset, in a connected warehouse or in your
+            lakehouse (
+            <DocLink to="/docs/semantics/modelling" hash="source">
+              Where a model&apos;s table comes from
+            </DocLink>
+            ).
+          </>,
+          <>
+            <strong>Analysis → Semantic Layer → New model</strong> opens the editor every step below
+            uses: <strong>Source &amp; joins</strong>, <strong>Fields</strong>,{" "}
+            <strong>Query</strong> and <strong>History &amp; usage</strong>.
+          </>,
+          <>
+            For step 6, <strong>AI Analyst</strong> (also under Analysis) with a reasoning model
+            you can use. For step 7, a super admin to share the model under{" "}
+            <strong>Admin → IAM</strong>.
+          </>,
+        ]}
+      />
 
       <H2 id="worked">Worked example — one model, start to finish</H2>
       <P>
@@ -122,18 +148,30 @@ metric  order_count
 
       <H3 id="worked-6">6. Check what the agent will see</H3>
       <P>
-        Open the agent catalogue view. It should read like a menu a human could use — clear labels,
-        synonyms for the words your team actually says (<em>"turnover"</em>, <em>"sales"</em>), and
-        honest row counts. Then ask the analyst something the model covers and read the compiled
-        SQL: the filters should be there, the join should be there, and the badge should say the
-        answer came from the governed model rather than hand-written SQL.
+        An agent reads each field&apos;s name with its label, description and synonyms. On the{" "}
+        <strong>Fields</strong> tab, the pencil at the end of a row (<strong>Agent details</strong>)
+        opens them. They should read like a menu a human could use: clear labels, and synonyms for
+        the words your team actually says (<em>"turnover"</em>, <em>"sales"</em>).
+      </P>
+      <P>
+        Then ask <strong>AI Analyst</strong> something the model covers and open the step. A step
+        the model compiled carries a badge with a shield and the model&apos;s name, and its SQL holds
+        the filters and the join. A step without the badge fell back to SQL the analyst wrote (
+        <DocLink to="/docs/bi/analyst" hash="analyst-governed">
+          Governed steps
+        </DocLink>
+        ): usually a field it asked for that the model does not have.
       </P>
 
       <H3 id="worked-7">7. Certify it, then share it</H3>
       <P>
-        Mark the model <C>certified</C> once the numbers have been checked by someone who owns them,
-        and share it with row-level security if different readers should see different slices — a
-        single grant filtered by <C>{"{{user.region}}"}</C> scopes every member of a group to their
+        Once someone who owns the numbers has checked them, set the status in the model&apos;s
+        header (it appears once the model is saved) from <strong>Draft</strong> to{" "}
+        <strong>Certify</strong>. That re-runs every validation check against the live
+        source and refuses if one fails; editing the definition later drops it back to draft. Then
+        share it under <strong>Admin → IAM</strong>, with a row filter if different readers should
+        see different slices. For a semantic model the filter names a dimension, so one grant on{" "}
+        <C>region</C> filtered by <C>{"{{user.region}}"}</C> scopes every member of a group to their
         own region. See{" "}
         <DocLink to="/docs/iam" hash="attributes">
           user attributes

@@ -292,6 +292,7 @@ export function BiAiTab({
       </div>
       <div className="flex gap-1.5 border-t border-border p-3">
         <input
+          aria-label="Ask a business question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {

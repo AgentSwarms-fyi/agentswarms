@@ -7,6 +7,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import { vscodeDark, vscodeLight } from "@uiw/codemirror-theme-vscode";
 import { EditorView } from "@codemirror/view";
+import { editorName } from "@/lib/editorName";
 import { ChevronsRight, GitFork, Loader2, Lock, Play, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -250,7 +251,12 @@ function SampleNotebookPage() {
                   <CodeMirror
                     value={cell.source}
                     editable={false}
-                    extensions={[python(), editorTheme, EditorView.lineWrapping]}
+                    extensions={[
+                      python(),
+                      editorTheme,
+                      EditorView.lineWrapping,
+                      editorName(`Cell ${idx + 1} code`),
+                    ]}
                     theme={isDark ? vscodeDark : vscodeLight}
                     basicSetup={{ lineNumbers: true, foldGutter: false }}
                   />

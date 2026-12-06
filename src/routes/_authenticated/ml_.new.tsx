@@ -435,6 +435,7 @@ function TrainWizard() {
                     <div className="relative max-w-sm">
                       <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
+                        aria-label="Filter tables"
                         className="pl-8"
                         placeholder="Filter tables…"
                         value={q}
@@ -602,6 +603,7 @@ function TrainWizard() {
                             <div className="space-y-1">
                               <Label className="text-xs">Time column</Label>
                               <select
+                                aria-label="Time column"
                                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                                 value={timeColumn}
                                 onChange={(e) => setTimeColumn(e.target.value)}
@@ -616,6 +618,7 @@ function TrainWizard() {
                             <div className="space-y-1">
                               <Label className="text-xs">Period</Label>
                               <select
+                                aria-label="Period"
                                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                                 value={period}
                                 onChange={(e) => setPeriod(e.target.value as MlPeriod)}
@@ -630,6 +633,7 @@ function TrainWizard() {
                             <div className="space-y-1">
                               <Label className="text-xs">Periods ahead</Label>
                               <Input
+                                aria-label="Periods ahead"
                                 type="number"
                                 min={1}
                                 max={1000}
@@ -642,6 +646,7 @@ function TrainWizard() {
                             <div className="space-y-1">
                               <Label className="text-xs">Rows in one period</Label>
                               <select
+                                aria-label="Rows in one period"
                                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                                 value={aggregation}
                                 onChange={(e) => setAggregation(e.target.value as "sum" | "mean")}
@@ -653,6 +658,7 @@ function TrainWizard() {
                             <div className="space-y-1 sm:col-span-2">
                               <Label className="text-xs">Forecast each</Label>
                               <select
+                                aria-label="Forecast each"
                                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                                 value={seriesColumn}
                                 onChange={(e) => setSeriesColumn(e.target.value)}
@@ -735,6 +741,7 @@ function TrainWizard() {
                     <div className="max-w-xs space-y-1">
                       <Label className="text-xs">Number of groups</Label>
                       <Input
+                        aria-label="Number of groups"
                         type="number"
                         min={2}
                         max={50}
@@ -761,6 +768,7 @@ function TrainWizard() {
                     <div className="max-w-xs space-y-1">
                       <Label className="text-xs">Expected share of anomalies (%)</Label>
                       <Input
+                        aria-label="Expected share of anomalies (%)"
                         type="number"
                         min={0.1}
                         max={50}
@@ -790,6 +798,7 @@ function TrainWizard() {
                       <div className="space-y-1">
                         <Label className="text-xs">User column</Label>
                         <select
+                          aria-label="User column"
                           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                           value={userColumn}
                           onChange={(e) => setUserColumn(e.target.value)}
@@ -805,6 +814,7 @@ function TrainWizard() {
                       <div className="space-y-1">
                         <Label className="text-xs">Item column</Label>
                         <select
+                          aria-label="Item column"
                           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                           value={itemColumn}
                           onChange={(e) => setItemColumn(e.target.value)}
@@ -822,6 +832,7 @@ function TrainWizard() {
                       <div className="space-y-1">
                         <Label className="text-xs">Strength (optional)</Label>
                         <select
+                          aria-label="Strength (optional)"
                           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                           value={ratingColumn}
                           onChange={(e) => setRatingColumn(e.target.value)}
@@ -846,6 +857,7 @@ function TrainWizard() {
                   <div className="space-y-1">
                     <Label className="text-xs">Name</Label>
                     <Input
+                      aria-label="Name"
                       value={name}
                       onChange={(e) => {
                         setNameTouched(true);
@@ -856,6 +868,7 @@ function TrainWizard() {
                   <div className="space-y-1">
                     <Label className="text-xs">Description (optional)</Label>
                     <Textarea
+                      aria-label="Description (optional)"
                       rows={2}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
@@ -919,6 +932,7 @@ function TrainWizard() {
                   <div className="space-y-2 rounded-lg border p-3">
                     <Label className="text-xs">Are these rows ordered in time?</Label>
                     <select
+                      aria-label="Are these rows ordered in time?"
                       className="h-9 w-full rounded-md border bg-background px-2 text-sm sm:max-w-xs"
                       value={orderedBy}
                       onChange={(e) => setOrderedBy(e.target.value)}
@@ -965,6 +979,7 @@ function TrainWizard() {
                   <div className="space-y-1">
                     <Label className="text-xs">Time budget (minutes)</Label>
                     <Input
+                      aria-label="Time budget (minutes)"
                       type="number"
                       min={1}
                       placeholder={limits ? String(limits.train_time_budget_minutes) : ""}
@@ -980,6 +995,7 @@ function TrainWizard() {
                   <div className="space-y-1">
                     <Label className="text-xs">Max training rows</Label>
                     <Input
+                      aria-label="Max training rows"
                       type="number"
                       min={100}
                       placeholder={limits ? String(limits.train_max_rows) : ""}

@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, DocLink, DocsHeader, H2, H3, NextPrev, P, UL } from "@/components/docs/DocsShell";
+import {
+  C,
+  DocLink,
+  DocsHeader,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Prereqs,
+  UL,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/semantics_/practice")({
   head: () => ({
@@ -36,6 +46,24 @@ function SemanticsPracticePage() {
         Part of the <DocLink to="/docs/semantics">Semantic Layer</DocLink> guide. Running a model
         that other people rely on.
       </P>
+
+      <H2 id="practice-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A saved model of your own: sharing, certifying and its history all start from one (
+            <DocLink to="/docs/semantics/example">A semantic model, start to finish</DocLink>).
+          </>,
+          <>
+            To share it, a super admin: grants are written under <strong>Admin → IAM</strong>, and
+            the <C>{"{{user.<key>}}"}</C> values on that page&apos;s <strong>Attributes</strong> tab.
+          </>,
+          <>
+            To certify it, its source reachable: <strong>Certify</strong> re-runs every check
+            against the live table and refuses while one fails.
+          </>,
+        ]}
+      />
 
       <H2 id="practice">Practical advice</H2>
       <UL>

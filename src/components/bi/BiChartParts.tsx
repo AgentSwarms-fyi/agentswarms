@@ -740,6 +740,8 @@ export function BarRace({
           {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
         </button>
         <input
+          aria-label="Animation frame"
+          aria-valuetext={String(cur.frame)}
           type="range"
           min={0}
           max={Math.max(frames.length - 1, 0)}

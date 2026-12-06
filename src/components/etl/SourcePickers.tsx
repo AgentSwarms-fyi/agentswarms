@@ -15,7 +15,7 @@
 // Every picker reports the columns of what was picked, so the incremental
 // cursor, the merge keys and the transforms downstream can be picked too,
 // without a preview having run first.
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { TemplateInsertMenu, type TemplateToken } from "@/components/templates/TemplateInsert";
@@ -58,6 +58,14 @@ const ROOT_ENTRY = "__root__";
 
 type Option = { value: string; label: string; hint?: string; disabled?: boolean };
 
+/**
+ * The words a PickField prints over its control, handed to the Picker or
+ * NameField inside it as that control's name. The label beside a control was
+ * linked to nothing, so a screen reader read "Choose a schema first" or a
+ * bare "edit text" where the screen said Schema or Path or glob (R619).
+ */
+const FieldName = createContext<string | null>(null);
+
 export function PickField({
   label,
   hint,
@@ -70,7 +78,9 @@ export function PickField({
   return (
     <div>
       <Label className="text-xs">{label}</Label>
-      <div className="mt-1">{children}</div>
+      <div className="mt-1">
+        <FieldName.Provider value={label}>{children}</FieldName.Provider>
+      </div>
       {hint ? <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>
   );
@@ -101,10 +111,11 @@ function Picker({
   disabled?: boolean;
 }) {
   const all = extra ? [...options, extra] : options;
+  const name = useContext(FieldName) ?? placeholder;
   return (
     <>
       <Select value={value} onValueChange={onChange} disabled={disabled || loading}>
-        <SelectTrigger className="h-8">
+        <SelectTrigger aria-label={name} className="h-8">
           <SelectValue placeholder={loading ? "Loading…" : placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -146,9 +157,11 @@ function NameField({
   tokens?: TemplateToken[];
 }) {
   const { ref, insert } = useInsertAtCaret<HTMLInputElement>(value, onValue);
+  const name = useContext(FieldName) ?? "Name or path";
   return (
     <div className="flex items-center gap-1">
       <Input
+        aria-label={name}
         ref={ref}
         className="h-8 font-mono text-xs"
         value={value}

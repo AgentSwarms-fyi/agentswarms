@@ -506,7 +506,7 @@ function ImagePlaygroundPage() {
             <div className="space-y-2">
               <Label>Provider</Label>
               <Select value={provider} onValueChange={setProvider}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Provider">
                   <SelectValue
                     placeholder={providers === null ? "Loading providers…" : "Pick a provider…"}
                   />
@@ -523,7 +523,7 @@ function ImagePlaygroundPage() {
             <div className="space-y-2">
               <Label>Image model</Label>
               <Select value={modelId} onValueChange={setModelId} disabled={!models?.length}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Image model">
                   <SelectValue
                     placeholder={
                       !provider

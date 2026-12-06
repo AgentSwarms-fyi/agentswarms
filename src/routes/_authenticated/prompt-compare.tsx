@@ -329,6 +329,7 @@ function PromptComparePage() {
           <div className="shrink-0 border-b border-border bg-card/40 px-4 sm:px-6 py-3">
             <div className="flex gap-2 items-end max-w-4xl mx-auto">
               <Textarea
+                aria-label="Prompt"
                 placeholder="Type a prompt to send to both models…"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}

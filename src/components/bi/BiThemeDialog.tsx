@@ -192,7 +192,7 @@ export function BiThemeDialog({
                       setDraft((d) => ({ ...d, bg: { ...d.bg!, fit: v as "cover" } }))
                     }
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="Fit" className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -213,6 +213,7 @@ export function BiThemeDialog({
                     Darken · {Math.round((draft.bg.dim ?? 0) * 100)}%
                   </Label>
                   <Slider
+                    aria-label="Darken"
                     value={[Math.round((draft.bg.dim ?? 0) * 100)]}
                     min={0}
                     max={80}
@@ -310,7 +311,7 @@ export function BiThemeDialog({
                 setDraft((d) => ({ ...d, font: v === "default" ? undefined : v }))
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label="Dashboard font" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

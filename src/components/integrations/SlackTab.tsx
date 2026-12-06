@@ -404,6 +404,7 @@ export function SlackTab() {
             <div className="space-y-1">
               <Label className="text-xs">Workspace ID</Label>
               <Input
+                aria-label="Workspace ID"
                 value={teamId}
                 onChange={(e) => setTeamId(e.target.value)}
                 placeholder="T01AB2CD3EF"
@@ -418,6 +419,7 @@ export function SlackTab() {
             <div className="space-y-1">
               <Label className="text-xs">Workspace name (optional)</Label>
               <Input
+                aria-label="Workspace name (optional)"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="Acme HQ"
@@ -427,7 +429,7 @@ export function SlackTab() {
             <div className="space-y-1">
               <Label className="text-xs">Analyst that answers</Label>
               <Select value={analystId} onValueChange={setAnalystId}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Analyst that answers" className="h-8 text-xs">
                   <SelectValue placeholder="Pick an analyst…" />
                 </SelectTrigger>
                 <SelectContent>

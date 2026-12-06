@@ -1742,7 +1742,7 @@ function SemanticsPage() {
                             })
                           }
                         >
-                          <SelectTrigger className="h-8">
+                          <SelectTrigger aria-label="Source kind" className="h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1762,7 +1762,7 @@ function SemanticsPage() {
                               patch({ source_table: v, table_id: s?.id ?? null });
                             }}
                           >
-                            <SelectTrigger className="h-8">
+                            <SelectTrigger aria-label="Source dataset" className="h-8">
                               <SelectValue placeholder="Pick a dataset…" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1786,7 +1786,7 @@ function SemanticsPage() {
                                 ensureWhTables(v);
                               }}
                             >
-                              <SelectTrigger className="h-8">
+                              <SelectTrigger aria-label="Connection" className="h-8">
                                 <SelectValue
                                   placeholder={
                                     whConns.length === 0
@@ -1818,7 +1818,7 @@ function SemanticsPage() {
                                 disabled={isShared || !draft.connection_id}
                                 onValueChange={(v) => patch({ source_table: v })}
                               >
-                                <SelectTrigger className="h-8">
+                                <SelectTrigger aria-label="Table" className="h-8">
                                   <SelectValue placeholder="Pick a table…" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -2110,7 +2110,7 @@ function SemanticsPage() {
                             })
                           }
                         >
-                          <SelectTrigger className="h-8">
+                          <SelectTrigger aria-label={`Join ${i + 1} type`} className="h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -2119,6 +2119,7 @@ function SemanticsPage() {
                           </SelectContent>
                         </Select>
                         <Input
+                          aria-label={`Join ${i + 1} table`}
                           value={j.table}
                           placeholder="customers"
                           className="h-8 font-mono"
@@ -2131,6 +2132,7 @@ function SemanticsPage() {
                           }
                         />
                         <Input
+                          aria-label={`Join ${i + 1} alias (optional)`}
                           value={j.alias ?? ""}
                           placeholder="alias (opt.)"
                           className="h-8 font-mono"
@@ -2174,6 +2176,7 @@ function SemanticsPage() {
                           </SelectContent>
                         </Select>
                         <Input
+                          aria-label={`Join ${i + 1} condition`}
                           value={j.on}
                           placeholder="orders.customer_id = customers.id"
                           className="h-8 font-mono"
@@ -2626,7 +2629,10 @@ function SemanticsPage() {
                               value={a.metric || undefined}
                               onValueChange={(v) => patchAssertion({ metric: v })}
                             >
-                              <SelectTrigger className="h-8 text-xs" aria-label="Assertion metric">
+                              <SelectTrigger
+                                className="h-8 text-xs"
+                                aria-label={`Assertion metric (row ${i + 1})`}
+                              >
                                 <SelectValue placeholder="metric…" />
                               </SelectTrigger>
                               <SelectContent>
@@ -2641,7 +2647,7 @@ function SemanticsPage() {
                               className="h-8 font-mono text-xs"
                               type="number"
                               placeholder="expected"
-                              aria-label="Expected value"
+                              aria-label={`Expected value (row ${i + 1})`}
                               value={Number.isFinite(a.expected) ? String(a.expected) : ""}
                               onChange={(e) => patchAssertion({ expected: Number(e.target.value) })}
                             />
@@ -2650,7 +2656,7 @@ function SemanticsPage() {
                               type="number"
                               min={0}
                               placeholder="tolerance (opt.)"
-                              aria-label="Tolerance"
+                              aria-label={`Tolerance (row ${i + 1})`}
                               value={a.tolerance ?? ""}
                               onChange={(e) =>
                                 patchAssertion({
@@ -2662,7 +2668,7 @@ function SemanticsPage() {
                             <Input
                               className="h-8 text-xs"
                               placeholder='label, e.g. "Q1-2025 board deck"'
-                              aria-label="Assertion label"
+                              aria-label={`Assertion label (row ${i + 1})`}
                               value={a.label ?? ""}
                               onChange={(e) =>
                                 patchAssertion({ label: e.target.value || undefined })
@@ -2702,7 +2708,10 @@ function SemanticsPage() {
                                   value={f.field || undefined}
                                   onValueChange={(v) => patchF({ field: v })}
                                 >
-                                  <SelectTrigger className="h-7 text-xs">
+                                  <SelectTrigger
+                                    aria-label={`Assertion filter ${fi + 1} field`}
+                                    className="h-7 text-xs"
+                                  >
                                     <SelectValue placeholder="field…" />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -2717,7 +2726,10 @@ function SemanticsPage() {
                                   value={f.op}
                                   onValueChange={(v) => patchF({ op: v as FilterOp })}
                                 >
-                                  <SelectTrigger className="h-7 text-xs">
+                                  <SelectTrigger
+                                    aria-label={`Assertion filter ${fi + 1} operator`}
+                                    className="h-7 text-xs"
+                                  >
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -2731,6 +2743,7 @@ function SemanticsPage() {
                                   </SelectContent>
                                 </Select>
                                 <Input
+                                  aria-label={`Assertion filter ${fi + 1} value`}
                                   className="h-7 font-mono text-xs"
                                   placeholder={isList ? "a, b, c" : "value"}
                                   value={
@@ -2874,7 +2887,7 @@ function SemanticsPage() {
                           <Input
                             value={d.name}
                             placeholder="region"
-                            aria-label="Dimension name"
+                            aria-label={`Dimension name (row ${i + 1})`}
                             className="order-1 h-8 min-w-32 flex-1 font-mono"
                             onChange={(e) =>
                               patch({
@@ -2912,7 +2925,7 @@ function SemanticsPage() {
                           >
                             <SelectTrigger
                               className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[120px]"
-                              aria-label="Dimension type"
+                              aria-label={`Dimension type (row ${i + 1})`}
                             >
                               <SelectValue />
                             </SelectTrigger>
@@ -3036,7 +3049,7 @@ function SemanticsPage() {
                           <Input
                             value={m.name}
                             placeholder="revenue"
-                            aria-label="Metric name"
+                            aria-label={`Metric name (row ${i + 1})`}
                             className="order-1 h-8 min-w-32 flex-1 font-mono"
                             onChange={(e) =>
                               patch({
@@ -3058,7 +3071,7 @@ function SemanticsPage() {
                           >
                             <SelectTrigger
                               className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[130px]"
-                              aria-label="Aggregation"
+                              aria-label={`Aggregation (row ${i + 1})`}
                             >
                               <SelectValue />
                             </SelectTrigger>
@@ -3399,7 +3412,10 @@ function SemanticsPage() {
                                 value={f.field}
                                 onValueChange={(v) => patchFilter({ field: v })}
                               >
-                                <SelectTrigger className="h-7 text-xs">
+                                <SelectTrigger
+                                  aria-label={`Filter ${i + 1} field`}
+                                  className="h-7 text-xs"
+                                >
                                   <SelectValue placeholder="field…" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -3419,7 +3435,10 @@ function SemanticsPage() {
                                 value={f.op}
                                 onValueChange={(v) => patchFilter({ op: v as FilterOp })}
                               >
-                                <SelectTrigger className="h-7 text-xs">
+                                <SelectTrigger
+                                  aria-label={`Filter ${i + 1} operator`}
+                                  className="h-7 text-xs"
+                                >
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -3453,6 +3472,7 @@ function SemanticsPage() {
                                 </div>
                               ) : (
                                 <Input
+                                  aria-label={`Filter ${i + 1} value`}
                                   className="h-7 font-mono text-xs"
                                   type={f.op === "last_n_days" ? "number" : "text"}
                                   min={f.op === "last_n_days" ? 1 : undefined}
@@ -3521,7 +3541,10 @@ function SemanticsPage() {
                               }))
                             }
                           >
-                            <SelectTrigger className="h-7 w-36 text-xs">
+                            <SelectTrigger
+                              aria-label={`Rollup for ${d.name}`}
+                              className="h-7 w-36 text-xs"
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -3558,7 +3581,7 @@ function SemanticsPage() {
                           }
                           disabled={!compareIsAvailable}
                         >
-                          <SelectTrigger className="h-7 w-48 text-xs">
+                          <SelectTrigger aria-label="Compare" className="h-7 w-48 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

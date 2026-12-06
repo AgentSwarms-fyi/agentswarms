@@ -636,6 +636,7 @@ export function SwarmDeployDialog({
                   <div className="flex-1 min-w-[10rem]">
                     <Label className="text-[10px] text-muted-foreground">Name</Label>
                     <Input
+                      aria-label="Name"
                       value={keyName}
                       onChange={(e) => setKeyName(e.target.value)}
                       className="h-8 text-xs"
@@ -647,7 +648,7 @@ export function SwarmDeployDialog({
                       value={String(keyExpiryDays)}
                       onValueChange={(v) => setKeyExpiryDays(Number(v))}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger aria-label="Expires" className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -813,6 +814,7 @@ export function SwarmDeployDialog({
                   <div>
                     <Label className="text-[10px] text-muted-foreground">Name</Label>
                     <Input
+                      aria-label="Name"
                       value={schedName}
                       onChange={(e) => setSchedName(e.target.value)}
                       className="h-8 text-xs"
@@ -824,7 +826,7 @@ export function SwarmDeployDialog({
                       value={String(schedInterval)}
                       onValueChange={(v) => setSchedInterval(Number(v))}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger aria-label="Runs" className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -840,6 +842,7 @@ export function SwarmDeployDialog({
                 <div>
                   <Label className="text-[10px] text-muted-foreground">Input</Label>
                   <Input
+                    aria-label="Input"
                     value={schedInput}
                     onChange={(e) => setSchedInput(e.target.value)}
                     placeholder="Input passed to the swarm on each run"
@@ -885,6 +888,7 @@ export function SwarmDeployDialog({
                       className="flex items-center gap-2 rounded-md border border-border/50 bg-card px-3 py-2"
                     >
                       <Switch
+                        aria-label={`Enable ${s.name}`}
                         checked={s.is_active}
                         onCheckedChange={() => toggleSchedule(s)}
                         className="shrink-0"

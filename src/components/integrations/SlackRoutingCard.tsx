@@ -88,9 +88,14 @@ export function SlackRoutingCard({
   };
 
   /** One control over both lists, grouped so the two are told apart. */
-  const targetSelect = (value: string, onChange: (v: string) => void, placeholder: string) => (
+  const targetSelect = (
+    value: string,
+    onChange: (v: string) => void,
+    placeholder: string,
+    name: string,
+  ) => (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8">
+      <SelectTrigger aria-label={name} className="h-8">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -210,6 +215,7 @@ export function SlackRoutingCard({
                     : "",
                   (v) => void setMention(w, v),
                   w.analyst_id ? "The workspace analyst" : "Nobody yet",
+                  `Mentions and DMs in ${w.team_name || w.team_id}`,
                 )}
               </div>
               {!w.hasBotToken && (
@@ -258,6 +264,7 @@ export function SlackRoutingCard({
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
+                    aria-label={`New slash command for ${w.team_name || w.team_id}`}
                     className="h-8 w-32 font-mono text-xs"
                     placeholder="/support"
                     value={d.command}
@@ -270,6 +277,7 @@ export function SlackRoutingCard({
                       d.target,
                       (v) => setDraft((p) => ({ ...p, [w.id]: { ...d, target: v } })),
                       "Answered by…",
+                      `Who answers the new command in ${w.team_name || w.team_id}`,
                     )}
                   </div>
                   <Button size="sm" disabled={busy} onClick={() => void addRoute(w.id)}>

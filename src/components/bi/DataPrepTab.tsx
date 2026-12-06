@@ -1350,6 +1350,7 @@ export function DataPrepTab() {
             <div className="space-y-1">
               <Label className="text-xs">Flow name</Label>
               <Input
+                aria-label="Flow name"
                 value={flowName}
                 onChange={(e) => setFlowName(e.target.value)}
                 placeholder="orders_with_customers"
@@ -1359,6 +1360,7 @@ export function DataPrepTab() {
             <div className="space-y-1">
               <Label className="text-xs">Save as</Label>
               <select
+                aria-label="Save as"
                 className="h-8 rounded-md border bg-background px-2 text-xs"
                 value={outputKind}
                 onChange={(e) => setOutputKind(e.target.value as "dataset" | "lakehouse")}
@@ -1373,6 +1375,7 @@ export function DataPrepTab() {
               <div className="space-y-1">
                 <Label className="text-xs">Schema</Label>
                 <select
+                  aria-label="Schema"
                   className="h-8 rounded-md border bg-background px-2 text-xs"
                   value={outputSchema}
                   onChange={(e) => setOutputSchema(e.target.value)}
@@ -1390,6 +1393,7 @@ export function DataPrepTab() {
             <div className="space-y-1">
               <Label className="text-xs">Output table</Label>
               <Input
+                aria-label="Output table"
                 value={outputName}
                 onChange={(e) => setOutputName(e.target.value)}
                 placeholder={safeTableName(flowName || "prepared_data")}
@@ -1432,7 +1436,7 @@ export function DataPrepTab() {
                       if (f) loadFlow(f);
                     }}
                   >
-                    <SelectTrigger className="h-8 w-44 text-xs">
+                    <SelectTrigger aria-label="Saved flows" className="h-8 w-44 text-xs">
                       <SelectValue placeholder="Open a flow…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1570,7 +1574,10 @@ export function DataPrepTab() {
                         value={j.type}
                         onValueChange={(v) => updateJoin(i, { type: v as PrepJoinType })}
                       >
-                        <SelectTrigger className="h-7 text-[11px] font-medium">
+                        <SelectTrigger
+                          aria-label={`Join type for ${j.table}`}
+                          className="h-7 text-[11px] font-medium"
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1586,7 +1593,10 @@ export function DataPrepTab() {
                           value={j.leftTable || undefined}
                           onValueChange={(v) => updateJoin(i, { leftTable: v, leftColumn: "" })}
                         >
-                          <SelectTrigger className="h-7 font-mono text-[10px]">
+                          <SelectTrigger
+                            aria-label={`Left table for ${j.table}`}
+                            className="h-7 font-mono text-[10px]"
+                          >
                             <SelectValue placeholder="table" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1608,7 +1618,10 @@ export function DataPrepTab() {
                           value={j.leftColumn || undefined}
                           onValueChange={(v) => updateJoin(i, { leftColumn: v })}
                         >
-                          <SelectTrigger className="h-7 font-mono text-[10px]">
+                          <SelectTrigger
+                            aria-label={`Left key for ${j.table}`}
+                            className="h-7 font-mono text-[10px]"
+                          >
                             <SelectValue placeholder="key" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1626,7 +1639,10 @@ export function DataPrepTab() {
                           value={j.rightColumn || undefined}
                           onValueChange={(v) => updateJoin(i, { rightColumn: v })}
                         >
-                          <SelectTrigger className="h-7 flex-1 font-mono text-[10px]">
+                          <SelectTrigger
+                            aria-label={`${j.table} key`}
+                            className="h-7 flex-1 font-mono text-[10px]"
+                          >
                             <SelectValue placeholder={`${j.table} key`} />
                           </SelectTrigger>
                           <SelectContent>
@@ -1987,6 +2003,7 @@ function ColumnsEditor({
               <tr key={c.key} className="border-t border-border/40">
                 <td className="px-2 py-1">
                   <Checkbox
+                    aria-label={`Include ${c.table}.${c.column}`}
                     checked={c.include}
                     onCheckedChange={(v) =>
                       setCfg((p) => ({
@@ -2003,6 +2020,7 @@ function ColumnsEditor({
                 </td>
                 <td className="px-2 py-1">
                   <Input
+                    aria-label={`Output name for ${c.table}.${c.column}`}
                     value={c.outputName}
                     disabled={!c.include}
                     onChange={(e) =>
@@ -2018,6 +2036,7 @@ function ColumnsEditor({
                 </td>
                 <td className="px-2 py-1">
                   <TypeSelect
+                    name={`Type for ${c.table}.${c.column}`}
                     value={c.type}
                     disabled={!c.include}
                     onChange={(v) =>
@@ -2045,15 +2064,18 @@ function TypeSelect({
   disabled,
   onChange,
   className,
+  name = "Column type",
 }: {
   value: PrepColumnType;
   disabled?: boolean;
   onChange: (v: PrepColumnType) => void;
   className?: string;
+  /** What a screen reader calls it: the row's column, where it repeats per row. */
+  name?: string;
 }) {
   return (
     <Select value={value} disabled={disabled} onValueChange={(v) => onChange(v as PrepColumnType)}>
-      <SelectTrigger className={className ?? "h-7 w-32 text-[11px]"}>
+      <SelectTrigger aria-label={name} className={className ?? "h-7 w-32 text-[11px]"}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -2320,16 +2342,22 @@ function ColumnPicker({
   placeholder = "column",
   onChange,
   className,
+  name,
 }: {
   value: string;
   columns: string[];
   placeholder?: string;
   onChange: (v: string) => void;
   className?: string;
+  /** What a screen reader calls it: what the column is picked for. */
+  name?: string;
 }) {
   return (
     <Select value={value || undefined} onValueChange={onChange}>
-      <SelectTrigger className={className ?? "h-7 w-44 font-mono text-[11px]"}>
+      <SelectTrigger
+        aria-label={name ?? placeholder.charAt(0).toUpperCase() + placeholder.slice(1)}
+        className={className ?? "h-7 w-44 font-mono text-[11px]"}
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -2405,14 +2433,20 @@ function CalcStepEditor({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
+          aria-label="Field name"
           value={step.name}
           onChange={(e) => onUpdate({ ...step, name: e.target.value })}
           placeholder="field_name"
           className="h-7 w-44 font-mono text-[11px]"
         />
-        <TypeSelect value={step.type} onChange={(v) => onUpdate({ ...step, type: v })} />
+        <TypeSelect
+          name="Field type"
+          value={step.type}
+          onChange={(v) => onUpdate({ ...step, type: v })}
+        />
       </div>
       <Textarea
+        aria-label="Formula"
         ref={ref}
         value={step.expr}
         onChange={(e) => onUpdate({ ...step, expr: e.target.value })}
@@ -2482,6 +2516,7 @@ function AiStepEditor({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
+          aria-label="New column name"
           value={step.name}
           onChange={(e) => onUpdate({ ...step, name: e.target.value })}
           placeholder="column_name"
@@ -2489,6 +2524,7 @@ function AiStepEditor({
           className="h-7 w-44 font-mono text-[11px]"
         />
         <select
+          aria-label="What the model does"
           className={selectClass}
           value={step.fn}
           title="What the model does"
@@ -2502,6 +2538,7 @@ function AiStepEditor({
         </select>
         {step.fn !== "ai_complete" && (
           <select
+            aria-label="Column the model reads"
             className={selectClass}
             value={step.column}
             title="The column the model reads"
@@ -2519,6 +2556,7 @@ function AiStepEditor({
       {step.fn === "ai_complete" ? (
         <div className="space-y-1">
           <Textarea
+            aria-label={detailLabel}
             ref={ref}
             value={step.detail}
             onChange={(e) => onUpdate({ ...step, detail: e.target.value })}
@@ -2546,6 +2584,7 @@ function AiStepEditor({
         <div className="flex items-center gap-2">
           <Label className="text-[11px]">{detailLabel}</Label>
           <Input
+            aria-label={detailLabel}
             type="number"
             min={1}
             value={step.maxWords ?? ""}
@@ -2560,6 +2599,7 @@ function AiStepEditor({
         <div className="flex items-center gap-2">
           <Label className="shrink-0 text-[11px]">{detailLabel}</Label>
           <Input
+            aria-label={detailLabel}
             value={step.detail}
             onChange={(e) => onUpdate({ ...step, detail: e.target.value })}
             placeholder={
@@ -2577,6 +2617,7 @@ function AiStepEditor({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Input
+          aria-label="Model (optional)"
           value={step.model}
           onChange={(e) => onUpdate({ ...step, model: e.target.value })}
           placeholder="model (optional): provider/model"
@@ -2615,7 +2656,7 @@ function FilterStepEditor({
             value={step.combine}
             onValueChange={(v) => onUpdate({ ...step, combine: v as "AND" | "OR" })}
           >
-            <SelectTrigger className="h-7 w-32 text-[11px]">
+            <SelectTrigger aria-label="Combine conditions" className="h-7 w-32 text-[11px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2647,17 +2688,21 @@ function FilterStepEditor({
           <Plus className="h-3 w-3" /> Condition
         </Button>
       </div>
-      {step.conditions.map((f) => {
+      {step.conditions.map((f, i) => {
         const op = PREP_FILTER_OPS.find((o) => o.value === f.op);
         return (
           <div key={f.id} className="flex flex-wrap items-center gap-1.5">
             <ColumnPicker
+              name={`Column for condition ${i + 1}`}
               value={f.column}
               columns={columns}
               onChange={(v) => update(f.id, { column: v })}
             />
             <Select value={f.op} onValueChange={(v) => update(f.id, { op: v as PrepFilterOp })}>
-              <SelectTrigger className="h-7 w-36 text-[11px]">
+              <SelectTrigger
+                aria-label={`Operator for ${f.column}`}
+                className="h-7 w-36 text-[11px]"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2670,6 +2715,7 @@ function FilterStepEditor({
             </Select>
             {op?.needsValue && (
               <Input
+                aria-label={`Value for ${f.column}`}
                 value={f.value}
                 onChange={(e) => update(f.id, { value: e.target.value })}
                 placeholder="value"
@@ -2765,7 +2811,7 @@ function AggregateStepEditor({
           </p>
         ) : (
           <div className="space-y-1.5">
-            {step.measures.map((m) => (
+            {step.measures.map((m, i) => (
               <div key={m.id} className="flex flex-wrap items-center gap-1.5">
                 <Select
                   value={m.fn}
@@ -2778,7 +2824,10 @@ function AggregateStepEditor({
                     });
                   }}
                 >
-                  <SelectTrigger className="h-7 w-36 text-[11px]">
+                  <SelectTrigger
+                    aria-label={`Calculation for ${m.name || `measure ${i + 1}`}`}
+                    className="h-7 w-36 text-[11px]"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2791,6 +2840,7 @@ function AggregateStepEditor({
                 </Select>
                 {aggNeedsColumn(m.fn) ? (
                   <ColumnPicker
+                    name={`Column for ${m.name || `measure ${i + 1}`}`}
                     value={m.column}
                     columns={columns}
                     onChange={(v) => {
@@ -2806,6 +2856,7 @@ function AggregateStepEditor({
                 )}
                 <span className="text-[10px] text-muted-foreground">as</span>
                 <Input
+                  aria-label={`Name of measure ${i + 1}`}
                   value={m.name}
                   onChange={(e) => updateMeasure(m.id, { name: e.target.value })}
                   placeholder="measure_name"
@@ -2856,7 +2907,7 @@ function AppendStepEditor({
             onUpdate({ ...step, table: v, columns: d?.columns.map((c) => c.name) ?? [] });
           }}
         >
-          <SelectTrigger className="h-7 w-56 font-mono text-[11px]">
+          <SelectTrigger aria-label="Dataset to append" className="h-7 w-56 font-mono text-[11px]">
             <SelectValue placeholder="dataset to append" />
           </SelectTrigger>
           <SelectContent>
@@ -2871,7 +2922,7 @@ function AppendStepEditor({
           value={step.mode}
           onValueChange={(v) => onUpdate({ ...step, mode: v as "all" | "distinct" })}
         >
-          <SelectTrigger className="h-7 w-40 text-[11px]">
+          <SelectTrigger aria-label="Rows to keep" className="h-7 w-40 text-[11px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -2938,7 +2989,7 @@ function PivotStepEditor({
         />
         <span className="text-[10px] text-muted-foreground">values,</span>
         <Select value={step.agg} onValueChange={(v) => onUpdate({ ...step, agg: v as PrepAggFn })}>
-          <SelectTrigger className="h-7 w-32 text-[11px]">
+          <SelectTrigger aria-label="Pivot calculation" className="h-7 w-32 text-[11px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -3052,12 +3103,14 @@ function UnpivotStepEditor({
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[10px] text-muted-foreground">Name column</span>
         <Input
+          aria-label="Name column"
           value={step.nameField}
           onChange={(e) => onUpdate({ ...step, nameField: e.target.value })}
           className="h-7 w-32 font-mono text-[11px]"
         />
         <span className="text-[10px] text-muted-foreground">Value column</span>
         <Input
+          aria-label="Value column"
           value={step.valueField}
           onChange={(e) => onUpdate({ ...step, valueField: e.target.value })}
           className="h-7 w-32 font-mono text-[11px]"
@@ -3081,12 +3134,14 @@ function SplitStepEditor({
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[10px] text-muted-foreground">Split</span>
         <ColumnPicker
+          name="Column to split"
           value={step.column}
           columns={columns}
           onChange={(v) => onUpdate({ ...step, column: v })}
         />
         <span className="text-[10px] text-muted-foreground">on</span>
         <Input
+          aria-label="Delimiter"
           value={step.delimiter}
           onChange={(e) => onUpdate({ ...step, delimiter: e.target.value })}
           placeholder="delimiter"
@@ -3120,6 +3175,7 @@ function SplitStepEditor({
           {step.into.map((name, i) => (
             <div key={i} className="flex items-center gap-1">
               <Input
+                aria-label={`Output column ${i + 1}`}
                 value={name}
                 onChange={(e) =>
                   onUpdate({
@@ -3191,6 +3247,7 @@ function ReplaceStepEditor({
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[10px] text-muted-foreground">In</span>
       <ColumnPicker
+        name="Column to search"
         value={step.column}
         columns={columns}
         onChange={(v) => onUpdate({ ...step, column: v })}
@@ -3199,7 +3256,7 @@ function ReplaceStepEditor({
         value={step.mode}
         onValueChange={(v) => onUpdate({ ...step, mode: v as "substring" | "exact" })}
       >
-        <SelectTrigger className="h-7 w-36 text-[11px]">
+        <SelectTrigger aria-label="What to replace" className="h-7 w-36 text-[11px]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -3212,6 +3269,7 @@ function ReplaceStepEditor({
         </SelectContent>
       </Select>
       <Input
+        aria-label="Find"
         value={step.find}
         onChange={(e) => onUpdate({ ...step, find: e.target.value })}
         placeholder="find"
@@ -3219,6 +3277,7 @@ function ReplaceStepEditor({
       />
       <span className="text-[10px] text-muted-foreground">→</span>
       <Input
+        aria-label="Replace with"
         value={step.replaceWith}
         onChange={(e) => onUpdate({ ...step, replaceWith: e.target.value })}
         placeholder="replace with"
@@ -3378,13 +3437,13 @@ function ScheduleDialog({
                 Uses your stored datasets — no browser needed.
               </p>
             </div>
-            <Switch checked={enabled} onCheckedChange={setEnabled} />
+            <Switch aria-label="Automatic refresh" checked={enabled} onCheckedChange={setEnabled} />
           </div>
           {enabled && (
             <div className="space-y-1.5">
               <Label className="text-xs">Frequency</Label>
               <Select value={String(intervalMin)} onValueChange={(v) => setIntervalMin(Number(v))}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Frequency">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3404,7 +3463,7 @@ function ScheduleDialog({
                 value={incColumn || "__full__"}
                 onValueChange={(v) => setIncColumn(v === "__full__" ? "" : v)}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Incremental refresh">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

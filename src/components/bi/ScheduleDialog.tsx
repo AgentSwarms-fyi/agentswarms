@@ -298,6 +298,7 @@ export function ScheduleDialog({
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold">Scheduled refresh</Label>
                 <Switch
+                  aria-label="Scheduled refresh"
                   checked={Boolean(schedule?.enabled)}
                   onCheckedChange={(on) => {
                     if (!schedule && on) void upsertSchedule({ enabled: true });
@@ -328,7 +329,7 @@ export function ScheduleDialog({
                       value={String(schedule.weekday)}
                       onValueChange={(v) => void upsertSchedule({ weekday: Number(v) })}
                     >
-                      <SelectTrigger className="h-8 w-32 text-xs">
+                      <SelectTrigger aria-label="Day of the week" className="h-8 w-32 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -345,7 +346,7 @@ export function ScheduleDialog({
                       value={String(schedule.at_hour)}
                       onValueChange={(v) => void upsertSchedule({ at_hour: Number(v) })}
                     >
-                      <SelectTrigger className="h-8 w-28 text-xs">
+                      <SelectTrigger aria-label="Time of day" className="h-8 w-28 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="max-h-64">
@@ -404,6 +405,7 @@ export function ScheduleDialog({
                     className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 text-[11px]"
                   >
                     <Switch
+                      aria-label={`Alert on ${widgetTitle(a.widget_id)}`}
                       checked={a.is_active}
                       onCheckedChange={(on) => void toggleAlert(a, on)}
                       className="scale-75"
@@ -449,7 +451,7 @@ export function ScheduleDialog({
 
               <div className="mt-2 grid grid-cols-2 gap-1.5">
                 <Select value={aWidget || undefined} onValueChange={setAWidget}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Widget" className="h-8 text-xs">
                     <SelectValue placeholder="Widget" />
                   </SelectTrigger>
                   <SelectContent>
@@ -462,7 +464,7 @@ export function ScheduleDialog({
                   </SelectContent>
                 </Select>
                 <Select value={aAgg} onValueChange={setAAgg}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Aggregation" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -475,7 +477,7 @@ export function ScheduleDialog({
                 </Select>
                 {aAgg !== "count" && (
                   <Select value={aColumn || undefined} onValueChange={setAColumn}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger aria-label="Column" className="h-8 text-xs">
                       <SelectValue placeholder="Column" />
                     </SelectTrigger>
                     <SelectContent>
@@ -488,7 +490,7 @@ export function ScheduleDialog({
                   </Select>
                 )}
                 <Select value={aBasis} onValueChange={setABasis}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Values to check" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -502,6 +504,7 @@ export function ScheduleDialog({
                 </Select>
                 {aBasis === "forecast" && (
                   <Input
+                    aria-label="Periods ahead"
                     value={aHorizon}
                     onChange={(e) => setAHorizon(e.target.value)}
                     className="h-8 w-16 text-xs"
@@ -511,7 +514,7 @@ export function ScheduleDialog({
                   />
                 )}
                 <Select value={aOp} onValueChange={setAOp}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger aria-label="Comparison" className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -523,6 +526,7 @@ export function ScheduleDialog({
                   </SelectContent>
                 </Select>
                 <Input
+                  aria-label="Threshold"
                   value={aThreshold}
                   onChange={(e) => setAThreshold(e.target.value)}
                   placeholder="Threshold"

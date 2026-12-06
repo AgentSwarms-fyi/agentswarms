@@ -105,6 +105,7 @@ export function SemanticLayerEditor({
           <div>
             <Label className="text-xs">Business name</Label>
             <Input
+              aria-label="Business name"
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
               placeholder={`e.g. "Q3 SaaS Sales"`}
@@ -116,6 +117,7 @@ export function SemanticLayerEditor({
           <div>
             <Label className="text-xs">What this table is about</Label>
             <Textarea
+              aria-label="What this table is about"
               value={tableDescription}
               onChange={(e) => setTableDescription(e.target.value)}
               placeholder="e.g. Per-order line items from our SaaS subscriptions, one row per renewal."
@@ -127,6 +129,7 @@ export function SemanticLayerEditor({
           <div>
             <Label className="text-xs">Primary key (optional)</Label>
             <Input
+              aria-label="Primary key (optional)"
               value={primaryKey}
               onChange={(e) => setPrimaryKey(e.target.value)}
               placeholder="e.g. order_id"
@@ -152,6 +155,7 @@ export function SemanticLayerEditor({
                       <div className="text-[9px] text-slate-400">{col.type}</div>
                     </div>
                     <Input
+                      aria-label={`Alias for ${col.name}`}
                       placeholder="alias"
                       value={meta.alias ?? ""}
                       onChange={(e) => updateCol(col.name, { alias: e.target.value })}
@@ -159,6 +163,7 @@ export function SemanticLayerEditor({
                       className="col-span-3 h-7 text-[10px]"
                     />
                     <Input
+                      aria-label={`Description for ${col.name}`}
                       placeholder="description"
                       value={meta.description ?? ""}
                       onChange={(e) => updateCol(col.name, { description: e.target.value })}

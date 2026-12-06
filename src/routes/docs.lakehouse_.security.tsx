@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, Callout, DocLink, DocsHeader, H2, H3, NextPrev, P } from "@/components/docs/DocsShell";
+import {
+  C,
+  Callout,
+  DocLink,
+  DocsHeader,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Prereqs,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/security")({
   head: () => ({
@@ -36,6 +46,33 @@ function LakehouseSecurityPage() {
         Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. Who can read what,
         enforced on every query.
       </P>
+
+      <H2 id="security-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A lakehouse schema you own. Only its owner sees a table&apos;s <strong>Security</strong>{" "}
+            button, and a tag rule you write applies to tables in your own schemas.
+          </>,
+          <>
+            Someone to read it: a policy narrows a grant, so a reader needs the schema shared with
+            them first, which a superadmin does from <strong>Admin → IAM → Access</strong> (
+            <DocLink to="/docs/lakehouse/security" hash="governance">
+              Governance and access
+            </DocLink>
+            ).
+          </>,
+          <>
+            For a rule by tag, the tags themselves, set on a table or a column in the{" "}
+            <DocLink to="/docs/data/catalog">Data Catalog</DocLink>.
+          </>,
+          <>
+            For files under a customer&apos;s key, S3 or Cloud Storage and a key in that
+            cloud&apos;s KMS, assigned by a superadmin under{" "}
+            <strong>Admin → IAM → Settings → Customer keys</strong>. Nothing here needs it.
+          </>,
+        ]}
+      />
 
       <H2 id="policies">Row and column security</H2>
       <P>

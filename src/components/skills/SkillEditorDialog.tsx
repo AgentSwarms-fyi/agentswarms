@@ -175,6 +175,7 @@ export function SkillEditorDialog({ open, onOpenChange, onSaved, initial }: Prop
               <em>Constraints</em>.
             </p>
             <Textarea
+              aria-label="What the skill should teach"
               rows={6}
               value={brief}
               onChange={(e) => setBrief(e.target.value)}

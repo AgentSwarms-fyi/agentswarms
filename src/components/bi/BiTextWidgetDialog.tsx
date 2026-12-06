@@ -109,6 +109,7 @@ export function BiTextWidgetDialog({
             <div className="space-y-1.5">
               <Label>Title</Label>
               <Input
+                aria-label="Title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Executive summary"
@@ -117,6 +118,7 @@ export function BiTextWidgetDialog({
             <div className="space-y-1.5">
               <Label>Content (Markdown supported)</Label>
               <Textarea
+                aria-label="Content (Markdown supported)"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={7}

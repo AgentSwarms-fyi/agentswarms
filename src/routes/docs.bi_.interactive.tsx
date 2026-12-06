@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   Table,
   UL,
@@ -53,6 +54,33 @@ function BiInteractivePage() {
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. What a reader can change,
         and what the dashboard tells them.
       </P>
+
+      <H2 id="interactive-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A dashboard you created, with a widget or two on it (
+            <DocLink to="/docs/bi/building" hash="build">
+              Building a dashboard
+            </DocLink>
+            ). Filters, parameters, click actions and drill levels are set in the builder, which
+            only the dashboard&apos;s creator sees.
+          </>,
+          <>
+            For a parameter, a widget whose SQL you write: the value goes into the query as{" "}
+            <C>{"{{name}}"}</C>.
+          </>,
+          <>
+            For people the dashboard is shared with to change a parameter themselves, a widget over
+            a <DocLink to="/docs/data/connections">warehouse connection</DocLink> set to direct
+            query. Every other widget shows them its saved snapshot.
+          </>,
+          <>
+            For AI insights, a model you can use, set up under{" "}
+            <DocLink to="/docs/models">Models &amp; providers</DocLink>.
+          </>,
+        ]}
+      />
 
       <H2 id="interactive">Making it interactive</H2>
       <FieldList
@@ -136,7 +164,7 @@ GROUP BY s.station_name, s.latitude, s.longitude, s.area`}</Code>
           },
           {
             name: "Who can change them",
-            body: "The owner, for every widget: picking a value re-runs the widgets that read it. People a dashboard is shared with change them through Direct-query widgets (Use direct query in the widget's menu), which the server re-runs as the owner with the picked values. A public link or embed shows the saved snapshot. A viewer whose access masks columns gets the defaults: the server cannot tell which columns the SQL compares a parameter with.",
+            body: "The owner, for every widget: picking a value re-runs the widgets that read it. For people a dashboard is shared with, a picked value reaches only widgets over a warehouse connection set to direct query (Use direct query (live) in the widget's menu, offered on warehouse widgets only), which the server re-runs as the owner with the picked values; every other widget keeps its saved snapshot. A public link or embed shows the saved snapshot. A viewer whose access masks columns gets the defaults: the server cannot tell which columns the SQL compares a parameter with.",
           },
         ]}
       />

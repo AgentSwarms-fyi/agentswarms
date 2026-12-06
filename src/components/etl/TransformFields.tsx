@@ -302,7 +302,10 @@ export function AggregationsEditor({
         <div key={i} className="space-y-1 rounded-md border p-1.5">
           <div className="flex items-center gap-1">
             <Select value={r.fn} onValueChange={(v) => patch(i, { fn: v })}>
-              <SelectTrigger className="h-7 w-[92px] shrink-0 text-xs">
+              <SelectTrigger
+                aria-label={r.column ? `Function for ${r.column}` : "Function"}
+                className="h-7 w-[92px] shrink-0 text-xs"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -334,6 +337,7 @@ export function AggregationsEditor({
               output name
             </span>
             <Input
+              aria-label={r.column ? `Output name for ${r.fn} of ${r.column}` : "Output name"}
               value={r.as}
               onChange={(e) => patch(i, { as: e.target.value })}
               placeholder={defaultAlias(r.column, r.fn) || "name"}
@@ -406,6 +410,7 @@ export function RenameEditor({
           />
           <span className="shrink-0 text-[10px] text-muted-foreground">→</span>
           <Input
+            aria-label={from ? `New name for ${from}` : "New name"}
             value={to}
             onChange={(e) => {
               const next = [...rows] as [string, string][];

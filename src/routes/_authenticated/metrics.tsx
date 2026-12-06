@@ -162,6 +162,7 @@ function MetricsPage() {
           <div className="relative min-w-56 flex-1">
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Search names, descriptions and synonyms"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search names, descriptions and synonyms…"

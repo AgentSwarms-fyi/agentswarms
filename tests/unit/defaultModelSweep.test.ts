@@ -103,6 +103,16 @@ describe("the default model", () => {
     }
   });
 
+  // FOUND writing the indexing page's prerequisites: the Graph tab told people
+  // extraction used a hardcoded google/gemini-2.5-flash "via the built-in AI
+  // gateway", long after the build moved to the default model (R97).
+  it("is what the Graph tab says a graph is extracted with", () => {
+    const tab = readFileSync("src/components/knowledge/KnowledgeGraphTab.tsx", "utf8");
+    expect(tab).not.toContain("gemini-2.5-flash");
+    expect(tab).toContain("Extraction reads each document with the default model");
+    expect(tab).toContain("OpenAI-compatible provider");
+  });
+
   it("is in the .env example only as a note that it moved", () => {
     const env = readFileSync(".env.example", "utf8");
     for (const n of RETIRED) expect(env, n).not.toMatch(new RegExp(`^${n}=`, "m"));

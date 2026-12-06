@@ -171,7 +171,11 @@ export function PublishDialog({
               {busyPublish ? (
                 <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
               ) : (
-                <Switch checked={dashboard.published} onCheckedChange={togglePublish} />
+                <Switch
+                  aria-label="Public link"
+                  checked={dashboard.published}
+                  onCheckedChange={togglePublish}
+                />
               )}
             </div>
             {dashboard.published && link && (

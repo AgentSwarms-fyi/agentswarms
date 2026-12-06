@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DocLink, DocsHeader, H2, H3, NextPrev, P, Table, UL } from "@/components/docs/DocsShell";
+import {
+  DocLink,
+  DocsHeader,
+  H2,
+  H3,
+  NextPrev,
+  P,
+  Prereqs,
+  Table,
+  UL,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/knowledge_/sharing")({
   head: () => ({
@@ -33,6 +43,25 @@ function KnowledgeSharingPage() {
         Part of the <DocLink to="/docs/knowledge">Knowledge Base</DocLink> guide. Who can search
         what.
       </P>
+
+      <H2 id="kb-sharing-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A knowledge base you own. Sharing it is a superadmin&apos;s step, from{" "}
+            <strong>Admin → IAM → Access</strong> with <strong>Knowledge base</strong> chosen.
+          </>,
+          <>
+            For a per-source scope, a connected source (Drive, SharePoint, Dropbox, Notion and the
+            others under <DocLink to="/docs/knowledge/sources">Adding sources</DocLink>). The scope
+            is <strong>Who can retrieve these documents</strong> in the dialog that connects it.
+          </>,
+          <>
+            For <strong>Match source permissions</strong>, readers whose account here uses the same
+            email the provider shared the file with: a match is by email or domain, nothing else.
+          </>,
+        ]}
+      />
 
       {/* ── SHARING ── */}
       <H2 id="sharing">Sharing and access</H2>

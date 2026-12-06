@@ -780,6 +780,7 @@ function DraftDialog(props: {
               <div className="flex items-center justify-between">
                 <Label>Tables ({picked.length} picked)</Label>
                 <Input
+                  aria-label="Filter tables"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filter"

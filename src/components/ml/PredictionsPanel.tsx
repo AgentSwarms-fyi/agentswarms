@@ -410,6 +410,7 @@ function TryIt({
               <Label className="text-[11px]">{f.name}</Label>
               {f.dtype === "categorical" && f.categories?.length ? (
                 <select
+                  aria-label={f.name}
                   className="h-8 w-full rounded-md border bg-background px-2 text-xs"
                   value={values[f.name]}
                   onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
@@ -422,6 +423,7 @@ function TryIt({
                 </select>
               ) : f.dtype === "boolean" ? (
                 <select
+                  aria-label={f.name}
                   className="h-8 w-full rounded-md border bg-background px-2 text-xs"
                   value={values[f.name]}
                   onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
@@ -431,6 +433,7 @@ function TryIt({
                 </select>
               ) : (
                 <Input
+                  aria-label={f.name}
                   className="h-8 text-xs"
                   type={f.dtype === "numeric" ? "number" : f.dtype === "datetime" ? "date" : "text"}
                   value={values[f.name]}
@@ -647,6 +650,7 @@ function BatchDialog({
           <div className="space-y-1 sm:col-span-2">
             <Label className="text-xs">Input table</Label>
             <select
+              aria-label="Input table"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -661,6 +665,7 @@ function BatchDialog({
           <div className="space-y-1 sm:col-span-2">
             <Label className="text-xs">Only rows where (optional)</Label>
             <Input
+              aria-label="Only rows where (optional)"
               className="font-mono text-xs"
               placeholder="signed_up_on >= '2026-01-01'"
               value={where}
@@ -670,6 +675,7 @@ function BatchDialog({
           <div className="space-y-1">
             <Label className="text-xs">Output schema (yours)</Label>
             <select
+              aria-label="Output schema (yours)"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={outSchema}
               onChange={(e) => setOutSchema(e.target.value)}
@@ -686,11 +692,16 @@ function BatchDialog({
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Output table</Label>
-            <Input value={outTable} onChange={(e) => setOutTable(e.target.value)} />
+            <Input
+              aria-label="Output table"
+              value={outTable}
+              onChange={(e) => setOutTable(e.target.value)}
+            />
           </div>
           <div className="space-y-1 sm:col-span-2">
             <Label className="text-xs">Version</Label>
             <select
+              aria-label="Version"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={versionId}
               onChange={(e) => setVersionId(e.target.value)}

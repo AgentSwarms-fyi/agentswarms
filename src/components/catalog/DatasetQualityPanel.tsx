@@ -267,6 +267,7 @@ export function DatasetQualityPanel({
                   {!readOnly && (
                     <>
                       <Switch
+                        aria-label={`Enable check: ${describeQualityTest(t)}`}
                         checked={t.enabled}
                         className="mt-0.5 scale-75"
                         onCheckedChange={async (v) => {
@@ -457,7 +458,7 @@ function AddCheckForm({
     <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/20 p-2">
       <div className="flex gap-1.5">
         <Select value={kind} onValueChange={(v) => setKind(v as QualityTestKind)}>
-          <SelectTrigger className="h-7 flex-1 text-[11px]">
+          <SelectTrigger aria-label="Check type" className="h-7 flex-1 text-[11px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -469,7 +470,7 @@ function AddCheckForm({
           </SelectContent>
         </Select>
         <Select value={severity} onValueChange={(v) => setSeverity(v as QualitySeverity)}>
-          <SelectTrigger className="h-7 w-24 text-[11px]">
+          <SelectTrigger aria-label="Severity" className="h-7 w-24 text-[11px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -485,7 +486,7 @@ function AddCheckForm({
 
       {(needsColumn || kind === "freshness") && (
         <Select value={column} onValueChange={setColumn}>
-          <SelectTrigger className="h-7 text-[11px]">
+          <SelectTrigger aria-label="Column" className="h-7 text-[11px]">
             <SelectValue
               placeholder={kind === "freshness" ? "Use the dataset's load time" : "Pick a column"}
             />
@@ -507,6 +508,7 @@ function AddCheckForm({
 
       {kind === "accepted_values" && (
         <Input
+          aria-label="Allowed values"
           value={values}
           onChange={(e) => setValues(e.target.value)}
           placeholder="Allowed values, comma separated"
@@ -516,12 +518,14 @@ function AddCheckForm({
       {kind === "range" && (
         <div className="flex gap-1.5">
           <Input
+            aria-label="Minimum value"
             value={min}
             onChange={(e) => setMin(e.target.value)}
             placeholder="Min"
             className="h-7 text-[11px]"
           />
           <Input
+            aria-label="Maximum value"
             value={max}
             onChange={(e) => setMax(e.target.value)}
             placeholder="Max"
@@ -531,6 +535,7 @@ function AddCheckForm({
       )}
       {kind === "row_count_min" && (
         <Input
+          aria-label="Minimum rows"
           value={count}
           onChange={(e) => setCount(e.target.value)}
           placeholder="Minimum rows"
@@ -539,6 +544,7 @@ function AddCheckForm({
       )}
       {kind === "freshness" && (
         <Input
+          aria-label="Maximum age in hours"
           value={hours}
           onChange={(e) => setHours(e.target.value)}
           placeholder="Maximum age in hours"

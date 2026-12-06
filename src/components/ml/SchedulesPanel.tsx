@@ -379,11 +379,17 @@ function NewScheduleDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8" />
+              <Input
+                aria-label="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-8"
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Cadence</Label>
               <select
+                aria-label="Cadence"
                 className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 value={schedule}
                 onChange={(e) => setSchedule(e.target.value as typeof schedule)}
@@ -399,6 +405,7 @@ function NewScheduleDialog({
                 <div className="space-y-1">
                   <Label className="text-xs">Expression</Label>
                   <Input
+                    aria-label="Expression"
                     value={cron}
                     onChange={(e) => setCron(e.target.value)}
                     className="h-8 font-mono"
@@ -407,6 +414,7 @@ function NewScheduleDialog({
                 <div className="space-y-1">
                   <Label className="text-xs">Timezone</Label>
                   <Input
+                    aria-label="Timezone"
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
                     className="h-8"
@@ -420,6 +428,7 @@ function NewScheduleDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Time budget (min)</Label>
                 <Input
+                  aria-label="Time budget (min)"
                   type="number"
                   min={1}
                   placeholder="default"
@@ -431,6 +440,7 @@ function NewScheduleDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Tuning</Label>
                 <select
+                  aria-label="Tuning"
                   className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                   value={tuning}
                   onChange={(e) => setTuning(e.target.value as MlTuning)}
@@ -469,6 +479,7 @@ function NewScheduleDialog({
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Input table</Label>
                 <select
+                  aria-label="Input table"
                   className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -483,6 +494,7 @@ function NewScheduleDialog({
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Row filter (optional SQL WHERE)</Label>
                 <Input
+                  aria-label="Row filter (optional SQL WHERE)"
                   value={where}
                   onChange={(e) => setWhere(e.target.value)}
                   placeholder="placed_at >= current_date - 1"
@@ -492,6 +504,7 @@ function NewScheduleDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Output schema</Label>
                 <select
+                  aria-label="Output schema"
                   className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                   value={outSchema}
                   onChange={(e) => setOutSchema(e.target.value)}
@@ -506,6 +519,7 @@ function NewScheduleDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Output table</Label>
                 <Input
+                  aria-label="Output table"
                   value={outTable}
                   onChange={(e) => setOutTable(e.target.value)}
                   placeholder="revenue_scored"

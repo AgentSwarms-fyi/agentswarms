@@ -1299,7 +1299,7 @@ function KnowledgePage() {
                             if (first) setEmbeddingModel(first);
                           }}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger aria-label="Embedding provider">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1385,7 +1385,7 @@ function KnowledgePage() {
                               }
                             }}
                           >
-                            <SelectTrigger>
+                            <SelectTrigger aria-label="Embedding model">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -1400,6 +1400,11 @@ function KnowledgePage() {
                         )}
                         {(customEmbedModel !== "" || embedModelSuggestions.length === 0) && (
                           <Input
+                            aria-label={
+                              embedModelSuggestions.length > 0
+                                ? "Custom model name"
+                                : "Embedding model"
+                            }
                             value={customEmbedModel}
                             onChange={(e) => setCustomEmbedModel(e.target.value)}
                             placeholder="Model name, e.g. text-embedding-3-small"
@@ -1434,7 +1439,11 @@ function KnowledgePage() {
                             Automatically generate embeddings when documents are added
                           </p>
                         </div>
-                        <Switch checked={autoEmbed} onCheckedChange={setAutoEmbed} />
+                        <Switch
+                          aria-label="Auto-embed on upload"
+                          checked={autoEmbed}
+                          onCheckedChange={setAutoEmbed}
+                        />
                       </div>
                     </TabsContent>
 
@@ -1445,7 +1454,7 @@ function KnowledgePage() {
                           value={chunkMode}
                           onValueChange={(v) => setChunkMode(v as ChunkMode)}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger aria-label="Chunking mode">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1470,6 +1479,7 @@ function KnowledgePage() {
                         <div className="space-y-2">
                           <Label>Parent size (tokens)</Label>
                           <Input
+                            aria-label="Parent size (tokens)"
                             type="number"
                             value={parentChunkSize}
                             onChange={(e) => setParentChunkSize(Number(e.target.value))}
@@ -1486,7 +1496,7 @@ function KnowledgePage() {
                       <div className="space-y-2">
                         <Label>Chunking strategy</Label>
                         <Select value={chunkStrategy} onValueChange={setChunkStrategy}>
-                          <SelectTrigger>
+                          <SelectTrigger aria-label="Chunking strategy">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1502,6 +1512,7 @@ function KnowledgePage() {
                         <div className="space-y-2">
                           <Label>Chunk size (tokens)</Label>
                           <Input
+                            aria-label="Chunk size (tokens)"
                             type="number"
                             value={chunkSize}
                             onChange={(e) => setChunkSize(Number(e.target.value))}
@@ -1512,6 +1523,7 @@ function KnowledgePage() {
                         <div className="space-y-2">
                           <Label>Chunk overlap (tokens)</Label>
                           <Input
+                            aria-label="Chunk overlap (tokens)"
                             type="number"
                             value={chunkOverlap}
                             onChange={(e) => setChunkOverlap(Number(e.target.value))}
@@ -1583,7 +1595,7 @@ function KnowledgePage() {
                               value={retrievalMode}
                               onValueChange={(v) => setRetrievalMode(v as RetrievalMode)}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger aria-label="Search mode">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -1615,6 +1627,7 @@ function KnowledgePage() {
                                 </span>
                               </div>
                               <Slider
+                                aria-label="Weighting"
                                 value={[semanticWeight]}
                                 onValueChange={([v]) => setSemanticWeight(v)}
                                 min={0}
@@ -1636,7 +1649,7 @@ function KnowledgePage() {
                               value={vectorStoreChoice}
                               onValueChange={(v) => setVectorStoreChoice(v as VectorStoreChoice)}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger aria-label="Vector index">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -1713,6 +1726,7 @@ function KnowledgePage() {
                     <div className="space-y-2">
                       <Label>Name</Label>
                       <Input
+                        aria-label="Name"
                         value={newBaseName}
                         onChange={(e) => setNewBaseName(e.target.value)}
                         maxLength={NAME_MAX_LENGTH}
@@ -1722,6 +1736,7 @@ function KnowledgePage() {
                     <div className="space-y-2">
                       <Label>Description</Label>
                       <Input
+                        aria-label="Description"
                         value={newBaseDesc}
                         onChange={(e) => setNewBaseDesc(e.target.value)}
                         maxLength={DESCRIPTION_MAX_LENGTH}
@@ -1983,6 +1998,7 @@ function KnowledgePage() {
                             <div className="space-y-2">
                               <Label>Document name (optional)</Label>
                               <Input
+                                aria-label="Document name (optional)"
                                 value={docName}
                                 onChange={(e) => setDocName(e.target.value)}
                                 placeholder="e.g. Product FAQ"
@@ -1991,6 +2007,7 @@ function KnowledgePage() {
                             <div className="space-y-2">
                               <Label>Content (optional)</Label>
                               <Textarea
+                                aria-label="Content (optional)"
                                 rows={5}
                                 value={docContent}
                                 onChange={(e) => setDocContent(e.target.value)}

@@ -206,6 +206,7 @@ function EmbedAgentPage() {
 
       <div className="flex gap-1.5 border-t border-border/60 p-3">
         <input
+          aria-label={`Message ${cfg.name}`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

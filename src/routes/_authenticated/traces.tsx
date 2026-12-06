@@ -365,6 +365,7 @@ function TracesPage() {
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
+              aria-label="Search prompt, source, model"
               placeholder="Search prompt, source, model..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -372,7 +373,7 @@ function TracesPage() {
             />
           </div>
           <Select value={agentFilter} onValueChange={setAgentFilter}>
-            <SelectTrigger className="h-9 w-40">
+            <SelectTrigger aria-label="Source" className="h-9 w-40">
               <SelectValue placeholder="Source" />
             </SelectTrigger>
             <SelectContent>
@@ -385,7 +386,7 @@ function TracesPage() {
             </SelectContent>
           </Select>
           <Select value={modelFilter} onValueChange={setModelFilter}>
-            <SelectTrigger className="h-9 w-48">
+            <SelectTrigger aria-label="Model" className="h-9 w-48">
               <SelectValue placeholder="Model" />
             </SelectTrigger>
             <SelectContent>
@@ -398,7 +399,7 @@ function TracesPage() {
             </SelectContent>
           </Select>
           <Select value={rangeFilter} onValueChange={setRangeFilter}>
-            <SelectTrigger className="h-9 w-32">
+            <SelectTrigger aria-label="Date range" className="h-9 w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

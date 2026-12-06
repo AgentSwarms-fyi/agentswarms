@@ -1308,6 +1308,52 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The Graph tab names the model that builds a graph** (R620). A knowledge
+  base's Graph tab said extraction used a hardcoded `google/gemini-2.5-flash`
+  through a built-in gateway. The build has used the instance's default model
+  for a long time, on your own connection to its provider when you have one,
+  and refuses a default that is not on an OpenAI-compatible provider. The tab
+  now says so, and the indexing guide lists it under Before you begin.
+  - Twenty-four more guides open with Before you begin, each checked against
+    the code: paginated reports, interactive dashboards, choosing visuals, ML
+    operations, running pipelines, operating pipelines, knowledge base
+    indexing, sharing and recipes, lakehouse tables, security and sharing,
+    the semantic layer's trust checks, worked example and practice, ontology
+    modelling and its first hour, swarm patterns and nodes, Runs, the
+    assistant, Models & providers, Kubernetes and running a self-hosted
+    instance. Among what they say: a report block keeps 500 rows; a Delta
+    Sharing recipient must reach the address you opened the app at; only
+    warehouse widgets in direct query take a shared viewer's filters; Suggest
+    a fix calls no model.
+  - Checking them against the code found three pages describing what is not
+    there. The semantic model worked example sent readers to an "agent
+    catalogue view"; what an agent reads is each field's Agent details on
+    the Fields tab, and a step the model compiled wears its badge in AI
+    Analyst. The Models page said the AI Model Catalog hides models from
+    pickers, records costs and sets the default for new agents; it is a
+    reference to search and copy ids from, and the default model is set
+    under Admin → Developer runtime. Operations listed six things to watch
+    when scaling out under "five".
+  - Six links pointed at a section on the same page that had moved to a
+    sibling page when the larger guides were split (the row cap, fiscal
+    calendars, trust checks among them), and went nowhere. They link to the
+    page that holds them now, and the docs check fails such a link.
+- **Every form field says what it is** (R619). 749 text boxes, lists,
+  switches, checkboxes and sliders across the app had no name a screen reader
+  could say: it announced "edit text" or "combo box", and speech control could
+  not reach them. Most had their label printed right beside them, linked to
+  nothing. Each now carries a name: the words beside it, or, where none are
+  printed, what it sets, with its row where it repeats on every row. A test
+  reads every screen's source and fails on a field without one. A sweep of
+  every page on a running install then found what reading the source alone
+  had missed: the AI Budgets cap box, drawn through a wrapper; the code
+  editors of pipelines, notebook cells and MCP servers; the report preview's
+  picture and barcode blocks; the collapsed sidebar's sign-out button; and 33
+  fields that repeated on every row under one name ("Type" five times in an
+  ontology type). Those are named now, and the test follows wrappers, code
+  editors and repeated rows too. A report's Move up, Move down and Delete
+  buttons name the block they act on, a QR code apart from a barcode of the
+  same value, and each MCP Builder card's Open link names its server.
 - **A tool call that failed says so** (R618). Most tools answer a failure
   with an error in their result rather than by breaking: a query the engine
   refused, an MCP server that could not be found, a tool the server reported

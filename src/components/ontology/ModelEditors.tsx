@@ -126,7 +126,7 @@ export function LinkEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="From">
             <Select value={link.from} onValueChange={(v) => update({ from: v })} disabled={ro}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="From">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -140,7 +140,7 @@ export function LinkEditor({
           </Field>
           <Field label="To">
             <Select value={link.to} onValueChange={(v) => update({ to: v })} disabled={ro}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="To">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -154,6 +154,7 @@ export function LinkEditor({
           </Field>
           <Field label="Name, read from the From side" hint="An Order is `placed_by` a Customer">
             <Input
+              aria-label="Name, read from the From side"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={commitName}
@@ -163,6 +164,7 @@ export function LinkEditor({
           </Field>
           <Field label="Label">
             <Input
+              aria-label="Label"
               value={link.label ?? ""}
               onChange={(e) => update({ label: e.target.value || undefined })}
               disabled={ro}
@@ -171,6 +173,7 @@ export function LinkEditor({
           </Field>
           <Field label="Name, read from the To side" hint="A Customer's `orders`">
             <Input
+              aria-label="Name, read from the To side"
               value={link.inverseName ?? ""}
               onChange={(e) => update({ inverseName: e.target.value || undefined })}
               disabled={ro}
@@ -184,7 +187,7 @@ export function LinkEditor({
               onValueChange={(v) => update({ cardinality: v as Cardinality })}
               disabled={ro}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="How many">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -202,6 +205,7 @@ export function LinkEditor({
             hint={`Placeholders name types: {${link.from}} …. Reads: “${sentence(link.verbalization, link)}”`}
           >
             <Input
+              aria-label="As a sentence"
               value={link.verbalization ?? ""}
               onChange={(e) => update({ verbalization: e.target.value || undefined })}
               disabled={ro}
@@ -210,6 +214,7 @@ export function LinkEditor({
           </Field>
           <Field label="Description" className="sm:col-span-2">
             <Textarea
+              aria-label="Description"
               value={link.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
@@ -271,7 +276,7 @@ export function LinkEditor({
               onValueChange={(v) => update((l) => ({ ...l, join: { ...jt, table: v } }))}
               disabled={ro}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Join table">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-h-64">
@@ -496,6 +501,7 @@ export function ValueTypeEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name">
             <Input
+              aria-label="Name"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={commitName}
@@ -509,7 +515,7 @@ export function ValueTypeEditor({
               onValueChange={(b) => update({ base: b as ValueType["base"] })}
               disabled={ro}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Based on">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -523,6 +529,7 @@ export function ValueTypeEditor({
           </Field>
           <Field label="Description" className="sm:col-span-2">
             <Textarea
+              aria-label="Description"
               value={v.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
@@ -535,6 +542,7 @@ export function ValueTypeEditor({
             className="sm:col-span-2"
           >
             <Textarea
+              aria-label="Allowed values"
               value={(v.enum ?? []).join("\n")}
               onChange={(e) => {
                 const vals = e.target.value
@@ -550,6 +558,7 @@ export function ValueTypeEditor({
           </Field>
           <Field label="Pattern" hint="A regular expression every value matches">
             <Input
+              aria-label="Pattern"
               value={v.pattern ?? ""}
               onChange={(e) => update({ pattern: e.target.value || undefined })}
               disabled={ro}
@@ -559,6 +568,7 @@ export function ValueTypeEditor({
           </Field>
           <Field label="Unit">
             <Input
+              aria-label="Unit"
               value={v.unit ?? ""}
               onChange={(e) => update({ unit: e.target.value || undefined })}
               disabled={ro}
@@ -567,6 +577,7 @@ export function ValueTypeEditor({
           </Field>
           <Field label="Minimum">
             <Input
+              aria-label="Minimum"
               type="number"
               value={v.min ?? ""}
               onChange={(e) =>
@@ -577,6 +588,7 @@ export function ValueTypeEditor({
           </Field>
           <Field label="Maximum">
             <Input
+              aria-label="Maximum"
               type="number"
               value={v.max ?? ""}
               onChange={(e) =>
@@ -662,6 +674,7 @@ export function InterfaceEditor({ name }: { name: string }) {
       >
         <Field label="Description" className="mb-3">
           <Textarea
+            aria-label="Description"
             value={i.description ?? ""}
             onChange={(e) => update({ description: e.target.value || undefined })}
             disabled={ro}
@@ -682,7 +695,7 @@ export function InterfaceEditor({ name }: { name: string }) {
                 }
                 disabled={ro}
                 className="h-8 w-48 font-mono text-xs"
-                aria-label="Property name"
+                aria-label={`Property name (row ${idx + 1})`}
               />
               <Select
                 value={p.type}
@@ -693,7 +706,7 @@ export function InterfaceEditor({ name }: { name: string }) {
                 }
                 disabled={ro}
               >
-                <SelectTrigger className="h-8 w-48 text-xs" aria-label="Type">
+                <SelectTrigger className="h-8 w-48 text-xs" aria-label={`Type (row ${idx + 1})`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

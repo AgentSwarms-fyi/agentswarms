@@ -127,6 +127,7 @@ export function PromotionGate({
           <div className="space-y-2">
             <Label className="text-xs">Approvers, by email</Label>
             <Input
+              aria-label="Approvers, by email"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="someone@example.com, someone-else@example.com"

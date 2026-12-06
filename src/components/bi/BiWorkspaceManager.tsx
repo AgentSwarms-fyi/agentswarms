@@ -182,6 +182,7 @@ export function BiWorkspaceManager({
           <div className="space-y-2">
             <div className="flex gap-1.5">
               <Input
+                aria-label="New workspace name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="New workspace name"
@@ -249,7 +250,7 @@ export function BiWorkspaceManager({
                 </Label>
                 <div className="flex gap-1.5">
                   <Select value={addType} onValueChange={(v) => setAddType(v as "user" | "group")}>
-                    <SelectTrigger className="h-8 w-24 text-xs">
+                    <SelectTrigger aria-label="Member type" className="h-8 w-24 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -258,7 +259,10 @@ export function BiWorkspaceManager({
                     </SelectContent>
                   </Select>
                   <Select value={addPrincipal} onValueChange={setAddPrincipal}>
-                    <SelectTrigger className="h-8 flex-1 text-xs">
+                    <SelectTrigger
+                      aria-label={addType === "user" ? "User to add" : "Group to add"}
+                      className="h-8 flex-1 text-xs"
+                    >
                       <SelectValue placeholder={`Add a ${addType}…`} />
                     </SelectTrigger>
                     <SelectContent>

@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Prereqs,
   Steps,
   UL,
 } from "@/components/docs/DocsShell";
@@ -63,6 +64,37 @@ function BiReportsPage() {
         and the same renderer — so nothing about a number changes when it moves from a tile to a
         page.
       </P>
+
+      <H3 id="report-prereqs">Before you begin</H3>
+      <Prereqs
+        items={[
+          <>
+            Rows to put on the page: a table in{" "}
+            <DocLink to="/docs/data">Data Catalog &amp; SQL</DocLink> (an upload, or a sample such
+            as <C>saas_sales</C>, which is enough for every example on this page), a{" "}
+            <DocLink to="/docs/data/connections">warehouse connection</DocLink>, or a dashboard
+            whose widgets have been refreshed, so each holds its rows.
+          </>,
+          <>
+            A block keeps at most 500 rows, as a dashboard widget does: a query over your local
+            datasets runs in your browser and stops there, and a warehouse query runs in the
+            warehouse and returns that many. An administrator raises the limit with{" "}
+            <C>PUBLIC_BI_SNAPSHOT_ROWS_CAP</C>, up to 100,000.
+          </>,
+          <>
+            For <strong>Generate with AI</strong>, a model you can use, set up under{" "}
+            <DocLink to="/docs/models">Models &amp; providers</DocLink>.
+          </>,
+          <>
+            For <strong>Schedule</strong>, the scheduler running and a mail transport, as for a
+            dashboard&apos;s schedules (
+            <DocLink to="/docs/bi/sharing" hash="alerts">
+              Alerts and scheduled reports
+            </DocLink>
+            ).
+          </>,
+        ]}
+      />
 
       <H3 id="report-blocks">Blocks</H3>
       <FieldList

@@ -794,6 +794,7 @@ function WorkflowsPage() {
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <Input
+                  aria-label="Workflow name"
                   className="h-8 w-52 font-medium"
                   value={settings.name}
                   onChange={(e) => setSettings((s) => ({ ...s, name: e.target.value }))}
@@ -1037,6 +1038,7 @@ function WorkflowsPage() {
           <div className="space-y-1.5">
             <Label>Name</Label>
             <Input
+              aria-label="Name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nightly load and retrain"
@@ -1124,6 +1126,7 @@ function WorkflowsPage() {
                   ) : null}
                 </Label>
                 <Input
+                  aria-label={p.name}
                   className="h-8 text-xs"
                   value={runParams[p.name] ?? ""}
                   onChange={(e) => setRunParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
@@ -1392,7 +1395,7 @@ function SettingsDialog({
                 value={settings.schedule}
                 onValueChange={(v) => setSettings((s) => ({ ...s, schedule: v }))}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Schedule" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1418,6 +1421,7 @@ function SettingsDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Expression</Label>
                 <Input
+                  aria-label="Expression"
                   className="h-8 font-mono text-xs"
                   placeholder="0 7 * * 1-5"
                   value={settings.cronExpr}
@@ -1427,6 +1431,7 @@ function SettingsDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Timezone</Label>
                 <Input
+                  aria-label="Timezone"
                   className="h-8 text-xs"
                   placeholder="Europe/London"
                   value={settings.timezone}
@@ -1445,7 +1450,10 @@ function SettingsDialog({
                 value={settings.overlap === "queue" ? "queue" : "skip"}
                 onValueChange={(v) => setSettings((s) => ({ ...s, overlap: v }))}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger
+                  aria-label="If the last run is still going when it is due"
+                  className="h-8 text-xs"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1477,7 +1485,7 @@ function SettingsDialog({
                 value={settings.notifyOn}
                 onValueChange={(v) => setSettings((s) => ({ ...s, notifyOn: v }))}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Notify me" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1490,6 +1498,7 @@ function SettingsDialog({
             <div className="space-y-1">
               <Label className="text-xs">Give up after (minutes)</Label>
               <Input
+                aria-label="Give up after (minutes)"
                 className="h-8 text-xs"
                 type="number"
                 min={1}
@@ -1526,6 +1535,7 @@ function SettingsDialog({
             {params.map((p, i) => (
               <div key={i} className="flex gap-1">
                 <Input
+                  aria-label={`Parameter ${i + 1} name`}
                   className="h-7 w-32 font-mono text-[11px]"
                   value={p.name}
                   onChange={(e) =>
@@ -1535,6 +1545,7 @@ function SettingsDialog({
                   }
                 />
                 <Input
+                  aria-label={`Default for ${p.name}`}
                   className="h-7 flex-1 text-[11px]"
                   placeholder="default"
                   value={p.default ?? ""}
@@ -1564,6 +1575,7 @@ function SettingsDialog({
             </p>
             {mintedToken ? (
               <Textarea
+                aria-label="Bearer token"
                 readOnly
                 rows={2}
                 className="font-mono text-[11px]"
@@ -1573,6 +1585,7 @@ function SettingsDialog({
             ) : null}
             {mintedToken && workflowId ? (
               <Textarea
+                aria-label="Example request"
                 readOnly
                 rows={4}
                 className="font-mono text-[10px]"

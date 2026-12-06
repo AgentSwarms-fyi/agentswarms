@@ -404,6 +404,25 @@ export const BLOCK_LABEL: Record<ReportBlockKind, string> = {
   barcode: "Barcode",
 };
 
+/**
+ * A block as the designer lists it: its kind, then the start of its text,
+ * chart title, barcode value or picture description ("Picture · Supply logo").
+ * The list, the buttons that move or delete a block, and the block on the page
+ * preview all use this name, so a screen reader hears which block each acts on.
+ */
+export function blockName(b: ReportBlock): string {
+  const detail =
+    ("text" in b && b.text) ||
+    ("widget" in b && b.widget.title) ||
+    (b.kind === "barcode" && b.value) ||
+    (b.kind === "image" && b.alt) ||
+    "";
+  // A QR code and a Code 128 barcode of the same value are two blocks; the
+  // printed page already tells them apart, and so does their name.
+  const kind = b.kind === "barcode" && b.format === "qr" ? "QR code" : BLOCK_LABEL[b.kind];
+  return detail ? `${kind} · ${detail.slice(0, 22)}` : kind;
+}
+
 /** Why this report cannot be saved, or null. */
 export function validateReport(r: {
   name: string;

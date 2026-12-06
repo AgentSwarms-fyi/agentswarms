@@ -934,6 +934,7 @@ function NewMonitorDialog({
             <div className="space-y-1">
               <Label>Where the table lives</Label>
               <select
+                aria-label="Where the table lives"
                 className={selectClass}
                 value={sourceKind}
                 disabled={!!editing}
@@ -947,6 +948,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Table</Label>
                 <select
+                  aria-label="Table"
                   className={selectClass}
                   value={lakeTable}
                   disabled={!!editing}
@@ -974,6 +976,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Warehouse</Label>
                 <select
+                  aria-label="Warehouse"
                   className={selectClass}
                   value={warehouseId}
                   disabled={!!editing}
@@ -996,6 +999,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Schema</Label>
                 <Input
+                  aria-label="Schema"
                   value={schema}
                   disabled={!!editing}
                   onChange={(e) => setSchema(e.target.value)}
@@ -1005,6 +1009,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Table</Label>
                 <Input
+                  aria-label="Table"
                   value={table}
                   disabled={!!editing}
                   onChange={(e) => setTable(e.target.value)}
@@ -1060,6 +1065,7 @@ function NewMonitorDialog({
                 <Label>Column</Label>
                 {sourceKind === "lakehouse" && columnOptions.length ? (
                   <select
+                    aria-label="Column"
                     className={selectClass}
                     value={column}
                     onChange={(e) => setColumn(e.target.value)}
@@ -1078,6 +1084,7 @@ function NewMonitorDialog({
                   </select>
                 ) : (
                   <Input
+                    aria-label="Column"
                     value={column}
                     onChange={(e) => setColumn(e.target.value)}
                     placeholder={kind === "freshness" ? "updated_at" : "customer_id"}
@@ -1095,6 +1102,7 @@ function NewMonitorDialog({
                 <div className="space-y-1">
                   <Label>Newest row must be younger than (minutes)</Label>
                   <Input
+                    aria-label="Newest row must be younger than (minutes)"
                     type="number"
                     min={1}
                     value={maxAge}
@@ -1105,6 +1113,7 @@ function NewMonitorDialog({
                 <div className="space-y-1">
                   <Label>Maximum null share (%)</Label>
                   <Input
+                    aria-label="Maximum null share (%)"
                     type="number"
                     min={0}
                     max={100}
@@ -1122,6 +1131,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Judge</Label>
                 <select
+                  aria-label="Judge"
                   className={selectClass}
                   value={mode}
                   onChange={(e) => setMode(e.target.value as "delta" | "total")}
@@ -1133,6 +1143,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Minimum rows (total)</Label>
                 <Input
+                  aria-label="Minimum rows (total)"
                   type="number"
                   min={0}
                   value={minRows}
@@ -1143,6 +1154,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Maximum rows (total)</Label>
                 <Input
+                  aria-label="Maximum rows (total)"
                   type="number"
                   min={0}
                   value={maxRows}
@@ -1184,6 +1196,7 @@ function NewMonitorDialog({
                 </div>
               ) : (
                 <Input
+                  aria-label="Columns that must be unique together"
                   value={column}
                   onChange={(e) => setColumn(e.target.value)}
                   placeholder="order_id, line_no"
@@ -1197,6 +1210,7 @@ function NewMonitorDialog({
               <div className="space-y-1 sm:col-span-3">
                 <Label>SELECT returning one number</Label>
                 <Textarea
+                  aria-label="SELECT returning one number"
                   value={sql}
                   onChange={(e) => setSql(e.target.value)}
                   rows={3}
@@ -1207,6 +1221,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Minimum</Label>
                 <Input
+                  aria-label="Minimum"
                   type="number"
                   value={min}
                   onChange={(e) => setMin(e.target.value)}
@@ -1216,6 +1231,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Maximum</Label>
                 <Input
+                  aria-label="Maximum"
                   type="number"
                   value={max}
                   onChange={(e) => setMax(e.target.value)}
@@ -1229,6 +1245,7 @@ function NewMonitorDialog({
             <div className="space-y-1">
               <Label>Every</Label>
               <select
+                aria-label="Every"
                 className={selectClass}
                 value={schedule}
                 onChange={(e) => setSchedule(e.target.value as (typeof MONITOR_SCHEDULES)[number])}
@@ -1244,6 +1261,7 @@ function NewMonitorDialog({
               <div className="space-y-1">
                 <Label>Cron</Label>
                 <Input
+                  aria-label="Cron"
                   value={cron}
                   onChange={(e) => setCron(e.target.value)}
                   placeholder="*/30 * * * *"
@@ -1262,6 +1280,7 @@ function NewMonitorDialog({
             <div className="space-y-1">
               <Label>Severity</Label>
               <select
+                aria-label="Severity"
                 className={selectClass}
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as (typeof MONITOR_SEVERITIES)[number])}
@@ -1276,6 +1295,7 @@ function NewMonitorDialog({
             <div className="space-y-1">
               <Label>Name (optional)</Label>
               <Input
+                aria-label="Name (optional)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={nameFromRule}

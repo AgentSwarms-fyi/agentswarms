@@ -1601,6 +1601,7 @@ export function AgentForm({
           <div className="space-y-2">
             <Label>Name *</Label>
             <Input
+              aria-label="Name *"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -1611,6 +1612,7 @@ export function AgentForm({
           <div className="space-y-2">
             <Label>Description</Label>
             <Input
+              aria-label="Description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={DESCRIPTION_MAX_LENGTH}
@@ -1632,6 +1634,7 @@ export function AgentForm({
               />
             </div>
             <Textarea
+              aria-label="System prompt"
               rows={5}
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
@@ -1663,7 +1666,7 @@ export function AgentForm({
                 );
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="LLM provider">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1744,6 +1747,7 @@ export function AgentForm({
                 )}
               </div>
               <Switch
+                aria-label="Route through LLM gateway"
                 checked={routeThroughGateway && gatewayConnected.connected}
                 disabled={!gatewayConnected.connected}
                 onCheckedChange={setRouteThroughGateway}
@@ -1779,7 +1783,11 @@ export function AgentForm({
                   tables. Charts use your model and count towards your budget.
                 </p>
               </div>
-              <Switch checked={biVisuals} onCheckedChange={setBiVisuals} />
+              <Switch
+                aria-label="Visual BI answers"
+                checked={biVisuals}
+                onCheckedChange={setBiVisuals}
+              />
             </div>
           </div>
           <div className="space-y-2">
@@ -1852,6 +1860,7 @@ export function AgentForm({
           <div className="space-y-2">
             <Label>Temperature: {temperature}</Label>
             <Slider
+              aria-label="Temperature"
               min={0}
               max={2}
               step={0.05}
@@ -1865,6 +1874,7 @@ export function AgentForm({
           <div className="space-y-2">
             <Label>Max tokens</Label>
             <Input
+              aria-label="Max tokens"
               type="number"
               className="max-w-[12rem]"
               value={maxTokens}
@@ -1913,7 +1923,7 @@ export function AgentForm({
                       setRerankModel(first ?? "");
                     }}
                   >
-                    <SelectTrigger className="h-9">
+                    <SelectTrigger aria-label="Provider" className="h-9">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1956,7 +1966,7 @@ export function AgentForm({
                                 }
                               }}
                             >
-                              <SelectTrigger className="h-9">
+                              <SelectTrigger aria-label="Re-rank model" className="h-9">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -1971,6 +1981,7 @@ export function AgentForm({
                           )}
                           {useCustom && (
                             <Input
+                              aria-label="Re-rank model name"
                               value={rerankModel}
                               onChange={(e) => setRerankModel(e.target.value)}
                               maxLength={SHORT_TEXT_MAX_LENGTH}
@@ -2039,6 +2050,7 @@ export function AgentForm({
                             <p className="text-sm font-medium truncate">{kb.name}</p>
                           </div>
                           <Switch
+                            aria-label={`Use ${kb.name}`}
                             checked={checked}
                             onCheckedChange={(v) => {
                               setSelectedKbIds((prev) => {
@@ -2103,6 +2115,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Enable short-term memory"
                   checked={memoryConfig.stm_enabled}
                   onCheckedChange={(v) => updateMemory("stm_enabled", v)}
                 />
@@ -2110,6 +2123,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Sliding window: last {memoryConfig.stm_window_messages} messages</Label>
                 <Slider
+                  aria-label="Sliding window"
                   min={4}
                   max={60}
                   step={2}
@@ -2129,6 +2143,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Auto-summarize older turns"
                   checked={memoryConfig.stm_summarize}
                   onCheckedChange={(v) => updateMemory("stm_summarize", v)}
                   disabled={!memoryConfig.stm_enabled}
@@ -2138,6 +2153,7 @@ export function AgentForm({
                 <Label>Chat history retention</Label>
                 <div className="flex items-center gap-2">
                   <Input
+                    aria-label="Chat history retention in days"
                     type="number"
                     min={7}
                     max={3650}
@@ -2175,6 +2191,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Enable long-term memory"
                   checked={memoryConfig.ltm_enabled}
                   onCheckedChange={(v) => updateMemory("ltm_enabled", v)}
                 />
@@ -2187,6 +2204,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Auto-extract after each turn"
                   checked={memoryConfig.ltm_auto_extract}
                   onCheckedChange={(v) => updateMemory("ltm_auto_extract", v)}
                   disabled={!memoryConfig.ltm_enabled}
@@ -2196,6 +2214,7 @@ export function AgentForm({
                 <div className="space-y-2">
                   <Label>Recall top-K</Label>
                   <Input
+                    aria-label="Recall top-K"
                     type="number"
                     min={1}
                     max={12}
@@ -2213,6 +2232,7 @@ export function AgentForm({
                 <div className="space-y-2">
                   <Label>Max stored items</Label>
                   <Input
+                    aria-label="Max stored items"
                     type="number"
                     min={20}
                     max={2000}
@@ -2350,7 +2370,7 @@ export function AgentForm({
                     updateGuardrail("contentSafetyLevel", v as Guardrails["contentSafetyLevel"])
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Safety level">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2382,7 +2402,10 @@ export function AgentForm({
                       updateGuardrail("blockPII", v !== "off");
                     }}
                   >
-                    <SelectTrigger className="h-8 w-40 shrink-0 text-xs">
+                    <SelectTrigger
+                      aria-label="Personal data (PII)"
+                      className="h-8 w-40 shrink-0 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -2403,7 +2426,7 @@ export function AgentForm({
                           updateGuardrail("piiApplyTo", v as Guardrails["piiApplyTo"])
                         }
                       >
-                        <SelectTrigger className="h-8 text-xs">
+                        <SelectTrigger aria-label="Applies to" className="h-8 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -2459,6 +2482,7 @@ export function AgentForm({
                   <p className="text-xs text-muted-foreground">Filter profane language in output</p>
                 </div>
                 <Switch
+                  aria-label="Block profanity"
                   checked={guardrails.blockProfanity}
                   onCheckedChange={(v) => updateGuardrail("blockProfanity", v)}
                 />
@@ -2474,6 +2498,7 @@ export function AgentForm({
               <div className="flex items-center justify-between">
                 <Label>Enable input filtering</Label>
                 <Switch
+                  aria-label="Enable input filtering"
                   checked={guardrails.enableInputFilters}
                   onCheckedChange={(v) => updateGuardrail("enableInputFilters", v)}
                 />
@@ -2481,6 +2506,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Max input length (characters)</Label>
                 <Input
+                  aria-label="Max input length (characters)"
                   type="number"
                   value={guardrails.maxInputLength}
                   onChange={(e) => updateGuardrail("maxInputLength", Number(e.target.value))}
@@ -2491,6 +2517,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Blocked input patterns (regex, one per line)</Label>
                 <Textarea
+                  aria-label="Blocked input patterns (regex, one per line)"
                   rows={3}
                   value={guardrails.blockedPatterns}
                   onChange={(e) => updateGuardrail("blockedPatterns", e.target.value)}
@@ -2521,6 +2548,7 @@ export function AgentForm({
               <div className="flex items-center justify-between">
                 <Label>Enable output filtering</Label>
                 <Switch
+                  aria-label="Enable output filtering"
                   checked={guardrails.enableOutputFilters}
                   onCheckedChange={(v) => updateGuardrail("enableOutputFilters", v)}
                 />
@@ -2533,6 +2561,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Hallucination detection"
                   checked={guardrails.enableHallucinationFilter}
                   onCheckedChange={(v) => updateGuardrail("enableHallucinationFilter", v)}
                 />
@@ -2545,6 +2574,7 @@ export function AgentForm({
                   </p>
                 </div>
                 <Switch
+                  aria-label="Citation check"
                   checked={guardrails.enableCitationCheck}
                   onCheckedChange={(v) => updateGuardrail("enableCitationCheck", v)}
                 />
@@ -2552,6 +2582,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Custom output filter prompt</Label>
                 <Textarea
+                  aria-label="Custom output filter prompt"
                   rows={3}
                   value={guardrails.customFilterPrompt}
                   onChange={(e) => updateGuardrail("customFilterPrompt", e.target.value)}
@@ -2574,6 +2605,7 @@ export function AgentForm({
                 <div className="space-y-2">
                   <Label>Max turns / conversation</Label>
                   <Input
+                    aria-label="Max turns / conversation"
                     type="number"
                     value={guardrails.maxTurnsPerConversation}
                     onChange={(e) =>
@@ -2586,6 +2618,7 @@ export function AgentForm({
                 <div className="space-y-2">
                   <Label>Rate limit (req/min)</Label>
                   <Input
+                    aria-label="Rate limit (req/min)"
                     type="number"
                     value={guardrails.rateLimitPerMinute}
                     onChange={(e) => updateGuardrail("rateLimitPerMinute", Number(e.target.value))}
@@ -2597,6 +2630,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Require approval above (tokens)</Label>
                 <Input
+                  aria-label="Require approval above (tokens)"
                   type="number"
                   value={guardrails.requireApprovalAboveTokens}
                   onChange={(e) =>
@@ -2619,6 +2653,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Allowed topics (one per line)</Label>
                 <Textarea
+                  aria-label="Allowed topics (one per line)"
                   rows={3}
                   value={guardrails.allowedTopics}
                   onChange={(e) => updateGuardrail("allowedTopics", e.target.value)}
@@ -2632,6 +2667,7 @@ export function AgentForm({
               <div className="space-y-2">
                 <Label>Restricted topics (one per line)</Label>
                 <Textarea
+                  aria-label="Restricted topics (one per line)"
                   rows={3}
                   value={guardrails.topicRestrictions}
                   onChange={(e) => updateGuardrail("topicRestrictions", e.target.value)}
@@ -2716,7 +2752,10 @@ export function AgentForm({
                                           updateToolConfig(tool.id, "provider", v)
                                         }
                                       >
-                                        <SelectTrigger className="h-8 text-xs">
+                                        <SelectTrigger
+                                          aria-label={`Provider for ${tool.name}`}
+                                          className="h-8 text-xs"
+                                        >
                                           <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -3174,6 +3213,7 @@ export function AgentForm({
                                   <div className="space-y-1">
                                     <Label className="text-xs">API key / endpoint</Label>
                                     <Input
+                                      aria-label={`API key / endpoint for ${tool.name}`}
                                       type="password"
                                       className="h-8 text-xs"
                                       placeholder="Use Integrations or paste here"
@@ -3250,6 +3290,7 @@ export function AgentForm({
                           </div>
                         </div>
                         <Switch
+                          aria-label={`Use ${wf.name}`}
                           checked={isActive}
                           onCheckedChange={(v) =>
                             setActiveWorkflows((prev) => ({ ...prev, [wf.id]: v }))
@@ -3263,6 +3304,7 @@ export function AgentForm({
                           <div key={f.key} className="space-y-1">
                             <Label className="text-xs">{f.label}</Label>
                             <Input
+                              aria-label={f.label}
                               type={f.type || "text"}
                               className="h-8 text-xs"
                               placeholder={f.placeholder}
@@ -3286,13 +3328,18 @@ export function AgentForm({
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Send className="h-4 w-4 text-primary" /> Quick n8n webhook (legacy)
                 </CardTitle>
-                <Switch checked={useN8n} onCheckedChange={setUseN8n} />
+                <Switch
+                  aria-label="Quick n8n webhook"
+                  checked={useN8n}
+                  onCheckedChange={setUseN8n}
+                />
               </div>
             </CardHeader>
             {useN8n && (
               <CardContent className="space-y-2">
                 <Label>Webhook URL</Label>
                 <Input
+                  aria-label="Webhook URL"
                   value={n8nWebhook}
                   onChange={(e) => setN8nWebhook(e.target.value)}
                   maxLength={URL_MAX_LENGTH}

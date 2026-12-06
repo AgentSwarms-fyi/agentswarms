@@ -149,7 +149,7 @@ export function BiMetricSource({
           Semantic model
         </Label>
         <Select value={mmName || undefined} onValueChange={pickModel}>
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label="Semantic model" className="h-8 text-xs">
             <SelectValue placeholder="Pick a model" />
           </SelectTrigger>
           <SelectContent>
@@ -225,7 +225,10 @@ export function BiMetricSource({
                         setMmPreview(null);
                       }}
                     >
-                      <SelectTrigger className="h-6 w-24 shrink-0 text-[10px]">
+                      <SelectTrigger
+                        aria-label={`How to group ${d.name}`}
+                        className="h-6 w-24 shrink-0 text-[10px]"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -321,6 +324,7 @@ export function BiMetricSource({
                   Widget title
                 </Label>
                 <Input
+                  aria-label="Widget title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Revenue by month"

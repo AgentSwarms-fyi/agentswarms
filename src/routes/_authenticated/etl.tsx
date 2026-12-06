@@ -16,6 +16,7 @@ import { chainTargetsOf, describeChain } from "@/lib/etlChain";
 import { placeNode, shouldChain } from "@/lib/etlGraphEdit";
 import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
+import { editorName } from "@/lib/editorName";
 import { vscodeDark, vscodeLight } from "@uiw/codemirror-theme-vscode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1229,6 +1230,7 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
             ← Pipelines
           </Button>
           <Input
+            aria-label="Pipeline name"
             value={p.name}
             onChange={(e) => patch({ name: e.target.value })}
             className="h-9 w-56 font-medium"
@@ -1435,7 +1437,7 @@ function PlatformDatasetPicker({
           if (t) onPick({ id: t.id, name: t.name });
         }}
       >
-        <SelectTrigger className="h-8">
+        <SelectTrigger aria-label="Dataset" className="h-8">
           <SelectValue placeholder="Choose a dataset" />
         </SelectTrigger>
         <SelectContent>
@@ -1608,7 +1610,7 @@ function QualityRulesEditor({
               value={r.check}
               onValueChange={(v) => patch(i, { check: v as QualityRule["check"] })}
             >
-              <SelectTrigger className="h-7 text-xs">
+              <SelectTrigger aria-label={`Rule ${i + 1} check`} className="h-7 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1623,7 +1625,7 @@ function QualityRulesEditor({
               value={r.severity}
               onValueChange={(v) => patch(i, { severity: v as QualityRule["severity"] })}
             >
-              <SelectTrigger className="h-7 text-xs">
+              <SelectTrigger aria-label={`Rule ${i + 1} on failure`} className="h-7 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1647,6 +1649,7 @@ function QualityRulesEditor({
           {(r.check === "range" || r.check === "row_count_min") && (
             <div className="grid grid-cols-2 gap-1.5">
               <Input
+                aria-label={`Rule ${i + 1} minimum`}
                 type="number"
                 placeholder="min"
                 className="h-7 font-mono text-xs"
@@ -1657,6 +1660,7 @@ function QualityRulesEditor({
               />
               {r.check === "range" && (
                 <Input
+                  aria-label={`Rule ${i + 1} maximum`}
                   type="number"
                   placeholder="max"
                   className="h-7 font-mono text-xs"
@@ -1670,6 +1674,7 @@ function QualityRulesEditor({
           )}
           {r.check === "regex" && (
             <Input
+              aria-label={`Rule ${i + 1} pattern`}
               placeholder="^[A-Z]{2}-\\d+$"
               className="h-7 font-mono text-xs"
               value={r.pattern ?? ""}
@@ -1678,6 +1683,7 @@ function QualityRulesEditor({
           )}
           {r.check === "allowed_values" && (
             <Input
+              aria-label={`Rule ${i + 1} allowed values`}
               placeholder="comma,separated,values"
               className="h-7 font-mono text-xs"
               value={(r.values ?? []).join(", ")}
@@ -2012,7 +2018,7 @@ function CanvasBuilder({
           <div className="h-[calc(100%-2rem)] overflow-auto">
             <CodeMirror
               value={compiled.ok ? compiled.code : `# ${compiled.error}\n`}
-              extensions={[python()]}
+              extensions={[python(), editorName("Generated Python")]}
               theme={isDark ? vscodeDark : vscodeLight}
               editable={false}
               basicSetup={{ lineNumbers: true, foldGutter: false }}
@@ -2200,6 +2206,7 @@ function NodePanel({
       <div>
         <Label className="text-xs">Label</Label>
         <Input
+          aria-label="Label"
           value={node.label ?? ""}
           onChange={(e) => onChange(node.config, e.target.value)}
           className="h-8"
@@ -2214,7 +2221,7 @@ function NodePanel({
             value={(c.catalog_source_id as string) ?? ""}
             onValueChange={(v) => set({ catalog_source_id: v || undefined })}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Bucket (Data Catalog storage source)" className="h-8">
               <SelectValue
                 placeholder={node.kind === "target" ? "Pipeline destination" : "Choose a bucket"}
               />
@@ -2244,7 +2251,7 @@ function NodePanel({
               set({ connection_id: v || undefined, provider: conn?.provider });
             }}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Connection" className="h-8">
               <SelectValue placeholder="Choose a connection" />
             </SelectTrigger>
             <SelectContent>
@@ -2285,7 +2292,7 @@ function NodePanel({
                   value={(c.mode as string) ?? "table"}
                   onValueChange={(v) => set({ mode: v })}
                 >
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger aria-label="Read" className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2310,6 +2317,7 @@ function NodePanel({
               {c.mode === "query" ? (
                 <Field label="Query (schema-qualified)">
                   <Textarea
+                    aria-label="Query (schema-qualified)"
                     rows={3}
                     className="font-mono text-xs"
                     value={(c.query as string) ?? ""}
@@ -2338,7 +2346,7 @@ function NodePanel({
                   value={(c.write_mode as string) ?? "replace"}
                   onValueChange={(v) => set({ write_mode: v })}
                 >
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger aria-label="Write mode" className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2425,7 +2433,7 @@ function NodePanel({
           />
           <Field label="Format">
             <Select value={c.format as string} onValueChange={(v) => set({ format: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Format" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2443,7 +2451,7 @@ function NodePanel({
         <>
           <Field label="Read">
             <Select value={c.mode as string} onValueChange={(v) => set({ mode: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Read" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2471,6 +2479,7 @@ function NodePanel({
           ) : (
             <Field label="Query">
               <Textarea
+                aria-label="Query"
                 rows={4}
                 className="font-mono text-xs"
                 value={(c.query as string) ?? ""}
@@ -2489,6 +2498,7 @@ function NodePanel({
                   </div>
                 </div>
                 <Switch
+                  aria-label="Initial snapshot"
                   checked={(c.initial_snapshot as boolean | undefined) !== false}
                   onCheckedChange={(v) => set({ initial_snapshot: v })}
                 />
@@ -2519,6 +2529,7 @@ function NodePanel({
           {c.new_files_only ? (
             <Field label="Files per run">
               <Input
+                aria-label="Files per run"
                 className="h-8 w-28 text-xs"
                 type="number"
                 min={1}
@@ -2579,6 +2590,7 @@ function NodePanel({
           </Field>
           <Field label="Records path (optional)">
             <Input
+              aria-label="Records path (optional)"
               className="h-8 font-mono text-xs"
               value={(c.records_path as string) ?? ""}
               onChange={(e) => set({ records_path: e.target.value })}
@@ -2590,6 +2602,7 @@ function NodePanel({
       {c.type === "python" && (
         <Field label={node.kind === "source" ? "Body of extract()" : "Body — df in, df out"}>
           <Textarea
+            aria-label={node.kind === "source" ? "Body of extract()" : "Body — df in, df out"}
             rows={6}
             className="font-mono text-xs"
             value={c.code as string}
@@ -2642,6 +2655,7 @@ function NodePanel({
         <>
           <Field label="New column">
             <Input
+              aria-label="New column"
               className="h-8 font-mono text-xs"
               value={c.column as string}
               onChange={(e) => set({ column: e.target.value })}
@@ -2665,7 +2679,7 @@ function NodePanel({
         <>
           <Field label="Join type">
             <Select value={c.how as string} onValueChange={(v) => set({ how: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Join type" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -2682,7 +2696,7 @@ function NodePanel({
               value={(c.left_node as string) ?? ""}
               onValueChange={(v) => set({ left_node: v || undefined })}
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Left side" className="h-8">
                 <SelectValue placeholder="First connected input" />
               </SelectTrigger>
               <SelectContent>
@@ -2774,6 +2788,7 @@ function NodePanel({
         <>
           <Field label="Fill value">
             <Input
+              aria-label="Fill value"
               className="h-8 font-mono text-xs"
               value={(c.value as string) ?? ""}
               onChange={(e) => set({ value: e.target.value })}
@@ -2792,6 +2807,7 @@ function NodePanel({
       {c.type === "limit" && (
         <Field label="Max rows">
           <Input
+            aria-label="Max rows"
             type="number"
             className="h-8 font-mono text-xs"
             value={c.n as number}
@@ -2843,7 +2859,7 @@ function NodePanel({
                 });
               }}
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Connection" className="h-8">
                 <SelectValue placeholder="Pick a connected tool…" />
               </SelectTrigger>
               <SelectContent>
@@ -2872,7 +2888,7 @@ function NodePanel({
                     value={(c.object as string) ?? ""}
                     onValueChange={(v) => set({ object: v })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Object" className="h-8">
                       <SelectValue placeholder="Pick…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -2886,6 +2902,7 @@ function NodePanel({
                 </Field>
                 <Field label="Rows per request">
                   <Input
+                    aria-label="Rows per request"
                     type="number"
                     className="h-8 font-mono text-xs"
                     value={
@@ -2904,6 +2921,7 @@ function NodePanel({
                   as blank. Known columns are offered as suggestions instead.
                 */}
                 <Input
+                  aria-label={SAAS_TARGETS[c.vendor as SaasTargetVendor].idLabel}
                   className="h-8 font-mono text-xs"
                   list={`saas-cols-${node.id}`}
                   value={(c.id_column as string) ?? ""}
@@ -2933,6 +2951,7 @@ function NodePanel({
         <>
           <Field label="URL">
             <Input
+              aria-label="URL"
               className="h-8 font-mono text-xs"
               value={(c.url as string) ?? ""}
               onChange={(e) => set({ url: e.target.value })}
@@ -2945,7 +2964,7 @@ function NodePanel({
                 value={(c.method as string) ?? "POST"}
                 onValueChange={(v) => set({ method: v })}
               >
-                <SelectTrigger className="h-8">
+                <SelectTrigger aria-label="Method" className="h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2959,6 +2978,7 @@ function NodePanel({
             </Field>
             <Field label="Rows per request">
               <Input
+                aria-label="Rows per request"
                 type="number"
                 className="h-8 font-mono text-xs"
                 value={(c.batch_size as number) ?? 500}
@@ -2968,6 +2988,7 @@ function NodePanel({
           </div>
           <Field label="Wrap key (optional)">
             <Input
+              aria-label="Wrap key (optional)"
               className="h-8 font-mono text-xs"
               value={(c.wrap_key as string) ?? ""}
               onChange={(e) => set({ wrap_key: e.target.value })}
@@ -3039,7 +3060,7 @@ function NodePanel({
                       )
                     }
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Table format" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -3055,7 +3076,7 @@ function NodePanel({
                     onValueChange={(v) => set({ format: v })}
                     disabled={c.table_format === "delta" || c.table_format === "iceberg"}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="File format" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -3071,7 +3092,7 @@ function NodePanel({
             )}
             <Field label="Write mode">
               <Select value={c.write_mode as string} onValueChange={(v) => set({ write_mode: v })}>
-                <SelectTrigger className="h-8">
+                <SelectTrigger aria-label="Write mode" className="h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3096,7 +3117,7 @@ function NodePanel({
                 value={(c.schema_policy as string) ?? "evolve"}
                 onValueChange={(v) => set({ schema_policy: v })}
               >
-                <SelectTrigger className="h-8">
+                <SelectTrigger aria-label="Schema drift" className="h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3136,6 +3157,7 @@ function StreamSourceFields({
         <>
           <Field label="Brokers">
             <Input
+              aria-label="Brokers"
               className="h-8 font-mono text-xs"
               value={cfg.brokers}
               onChange={(e) => set({ brokers: e.target.value })}
@@ -3144,6 +3166,7 @@ function StreamSourceFields({
           </Field>
           <Field label="Topic">
             <Input
+              aria-label="Topic"
               className="h-8 font-mono text-xs"
               value={cfg.topic}
               onChange={(e) => set({ topic: e.target.value })}
@@ -3152,7 +3175,7 @@ function StreamSourceFields({
           </Field>
           <Field label="Security">
             <Select value={cfg.security} onValueChange={(v) => set({ security: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Security" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -3170,7 +3193,7 @@ function StreamSourceFields({
                   value={cfg.sasl_mechanism}
                   onValueChange={(v) => set({ sasl_mechanism: v })}
                 >
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger aria-label="SASL mechanism" className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -3196,7 +3219,7 @@ function StreamSourceFields({
           )}
           <Field label="Start (first run)">
             <Select value={cfg.start} onValueChange={(v) => set({ start: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Start (first run)" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -3211,6 +3234,7 @@ function StreamSourceFields({
         <>
           <Field label="Stream name">
             <Input
+              aria-label="Stream name"
               className="h-8 font-mono text-xs"
               value={cfg.stream}
               onChange={(e) => set({ stream: e.target.value })}
@@ -3220,6 +3244,7 @@ function StreamSourceFields({
           <RegionPicker value={cfg.region} onChange={(region) => set({ region })} />
           <Field label="Endpoint (optional)">
             <Input
+              aria-label="Endpoint (optional)"
               className="h-8 font-mono text-xs"
               value={cfg.endpoint}
               onChange={(e) => set({ endpoint: e.target.value })}
@@ -3240,7 +3265,7 @@ function StreamSourceFields({
           )}
           <Field label="Start (first run)">
             <Select value={cfg.start} onValueChange={(v) => set({ start: v })}>
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Start (first run)" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -3255,6 +3280,7 @@ function StreamSourceFields({
         <>
           <Field label="Project id">
             <Input
+              aria-label="Project id"
               className="h-8 font-mono text-xs"
               value={cfg.project}
               onChange={(e) => set({ project: e.target.value })}
@@ -3263,6 +3289,7 @@ function StreamSourceFields({
           </Field>
           <Field label="Subscription">
             <Input
+              aria-label="Subscription"
               className="h-8 font-mono text-xs"
               value={cfg.subscription}
               onChange={(e) => set({ subscription: e.target.value })}
@@ -3284,7 +3311,7 @@ function StreamSourceFields({
       )}
       <Field label="Payload">
         <Select value={cfg.format} onValueChange={(v) => set({ format: v })}>
-          <SelectTrigger className="h-8">
+          <SelectTrigger aria-label="Payload" className="h-8">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -3296,6 +3323,7 @@ function StreamSourceFields({
       <div className="grid grid-cols-2 gap-2">
         <Field label="Messages per run">
           <Input
+            aria-label="Messages per run"
             type="number"
             min={1}
             className="h-8 font-mono text-xs"
@@ -3305,6 +3333,7 @@ function StreamSourceFields({
         </Field>
         <Field label="Stop after quiet (ms)">
           <Input
+            aria-label="Stop after quiet (ms)"
             type="number"
             min={0}
             className="h-8 font-mono text-xs"
@@ -3398,7 +3427,7 @@ function CodeBuilder({
         <CodeMirror
           value={p.source_code}
           onChange={(v) => onPatch({ source_code: v })}
-          extensions={[python()]}
+          extensions={[python(), editorName("Pipeline code")]}
           theme={isDark ? vscodeDark : vscodeLight}
           height="100%"
           style={{ height: "100%" }}
@@ -3417,6 +3446,7 @@ function CodeBuilder({
           </CardHeader>
           <CardContent className="space-y-2">
             <Textarea
+              aria-label="What the code should do"
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
               rows={4}
@@ -3455,6 +3485,7 @@ function CodeBuilder({
           </CardHeader>
           <CardContent>
             <Textarea
+              aria-label="Requirements"
               value={p.requirements}
               onChange={(e) => onPatch({ requirements: e.target.value })}
               rows={5}
@@ -3830,6 +3861,7 @@ function SettingsTab({
           <div>
             <Label className="text-xs">Description</Label>
             <Textarea
+              aria-label="Description"
               value={p.description ?? ""}
               onChange={(e) => onPatch({ description: e.target.value })}
               rows={2}
@@ -3843,7 +3875,7 @@ function SettingsTab({
               value={p.engine ?? "pandas"}
               onValueChange={(engine) => onPatch({ engine: engine as EditorPipeline["engine"] })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Engine">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -3877,7 +3909,7 @@ function SettingsTab({
                   onPatch({ schedule: schedule as EditorPipeline["schedule"] })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Schedule">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3893,6 +3925,7 @@ function SettingsTab({
             <div>
               <Label className="text-xs">Timeout (minutes)</Label>
               <Input
+                aria-label="Timeout (minutes)"
                 type="number"
                 value={p.timeout_minutes}
                 onChange={(e) => onPatch({ timeout_minutes: Number(e.target.value) || 30 })}
@@ -3904,6 +3937,7 @@ function SettingsTab({
               <div>
                 <Label className="text-xs">Poll every (seconds)</Label>
                 <Input
+                  aria-label="Poll every (seconds)"
                   type="number"
                   min={1}
                   value={p.poll_seconds}
@@ -3925,6 +3959,7 @@ function SettingsTab({
               <div>
                 <Label className="text-xs">Cron (min hour day month weekday)</Label>
                 <Input
+                  aria-label="Cron (min hour day month weekday)"
                   className="font-mono"
                   value={p.cron_expr ?? ""}
                   onChange={(e) => onPatch({ cron_expr: e.target.value })}
@@ -3934,6 +3969,7 @@ function SettingsTab({
               <div>
                 <Label className="text-xs">Timezone (IANA)</Label>
                 <Input
+                  aria-label="Timezone (IANA)"
                   value={p.timezone ?? ""}
                   onChange={(e) => onPatch({ timezone: e.target.value || null })}
                   placeholder="Europe/Berlin (empty = UTC)"
@@ -3948,7 +3984,7 @@ function SettingsTab({
                 value={String(p.retry_count)}
                 onValueChange={(v) => onPatch({ retry_count: Number(v) })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Retries on failure">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3970,7 +4006,7 @@ function SettingsTab({
                 value={p.run_after ?? "none"}
                 onValueChange={(v) => onPatch({ run_after: v === "none" ? null : v })}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Run after (chaining)">
                   <SelectValue placeholder="— none —" />
                 </SelectTrigger>
                 <SelectContent>
@@ -4020,7 +4056,7 @@ function SettingsTab({
                   })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Build SQL models">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -4110,6 +4146,7 @@ function SettingsTab({
               </p>
             </div>
             <Switch
+              aria-label="Allow concurrent runs"
               checked={p.allow_concurrent}
               onCheckedChange={(allow_concurrent) => onPatch({ allow_concurrent })}
             />
@@ -4146,7 +4183,11 @@ function SettingsTab({
                 Paused pipelines skip their schedule and refuse the trigger endpoint.
               </p>
             </div>
-            <Switch checked={p.is_active} onCheckedChange={(is_active) => onPatch({ is_active })} />
+            <Switch
+              aria-label="Active"
+              checked={p.is_active}
+              onCheckedChange={(is_active) => onPatch({ is_active })}
+            />
           </div>
           <div>
             <Label className="text-xs">Default destination (storage source)</Label>
@@ -4154,7 +4195,7 @@ function SettingsTab({
               value={p.dest_catalog_source_id ?? "none"}
               onValueChange={(v) => onPatch({ dest_catalog_source_id: v === "none" ? null : v })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Default destination (storage source)">
                 <SelectValue placeholder="Choose a bucket" />
               </SelectTrigger>
               <SelectContent>
@@ -4260,6 +4301,7 @@ function SettingsTab({
                   <div className="text-[11px] text-muted-foreground">{hint}</div>
                 </div>
                 <Switch
+                  aria-label={label}
                   checked={p.alerts?.[key] ?? (key === "on_success" ? false : true)}
                   onCheckedChange={(v) =>
                     onPatch({

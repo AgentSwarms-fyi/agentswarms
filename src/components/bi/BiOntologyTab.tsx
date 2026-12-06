@@ -353,7 +353,7 @@ export function BiOntologyTab({
         </Label>
         <div className="flex items-center gap-2">
           <Select value={ontoSampleRows} onValueChange={setOntoSampleRows}>
-            <SelectTrigger className="h-8 w-40 text-xs">
+            <SelectTrigger aria-label="Data sample for the AI" className="h-8 w-40 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -372,6 +372,7 @@ export function BiOntologyTab({
           </span>
         </div>
         <Textarea
+          aria-label="Optional custom SQL"
           value={ontoSampleSql}
           onChange={(e) => setOntoSampleSql(e.target.value)}
           rows={2}
@@ -420,6 +421,7 @@ export function BiOntologyTab({
               Widget title
             </Label>
             <Input
+              aria-label="Widget title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Data ontology"

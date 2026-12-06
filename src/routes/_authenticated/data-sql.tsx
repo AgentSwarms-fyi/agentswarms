@@ -1581,7 +1581,10 @@ function DataSqlPage({
                     if (v !== "local" && !bucketIdOf(v)) void loadWarehouseSchema(v);
                   }}
                 >
-                  <SelectTrigger className="h-8 w-48 min-w-0 max-w-full shrink text-xs">
+                  <SelectTrigger
+                    aria-label="Data source"
+                    className="h-8 w-48 min-w-0 max-w-full shrink text-xs"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1651,6 +1654,7 @@ function DataSqlPage({
                   </div>
                 )}
                 <textarea
+                  aria-label="SQL editor"
                   value={sql}
                   onChange={(e) => setSql(e.target.value)}
                   onScroll={handleEditorScroll}
@@ -1894,6 +1898,7 @@ function DataSqlPage({
               </div>
               <div className="flex gap-1">
                 <input
+                  aria-label="Ask a business question"
                   value={biInput}
                   onChange={(e) => setBiInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -2024,6 +2029,7 @@ function DataSqlPage({
             <div className="border-t border-slate-200 dark:border-border p-2">
               <div className="flex gap-1">
                 <input
+                  aria-label="Ask about your data"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -2095,6 +2101,7 @@ function DataSqlPage({
             <div>
               <Label className="text-xs">Name</Label>
               <Input
+                aria-label="Name"
                 value={metricName}
                 onChange={(e) => setMetricName(e.target.value)}
                 placeholder="e.g. Top 5 customers by revenue"
@@ -2105,6 +2112,7 @@ function DataSqlPage({
             <div>
               <Label className="text-xs">Description (optional)</Label>
               <Textarea
+                aria-label="Description (optional)"
                 value={metricDescription}
                 onChange={(e) => setMetricDescription(e.target.value)}
                 placeholder="What this metric represents…"

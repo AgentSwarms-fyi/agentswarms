@@ -70,6 +70,7 @@ export function PrepOptions({
           <Label className="text-xs">Row filter (SQL WHERE)</Label>
           <div className="flex gap-2">
             <Input
+              aria-label="Row filter (SQL WHERE)"
               className="font-mono text-xs"
               placeholder="region = 'EU' AND net_usd > 0"
               value={value.where ?? ""}
@@ -93,6 +94,7 @@ export function PrepOptions({
         <div className="space-y-1">
           <Label className="text-xs">Custom SELECT (advanced)</Label>
           <Textarea
+            aria-label="Custom SELECT (advanced)"
             className="font-mono text-xs"
             rows={4}
             placeholder="SELECT *, net_usd / NULLIF(payment_rows, 0) AS avg_payment FROM analytics.revenue_facts WHERE status = 'paid'"
@@ -136,6 +138,7 @@ export function PrepOptions({
             <div className="space-y-1">
               <Label className="text-xs">Missing numbers</Label>
               <select
+                aria-label="Missing numbers"
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={impute.numeric ?? "median"}
                 onChange={(e) =>
@@ -155,6 +158,7 @@ export function PrepOptions({
             <div className="space-y-1">
               <Label className="text-xs">Missing categories</Label>
               <select
+                aria-label="Missing categories"
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={impute.categorical ?? "most_frequent"}
                 onChange={(e) =>
@@ -173,6 +177,7 @@ export function PrepOptions({
             <div className="space-y-1">
               <Label className="text-xs">Categories</Label>
               <select
+                aria-label="Categories"
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={value.encoding ?? "onehot"}
                 onChange={(e) => set({ encoding: e.target.value as "onehot" | "ordinal" })}
@@ -225,6 +230,7 @@ export function PrepOptions({
           {Array.isArray(value.target_clip) ? (
             <div className="flex items-center gap-2 text-xs">
               <Input
+                aria-label="Lowest percentile"
                 type="number"
                 min={0}
                 max={50}
@@ -236,6 +242,7 @@ export function PrepOptions({
               />
               <span>to</span>
               <Input
+                aria-label="Highest percentile"
                 type="number"
                 min={50}
                 max={100}

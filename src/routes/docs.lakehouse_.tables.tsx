@@ -1,5 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { C, Callout, DocLink, DocsHeader, H2, NextPrev, P } from "@/components/docs/DocsShell";
+import {
+  C,
+  Callout,
+  DocLink,
+  DocsHeader,
+  H2,
+  NextPrev,
+  P,
+  Prereqs,
+} from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/tables")({
   head: () => ({
@@ -36,6 +45,29 @@ function LakehouseTablesPage() {
         Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. What happens to a table
         over its life, and how to look after it.
       </P>
+
+      <H2 id="tables-prereqs">Before you begin</H2>
+      <Prereqs
+        items={[
+          <>
+            A table in a schema you own or were given, so it has a history to read. The tutorial{" "}
+            <DocLink to="/docs/lakehouse" hash="first-table">
+              Your first table in ten minutes
+            </DocLink>{" "}
+            makes one and changes it, which is enough for every section here.
+          </>,
+          <>
+            For a materialized view, a query in the Lakehouse editor whose answer you want kept:{" "}
+            <strong>Save as view</strong> sits beside <strong>Explain</strong>. Its scheduled
+            refreshes ride the app&apos;s scheduler, as dashboard refreshes do, so nothing else is
+            needed.
+          </>,
+          <>
+            Nothing for maintenance or the integrity check: both run on their own, the first every
+            hour and the second each time the table list loads.
+          </>,
+        ]}
+      />
 
       <H2 id="history">A table&apos;s history and what changed</H2>
       <P>

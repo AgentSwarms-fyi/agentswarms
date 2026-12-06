@@ -811,6 +811,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "interactive-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "interactive",
         "text": "Making it interactive",
         "level": 2
@@ -890,6 +895,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".client.com",
       "EMEA-2025-100111",
       "LANG",
+      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "REPORT_EMAIL_DOMAINS",
       "RESEND_API_KEY",
       "SMTP_HOST",
@@ -905,6 +911,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "paginated",
         "text": "Paginated reports",
         "level": 2
+      },
+      {
+        "id": "report-prereqs",
+        "text": "Before you begin",
+        "level": 3
       },
       {
         "id": "report-blocks",
@@ -1038,6 +1049,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "36",
       "Heatwave",
       "NY",
+      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "US-NY",
       "annotations",
       "area",
@@ -1102,6 +1114,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "range",
       "rules",
       "running",
+      "saas_sales",
       "sankey",
       "scale",
       "scatter",
@@ -1123,6 +1136,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "zoomBar"
     ],
     "headings": [
+      {
+        "id": "visuals-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "charts",
         "text": "Chart types — all 38, with required fields",
@@ -1514,6 +1532,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [],
     "headings": [
       {
+        "id": "assistant-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "assistant",
         "text": "What it knows and answers",
         "level": 2
@@ -1570,6 +1593,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "keyboard",
         "text": "Working from the keyboard",
         "level": 2
+      },
+      {
+        "id": "field-names",
+        "text": "Every field says what it is",
+        "level": 3
       }
     ]
   },
@@ -1605,6 +1633,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Everything that ran for you in one list: pipelines, workflows, swarms, scheduled emails, training, notebooks, monitors and evaluations, and the fixes the platform can make for what keeps failing.",
     "terms": [],
     "headings": [
+      {
+        "id": "runs-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "runs",
         "text": "Everything that ran, in one list",
@@ -2572,6 +2605,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "operating-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "observability",
         "text": "Observability, logs, audit and IAM",
         "level": 2
@@ -2600,6 +2638,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "*/15",
       ";use_ssl=true;token=…",
+      "DISABLE_INPROCESS_SCHEDULER",
       "ETL_CONTINUOUS_RESTART_BACKOFF_SECONDS",
       "ETL_CONTINUOUS_ROLLOVER_MINUTES",
       "ETL_TRIGGER_PER_MIN",
@@ -2626,6 +2665,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "setup.sh"
     ],
     "headings": [
+      {
+        "id": "running-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "how-it-runs",
         "text": "How a run executes",
@@ -3384,6 +3428,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "indexing-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "pipeline",
         "text": "What happens on ingest",
         "level": 2
@@ -3442,6 +3491,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "recipes-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "recipes",
         "text": "Configuration by what you are indexing",
         "level": 2
@@ -3479,6 +3533,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Sharing a knowledge base, and access scopes on each source so a document reaches only the people its source allows.",
     "terms": [],
     "headings": [
+      {
+        "id": "kb-sharing-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "sharing",
         "text": "Sharing and access",
@@ -3713,6 +3772,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "security-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "policies",
         "text": "Row and column security",
         "level": 2
@@ -3739,6 +3803,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Sharing lakehouse tables",
     "description": "Using lakehouse tables from other tools, sharing tables outside the platform with personal data handled, and reading and publishing Iceberg tables.",
     "terms": [
+      "/api/delta-sharing",
       "/v1/oauth/tokens",
       "LAKEHOUSE_S3_PUBLIC_ENDPOINT",
       "SHARE_URL_EXPIRY_SECONDS",
@@ -3754,9 +3819,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "lakehouse.iceberg.private_path.refused",
       "lakehouse.iceberg.publish",
       "lakehouse.iceberg.refresh",
-      "lakehouse.iceberg.time_travel"
+      "lakehouse.iceberg.time_travel",
+      "localhost"
     ],
     "headings": [
+      {
+        "id": "sharing-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "ecosystem",
         "text": "Across the ecosystem",
@@ -3791,6 +3862,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "record_count"
     ],
     "headings": [
+      {
+        "id": "tables-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "history",
         "text": "A table's history and what changed",
@@ -4056,6 +4132,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "sandbox"
     ],
     "headings": [
+      {
+        "id": "operations-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "sharing",
         "text": "Sharing and governance",
@@ -4629,6 +4710,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "claude-sonnet-5-5",
       "claude_aws",
       "compartmentId",
+      "ctx",
       "endpoint",
       "fingerprint",
       "gemini",
@@ -4645,6 +4727,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ollama",
       "openai",
       "openrouter",
+      "out",
       "privateKeyPem",
       "prod-chat",
       "projectId",
@@ -4663,6 +4746,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "wrkspc_01AbCdEf23GhIj"
     ],
     "headings": [
+      {
+        "id": "models-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "byok",
         "text": "Bring your own key",
@@ -5031,6 +5119,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "reports_to"
     ],
     "headings": [
+      {
+        "id": "modelling-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "types",
         "text": "Object types: the nouns",
@@ -5788,6 +5881,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/api/health",
       "/api/health/ready",
       "/tmp",
+      "ADMIN_EMAIL",
+      "ADMIN_PASSWORD",
       "AGENTSWARMS_REGISTRY",
       "AGENTSWARMS_VERSION",
       "APP_ROLE=analytics",
@@ -5837,6 +5932,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "helm",
       "kubectl",
       "oci-bv",
+      "openssl",
       "resources.limits.cpu",
       "restricted",
       "runAsNonRoot",
@@ -5853,6 +5949,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "kubernetes-overview",
         "text": "Kubernetes",
         "level": 2
+      },
+      {
+        "id": "kubernetes-prereqs",
+        "text": "Before you begin",
+        "level": 3
       },
       {
         "id": "helm-chart",
@@ -5902,6 +6003,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Scaling from one machine to many, keeping every service available, data residency, and the checks to make before exposing an instance.",
     "terms": [
       "--cpus=2",
+      ".env",
       "/api/health",
       "/api/health/ready",
       "/api/health/ready?scope=local",
@@ -5921,6 +6023,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "region"
     ],
     "headings": [
+      {
+        "id": "operations-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "scaling",
         "text": "Scaling",
@@ -6551,13 +6658,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "One semantic model built step by step: a fact table and a metric, dimensions, a join, the grain stated, a derived metric, what the agent sees, and certifying and sharing it.",
     "terms": [
       "NULLIF",
-      "certified",
       "customers",
       "many_to_one",
       "net_revenue",
-      "orders"
+      "orders",
+      "region"
     ],
     "headings": [
+      {
+        "id": "example-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "worked",
         "text": "Worked example — one model, start to finish",
@@ -6712,6 +6824,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "practice-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "practice",
         "text": "Practical advice",
         "level": 2
@@ -6785,6 +6902,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ytd"
     ],
     "headings": [
+      {
+        "id": "trust-checks-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "trust",
         "text": "Trust checks — grain, measurement, assertions",
@@ -7209,6 +7331,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "nodes-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
         "id": "flow-state",
         "text": "Flow state and templating",
         "level": 2
@@ -7328,6 +7455,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "outputVar"
     ],
     "headings": [
+      {
+        "id": "patterns-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "patterns",
         "text": "Patterns that recur",

@@ -251,7 +251,7 @@ export function BiModelSelect({
         }}
         disabled={disabled || integrations === null}
       >
-        <SelectTrigger className="h-8 w-[45%] min-w-0 shrink-0 text-xs">
+        <SelectTrigger aria-label="Provider" className="h-8 w-[45%] min-w-0 shrink-0 text-xs">
           <SelectValue placeholder={integrations === null ? "Loading…" : "Provider"} />
         </SelectTrigger>
         <SelectContent>
@@ -298,6 +298,7 @@ export function BiModelSelect({
           <div className="flex items-center gap-2 border-b px-3">
             <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
+              aria-label="Search models"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search models…"

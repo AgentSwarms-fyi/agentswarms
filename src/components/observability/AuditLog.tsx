@@ -327,6 +327,7 @@ export function AuditLog() {
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label={isAdmin ? "Search user, resource, detail" : "Search resource, detail"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={isAdmin ? "Search user, resource, detail…" : "Search resource, detail…"}
@@ -334,7 +335,7 @@ export function AuditLog() {
           />
         </div>
         <Select value={action} onValueChange={setAction}>
-          <SelectTrigger className="h-8 w-44 text-xs">
+          <SelectTrigger aria-label="Activity type" className="h-8 w-44 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -368,6 +369,7 @@ export function AuditLog() {
         {isAdmin && (
           <span className="flex items-center gap-1.5">
             <Input
+              aria-label="Retention window in days"
               value={retentionInput}
               onChange={(e) => setRetentionInput(e.target.value)}
               className="h-7 w-16 text-xs"

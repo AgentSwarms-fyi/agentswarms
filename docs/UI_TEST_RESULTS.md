@@ -15,6 +15,32 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-06 — R619–R620: every form field says what it is; the Graph tab names its model
+
+Driven on the 8080 stack, signed in as the owner, in the Browser pane. Names read from the page's accessibility tree (`read_page`, `find`) and, for every page in the menu, by a script run in the page that lists each visible text box, list, switch, checkbox, radio, slider and code editor with no name from `aria-label`, `aria-labelledby`, a linked or wrapping label, or (for a radio, checkbox or switch) its own text. Before: the report designer while writing the paginated report tutorial (the bae06cc4 build). After: the R619 build (up at 09:14 UTC, 6 December; the 749 named controls, without the sweep fixes below), then the sweep-fix build (ready 11:46 UTC).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| BI → Reports → **R508 purchase order** | Before: the designer's fields | **Bug:** the heading's text box, a spacer's height, Max rows, Size, Orientation and Margin read *edit text* or *combo box*; the words beside them were a `<Label>` linked to nothing |
+| Same report | After: `read_page` | **Fixed:** *Report name*, *Size*, *Orientation*, *Margin (pt)*, *Header left* … *Footer right*, *Parameter name*, *Parameter label*, and the parameter list *Order* |
+| Same report, page preview | After: buttons without a name | **Bug:** five nameless buttons: the preview's picture and barcode blocks (a table block's name was every cell of it); the block list's *Move up*, *Move down* and *Delete block* read the same on every row |
+| Every page in the menu (46, from Dashboard to Developer runtime), plus Search and Docs | After: the in-page check | 47 of the 48 with nothing unnamed. **Bug:** AI Budgets, the cap's *USD / month* box (an `AmountInput` wrapper, which the source scan skipped because it passes its props on). **Bug:** the collapsed sidebar's sign-out button, an icon with no name |
+| ETL Pipelines → **orders_incremental** (code pipeline) | After | **Bug:** the code editor is a nameless text box (CodeMirror draws its own) |
+| ETL Pipelines → **r292_preview**, the *Storage target* step | After | *Label*, *Bucket (Data Catalog storage source)*, *Dataset*, *Table*, *Table format*, *File format*, *Write mode*, *Schema drift* |
+| Same pipeline, *Custom Python* step | After | *Label*, *Body of extract()* |
+| Agent Builder, **New agent** | After: the General and Memory tabs | *Name \**, *Description*, *System prompt*; skill checkboxes named by their wrapping label; *Enable short-term memory*, *Sliding window* (slider), *Auto-summarize older turns*, *Chat history retention in days*, *Enable long-term memory*, *Auto-extract after each turn*, *Recall top-K*, *Max stored items*. Closed untouched |
+| Admin → IAM | After | *Search by email or name* |
+| BI → Data preparation, **Carrier scorecard · Sample** | After: Columns tab | Twenty rows, each named for its column: *Include supply_shipments.Carrier*, *Output name for supply_shipments.Carrier*, *Type for supply_shipments.Carrier* |
+| Same flow, Steps tab (an aggregate step) | After | *Calculation for On Time Pct*, *Column for On Time Pct*; **Bug:** five boxes all named *Measure name*. A scan of the source for fixed names inside list loops then found 32 more (an ontology type's *Property name*, *Type*, *Required* on every property; a semantic model's dimensions, metrics and assertions; a SQL model's tests) |
+| AI Budgets | After the sweep fixes: the in-page check, sidebar collapsed | **Fixed:** the cap box reads *USD / month*; 49 controls, none unnamed; the collapsed rail's icon reads *Sign out* |
+| BI → Reports → **R508 purchase order** | After the sweep fixes | **Fixed:** the preview's blocks read *Picture · R508 Supply logo*, *Fields · Details*, *Table*, *Barcode · {{order_id}}* (twice); the list's buttons *Move Picture · R508 Supply logo up*, *… down*, *Delete Picture · R508 Supply logo*, and so on per block. The two barcode blocks, one a QR code, shared a name; `blockName()` now says *QR code* for one (unit-tested, 8080 after the next build) |
+| ETL Pipelines → **orders_incremental** | After the sweep fixes | **Fixed:** the code editor reads *Pipeline code* |
+| Developer workspace → **LangChain fundamentals** (sample) | After the sweep fixes | **Fixed:** all 9 code cells named, *Cell 2 code*, *Cell 4 code* …, matching the *#2*, *#4* the page prints over each (text cells between them); the in-page check finds nothing unnamed |
+| MCP Builder → **R99 hello** | After the sweep fixes | **Fixed:** the code editor reads *Server code*. **Seen:** the list's nine *Open* links all read *Open*; each now names its server (8080 after the next build). A source scan found 114 more links and buttons drawn per row under one fixed word, left for their own round |
+| BI → Data preparation → **Carrier scorecard · Sample**, Steps | After the sweep fixes | **Fixed:** *Name of measure 1* … *5*, *Calculation for Shipments*, *Column for On Time Pct*, *Remove the measure Damage Pct*; the in-page check finds nothing unnamed |
+| Semantic Layer → **Revenue** | After the sweep fixes, Fields tab | **Fixed:** *Dimension name (row 1)*, *Dimension type (row 1)*, *Agent details for dimension region* … through row 5 |
+| Knowledge Base, the **Test** knowledge base (no graph), Graph tab | R620 | **Fixed:** "Extraction reads each document with the default model, set under Admin → Developer runtime → AI services, through your own connection to its provider when you have one. That model must be on an OpenAI-compatible provider." No Gemini model named anywhere on the page |
+
 ## 2026-12-06 — R616–R618: an MCP server's name, a stopped one kept by agents, and a failed call badged
 
 Driven on the 8080 stack, signed in as the owner, in a fronted tab in the Browser pane at its own size. Before: the cb819b7c build (up at 02:07 UTC, 6 December; not these rounds), running the MCP tutorial from a new server. After: the R616–R617 build (up at 04:25 UTC, 6 December; with the MCP tutorial, without R618), then the R618 build (up at 06:29 UTC, 6 December; without R619's report designer names).

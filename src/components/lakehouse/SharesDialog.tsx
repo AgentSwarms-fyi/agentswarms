@@ -258,6 +258,7 @@ export function SharesDialog({
               <div className="min-w-40 flex-[2] space-y-1">
                 <Label className="text-xs">Description</Label>
                 <Input
+                  aria-label="Description"
                   value={newDescription}
                   placeholder="Quarterly revenue for the auditors"
                   onChange={(e) => setNewDescription(e.target.value)}
@@ -442,6 +443,7 @@ export function SharesDialog({
                       <div className="space-y-1">
                         <Label className="text-xs">Shared as (optional)</Label>
                         <Input
+                          aria-label="Shared as (optional)"
                           value={sharedAs}
                           placeholder="same name"
                           onChange={(e) => setSharedAs(e.target.value)}
@@ -462,6 +464,7 @@ export function SharesDialog({
                           Masked columns (optional, comma-separated)
                         </Label>
                         <Input
+                          aria-label="Masked columns (optional, comma-separated)"
                           value={masked}
                           placeholder="email, phone"
                           onChange={(e) => setMasked(e.target.value)}
@@ -473,7 +476,7 @@ export function SharesDialog({
                           value={maskStyle}
                           onValueChange={(v) => setMaskStyle(v as "null" | "hash")}
                         >
-                          <SelectTrigger className="h-8">
+                          <SelectTrigger aria-label="How masked" className="h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -606,6 +609,7 @@ export function SharesDialog({
                       <div className="space-y-1">
                         <Label className="text-xs">Recipient email (binds @me)</Label>
                         <Input
+                          aria-label="Recipient email (binds @me)"
                           value={recipient}
                           placeholder="optional"
                           onChange={(e) => setRecipient(e.target.value)}
@@ -614,6 +618,7 @@ export function SharesDialog({
                       <div className="space-y-1">
                         <Label className="text-xs">Expires in days</Label>
                         <Input
+                          aria-label="Expires in days"
                           value={expiresDays}
                           placeholder="never"
                           inputMode="numeric"

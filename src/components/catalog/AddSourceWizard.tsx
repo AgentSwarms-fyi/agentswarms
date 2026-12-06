@@ -515,7 +515,7 @@ export function AddSourceWizard({
               <div className="space-y-1.5">
                 <Label className="text-xs">Connection</Label>
                 <Select value={connectionId} onValueChange={setConnectionId}>
-                  <SelectTrigger className="h-9 text-sm">
+                  <SelectTrigger aria-label="Connection" className="h-9 text-sm">
                     <SelectValue
                       placeholder={
                         connections === null
@@ -670,6 +670,7 @@ export function AddSourceWizard({
                 <div className="space-y-1.5">
                   <Label className="text-xs">Catalog URI</Label>
                   <Input
+                    aria-label="Catalog URI"
                     value={icebergUri}
                     onChange={(e) => setIcebergUri(e.target.value)}
                     className="h-9 font-mono text-xs"
@@ -682,6 +683,7 @@ export function AddSourceWizard({
                 <div className="space-y-1.5">
                   <Label className="text-xs">Warehouse (optional)</Label>
                   <Input
+                    aria-label="Warehouse (optional)"
                     value={icebergWarehouse}
                     onChange={(e) => setIcebergWarehouse(e.target.value)}
                     className="h-9 text-sm"
@@ -718,7 +720,7 @@ export function AddSourceWizard({
                       value={provider}
                       onValueChange={(v) => pickProvider(v as StorageProvider)}
                     >
-                      <SelectTrigger className="h-9 text-sm">
+                      <SelectTrigger aria-label="Provider" className="h-9 text-sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -733,6 +735,7 @@ export function AddSourceWizard({
                   <div className="space-y-1.5">
                     <Label className="text-xs">Region</Label>
                     <Input
+                      aria-label="Region"
                       value={region}
                       onChange={(e) => setRegion(e.target.value)}
                       className="h-9 text-sm"
@@ -762,6 +765,7 @@ export function AddSourceWizard({
                       {provider === "azure" ? "Container" : "Bucket"}
                     </Label>
                     <Input
+                      aria-label={provider === "azure" ? "Container" : "Bucket"}
                       value={bucket}
                       onChange={(e) => {
                         setBucket(e.target.value);
@@ -774,6 +778,7 @@ export function AddSourceWizard({
                   <div className="space-y-1.5">
                     <Label className="text-xs">Prefix (optional)</Label>
                     <Input
+                      aria-label="Prefix (optional)"
                       value={prefix}
                       onChange={(e) => setPrefix(e.target.value)}
                       className="h-9 text-sm"

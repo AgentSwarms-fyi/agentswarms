@@ -156,6 +156,7 @@ export function DeleteDatasetDialog({
                 Type <span className="font-mono">{target?.name}</span> to confirm
               </Label>
               <Input
+                aria-label={`Type ${target?.name ?? "the dataset name"} to confirm`}
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder={target?.name}

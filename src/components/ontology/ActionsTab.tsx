@@ -429,6 +429,7 @@ function ActionTypeDialog(props: {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" hint="snake_case">
             <Input
+              aria-label="Name"
               value={a.name}
               onChange={(e) => set({ name: e.target.value })}
               className="font-mono"
@@ -437,6 +438,7 @@ function ActionTypeDialog(props: {
           </Field>
           <Field label="Label">
             <Input
+              aria-label="Label"
               value={a.label ?? ""}
               onChange={(e) => set({ label: e.target.value || undefined })}
               placeholder="Update order status"
@@ -447,7 +449,7 @@ function ActionTypeDialog(props: {
               value={a.objectType}
               onValueChange={(v) => set({ objectType: v, parameters: [] })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="On">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -461,7 +463,7 @@ function ActionTypeDialog(props: {
           </Field>
           <Field label="Does">
             <Select value={a.kind} onValueChange={(v) => set({ kind: v as ActionType["kind"] })}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Does">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -523,6 +525,7 @@ function ActionTypeDialog(props: {
             className="sm:col-span-2"
           >
             <Input
+              aria-label="Only when"
               value={a.criteria ?? ""}
               onChange={(e) => set({ criteria: e.target.value || undefined })}
               className="font-mono text-xs"
@@ -531,6 +534,7 @@ function ActionTypeDialog(props: {
           </Field>
           <Field label="Description" className="sm:col-span-2">
             <Textarea
+              aria-label="Description"
               value={a.description ?? ""}
               onChange={(e) => set({ description: e.target.value || undefined })}
               rows={2}
@@ -548,7 +552,7 @@ function ActionTypeDialog(props: {
               value={a.agentMode}
               onValueChange={(v) => set({ agentMode: v as ActionType["agentMode"] })}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Agents">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
