@@ -162,8 +162,10 @@ function ParamRow({
       ) : null}
       <div className="space-y-0.5">
         <Label className="text-[10px] text-muted-foreground">Default</Label>
+        {/* Its own id: the same parameter's control above the page has the plain one. */}
         <BiParamControl
-          param={{ ...param, label: "" }}
+          param={{ ...param, id: `${param.id}-default`, label: "" }}
+          name={`Default for ${param.label || param.name}`}
           value={param.default}
           onChange={(v) => {
             if (isValidParamValue(param, v)) onChange({ ...param, default: v });

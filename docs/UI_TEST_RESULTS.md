@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-06 — After the R621–R623 build: the fixes on screen, and a report's Default box named (R624)
+
+Driven on the 8080 stack rebuilt from 8ec0e350, signed in as the owner, in the Browser pane. The pane's page reported itself hidden, so a closed menu's exit animation never ran and left the page refusing clicks; the entry says where that animation was finished by hand.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| BI, Reports, **Regional sales pack** | Opened the saved report | Totals: *Orders 2,098*, *Units 16,033*, *Sales 1,043,887.01*. The four-digit count no longer prints like a year (R623) |
+| Same report, Parameters, **Add**, kind **List** | Chose List from the kind menu | The options box is empty and shows its example (`EMEA` / `AMER \| Americas`); no stray *A* (R623). The bar above the page offers no box for a list with no options |
+| Same report, **Save** with that list empty | Pressed Save (after finishing the menu's exit animation) | Refused: *The list Parameter 2 has no options: write one per line, such as EMEA, or AMER \| Americas*. Still *Unsaved changes* |
+| Same report | Removed *param_2* | Back to the saved report, no *Unsaved changes*; nothing saved |
+| Same report, a page sweep for unnamed controls | Script run in the page | **Bug (R624):** one combobox with no name: the Region parameter's **Default** box. The designer hides that box's label and the label was its name; a text or date parameter's Default box also took the same `id` as its box above the page. Fixed and tested here (`reportParamNames.test.ts`); reaches 8080 with the next build |
+| Developer workspace, **My Python notebook** | Read the cell buttons | *Edit cell 1*, *Move cell 1 up*, *Delete cell 1*, *Run cell 2*, *Add Code below cell 2*, through cell 6. The R621 bug (*Run cell (Shift+Enter)* on every cell) is gone. Repeated names left: *Copy code to clipboard* on two code samples in the help panel, and the same link in the sidebar and the header |
+| Sample notebook, **LangChain fundamentals** | Read the cell buttons | *Run cell 2*, *Run cell 4* … *Run cell 16*: one per code cell, numbered by position |
+| Docs | `/docs/bi/reports#first-report`, `/docs/self-hosting/aws#tiny`, `/docs/account` | The tutorial's step reads *The options box shows its example*, as the designer now does. The AWS page has the one-machine section (before, deploy, trade-offs, backups, upgrades) and *The smallest highly available size*. Account has Before you begin, *at least 6 characters, the same twice*, and the budget cap enforced only with `ENFORCE_BUDGET_CAP` |
+
+Not exercised: **Export PDF** (downloads a file). The Configuration page's *Where a setting goes* was written after this build began and reaches 8080 with the next one.
+
 ## 2026-12-06 — R621 and R623: row buttons name their row; a report's list parameter and its four-digit counts
 
 Driven on the 8080 stack, signed in as the owner, in the Browser pane, with visible clicks. Names read from the accessibility tree (`read_page`, `find`) and by a script run in the page that counts the names of visible buttons and links repeated three times or more (menus and hidden parts left out).

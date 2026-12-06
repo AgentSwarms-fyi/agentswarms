@@ -5492,7 +5492,9 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "qdrant",
       "resources.limits.cpu",
       "spark-connect",
-      "valkey"
+      "tiny",
+      "valkey",
+      "xsmall"
     ],
     "headings": [
       {
@@ -5829,11 +5831,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "WAREHOUSE_QUEUE_TIMEOUT_MS",
       "X-Forwarded-For",
       "agentswarms:purpose=credential-data-key",
+      "app_env",
       "auto",
       "docs/KEY_MANAGEMENT.md",
+      "ecs",
+      "eks",
       "email_send_log",
       "env",
       "eval",
+      "extraEnv",
       "function",
       "http://127.0.0.1:8091",
       "http://js-sandbox:8091",
@@ -5847,11 +5853,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "onboarding@resend.dev",
       "openrouter/google/gemini-2.5-flash",
       "script-src",
+      "smtp",
+      "tiny",
       "true",
+      "vm",
       "web_browse",
       "yes"
     ],
     "headings": [
+      {
+        "id": "where-settings-go",
+        "text": "Where a setting goes",
+        "level": 2
+      },
       {
         "id": "env",
         "text": "Environment reference",

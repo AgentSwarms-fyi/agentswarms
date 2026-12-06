@@ -521,7 +521,13 @@ development branch and may be ahead of the latest tag.
     policy's description.
   - The AWS page (and `docs/deploy/AWS.md`) has the new sizes, a section on
     the smallest HA size, and one on one machine: deploying it, what it gives
-    up, backups and restoring, upgrades.
+    up, backups and restoring, upgrades. The Self-hosting overview and
+    `DEPLOYMENT.md` point to both sizes.
+- **Where a setting goes** (Self-hosting → Configuration). One table names the
+  file or Terraform variable that takes a setting for each way of running the
+  platform (Compose, `npm run dev`, and the AWS `tiny`, `ecs`, `vm` and `eks`
+  roots) and what makes it take effect, with a warning that `app_env` ends up
+  in Terraform state and so is no place for a secret.
 - **Tutorial: build a tool server for an agent** (MCP guide). Deploy the Hello
   world server, call a tool by hand, register it for your agents, and watch an
   agent call it warm and from cold, run end to end on a real install: the
@@ -1344,6 +1350,11 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A report parameter's Default box has a name** (R624). In the report
+  designer it was read out as an unnamed control, since the card hides the
+  parameter's label there and that label was its name; it is now _Default for
+  Region_, with an id of its own instead of the one the box above the page
+  uses. Found by a sweep of the page on a real install.
 - **A report's list parameter starts empty, and a count of 2,098 orders reads
   2,098** (R623). Both found running the paginated report tutorial on a real
   install.

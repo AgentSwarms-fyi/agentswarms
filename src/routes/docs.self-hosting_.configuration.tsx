@@ -53,6 +53,80 @@ function SelfHostingConfigurationPage() {
         settings that fit each way of running the platform.
       </P>
 
+      <H2 id="where-settings-go">Where a setting goes</H2>
+      <P>
+        Every setting below is an environment variable the server reads at startup. Where you write
+        it, and what makes it take effect, depends on how the instance runs:
+      </P>
+      <Table
+        headers={["The instance runs as", "Write the setting in", "It takes effect when"]}
+        rows={[
+          [
+            "Docker Compose, on a laptop or one VM",
+            <>
+              <C key="a">.env</C> in the checkout
+            </>,
+            <>
+              <C key="b">docker compose up -d</C> recreates the containers whose settings changed
+            </>,
+          ],
+          [
+            <>
+              <C key="a">npm run dev</C>
+            </>,
+            <>
+              <C key="b">.env</C>
+            </>,
+            "You restart the dev server",
+          ],
+          [
+            <>
+              AWS, one machine (<C key="a">tiny</C>)
+            </>,
+            <>
+              <C key="b">app_env</C> in Terraform
+            </>,
+            "terraform apply: Session Manager writes it into the machine's .env and restarts what changed",
+          ],
+          [
+            <>
+              AWS, <C key="a">ecs</C>
+            </>,
+            <>
+              <C key="b">app_env</C> in Terraform
+            </>,
+            "terraform apply registers new task definitions, and the services roll",
+          ],
+          [
+            <>
+              AWS, <C key="a">vm</C>
+            </>,
+            <>
+              <C key="b">app_env</C> in Terraform
+            </>,
+            "terraform apply makes a new launch template version, and an instance refresh replaces the VMs, half at a time",
+          ],
+          [
+            <>
+              AWS, <C key="a">eks</C>, or the Helm chart anywhere
+            </>,
+            <>
+              <C key="b">app_env</C> in Terraform, which becomes the chart&apos;s{" "}
+              <C key="c">extraEnv</C>
+            </>,
+            "The Helm upgrade rolls the pods",
+          ],
+        ]}
+      />
+      <Callout kind="warn" title="Keep secrets out of app_env">
+        On AWS, <C>app_env</C> lands in Terraform&apos;s state and in the task definitions or launch
+        templates, where anyone who can read those can read it. The deployment&apos;s own secrets
+        are made in AWS and never pass through Terraform. A model provider&apos;s key is added in
+        the app (<DocLink to="/docs/models">Models &amp; providers</DocLink>), which keeps it
+        encrypted; on <C>vm</C>, <C>ecs</C> and <C>eks</C> a mail password is given as the ARN of a
+        Secrets Manager secret (<C>smtp</C>).
+      </Callout>
+
       <H2 id="env">Environment reference</H2>
       <P>
         The variables you are most likely to set, grouped by what they do. Only the first group is

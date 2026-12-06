@@ -26,6 +26,8 @@ type ControlProps = {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  /** What a screen reader calls the control, when its shown label is not that (a report's Default box shows none). */
+  name?: string;
 };
 
 /**
@@ -33,7 +35,7 @@ type ControlProps = {
  * keystroke — typing 15 would otherwise run every widget for 1 first — and a
  * number outside the range or off its steps goes back to the last good one.
  */
-function NumberParam({ param, value, onChange, disabled }: ControlProps) {
+function NumberParam({ param, value, onChange, disabled, name }: ControlProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const id = `param-${param.id}`;
   const commit = () => {
@@ -56,7 +58,7 @@ function NumberParam({ param, value, onChange, disabled }: ControlProps) {
         step={param.step}
         value={draft ?? value}
         disabled={disabled}
-        aria-label={param.label}
+        aria-label={name ?? param.label}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -73,7 +75,7 @@ function NumberParam({ param, value, onChange, disabled }: ControlProps) {
 }
 
 /** A slider: the value follows the thumb, and applies when it is let go. */
-function SliderParam({ param, value, onChange, disabled }: ControlProps) {
+function SliderParam({ param, value, onChange, disabled, name }: ControlProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? Number(value);
   return (
@@ -91,7 +93,7 @@ function SliderParam({ param, value, onChange, disabled }: ControlProps) {
         step={param.step}
         value={[shown]}
         disabled={disabled}
-        aria-label={param.label}
+        aria-label={name ?? param.label}
         onValueChange={([n]) => setDraft(n)}
         onValueCommit={([n]) => {
           setDraft(null);
@@ -114,13 +116,8 @@ export function BiParamControl({
   onChange,
   disabled,
   compact = false,
-}: {
-  param: BiParamConfig;
-  value: string;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-  compact?: boolean;
-}) {
+  name,
+}: ControlProps & { compact?: boolean }) {
   const id = `param-${param.id}`;
   if (param.control === "text") {
     return (
@@ -133,7 +130,7 @@ export function BiParamControl({
           value={value}
           maxLength={200}
           disabled={disabled}
-          aria-label={param.label}
+          aria-label={name ?? param.label}
           onChange={(e) => onChange(e.target.value)}
           className="h-7 min-w-[8rem] max-w-[14rem] flex-1 text-xs"
         />
@@ -141,10 +138,26 @@ export function BiParamControl({
     );
   }
   if (param.control === "number") {
-    return <NumberParam param={param} value={value} onChange={onChange} disabled={disabled} />;
+    return (
+      <NumberParam
+        param={param}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        name={name}
+      />
+    );
   }
   if (param.control === "slider") {
-    return <SliderParam param={param} value={value} onChange={onChange} disabled={disabled} />;
+    return (
+      <SliderParam
+        param={param}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        name={name}
+      />
+    );
   }
   if (param.control === "date") {
     return (
@@ -158,7 +171,7 @@ export function BiParamControl({
           type="date"
           value={value}
           disabled={disabled}
-          aria-label={param.label}
+          aria-label={name ?? param.label}
           onChange={(e) => e.target.value && onChange(e.target.value)}
           className="h-7 min-w-[8.5rem] max-w-[11rem] flex-1 text-xs"
         />
@@ -173,7 +186,7 @@ export function BiParamControl({
           value={value}
           onValueChange={onChange}
           disabled={disabled}
-          aria-label={param.label}
+          aria-label={name ?? param.label}
           className={cn(compact ? "flex flex-wrap gap-3" : "grid gap-1")}
         >
           {(param.options ?? []).map((o) => (
@@ -192,7 +205,7 @@ export function BiParamControl({
       <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
           className="h-7 min-w-[6rem] max-w-[11rem] flex-1 text-xs"
-          aria-label={param.label}
+          aria-label={name ?? param.label}
         >
           <SelectValue />
         </SelectTrigger>
