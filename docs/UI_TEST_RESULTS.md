@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-07 — R624 and R625 on screen: the Default box's name, and a picture too big for a report
+
+Driven on the 8080 stack rebuilt from bf4e3cfa (R624, R625 and the reports guide's field lists), signed in as the owner, in the Browser pane.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| BI, Reports, **Regional sales pack** | A script run in the page counting controls with no name and repeated ids | 16 controls, none without a name; no id repeated. The Region parameter's Default box is *Default for Region* (R624) |
+| Same report, **Picture** block | Added the block, then gave its file box a 2.3 MB PNG (made in the page and handed to the box as a browser does after a choice; the pane cannot drive the system's file chooser) | Under the box, in red: *photo.png is 2.3 MB; a report keeps a picture of up to about 1 MB. Make it smaller, or give its https address instead.* The box reads *No file chosen* and the block *No picture chosen* (R625; it used to do nothing at all) |
+| Same report | **Delete Picture** | Back to the saved report, no *Unsaved changes*; nothing saved |
+| Docs, `/docs/bi/reports` | Read the page | The parameter card's fields (*0 to 1,000,000*), Fields block (*Pairs across the page*), Picture (*photo.jpg is 2.3 MB*), Page panel (*237 on A4 portrait*), Barcode (*Print the value under the bars*) and Generate with AI (*Replace the current blocks?*) |
+| Docs, `/docs/self-hosting/configuration#where-settings-go` | Read the section | The table of where a setting goes (six ways of running) and the warning *Keep secrets out of app_env* |
+
+Not exercised: a parameter left with no label (its box above the page now takes the parameter's name; held by `reportParamNames.test.ts`). The schedule form's field list and the IAM *Add user* section were written after this build began and reach 8080 with the next one.
+
 ## 2026-12-06 — After the R621–R623 build: the fixes on screen, and a report's Default box named (R624)
 
 Driven on the 8080 stack rebuilt from 8ec0e350, signed in as the owner, in the Browser pane. The pane's page reported itself hidden, so a closed menu's exit animation never ran and left the page refusing clicks; the entry says where that animation was finished by hand.
