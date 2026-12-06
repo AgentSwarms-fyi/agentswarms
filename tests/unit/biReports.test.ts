@@ -14,6 +14,7 @@ import {
   PAGE_SIZES,
   clampMargin,
   pageGeometry,
+  pictureFileProblem,
   sliceTable,
   substituteTokens,
   tableColumns,
@@ -476,5 +477,28 @@ describe("a report block whose widget holds only part of the data", () => {
     // A flowing table repeats its header on every page but must NOT repeat the
     // caveat, which would read as a fresh problem each time.
     expect(view).toContain("tableCaveat && slice.to >= rows.length");
+  });
+});
+
+describe("a picture file someone chooses (R624)", () => {
+  const dataUrl = (chars: number) => `data:image/png;base64,${"A".repeat(chars)}`;
+
+  it("is taken when its data fits", () => {
+    expect(pictureFileProblem({ name: "logo.png", size: 40_000 }, dataUrl(53_000))).toBeNull();
+  });
+
+  it("says why when it is too big, instead of leaving the block empty without a word", () => {
+    const why = pictureFileProblem({ name: "photo.jpg", size: 2_300_000 }, dataUrl(3_070_000));
+    expect(why).toBe(
+      "photo.jpg is 2.3 MB; a report keeps a picture of up to about 1 MB. Make it smaller, or give its https address instead.",
+    );
+  });
+
+  it("is what the designer's file box uses, and the box is emptied on a refusal", () => {
+    const src = readFileSync("src/components/bi/ReportDesignerParts.tsx", "utf8");
+    const editor = src.slice(src.indexOf("export function ImageBlockEditor"));
+    expect(editor).toContain("pictureFileProblem(file, src)");
+    expect(editor).toContain("reader.onerror");
+    expect(editor).not.toMatch(/IMAGE_MAX_CHARS\) return;/);
   });
 });

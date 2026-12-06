@@ -1350,11 +1350,23 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A picture too big for a report says so** (R625). Choosing a picture over
+  about 1 MB in the report designer did nothing at all: the file box showed
+  the file's name and the block stayed empty, with no word why. It now says,
+  for example, _photo.jpg is 2.3 MB; a report keeps a picture of up to about 1
+  MB. Make it smaller, or give its https address instead._, and empties the
+  box; a file the browser cannot read says that too. Found writing the
+  guide's field list for the Picture block, which the Paginated reports guide
+  now has for every block's settings, the Page panel and a parameter's card.
 - **A report parameter's Default box has a name** (R624). In the report
   designer it was read out as an unnamed control, since the card hides the
   parameter's label there and that label was its name; it is now _Default for
   Region_, with an id of its own instead of the one the box above the page
-  uses. Found by a sweep of the page on a real install.
+  uses. Found by a sweep of the page on a real install. A parameter left
+  without a label also gave its box above the page no name; that box now
+  takes the parameter's name. The guide's Parameters section lists every
+  field on a parameter's card, including that a Number chosen there takes
+  whole numbers from 0 to 1,000,000, so a larger identifier needs Text.
 - **A report's list parameter starts empty, and a count of 2,098 orders reads
   2,098** (R623). Both found running the paginated report tutorial on a real
   install.

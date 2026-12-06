@@ -56,9 +56,11 @@ describe("a report parameter's Default box", () => {
     expect(html).toContain('aria-label="Default for Until"');
   });
 
-  it("keeps the plain name for the box above the page", () => {
+  it("keeps the plain name for the box above the page, or the parameter's name without a label", () => {
     expect(html).toContain('aria-label="Region"');
     expect(html).toContain('aria-label="Until"');
+    expect(html).toContain('aria-label="note"');
+    expect(html).not.toContain('aria-label=""');
   });
 
   it("never shares an id with the parameter's box above the page", () => {

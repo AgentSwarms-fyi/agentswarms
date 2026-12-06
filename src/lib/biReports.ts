@@ -683,6 +683,20 @@ export const IMAGE_DATA_URL = /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-
 /** About 1 MB of picture, as a data URL. */
 export const IMAGE_MAX_CHARS = 1_400_000;
 
+/**
+ * Why a picture file someone chose cannot go in the report, or null. The
+ * designer used to drop a file over the limit without a word: the box kept
+ * the file's name and the block stayed empty.
+ */
+export function pictureFileProblem(
+  file: { name: string; size: number },
+  dataUrl: string,
+): string | null {
+  if (dataUrl.length <= IMAGE_MAX_CHARS) return null;
+  const mb = (file.size / 1_000_000).toFixed(1);
+  return `${file.name} is ${mb} MB; a report keeps a picture of up to about 1 MB. Make it smaller, or give its https address instead.`;
+}
+
 export function imageSourceProblem(src: string): string | null {
   if (!src) return "Choose a picture or give an https address";
   if (src.startsWith("data:")) {

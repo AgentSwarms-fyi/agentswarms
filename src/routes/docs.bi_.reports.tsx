@@ -299,13 +299,74 @@ function BiReportsPage() {
       <H3 id="report-params">Parameters: one report, any order or month</H3>
       <P>
         A report can take <strong>parameters</strong>, values chosen when it runs: an order number,
-        a month, a region. Define them under <strong>Parameters</strong> in the right-hand column.
-        Each has a name (what the report writes as <C>{"{{name}}"}</C>), a label, a kind and a
-        default. A parameter is <strong>Text</strong> (anything typed, up to 200 characters),{" "}
-        <strong>Date</strong>, <strong>Number</strong> or a <strong>List</strong> of values you
-        type, one per line, as <C>value | Label</C>. A name cannot be one of the tokens the report
-        fills itself, such as <C>page</C> or <C>date</C>.
+        a month, a region. Define them under <strong>Parameters</strong> at the foot of the
+        right-hand column: <strong>Add</strong> makes a card, up to 12 a report, and the bin on a
+        card removes it. Each card holds:
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            default: "param_1, param_2, … in turn",
+            limits:
+              "Lower-case letters, digits and _, starting with a letter; at most 41 characters. Not one of the names the report fills itself (page, pages, title, date, time), and not another parameter's.",
+            example: "region",
+            body: (
+              <>
+                What a query, a text block or the header writes as <C>{"{{region}}"}</C>. Letters
+                you type in capitals become lower case. A name the card does not accept is explained
+                in red under it, and <strong>Save</strong> refuses the report until it is fixed.
+              </>
+            ),
+          },
+          {
+            name: "Label",
+            default: "Parameter 1, Parameter 2, …",
+            example: "Region",
+            body: "What the bar above the pages shows beside the box. Left empty, the box has no caption and the name stands in for it where one is needed, as in Save's messages.",
+          },
+          {
+            name: "Kind",
+            default: "Text",
+            body: (
+              <>
+                <strong>Text</strong>: anything typed, up to 200 characters, on one line.{" "}
+                <strong>Date</strong>: a day from a calendar; choosing it sets the default to today.{" "}
+                <strong>Number</strong>: chosen here, a whole number from 0 to 1,000,000; a number
+                typed outside that, or with a fraction, goes back to the last one accepted, so give
+                a larger identifier, such as an order number past a million, a Text parameter.{" "}
+                <strong>List</strong>: one of the options below, from a drop-down. Changing the kind
+                resets the default to suit it.
+              </>
+            ),
+          },
+          {
+            name: "Options (List only)",
+            required: true,
+            limits: "At least one; Save refuses a list with none",
+            example: "EMEA | Europe, Middle East and Africa",
+            body: (
+              <>
+                One option a line: the value a query receives, then, after a bar, the label a reader
+                sees. A line with no bar is both. A new list starts empty, showing an example in
+                grey. Blank lines are skipped.
+              </>
+            ),
+          },
+          {
+            name: "Default",
+            body: (
+              <>
+                The value the report opens with and runs at until someone changes the bar, and the
+                value a schedule sends unless it sets its own. It accepts only what the kind does:
+                for a List, one of its options, and the first option when the default is not among
+                them.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
         The values sit in a bar above the pages. <strong>Run report</strong> runs every block that
         has a query with them. Each block remembers the values its rows came from, and saves them
@@ -342,6 +403,62 @@ function BiReportsPage() {
         (its title, or &ldquo;table&rdquo;) in the preview and the PDF alike, rather than a header
         over nothing.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Title",
+            example: "Lines",
+            body: "The block's name in the outline on the left, and the name a table with no rows prints.",
+          },
+          {
+            name: "Query",
+            default: "Local datasets",
+            body: (
+              <>
+                Where the SQL runs: <strong>Local datasets</strong> (the tables you uploaded or
+                built here) or one of your{" "}
+                <DocLink to="/docs/data/connections">warehouse connections</DocLink>, by name.
+              </>
+            ),
+          },
+          {
+            name: "SQL",
+            required: true,
+            example: 'SELECT * FROM saas_sales WHERE "Order ID" = {{order_id}}',
+            body: (
+              <>
+                The query, with any parameter written as <C>{"{{name}}"}</C>. The{" "}
+                <strong>Parameter</strong> button under the box lists the report&apos;s parameters
+                and puts the one you pick at the cursor; it shows once the report has one.
+              </>
+            ),
+          },
+          {
+            name: "Run",
+            body: "Runs the query for the values in the bar above the pages; greyed out while the box is empty. The line under it counts what came back, such as 14 row(s), 7 column(s).",
+          },
+        ]}
+      />
+      <P>A Fields block adds two settings under its query:</P>
+      <FieldList
+        items={[
+          {
+            name: "Pairs across the page",
+            default: "2",
+            body: "How many label and value pairs sit side by side: 1, 2 or 3.",
+          },
+          {
+            name: "Fields and their labels",
+            body: (
+              <>
+                One line per column the query returned, once it has run: a tick to print it or leave
+                it out, and a box for the label, which shows the tidied column name in grey until
+                you write your own.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
         An order document, for example: a text parameter <C>order_id</C>; a Fields block over{" "}
         <C>
@@ -370,6 +487,46 @@ function BiReportsPage() {
         where that server allows it; when it does not, the PDF prints <C>[picture unavailable]</C>{" "}
         rather than a gap.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Picture",
+            required: true,
+            limits: "PNG, JPEG or SVG, up to about 1 MB",
+            body: (
+              <>
+                Choose a file, or write an <C>https://</C> address in the box under it. A file over
+                the limit is refused with its size, such as{" "}
+                <em>photo.jpg is 2.3 MB; a report keeps a picture of up to about 1 MB</em>, and the
+                block stays as it was.
+              </>
+            ),
+          },
+          {
+            name: "Height (pt)",
+            default: "48",
+            limits: "12 to 600; Save refuses anything else",
+            body: "How tall the picture prints. Its width follows, keeping its shape; a picture that would be wider than the page is shrunk to the page's width.",
+          },
+          {
+            name: "Alignment",
+            default: "Left",
+            body: "Left, Centre or Right within the page's width.",
+          },
+          {
+            name: "Description",
+            default: "The chosen file's name, without its extension",
+            example: "Supply company logo",
+            body: (
+              <>
+                What the picture shows. It names the block in the outline (
+                <em>Picture · Supply company logo</em>), and a PDF whose picture cannot be fetched
+                prints it: <C>[picture unavailable: Supply company logo]</C>.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
         A <strong>Barcode</strong> is a Code 128 barcode (letters, digits and ASCII punctuation, up
         to 48 characters, printed under the bars unless you turn that off) or a QR code (any text up
@@ -379,21 +536,99 @@ function BiReportsPage() {
         format cannot hold prints the reason in place of the code. QR codes are made with
         qrcode-generator (MIT). &ldquo;QR Code&rdquo; is a registered trademark of DENSO WAVE.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Kind",
+            default: "Code 128 (bars)",
+            body: "Code 128 (bars) or QR code.",
+          },
+          {
+            name: "Value",
+            default: "The report's first parameter, such as {{order_id}}, or empty",
+            body: (
+              <>
+                Words and parameters; the <strong>Parameter</strong> button beside the box inserts
+                one at the cursor. The line under the box shows what will print for the values in
+                the bar (<em>Prints: EMEA-2025-100111</em>), or, in red, why the kind cannot hold
+                it.
+              </>
+            ),
+          },
+          {
+            name: "Height (pt)",
+            default: "40",
+            limits: "16 to 300; Save refuses anything else",
+            body: "How tall the bars are, or how wide and tall the QR code is.",
+          },
+          {
+            name: "Alignment",
+            default: "Left",
+            body: "Left, Centre or Right within the page's width.",
+          },
+          {
+            name: "Print the value under the bars",
+            default: "On",
+            body: "Code 128 only: the value in small type under the bars, for a reader without a scanner.",
+          },
+        ]}
+      />
 
       <H3 id="report-page">Page setup, header and footer</H3>
       <P>
-        Choose A4, Letter, Legal or A3, portrait or landscape, and a uniform margin. The running{" "}
-        <strong>header</strong> and <strong>footer</strong> each have a left, centre and right slot
-        that accept tokens: <C>{"{{page}}"}</C>, <C>{"{{pages}}"}</C>, <C>{"{{title}}"}</C>,{" "}
-        <C>{"{{date}}"}</C> and <C>{"{{time}}"}</C>, and the report&apos;s{" "}
-        <DocLink to="/docs/bi/reports#report-params">parameters</DocLink>. Each slot&apos;s{" "}
-        <strong>Token</strong> menu lists them and puts the one you pick at the cursor. A new report
-        opens with{" "}
-        <C>
-          Page {"{{page}}"} of {"{{pages}}"}
-        </C>{" "}
-        in the footer, because the first thing anybody misses on a printed report is which page they
-        are holding.
+        The <strong>Page</strong> panel, at the top of the right-hand column, sets the paper for
+        every page of the report:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Size",
+            default: "A4",
+            body: "A4, Letter, Legal or A3.",
+          },
+          {
+            name: "Orientation",
+            default: "Portrait",
+            body: "Portrait or Landscape. A wide table or a chart with many bars reads better across.",
+          },
+          {
+            name: "Margin (pt)",
+            default: "40",
+            limits:
+              "Whole points, from 0 to half the page's short side less 60 (237 on A4 portrait); a larger margin prints at that cap",
+            example: "36 (half an inch)",
+            body: "The same on all four sides. The header and footer sit inside it, so blocks start 22 points below the margin at the top and stop 22 points above it at the foot.",
+          },
+          {
+            name: "Header and Footer",
+            default: (
+              <>
+                Header right <C>{"{{date}}"}</C>; footer left <C>{"{{title}}"}</C>, right{" "}
+                <C>
+                  Page {"{{page}}"} of {"{{pages}}"}
+                </C>
+              </>
+            ),
+            body: (
+              <>
+                A left, a centre and a right slot each, printed small and grey on every page, with a
+                hairline under the header and over the footer when either has text. A slot takes
+                words and tokens: <C>{"{{page}}"}</C>, <C>{"{{pages}}"}</C>, <C>{"{{title}}"}</C>{" "}
+                (the report&apos;s name), <C>{"{{date}}"}</C>, <C>{"{{time}}"}</C> and the
+                report&apos;s <DocLink to="/docs/bi/reports#report-params">parameters</DocLink>. The{" "}
+                <strong>Token</strong> button beside a slot lists them and puts the one you pick at
+                the cursor. Keep a slot short: a long one can run into its neighbour.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        A new report&apos;s footer says which page you are holding, because that is the first thing
+        anybody misses on a printed report. The date and time are written the way the browser that
+        exports writes them (<C>12/6/2026</C> in American English) and in its time zone; a{" "}
+        <DocLink to="/docs/bi/reports#report-schedule">scheduled</DocLink> PDF writes{" "}
+        <C>2026-12-06</C> and <C>08:00</C> in the schedule&apos;s time zone.
       </P>
       <P>
         <strong>The bands are stamped after the layout, not during it.</strong> The total page count
@@ -423,30 +658,70 @@ function BiReportsPage() {
       <Steps
         items={[
           {
-            title: "Pick the table",
-            body: "Optionally say what the report is for — the planner writes a different outline for a board pack than for an operations check.",
+            title: "Open the dialog",
+            body: (
+              <>
+                Select <strong>Generate with AI</strong> at the top of the designer. The dialog{" "}
+                <em>Generate a report</em> opens.
+              </>
+            ),
           },
           {
-            title: "Review the planned sections",
-            body: "Each shows its question, whether it will be a chart or a table, and whether it starts a new page. Untick any you don't want.",
+            title: "Say what to report on",
+            body: (
+              <>
+                Choose the <strong>Table</strong>. When you have a warehouse connection, a{" "}
+                <strong>Source</strong> list comes first (your local datasets, or a connection by
+                name), and the note <em>Every section queries … live</em> says the SQL will run
+                there. In <strong>What is the report for? (optional)</strong> say who reads it and
+                what they look for; the planner writes a different outline for a board pack than for
+                an operations check. Where the project keeps a model choice, an{" "}
+                <strong>AI model</strong> list is there too.
+              </>
+            ),
           },
           {
-            title: "Build",
-            body: "Every section runs the same BI turn a dashboard widget does, and becomes a heading plus a chart or table block.",
+            title: "Plan the report",
+            body: "The planner answers with a title, a one-line summary and its sections. Each shows its heading, a badge for a table or the kind of chart, new page when it starts one, the question it answers and why it is there.",
           },
           {
-            title: "Edit and save",
-            body: "Reorder, retitle, change the page setup and the bands in the designer.",
+            title: "Choose the sections",
+            body: (
+              <>
+                Untick any you do not want; <strong>Back</strong> returns to the first screen to
+                change the table or the purpose. <strong>Build 5 sections</strong> (the count
+                follows your ticks) runs them one by one, marking each <em>built</em>, or giving its
+                reason in red.
+              </>
+            ),
           },
-          { title: "Export PDF" },
+          {
+            title: "Keep or replace",
+            body: (
+              <>
+                The report opens with the title as a heading and the summary under it, then each
+                section as a heading over its chart (200 points tall) or striped table. If the
+                report already has blocks, <em>Replace the current blocks?</em> asks first:{" "}
+                <strong>Replace</strong>, or Cancel to add the new blocks after the old ones. An
+                untitled report takes the planner&apos;s title.
+              </>
+            ),
+          },
+          {
+            title: "Edit, save and export",
+            body: "Reorder, retitle, add parameters to the queries, set the page and the bands, then Save and Export PDF.",
+          },
         ]}
       />
       <P>
-        A section whose query fails or returns no rows is reported with its reason and skipped; the
-        rest of the report is still built. If nothing could be built the dialog stays open with the
-        reasons, rather than handing back an empty document. The planner runs through the same
-        IAM-gated server route as every other BI generation and is traced as{" "}
-        <C>BI Agent: Report outline</C>.
+        Each section is answered as a dashboard widget is: the same BI turn writes and runs its SQL,
+        then the heading is checked against the rows and the chart against the columns. A section
+        whose query fails or returns no rows is left out with its reason, and the rest is still
+        built; a toast says how many were (<em>3 section(s) built</em>) and names up to three that
+        were not. If none could be built, the dialog stays open with the reasons (
+        <em>No section could be built — see the reasons below</em>) rather than handing back an
+        empty document. The planner runs through the same IAM-gated server route as every other BI
+        generation and is traced as <C>BI Agent: Report outline</C>.
       </P>
 
       <H3 id="report-export">Export</H3>

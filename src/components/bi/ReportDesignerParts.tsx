@@ -32,12 +32,12 @@ import {
   type BiParamValues,
 } from "@/lib/biParams";
 import {
-  IMAGE_MAX_CHARS,
   MAX_REPORT_PARAMS,
   RESERVED_TOKEN_NAMES,
   fieldColumns,
   fieldLabel,
   imageSourceProblem,
+  pictureFileProblem,
   type ReportAlign,
   type ReportBlock,
 } from "@/lib/biReports";
@@ -255,6 +255,7 @@ export function ReportRunBar({
         <BiParamControl
           key={p.id}
           param={p}
+          name={p.label || p.name}
           value={values[p.name] ?? p.default}
           onChange={(v) => onValue(p.name, v)}
           compact
@@ -476,6 +477,9 @@ export function ImageBlockEditor({
   onChange: (b: Extract<ReportBlock, { kind: "image" }>) => void;
 }) {
   const problem = block.src ? imageSourceProblem(block.src) : null;
+  // A file that could not be used: said here, and the box emptied, so it
+  // never shows the name of a picture the report does not hold.
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
   return (
     <div className="space-y-1 border-t pt-2">
       <Label className="text-[11px]">Picture (PNG, JPEG or SVG, up to about 1 MB)</Label>
@@ -485,17 +489,33 @@ export function ImageBlockEditor({
         className="h-8 text-[11px]"
         aria-label="Choose a picture"
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const input = e.target;
+          const file = input.files?.[0];
           if (!file) return;
+          setFileProblem(null);
           const reader = new FileReader();
           reader.onload = () => {
             const src = String(reader.result ?? "");
-            if (src.length > IMAGE_MAX_CHARS) return;
+            const why = pictureFileProblem(file, src);
+            if (why) {
+              setFileProblem(why);
+              input.value = "";
+              return;
+            }
             onChange({ ...block, src, alt: block.alt || file.name.replace(/\.[^.]+$/, "") });
+          };
+          reader.onerror = () => {
+            setFileProblem(`${file.name} could not be read. Choose it again, or another file.`);
+            input.value = "";
           };
           reader.readAsDataURL(file);
         }}
       />
+      {fileProblem ? (
+        <p className="text-[10px] text-destructive" role="alert">
+          {fileProblem}
+        </p>
+      ) : null}
       <Input
         className="h-7 text-[11px]"
         aria-label="Picture address"

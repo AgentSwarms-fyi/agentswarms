@@ -902,7 +902,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Paginated reports: blocks, reusing a dashboard's widgets, parameters, a block's own query, pictures and barcodes, page setup, long tables, AI generation, export and schedules.",
     "terms": [
       ".client.com",
+      "08:00",
       "10",
+      "12/6/2026",
+      "2026-12-06",
       "Customers",
       "EMEA",
       "EMEA-2025-100111",
@@ -915,6 +918,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Totals",
       "client.com",
       "date",
+      "https://",
       "order_id",
       "page",
       "pages",

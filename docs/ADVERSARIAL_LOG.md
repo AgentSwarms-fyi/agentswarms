@@ -109,6 +109,16 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-06 — R625: a picture too big for a report was dropped without a word
+
+**Why this round.** Found writing the Paginated reports guide's field list for the Picture block from the editor's code: the file box's handler returned early when the picture was over the limit.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A picture over about 1 MB was dropped silently | S3 | `ImageBlockEditor` read the file, and when its data was over `IMAGE_MAX_CHARS` it returned. Nothing changed and nothing was said; the file box went on showing the chosen file's name, so the picture looked chosen. A file the browser could not read was dropped the same way (no `onerror`) |
+
+**What changed.** `pictureFileProblem` (src/lib/biReports.ts) gives the reason with the file's size, the editor shows it under the box in red and empties the box, and a read error says so too. Tests in `biReports.test.ts` hold the message and that the editor uses it.
+
 ### 2026-12-06 — R624: a report parameter's Default box had no name
 
 **Why this round.** Found checking R623 on 8080: a script run in the report designer, counting controls with no name, found one, the Region parameter's **Default** box.
@@ -117,8 +127,9 @@ Never infer it from what rendered.
 | --- | --- | --- |
 | The Default box was read out as an unnamed combobox | S4 | The parameter card shows *Default* above the box and blanks the parameter's own label inside it, so the label is not shown twice. That label was also the control's `aria-label`, so the box had no name. R619's scan of the source could not see it: `aria-label={param.label}` looks named until the label is blanked at run time |
 | A text or date parameter's Default box shared an id | S4 | The box above the page and the Default box both took `param-<id>`, so two elements had one id and the label above the page could point at either |
+| A parameter with no label had an unnamed box above the page | S4 | Found writing the guide's field list for the card: the Label may be left empty, and the box above the page took its name from the label alone |
 
-**What changed.** Every parameter control takes an optional `name` for the case where its shown label is not its name; the report designer gives the Default box *Default for Region* (or the parameter's name when it has no label) and its own id, `param-<id>-default`. `reportParamNames.test.ts` renders the bar above the page and the parameters panel together and checks both names and that no id repeats.
+**What changed.** Every parameter control takes an optional `name` for the case where its shown label is not its name; the report designer gives the Default box *Default for Region* (or the parameter's name when it has no label) and its own id, `param-<id>-default`, and the box above the page the label or, without one, the name. `reportParamNames.test.ts` renders the bar above the page and the parameters panel together and checks both names and that no id repeats.
 
 ### 2026-12-06 — R623: a report's list parameter turned EMEA into AEMEA, and 2,098 orders read as a year
 
