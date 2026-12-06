@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "mcp-server-names",
+    date: "2026-12-06",
+    title: "Every MCP server keeps a name of its own",
+    body: "Agents call an MCP server by its name, so no two of your servers can share one now, and a stopped server can be taken away from your agents. A new tutorial builds a tool server and gives it to an agent.",
+    link: { to: "/docs/mcp" },
+    cta: "Build a tool server for an agent",
+  },
+  {
     id: "visual-bi-keeps-guardrails",
     date: "2026-12-06",
     title: "Chart answers keep the agent's guardrails",

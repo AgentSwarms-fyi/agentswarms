@@ -22,6 +22,28 @@ export const saveMcpServer = createServerFn({ method: "POST" })
   .handler(
     async ({ data, context }): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
       const { supabase, userId } = context;
+
+      // FOUND IN R617: agents call a server by its name, and two of one name
+      // made every call to either answer "Unknown MCP server".
+      const { data: clash, error: clashError } = await supabase
+        .from("mcp_servers")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("name", data.name)
+        .limit(1);
+      if (clashError) {
+        return {
+          ok: false,
+          error: `Could not check whether the name is in use: ${clashError.message}`,
+        };
+      }
+      if (clash && clash.length > 0) {
+        return {
+          ok: false,
+          error: `You already have a server named "${data.name}", and agents call a server by its name. Give this one another name.`,
+        };
+      }
+
       const { encryptMcpAuthToken } = await import("./auth.server");
 
       // Only encrypt+store a token when the server actually uses bearer auth.

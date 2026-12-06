@@ -74,7 +74,7 @@ from fastmcp import FastMCP
 mcp = FastMCP("http-api")
 
 BASE_URL = os.environ.get("API_BASE_URL", "https://api.example.com")
-# Bind a secret on the Secrets tab; it arrives as an environment variable and
+# Bind a secret under Secrets on the Deploy tab; it arrives as an environment variable and
 # is never written to the database or the logs.
 API_TOKEN = os.environ.get("API_TOKEN", "")
 

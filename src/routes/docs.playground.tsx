@@ -264,7 +264,7 @@ function PlaygroundDoc() {
           ],
           [
             "Trace",
-            "No agent turn, so the inspector's Trace tab says Answered by Visual BI. The analyst's model calls are on Traces & Logs, one row per step, each named BI Agent.",
+            "No agent turn, so the inspector's Trace tab says Answered by Visual BI. The analyst's model calls are on Traces & Logs, one row per step, named for the step: BI Agent: Plan, SQL, Chart and Narrative, with BI Agent: Question first for a follow-up.",
           ],
         ]}
       />
@@ -380,16 +380,30 @@ function PlaygroundDoc() {
             body: (
               <>
                 Open <strong>Observability</strong>, then <strong>Traces &amp; Logs</strong>. The
-                chart answer is four rows, one per model call, each named <em>BI Agent: Generic</em>
-                :
+                chart answer is four rows, one per model call, and the <strong>Source</strong>{" "}
+                column names the step each one was:
+                <Shot
+                  src="/docs-shots/playground/traces-bi-steps.png"
+                  width={800}
+                  height={447}
+                  alt="Traces & Logs listing four rows, newest first: BI Agent: Narrative (282/57 tokens), BI Agent: Chart (1957/23), BI Agent: SQL (1326/32) and BI Agent: Plan (701/59), all openai/gpt-4o-mini, all ok."
+                  caption="One question, four model calls. Chart and Narrative share a timestamp: they are written side by side."
+                />
                 <Table
-                  headers={["Step", "Tokens in / out"]}
+                  headers={["Source", "What the step decides", "Tokens in / out"]}
                   rows={[
-                    ["Plan: which dataset, which columns", "701 / 59"],
-                    ["SQL: the query, run afterwards in your browser", "1,326 / 32"],
-                    ["Chart and sentence, written side by side", "1,957 / 23 and 282 / 57"],
+                    ["BI Agent: Plan", "Which dataset, which columns", "701 / 59"],
+                    ["BI Agent: SQL", "The query, run afterwards in your browser", "1,326 / 32"],
+                    ["BI Agent: Chart", "The chart type and what goes on each axis", "1,957 / 23"],
+                    ["BI Agent: Narrative", "The sentence over the chart", "282 / 57"],
                   ]}
                 />
+                <p className="mt-3">
+                  To see only one step across all your questions, pick it under{" "}
+                  <strong>All sources</strong>; every SQL step, say, shows how large the prompt
+                  that writes the query is. Rows written before the steps were named (in an
+                  earlier release) stay <em>BI Agent: Generic</em>.
+                </p>
                 <p className="mt-3">
                   About 4,300 tokens in all, three times the agent&apos;s turn. The plan step
                   describes to the model every dataset the analyst may read, so the pick is also
@@ -416,7 +430,8 @@ function PlaygroundDoc() {
                 <p className="mt-3">
                   The pie is titled <em>Total sales by region in saas_sales as a pie chart</em>.
                   Visual BI first rewrote the follow-up into that question from the turns before it:
-                  a fifth row in Traces &amp; Logs, 223 tokens in, ahead of the same four steps.
+                  a fifth row in Traces &amp; Logs, <em>BI Agent: Question</em>, 223 tokens in,
+                  ahead of the same four steps.
                 </p>
               </>
             ),

@@ -161,10 +161,11 @@ Candidate bindings: \\"customer\\", \\"ordered_on\\", \\"amount\\" ..."}`}</Code
                 <Code lang="Second call">{`SELECT customer AS customer_id, SUM(amount) AS total_order_amount
 FROM tutorial.orders GROUP BY customer;`}</Code>
                 <p className="mt-3">
-                  Both calls carry the badge <em>ok</em>, because the tool ran both times; only the
-                  result says the first query failed. Read the result, not the badge. Your model may
-                  get the columns right first time, or take a different route to the same three
-                  totals.
+                  The first call is badged <em>error</em> and the second <em>ok</em>: the badge
+                  follows what the result says, so a query the engine refused reads as failed though
+                  the tool itself ran, and lists no source under the answer. The model was given the
+                  error all the same, which is how it knew to try again. Your model may get the
+                  columns right first time, or take a different route to the same three totals.
                 </p>
               </>
             ),

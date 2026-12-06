@@ -18,6 +18,7 @@ export type GatewayCallSurface =
   | "BI Agent: Chart"
   | "BI Agent: Narrative"
   | "BI Agent: Suggestions"
+  | "BI Agent: Question"
   | "BI Agent: Generic"
   | "Memory: Summarize"
   | "Memory: Extract"

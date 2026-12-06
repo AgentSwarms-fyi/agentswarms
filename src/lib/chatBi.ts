@@ -79,6 +79,7 @@ async function splitQuestion(question: string, model?: string): Promise<string[]
   const limit = asked ?? MAX_CHAT_VISUALS;
   try {
     const out = await llmJson<{ questions?: unknown }>({
+      stage: "question",
       systemPrompt:
         `You split a request for several data visuals into one self-contained analytical question per visual.\n` +
         `SCHEMA: { "questions": string[] }\n` +
@@ -159,6 +160,7 @@ async function condenseQuestion(
       .join("\n")
       .slice(-CONDENSE_CHARS);
     const out = await llmJson<{ question?: unknown }>({
+      stage: "question",
       systemPrompt:
         `You rewrite a follow-up question into ONE self-contained analytical question, using the conversation for context.\n` +
         `SCHEMA: { "question": string }\n` +

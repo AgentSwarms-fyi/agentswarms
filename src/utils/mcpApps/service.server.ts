@@ -314,7 +314,7 @@ export async function ensureRunning(app: McpAppRow): Promise<EnsureResult> {
         "start_timeout",
         detail
           ? `The MCP server did not finish starting within ${waited}s. Its log ends with: ${detail}`
-          : `The MCP server did not finish starting within ${waited}s. It logged no error, so it was most likely just slow — deploy again, and check the Logs tab if it keeps happening.`,
+          : `The MCP server did not finish starting within ${waited}s. It logged no error, so it was most likely just slow — deploy again, and check Logs on the Deploy tab if it keeps happening.`,
       );
     }
 

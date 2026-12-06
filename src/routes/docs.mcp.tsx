@@ -240,6 +240,215 @@ function McpPage() {
         who may call what. Here the source, the sandbox, the keys and the audit trail are one thing.
       </Callout>
 
+      <H3 id="first-server">Tutorial: build a tool server and give it to an agent</H3>
+      <P>
+        In this tutorial you deploy the two-tool <strong>Hello world</strong> server, try a tool by
+        hand, give the server to an agent, and watch the agent call it: first warm, then from cold.
+        On the way you will see a model skip a tool it was offered, and why every server needs a
+        name of its own.
+      </P>
+      <Prereqs
+        items={[
+          <>
+            Access to the server runtime, which MCP servers run on. An administrator grants it; if
+            you lack it, Deploy says{" "}
+            <em>Your administrator has not granted you access to the server runtime</em>.
+          </>,
+          <>
+            A chat model. The run quoted here used <C>openai/gpt-4o-mini</C> through OpenRouter; the
+            agent turns cost well under a cent together.
+          </>,
+        ]}
+      />
+      <Steps
+        items={[
+          {
+            title: "Create the server from the Hello world template",
+            body: (
+              <>
+                Open <strong>Build → MCP Builder</strong> and select <strong>New server</strong>.
+                Name it <C>Hello tools</C>, leave the template on <strong>Hello world</strong>, and
+                press <strong>Create</strong>. The server&apos;s page opens with its address under
+                the name, <C>/hello-tools-kur6db</C> in the run (the last six characters are
+                random), the status <em>Not deployed</em>, and <C>server.py</C> in the editor: the{" "}
+                <C>greet</C> and <C>word_count</C> tools shown{" "}
+                <DocLink to="/docs/mcp" hash="build-contract">
+                  below
+                </DocLink>
+                .
+              </>
+            ),
+          },
+          {
+            title: "Deploy it",
+            body: (
+              <>
+                Press <strong>Deploy</strong>. The button spins while a container starts and the
+                platform asks the server for its tools; the status beside the name changes only when
+                that is over.
+                <p className="mt-3">
+                  In the run quoted here, on a machine still busy from a rebuild, the first press
+                  failed after about two and a half minutes with{" "}
+                  <em>Still starting after 90s, with no error in its output.</em> and an empty Logs
+                  section. Nothing was wrong with the code: a timeout with no error in the log is
+                  usually a slow start. The second press gave <em>Deployed — 2 tools.</em> in about
+                  a minute, and the status read <em>Running</em>; a later deploy, once the machine
+                  was quiet, took under 30 seconds.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Call a tool by hand",
+            body: (
+              <>
+                On the <strong>Tools</strong> tab, select <C>word_count</C>. Its{" "}
+                <strong>Arguments (JSON)</strong> box opens filled from the tool&apos;s signature,{" "}
+                <C>{'{"text": ""}'}</C>. Put a sentence in and press{" "}
+                <strong>Call word_count</strong>:
+                <Code lang="Arguments, then the result">{`{"text": "the quick brown fox jumps over the lazy dog"}
+
+{
+  "content": [{ "text": "{\\"words\\":9,\\"characters\\":43}", "type": "text" }],
+  "isError": false,
+  "structuredContent": { "words": 9, "characters": 43 }
+}`}</Code>
+                <p className="mt-3">
+                  This is the server answering you directly, before any agent is involved: when an
+                  agent&apos;s call fails later, this tells you whether the server or the agent is
+                  at fault.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Let your agents call it",
+            body: (
+              <>
+                On the <strong>Access</strong> tab, turn on <strong>Your agents</strong>. The toast
+                says <em>Registered — your agents can call it now.</em> and the server joins{" "}
+                <strong>Connected servers</strong> under its name, <C>Hello tools</C>. Leave{" "}
+                <strong>Public endpoint</strong> off: the server then answers 404 to everything but
+                your own agents, and you need no key, because the platform keeps one of its own for
+                your agents&apos; calls.
+              </>
+            ),
+          },
+          {
+            title: "Make an agent that may call it",
+            body: (
+              <>
+                In <strong>Agent Builder</strong>, select <strong>New agent</strong>, name it{" "}
+                <C>Word helper</C> and give it this prompt:
+                <Code lang="System prompt">{`Answer with the tools on the Hello tools MCP server. Say which tool you called and what it returned.`}</Code>
+                <p className="mt-3">
+                  On the <strong>Tools</strong> tab, turn on <strong>MCP tool</strong> and, under{" "}
+                  <strong>Allowed MCP servers</strong>, tick <C>Hello tools</C>. The line under the
+                  list changes from <em>No selection — any connected server is allowed.</em> to{" "}
+                  <em>Agent may only call 1 selected server.</em> Press{" "}
+                  <strong>Create agent</strong>.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask it, and watch it not call the tool",
+            body: (
+              <>
+                Select <strong>Chat</strong> on the agent and ask:
+                <Code lang="Message">{`How many words are in: the quick brown fox jumps over the lazy dog`}</Code>
+                <p className="mt-3">
+                  In the run quoted here the answer was right, <em>contains 9 words</em>, and no
+                  tool was called: the inspector&apos;s <strong>Tools</strong> tab is empty. The MCP
+                  tools were on offer (the model read 290 tokens, the same as when it did use them
+                  below); counting nine words is something the model believed it could do itself,
+                  and the prompt&apos;s <em>Answer with the tools</em> did not change its mind. Name
+                  the tool, in a new chat:
+                </p>
+                <Code lang="Message">{`Use the word_count tool on: the quick brown fox jumps over the lazy dog`}</Code>
+                <p className="mt-3">
+                  Now the Tools tab shows three calls, which are how any agent uses an MCP server:
+                </p>
+                <Table
+                  headers={["Call", "What came back"]}
+                  rows={[
+                    [
+                      <C key="a">list_mcp_servers {"{}"}</C>,
+                      "The servers this agent may call: Hello tools, its address, and tools_count 2. A connected server the agent was not given is not listed.",
+                    ],
+                    [
+                      <C key="b">mcp_list_tools {'{"server_name": "Hello tools"}'}</C>,
+                      "Each tool's description (the docstring) and inputSchema, made from the type hints: greet takes name, a required string.",
+                    ],
+                    [
+                      <C key="c">
+                        mcp_call_tool{" "}
+                        {'{"server_name": "Hello tools", "tool_name": "word_count", …}'}
+                      </C>,
+                      'The same result as your call by hand: "words": 9, "characters": 43.',
+                    ],
+                  ]}
+                />
+                <p className="mt-3">
+                  The answer said <em>I called the &quot;word_count&quot; tool</em> and gave both
+                  figures. The <strong>Trace</strong> tab: 15.3 seconds, four calls to the model,
+                  1,887 tokens in and 111 out, $0.00035. The four model calls took about 5 seconds
+                  together; most of the rest was the three MCP calls, each of which opens a session
+                  with the server, makes its request and closes it.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Call it from cold",
+            body: (
+              <>
+                Back in MCP Builder, press <strong>Stop</strong> and wait for the status to read{" "}
+                <em>Stopped</em>. Then ask the agent, in a new chat:
+                <Code lang="Message">{`Use the greet tool to greet Ada`}</Code>
+                <p className="mt-3">
+                  The answer, <em>Hello, Ada!</em>, took 36.5 seconds against 15.3 warm, and lists
+                  one source, <em>greet · Hello tools</em>. The server was not running; the
+                  agent&apos;s call started it, which is what happens after every 15 idle minutes (
+                  <strong>Idle timeout</strong> on the Deploy tab). A stopped server is still one
+                  your agents can call. To take it away from them, turn off{" "}
+                  <strong>Your agents</strong> on the Access tab, which works whether the server is
+                  running or not. For calls that cannot wait, turn on <strong>Keep warm</strong>,
+                  which holds a container permanently.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Give every server a name of its own",
+            body: (
+              <>
+                An agent calls a server by its name. Create a second server from the same template,
+                also named <C>Hello tools</C>, deploy it and turn on <strong>Your agents</strong>:
+                registration refuses with{" "}
+                <em>
+                  You already have a connected server named &quot;Hello tools&quot;, and agents call
+                  a server by its name.
+                </em>{" "}
+                Rename it (the name box at the top of its page) and turn it on again. Before this
+                check, the second registration went through, and from then on every call to either
+                server answered <C>Unknown MCP server: Hello tools</C>; a name that matches more
+                than one connected server is now refused by name in the agent&apos;s tool result.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        Done with them? Delete <strong>Word helper</strong> from Agent Builder (it goes to the
+        trash). A server is deleted from the MCP Builder list for good, so if you might want it
+        again, stop it instead: a stopped server costs nothing until it is called. Called it
+        still is, though: while <strong>Your agents</strong> is on, an agent&apos;s next call starts
+        it again, as in step 7. To take it away from your agents as well, turn{" "}
+        <strong>Your agents</strong> off; the switch works while the server is stopped, and the
+        toast says <em>Unregistered</em>.
+      </P>
+
       <H3 id="build-ai">Writing the server with AI</H3>
       <P>
         The <strong>AI</strong> tab on the right rail turns a description into the server's Python.
@@ -352,11 +561,14 @@ def get_customer(customer_id: str) -> dict:
         r.raise_for_status()
         return r.json()`}</Code>
       <P>
-        On the Deploy tab that server needs two bindings —{" "}
-        <C>API_BASE_URL=https://api.internal.example.com</C> and{" "}
-        <C>API_TOKEN={"{{secret:INTERNAL_API_TOKEN}}"}</C> — with <C>INTERNAL_API_TOKEN</C> stored
-        once in <DocLink to="/docs/secrets">Secrets</DocLink>. Rotating it later is one edit there
-        and a redeploy here.
+        Store the token once in <DocLink to="/docs/secrets">Secrets</DocLink> as{" "}
+        <C>INTERNAL_API_TOKEN</C>, then, under <strong>Secrets</strong> on the Deploy tab, type{" "}
+        <C>API_TOKEN</C> as the variable name, pick the secret and press <strong>Bind</strong>: the
+        binding reads <C>API_TOKEN={"{{secret:INTERNAL_API_TOKEN}}"}</C>. Rotating the token later
+        is one edit in Secrets and a redeploy here. A binding is always a secret, never a plain
+        value, which would sit in the database in the clear; so the base URL is set in the code (the
+        default above), or stored as a secret of its own and bound as <C>API_BASE_URL</C> the same
+        way.
       </P>
       <Callout kind="warn" title="Add the host to the egress allow-list first">
         <C>trust_env=True</C> is what routes the request through the sandbox proxy. If{" "}
@@ -392,7 +604,7 @@ def get_customer(customer_id: str) -> dict:
           },
           {
             title: "Anyone with a key (public)",
-            body: "Expose publicly, then mint a key. External MCP clients call /api/mcp/s/<slug> with Authorization: Bearer mcps_… . Keys are stored hashed, can expire, can be limited to specific tools and source addresses, and are revoked rather than deleted so the usage trail survives.",
+            body: "Expose publicly, then mint a key. External MCP clients call /api/mcp/s/<slug> with Authorization: Bearer mcps_… . Keys are stored hashed and shown once. When you create one you can tick the tools it may call (none ticked = every tool). A key is revoked rather than deleted, so the usage trail survives.",
           },
         ]}
       />
@@ -490,7 +702,9 @@ def get_customer(customer_id: str) -> dict:
         </li>
         <li>
           <strong>Tool changes need re-approval.</strong> A redeploy that changes any tool name,
-          description or schema blocks calls until you review it — see below.
+          description or schema blocks calls until you review it: read the new list on the Tools
+          tab, then press <strong>Approve</strong> in the banner under the page header. The first
+          deploy of a server needs no approval. See below.
         </li>
       </UL>
 
@@ -513,7 +727,7 @@ def get_customer(customer_id: str) -> dict:
         items={[
           {
             name: "Deploy fails immediately",
-            body: "Read the Logs tab — it is the container's stdout and stderr, with bound secret values scrubbed. A missing package and a syntax error both surface there.",
+            body: "Read Logs on the Deploy tab, above Versions (press Refresh): the container's stdout and stderr, with bound secret values scrubbed. A missing package and a syntax error both surface there.",
           },
           {
             name: "Changed elsewhere, not saved",

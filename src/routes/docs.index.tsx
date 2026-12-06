@@ -96,7 +96,7 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Eleven hands-on tutorials, in the order they build on each other. Each was run end to end on
+        Twelve hands-on tutorials, in the order they build on each other. Each was run end to end on
         a real install, and quotes what happened, including the answers that came out wrong and how
         they were put right: that is where most of the learning is.
       </P>
@@ -179,6 +179,13 @@ function IntroductionPage() {
             </DocLink>,
             "10 min",
             "The same question answered by an agent and by Visual BI in its place, told apart in the inspector, and the agent's guardrail and table pick holding for the chart.",
+          ],
+          [
+            <DocLink key="mcp" to="/docs/mcp" hash="first-server">
+              Build a tool server for an agent
+            </DocLink>,
+            "15 min",
+            "A Python server deployed from a template, a tool tried by hand, an agent that skips it until named, and a call that starts the server from cold.",
           ],
         ]}
       />

@@ -188,7 +188,11 @@ describe("the loop attaches it at the point of execution", () => {
     expect(code).toContain("          data,\n        });");
     // An ML tool answers an error as JSON rather than throwing, so the call
     // "succeeded" while its result says it did not; the badge says error.
-    expect(code).toContain('ok: ok && data?.kind !== "error",');
+    // Since R618 the same holds for every tool's error JSON (toolResultFailed).
+    expect(code).toContain(
+      'const succeeded = ok && !toolResultFailed(result) && data?.kind !== "error";',
+    );
+    expect(code).toContain("ok: succeeded,");
     // The preview stays what it was — other tools still show it.
     expect(code).toContain("preview: result.slice(0, 400),");
   });

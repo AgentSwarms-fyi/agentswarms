@@ -3824,10 +3824,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "The Model Context Protocol is a standard way for a system to expose its tools to any agent. Connect one and its tools become available to yours.",
     "terms": [
       "/api/mcp/s/<slug>",
+      "/hello-tools-kur6db",
       "404",
       "405",
       "@mcp.tool",
       "@mcp.tool()",
+      "API_BASE_URL",
+      "API_TOKEN",
       "BLOCK_PRIVATE_NETWORK_FETCH",
       "DELETE",
       "INTERNAL_API_TOKEN",
@@ -3853,18 +3856,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "mcp_call_tool",
       "name",
       "numpy",
+      "openai/gpt-4o-mini",
       "os.environ",
       "pandas",
       "ping",
       "pydantic",
       "requirements.txt",
       "server",
+      "server.py",
       "server_name",
       "sse://mcp.example.com/sse",
       "sse://…",
       "tools/call",
       "tools/list",
-      "trust_env=True"
+      "trust_env=True",
+      "word_count"
     ],
     "headings": [
       {
@@ -3896,6 +3902,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "build",
         "text": "Building your own MCP server",
         "level": 2
+      },
+      {
+        "id": "first-server",
+        "text": "Tutorial: build a tool server and give it to an agent",
+        "level": 3
       },
       {
         "id": "build-ai",

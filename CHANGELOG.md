@@ -486,6 +486,12 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Tutorial: build a tool server for an agent** (MCP guide). Deploy the Hello
+  world server, call a tool by hand, register it for your agents, and watch an
+  agent call it warm and from cold, run end to end on a real install: the
+  first deploy timing out on a busy machine, and the model counting nine
+  words itself until it was told to use the tool. The docs home lists twelve
+  tutorials.
 - **An analyst's answer reads the lake at one moment** (R581). An AI Analyst
   answer runs up to four queries, three at a time, then a self-check that may
   correct some. Over the lakehouse each read the table as it was when its own
@@ -1302,6 +1308,40 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A tool call that failed says so** (R618). Most tools answer a failure
+  with an error in their result rather than by breaking: a query the engine
+  refused, an MCP server that could not be found, a tool the server reported
+  as failed. Agent Chat's Tools tab, the Trace tab and Traces & Logs badged
+  each of those **ok**, because the tool had run, and the failed call's source
+  was still listed under the answer. The badge now follows the result, and a
+  failed call lists no source. The model is still given the error, which is
+  how it knows to try again.
+- **Two MCP servers can no longer share a name** (R617). Agents call a
+  server by its name, and nothing kept names unique: registering a second
+  MCP Builder server under a name already in use (or connecting one by hand)
+  said **Registered — your agents can call it now.**, and from then on every
+  agent call to either server answered "Unknown MCP server", while
+  `list_mcp_servers` listed both. Registration and the Connected servers form
+  now refuse a name in use, and an agent asking for a name that matches
+  several servers is told so instead of being told the server does not exist.
+- **A stopped MCP server can be taken away from your agents** (R617). Once a
+  registered server stopped, which the idle timeout does after 15 minutes,
+  its **Your agents** switch was disabled until the next deploy, while every
+  agent call still started it again. Turning it off now works whatever the
+  status, and the switch says that a call starts a stopped server.
+- **Traces & Logs names each step of a chart answer** (R616). Every model call
+  the BI analyst makes was recorded as **BI Agent: Generic**, so a Visual BI
+  answer in Agent Chat showed four or five identical rows, and the dashboard
+  generator's and the widget insights' calls joined them. Each now carries its
+  step: **BI Agent: Plan**, **SQL**, **Chart** and **Narrative**, **Question**
+  for Visual BI rewriting a follow-up or splitting a request for several
+  charts, and **Suggestions** for suggested questions and widgets.
+- **The MCP guide matches the builder** (R617). It told you to bind a plain
+  `API_BASE_URL` value, which the Deploy tab refuses (a binding is always a
+  secret); described keys that can expire or be limited to source addresses,
+  which the key form does not offer; and sent you to a Logs tab and a Secrets
+  tab that are sections of the Deploy tab. The template and the cold-start
+  message said the same.
 - **An embedded agent masks personal data whenever its guardrail says so**
   (R615). An agent set to redact or withhold personal data in its answers,
   with **Enable output filtering** off (a separate switch, for the citation

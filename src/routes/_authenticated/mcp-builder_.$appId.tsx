@@ -1084,9 +1084,15 @@ function AccessTab({
           <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <Plug className="h-3.5 w-3.5" /> Your agents
           </Label>
+          {/* FOUND IN R617: disabled whenever the server was not Running, so a
+              registered server that had stopped (the idle timeout does it
+              after 15 minutes) could not be taken away from your agents —
+              while every agent call still started it again. Registering
+              needs a running server; withdrawing never does. */}
           <Switch
+            aria-label="Your agents can call this server"
             checked={!!app.registered_server_id}
-            disabled={app.status !== "ready"}
+            disabled={!app.registered_server_id && app.status !== "ready"}
             onCheckedChange={(v) => void (v ? onRegister() : onUnregister())}
           />
         </div>
@@ -1095,8 +1101,13 @@ function AccessTab({
           <Link to="/mcp" className="text-primary hover:underline">
             Connected servers
           </Link>{" "}
-          so agents and swarms in this instance can call its tools. Nothing is exposed to the
-          internet. {app.status !== "ready" && "Deploy the server first."}
+          so agents and swarms in this instance can call its tools, by its name. Nothing is exposed
+          to the internet.{" "}
+          {app.registered_server_id
+            ? app.status === "ready"
+              ? ""
+              : "While it is not running, an agent's call starts it again (a cold start)."
+            : app.status !== "ready" && "Deploy the server first."}
         </p>
       </section>
 
@@ -1105,7 +1116,11 @@ function AccessTab({
           <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <Globe className="h-3.5 w-3.5" /> Public endpoint
           </Label>
-          <Switch checked={app.is_public} onCheckedChange={(v) => void onSetPublic(v)} />
+          <Switch
+            aria-label="Public endpoint"
+            checked={app.is_public}
+            onCheckedChange={(v) => void onSetPublic(v)}
+          />
         </div>
         {app.is_public ? (
           <>

@@ -109,6 +109,46 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-06 — R618: a tool call that failed was badged ok
+
+**Why this round.** Noted since R613's Logs & traces tutorial, which had to tell readers to "read the result, not the badge", and met again running the MCP tutorial on 8080: three `mcp_list_tools` calls answered `{"error": "Unknown MCP server: Hello tools"}` under an **ok** badge.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A failed tool call read as a success | S2 | Most tools answer a failure as JSON rather than throwing: a query the engine refused (`{"error": "Binder Error: …"}`), an MCP server that could not be found or did not answer, a JSON-RPC error or an `isError` result from the server itself. The loop set the badge from whether the handler threw, so Agent Chat's Tools tab and Traces & Logs badged each **ok**, and the failed call's sources were still listed under the answer. Only the ML tools' own error shape was read |
+
+**What changed.**
+- **The badge follows the result:** `toolResultFailed()` (`src/lib/toolResultFailed.ts`) reads a non-empty `error` string, a JSON-RPC `error` object and an MCP `result.isError`; anything else, text that is not JSON included, is not a failure. The loop's `succeeded` is the handler not throwing, the result not saying it failed and no ML error, and it sets both the badge and whether sources are listed.
+- **The model is told as before:** the result goes to the model unchanged, which is how it learns what went wrong and tries again.
+- **Docs:** the Logs & traces tutorial now says the first, refused query is badged *error* and lists no source.
+- **Checked:** `toolResultFailed.test.ts` (4 tests: our error JSON with or without data, JSON-RPC and `isError` failures, data and MCP successes and non-JSON that are not failures, and the loop using it for the badge and sources only); `mlToolResult.test.ts` pins the new line.
+- **Before, on 8080:** see [UI test results](./UI_TEST_RESULTS.md) (R616–R618, the second *Hello tools*).
+- **After, on 8080** (the R618 build): Word helper's two `mcp_list_tools` calls to *R99 hello* timed out and were badged **error** in the Tools tab and *failed* in Traces & Logs, with no source under the answer.
+- **Seen on the way, not fixed here:** *R99 hello* is listed *connected* although its MCP Builder app has sat in *deploying* since September, and its endpoint took 170.8 s to answer 503, so the agent's turn took 225 s.
+
+### 2026-12-06 — R617: two MCP servers of one name broke both; a stopped one could not be withdrawn
+
+**Why this round.** Found running the MCP tutorial on 8080 (and the code survey behind it). Agents name the server they call; nothing kept names unique.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A second server of one name broke both | S3 | `mcpAppRegisterInternal` and the Connected servers form inserted a name already in use, and the agent tools looked a server up with `.eq("name", name).maybeSingle()`, which fails on two rows and read as none. On 8080 a second *Hello tools* registered with *Registered — your agents can call it now.*, and every call to either answered `Unknown MCP server: Hello tools` while `list_mcp_servers` listed both |
+| A stopped server could not be taken away from agents | S3 | The **Your agents** switch was disabled unless the server was *Running*. The idle timeout stops it after 15 minutes, so a registered server usually sat with access on and the switch greyed (*"Deploy the server first."*), while each agent call started it again (measured: *"Hello, Ada!"* from a stopped server in 36.5 s). Unregistering never needed a running server: `mcpAppUnregisterInternal` checks ownership only |
+| The MCP guide described controls the builder does not have | S4 | A plain `API_BASE_URL=…` binding (the Deploy tab accepts only `{{secret:NAME}}`), keys that expire or are limited to source addresses (the key form offers tool limits only), and a *Logs tab* and *Secrets tab* that are sections of the Deploy tab (the template and the cold-start message said the same) |
+
+**What changed.**
+- **Lookup:** `loadMcpServer` reads up to two rows and refuses two by name (*More than one of your connected MCP servers is named '…'*), so the model and the owner learn what is wrong; none is still *Unknown MCP server*.
+- **No second name:** registration checks for another of the owner's servers of that name (not its own row) before reissuing its key, and refuses with *You already have a connected server named "…"*; a failed check refuses too. The Connected servers form does the same before inserting.
+- **Withdraw any time:** the switch is disabled only for turning on a server that is not running; while registered and not running it says an agent's call starts it again. Both switches on the Access tab gained accessible names.
+- **Docs:** the MCP guide's binding, key and Logs passages follow the builder, and it gains a tutorial, *Build a tool server and give it to an agent*, run on 8080 (the timeout on a busy machine, the tool tried by hand, the model counting itself until the tool was named, the cold start).
+- **Checked:** `mcpServerNames.test.ts` drives `runMcpListTools`/`runMcpCallTool` over a PostgREST-shaped fake (two rows refused by name with nothing fetched, one row found, none unknown, a headless run kept to its owner) and pins the two name checks and the switch; 5 of its 7 fail on the old code.
+- **Before, on 8080:** see [UI test results](./UI_TEST_RESULTS.md).
+- **After, on 8080** (the R616–R617 build): a second *Hello tools*, deployed, was refused at **Your agents** with *You already have a connected server named "Hello tools"…* and the switch stayed off; the first, *Stopped* and registered, showed the switch enabled with the cold-start note, and turning it off answered *Unregistered*.
+
+### 2026-12-06 — R616: every chart answer step was "BI Agent: Generic"
+
+Not a security finding: found writing the Agent Chat tutorial's step *Count the steps in Traces & Logs*. `/api/bi` names its trace rows from `stage`, and `llmJson` sends it, but no BI step passed one, so a Visual BI answer was four or five identical *BI Agent: Generic* rows and the plan, SQL, chart and sentence could not be priced apart. Each call in `biAgent.ts` now names its step (plan, sql, chart, narrative, suggestions) and Visual BI's own rewrite and split calls `question` (*BI Agent: Question*, new). `biStageNames.test.ts`: every model call in the BI agent and in Visual BI carries a stage the server maps (4 of 4 fail on the old code). After, on 8080: a Visual BI bar chart wrote *BI Agent: Plan*, *SQL*, *Chart* and *Narrative* rows (701, 1,326, 1,957 and 282 tokens in), and its pie follow-up *BI Agent: Question* (223) ahead of the same four.
+
 ### 2026-12-06 — R615: a chart answered for the agent without its guardrails
 
 **Why this round.** Found reading Agent Chat's code to write its tutorial. With **Visual BI** on, the playground runs the BI analyst (`generateChatWidget` → `/api/bi`) *before* `/api/chat`, where the agent's guardrails live, and when the analyst produces something it is shown as the answer and `/api/chat` is never asked. Following the same widget into the embed turned up the public findings below.

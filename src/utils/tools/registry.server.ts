@@ -1471,16 +1471,45 @@ export const mcpListToolsTool: ToolDef = {
   },
 };
 
-async function loadMcpServer(ctx: AgentToolContext, name: string) {
-  const { data } = await ownedBy(
+type McpServerRow = Pick<
+  Database["public"]["Tables"]["mcp_servers"]["Row"],
+  "name" | "endpoint" | "auth_type" | "auth_token" | "auth_token_enc" | "status" | "user_id"
+>;
+
+/**
+ * The caller's connected server of this name, or why there is not exactly one.
+ *
+ * FOUND IN R617. An agent names a server, and nothing kept names unique: a
+ * second server registered under a name already in use (two MCP Builder
+ * servers called the same, or one connected by hand) made `.maybeSingle()`
+ * fail, which read as no row, so every call to EITHER server answered
+ * "Unknown MCP server" while list_mcp_servers listed both. Several matches
+ * are refused by name rather than resolved: picking one would call a server
+ * the agent's owner may not have meant.
+ */
+async function loadMcpServer(
+  ctx: AgentToolContext,
+  name: string,
+): Promise<{ server: McpServerRow } | { error: string }> {
+  const { data, error } = await ownedBy(
     ctx,
     ctx.sb
       .from("mcp_servers")
       .select("name, endpoint, auth_type, auth_token, auth_token_enc, status, user_id")
-      .eq("name", name),
-  ).maybeSingle();
-  if (!data) return null;
-  return data;
+      .eq("name", name)
+      .limit(2),
+  );
+  if (error) return { error: `MCP server '${name}' could not be read: ${error.message}` };
+  if (!data || data.length === 0) return { error: `Unknown MCP server: ${name}` };
+  if (data.length > 1) {
+    return {
+      error:
+        `More than one of your connected MCP servers is named '${name}', and an agent calls a ` +
+        `server by its name, so it cannot tell which one to call. Rename or remove one under MCP ` +
+        `servers.`,
+    };
+  }
+  return { server: data[0] };
 }
 
 // One MCP request over Streamable HTTP, in a session of its own (R99: it used
@@ -1554,8 +1583,9 @@ export async function runMcpListTools(
       });
     }
   }
-  const srv = await loadMcpServer(ctx, args.server_name);
-  if (!srv) return JSON.stringify({ error: `Unknown MCP server: ${args.server_name}` });
+  const found = await loadMcpServer(ctx, args.server_name);
+  if ("error" in found) return JSON.stringify({ error: found.error });
+  const srv = found.server;
   // Only HTTP/SSE endpoints can be called from this Worker; stdio:// is not callable.
   if (!/^https?:\/\//i.test(srv.endpoint)) {
     return JSON.stringify({
@@ -1591,8 +1621,9 @@ export async function runMcpCallTool(
       });
     }
   }
-  const srv = await loadMcpServer(ctx, args.server_name);
-  if (!srv) return JSON.stringify({ error: `Unknown MCP server: ${args.server_name}` });
+  const found = await loadMcpServer(ctx, args.server_name);
+  if ("error" in found) return JSON.stringify({ error: found.error });
+  const srv = found.server;
   if (!/^https?:\/\//i.test(srv.endpoint)) {
     return JSON.stringify({
       error: `Endpoint ${srv.endpoint} is not callable from a server runtime.`,

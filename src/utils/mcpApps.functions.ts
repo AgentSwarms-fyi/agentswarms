@@ -632,6 +632,23 @@ export const mcpAppRegisterInternal = createServerFn({ method: "POST" })
       return { ok: false, error: "Deploy the server successfully before registering it." };
     }
 
+    // FOUND IN R617: agents call a server by its NAME, and a second server
+    // under a name already in use made every call to either answer "Unknown
+    // MCP server". Refused before anything is written, so the server already
+    // registered under that name keeps working.
+    const clash = await sameNamedServer(context.userId, app.name, app.registered_server_id);
+    if (clash.error) {
+      return { ok: false, error: `Could not check whether the name is in use: ${clash.error}` };
+    }
+    if (clash.taken) {
+      return {
+        ok: false,
+        error:
+          `You already have a connected server named "${app.name}", and agents call a server by ` +
+          `its name. Rename this one (its name is at the top of the page), then turn this on again.`,
+      };
+    }
+
     const { resolveInternalOrigin } = await import("@/utils/internalOrigin.server");
     const endpoint = `${resolveInternalOrigin()}/api/mcp/s/${app.slug}`;
 
@@ -748,6 +765,29 @@ export const mcpAppUnregisterInternal = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+/**
+ * Whether the owner already has a connected server with this name, other than
+ * the one this app registered (re-registering updates that row in place).
+ */
+async function sameNamedServer(
+  userId: string,
+  name: string,
+  ownServerId: string | null,
+): Promise<{ taken: boolean; error?: undefined } | { taken?: undefined; error: string }> {
+  let q = supabaseAdmin
+    .from("mcp_servers")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("name", name)
+    .limit(1);
+  if (ownServerId) q = q.neq("id", ownServerId);
+  // A failed read refuses the registration: going ahead could make a second
+  // server of one name, which stops both working for every agent.
+  const { data: rows, error } = await q;
+  if (error) return { error: error.message };
+  return { taken: (rows?.length ?? 0) > 0 };
+}
 
 /** Drop the mcp_servers row and retire the internal key it authenticated with. */
 async function unregisterInternal(app: {

@@ -593,7 +593,7 @@ export type LlmJsonOpts = {
    * which left every BI call recorded as "BI Agent: Generic" and made plan,
    * SQL, chart and narrative spend indistinguishable in Traces.
    */
-  stage?: "plan" | "sql" | "chart" | "narrative" | "suggestions" | "report";
+  stage?: "plan" | "sql" | "chart" | "narrative" | "suggestions" | "report" | "question";
 };
 
 /**
@@ -1075,6 +1075,7 @@ export async function planQuestion(args: {
     : "";
   const plan = await llmJson<BiPlan>({
     model: args.model,
+    stage: "plan",
     systemPrompt:
       "You are a BI planning agent. Read the user's question and the schema, then output a structured plan as JSON. " +
       "Only use tables and columns that exist in the schema. Be precise.",
@@ -1116,7 +1117,12 @@ export async function generateSql(args: {
   const schema = describeSchema(args.datasets, args.semantics, args.metrics);
   const { systemPrompt, userPrompt } = buildSqlPrompt({ ...args, schema });
   const ask = args.llm ?? llmJson;
-  const out = await ask<{ sql: string }>({ model: args.model, systemPrompt, userPrompt });
+  const out = await ask<{ sql: string }>({
+    model: args.model,
+    systemPrompt,
+    userPrompt,
+    stage: "sql",
+  });
   return sqlForEngine(out.sql, args);
 }
 
@@ -1381,6 +1387,7 @@ export async function suggestChart(args: {
   // dashboard generator, the AI Analyst and Visual BI in chat can choose.
   const out = await (args.llm ?? llmJson)<unknown>({
     model: args.model,
+    stage: "chart",
     systemPrompt:
       "You pick the best chart for a SQL result. Output JSON only. " +
       "Allowed types, their fields and when each fits:\n" +
@@ -1577,6 +1584,7 @@ export async function summarizeResult(args: {
   const docBlock = hasDocs ? `\n\n${describeDocs(args.docs!)}` : "";
   const out = await llmJson<{ summary: string }>({
     model: args.model,
+    stage: "narrative",
     systemPrompt: hasDocs
       ? "You are a BI analyst combining a SQL query result (structured data) with knowledge-document " +
         "excerpts (unstructured data). Write 3–5 short sentences for a business user. Lead with the " +
@@ -1651,6 +1659,7 @@ export async function generateSuggestedQuestions(args: {
   await ensureGovernedCatalog();
   const schema = describeSchema(args.datasets, args.semantics, args.metrics);
   const out = await llmJson<{ questions: string[] }>({
+    stage: "suggestions",
     model: args.model,
     systemPrompt:
       "Suggest 4 specific, business-relevant questions a user could ask about this data. " +
@@ -1696,6 +1705,7 @@ export async function generateWidgetInsight(args: {
   const measured = measured0 && partial ? { ...measured0, shares: [] } : measured0;
   const facts = measured ? formatInsightFacts(measured, rowLimit, cappedAt) : "";
   const out = await llmJson<{ insight: string }>({
+    stage: "narrative",
     model: args.model,
     systemPrompt:
       "You are a BI analyst writing an insight card that sits next to a dashboard visual. " +
@@ -1726,6 +1736,7 @@ export async function generateWidgetInsight(args: {
     // Naming the offending figures is the whole of the retry: a model told
     // only "try again" tends to produce the same number in a new sentence.
     const retry = await llmJson<{ insight: string }>({
+      stage: "narrative",
       model: args.model,
       systemPrompt:
         "You are correcting a BI insight card. Keep the same three bolded " +
@@ -1919,6 +1930,7 @@ export async function askDashboardQuestion(args: {
     })
     .join("\n\n");
   const out = await llmJson<{ answer: string }>({
+    stage: "narrative",
     model: args.model,
     systemPrompt:
       "You are a BI analyst answering questions about a published dashboard. " +
@@ -2041,6 +2053,7 @@ export async function planDashboard(args: {
   await ensureGovernedCatalog();
   const schema = describeSchema(args.datasets, args.semantics, args.metrics);
   const out = await llmJson<{ title?: string; questions?: string[] }>({
+    stage: "plan",
     model: args.model,
     systemPrompt:
       "You design BI dashboards. Given a business goal and the available schema, plan a " +
@@ -2141,6 +2154,7 @@ export async function suggestDashboardWidgets(args: {
     }>;
   }>({
     model: args.model,
+    stage: "suggestions",
     systemPrompt:
       "You are a senior BI analyst designing a dashboard from a single table. " +
       "First assess the columns: identify measures (numeric facts), dimensions " +

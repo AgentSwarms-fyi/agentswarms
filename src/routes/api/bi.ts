@@ -55,6 +55,8 @@ function surfaceFor(stage?: string): string {
       return "BI Agent: Suggestions";
     case "report":
       return "BI Agent: Report outline";
+    case "question":
+      return "BI Agent: Question";
     default:
       return "BI Agent: Generic";
   }

@@ -16,6 +16,7 @@ import { SsrfRefusedError, providerFetch } from "@/utils/ssrfGuard.server";
 import { extractToolSources, type RawSource } from "./sources";
 import { mlToolData, type MlToolData } from "@/lib/mlToolResult";
 import { NOT_PROPOSED } from "@/lib/assistantActions";
+import { toolResultFailed } from "@/lib/toolResultFailed";
 import { providerReportedCost, usageReportingBody } from "@/utils/observability/providerCost";
 
 type GatewayMessage = {
@@ -568,16 +569,20 @@ export async function streamChatWithTools(opts: {
           }
         }
         const data = mlToolData(tc.function.name, result) ?? undefined;
+        // A tool that answers a failure as JSON rather than throwing "ran"
+        // while its result says it did not; the badge a person reads, and the
+        // sources listed under the answer, follow the result (R618; the ML
+        // tools' own error shape since before).
+        const succeeded = ok && !toolResultFailed(result) && data?.kind !== "error";
         opts.onToolEvent?.({
           type: "tool_result",
           name: tc.function.name,
           id: tc.id,
-          // An ML tool answers an error as JSON rather than throwing, so the
-          // call "succeeded" while its result says it did not. The badge a
-          // person reads says error.
-          ok: ok && data?.kind !== "error",
+          ok: succeeded,
           preview: result.slice(0, 400),
-          sources: ok ? extractToolSources(tc.function.name, tc.function.arguments, result) : [],
+          sources: succeeded
+            ? extractToolSources(tc.function.name, tc.function.arguments, result)
+            : [],
           data,
         });
         return { tc, result: capToolResult(frameUntrustedResult(tc.function.name, result)) };
