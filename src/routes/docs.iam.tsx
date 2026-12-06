@@ -122,20 +122,51 @@ function IamPage() {
       </Callout>
 
       <H2 id="users">Users</H2>
-      <P>Two ways to add someone:</P>
-      <UL>
-        <li>
-          <strong>Email invitation</strong> — they set their own password. Preferred; no credential
-          ever passes through you.
-        </li>
-        <li>
-          <strong>Manual with a temporary password</strong> — for when email delivery isn't
-          configured or you're provisioning in bulk. Have them change it.
-        </li>
-      </UL>
       <P>
-        Users can be banned (blocks sign-in, preserves their content) or deleted. Ban first when
-        someone leaves — deletion is not reversible.
+        <strong>Add user</strong>, above the list of users, opens a dialog with two ways in:{" "}
+        <strong>Invite by email</strong> (selected to start) and <strong>Set a password</strong>. An
+        invitation is the better one: they choose their own password, so no credential ever passes
+        through you. A password you set suits an install with no mail set up, or many accounts made
+        at once; have them change it.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Email",
+            required: true,
+            example: "person@company.com",
+            body: "The address they sign in with. With Invite by email, the invitation goes there, sent by the install's Supabase auth mailer.",
+          },
+          {
+            name: "Display name (optional)",
+            body: "The name shown for them across the app. They can change it on their Account page.",
+          },
+          {
+            name: "Temporary password (Set a password only)",
+            required: true,
+            limits: "At least 8 characters",
+            body: (
+              <>
+                Type one, or <strong>Generate</strong> a random 16 characters; the button beside it
+                copies it. It is not emailed: give it to them another way.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        <strong>Send invite</strong> answers <em>Invitation sent to person@company.com</em>, and the
+        user is listed as <strong>Invite pending</strong> until they first sign in;{" "}
+        <strong>Create account</strong> answers <em>Account created for person@company.com</em>.
+      </P>
+      <P>
+        Each user&apos;s menu holds <strong>Manage groups</strong>, <strong>Make superadmin</strong>{" "}
+        (or <strong>Revoke superadmin</strong>), and, for anyone but you, <strong>Ban user</strong>{" "}
+        and <strong>Delete user</strong>. A ban stops them signing in and keeps everything they
+        made; <strong>Unban user</strong> undoes it. <strong>Delete user</strong> asks first (
+        <em>Delete person@company.com?</em>), then removes the account and everything it owns:
+        agents, swarms, knowledge bases, data tables and traces. That cannot be undone, so ban first
+        when someone leaves.
       </P>
 
       <H2 id="groups">Groups</H2>
