@@ -1261,6 +1261,7 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
                 )}
                 {r.swarm_run_id && (
                   <button
+                    aria-label={`Copy trace id of ${(r.case_name || r.case_input || "this case").slice(0, 40)}`}
                     className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
                     onClick={() => {
                       void navigator.clipboard.writeText(r.swarm_run_id!);

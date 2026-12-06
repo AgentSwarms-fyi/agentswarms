@@ -273,6 +273,7 @@ function PipelinesPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      aria-label={`Run now: ${p.name}`}
                       disabled={busy === p.id || p.last?.state === "running"}
                       onClick={() => void run(p.id, p.name)}
                     >
@@ -291,7 +292,7 @@ function PipelinesPage() {
                       onChanged={() => void reload()}
                     />
                     <Button size="sm" variant="ghost" asChild>
-                      <Link to="/workflows" search={{ open: p.id }}>
+                      <Link aria-label={`Open ${p.name}`} to="/workflows" search={{ open: p.id }}>
                         Open
                       </Link>
                     </Button>

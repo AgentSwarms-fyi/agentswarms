@@ -157,7 +157,11 @@ export function NotebookImportDialog({
                 </span>
                 {f.notebookId ? (
                   <Button size="sm" variant="ghost" asChild>
-                    <Link to="/notebooks/py/$pyNotebookId" params={{ pyNotebookId: f.notebookId }}>
+                    <Link
+                      aria-label={`Open yours: ${f.name}`}
+                      to="/notebooks/py/$pyNotebookId"
+                      params={{ pyNotebookId: f.notebookId }}
+                    >
                       Open yours
                     </Link>
                   </Button>

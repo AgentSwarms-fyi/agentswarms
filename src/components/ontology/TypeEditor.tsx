@@ -717,6 +717,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                         )}
                         {!ro && (
                           <button
+                            aria-label={`Use a column instead for ${p.name}`}
                             type="button"
                             className="mt-0.5 text-[10px] text-primary"
                             onClick={() => patchProp(p.name, { expression: undefined })}

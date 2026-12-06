@@ -377,6 +377,7 @@ function DataMonitorsPage() {
                     <div className="flex items-center gap-1">
                       {i.status === "open" ? (
                         <Button
+                          aria-label={`Acknowledge ${i.title}`}
                           size="sm"
                           variant="outline"
                           disabled={busy === i.id}
@@ -392,6 +393,7 @@ function DataMonitorsPage() {
                         </Button>
                       ) : null}
                       <Button
+                        aria-label={`Resolve ${i.title}`}
                         size="sm"
                         variant="ghost"
                         disabled={busy === i.id}
@@ -511,6 +513,7 @@ function DataMonitorsPage() {
                           size="sm"
                           variant="ghost"
                           title="Run now"
+                          aria-label={`Run now: ${m.name}`}
                           disabled={busy === m.id}
                           onClick={() =>
                             void act(
@@ -528,6 +531,7 @@ function DataMonitorsPage() {
                           )}
                         </Button>
                         <Button
+                          aria-label={`History of ${m.name}`}
                           size="sm"
                           variant="ghost"
                           title="History"
@@ -565,6 +569,7 @@ function DataMonitorsPage() {
                           )}
                         </Button>
                         <Button
+                          aria-label={`Delete ${m.name}`}
                           size="sm"
                           variant="ghost"
                           className="text-destructive"

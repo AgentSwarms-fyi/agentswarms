@@ -720,6 +720,7 @@ export function WarehousesTab() {
             <CardContent>
               <div className="flex flex-wrap gap-2">
                 <Button
+                  aria-label={`Connect ${WAREHOUSE_LABELS[p]}`}
                   size="sm"
                   variant="outline"
                   className="gap-1.5"
@@ -729,6 +730,7 @@ export function WarehousesTab() {
                 </Button>
                 {connections.some((c) => c.provider === p) && (
                   <Button
+                    aria-label={`Disconnect ${WAREHOUSE_LABELS[p]}`}
                     size="sm"
                     variant="outline"
                     className="gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
@@ -818,6 +820,7 @@ export function WarehousesTab() {
                           size="sm"
                           variant="ghost"
                           className="h-7 px-2 text-xs"
+                          aria-label={`Test ${c.name}`}
                           disabled={testingId === c.id}
                           onClick={() => runTest(c.id)}
                         >

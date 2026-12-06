@@ -135,6 +135,7 @@ export function GlossaryDialog({
                       {count} asset{count === 1 ? "" : "s"}
                     </Badge>
                     <Button
+                      aria-label={`Show assets tagged ${t.term}`}
                       size="icon"
                       variant="ghost"
                       className="h-6 w-6 shrink-0"
@@ -145,6 +146,7 @@ export function GlossaryDialog({
                       <Search className="h-3 w-3" />
                     </Button>
                     <Button
+                      aria-label={`Delete term ${t.term}`}
                       size="icon"
                       variant="ghost"
                       className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"

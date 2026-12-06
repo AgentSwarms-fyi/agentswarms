@@ -2310,6 +2310,7 @@ export function AgentForm({
                           </p>
                         )}
                         <Button
+                          aria-label={`Delete memory: ${(m.content ?? "unreadable").slice(0, 40)}`}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -3130,6 +3131,7 @@ export function AgentForm({
                                         </p>
                                         {mlConfigured && (
                                           <button
+                                            aria-label={`Allow every model again for ${tool.name}`}
                                             type="button"
                                             className="text-[11px] underline text-muted-foreground"
                                             onClick={() => {

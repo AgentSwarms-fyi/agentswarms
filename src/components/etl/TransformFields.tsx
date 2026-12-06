@@ -326,7 +326,7 @@ export function AggregationsEditor({
               size="icon"
               variant="ghost"
               className="h-7 w-6 shrink-0"
-              aria-label="Remove aggregation"
+              aria-label={`Remove aggregation ${r.column || `row ${i + 1}`}`}
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
             >
               <X className="h-3 w-3" />
@@ -424,7 +424,7 @@ export function RenameEditor({
             size="icon"
             variant="ghost"
             className="h-7 w-6 shrink-0"
-            aria-label="Remove rename"
+            aria-label={`Remove rename of ${from || `row ${i + 1}`}`}
             onClick={() => write(rows.filter((_, j) => j !== i) as [string, string][])}
           >
             <X className="h-3 w-3" />

@@ -263,6 +263,7 @@ export function SecretsManagerPanel() {
                       {mine ? (
                         <div className="flex gap-1">
                           <Button
+                            aria-label={`Edit ${s.name}`}
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0"
@@ -277,6 +278,7 @@ export function SecretsManagerPanel() {
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                           <Button
+                            aria-label={`Delete ${s.name}`}
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"

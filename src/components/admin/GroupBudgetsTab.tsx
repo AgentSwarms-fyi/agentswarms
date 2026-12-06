@@ -303,6 +303,7 @@ export function GroupBudgetsTab({ groups }: { groups: GroupOption[] }) {
                         size="sm"
                         variant="outline"
                         className="h-7 text-xs"
+                        aria-label={`Save cap for ${g.name}`}
                         disabled={!dirty || savingId === g.id}
                         onClick={() => void saveCap(g.id)}
                       >

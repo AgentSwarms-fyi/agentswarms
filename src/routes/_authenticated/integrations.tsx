@@ -962,6 +962,7 @@ function IntegrationsPage() {
                       )}
                       <div className="flex gap-2">
                         <Button
+                          aria-label={`${notifTesting === ch.kind ? "Testing…" : "Send test & save"}: ${ch.label}`}
                           size="sm"
                           onClick={() => saveNotifChannel(ch.kind, ch.label)}
                           disabled={notifTesting !== null}
@@ -976,6 +977,7 @@ function IntegrationsPage() {
                         </Button>
                         {connected && (
                           <Button
+                            aria-label={`Disconnect ${ch.label}`}
                             variant="outline"
                             size="sm"
                             className="text-destructive"

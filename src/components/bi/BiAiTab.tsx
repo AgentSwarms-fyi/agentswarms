@@ -280,6 +280,7 @@ export function BiAiTab({
                   size="sm"
                   className="h-7 gap-1 text-xs"
                   variant={insertedIdx.has(i) ? "secondary" : "default"}
+                  aria-label={`${insertedIdx.has(i) ? "Insert again" : "Insert into dashboard"}: ${t.question}`}
                   onClick={() => insertTurn(t, i)}
                 >
                   <Plus className="h-3 w-3" />

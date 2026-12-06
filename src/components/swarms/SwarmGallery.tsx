@@ -391,6 +391,7 @@ export function SwarmGallery() {
                         </div>
                         <div className="flex gap-1.5">
                           <Button
+                            aria-label={`Open ${s.name}`}
                             size="sm"
                             variant="outline"
                             onClick={() => openSwarm(s.id)}
@@ -409,7 +410,13 @@ export function SwarmGallery() {
                           <AlertDialog>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button size="sm" variant="outline" className="px-2" title="More">
+                                <Button
+                                  aria-label={`More for ${s.name}`}
+                                  size="sm"
+                                  variant="outline"
+                                  className="px-2"
+                                  title="More"
+                                >
                                   <MoreVertical className="h-3.5 w-3.5" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -485,6 +492,7 @@ export function SwarmGallery() {
                         <span>{t.edges.length} edges</span>
                       </div>
                       <Button
+                        aria-label={`Load template ${t.title}`}
                         size="sm"
                         onClick={() => openTemplate(t.id)}
                         className="w-full"

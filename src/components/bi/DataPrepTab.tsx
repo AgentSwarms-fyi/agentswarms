@@ -1265,6 +1265,7 @@ export function DataPrepTab() {
                           </p>
                         ) : schema === "error" ? (
                           <button
+                            aria-label={`Failed to load — retry ${conn.name}`}
                             type="button"
                             className="px-1 py-1.5 text-[10px] text-destructive underline-offset-2 hover:underline"
                             onClick={() => loadConnSchema(conn.id)}
@@ -1312,6 +1313,7 @@ export function DataPrepTab() {
                                   {linked ? "linked" : "Link"}
                                 </Button>
                                 <Button
+                                  aria-label={`Snapshot ${t.name}`}
                                   size="sm"
                                   variant="ghost"
                                   className="h-5 shrink-0 px-1.5 text-[9px] text-muted-foreground opacity-0 transition group-hover/ext:opacity-100 group-has-[:focus-visible]/ext:opacity-100 [@media(hover:none)]:opacity-100"
@@ -2726,7 +2728,7 @@ function FilterStepEditor({
               size="sm"
               variant="ghost"
               className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-              aria-label="Remove this condition"
+              aria-label={`Remove condition ${i + 1}`}
               title="Remove"
               onClick={() =>
                 onUpdate({ ...step, conditions: step.conditions.filter((c) => c.id !== f.id) })

@@ -340,7 +340,12 @@ export function EmbedSection({
                 <CardDescription className="text-xs leading-relaxed">{meta.desc}</CardDescription>
               </CardHeader>
               <CardContent className="mt-auto pt-2">
-                <Button size="sm" variant="outline" onClick={() => setDialogType(t)}>
+                <Button
+                  aria-label={`Create embed: ${meta.title}`}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDialogType(t)}
+                >
                   <Plus className="mr-1 h-3.5 w-3.5" /> Create embed
                 </Button>
               </CardContent>
@@ -458,6 +463,7 @@ export function EmbedSection({
                         <div className="flex items-center justify-end gap-1">
                           {k.resource_type === "bi_dashboard" && (
                             <Button
+                              aria-label={`Signed viewers for ${k.name}`}
                               variant="ghost"
                               size="icon"
                               className={cn("h-7 w-7", k.require_signed_viewer && "text-primary")}
@@ -469,6 +475,7 @@ export function EmbedSection({
                           )}
                           <StarButton kind="embed" id={k.id} name={k.name} className="h-6 w-6" />
                           <Button
+                            aria-label={`Get embed code for ${k.name}`}
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7"
@@ -478,6 +485,7 @@ export function EmbedSection({
                             <Copy className="h-3.5 w-3.5" />
                           </Button>
                           <Button
+                            aria-label={`Preview ${k.name}`}
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7"
@@ -492,6 +500,7 @@ export function EmbedSection({
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Button>
                           <Button
+                            aria-label={`Delete ${k.name}`}
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-muted-foreground hover:text-destructive"

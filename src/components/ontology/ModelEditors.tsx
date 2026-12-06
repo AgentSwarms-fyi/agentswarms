@@ -722,7 +722,7 @@ export function InterfaceEditor({ name }: { name: string }) {
                   type="button"
                   className="text-muted-foreground hover:text-destructive"
                   onClick={() => update({ properties: i.properties.filter((_, j) => j !== idx) })}
-                  aria-label="Remove property"
+                  aria-label={`Remove property ${p.name || idx + 1}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

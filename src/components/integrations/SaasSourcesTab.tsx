@@ -389,7 +389,13 @@ export function SaasSourcesTab({
               ) : null}
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openDialog(p)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                aria-label={`${forProvider(p).length > 0 ? "Add another" : "Connect"} ${SAAS_LABELS[p]}`}
+                onClick={() => openDialog(p)}
+              >
                 <Plug2 className="h-3.5 w-3.5" />
                 {forProvider(p).length > 0 ? "Add another" : "Connect"}
               </Button>
@@ -399,6 +405,7 @@ export function SaasSourcesTab({
                   buttons below stay the only way to say it. */}
               {ownedFor(p).length === 1 && (
                 <Button
+                  aria-label={`Disconnect ${SAAS_LABELS[p]}`}
                   size="sm"
                   variant="ghost"
                   className="gap-1.5 text-destructive hover:text-destructive"
@@ -534,6 +541,7 @@ export function SaasSourcesTab({
                         size="sm"
                         variant="ghost"
                         className="gap-1.5"
+                        aria-label={`${syncingId === c.id ? "Syncing…" : "Sync now"} ${c.name}`}
                         disabled={syncingId === c.id}
                         onClick={() => runSync(c.id)}
                         title="Pull every selected stream again, replacing the datasets"
@@ -546,6 +554,7 @@ export function SaasSourcesTab({
                         {syncingId === c.id ? "Syncing…" : "Sync now"}
                       </Button>
                       <Button
+                        aria-label={`Streams of ${c.name}`}
                         size="sm"
                         variant="ghost"
                         className="gap-1.5"
@@ -560,6 +569,7 @@ export function SaasSourcesTab({
                           data and re-running it is the point of sharing. */}
                       {!c.shared && (
                         <Button
+                          aria-label={`Disconnect ${c.name}`}
                           size="sm"
                           variant="ghost"
                           className="gap-1.5 text-destructive hover:text-destructive"

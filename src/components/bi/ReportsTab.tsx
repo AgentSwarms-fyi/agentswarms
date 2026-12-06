@@ -176,6 +176,7 @@ export function ReportsTab({
                       {PAGE_SIZES[r.page.size]?.label ?? r.page.size} · {r.page.orientation}
                     </Badge>
                     <Button
+                      aria-label={`Delete report ${r.name}`}
                       size="icon"
                       variant="ghost"
                       className="ml-auto h-7 w-7 text-muted-foreground hover:text-destructive"

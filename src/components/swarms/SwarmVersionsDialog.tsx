@@ -208,7 +208,12 @@ export function SwarmVersionsDialog({
                       </div>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="outline" size="sm" className="h-7 text-xs shrink-0">
+                          <Button
+                            aria-label={`Restore ${v.label}`}
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs shrink-0"
+                          >
                             <RotateCcw className="h-3.5 w-3.5 mr-1" /> Restore
                           </Button>
                         </AlertDialogTrigger>
@@ -235,6 +240,7 @@ export function SwarmVersionsDialog({
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
+                            aria-label={`Delete version ${v.label}`}
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"

@@ -1440,6 +1440,7 @@ function DataSqlPage({
                             </p>
                           ) : tables === "error" ? (
                             <button
+                              aria-label={`Failed to load — retry ${w.name}`}
                               type="button"
                               className="py-1 text-[10px] text-red-500 underline-offset-2 hover:underline"
                               onClick={() => void loadWarehouseSchema(w.id)}

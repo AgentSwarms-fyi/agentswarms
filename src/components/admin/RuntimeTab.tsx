@@ -1536,6 +1536,7 @@ export function RuntimeTab({
                       {g.name}
                     </span>
                     <button
+                      aria-label={`Remove the grant to ${g.name}`}
                       type="button"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => void removeGrant(g.id)}

@@ -354,6 +354,7 @@ export function RecentRunsPanel() {
                   <div className="flex items-center gap-2">
                     {item.swarmId && (
                       <Button
+                        aria-label={`Open the ${item.swarmName} run from ${relTime(item.startedAt)}`}
                         variant="outline"
                         size="sm"
                         className="h-8"
@@ -373,13 +374,18 @@ export function RecentRunsPanel() {
                     )}
                     {item.dbRunId && (
                       <Button variant="ghost" size="sm" className="h-8" asChild>
-                        <Link to="/analytics/observability/$runId" params={{ runId: item.dbRunId }}>
+                        <Link
+                          aria-label={`Trace of the ${item.swarmName} run from ${relTime(item.startedAt)}`}
+                          to="/analytics/observability/$runId"
+                          params={{ runId: item.dbRunId }}
+                        >
                           <BarChart3 className="h-3.5 w-3.5 mr-1.5" /> Trace
                         </Link>
                       </Button>
                     )}
                     {view.awaitingDecision && (
                       <Button
+                        aria-label={`Review approval for the ${item.swarmName} run`}
                         variant="outline"
                         size="sm"
                         className="h-8"
@@ -390,6 +396,7 @@ export function RecentRunsPanel() {
                     )}
                     {(view.cancellable || view.parked) && (
                       <Button
+                        aria-label={`Cancel the ${item.swarmName} run from ${relTime(item.startedAt)}`}
                         variant="outline"
                         size="sm"
                         className="h-8 text-destructive hover:text-destructive"

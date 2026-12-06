@@ -563,6 +563,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
+                      aria-label={`Edit ${v.name}`}
                       size="sm"
                       variant="outline"
                       onClick={() => {
@@ -582,6 +583,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                       Edit
                     </Button>
                     <Button
+                      aria-label={`Training set from ${v.name}`}
                       size="sm"
                       variant="outline"
                       title={
@@ -755,6 +757,7 @@ export function FeatureViewsPanel({ token }: { token: string }) {
                     </div>
                   ))}
                   <Button
+                    aria-label={`Look up in ${v.name}`}
                     size="sm"
                     variant="outline"
                     disabled={busy}

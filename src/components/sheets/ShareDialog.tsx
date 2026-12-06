@@ -261,6 +261,7 @@ export function ShareDialog({
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Button
+                      aria-label={`View as ${s.label}`}
                       size="sm"
                       variant="ghost"
                       className="h-7 gap-1 px-2"

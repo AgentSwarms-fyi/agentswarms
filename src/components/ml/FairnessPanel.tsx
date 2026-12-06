@@ -383,6 +383,7 @@ export function FairnessPanel({
                     size="sm"
                     variant="ghost"
                     className="h-7 text-xs"
+                    aria-label={`Explain this in words: ${c.column_name}, ${relTime(c.created_at)}`}
                     onClick={() => narrate(c.id)}
                     disabled={busy !== null}
                   >

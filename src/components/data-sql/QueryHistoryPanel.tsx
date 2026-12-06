@@ -112,7 +112,7 @@ export function QueryHistoryPanel({
                   type="button"
                   className="shrink-0 opacity-0 transition-opacity hover:text-destructive group-hover/hist:opacity-100 group-has-[:focus-visible]/hist:opacity-100 [@media(hover:none)]:opacity-100"
                   title="Remove from history"
-                  aria-label="Remove this query from history"
+                  aria-label={`Remove from history: ${previewSql(e.sql).slice(0, 60)}`}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     void deleteQueryHistoryEntry(e.id)

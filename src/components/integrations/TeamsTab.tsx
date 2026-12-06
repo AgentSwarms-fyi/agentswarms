@@ -273,6 +273,7 @@ export function TeamsTab() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
+                    aria-label={`Edit ${b.display_name}`}
                     variant="outline"
                     size="sm"
                     onClick={() =>

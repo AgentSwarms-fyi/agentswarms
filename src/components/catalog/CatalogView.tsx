@@ -916,6 +916,7 @@ export function CatalogView({
                         variant="ghost"
                         className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
                         title="Re-sync, schedule"
+                        aria-label={`Re-sync or schedule ${s.name}`}
                       >
                         {syncing ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -964,7 +965,7 @@ export function CatalogView({
                           — not behind a rail menu whose other items are
                           reversible. */}
                       <DropdownMenuItem asChild className="gap-2 text-xs">
-                        <Link to="/integrations">
+                        <Link aria-label={`Manage connection ${s.name}`} to="/integrations">
                           <Plug className="h-3.5 w-3.5" /> Manage connection
                         </Link>
                       </DropdownMenuItem>
@@ -1040,6 +1041,7 @@ export function CatalogView({
                       variant="ghost"
                       className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
                       title="Re-crawl, schedule, remove"
+                      aria-label={`Re-crawl, schedule or remove ${s.name}`}
                     >
                       {crawlingIds.has(s.id) ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -1198,6 +1200,7 @@ export function CatalogView({
                   </span>
                   {failed && ownsSource(failed) ? (
                     <button
+                      aria-label={`Re-crawl ${f.name}`}
                       type="button"
                       className="underline disabled:opacity-50"
                       disabled={crawlingIds.has(f.id)}
@@ -1442,6 +1445,7 @@ export function CatalogView({
                         queryable(a) &&
                         onQueryAsset && (
                           <Button
+                            aria-label={`Query data in ${a.name}`}
                             size="sm"
                             variant="outline"
                             className="h-6 gap-1 px-2 text-[10px]"

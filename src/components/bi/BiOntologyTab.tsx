@@ -195,6 +195,7 @@ export function BiOntologyTab({
               <div key={w.id}>
                 <div className="flex items-center gap-1 rounded px-1 py-1 hover:bg-muted/60">
                   <button
+                    aria-label={`Choose tables in ${w.name}`}
                     type="button"
                     className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground"
                     onClick={() => {

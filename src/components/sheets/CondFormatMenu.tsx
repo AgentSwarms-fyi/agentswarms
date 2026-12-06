@@ -482,7 +482,7 @@ export function ManageRulesDialog({
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7"
-                  aria-label="Move up"
+                  aria-label={`Move rule ${i + 1} up`}
                   onClick={() => move(i, -1)}
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
@@ -491,7 +491,7 @@ export function ManageRulesDialog({
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7"
-                  aria-label="Move down"
+                  aria-label={`Move rule ${i + 1} down`}
                   onClick={() => move(i, 1)}
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
@@ -500,7 +500,7 @@ export function ManageRulesDialog({
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7 text-destructive"
-                  aria-label="Delete rule"
+                  aria-label={`Delete rule ${i + 1}`}
                   onClick={() => setList(list.filter((_, k) => k !== i))}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

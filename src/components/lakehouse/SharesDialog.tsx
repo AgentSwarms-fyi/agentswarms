@@ -404,6 +404,7 @@ export function SharesDialog({
                                     aria-label={`Columns of ${t.schema_name}.${t.table_name} to mask`}
                                   />
                                   <Button
+                                    aria-label={`Mask columns of ${t.schema_name}.${t.table_name}`}
                                     size="sm"
                                     disabled={busy || !moreMasked.trim()}
                                     onClick={() => void maskMore(t.id)}

@@ -282,6 +282,7 @@ export function DatasetQualityPanel({
                         }}
                       />
                       <button
+                        aria-label={`Delete check: ${describeQualityTest(t)}`}
                         type="button"
                         className="mt-0.5 text-muted-foreground transition-colors hover:text-destructive"
                         title="Delete this check"
@@ -379,6 +380,10 @@ export function DatasetQualityPanel({
                       size="sm"
                       variant="ghost"
                       className="h-6 shrink-0 px-2 text-[11px]"
+                      aria-label={`Restore version: ${REASON_LABELS[v.reason] ?? v.reason}, ${
+                        describeFreshness(v.created_at)?.relative ??
+                        new Date(v.created_at).toLocaleString()
+                      }`}
                       disabled={restoring !== null}
                       onClick={() => restore(v)}
                     >

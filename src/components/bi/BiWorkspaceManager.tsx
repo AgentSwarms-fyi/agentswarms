@@ -223,6 +223,7 @@ export function BiWorkspaceManager({
                       {w.name}
                     </button>
                     <Button
+                      aria-label={`Delete workspace ${w.name}`}
                       size="sm"
                       variant="ghost"
                       className="h-6 w-6 shrink-0 p-0 text-muted-foreground hover:text-destructive"
@@ -314,6 +315,7 @@ export function BiWorkspaceManager({
                             : (groupNameById.get(m.principal_id) ?? m.principal_id)}
                         </span>
                         <Button
+                          aria-label={`Remove ${m.principal_type === "user" ? (emailById.get(m.principal_id) ?? m.principal_id) : (groupNameById.get(m.principal_id) ?? m.principal_id)}`}
                           size="sm"
                           variant="ghost"
                           className="h-6 w-6 shrink-0 p-0 text-muted-foreground hover:text-destructive"

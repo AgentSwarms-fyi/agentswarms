@@ -104,6 +104,20 @@ function SelfHostingAwsPage() {
           For <C>eks</C>: nothing more. Terraform installs the charts itself.
         </li>
         <li>A published release, such as 1.7.0.</li>
+        <li>
+          A region with Graviton instances. <C>region</C> defaults to <C>us-east-1</C>, and every
+          size runs on ARM64 (<C>t4g</C> for <C>dev</C>, <C>r7g</C> and <C>m7g</C> above it), which
+          costs less for the same work. For x86, set <C>architecture = &quot;X86_64&quot;</C> and
+          an x86 <C>instance_type</C>.
+        </li>
+        <li>
+          For <C>vm</C> and <C>ecs</C>, room in the account&apos;s Fargate quota. Every open
+          notebook, ETL run on the Python engine, MCP server and model scorer is a Fargate task of
+          its own, beside the egress proxy, and a new account&apos;s{" "}
+          <em>Fargate On-Demand vCPU resource count</em> can be small. A sandbox past it does not
+          start. Check it under Service Quotas before a team starts using the install. On{" "}
+          <C>eks</C> sandboxes are pods on the cluster&apos;s own sandbox nodes instead.
+        </li>
       </UL>
 
       <H2 id="deploy">Deploy</H2>

@@ -1107,6 +1107,7 @@ export function ProviderCredentialsPanel() {
                   />
                   {mayOfferDisconnect(readState, providerFacts(provider.id)) && (
                     <Button
+                      aria-label={`Disconnect ${provider.name}`}
                       variant="outline"
                       size="sm"
                       className="text-destructive"

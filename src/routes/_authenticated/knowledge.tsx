@@ -2185,6 +2185,7 @@ function KnowledgePage() {
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <Button
+                                    aria-label={`View content of ${doc.name}`}
                                     variant="ghost"
                                     size="sm"
                                     className="h-7 w-7 p-0"
@@ -2194,6 +2195,7 @@ function KnowledgePage() {
                                     <Eye className="h-3 w-3" />
                                   </Button>
                                   <Button
+                                    aria-label={`Download ${doc.name}`}
                                     variant="ghost"
                                     size="sm"
                                     className="h-7 w-7 p-0"
@@ -2204,6 +2206,7 @@ function KnowledgePage() {
                                   </Button>
                                   {!selectedBase.is_sample && (
                                     <Button
+                                      aria-label={`Delete ${doc.name}`}
                                       variant="ghost"
                                       size="sm"
                                       className="h-7 w-7 p-0 text-destructive"
@@ -2452,6 +2455,7 @@ function KnowledgePage() {
                                         size="sm"
                                         className="h-7 w-7 p-0"
                                         title="Sync now"
+                                        aria-label={`Sync now: ${src.label || subtitle}`}
                                         disabled={resyncingId === src.id}
                                         onClick={() => resyncSource(src)}
                                       >
@@ -2464,6 +2468,7 @@ function KnowledgePage() {
                                     )}
                                   {CONNECTOR_KINDS.has(src.kind) && !src.is_sample && (
                                     <Button
+                                      aria-label={`Edit connection ${src.label}`}
                                       variant="ghost"
                                       size="sm"
                                       className="h-7 w-7 p-0"
@@ -2478,6 +2483,7 @@ function KnowledgePage() {
                                   )}
                                   {!src.is_sample && (
                                     <Button
+                                      aria-label={`Remove source ${src.label}`}
                                       variant="ghost"
                                       size="sm"
                                       className="h-7 w-7 p-0 text-destructive"

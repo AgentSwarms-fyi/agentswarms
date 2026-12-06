@@ -334,7 +334,7 @@ export function ExploreTab() {
               <button
                 type="button"
                 onClick={() => setFilters((fs) => fs.filter((_, j) => j !== i))}
-                aria-label="Remove filter"
+                aria-label={`Remove filter on ${propertyTitle({ name: f.property })}`}
               >
                 <X className="h-3 w-3" />
               </button>

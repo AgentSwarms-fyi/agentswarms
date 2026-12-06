@@ -250,6 +250,7 @@ function SkillLibraryPage() {
                             className="self-center"
                           />
                           <Button
+                            aria-label={`Edit ${s.name}`}
                             size="icon"
                             variant="ghost"
                             onClick={() => handleEdit(s)}
@@ -258,6 +259,7 @@ function SkillLibraryPage() {
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label={`Delete ${s.name}`}
                             size="icon"
                             variant="ghost"
                             onClick={() => handleDelete(s.id, s.name)}
@@ -285,6 +287,7 @@ function SkillLibraryPage() {
                         size="sm"
                         variant="link"
                         className="h-auto p-0 text-xs"
+                        aria-label={`${previewId === s.id ? "Hide" : "Show"} skill.md for ${s.name}`}
                         onClick={() => setPreviewId(previewId === s.id ? null : s.id)}
                       >
                         {previewId === s.id ? "Hide" : "Show"} skill.md
@@ -330,11 +333,17 @@ function SkillLibraryPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        aria-label={`${previewId === s.id ? "Hide" : "Show"} skill.md for ${s.name}`}
                         onClick={() => setPreviewId(previewId === s.id ? null : s.id)}
                       >
                         {previewId === s.id ? "Hide" : "Show"} skill.md
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleDuplicateSample(s.id)}>
+                      <Button
+                        aria-label={`Duplicate to my skills: ${s.name}`}
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDuplicateSample(s.id)}
+                      >
                         <Copy className="mr-2 h-4 w-4" />
                         Duplicate to my skills
                       </Button>

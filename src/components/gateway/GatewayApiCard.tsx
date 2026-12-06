@@ -471,6 +471,7 @@ curl ${baseUrl}/metrics/query \\
                       <td className="px-3 py-2 text-right">
                         {!revoked ? (
                           <Button
+                            aria-label={`Revoke ${k.name}`}
                             size="sm"
                             variant="ghost"
                             className="text-destructive"

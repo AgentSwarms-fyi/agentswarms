@@ -1308,6 +1308,19 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Every button and link on a row says which row** (R621). Lists drew the
+  same "Open", "Revoke", "Restore" or "Delete" on every row, so a screen
+  reader's list of links read "Open, Open, Open" and speech control, told
+  "click Revoke", could not tell which key. 190 of them, across keys,
+  versions, documents, runs, approvals, notebook cells and analyst steps, now
+  name their row after the words you see: "Revoke Nightly export key",
+  "Restore version 3", "Move cell 2 up", "Run cell 2", "Sync now" or
+  "Approve" followed by what is synced or approved. The words on the button still come
+  first, so speech control matches them. A row's "⋯" and "More" menu buttons
+  name their row too; the items inside need not, since only that row's menu
+  is open. A test fails on a new one, including a button whose words change
+  with page state ("Syncing…" on the one row being synced, "Sync now" on
+  every other).
 - **The Graph tab names the model that builds a graph** (R620). A knowledge
   base's Graph tab said extraction used a hardcoded `google/gemini-2.5-flash`
   through a built-in gateway. The build has used the instance's default model

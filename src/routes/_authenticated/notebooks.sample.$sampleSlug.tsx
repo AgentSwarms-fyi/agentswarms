@@ -238,6 +238,7 @@ function SampleNotebookPage() {
                   variant="ghost"
                   className="mt-1 h-7 w-7 shrink-0 p-0 text-primary"
                   title="Run cell"
+                  aria-label={`Run cell ${idx + 1}`}
                   disabled={output === "running"}
                   onClick={() => void runCell(cell)}
                 >

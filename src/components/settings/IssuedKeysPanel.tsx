@@ -425,6 +425,7 @@ export function IssuedKeysPanel({ kind }: { kind: IssuedKind }) {
                             size="sm"
                             variant="ghost"
                             className="h-7 gap-1 text-destructive hover:text-destructive"
+                            aria-label={`${revoking === r.id ? "Revoking…" : "Revoke"} ${r.name}`}
                             disabled={revoking !== null}
                           >
                             <Trash2 className="h-3 w-3" />

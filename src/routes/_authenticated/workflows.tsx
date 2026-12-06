@@ -764,6 +764,7 @@ function WorkflowsPage() {
                       className="h-6 w-6"
                     />
                     <button
+                      aria-label={`Delete workflow ${w.name}`}
                       title="Delete workflow"
                       className="shrink-0 text-muted-foreground hover:text-destructive"
                       onClick={() => void removeWorkflow(w)}

@@ -1302,6 +1302,7 @@ function AiAnalystPage() {
                     {a.user_id === user?.id ? (
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
+                          aria-label={`Share ${a.name}`}
                           type="button"
                           title="Share this analyst"
                           className="text-muted-foreground hover:text-foreground"
@@ -1313,6 +1314,7 @@ function AiAnalystPage() {
                           <Users className="h-3.5 w-3.5" />
                         </button>
                         <button
+                          aria-label={`Change ${a.name}'s model or data`}
                           type="button"
                           title="Change this analyst's model or data"
                           className="text-muted-foreground hover:text-foreground"
@@ -1324,6 +1326,7 @@ function AiAnalystPage() {
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
+                          aria-label={`Delete analyst ${a.name}`}
                           type="button"
                           title="Delete analyst"
                           className="text-muted-foreground hover:text-destructive"
@@ -1986,6 +1989,7 @@ function TurnView({
             {s.status === "done" && s.rows && s.columns && (
               <div className="flex shrink-0 items-center gap-1">
                 <button
+                  aria-label={`Add step ${i + 1} to a dashboard`}
                   type="button"
                   title="Add this result to a dashboard"
                   className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -1995,6 +1999,7 @@ function TurnView({
                 </button>
                 {s.governed && (
                   <button
+                    aria-label={`Re-run step ${i + 1} under a different assumption`}
                     type="button"
                     title="Re-run this step under a different assumption"
                     className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -2009,6 +2014,7 @@ function TurnView({
                   </button>
                 )}
                 <button
+                  aria-label={`Edit step ${i + 1}'s SQL and re-run it`}
                   type="button"
                   title="Edit this step's SQL and re-run it"
                   className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -2034,6 +2040,7 @@ function TurnView({
               />
               <div className="flex items-center gap-1.5">
                 <Button
+                  aria-label={`Run this step (step ${i + 1})`}
                   size="sm"
                   className="h-7 gap-1 px-2 text-xs"
                   disabled={running || busy || !draftSql.trim()}
@@ -2055,6 +2062,7 @@ function TurnView({
                   Run this step
                 </Button>
                 <Button
+                  aria-label={`Cancel step ${i + 1}`}
                   size="sm"
                   variant="ghost"
                   className="h-7 px-2 text-xs"
@@ -2135,6 +2143,7 @@ function TurnView({
                       ))}
                       <div className="flex items-center gap-1.5">
                         <Button
+                          aria-label={`Run scenario for step ${i + 1}`}
                           size="sm"
                           className="h-7 gap-1 px-2 text-xs"
                           disabled={scenarioRunning || busy}

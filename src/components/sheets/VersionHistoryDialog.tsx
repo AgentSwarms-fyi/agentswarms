@@ -204,6 +204,7 @@ export function VersionHistoryDialog({
                   </div>
                 </div>
                 <Button
+                  aria-label={`Open a copy of ${v.label ?? new Date(v.created_at).toLocaleString()}`}
                   size="sm"
                   variant="outline"
                   disabled={!!busy}
@@ -212,6 +213,7 @@ export function VersionHistoryDialog({
                   Open a copy
                 </Button>
                 <Button
+                  aria-label={`Restore ${versionPhrase(v, new Date(v.created_at).toLocaleString())}`}
                   size="sm"
                   disabled={!!busy}
                   onClick={() => void restore(v)}

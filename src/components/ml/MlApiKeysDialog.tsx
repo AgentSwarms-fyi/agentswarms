@@ -260,6 +260,7 @@ export function MlApiKeysDialog({
                     </Badge>
                   ) : (
                     <Button
+                      aria-label={`Revoke ${k.name}`}
                       size="sm"
                       variant="ghost"
                       className="h-7 shrink-0 gap-1 text-xs text-destructive"

@@ -574,6 +574,7 @@ function BiWorkspacePage() {
                                   variant="ghost"
                                   className="h-7 w-7 p-0"
                                   title="Copy public link"
+                                  aria-label={`Copy public link to ${d.name}`}
                                   onClick={() => copyLink(d)}
                                 >
                                   {copiedId === d.id ? (
@@ -585,6 +586,7 @@ function BiWorkspacePage() {
                               )}
                               {mine && workspaces.length > 0 && (
                                 <Button
+                                  aria-label={`Promote ${d.name} to a workspace`}
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 text-muted-foreground"
@@ -596,6 +598,7 @@ function BiWorkspacePage() {
                               )}
                               {mine && (
                                 <Button
+                                  aria-label={`Move ${d.name} to a workspace or folder`}
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 text-muted-foreground"
@@ -607,6 +610,7 @@ function BiWorkspacePage() {
                               )}
                               {mine && (
                                 <Button
+                                  aria-label={`Delete project ${d.name}`}
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"

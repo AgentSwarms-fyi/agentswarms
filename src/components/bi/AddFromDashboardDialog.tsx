@@ -170,10 +170,22 @@ export function AddFromDashboardDialog({
                   ) : null}
                 </p>
               </div>
-              <Button size="sm" variant="outline" className="h-7" onClick={() => add(c, "chart")}>
+              <Button
+                aria-label={`Chart: ${c.widget.title || "Untitled"}`}
+                size="sm"
+                variant="outline"
+                className="h-7"
+                onClick={() => add(c, "chart")}
+              >
                 <BarChart3 className="mr-1 h-3 w-3" /> Chart
               </Button>
-              <Button size="sm" variant="outline" className="h-7" onClick={() => add(c, "table")}>
+              <Button
+                aria-label={`Table: ${c.widget.title || "Untitled"}`}
+                size="sm"
+                variant="outline"
+                className="h-7"
+                onClick={() => add(c, "table")}
+              >
                 <Table2 className="mr-1 h-3 w-3" /> Table
               </Button>
             </div>

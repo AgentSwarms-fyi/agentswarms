@@ -439,6 +439,7 @@ export function McpServersPanel({
                       {isConnected ? "Disconnect" : "Connect"}
                     </Button>
                     <Button
+                      aria-label={`Refresh ${server.name}`}
                       variant="outline"
                       size="sm"
                       className="h-7 text-xs"

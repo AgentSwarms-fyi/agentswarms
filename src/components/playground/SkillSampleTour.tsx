@@ -110,6 +110,7 @@ export function SkillSampleTour({ agentId, skillTourId, onUseSuggestedPrompt }: 
                       </p>
                       {step.suggestedPrompt && (
                         <Button
+                          aria-label={`Use suggested prompt: ${step.title}`}
                           variant="outline"
                           size="sm"
                           className="mt-2 h-7 w-full justify-start gap-1.5 text-[11px]"

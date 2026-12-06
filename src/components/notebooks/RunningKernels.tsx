@@ -177,6 +177,9 @@ export function RunningKernels({ enabled }: { enabled: boolean }) {
               size="sm"
               variant="outline"
               className="ml-auto h-7 gap-1 text-xs"
+              aria-label={`Stop ${s.notebook_title ?? "Scratch session"}, started ${new Date(
+                s.started_at ?? s.created_at,
+              ).toLocaleTimeString()}`}
               onClick={() => void stop(s.id)}
               disabled={busy === s.id}
             >

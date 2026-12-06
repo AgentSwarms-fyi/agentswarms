@@ -1053,7 +1053,7 @@ function SqlModelsPage() {
                               size="sm"
                               variant="ghost"
                               className="h-8 px-2"
-                              aria-label="Remove this test"
+                              aria-label={`Remove test ${i + 1} (${TEST_LABELS[t.kind]})`}
                               title="Remove"
                               onClick={() =>
                                 setDraft({

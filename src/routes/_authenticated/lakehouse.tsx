@@ -1487,6 +1487,7 @@ function TableTab({
                       <button
                         className="flex-none rounded px-1 text-primary hover:underline disabled:opacity-50"
                         title={`The rows v${snap.id} inserted, updated or deleted`}
+                        aria-label={`Rows changed in v${snap.id}`}
                         disabled={changesBusy !== null}
                         onClick={() => void showChanges(snap.id)}
                       >
@@ -2227,6 +2228,7 @@ function LayoutDialog({
                   </div>
                   {a.columns && a.columns.length > 0 && (
                     <Button
+                      aria-label={`Use: ${a.title}`}
                       size="sm"
                       variant="ghost"
                       className="h-6 flex-none px-2 text-[11px]"
@@ -2584,6 +2586,7 @@ function TagPoliciesDialog() {
                       : `tables with this tag show only rows where ${r.row_filter}`}
                   </span>
                   <Button
+                    aria-label={`Remove rule ${r.tag}`}
                     size="icon"
                     variant="ghost"
                     className="h-6 w-6"

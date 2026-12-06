@@ -717,6 +717,7 @@ function ImagePlaygroundPage() {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Button
+                      aria-label={`Edit this: ${img.prompt.slice(0, 40)}`}
                       size="sm"
                       variant="outline"
                       className="gap-1.5"
@@ -725,6 +726,7 @@ function ImagePlaygroundPage() {
                       <Wand2 className="h-3.5 w-3.5" /> Edit this
                     </Button>
                     <Button
+                      aria-label={`Copy image: ${img.prompt.slice(0, 40)}`}
                       size="sm"
                       variant="outline"
                       className="gap-1.5"
@@ -732,7 +734,12 @@ function ImagePlaygroundPage() {
                     >
                       <Copy className="h-3.5 w-3.5" /> Copy
                     </Button>
-                    <Button size="sm" className="gap-1.5" onClick={() => downloadImage(img)}>
+                    <Button
+                      aria-label={`Download image: ${img.prompt.slice(0, 40)}`}
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => downloadImage(img)}
+                    >
                       <Download className="h-3.5 w-3.5" /> Download
                     </Button>
                   </div>

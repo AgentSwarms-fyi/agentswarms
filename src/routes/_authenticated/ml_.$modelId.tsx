@@ -631,6 +631,7 @@ function ModelPage() {
                               <div className="flex flex-wrap items-center justify-end gap-1">
                                 {v.status === "ready" && v.stage !== "production" ? (
                                   <Button
+                                    aria-label={`Promote version ${v.version}`}
                                     size="sm"
                                     variant="outline"
                                     onClick={() => void promote(v, "production")}
@@ -642,6 +643,7 @@ function ModelPage() {
                                 v.stage !== "archived" &&
                                 v.stage !== "production" ? (
                                   <Button
+                                    aria-label={`Archive version ${v.version}`}
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => void promote(v, "archived")}
@@ -651,6 +653,7 @@ function ModelPage() {
                                 ) : null}
                                 {v.status === "ready" && v.stage === "archived" ? (
                                   <Button
+                                    aria-label={`Restore version ${v.version}`}
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => void promote(v, "candidate")}
@@ -810,7 +813,12 @@ function ModelPage() {
                           )}
                         </td>
                         <td className="px-3 py-2 text-right">
-                          <Button size="sm" variant="ghost" onClick={() => setLogsFor(j)}>
+                          <Button
+                            aria-label={`View logs of the run from ${relTime(j.created_at)}`}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setLogsFor(j)}
+                          >
                             <ScrollText className="mr-1 h-3.5 w-3.5" /> View
                           </Button>
                         </td>

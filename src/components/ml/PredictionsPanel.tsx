@@ -213,11 +213,21 @@ export function PredictionsPanel({
                     </td>
                     <td className="px-3 py-2 text-right">
                       {LIVE.has(r.status) && !shared ? (
-                        <Button size="sm" variant="ghost" onClick={() => void cancel(r)}>
+                        <Button
+                          aria-label={`Cancel the ${r.kind} run from ${relTime(r.created_at)}`}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void cancel(r)}
+                        >
                           <XCircle className="mr-1 h-3.5 w-3.5" /> Cancel
                         </Button>
                       ) : null}
-                      <Button size="sm" variant="ghost" onClick={() => setLogsFor(r)}>
+                      <Button
+                        aria-label={`Logs of the ${r.kind} run from ${relTime(r.created_at)}`}
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setLogsFor(r)}
+                      >
                         <ScrollText className="mr-1 h-3.5 w-3.5" /> Logs
                       </Button>
                     </td>

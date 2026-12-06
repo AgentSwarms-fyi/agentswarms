@@ -448,6 +448,7 @@ export function ApiKeysSettingsPanel() {
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
+                              aria-label={`Revoke ${k.name}`}
                               type="button"
                               variant="ghost"
                               size="sm"

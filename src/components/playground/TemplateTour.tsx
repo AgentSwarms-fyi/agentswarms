@@ -262,6 +262,7 @@ export function TemplateTour({ templateId, signals, onUseSuggestedPrompt }: Tour
                         </p>
                         <div className="flex items-center gap-1.5">
                           <Button
+                            aria-label={`Try this prompt: ${step.title}`}
                             size="sm"
                             variant={isCurrent ? "default" : "outline"}
                             className="h-6 px-2 text-[10px] gap-1 flex-1"
@@ -276,6 +277,7 @@ export function TemplateTour({ templateId, signals, onUseSuggestedPrompt }: Tour
                             className="h-6 w-6 p-0 shrink-0 text-muted-foreground hover:text-foreground"
                             onClick={() => copyPrompt(prompt, idx)}
                             title="Copy prompt"
+                            aria-label={`Copy prompt: ${step.title}`}
                           >
                             {isCopied ? (
                               <Check className="h-3 w-3" />

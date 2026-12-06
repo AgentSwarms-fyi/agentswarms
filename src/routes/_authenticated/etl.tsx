@@ -1698,6 +1698,7 @@ function QualityRulesEditor({
             />
           )}
           <Button
+            aria-label={`Remove rule on ${r.column || `row ${i + 1}`}`}
             variant="ghost"
             size="sm"
             className="h-6 w-full text-xs text-muted-foreground"
@@ -3632,6 +3633,7 @@ function RunsTab({
                   <div className="ml-auto flex items-center gap-1">
                     {["running", "queued", "retrying"].includes(r.status) && (
                       <Button
+                        aria-label={`Cancel the run from ${fmtWhen(r.created_at)}`}
                         size="sm"
                         variant="ghost"
                         onClick={async () => {
@@ -3658,6 +3660,7 @@ function RunsTab({
                       </Button>
                     )}
                     <Button
+                      aria-label={`Logs of the run from ${fmtWhen(r.created_at)}`}
                       size="sm"
                       variant="outline"
                       onClick={async () => {
@@ -3752,6 +3755,7 @@ function VersionHistoryCard({
             </div>
             {i !== 0 && (
               <Button
+                aria-label={`Restore version ${v.version_no}`}
                 size="sm"
                 variant="outline"
                 className="h-6 text-xs"

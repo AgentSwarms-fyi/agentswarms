@@ -161,6 +161,7 @@ export function SwarmTour({
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-foreground">{cs.org}</p>
                 <a
+                  aria-label={`Source: ${cs.org}`}
                   href={cs.url}
                   target="_blank"
                   rel="noopener noreferrer"

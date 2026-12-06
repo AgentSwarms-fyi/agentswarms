@@ -132,6 +132,7 @@ export function StreamStateDialog({
                       size="sm"
                       variant="ghost"
                       className="h-6 gap-1 px-2 text-[10px]"
+                      aria-label={`${resetting === s.stream ? "Resetting…" : "Start over"} ${s.stream}`}
                       disabled={resetting !== null || !s.cursor}
                       onClick={() => void reset(s.stream)}
                       title={

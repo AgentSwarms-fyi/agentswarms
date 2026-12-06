@@ -586,7 +586,12 @@ function UsersTab({
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                        <Button
+                          aria-label={`Actions for ${u.display_name || u.email}`}
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                        >
                           ⋯
                         </Button>
                       </DropdownMenuTrigger>

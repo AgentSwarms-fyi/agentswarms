@@ -334,6 +334,7 @@ function PromptsPage() {
                     </pre>
                     <div className="flex gap-1">
                       <Button
+                        aria-label={`Preview ${p.title}`}
                         variant="outline"
                         size="sm"
                         className="flex-1 gap-1.5"
@@ -348,6 +349,7 @@ function PromptsPage() {
                         <Eye className="h-3 w-3" /> Preview
                       </Button>
                       <Button
+                        aria-label={`Copy ${p.title}`}
                         variant="outline"
                         size="sm"
                         className="flex-1 gap-1.5"
@@ -438,6 +440,7 @@ function PromptsPage() {
                       </pre>
                       <div className="flex gap-1">
                         <Button
+                          aria-label={`Preview ${p.title}`}
                           variant="outline"
                           size="sm"
                           className="gap-1.5"
@@ -452,6 +455,7 @@ function PromptsPage() {
                           <Eye className="h-3 w-3" /> Preview
                         </Button>
                         <Button
+                          aria-label={`Copy ${p.title}`}
                           variant="outline"
                           size="sm"
                           className="flex-1 gap-1.5"

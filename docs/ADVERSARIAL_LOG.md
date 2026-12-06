@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-06 — R621: 190 row buttons and links had one name for every row
+
+**Why this round.** Seen checking R619 on 8080: MCP Builder's list of servers had nine links all named *Open*. Asked to fix the class app-wide.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| One name for every row's button or link | S3 | A scan of every screen's source (the TypeScript compiler) found 181 links and buttons inside a list loop whose name was the same on every row: fixed words with nothing else naming them (*Open*, *Revoke*, *Restore*, *Approve*, *Reject*), a fixed `aria-label` (*Move up*, *Remove filter*, *More actions*), or an icon whose only name was a fixed `title` (*Delete*, *Edit*). A screen reader's list of links read *Open, Open, Open*; speech control, told *click Revoke*, had nine equal targets and no way to say which key. 157 needed a name. The rest were menu items (a row's menu opens from that row's own button, and only one is open), links whose text and destination are both fixed (*Connect one* to Integrations), and four drawn for one row at a time |
+| The scan missed words that change with page state | S3 | Found checking the first pass on 8080: a notebook's cells still read *Run cell, Run cell, Run cell* and *Edit, Edit, Edit*. The scan took any expression inside a button as a name that varies by row, so `{running ? <Loader2 /> : <Play />}` (an icon either way) and `{syncing === s.id ? "Syncing…" : "Sync now"}` (*Sync now* on every row but one) passed. 33 more needed a name; one more is drawn for one row at a time |
+
+**What changed.**
+- **Named by row, visible words first:** *Revoke* + the key's name, *Restore version 3*, *Move cell 2 up*, *Approve* + the approval's title, *Cancel the Nightly revenue run from 3 min ago*, *Delete report Q3 pack*. Keeping the visible words at the start keeps speech control working (WCAG 2.5.3, label in name). A row's *⋯* and *More* menu buttons name the row (*Actions for* a user in IAM, *More actions for* an agent).
+- **Checked:** `rowActionNames.test.ts` fails on a link or button in a list loop whose name is fixed, with a probe file proving it finds each shape (fixed text, fixed `aria-label`, fixed `title`, a link with row params, a `?:` that page state decides) and passes each way of naming the row, including a `?:` the row alone decides (`mode === "sql" ? "SQL" : "Fields"`, where `mode` is the row). Allowed: the expanded experiment run's three, the one CI snippet's *Copy* (one tab open at a time), and the one feature view's *Build* (one training-set form open at a time). On 8080: MCP Builder's *Open <server>*, agents' *Chat with* and *More actions for*, a knowledge base's *Delete* and *Download* per document, a notebook's *Move cell 2 up*; `__dups()` (names repeated three times or more on a page) found none on those pages but the notebook, which the second pass fixed.
+
 ### 2026-12-06 — R620: the Graph tab named a model the build does not use
 
 **Why this round.** Found adding *Before you begin* to the knowledge base indexing guide: the guide had to say which model extracts a graph, and the Graph tab said `google/gemini-2.5-flash` through a built-in gateway.

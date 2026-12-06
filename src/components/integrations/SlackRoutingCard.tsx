@@ -280,7 +280,12 @@ export function SlackRoutingCard({
                       `Who answers the new command in ${w.team_name || w.team_id}`,
                     )}
                   </div>
-                  <Button size="sm" disabled={busy} onClick={() => void addRoute(w.id)}>
+                  <Button
+                    size="sm"
+                    aria-label={`Add slash command for ${w.team_name || w.team_id}`}
+                    disabled={busy}
+                    onClick={() => void addRoute(w.id)}
+                  >
                     {busy ? (
                       <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
                     ) : (

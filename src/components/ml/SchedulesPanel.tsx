@@ -203,7 +203,12 @@ export function SchedulesPanel({
                       )}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <Button size="sm" variant="outline" onClick={() => void runNow(s)}>
+                      <Button
+                        aria-label={`Run now: ${s.name}`}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void runNow(s)}
+                      >
                         <Play className="mr-1 h-3 w-3" /> Run now
                       </Button>
                       <Button

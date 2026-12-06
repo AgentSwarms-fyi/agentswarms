@@ -425,11 +425,16 @@ function AgentsPage() {
                   </div>
                   <div className="flex items-center gap-1 border-t border-border/60 pt-2.5">
                     <Button size="sm" variant="outline" className="h-7 gap-1 px-3 text-xs" asChild>
-                      <Link to="/playground" search={{ agentId: agent.id }}>
+                      <Link
+                        aria-label={`Chat with ${agent.name}`}
+                        to="/playground"
+                        search={{ agentId: agent.id }}
+                      >
                         <Play className="h-3 w-3" /> Chat
                       </Link>
                     </Button>
                     <Button
+                      aria-label={`Edit ${agent.name}`}
                       variant="ghost"
                       size="sm"
                       onClick={() => {
@@ -445,7 +450,7 @@ function AgentsPage() {
                           variant="ghost"
                           size="sm"
                           className="ml-auto"
-                          aria-label="More actions"
+                          aria-label={`More actions for ${agent.name}`}
                         >
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>

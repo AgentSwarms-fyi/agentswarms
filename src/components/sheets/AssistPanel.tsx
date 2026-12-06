@@ -397,6 +397,7 @@ export function AssistPanel({
                     <span className="text-muted-foreground">View only</span>
                   ) : (
                     <Button
+                      aria-label={`Apply: ${describeAction(a.action)}`}
                       size="sm"
                       className="h-6 px-2 text-xs"
                       onClick={() => void applyOne(i, k)}

@@ -716,6 +716,7 @@ export function ApprovalInbox() {
                           </ul>
                           {shareMask && (
                             <Link
+                              aria-label={`Open the share: ${ap.action_title}`}
                               to="/lakehouse"
                               search={{ open: shareIntent(shareMask.share_id) } as never}
                               onClick={() => setOpen(false)}
@@ -726,6 +727,7 @@ export function ApprovalInbox() {
                           )}
                           {suggestedDatasetId(ap.payload) && (
                             <Link
+                              aria-label={`Open the dataset: ${ap.action_title}`}
                               to="/data-sql/$datasetId"
                               params={{ datasetId: suggestedDatasetId(ap.payload)! }}
                               onClick={() => setOpen(false)}
@@ -739,6 +741,7 @@ export function ApprovalInbox() {
                         ASSISTANT_ACTION ? (
                         actionFromPayload(ap.payload) && (
                           <Link
+                            aria-label={`Open it: ${ap.action_title}`}
                             to={actionRoute(actionFromPayload(ap.payload)!).to}
                             search={
                               { open: actionRoute(actionFromPayload(ap.payload)!).open } as never
@@ -752,6 +755,7 @@ export function ApprovalInbox() {
                       ) : ap.action_type === RUN_FIX_ACTION ? (
                         fixLink(ap.payload) && (
                           <Link
+                            aria-label={`Open it: ${ap.action_title}`}
                             to={fixLink(ap.payload)!.to as never}
                             search={{ open: fixLink(ap.payload)!.open } as never}
                             onClick={() => setOpen(false)}
@@ -774,12 +778,14 @@ export function ApprovalInbox() {
 
                     <div className="flex border-t border-border">
                       <button
+                        aria-label={`Reject ${ap.action_title}`}
                         onClick={() => decide(ap.id, "rejected")}
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors border-r border-border"
                       >
                         <XCircle className="h-3.5 w-3.5" /> Reject
                       </button>
                       <button
+                        aria-label={`Approve ${ap.action_title}`}
                         onClick={() => decide(ap.id, "approved")}
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-emerald-400 hover:bg-emerald-500/10 transition-colors"
                       >

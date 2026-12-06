@@ -234,6 +234,7 @@ export function ActionsTab() {
                   </p>
                 </div>
                 <Button
+                  aria-label={`Reject ${r.action_name} on ${r.object_key}`}
                   size="sm"
                   variant="outline"
                   onClick={() => void decide(r, false)}
@@ -241,7 +242,12 @@ export function ActionsTab() {
                 >
                   <X className="mr-1 h-3.5 w-3.5" /> Reject
                 </Button>
-                <Button size="sm" onClick={() => void decide(r, true)} disabled={deciding === r.id}>
+                <Button
+                  aria-label={`Approve and apply ${r.action_name} on ${r.object_key}`}
+                  size="sm"
+                  onClick={() => void decide(r, true)}
+                  disabled={deciding === r.id}
+                >
                   {deciding === r.id ? (
                     <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
                   ) : (

@@ -210,6 +210,7 @@ export function HistoryTab() {
                   )}
                   <div className="flex flex-wrap gap-2">
                     <Button
+                      aria-label={`Review changes: ${p.title}`}
                       size="sm"
                       variant="ghost"
                       className="h-7"
@@ -220,6 +221,7 @@ export function HistoryTab() {
                     {p.status === "open" && isOwner && (
                       <>
                         <Button
+                          aria-label={`Merge into draft: ${p.title}`}
                           size="sm"
                           className="h-7"
                           onClick={() => void decide(p, "merge")}
@@ -228,6 +230,7 @@ export function HistoryTab() {
                           <Check className="mr-1 h-3.5 w-3.5" /> Merge into draft
                         </Button>
                         <Button
+                          aria-label={`Reject ${p.title}`}
                           size="sm"
                           variant="outline"
                           className="h-7"
@@ -240,6 +243,7 @@ export function HistoryTab() {
                     )}
                     {p.status === "open" && p.mine && !isOwner && (
                       <Button
+                        aria-label={`Withdraw ${p.title}`}
                         size="sm"
                         variant="outline"
                         className="h-7"
@@ -292,6 +296,7 @@ export function HistoryTab() {
                   </div>
                   <div className="flex gap-1">
                     <Button
+                      aria-label={`Changes in version ${v.version}`}
                       size="sm"
                       variant="ghost"
                       className="h-7"
@@ -303,6 +308,7 @@ export function HistoryTab() {
                     {isOwner && (
                       <>
                         <Button
+                          aria-label={`Version ${v.version} vs draft`}
                           size="sm"
                           variant="ghost"
                           className="h-7"
@@ -312,6 +318,7 @@ export function HistoryTab() {
                           vs draft
                         </Button>
                         <Button
+                          aria-label={`Restore version ${v.version}`}
                           size="sm"
                           variant="ghost"
                           className="h-7"

@@ -261,6 +261,7 @@ export function IcebergCatalogsDialog({ onChanged }: { onChanged: () => void }) 
                       )}
                     </div>
                     <Button
+                      aria-label={`Remove catalog ${c.name}`}
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7 shrink-0"

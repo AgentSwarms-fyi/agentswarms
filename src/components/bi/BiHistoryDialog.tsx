@@ -170,6 +170,7 @@ export function BiHistoryDialog({
                     size="sm"
                     variant="outline"
                     className="h-7 gap-1 px-2 text-[11px]"
+                    aria-label={`Restore ${v.label ?? "Auto-save"}, ${relTime(v.created_at)}`}
                     onClick={() => void restore(v)}
                     disabled={busyId !== null}
                   >

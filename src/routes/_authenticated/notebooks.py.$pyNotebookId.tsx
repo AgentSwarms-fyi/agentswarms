@@ -528,12 +528,14 @@ function PyNotebookPage() {
                       variant="ghost"
                       className="h-6 w-6 p-0"
                       title={editingMd[cell.id] ? "Preview" : "Edit"}
+                      aria-label={`${editingMd[cell.id] ? "Preview" : "Edit"} cell ${idx + 1}`}
                       onClick={() => setEditingMd((s) => ({ ...s, [cell.id]: !s[cell.id] }))}
                     >
                       <Pencil className="h-3 w-3" />
                     </Button>
                   )}
                   <Button
+                    aria-label={`Move cell ${idx + 1} up`}
                     size="sm"
                     variant="ghost"
                     className="h-6 w-6 p-0"
@@ -543,6 +545,7 @@ function PyNotebookPage() {
                     <ArrowUp className="h-3 w-3" />
                   </Button>
                   <Button
+                    aria-label={`Move cell ${idx + 1} down`}
                     size="sm"
                     variant="ghost"
                     className="h-6 w-6 p-0"
@@ -552,6 +555,7 @@ function PyNotebookPage() {
                     <ArrowDown className="h-3 w-3" />
                   </Button>
                   <Button
+                    aria-label={`Delete cell ${idx + 1}`}
                     size="sm"
                     variant="ghost"
                     className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
@@ -592,6 +596,7 @@ function PyNotebookPage() {
                       variant="ghost"
                       className="mt-1 h-7 w-7 shrink-0 p-0 text-primary"
                       title="Run cell (Shift+Enter)"
+                      aria-label={`Run cell ${idx + 1}`}
                       disabled={output === "running"}
                       onClick={() => void runCell(cell)}
                     >
@@ -648,6 +653,7 @@ function PyNotebookPage() {
               {/* Add-below strip */}
               <div className="flex justify-center gap-2 border-t border-border/40 py-1 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
                 <button
+                  aria-label={`Add Code below cell ${idx + 1}`}
                   type="button"
                   className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                   onClick={() => addCell("code", cell.id)}
@@ -655,6 +661,7 @@ function PyNotebookPage() {
                   <Plus className="h-3 w-3" /> Code
                 </button>
                 <button
+                  aria-label={`Add Markdown below cell ${idx + 1}`}
                   type="button"
                   className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                   onClick={() => addCell("markdown", cell.id)}

@@ -266,7 +266,7 @@ export function MetricsTab() {
                   type="button"
                   className="ml-auto text-muted-foreground hover:text-foreground"
                   onClick={() => setGroups((gs) => gs.filter((_, j) => j !== i))}
-                  aria-label="Remove grouping"
+                  aria-label={`Remove grouping by ${opt?.label ?? `group ${i + 1}`}`}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -324,7 +324,7 @@ export function MetricsTab() {
               <button
                 type="button"
                 onClick={() => setFilters((fs) => fs.filter((_, j) => j !== i))}
-                aria-label="Remove filter"
+                aria-label={`Remove filter on ${f.property}`}
               >
                 <X className="h-3 w-3" />
               </button>

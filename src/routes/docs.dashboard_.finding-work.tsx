@@ -242,9 +242,20 @@ function DashboardFindingDoc() {
         and a pipeline&apos;s editor as <em>Pipeline code</em>.
       </P>
       <P>
+        Buttons and links drawn once per row name their row in the same way. A list of API keys does
+        not read <em>Revoke, Revoke, Revoke</em>: each is <em>Revoke</em> followed by its key&apos;s
+        name, a version list reads <em>Restore version 3</em>, a notebook&apos;s cell buttons{" "}
+        <em>Move cell 2 up</em>, and the approvals inbox <em>Approve</em> followed by what is asked.
+        An icon with no words, such as a row&apos;s delete button, is named the same way (
+        <em>Delete report Quarterly pack</em>), and so is the <strong>⋯</strong> or{" "}
+        <strong>More</strong> button that opens a row&apos;s menu. The items inside that menu say
+        only what they do, because only that row&apos;s menu is open.
+      </P>
+      <P>
         Speech control relies on the same names. Saying <em>click Files per run</em> moves to the
         box under those words, because the name is the words on the screen and not a different
-        description of them.
+        description of them. On a row the words on the button come first, so <em>click Revoke</em>{" "}
+        still finds the Revoke buttons; a speech tool that finds several asks which one you mean.
       </P>
 
       <NextPrev current="/docs/dashboard/finding-work" />

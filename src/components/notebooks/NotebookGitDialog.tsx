@@ -411,6 +411,7 @@ export function NotebookGitDialog({
                       </div>
                       {v.commit_url && (
                         <a
+                          aria-label={`View commit ${v.commit_sha.slice(0, 7)}`}
                           href={v.commit_url}
                           target="_blank"
                           rel="noreferrer"
@@ -421,6 +422,7 @@ export function NotebookGitDialog({
                         </a>
                       )}
                       <Button
+                        aria-label={`Restore commit ${v.commit_sha.slice(0, 7)}`}
                         size="sm"
                         variant="ghost"
                         className="h-7 shrink-0 gap-1 text-xs"

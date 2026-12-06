@@ -501,6 +501,7 @@ function ModelRegistryPage() {
                         size="sm"
                         variant="outline"
                         className="flex-1"
+                        aria-label={`${copiedId === m.model_id ? "Copied" : "Copy"} id of ${m.display_name}`}
                         onClick={() => copyId(m.model_id)}
                       >
                         {copiedId === m.model_id ? (
@@ -512,7 +513,13 @@ function ModelRegistryPage() {
                       </Button>
                       {m.docs_url && (
                         <Button size="sm" variant="ghost" asChild>
-                          <a href={m.docs_url} target="_blank" rel="noreferrer" title="Docs">
+                          <a
+                            aria-label={`Docs for ${m.display_name}`}
+                            href={m.docs_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Docs"
+                          >
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         </Button>

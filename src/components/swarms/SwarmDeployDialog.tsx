@@ -757,6 +757,7 @@ export function SwarmDeployDialog({
                         </p>
                       </div>
                       <Button
+                        aria-label={`Rotate ${k.name}`}
                         variant="ghost"
                         size="sm"
                         className="h-7 shrink-0 text-[11px]"

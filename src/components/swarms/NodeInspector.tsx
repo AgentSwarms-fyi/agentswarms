@@ -1569,6 +1569,7 @@ export function NodeInspector({
                                     </p>
                                     {Array.isArray(tc.ml_model_names) && (
                                       <button
+                                        aria-label={`Allow every model again for ${t.label}`}
                                         type="button"
                                         className="text-[10px] underline text-muted-foreground"
                                         onClick={() => {
@@ -2394,7 +2395,7 @@ function ApproverPicker({
                   type="button"
                   onClick={() => toggleGroup(id)}
                   className="hover:text-foreground"
-                  aria-label="Remove group"
+                  aria-label={`Remove ${groupLabel(id)}`}
                 >
                   <X className="h-2.5 w-2.5" />
                 </button>
@@ -2411,7 +2412,7 @@ function ApproverPicker({
                   type="button"
                   onClick={() => toggleUser(id)}
                   className="hover:text-foreground"
-                  aria-label="Remove user"
+                  aria-label={`Remove ${userLabel(id)}`}
                 >
                   <X className="h-2.5 w-2.5" />
                 </button>

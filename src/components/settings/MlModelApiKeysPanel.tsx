@@ -88,6 +88,7 @@ export function MlModelApiKeysPanel() {
                   {m.production ? "Published" : "Draft"}
                 </Badge>
                 <Button
+                  aria-label={`Manage keys for ${m.name}`}
                   type="button"
                   size="sm"
                   variant="outline"

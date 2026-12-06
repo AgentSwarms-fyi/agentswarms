@@ -2786,6 +2786,7 @@ function SemanticsPage() {
                           })}
                           <div className="flex items-center gap-2">
                             <Button
+                              aria-label={`Add Filter to ${a.label || `assertion ${i + 1}`}`}
                               size="sm"
                               variant="ghost"
                               className="h-6 px-2 text-xs"
@@ -2809,6 +2810,7 @@ function SemanticsPage() {
                               size="sm"
                               variant="outline"
                               className="h-6 px-2 text-xs"
+                              aria-label={`${pinning === i ? "Pinning…" : "Pin current value"} of ${a.label || `assertion ${i + 1}`}`}
                               disabled={isShared || pinning === i || !a.metric}
                               title={
                                 !draft.id
@@ -3814,12 +3816,14 @@ function SemanticsPage() {
                                 size="sm"
                                 variant="ghost"
                                 className="h-6 px-2 text-xs"
+                                aria-label={`${openDiff === v.id ? "Hide diff" : "Diff vs current"} for the version of ${new Date(v.created_at).toLocaleString()}`}
                                 onClick={() => setOpenDiff(openDiff === v.id ? null : v.id)}
                               >
                                 {openDiff === v.id ? "Hide diff" : "Diff vs current"}
                               </Button>
                               {!isShared && (
                                 <Button
+                                  aria-label={`Restore the version of ${new Date(v.created_at).toLocaleString()}`}
                                   size="sm"
                                   variant="outline"
                                   className="h-6 px-2 text-xs"

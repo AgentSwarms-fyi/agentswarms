@@ -371,7 +371,7 @@ export function AskTab() {
                           });
                           if (res.ok) void loadVerified();
                         }}
-                        aria-label="Remove verified question"
+                        aria-label={`Remove verified question: ${v.question}`}
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

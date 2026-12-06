@@ -906,6 +906,7 @@ function DeployTab({
                   {new Date(v.created_at).toLocaleString()}
                 </span>
                 <Button
+                  aria-label={`Restore version ${v.version}`}
                   size="sm"
                   variant="ghost"
                   className="h-6 text-[11px]"
@@ -1246,6 +1247,7 @@ function AccessTab({
                   </Badge>
                 ) : (
                   <Button
+                    aria-label={`Revoke ${k.name}`}
                     size="sm"
                     variant="ghost"
                     className="h-6 text-[11px] text-muted-foreground hover:text-destructive"

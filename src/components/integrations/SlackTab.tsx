@@ -366,10 +366,16 @@ export function SlackTab() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(w)}>
+                      <Button
+                        aria-label={`Edit ${w.team_name || w.team_id}`}
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openEdit(w)}
+                      >
                         Edit
                       </Button>
                       <Button
+                        aria-label={`Disconnect ${w.team_name || w.team_id}`}
                         size="sm"
                         variant="ghost"
                         className="gap-1.5 text-destructive hover:text-destructive"
