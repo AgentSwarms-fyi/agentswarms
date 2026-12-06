@@ -17,7 +17,7 @@
 // Restricting execution while still naming the forbidden tables is the same
 // half-fix the semantic-model allow-list had — see metricAllowList.test.ts.
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { describeUserTables, runSqlQuery } from "@/utils/tools/sql.server";
 import type { AgentToolContext } from "@/utils/tools/registry.server";
@@ -176,7 +176,7 @@ describe("the embed widget path passes its allow-list", () => {
     expect(swarmAt).toBeGreaterThan(0);
     const agentBranch = embedChat.slice(0, swarmAt);
     expect(agentBranch, "the agent branch does not read the saved allow-list").toMatch(
-      /sqlTableNames: readSqlTableNames\(/,
+      /sqlTableNames: readSqlTables\(/,
     );
 
     const widgetCalls = [...embedChat.matchAll(/generateEmbedWidget\(\{([\s\S]*?)\}\)/g)];
@@ -184,5 +184,52 @@ describe("the embed widget path passes its allow-list", () => {
     for (const c of widgetCalls) {
       expect(c[1], "a generateEmbedWidget call omits sqlTableNames").toContain("sqlTableNames");
     }
+  });
+});
+
+// R615. One pick covers tables and connections (sqlToolScope, R613), and the
+// embed read only the tables half: an agent narrowed to a warehouse connection
+// and no uploaded table saved an empty table list, which this path read as
+// "every table". Its chart described every dataset the owner has to the model
+// and could draw any of them for an anonymous visitor, while the same agent's
+// chat could read none.
+const touched = vi.hoisted(() => ({ db: 0, model: 0 }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: () => {
+      touched.db += 1;
+      throw new Error("the database was asked");
+    },
+  },
+}));
+vi.mock("@/utils/ssrfGuard.server", () => ({
+  providerFetch: async () => {
+    touched.model += 1;
+    throw new Error("the model was asked");
+  },
+}));
+
+describe("an empty pick is no table, not every table", () => {
+  it("draws nothing, and asks neither the database nor the model", async () => {
+    const { generateEmbedWidget } = await import("@/utils/embedBi.server");
+    // The reads above go through supabaseAdmin too; count from here.
+    touched.db = 0;
+    touched.model = 0;
+    const out = await generateEmbedWidget({
+      ownerId: "owner",
+      provider: "openrouter",
+      model: "m",
+      question: "Salaries by team",
+      sqlTableNames: [],
+    });
+    expect(out).toBeNull();
+    expect(touched).toEqual({ db: 0, model: 0 });
+  });
+
+  it("the route reads the pick with its connections", () => {
+    const embedChat = readFileSync("src/routes/api/embed.chat.ts", "utf8");
+    const helper = embedChat.slice(embedChat.indexOf("function readSqlTables("));
+    expect(helper.slice(0, 600)).toContain("connection_names");
+    expect(helper.slice(0, 600)).toContain("sqlToolScope(");
   });
 });

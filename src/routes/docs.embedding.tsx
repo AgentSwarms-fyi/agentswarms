@@ -461,6 +461,13 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
         <C>[embed-bi] owner &lt;id&gt;: no chart: &lt;reason&gt;</C> (no tables, no SQL, a failed
         query, no rows, or rows no chart suits). The line never contains the question or the data.
       </P>
+      <P>
+        The chart keeps to the agent&apos;s pick and its guardrails, as the answer above it does. It
+        reads only the uploaded tables the agent&apos;s <strong>Allowed tables</strong> pick allows
+        (none, when only a connection is picked). It is asked the question as the agent&apos;s
+        personal-data guardrail let the model see it, and its labels are masked as the answer is;
+        under <em>Block the turn</em>, a chart that would show personal data is left out.
+      </P>
 
       <H2 id="analyst">Embedding the AI Analyst</H2>
       <P>

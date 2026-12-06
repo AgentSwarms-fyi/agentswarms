@@ -67,7 +67,7 @@ export function DocGenBar({
           className="h-7 gap-1.5 text-xs"
           disabled={biControl.disabled}
           onClick={() => biControl.onToggle(!biControl.enabled)}
-          title="Show a data visualization alongside answers"
+          title="Answer data questions with a chart from your datasets, in the agent's place"
           aria-pressed={biControl.enabled}
         >
           <BarChart3 className="h-3.5 w-3.5" /> Visual BI

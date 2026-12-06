@@ -145,9 +145,12 @@ export async function generateEmbedWidget(opts: {
    * would still describe every dataset the owner has to the model and return
    * rows from any of them.
    *
-   * Absent or empty means unrestricted, matching how the same list behaves for
-   * the chat tool — it is opt-in there, and one surface silently applying a
-   * stricter rule than the other is how the two drift apart.
+   * null or absent means every table: the agent picked nothing. A list, even
+   * an empty one, is exactly what it may read (sqlToolScope, R613): an agent
+   * narrowed to a warehouse connection and no uploaded table reads no table
+   * here. Until R615 an empty list meant every table, so that agent's chart
+   * described every dataset its owner has to the model and drew any of them
+   * for an anonymous visitor, while its chat could read none.
    */
   sqlTableNames?: string[] | null;
 }): Promise<EmbedWidget | null> {
@@ -167,8 +170,9 @@ export async function generateEmbedWidget(opts: {
       scopeUserId: opts.ownerId,
     } as AgentToolContext;
 
-    const allowed = (opts.sqlTableNames ?? []).map((s) => s.trim()).filter(Boolean);
-    const allowSet = allowed.length > 0 ? new Set(allowed) : null;
+    const picked = opts.sqlTableNames ?? null;
+    const allowSet = picked === null ? null : new Set(picked.map((s) => s.trim()).filter(Boolean));
+    if (allowSet && allowSet.size === 0) return skip("the agent may read no uploaded table");
 
     const schema = await describeUserTables(ctx, allowSet);
     if (!schema || /no data tables|no tables/i.test(schema)) {

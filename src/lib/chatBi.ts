@@ -243,13 +243,27 @@ export function readsATable(sql: string | null | undefined): boolean {
 
 export async function generateChatWidget(
   question: string,
-  opts: { model?: string; scope?: DocScope; history?: ChatBiHistoryTurn[] } = {},
+  opts: {
+    model?: string;
+    scope?: DocScope;
+    history?: ChatBiHistoryTurn[];
+    /**
+     * The datasets the agent's SQL pick lets it read (sqlToolScope): null for
+     * every one, a list (even an empty one) for exactly those (R615). Visual
+     * BI answers for the agent, so the analyst is shown what the agent may
+     * read; the embed's chart has kept to the same pick since it was added.
+     */
+    tables?: string[] | null;
+  } = {},
 ): Promise<ChatBiResult> {
   try {
     // The list only; the queries the plan writes load what they name (R566).
-    const datasets = await listDatasets();
+    const listedAll = await listDatasets();
+    const picked = opts.tables ? new Set(opts.tables) : null;
+    const datasets = picked ? listedAll?.filter((d) => picked.has(d.name)) : listedAll;
     if (!datasets || datasets.length === 0) {
-      biTrace("no datasets listed — nothing to query");
+      if (picked) biTrace("the agent's pick leaves no dataset to query");
+      else biTrace("no datasets listed — nothing to query");
       return EMPTY_BI;
     }
     const [semantics, metrics] = await Promise.all([

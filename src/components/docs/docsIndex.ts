@@ -5096,10 +5096,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/api/slack/events",
       "/ask",
       "/support",
+      "GUARDRAIL_INPUT_BLOCKED",
+      "Lakehouse",
       "app_mention",
       "chat:write",
+      "datasets",
       "message.im",
-      "tools.biVisuals"
+      "openai/gpt-4o-mini",
+      "rows",
+      "saas_sales",
+      "sql_query"
     ],
     "headings": [
       {
@@ -5130,6 +5136,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "sources",
         "text": "Sources under an answer",
+        "level": 2
+      },
+      {
+        "id": "visual-bi",
+        "text": "Who answers with Visual BI on",
+        "level": 2
+      },
+      {
+        "id": "chart-answer",
+        "text": "Tutorial: ask for a chart, and see who answered",
         "level": 2
       },
       {

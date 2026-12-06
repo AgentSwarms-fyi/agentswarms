@@ -30,7 +30,10 @@ import {
   retrieveCitationsServer,
   type Citation,
 } from "@/utils/tools/kb.server";
-import { generateEmbedWidget } from "@/utils/embedBi.server";
+import { generateEmbedWidget, type EmbedWidget } from "@/utils/embedBi.server";
+import { outputMayChange } from "@/utils/guardrailStream";
+import { guardRowsForAnswer } from "@/lib/visualBiGuard";
+import { sqlToolScope } from "@/lib/sqlToolScope";
 import { EMBED_CONFIG_UNREADABLE } from "@/utils/agents/agentConfigGate";
 import { withSseHeartbeat } from "@/utils/sse.server";
 import {
@@ -38,6 +41,7 @@ import {
   evaluateInputGuardrails,
   redactHistoryPII,
   parseGuardrails,
+  piiPolicy,
   type Guardrails,
 } from "@/utils/guardrails";
 
@@ -86,6 +90,20 @@ function sseOnce(text: string, status = 200): Response {
   });
 }
 
+/**
+ * The chart beside an answer, as the agent's personal-data guardrail lets it
+ * out (R615): its rows are what the chart draws, so an address masked in the
+ * answer is masked on the chart too, and a policy that withholds an answer
+ * holding one withholds the chart.
+ */
+function guardedWidget(widget: EmbedWidget | null, g: Guardrails): EmbedWidget | null {
+  if (!widget) return null;
+  const r = guardRowsForAnswer(widget.rows, g);
+  if (Object.keys(r.counts).length === 0) return widget;
+  if (piiPolicy(g).mode === "block") return null;
+  return { ...widget, rows: r.rows };
+}
+
 // buildGroundingPrompt is shared with /api/chat — see kb.server.ts. A local
 // copy here dropped retrieved text into the system prompt without defanging
 // the SOURCES delimiters, and this route is the public, unauthenticated one.
@@ -103,20 +121,30 @@ type ResolvedConfig = {
   /** Agent-only: generate a visual BI widget alongside the answer. */
   biVisuals: boolean;
   /**
-   * The agent's `sql_query` table allow-list, carried here because the BI
-   * widget runs the owner's data for an ANONYMOUS visitor. Empty/absent means
-   * unrestricted, exactly as it does for the chat tool.
+   * The uploaded tables the agent's SQL pick lets it read, carried here
+   * because the BI widget runs the owner's data for an ANONYMOUS visitor.
+   * null when nothing is picked (every table), as for the chat tool; a list,
+   * even an empty one, is exactly what is picked (sqlToolScope, R613/R615).
    */
-  sqlTableNames: string[];
+  sqlTableNames: string[] | null;
 };
 
-/** The saved shape is tools.toolConfigs.sql_query.table_names (see api/chat). */
-function readSqlTableNames(tools: unknown): string[] {
-  const cfg = (tools as { toolConfigs?: { sql_query?: { table_names?: unknown } } } | null)
-    ?.toolConfigs?.sql_query?.table_names;
-  return Array.isArray(cfg)
-    ? cfg.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-    : [];
+/**
+ * The tables an agent's pick lets it read. Saved as
+ * tools.toolConfigs.sql_query.{table_names, connection_names} (see api/chat).
+ * Read with the connections because one pick covers both: a pick of only a
+ * connection is a pick of no uploaded table, not of every one.
+ */
+function readSqlTables(tools: unknown): string[] | null {
+  const cfg = (
+    tools as {
+      toolConfigs?: { sql_query?: { table_names?: unknown; connection_names?: unknown } };
+    } | null
+  )?.toolConfigs?.sql_query;
+  return sqlToolScope(
+    Array.isArray(cfg?.table_names) ? cfg.table_names : null,
+    Array.isArray(cfg?.connection_names) ? cfg.connection_names : null,
+  ).tables;
 }
 
 /** Load the effective config for this embed call from the owner's rows. */
@@ -169,7 +197,7 @@ async function resolveConfig(
             : undefined,
         guardrails: parseGuardrails(tools.guardrails),
         biVisuals: !!tools.biVisuals,
-        sqlTableNames: readSqlTableNames(agent.tools),
+        sqlTableNames: readSqlTables(agent.tools),
       },
     };
   }
@@ -266,13 +294,15 @@ async function resolveConfig(
       // Swarm nodes never generate a widget (biVisuals is false above), but the
       // node's own allow-list is carried anyway so enabling it later cannot
       // reintroduce the bypass by forgetting this line.
-      sqlTableNames: Array.isArray(
-        (d as { toolConfigs?: { sql_table_names?: unknown } }).toolConfigs?.sql_table_names,
-      )
-        ? (d as { toolConfigs: { sql_table_names: unknown[] } }).toolConfigs.sql_table_names.filter(
-            (s): s is string => typeof s === "string" && s.trim().length > 0,
-          )
-        : [],
+      sqlTableNames: (() => {
+        const t = (
+          d as { toolConfigs?: { sql_table_names?: unknown; sql_connection_names?: unknown } }
+        ).toolConfigs;
+        return sqlToolScope(
+          Array.isArray(t?.sql_table_names) ? t.sql_table_names : null,
+          Array.isArray(t?.sql_connection_names) ? t.sql_connection_names : null,
+        ).tables;
+      })(),
     },
   };
 }
@@ -475,7 +505,7 @@ export const Route = createFileRoute("/api/embed/chat")({
             costScope: { type: "embed_key", id: keyRow.id },
             surface: `Embed: ${cfg.label}`,
             model: cfg.provider === "openrouter" ? cfg.model : `${cfg.provider}/${cfg.model}`,
-            promptText: userText,
+            promptText: inputDecision.safeText,
             latencyMs: Date.now() - startedAt,
             status: "error",
             errorMessage: `Upstream ${upstream.status}: ${errText.slice(0, 200)}`,
@@ -487,7 +517,12 @@ export const Route = createFileRoute("/api/embed/chat")({
 
         const gatewayModel =
           cfg.provider === "openrouter" ? cfg.model : `${cfg.provider}/${cfg.model}`;
-        const bufferOutput = cfg.guardrails.enableOutputFilters;
+        // Held and checked whenever a guardrail could change the text, as
+        // /api/chat does (guardrailStream.ts). Holding it only for "Enable
+        // output filtering" streamed an answer the personal-data guardrail
+        // should have masked, as the model wrote it, to anonymous visitors
+        // (R615): that setting is its own switch, on whether filtering is.
+        const bufferOutput = outputMayChange(cfg.guardrails) || cfg.guardrails.enableOutputFilters;
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
 
@@ -524,7 +559,7 @@ export const Route = createFileRoute("/api/embed/chat")({
             costScope: { type: "embed_key", id: keyRow.id },
             surface: `Embed: ${cfg.label}`,
             model: gatewayModel,
-            promptText: userText,
+            promptText: inputDecision.safeText,
             responseText: assistantText,
             latencyMs: Date.now() - startedAt,
             status,
@@ -558,13 +593,18 @@ export const Route = createFileRoute("/api/embed/chat")({
           }
           payload += `data: ${JSON.stringify({ choices: [{ delta: { content: finalText } }] })}\n\n`;
           if (cfg.biVisuals && !decision.blocked) {
-            const widget = await generateEmbedWidget({
-              ownerId: keyRow.user_id,
-              provider: cfg.provider,
-              model: cfg.model,
-              question: userText,
-              sqlTableNames: cfg.sqlTableNames,
-            });
+            // The question as the guardrail let the model see it (R615): the
+            // chart's model is a model too, and its trace keeps the prompt.
+            const widget = guardedWidget(
+              await generateEmbedWidget({
+                ownerId: keyRow.user_id,
+                provider: cfg.provider,
+                model: cfg.model,
+                question: inputDecision.outboundText,
+                sqlTableNames: cfg.sqlTableNames,
+              }),
+              cfg.guardrails,
+            );
             if (widget) payload += `event: widget\ndata: ${JSON.stringify({ widget })}\n\n`;
           }
           payload += "data: [DONE]\n\n";
@@ -598,13 +638,16 @@ export const Route = createFileRoute("/api/embed/chat")({
               // the owner's data (best-effort, never breaks the answer stream).
               if (cfg.biVisuals) {
                 try {
-                  const widget = await generateEmbedWidget({
-                    ownerId: keyRow.user_id,
-                    provider: cfg.provider,
-                    model: cfg.model,
-                    question: userText,
-                    sqlTableNames: cfg.sqlTableNames,
-                  });
+                  const widget = guardedWidget(
+                    await generateEmbedWidget({
+                      ownerId: keyRow.user_id,
+                      provider: cfg.provider,
+                      model: cfg.model,
+                      question: inputDecision.outboundText,
+                      sqlTableNames: cfg.sqlTableNames,
+                    }),
+                    cfg.guardrails,
+                  );
                   if (widget) {
                     controller.enqueue(
                       encoder.encode(`event: widget\ndata: ${JSON.stringify({ widget })}\n\n`),

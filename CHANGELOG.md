@@ -1302,6 +1302,34 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An embedded agent masks personal data whenever its guardrail says so**
+  (R615). An agent set to redact or withhold personal data in its answers,
+  with **Enable output filtering** off (a separate switch, for the citation
+  and hallucination checks), streamed its answers on an embed as the model
+  wrote them: an address it masks in Agent Chat reached visitors on the
+  embedding site. The embed now holds and checks the answer whenever a check
+  could change it, as Agent Chat does. Its Visual BI chart is asked the
+  question as the guardrail let the model see it, its labels are masked like
+  the answer (and the chart left out under **Block the turn**), and the
+  embed's trace keeps the prompt as the guardrail left it.
+- **Visual BI answers as the agent would** (R615). With Visual BI on, Agent
+  Chat answers a data question with the BI analyst in the agent's place, and
+  that answer skipped the agent's guardrails: a topic the agent refuses was
+  answered, personal data the agent removes before the model reached the
+  analyst's model and its trace, and the answer came back unmasked. The
+  question now goes through the agent's input guardrails first (a refused one
+  goes to the agent, which refuses it in its own words), and the sentence and
+  the chart through its output guardrails. The analyst is shown only the
+  datasets the agent's **Allowed tables** pick allows, and the inspector's
+  Trace tab says **Answered by Visual BI** instead of "No trace yet". The
+  Visual BI button's tooltip says it answers in the agent's place, not
+  "alongside answers". Agent Chat's guide gains a tutorial, **Ask for a
+  chart, and see who answered**.
+- **An embed's chart keeps to a connection-only pick** (R615). An agent
+  narrowed to a warehouse connection and no uploaded table (R613's one pick)
+  saved an empty table list, which the embed's chart read as every table: it
+  described every dataset its owner has to the model and could draw any of
+  them for an anonymous visitor, while the same agent's chat could read none.
 - **Replay no longer accuses an untouched table** (R614). An agent that
   summed a decimal column through the Lakehouse connection had its answer
   replayed as **does NOT match the record**, the verdict meant for a record

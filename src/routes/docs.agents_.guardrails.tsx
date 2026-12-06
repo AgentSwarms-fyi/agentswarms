@@ -163,8 +163,18 @@ function AgentsGuardrailsPage() {
         level), the server holds the answer until it is complete, checks it, and only then sends it.
         The raw text never reaches the browser, so it appears in one piece rather than word by word.
         The citation and hallucination checks only add a warning, so with just those on, the answer
-        still streams.
+        still streams. This holds wherever the agent answers: Agent Chat, a swarm, an embed on
+        someone else&apos;s site.
       </Callout>
+      <P>
+        A chart answer counts as an answer. With{" "}
+        <DocLink to="/docs/playground" hash="visual-bi">
+          Visual BI
+        </DocLink>{" "}
+        on, the question is checked before the analyst&apos;s model sees it, and the sentence and
+        the chart&apos;s labels are checked before you do; in an embed, the chart beside the answer
+        is masked or left out with it.
+      </P>
 
       {/* ── FIELDS ── */}
       <H2 id="guardrails">The fields</H2>

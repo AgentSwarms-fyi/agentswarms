@@ -1762,7 +1762,8 @@ export function AgentForm({
           </div>
 
           {/* Visual BI answers — saved under tools.biVisuals so the chat
-              playground AND embeds render a data widget alongside answers.
+              playground answers data questions with a chart in the agent's place,
+              and embeds add a chart beside the agent's answer.
               The two surfaces use different code paths; see the note by the
               biVisuals state above before assuming one of them is dead. */}
           <div className="rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
@@ -1772,9 +1773,10 @@ export function AgentForm({
                   <BarChart3 className="h-3 w-3 text-primary" /> Visual BI answers
                 </Label>
                 <p className="text-muted-foreground mt-0.5">
-                  When on, answers include an auto-generated chart from your connected data (shown
-                  in chat and in embeds of this agent). Charts use your model and count towards your
-                  budget.
+                  When on, a data question in Agent Chat is answered with a chart from your
+                  datasets, in the agent&apos;s place; in embeds of this agent the chart comes
+                  beside its answer. Either way within this agent&apos;s guardrails and Allowed
+                  tables. Charts use your model and count towards your budget.
                 </p>
               </div>
               <Switch checked={biVisuals} onCheckedChange={setBiVisuals} />

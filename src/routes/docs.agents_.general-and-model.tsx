@@ -290,7 +290,7 @@ If the customer is angry, or asks for a refund above $500, reply only:
             name: "Visual BI answers",
             required: false,
             default: "off",
-            body: "Adds a chart, drawn automatically from your connected data, to the agent's answers in Agent Chat and in embeds of this agent. Each chart is a further call to the agent's model, and counts against your budget.",
+            body: "Answers data questions with a chart drawn from your datasets. In Agent Chat a question the datasets can answer is answered by the BI analyst in the agent's place (it is the composer's Visual BI switch, on by default for this agent); in an embed of this agent the chart comes beside the agent's answer. Either way it keeps to the agent's Allowed tables and its guardrails. Each chart is further calls to the model, and counts against your budget.",
           },
           {
             name: "Model",

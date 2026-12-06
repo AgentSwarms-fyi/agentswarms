@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   H2,
@@ -11,6 +12,7 @@ import {
   P,
   Prereqs,
   Shot,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -127,14 +129,15 @@ function PlaygroundDoc() {
 
       <H2 id="traces">The trace behind every message</H2>
       <P>
-        Every response carries a trace ID, and the inspector panel opens the full execution record
-        for any message: the resolved prompt, tool calls with their arguments and results, tokens,
-        cost, and latency. This is the playground's real purpose — the fastest loop from "I changed
-        something in my agent" to "I can see exactly what that change did". The same traces are
-        queryable later from <DocLink to="/docs/debugging">Logs &amp; traces</DocLink>. The Trace
-        tab says <em>Trace not recorded</em> only when it read the table and found no row; when the
-        read itself fails it says <em>Trace not read</em>, names the error and offers{" "}
-        <em>Try again</em>.
+        Every answer from the agent carries a trace ID, and the inspector panel opens the full
+        execution record for it: the resolved prompt, tool calls with their arguments and results,
+        tokens, cost, and latency. (An answer from <a href="#visual-bi">Visual BI</a> is not the
+        agent&apos;s and has no trace ID; its steps are recorded separately.) This is the
+        playground's real purpose — the fastest loop from "I changed something in my agent" to "I
+        can see exactly what that change did". The same traces are queryable later from{" "}
+        <DocLink to="/docs/debugging">Logs &amp; traces</DocLink>. The Trace tab says{" "}
+        <em>Trace not recorded</em> only when it read the table and found no row; when the read
+        itself fails it says <em>Trace not read</em>, names the error and offers <em>Try again</em>.
       </P>
 
       <H2 id="skill-samples">Skill-sample agents</H2>
@@ -173,9 +176,15 @@ function PlaygroundDoc() {
           [
             "Visual BI",
             <>
-              Generate charts from your connected tables alongside the text answer. Seeded from the
-              agent's <C key="b">tools.biVisuals</C> setting and toggleable per session. Ask for
-              more than one — &ldquo;show me 3 charts of sales&rdquo;, &ldquo;a couple of
+              Answer a data question with a chart and a sentence written from your datasets. With it
+              on, a question your datasets can answer is answered by the BI analyst{" "}
+              <em key="i">instead of</em> the agent; anything else (a question about a document, an
+              attachment, small talk) still goes to the agent. Seeded from the agent&apos;s{" "}
+              <strong key="vb">Visual BI answers</strong> setting and toggleable per chat. See{" "}
+              <a key="w" href="#visual-bi">
+                Who answers with Visual BI on
+              </a>
+              . Ask for more than one — &ldquo;show me 3 charts of sales&rdquo;, &ldquo;a couple of
               visuals&rdquo;, &ldquo;charts for revenue, cost and headcount&rdquo; — and the
               question is split into one analytical question per visual (up to 4). A plain request
               still produces one chart and costs exactly what it did before. Each chart is chosen
@@ -222,6 +231,258 @@ function PlaygroundDoc() {
         honesty check available: ask a data question and if the sources show a document rather than
         a table, the agent answered from prose it half-remembered instead of counting.
       </Callout>
+
+      <H2 id="visual-bi">Who answers with Visual BI on</H2>
+      <P>
+        In Agent Chat, Visual BI does not add a chart to the agent&apos;s answer: it answers in the
+        agent&apos;s place. The BI analyst, the same plan, SQL and chart steps as the{" "}
+        <DocLink to="/docs/bi/analyst">AI analyst</DocLink>, is shown your datasets (your uploads,
+        the samples, and datasets shared with you), writes one query, runs it in your browser and
+        writes a sentence from the rows that came back. When that gives nothing (no dataset fits,
+        the query reads no table, no rows come back), the agent answers after all, and is told that
+        a chart could not be drawn.
+      </P>
+      <Table
+        headers={["For a Visual BI answer", "What holds"]}
+        rows={[
+          [
+            "The agent's prompt, tools and knowledge",
+            "Not used. The analyst has its own instructions. A question about a document or an attachment goes to the agent.",
+          ],
+          [
+            "The agent's Allowed tables",
+            "The analyst is shown only the datasets the agent's SQL pick allows: every one when nothing is picked, none when only a connection is. Visual BI reads datasets, never a warehouse connection.",
+          ],
+          [
+            "The agent's guardrails",
+            "Applied, as to an agent answer. A question the agent refuses (a restricted topic, personal data its setting blocks) goes to the agent, which refuses it in its own words. Personal data the agent removes before the model is removed before the analyst's model sees it. The sentence, and the labels on the chart, are masked or withheld as the agent's answer would be, with a Guardrail: line saying so.",
+          ],
+          ["Model", "The chat's model: the agent's, or the one you switched to."],
+          [
+            "Sources",
+            "The table it read and the SELECT it ran, as for the agent's own SQL query. No knowledge-base documents.",
+          ],
+          [
+            "Trace",
+            "No agent turn, so the inspector's Trace tab says Answered by Visual BI. The analyst's model calls are on Traces & Logs, one row per step, each named BI Agent.",
+          ],
+        ]}
+      />
+      <P>
+        A follow-up such as <em>now as a pie chart</em> has no subject of its own, so it is first
+        rewritten from the last few turns into a question that stands alone, keeping the chart you
+        asked for.
+      </P>
+
+      <H2 id="chart-answer">Tutorial: ask for a chart, and see who answered</H2>
+      <P>
+        The same question can be answered two ways in Agent Chat: by the agent, using its tools, or
+        with <strong>Visual BI</strong> on, by the BI analyst in its place. In this tutorial you ask
+        it both ways, read the inspector to tell which one answered, count what each cost, and then
+        watch the agent&apos;s guardrail and table pick hold for the chart too.
+      </P>
+      <Prereqs
+        items={[
+          <>
+            The <C>saas_sales</C> sample, which every workspace has (the Data Catalog lists it with
+            a <em>sample</em> badge). Its sales by region come to EMEA 1,043,887.01, AMER 837,850.60
+            and APJ 415,464.24, so you can check every answer below against them.
+          </>,
+          <>
+            A chat model. The run quoted here used <C>openai/gpt-4o-mini</C> through OpenRouter; the
+            whole tutorial cost under a cent.
+          </>,
+        ]}
+      />
+      <Steps
+        items={[
+          {
+            title: "Make an agent that can read one table",
+            body: (
+              <>
+                In <strong>Agent Builder</strong>, select <strong>New agent</strong>. Name it{" "}
+                <C>Sales helper</C>, and give it this system prompt:
+                <Code lang="System prompt">{`Answer questions about sales by querying the saas_sales table with sql_query. State each figure.`}</Code>
+                <p className="mt-3">
+                  On the <strong>Tools</strong> tab, turn on <strong>SQL query</strong> and, under{" "}
+                  <strong>Allowed tables</strong>, tick <C>saas_sales</C>. The line under the lists
+                  reads <em>The agent will only see 1 table, and no connection.</em> On the{" "}
+                  <strong>Model</strong> tab, leave <strong>Visual BI answers</strong> off: it is
+                  only where the chat&apos;s <strong>Visual BI</strong> button starts, and you will
+                  press that button yourself. Press <strong>Create agent</strong>; the toast says{" "}
+                  <em>Agent created</em>.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask the agent",
+            body: (
+              <>
+                Select <strong>Chat</strong> on the new agent and ask:
+                <Code lang="Message">{`Total sales by region in saas_sales`}</Code>
+                <p className="mt-3">
+                  In the run quoted here the agent listed EMEA $1,043,887.01, AMER $837,850.60 and
+                  APJ $415,464.24, every figure to the cent as its prompt asked, with one source:{" "}
+                  <em>saas_sales · 3 rows</em> and the query it ran:
+                </p>
+                <Code lang="SQL">{`SELECT Region, SUM(Sales) AS Total_Sales FROM saas_sales GROUP BY Region`}</Code>
+                <p className="mt-3">
+                  Open <strong>Inspector</strong>. The <strong>Request</strong> tab shows{" "}
+                  <em>POST /api/chat</em> with status 200 and the agent&apos;s system prompt in the
+                  body; <strong>Tools</strong> shows one <C>sql_query</C> call; and{" "}
+                  <strong>Trace</strong> shows the turn: 1,238 tokens in, 87 out, $0.00024,{" "}
+                  <em>
+                    The whole turn: the answer and the 2 calls to the model it made while using
+                    tools.
+                  </em>
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask again with Visual BI on",
+            body: (
+              <>
+                Select <strong>New chat</strong>, press <strong>Visual BI</strong> under the message
+                box (it fills in when on), and ask for a chart:
+                <Code lang="Message">{`Total sales by region in saas_sales as a bar chart`}</Code>
+                <p className="mt-3">
+                  The answer is a bar chart over a sentence:{" "}
+                  <em>
+                    Total sales across all regions reached approximately $2.3M, with an average of
+                    about $766k per region. EMEA led with the highest sales at around $1.0M, while
+                    APJ had the lowest at approximately $415k.
+                  </em>{" "}
+                  The figures are right, but rounded, though the agent&apos;s prompt says to state
+                  each figure: the agent did not write this. The inspector says so. The{" "}
+                  <strong>Request</strong> tab is headed <em>Visual BI · no /api/chat call</em> and
+                  shows what Visual BI was asked:
+                </p>
+                <Code lang="Request tab">{`{
+  "answeredBy": "Visual BI",
+  "question": "Total sales by region in saas_sales as a bar chart",
+  "model": "openrouter::openai/gpt-4o-mini",
+  "rows": "sample",
+  "datasets": ["saas_sales"]
+}`}</Code>
+                <p className="mt-3">
+                  <C>datasets</C> is the agent&apos;s pick: the analyst was shown <C>saas_sales</C>{" "}
+                  and nothing else. <C>rows</C> is the <strong>Sample</strong> /{" "}
+                  <strong>Full data</strong> switch beside the button. The <strong>Trace</strong>{" "}
+                  tab reads <em>Answered by Visual BI</em>: there was no agent turn to trace.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Count the steps in Traces & Logs",
+            body: (
+              <>
+                Open <strong>Observability</strong>, then <strong>Traces &amp; Logs</strong>. The
+                chart answer is four rows, one per model call, each named <em>BI Agent: Generic</em>
+                :
+                <Table
+                  headers={["Step", "Tokens in / out"]}
+                  rows={[
+                    ["Plan: which dataset, which columns", "701 / 59"],
+                    ["SQL: the query, run afterwards in your browser", "1,326 / 32"],
+                    ["Chart and sentence, written side by side", "1,957 / 23 and 282 / 57"],
+                  ]}
+                />
+                <p className="mt-3">
+                  About 4,300 tokens in all, three times the agent&apos;s turn. The plan step
+                  describes to the model every dataset the analyst may read, so the pick is also
+                  what keeps this small: before Visual BI kept to an agent&apos;s pick, the same
+                  kind of question was described every dataset in the workspace, and three of these
+                  rows came to about 39,600 tokens.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Ask a follow-up",
+            body: (
+              <>
+                In the same chat, ask:
+                <Code lang="Message">{`Now show it as a pie chart`}</Code>
+                <Shot
+                  src="/docs-shots/playground/visual-bi-pie.png"
+                  width={543}
+                  height={696}
+                  alt="Agent Chat with the Sales helper agent: the follow-up 'Now show it as a pie chart', the answer's sentence, one source (saas_sales, 3 rows, with its SELECT) and a pie chart titled 'Total sales by region in saas_sales as a pie chart'."
+                  caption="The follow-up has no subject of its own; the chart's title shows the question Visual BI actually answered."
+                />
+                <p className="mt-3">
+                  The pie is titled <em>Total sales by region in saas_sales as a pie chart</em>.
+                  Visual BI first rewrote the follow-up into that question from the turns before it:
+                  a fifth row in Traces &amp; Logs, 223 tokens in, ahead of the same four steps.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Give the agent a guardrail, and ask with an address in the question",
+            body: (
+              <>
+                In <strong>Agent Builder</strong>, select <strong>Edit</strong> on Sales helper. On
+                the <strong>Guardrails</strong> tab, set <strong>Personal data (PII)</strong> to{" "}
+                <strong>Block the turn</strong> (<strong>Applies to</strong> stays{" "}
+                <em>Prompts and answers</em>) and press <strong>Update agent</strong>. The card now
+                says <em>Guarded</em>.
+                <p className="mt-3">
+                  Back in Agent Chat, select <strong>New chat</strong> and press{" "}
+                  <strong>Visual BI</strong> again: the button starts from the agent&apos;s setting
+                  each time you open the chat or pick the agent. Ask:
+                </p>
+                <Code lang="Message">{`Total sales by region in saas_sales as a bar chart, for jane.doe@example.com`}</Code>
+                <p className="mt-3">
+                  In 2.4 seconds a toast says{" "}
+                  <em>
+                    Your message looks like it contains personal or sensitive data (email). This
+                    agent is configured not to send that to the model — remove it and try again.
+                  </em>{" "}
+                  The Request tab shows <em>POST /api/chat</em>, <em>ERROR</em>, code{" "}
+                  <C>GUARDRAIL_INPUT_BLOCKED</C>, and Traces &amp; Logs one row: Sales helper,
+                  error, 0 tokens. There is no <em>BI Agent</em> row. Visual BI checks the question
+                  against the agent&apos;s guardrails before its first model call and, when they
+                  refuse it, hands the turn to the agent, which refuses it in its own words. With{" "}
+                  <strong>Redact</strong> instead of Block, the analyst would be asked the question
+                  with the address masked, and the chart&apos;s labels masked too.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "See what a pick leaves out",
+            body: (
+              <>
+                Pick the <strong>Orders analyst</strong> from the{" "}
+                <DocLink to="/docs/debugging" hash="follow-an-answer">
+                  Logs &amp; traces tutorial
+                </DocLink>
+                : its SQL pick is the <C>Lakehouse</C> connection and no uploaded table. Turn on
+                Visual BI and ask for the <C>saas_sales</C> bar chart again. Visual BI is shown no
+                dataset, so it stands aside, and the Request tab shows <em>POST /api/chat</em>: the
+                agent answers with its own tools, told that no chart was drawn. In the run quoted
+                here it ended <em>A chart could not be generated for this one.</em>
+                <p className="mt-3">
+                  In the run quoted here the lakehouse also held a table of revenue by region, and
+                  the agent totalled that instead (APAC 123,376.12 and three more rows) while its
+                  sentence said the figures came <em>from the saas_sales dataset</em>. Its source
+                  said <em>Warehouse query</em>. The sentence is the model&apos;s; the Sources are
+                  what was read.
+                </p>
+              </>
+            ),
+          },
+        ]}
+      />
+      <Note>
+        Done with <strong>Sales helper</strong>? On its card in Agent Builder, open{" "}
+        <strong>More actions</strong> and choose <strong>Delete</strong>. It moves to the trash,
+        from where it can be restored.
+      </Note>
 
       <H2 id="docgen">Generating documents</H2>
       <Table

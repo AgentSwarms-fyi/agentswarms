@@ -82,8 +82,17 @@ describe("the toggle describes both surfaces it actually drives", () => {
     // generateChatWidget against /api/bi and renders BiWidgetCard from
     // message.metadata.widgets. This test exists because that inference was
     // made and the copy was "corrected" to a claim that was false.
+    //
+    // Since R615 it also says how they differ: in Agent Chat the chart answers
+    // in the agent's PLACE (playground returns before /api/chat), in an embed
+    // it comes beside the agent's answer. "Adds a chart to the answer" was
+    // true of the embed only.
     const copy = toggleCopy();
-    expect(copy).toMatch(/in chat and in embeds/);
+    expect(copy).toMatch(/Agent Chat/);
+    expect(copy).toMatch(/embeds/);
+    // JSX source: the apostrophe is written as an entity.
+    expect(copy).toMatch(/in the agent(?:&apos;|')s place/);
+    expect(copy).toMatch(/beside its answer/);
   });
 
   it("both surfaces are wired", () => {

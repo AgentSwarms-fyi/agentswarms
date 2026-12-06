@@ -70,6 +70,9 @@ import { AdhocToolsMenu } from "@/components/playground/AdhocToolsMenu";
 import { agentPermanentAdhocTools, DIAGRAM_SYSTEM_NOTE, DIAGRAM_TOOL_ID } from "@/lib/adhocTools";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BI_FELL_THROUGH_NOTE, generateChatWidget } from "@/lib/chatBi";
+import { guardVisualBiAnswer, guardVisualBiQuestion } from "@/lib/visualBiGuard";
+import { parseGuardrails } from "@/utils/guardrails";
+import { sqlToolScope } from "@/lib/sqlToolScope";
 import { parseWidgets } from "@/lib/biDashboards";
 import { useServerFn } from "@tanstack/react-start";
 import { traceById } from "@/lib/traceReads";
@@ -117,6 +120,22 @@ const STARTER_PROMPTS = [
   "What data and tools can you access?",
   "Suggest 3 questions I could ask you",
 ];
+
+/**
+ * The uploaded tables an agent's SQL pick lets it read: null when it picked
+ * nothing (every table). Saved as tools.toolConfigs.sql_query.
+ */
+function agentSqlTables(tools: unknown): string[] | null {
+  const cfg = (
+    tools as {
+      toolConfigs?: { sql_query?: { table_names?: unknown; connection_names?: unknown } };
+    } | null
+  )?.toolConfigs?.sql_query;
+  return sqlToolScope(
+    Array.isArray(cfg?.table_names) ? cfg.table_names : null,
+    Array.isArray(cfg?.connection_names) ? cfg.connection_names : null,
+  ).tables;
+}
 
 export const Route = createFileRoute("/_authenticated/playground")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -417,6 +436,7 @@ function PlaygroundPage() {
     startedAt: number;
     durationMs: number | null;
     traceId?: string | null;
+    answeredBy?: "visual_bi";
   } | null>(null);
 
   useEffect(() => {
@@ -784,27 +804,55 @@ function PlaygroundPage() {
           Array.isArray(lastUserMsg?.metadata?.attachments) &&
           (lastUserMsg!.metadata!.attachments as unknown[]).length > 0;
         const q = lastUserMsg?.content ?? "";
-        if (q && !hasAttachments) {
-          const bi = await generateChatWidget(q, {
+        // The agent's own guardrails, as /api/chat would apply them (R615).
+        // Visual BI answers FOR the agent, before /api/chat is asked, so
+        // without this a topic the agent refuses was answered, and a value
+        // the agent removes before the model reached the analyst's model and
+        // its trace as typed.
+        const guardrails = parseGuardrails(
+          (agent?.tools as { guardrails?: unknown } | undefined)?.guardrails,
+        );
+        const guarded = guardVisualBiQuestion(
+          q,
+          // Everything BEFORE this question, so a follow-up can be resolved
+          // into a standalone one. Without it "show me this as a bar chart"
+          // reached a stateless analyst with no subject, produced nothing,
+          // and fell through to the agent — which replied by explaining how
+          // to draw the chart manually on /data-sql.
+          opts.historySnapshot
+            .filter((m) => m !== lastUserMsg && typeof m.content === "string" && m.content.trim())
+            .map((m) => ({
+              role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+              content: m.content,
+            })),
+          guardrails,
+        );
+        // A question the agent refuses goes to the agent, which refuses it in
+        // its own words and records the turn, as with Visual BI off.
+        if (q && !hasAttachments && guarded.run) {
+          // The tables the agent's SQL pick lets it read (R613's one rule):
+          // nothing picked is every dataset, a connection-only pick is none.
+          const biTables = agentSqlTables(agent?.tools);
+          const biModel = docGenModelChoice();
+          const bi = await generateChatWidget(guarded.question, {
             scope: dataScopeRef.current,
             // Same model as the conversation. Without this the analyst ran on
             // /api/bi's fallback, so Visual BI could fail on a model the user
             // never chose while the chat around it worked fine.
-            model: docGenModelChoice(),
-            // Everything BEFORE this question, so a follow-up can be resolved
-            // into a standalone one. Without it "show me this as a bar chart"
-            // reached a stateless analyst with no subject, produced nothing,
-            // and fell through to the agent — which replied by explaining how
-            // to draw the chart manually on /data-sql.
-            history: opts.historySnapshot
-              .filter((m) => m !== lastUserMsg && typeof m.content === "string" && m.content.trim())
-              .map((m) => ({
-                role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
-                content: m.content,
-              })),
+            model: biModel,
+            history: guarded.history,
+            tables: biTables,
           });
           if (bi.narrative?.trim() || bi.widgets.length > 0) {
-            const content = bi.narrative?.trim() || "Here's what your data shows.";
+            // The answer as the agent's output guardrails let it out: the
+            // sentence masked or withheld as an agent answer would be, and the
+            // chart's labels with it.
+            const answer = guardVisualBiAnswer(
+              bi.narrative?.trim() || "Here's what your data shows.",
+              bi.widgets,
+              guardrails,
+            );
+            const content = answer.text;
             // The analyst answers from the user's data, so it carries no KB
             // citations — but it does cite the TABLE it read and the SELECT it
             // ran, the same way the agent's sql_query tool does. Without that
@@ -812,8 +860,9 @@ function PlaygroundPage() {
             // all, while the identical question answered by the tool showed
             // both.
             const meta: Record<string, unknown> = {};
-            if (bi.widgets.length > 0) meta.widgets = bi.widgets;
-            if (bi.sources.length > 0) meta.sources = bi.sources;
+            if (answer.widgets.length > 0) meta.widgets = answer.widgets;
+            if (bi.sources.length > 0 && !answer.blocked) meta.sources = bi.sources;
+            if (answer.warnings.length > 0) meta.guardrailWarnings = answer.warnings;
             setMessages((prev) => [
               ...prev,
               {
@@ -825,13 +874,22 @@ function PlaygroundPage() {
               },
             ]);
             setLastExchange({
-              requestBody: displayRequestBody,
+              // What Visual BI was asked. The agent's /api/chat body was shown
+              // here, under "POST /api/chat", for a request never sent (R615).
+              requestBody: {
+                answeredBy: "Visual BI",
+                question: guarded.question,
+                model: biModel ?? null,
+                rows: dataScopeRef.current,
+                datasets: biTables ?? "every dataset you can read",
+              },
               status: 200,
               responseHeaders: {},
               responseText: "Answered by the Visual BI analyst (plan → SQL → execute).",
               startedAt,
               durationMs: Date.now() - startedAt,
               traceId: null,
+              answeredBy: "visual_bi",
             });
             await persistMessage(assistantId, {
               conversation_id: activeConvo,
@@ -2187,6 +2245,8 @@ type LastExchange = {
   startedAt: number;
   durationMs: number | null;
   traceId?: string | null;
+  /** Set when Visual BI answered instead of the agent (no agent trace). */
+  answeredBy?: "visual_bi";
 };
 
 function InspectorPanel({
@@ -2230,7 +2290,11 @@ function InspectorPanel({
       </TabsContent>
 
       <TabsContent value="trace" className="flex-1 overflow-hidden m-0 px-3 pb-3">
-        <RealExecutionTrace traceId={lastExchange?.traceId ?? null} thinking={thinking} />
+        <RealExecutionTrace
+          traceId={lastExchange?.traceId ?? null}
+          thinking={thinking}
+          answeredBy={lastExchange?.answeredBy}
+        />
       </TabsContent>
     </Tabs>
   );
@@ -2649,7 +2713,9 @@ function RequestResponseInspector({
             </span>
           )}
         </div>
-        <span className="text-[10px] text-muted-foreground font-mono truncate">POST /api/chat</span>
+        <span className="text-[10px] text-muted-foreground font-mono truncate">
+          {exchange.answeredBy === "visual_bi" ? "Visual BI · no /api/chat call" : "POST /api/chat"}
+        </span>
       </div>
 
       <ScrollArea className="flex-1">
@@ -2724,7 +2790,15 @@ type TraceRow = {
   turn?: TurnRollup | null;
 };
 
-function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thinking: boolean }) {
+function RealExecutionTrace({
+  traceId,
+  thinking,
+  answeredBy,
+}: {
+  traceId: string | null;
+  thinking: boolean;
+  answeredBy?: "visual_bi";
+}) {
   const [trace, setTrace] = useState<TraceRow | null>(null);
   const [loading, setLoading] = useState(false);
   // The last read's error. "Trace not recorded" is a claim about the server,
@@ -2772,6 +2846,23 @@ function RealExecutionTrace({ traceId, thinking }: { traceId: string | null; thi
       cancelled = true;
     };
   }, [traceId, attempt]);
+
+  // Visual BI answered instead of the agent (R615). The tab said "No trace
+  // yet ... Send a message", under an answer to a message just sent: the
+  // analyst's model calls are recorded, one row per step, just not as a turn
+  // of this agent.
+  if (!traceId && !thinking && answeredBy === "visual_bi") {
+    return (
+      <div className="h-full rounded-lg border border-border bg-background/60 flex flex-col items-center justify-center text-center p-6">
+        <Activity className="h-8 w-8 text-muted-foreground/40 mb-3" />
+        <p className="text-sm font-medium text-muted-foreground">Answered by Visual BI</p>
+        <p className="text-xs text-muted-foreground/70 mt-1 max-w-xs">
+          The BI analyst answered this from your datasets, so the agent made no turn to trace. Its
+          model calls are on Traces &amp; Logs, one row per step, each named BI Agent.
+        </p>
+      </div>
+    );
+  }
 
   if (!traceId && !thinking) {
     return (

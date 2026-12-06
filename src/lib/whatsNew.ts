@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "visual-bi-keeps-guardrails",
+    date: "2026-12-06",
+    title: "Chart answers keep the agent's guardrails",
+    body: "A Visual BI answer in Agent Chat, and an embed's answer and chart, now mask or refuse what the agent's guardrails say to, and keep to its Allowed tables.",
+    link: { to: "/docs/playground" },
+    cta: "Read about Visual BI in Agent Chat",
+  },
+  {
     id: "replay-checks-what-was-read",
     date: "2026-12-05",
     title: "Replay checks the rows an answer read, in any order",

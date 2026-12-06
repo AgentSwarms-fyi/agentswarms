@@ -96,8 +96,8 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Ten hands-on tutorials, in the order they build on each other. Each was run end to end on a
-        real install, and quotes what happened, including the answers that came out wrong and how
+        Eleven hands-on tutorials, in the order they build on each other. Each was run end to end on
+        a real install, and quotes what happened, including the answers that came out wrong and how
         they were put right: that is where most of the learning is.
       </P>
       <Table
@@ -172,6 +172,13 @@ function IntroductionPage() {
             </DocLink>,
             "15 min",
             "An agent's totals traced to the query and snapshot behind them, replayed before and after the table changes.",
+          ],
+          [
+            <DocLink key="p" to="/docs/playground" hash="chart-answer">
+              Ask for a chart, and see who answered
+            </DocLink>,
+            "10 min",
+            "The same question answered by an agent and by Visual BI in its place, told apart in the inspector, and the agent's guardrail and table pick holding for the chart.",
           ],
         ]}
       />
