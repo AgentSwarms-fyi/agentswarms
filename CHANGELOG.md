@@ -1357,7 +1357,9 @@ development branch and may be ahead of the latest tag.
   MB. Make it smaller, or give its https address instead._, and empties the
   box; a file the browser cannot read says that too. Found writing the
   guide's field list for the Picture block, which the Paginated reports guide
-  now has for every block's settings, the Page panel and a parameter's card.
+  now has for every block's settings, the Page panel, a parameter's card and
+  the schedule form; Generate with AI is written step by step by the dialog's
+  own labels.
 - **A report parameter's Default box has a name** (R624). In the report
   designer it was read out as an unnamed control, since the card hides the
   parameter's label there and that label was its name; it is now _Default for

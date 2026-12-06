@@ -744,6 +744,97 @@ function BiReportsPage() {
         and a reply comes to you.
       </P>
       <P>
+        The dialog, <em>Schedule &ldquo;Regional sales pack&rdquo;</em>, lists the report&apos;s
+        schedules. It sends the <em>saved</em> report, so it warns when the designer has unsaved
+        changes, and it says so when the install has no mail transport (Preview PDF still works
+        then). <strong>Add schedule</strong> opens the form:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            default: "The report's name and its timing: Regional sales pack every Monday",
+            limits: "120 characters",
+            body: "How the schedule is listed. It follows the timing you pick until you type a name of your own.",
+          },
+          {
+            name: "How often",
+            default: "Every week",
+            body: (
+              <>
+                <strong>Every day</strong>, <strong>Every weekday (Monday to Friday)</strong>,{" "}
+                <strong>Every week</strong> with an <strong>On</strong> weekday (Monday to start
+                with), or <strong>Every month</strong> with <strong>On day</strong> 1 to 28 or{" "}
+                <strong>Last day</strong>.
+              </>
+            ),
+          },
+          {
+            name: "At",
+            default: "08:00",
+            body: "The hour, on the hour, in the time zone below.",
+          },
+          {
+            name: "Time zone",
+            default: "Your browser's",
+            example: "Europe/London",
+            body: "Type or pick a zone name. The line under it reads the schedule back, such as Every Monday at 08:00 (Europe/London).",
+          },
+          {
+            name: "Recipients",
+            required: true,
+            default: "Your own address",
+            limits: "Up to 25, separated by commas",
+            body: "Each gets an email of their own. Who may receive one is set by the install (see the note below).",
+          },
+          {
+            name: "Subject",
+            default: "The report's name",
+            limits: "200 characters",
+            body: (
+              <>
+                <C>{"{{date}}"}</C> is the day it runs, and a parameter&apos;s <C>{"{{region}}"}</C>{" "}
+                the value it ran with.
+              </>
+            ),
+          },
+          {
+            name: "Message",
+            limits: "2,000 characters",
+            body: "A note at the top of the email, line breaks kept.",
+          },
+          {
+            name: "Runs with",
+            default: "Each parameter's default",
+            body: (
+              <>
+                One line per parameter, when the report has any. A List offers{" "}
+                <strong>Default (Europe, Middle East and Africa)</strong> or one of its options; a
+                Date offers its default, <strong>A fixed date</strong>, or a date counted from the
+                day it runs, such as <strong>First day of last month</strong>; Text and Number take
+                a value typed in, or the default when left empty.
+              </>
+            ),
+          },
+          {
+            name: "On",
+            default: "On",
+            body: "Off keeps the schedule without sending; the same switch sits beside it in the list.",
+          },
+          {
+            name: "Skip when every query is empty",
+            default: "Off",
+            body: "Sends nothing on a day when every block that runs a query came back empty.",
+          },
+        ]}
+      />
+      <P>
+        <strong>Save schedule</strong> answers with the next run, such as{" "}
+        <em>Saved. Next run Dec 8, 2026, 8:00 AM</em> in an American English browser, with the zone
+        added when it is not your own. In the list, each schedule shows its timing and recipients,
+        what it runs for, its next and last run, and the buttons below.
+      </P>
+      <P>
         A scheduled run is you running the report. Every block&apos;s query runs again on the server
         with your access, so recipients get the numbers you can see, and every block over the
         lakehouse reads the same moment of it. A date parameter can hold a relative date, worked out
