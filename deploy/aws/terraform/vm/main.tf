@@ -27,21 +27,23 @@ module "network" {
   cidr                   = var.vpc_cidr
   az_count               = local.tier.azs
   single_nat             = coalesce(var.single_nat, local.tier.single_nat)
+  nat                    = coalesce(var.nat, local.tier.nat)
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
 
 module "data" {
-  source              = "../modules/data"
-  name                = local.name
-  vpc_id              = module.network.vpc_id
-  data_subnet_ids     = module.network.data_subnet_ids
-  db_instance_class   = local.tier.rds.instance_class
-  multi_az            = local.tier.rds.multi_az
-  db_storage_gb       = local.tier.rds.storage_gb
-  db_max_storage_gb   = local.tier.rds.max_storage_gb
-  deletion_protection = var.deletion_protection
-  valkey_node_type    = null
+  source               = "../modules/data"
+  name                 = local.name
+  vpc_id               = module.network.vpc_id
+  data_subnet_ids      = module.network.data_subnet_ids
+  db_instance_class    = coalesce(var.db_instance_class, local.tier.rds.instance_class)
+  multi_az             = local.tier.rds.multi_az
+  performance_insights = local.tier.rds.performance_insights
+  db_storage_gb        = local.tier.rds.storage_gb
+  db_max_storage_gb    = local.tier.rds.max_storage_gb
+  deletion_protection  = var.deletion_protection
+  valkey_node_type     = null
   db_clients = {
     vm     = module.app.security_group_id
     deploy = module.supabase.security_group_id
@@ -155,7 +157,7 @@ module "app" {
   secret_arn          = module.secrets.secret_arn
   sandbox_env         = module.sandboxes.app_env
   sandbox_policy_json = module.sandboxes.app_policy_json
-  extra_env = merge(var.app_env, {
+  extra_env = merge(local.tier.app_env, var.app_env, {
     # Which deploy run migrated the schema these instances run on: a new one
     # is a new launch template version, so instances roll only after it.
     AGENTSWARMS_SCHEMA_DEPLOY = try(jsondecode(module.supabase.deployed).task_arn, "")

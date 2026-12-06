@@ -109,6 +109,17 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-06 — R623: a report's list parameter turned EMEA into AEMEA, and 2,098 orders read as a year
+
+**Why this round.** Found running the paginated report tutorial step by step on 8080: the first Fields block for EMEA came back *Orders 0*, though the page's heading named the region correctly.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A new list parameter started with a fake option | S3 | Choosing **List** in the report designer set the options to one made-up option `A` (so the parameter stayed valid) and put `A` in the options box. The box's example (`EMEA` / `AMER \| Americas`) never showed, and what a person typed joined onto it: `EMEA \| Europe, Middle East and Africa` became `AEMEA \| Europe, Middle East and Africa`, the default followed, and `WHERE "Region" = {{region}}` matched nothing. The page still printed the label, so the report looked right and every number was empty. Dashboards' parameter editor starts empty and refuses to save a list with no options; the report designer did neither |
+| Report blocks took four-digit counts for years | S4 | `reportColumnKinds` decided a year by values alone (every value a whole 1000..9999), the rule R567 replaced everywhere else with name AND values but left in reports. A Fields block prints one row, so *Orders 2098* printed beside *Units 16,033*, and a table whose counts were all in the thousands lost its separators, in the preview and the PDF alike |
+
+**What changed.** A new list starts with no options and the example showing; typing replaces nothing. `validateReport` refuses a list with no options (*The list Region has no options: write one per line, such as EMEA, or AMER \| Americas*), since a list with none would be dropped when the report loads. `reportColumnKinds` uses `yearColumns` (name and values). Tests: `biReports.test.ts` (the empty list refused, one option accepted), `biReportCell.test.ts` (one row of 2,098 orders is not a year; `fiscal_year` 2026 still is; the old `y` column renamed `year`, since a bare `y` was never a year by name). The tutorial (Paginated reports, *One report for any region*) was run on 8080 the same day: EMEA 1,043,887.01, Americas 837,850.6, a 99-row customer table over three pages with its header on each.
+
 ### 2026-12-06 — R621: 190 row buttons and links had one name for every row
 
 **Why this round.** Seen checking R619 on 8080: MCP Builder's list of servers had nine links all named *Open*. Asked to fix the class app-wide.

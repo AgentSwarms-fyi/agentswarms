@@ -96,9 +96,9 @@ function IntroductionPage() {
 
       <H2 id="learn-by-doing">Learn by doing</H2>
       <P>
-        Twelve hands-on tutorials, in the order they build on each other. Each was run end to end on
-        a real install, and quotes what happened, including the answers that came out wrong and how
-        they were put right: that is where most of the learning is.
+        Thirteen hands-on tutorials, in the order they build on each other. Each was run end to end
+        on a real install, and quotes what happened, including the answers that came out wrong and
+        how they were put right: that is where most of the learning is.
       </P>
       <Table
         headers={["Tutorial", "Time", "What you will see"]}
@@ -179,6 +179,13 @@ function IntroductionPage() {
             </DocLink>,
             "10 min",
             "The same question answered by an agent and by Visual BI in its place, told apart in the inspector, and the agent's guardrail and table pick holding for the chart.",
+          ],
+          [
+            <DocLink key="r" to="/docs/bi/reports" hash="first-report">
+              One report for any region
+            </DocLink>,
+            "15 min",
+            "A list parameter whose label the page prints and whose value the query reads, a table that runs onto three pages with its header on each, and numbers that wait for a run.",
           ],
           [
             <DocLink key="mcp" to="/docs/mcp" hash="first-server">

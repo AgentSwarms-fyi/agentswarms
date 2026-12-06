@@ -18,6 +18,10 @@ locals {
   sbx_ns  = "agentswarms-sandboxes"
   ami     = var.architecture == "ARM64" ? "AL2023_ARM_64_STANDARD" : "AL2023_x86_64_STANDARD"
   sbx_tag = "agentswarms.io/sandbox"
+  # The smallest sizes lower the chart's resource requests so two copies of
+  # everything fit their nodes; Helm merges them over the chart's own, and
+  # the limits stay as they are.
+  requests = { for k, v in try(local.tier.eks.requests, {}) : k => { resources = { requests = v } } }
 }
 
 data "aws_caller_identity" "this" {}
@@ -30,6 +34,7 @@ module "network" {
   cidr                   = var.vpc_cidr
   az_count               = local.tier.azs
   single_nat             = coalesce(var.single_nat, local.tier.single_nat)
+  nat                    = coalesce(var.nat, local.tier.nat)
   interface_endpoint_azs = 0
   interface_endpoints    = []
   public_subnet_tags     = { "kubernetes.io/role/elb" = "1" }
@@ -38,18 +43,19 @@ module "network" {
 }
 
 module "data" {
-  source              = "../modules/data"
-  name                = local.name
-  vpc_id              = module.network.vpc_id
-  data_subnet_ids     = module.network.data_subnet_ids
-  db_instance_class   = local.tier.rds.instance_class
-  multi_az            = local.tier.rds.multi_az
-  db_storage_gb       = local.tier.rds.storage_gb
-  db_max_storage_gb   = local.tier.rds.max_storage_gb
-  deletion_protection = var.deletion_protection
-  valkey_node_type    = null
-  db_clients          = { eks = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id }
-  tags                = local.tags
+  source               = "../modules/data"
+  name                 = local.name
+  vpc_id               = module.network.vpc_id
+  data_subnet_ids      = module.network.data_subnet_ids
+  db_instance_class    = coalesce(var.db_instance_class, local.tier.rds.instance_class)
+  multi_az             = local.tier.rds.multi_az
+  performance_insights = local.tier.rds.performance_insights
+  db_storage_gb        = local.tier.rds.storage_gb
+  db_max_storage_gb    = local.tier.rds.max_storage_gb
+  deletion_protection  = var.deletion_protection
+  valkey_node_type     = null
+  db_clients           = { eks = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id }
+  tags                 = local.tags
 }
 
 module "secrets" {
@@ -169,10 +175,13 @@ resource "aws_eks_node_group" "sandboxes" {
   ami_type        = local.ami
   instance_types  = [local.tier.eks.sandbox_instance_type]
   disk_size       = 60
+  # The smallest sizes start from none: the first sandbox after a quiet spell
+  # waits the few minutes a node takes to join (its log says so), and nothing
+  # is paid for while no one runs code.
   scaling_config {
-    min_size     = 1
+    min_size     = local.tier.eks.sandbox_min
     max_size     = local.tier.eks.sandbox_max
-    desired_size = 1
+    desired_size = local.tier.eks.sandbox_min
   }
   update_config {
     max_unavailable = 1
@@ -188,6 +197,21 @@ resource "aws_eks_node_group" "sandboxes" {
     ignore_changes = [scaling_config[0].desired_size]
   }
   depends_on = [aws_iam_role_policy_attachment.node]
+}
+
+# From zero, Cluster Autoscaler has no node to read the pool's label and taint
+# from; the ASG tags tell it (as for the GPU pool below).
+resource "aws_autoscaling_group_tag" "sandboxes" {
+  for_each = local.tier.eks.sandbox_min == 0 ? {
+    "k8s.io/cluster-autoscaler/node-template/label/agentswarms.io/pool" = "sandboxes"
+    "k8s.io/cluster-autoscaler/node-template/taint/${local.sbx_tag}"    = "true:NoSchedule"
+  } : {}
+  autoscaling_group_name = aws_eks_node_group.sandboxes.resources[0].autoscaling_groups[0].name
+  tag {
+    key                 = each.key
+    value               = each.value
+    propagate_at_launch = false
+  }
 }
 
 # ── GPU training (gpu_node_max > 0) ─────────────────────────────────────────
@@ -574,14 +598,14 @@ resource "helm_release" "agentswarms" {
       lakeBucket    = module.data.lake_bucket
       kmsKeyArn     = module.data.kms_key_arn
     }
-    web = {
+    web = merge({
       replicas    = local.tier.ecs.web.min
       workers     = local.tier.ecs.web.workers
       autoscaling = { enabled = true, min = local.tier.ecs.web.min, max = local.tier.ecs.web.max, cpu = 60 }
-    }
-    analytics       = { replicas = local.tier.ecs.analytics.count, workers = local.tier.ecs.analytics.workers }
+    }, lookup(local.requests, "web", {}))
+    analytics       = merge({ replicas = local.tier.ecs.analytics.count, workers = local.tier.ecs.analytics.workers }, lookup(local.requests, "analytics", {}))
     notebookGateway = { replicas = local.tier.ecs.gateway_count }
-    docgen          = { replicas = local.tier.ecs.internal_count }
+    docgen          = merge({ replicas = local.tier.ecs.internal_count }, lookup(local.requests, "docgen", {}))
     jsSandbox       = { replicas = local.tier.ecs.internal_count }
     supabase        = { replicas = local.tier.ecs.supabase.count }
     sandboxes = {
@@ -608,7 +632,7 @@ resource "helm_release" "agentswarms" {
       gateway            = module.edge.target_group_arns.gateway
       albSecurityGroupId = module.edge.alb_security_group_id
     }
-    extraEnv = merge(var.app_env, {
+    extraEnv = merge(local.tier.app_env, var.app_env, {
       TRUSTED_PROXY_HOPS     = var.domain_name == null ? "2" : "1"
       EARLY_HEADERS_AFTER_MS = var.domain_name == null ? "45000" : ""
     })

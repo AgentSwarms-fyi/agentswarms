@@ -1,0 +1,17 @@
+# Written by deploy/aws/emulator/run.sh into the tiny root of its work copy,
+# never into the repository: read the emulator's stand-in for CloudFront's
+# origin-facing prefix list (../seed.tf.tmpl), which AWS Emulator does not
+# hold. The same bend modules/edge gets (edge.tf.tmpl).
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "agentswarms-emulator-cloudfront-origin-facing"
+}
+
+# AWS takes an instance's zone from its subnet; the emulator's RunInstances
+# refuses an empty one ("Invalid value '' for availabilityZone"). And reading
+# a burstable (t4g) instance asks for its CPU credit setting, which the
+# emulator does not implement (DescribeInstanceCreditSpecifications), so the
+# rehearsal runs an m7g of the same size.
+resource "aws_instance" "this" {
+  availability_zone = aws_subnet.this.availability_zone
+  instance_type     = "m7g.xlarge"
+}

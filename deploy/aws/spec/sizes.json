@@ -1,36 +1,122 @@
 {
-  "$comment": "Size tiers for AWS deployments, the one source deploy/aws/terraform reads (each root's `size` variable picks one; any value can still be overridden). cpu is in ECS units (1024 = 1 vCPU) and memory in MiB. monthly_usd is an estimate at us-east-1 on-demand list prices, Graviton, read 2026-11-09 to 2026-11-14, for the base that runs all month; sandboxes, data through the NAT, logs and S3 come on top, and stopping it when idle saves most of it. The users per tier are estimates until a load test measures them.",
+  "$comment": "Size tiers for AWS deployments, the one source deploy/aws/terraform reads (each root's `size` variable picks one; any value can still be overridden). tiny is its own root (deploy/aws/terraform/tiny, one machine); the rest are sizes of the ecs, vm and eks roots. cpu is in ECS units (1024 = 1 vCPU) and memory in MiB. nat is how the app subnets reach the internet: AWS NAT gateways, or a small NAT instance per AZ that replaces itself (modules/network). app_env is app settings the size needs, under the root's own app_env. eks.requests lowers the Helm chart's resource requests so two copies of everything fit the size's nodes. monthly_usd is an estimate at us-east-1 on-demand list prices, Graviton, read 2026-11-09 to 2026-12-06, for the base that runs all month; sandboxes, data through the NAT, logs and S3 come on top, and stopping it when idle saves most of it. The users per tier are estimates until a load test measures them.",
   "tiers": {
+    "tiny": {
+      "label": "Tiny: one machine, not highly available",
+      "for": "a few people, up to about 5",
+      "machine": { "instance_type": "t4g.xlarge", "data_gb": 100, "snapshot_days": 7 },
+      "monthly_usd": { "tiny": 115 }
+    },
     "dev": {
-      "label": "Dev/test: smallest, not highly available",
-      "for": "trying a deployment out, a few users",
+      "label": "Dev/test: the smallest of the scalable shape, not highly available",
+      "for": "trying the ecs, vm or eks deployment out, a few users",
       "azs": 2,
       "single_nat": true,
+      "nat": "instance",
       "interface_endpoint_azs": 1,
-      "rds": { "instance_class": "db.t4g.medium", "multi_az": false, "storage_gb": 50, "max_storage_gb": 200 },
+      "rds": {
+        "instance_class": "db.t4g.micro",
+        "multi_az": false,
+        "storage_gb": 20,
+        "max_storage_gb": 100,
+        "performance_insights": false
+      },
       "valkey": null,
+      "app_env": { "LAKEHOUSE_MEMORY_LIMIT": "1GB" },
       "ecs": {
-        "instance_type": "t4g.xlarge",
+        "instance_type": "t4g.large",
         "instances": { "min": 1, "max": 2, "desired": 1 },
-        "web": { "cpu": 1024, "memory": 4096, "min": 1, "max": 2, "workers": 2 },
-        "analytics": { "cpu": 512, "memory": 3072, "count": 1, "workers": 1 },
+        "web": { "cpu": 512, "memory": 3072, "min": 1, "max": 2, "workers": 1 },
+        "analytics": { "cpu": 512, "memory": 2048, "count": 1, "workers": 1 },
         "supabase": { "cpu": 512, "memory": 1024, "count": 1 },
         "gateway_count": 1,
         "internal_count": 1,
+        "internal": {
+          "docgen": { "cpu": 512, "memory": 1024 },
+          "js-sandbox": { "cpu": 256, "memory": 512 }
+        },
         "egress_count": 1
       },
-      "vm": { "instance_type": "t4g.xlarge", "min": 1, "max": 2, "desired": 1 },
-      "eks": { "instance_type": "t4g.xlarge", "min": 2, "max": 4, "desired": 2, "sandbox_instance_type": "t4g.large", "sandbox_max": 3 },
-      "monthly_usd": { "ecs": 300, "vm": 260, "eks": 400 }
+      "vm": { "instance_type": "t4g.large", "min": 1, "max": 2, "desired": 1 },
+      "eks": {
+        "instance_type": "t4g.xlarge",
+        "min": 1,
+        "max": 2,
+        "desired": 1,
+        "sandbox_instance_type": "t4g.large",
+        "sandbox_min": 0,
+        "sandbox_max": 2,
+        "requests": {
+          "web": { "cpu": "500m", "memory": "1536Mi" },
+          "analytics": { "cpu": "250m", "memory": "1Gi" },
+          "docgen": { "cpu": "100m", "memory": "512Mi" }
+        }
+      },
+      "monthly_usd": { "ecs": 155, "vm": 155, "eks": 230 }
+    },
+    "xsmall": {
+      "label": "Extra small: highly available, the fewest pieces",
+      "for": "up to about 10 users",
+      "azs": 2,
+      "single_nat": false,
+      "nat": "instance",
+      "interface_endpoint_azs": 2,
+      "rds": {
+        "instance_class": "db.t4g.micro",
+        "multi_az": true,
+        "storage_gb": 20,
+        "max_storage_gb": 100,
+        "performance_insights": false
+      },
+      "valkey": null,
+      "app_env": { "LAKEHOUSE_MEMORY_LIMIT": "512MB" },
+      "ecs": {
+        "instance_type": "t4g.medium",
+        "instances": { "min": 2, "max": 3, "desired": 2 },
+        "web": { "cpu": 512, "memory": 1536, "min": 2, "max": 3, "workers": 1 },
+        "analytics": { "cpu": 512, "memory": 1024, "count": 2, "workers": 1 },
+        "supabase": { "cpu": 256, "memory": 512, "count": 2 },
+        "gateway_count": 2,
+        "internal_count": 2,
+        "internal": {
+          "docgen": { "cpu": 512, "memory": 1024 },
+          "js-sandbox": { "cpu": 256, "memory": 512 }
+        },
+        "egress_count": 2
+      },
+      "vm": { "instance_type": "t4g.large", "min": 2, "max": 3, "desired": 2 },
+      "eks": {
+        "instance_type": "t4g.large",
+        "min": 2,
+        "max": 3,
+        "desired": 2,
+        "sandbox_instance_type": "t4g.large",
+        "sandbox_min": 0,
+        "sandbox_max": 2,
+        "requests": {
+          "web": { "cpu": "500m", "memory": "1536Mi" },
+          "analytics": { "cpu": "250m", "memory": "1Gi" },
+          "docgen": { "cpu": "100m", "memory": "512Mi" }
+        }
+      },
+      "monthly_usd": { "ecs": 235, "vm": 255, "eks": 260 }
     },
     "small": {
       "label": "Small: highly available",
       "for": "10 to 50 users",
       "azs": 2,
       "single_nat": false,
+      "nat": "gateway",
       "interface_endpoint_azs": 2,
-      "rds": { "instance_class": "db.t4g.large", "multi_az": true, "storage_gb": 50, "max_storage_gb": 500 },
+      "rds": {
+        "instance_class": "db.t4g.large",
+        "multi_az": true,
+        "storage_gb": 50,
+        "max_storage_gb": 500,
+        "performance_insights": true
+      },
       "valkey": null,
+      "app_env": {},
       "ecs": {
         "instance_type": "r7g.large",
         "instances": { "min": 2, "max": 4, "desired": 2 },
@@ -39,10 +125,22 @@
         "supabase": { "cpu": 256, "memory": 1024, "count": 2 },
         "gateway_count": 2,
         "internal_count": 2,
+        "internal": {
+          "docgen": { "cpu": 1024, "memory": 2048 },
+          "js-sandbox": { "cpu": 512, "memory": 1024 }
+        },
         "egress_count": 2
       },
       "vm": { "instance_type": "r7g.large", "min": 2, "max": 4, "desired": 2 },
-      "eks": { "instance_type": "r7g.large", "min": 2, "max": 4, "desired": 2, "sandbox_instance_type": "m7g.large", "sandbox_max": 4 },
+      "eks": {
+        "instance_type": "r7g.large",
+        "min": 2,
+        "max": 4,
+        "desired": 2,
+        "sandbox_instance_type": "m7g.large",
+        "sandbox_min": 1,
+        "sandbox_max": 4
+      },
       "monthly_usd": { "ecs": 560, "vm": 500, "eks": 650 }
     },
     "medium": {
@@ -50,9 +148,17 @@
       "for": "50 to 250 users",
       "azs": 3,
       "single_nat": false,
+      "nat": "gateway",
       "interface_endpoint_azs": 3,
-      "rds": { "instance_class": "db.m7g.large", "multi_az": true, "storage_gb": 200, "max_storage_gb": 1000 },
+      "rds": {
+        "instance_class": "db.m7g.large",
+        "multi_az": true,
+        "storage_gb": 200,
+        "max_storage_gb": 1000,
+        "performance_insights": true
+      },
       "valkey": { "node_type": "cache.t4g.small", "replicas": 1 },
+      "app_env": {},
       "ecs": {
         "instance_type": "r7g.xlarge",
         "instances": { "min": 3, "max": 6, "desired": 3 },
@@ -61,10 +167,22 @@
         "supabase": { "cpu": 512, "memory": 2048, "count": 2 },
         "gateway_count": 2,
         "internal_count": 2,
+        "internal": {
+          "docgen": { "cpu": 1024, "memory": 2048 },
+          "js-sandbox": { "cpu": 512, "memory": 1024 }
+        },
         "egress_count": 2
       },
       "vm": { "instance_type": "r7g.xlarge", "min": 3, "max": 6, "desired": 3 },
-      "eks": { "instance_type": "r7g.xlarge", "min": 3, "max": 6, "desired": 3, "sandbox_instance_type": "m7g.xlarge", "sandbox_max": 6 },
+      "eks": {
+        "instance_type": "r7g.xlarge",
+        "min": 3,
+        "max": 6,
+        "desired": 3,
+        "sandbox_instance_type": "m7g.xlarge",
+        "sandbox_min": 1,
+        "sandbox_max": 6
+      },
       "monthly_usd": { "ecs": 1300, "vm": 1200, "eks": 1400 }
     },
     "large": {
@@ -72,9 +190,17 @@
       "for": "250 to 1,000 users",
       "azs": 3,
       "single_nat": false,
+      "nat": "gateway",
       "interface_endpoint_azs": 3,
-      "rds": { "instance_class": "db.r7g.xlarge", "multi_az": true, "storage_gb": 500, "max_storage_gb": 2000 },
+      "rds": {
+        "instance_class": "db.r7g.xlarge",
+        "multi_az": true,
+        "storage_gb": 500,
+        "max_storage_gb": 2000,
+        "performance_insights": true
+      },
       "valkey": { "node_type": "cache.m7g.large", "replicas": 1 },
+      "app_env": {},
       "ecs": {
         "instance_type": "m7g.2xlarge",
         "instances": { "min": 3, "max": 10, "desired": 3 },
@@ -83,10 +209,22 @@
         "supabase": { "cpu": 1024, "memory": 2048, "count": 3 },
         "gateway_count": 3,
         "internal_count": 3,
+        "internal": {
+          "docgen": { "cpu": 1024, "memory": 2048 },
+          "js-sandbox": { "cpu": 512, "memory": 1024 }
+        },
         "egress_count": 3
       },
       "vm": { "instance_type": "m7g.2xlarge", "min": 3, "max": 10, "desired": 3 },
-      "eks": { "instance_type": "m7g.2xlarge", "min": 3, "max": 10, "desired": 3, "sandbox_instance_type": "m7g.2xlarge", "sandbox_max": 10 },
+      "eks": {
+        "instance_type": "m7g.2xlarge",
+        "min": 3,
+        "max": 10,
+        "desired": 3,
+        "sandbox_instance_type": "m7g.2xlarge",
+        "sandbox_min": 1,
+        "sandbox_max": 10
+      },
       "monthly_usd": { "ecs": 4000, "vm": 3800, "eks": 4100 }
     }
   }

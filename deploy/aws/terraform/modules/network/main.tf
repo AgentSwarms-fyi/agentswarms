@@ -1,7 +1,7 @@
 # The VPC every AWS deployment of AgentSwarms runs in (VM, ECS and EKS).
 #
 # Four tiers of subnet, one of each per AZ:
-#   public    the load balancer and the NAT gateways
+#   public    the load balancer and the NAT gateways (or NAT instances)
 #   app       the app, Supabase's services, the gateways, the egress proxy
 #   sandbox   user code (Fargate tasks or tainted EKS nodes): NO route out
 #             at all; it reaches the egress proxy, the app's internal load
@@ -88,17 +88,194 @@ resource "aws_subnet" "data" {
 }
 
 resource "aws_eip" "nat" {
-  count  = local.nat_count
+  count  = var.nat == "gateway" ? local.nat_count : 0
   domain = "vpc"
   tags   = merge(local.tags, { Name = "${var.name}-nat-${count.index}" })
 }
 
 resource "aws_nat_gateway" "this" {
-  count         = local.nat_count
+  count         = var.nat == "gateway" ? local.nat_count : 0
   allocation_id = aws_eip.nat[count.index].id
   subnet_id     = aws_subnet.public[count.index].id
   tags          = merge(local.tags, { Name = "${var.name}-nat-${local.azs[count.index]}" })
   depends_on    = [aws_internet_gateway.this]
+}
+
+# ── NAT instances (nat = "instance") ────────────────────────────────────────
+#
+# A NAT gateway is about $33 a month before any traffic; at the smallest sizes
+# two of them are a quarter of the bill. Instead, per AZ: a fixed network
+# interface the app subnets route through (so the route never changes), and an
+# Auto Scaling group of one small instance that takes that interface over when
+# it boots, forwards what arrives on it, and masquerades it out of its own
+# public address. If the instance fails, the group replaces it and the
+# replacement takes the interface over: outbound traffic from that AZ pauses
+# for the minute or two that takes, and nothing else moves.
+
+locals {
+  nat_instances = var.nat == "instance" ? local.nat_count : 0
+  nat_arm       = can(regex("^[a-z]+[0-9]+g[a-z]*\\.", var.nat_instance_type))
+}
+
+resource "aws_security_group" "nat" {
+  count       = local.nat_instances > 0 ? 1 : 0
+  name        = "${var.name}-nat"
+  description = "NAT instances: anything from inside the VPC, out to anywhere"
+  vpc_id      = aws_vpc.this.id
+  ingress {
+    description = "Traffic to forward, from the VPC"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = [var.cidr]
+  }
+  egress {
+    description = "Out to the internet"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  tags = local.tags
+}
+
+# What the app subnets route to. source_dest_check off: it receives packets
+# addressed to the internet, which is the point.
+resource "aws_network_interface" "nat" {
+  count             = local.nat_instances
+  subnet_id         = aws_subnet.public[count.index].id
+  security_groups   = [aws_security_group.nat[0].id]
+  source_dest_check = false
+  description       = "${var.name} NAT, the app subnets' way out"
+  tags = merge(local.tags, {
+    Name              = "${var.name}-nat-${local.azs[count.index]}"
+    "agentswarms:nat" = var.name
+  })
+}
+
+data "aws_ssm_parameter" "nat_ami" {
+  count = local.nat_instances > 0 ? 1 : 0
+  name  = local.nat_arm ? "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64" : "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+}
+
+data "aws_partition" "this" {}
+
+resource "aws_iam_role" "nat" {
+  count = local.nat_instances > 0 ? 1 : 0
+  name  = "${var.name}-nat"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ec2.amazonaws.com" } }]
+  })
+  tags = local.tags
+}
+
+# Only what taking the interface over needs, and only on this stack's NAT
+# interfaces and instances (both carry agentswarms:nat = this stack's name).
+resource "aws_iam_role_policy" "nat" {
+  count = local.nat_instances > 0 ? 1 : 0
+  name  = "take-over-the-nat-interface"
+  role  = aws_iam_role.nat[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["ec2:AttachNetworkInterface", "ec2:DetachNetworkInterface", "ec2:ModifyInstanceAttribute"]
+        Resource = ["arn:${data.aws_partition.this.partition}:ec2:*:*:network-interface/*", "arn:${data.aws_partition.this.partition}:ec2:*:*:instance/*"]
+        Condition = {
+          StringEquals = { "ec2:ResourceTag/agentswarms:nat" = var.name }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeNetworkInterfaces"]
+        Resource = "*"
+      },
+    ]
+  })
+}
+
+# Session Manager, for looking at one without SSH.
+resource "aws_iam_role_policy_attachment" "nat_ssm" {
+  count      = local.nat_instances > 0 ? 1 : 0
+  role       = aws_iam_role.nat[0].name
+  policy_arn = "arn:${data.aws_partition.this.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "nat" {
+  count = local.nat_instances > 0 ? 1 : 0
+  name  = "${var.name}-nat"
+  role  = aws_iam_role.nat[0].name
+  tags  = local.tags
+}
+
+resource "aws_launch_template" "nat" {
+  count         = local.nat_instances
+  name          = "${var.name}-nat-${local.azs[count.index]}"
+  image_id      = data.aws_ssm_parameter.nat_ami[0].value
+  instance_type = var.nat_instance_type
+  user_data = base64encode(templatefile("${path.module}/nat.sh.tftpl", {
+    eni_id = aws_network_interface.nat[count.index].id
+    region = var.region
+  }))
+  iam_instance_profile {
+    arn = aws_iam_instance_profile.nat[0].arn
+  }
+  network_interfaces {
+    device_index                = 0
+    associate_public_ip_address = true
+    security_groups             = [aws_security_group.nat[0].id]
+    delete_on_termination       = true
+  }
+  metadata_options {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+  block_device_mappings {
+    device_name = "/dev/xvda"
+    ebs {
+      volume_size = 8
+      volume_type = "gp3"
+      encrypted   = true
+    }
+  }
+  tag_specifications {
+    resource_type = "instance"
+    tags = merge(local.tags, {
+      Name              = "${var.name}-nat-${local.azs[count.index]}"
+      "agentswarms:nat" = var.name
+    })
+  }
+  tags = local.tags
+}
+
+resource "aws_autoscaling_group" "nat" {
+  count               = local.nat_instances
+  name                = "${var.name}-nat-${local.azs[count.index]}"
+  min_size            = 1
+  max_size            = 1
+  desired_capacity    = 1
+  vpc_zone_identifier = [aws_subnet.public[count.index].id]
+  health_check_type   = "EC2"
+  launch_template {
+    id      = aws_launch_template.nat[count.index].id
+    version = aws_launch_template.nat[count.index].latest_version
+  }
+  # A new image or type rolls one at a time: the old instance goes, the new
+  # one takes the interface over.
+  instance_refresh {
+    strategy = "Rolling"
+    preferences {
+      min_healthy_percentage = 0
+    }
+  }
+  tag {
+    key                 = "agentswarms:stack"
+    value               = var.name
+    propagate_at_launch = true
+  }
+  depends_on = [aws_internet_gateway.this]
 }
 
 resource "aws_route_table" "public" {
@@ -122,8 +299,9 @@ resource "aws_route_table" "app" {
   count  = var.az_count
   vpc_id = aws_vpc.this.id
   route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[var.single_nat ? 0 : count.index].id
+    cidr_block           = "0.0.0.0/0"
+    nat_gateway_id       = var.nat == "gateway" ? aws_nat_gateway.this[var.single_nat ? 0 : count.index].id : null
+    network_interface_id = var.nat == "instance" ? aws_network_interface.nat[var.single_nat ? 0 : count.index].id : null
   }
   tags = merge(local.tags, { Name = "${var.name}-app-${local.azs[count.index]}" })
 }

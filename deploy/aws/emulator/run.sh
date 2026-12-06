@@ -8,7 +8,8 @@
 # and the emulator is not AWS: a difference may be its own (see its fidelity
 # scores and issues/ directory).
 #
-#   bash deploy/aws/emulator/run.sh <ecs|vm|eks> [plan|apply|destroy] [work dir]
+#   bash deploy/aws/emulator/run.sh <ecs|vm|eks|tiny> [plan|apply|destroy] [work dir]
+#   SIZE=xsmall bash deploy/aws/emulator/run.sh ecs     # a size other than dev
 #
 # Needs Docker, Terraform 1.6+, curl, Python 3.9+. The Terraform is copied
 # into a work directory (a new temporary one unless given) with a provider
@@ -17,7 +18,7 @@
 # emulator's open issues (see its docstring).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-ROOT_NAME="${1:?usage: run.sh <ecs|vm|eks> [plan|apply|destroy] [work dir]}"
+ROOT_NAME="${1:?usage: run.sh <ecs|vm|eks|tiny> [plan|apply|destroy] [work dir]}"
 ACTION="${2:-apply}"
 WORK="${3:-$(mktemp -d)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +26,7 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 PORT=9297
 IMAGE="agentswarms-aws-emulator:1.0.365"
 NAME="agentswarms-aws-emulator"
-case "$ROOT_NAME" in ecs | vm | eks) ;; *) echo "root must be ecs, vm or eks" >&2; exit 2 ;; esac
+case "$ROOT_NAME" in ecs | vm | eks | tiny) ;; *) echo "root must be ecs, vm, eks or tiny" >&2; exit 2 ;; esac
 case "$ACTION" in plan | apply | destroy) ;; *) echo "action must be plan, apply or destroy" >&2; exit 2 ;; esac
 
 win() { command -v cygpath >/dev/null 2>&1 && cygpath -m "$1" || echo "$1"; }
@@ -103,11 +104,14 @@ override() {
 }
 override >"$DIR/emulator_override.tf"
 # Where the emulator differs from AWS in a way no root should bend to, the
-# work copy's modules get an override each (overrides/<module>.tf.tmpl), and
-# the deploy Lambda a stand-in (run_task_stand_in.py).
+# work copy's modules get an override each (overrides/<module>.tf.tmpl), a
+# root its own (overrides/root-<root>.tf.tmpl), and the deploy Lambda a
+# stand-in (run_task_stand_in.py).
 for f in "$HERE"/overrides/*.tf.tmpl; do
+  case "$(basename "$f")" in root-*) continue ;; esac
   cp "$f" "$WORK/deploy/aws/terraform/modules/$(basename "$f" .tf.tmpl)/emulator_override.tf"
 done
+[ -f "$HERE/overrides/root-$ROOT_NAME.tf.tmpl" ]   && cp "$HERE/overrides/root-$ROOT_NAME.tf.tmpl" "$DIR/emulator_root_override.tf"
 cp "$HERE/run_task_stand_in.py" "$WORK/deploy/aws/lambda/run-task/run_task.py"
 
 # Nothing of the caller's own AWS identity reaches Terraform.
@@ -136,10 +140,12 @@ if [ "$ACTION" != destroy ]; then
     || { tail -20 "$SEED/seed.log"; exit 1; }
 fi
 
-VARS=(-var release=1.7.0 -var admin_email=emulated@example.com -var size=dev -var deletion_protection=false)
+VARS=(-var release=1.7.0 -var admin_email=emulated@example.com -var deletion_protection=false)
+# tiny is one size; the others take SIZE (dev unless given).
+[ "$ROOT_NAME" != "tiny" ] && VARS+=(-var "size=${SIZE:-dev}")
 # A Fargate sandbox's image is copied into ECR with docker buildx at apply;
 # against the emulator, name one instead.
-[ "$ROOT_NAME" != "eks" ] && VARS+=(-var sandbox_image_override=000000000000.dkr.ecr.us-east-1.amazonaws.com/agentswarms/notebook-runtime:1.7.0)
+[ "$ROOT_NAME" = "ecs" ] || [ "$ROOT_NAME" = "vm" ] && VARS+=(-var sandbox_image_override=000000000000.dkr.ecr.us-east-1.amazonaws.com/agentswarms/notebook-runtime:1.7.0)
 TARGETS=()
 if [ "$ROOT_NAME" = "eks" ]; then
   # The emulator has no Kubernetes API behind its EKS clusters, so the Helm
@@ -149,6 +155,19 @@ if [ "$ROOT_NAME" = "eks" ]; then
     aws_iam_role_policy_attachment.cluster aws_iam_role.node aws_iam_role_policy_attachment.node aws_eks_cluster.this \
     aws_eks_node_group.app aws_eks_node_group.sandboxes aws_eks_addon.this aws_iam_role.pod \
     aws_iam_role_policy.pod aws_eks_pod_identity_association.this aws_budgets_budget.this; do
+    TARGETS+=(-target="$t")
+  done
+fi
+if [ "$ROOT_NAME" = "tiny" ]; then
+  # The emulator does not implement DescribeDocumentPermission, which reading
+  # an SSM document calls, so the converge document and its association are
+  # left out; everything else is targeted. The bases are named too: a
+  # targeted destroy removes what depends on a target, not what it uses.
+  for t in aws_eip_association.this aws_volume_attachment.data aws_dlm_lifecycle_policy.this \
+    aws_iam_role_policy_attachment.snapshots aws_iam_role_policy_attachment.ssm \
+    aws_iam_role_policy.this aws_route53_record.this aws_budgets_budget.this \
+    aws_vpc.this aws_iam_role.this aws_iam_role.snapshots aws_secretsmanager_secret.admin \
+    aws_eip.this aws_ebs_volume.data random_password.origin_header aws_cloudfront_distribution.this; do
     TARGETS+=(-target="$t")
   done
 fi

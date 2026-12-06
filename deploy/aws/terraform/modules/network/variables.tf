@@ -29,9 +29,25 @@ variable "az_count" {
 }
 
 variable "single_nat" {
-  description = "One NAT gateway for every AZ instead of one each: about $33 a month less per AZ, but an AZ outage there cuts the others off from the internet."
+  description = "One NAT (gateway or instance) for every AZ instead of one each: about $33 a month less per AZ with gateways, but an AZ outage there cuts the others off from the internet."
   type        = bool
   default     = false
+}
+
+variable "nat" {
+  description = "How the app subnets reach the internet. gateway: AWS NAT gateways, about $33 a month each plus $0.045/GB. instance: a t4g.nano NAT instance per AZ (about $7 a month with its public IP) that an Auto Scaling group replaces if it fails, taking over a fixed network interface the route points at; outbound traffic pauses for the minute or two a replacement takes. For the smallest sizes, where the gateways would be a quarter of the bill."
+  type        = string
+  default     = "gateway"
+  validation {
+    condition     = contains(["gateway", "instance"], var.nat)
+    error_message = "nat must be gateway or instance."
+  }
+}
+
+variable "nat_instance_type" {
+  description = "The NAT instances' type, when nat is instance. Graviton (a g in the family, such as t4g) runs the ARM64 image; anything else the x86 one."
+  type        = string
+  default     = "t4g.nano"
 }
 
 variable "interface_endpoints" {

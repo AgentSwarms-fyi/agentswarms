@@ -1,18 +1,21 @@
 # AgentSwarms on AWS
 
-Three ways to run AgentSwarms on AWS, from the same Terraform modules under
-[`deploy/aws/terraform`](../../deploy/aws/terraform):
+Four ways to run AgentSwarms on AWS, each a Terraform root under
+[`deploy/aws/terraform`](../../deploy/aws/terraform). For a team of a few,
+[one machine](#one-machine-tiny) costs the least and is not highly available;
+the other three are, from the `xsmall` size up.
 
 | Target                         | Directory | The app runs on                                                                            | Users' code runs on                      | Pick it when                                               |
 | ------------------------------ | --------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------- |
+| **One machine**                | `tiny/`   | One EC2 instance running every service with Docker, Supabase included                      | Docker containers on the same machine    | A team of a few, and the lowest bill                       |
 | **VMs behind a load balancer** | `vm/`     | An Auto Scaling group of EC2 instances, every service on each with Docker                  | Fargate, one task per sandbox            | You want plain VMs you can SSH into (through SSM)          |
 | **Amazon ECS**                 | `ecs/`    | ECS services on an EC2 Auto Scaling group; docgen and js-sandbox on Fargate                | Fargate, one task per sandbox            | You want AWS to run and roll the containers                |
 | **Amazon EKS**                 | `eks/`    | Kubernetes, from the Helm chart [`deploy/helm/agentswarms`](../../deploy/helm/agentswarms) | Pods on a tainted node pool of their own | You run Kubernetes, or want the same chart elsewhere later |
 
-All three share:
+The other three share:
 
 - the VPC (public, app, sandbox and data subnets in 2 or 3 AZs);
-- RDS PostgreSQL 17 (Multi-AZ above the `dev` size);
+- RDS PostgreSQL 17 (Multi-AZ from the `xsmall` size up);
 - two S3 buckets (the lake, and Supabase Storage), versioned, KMS-encrypted and TLS-only;
 - one KMS key;
 - one Secrets Manager secret;
@@ -42,15 +45,19 @@ terraform apply -var release=1.7.0 -var admin_email=you@example.com -var size=de
 
 `size` picks a tier from [`deploy/aws/spec/sizes.json`](../../deploy/aws/spec/sizes.json):
 
-| Size     | For                | Highly available                | Base cost, a month (us-east-1)          |
-| -------- | ------------------ | ------------------------------- | --------------------------------------- |
-| `dev`    | trying it out      | no: one NAT, single-AZ database | about $260 (vm), $300 (ecs), $400 (eks) |
-| `small`  | 10 to 50 users     | yes, 2 AZs                      | about $500 to $650                      |
-| `medium` | 50 to 250 users    | yes, 3 AZs                      | about $1,200 to $1,400                  |
-| `large`  | 250 to 1,000 users | yes, 3 AZs                      | about $3,800 to $4,100                  |
+| Size     | For                  | Highly available                                   | Base cost, a month (us-east-1)          |
+| -------- | -------------------- | -------------------------------------------------- | --------------------------------------- |
+| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $155 (vm, ecs), $230 (eks)        |
+| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $235 (ecs), $255 (vm), $260 (eks) |
+| `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $500 to $650                      |
+| `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,200 to $1,400                  |
+| `large`  | 250 to 1,000 users   | yes, 3 AZs                                         | about $3,800 to $4,100                  |
 
-Sandboxes, data through the NAT, logs and S3 come on top. Every value in a tier
-can be overridden; `monthly_budget_usd` adds an AWS Budget that e-mails
+For one machine, about $115 a month, see [One machine (tiny)](#one-machine-tiny).
+Sandboxes, data through the NAT, logs and S3 come on top. The costs are list
+prices read from AWS's price list, not a bill: the first week of a real install
+is the check, and the users per size are estimates until a load test measures
+them. Every value in a tier can be overridden; `monthly_budget_usd` adds an AWS Budget that e-mails
 `admin_email` at 80% spent and at 100% forecast. `deletion_protection=false`
 makes `terraform destroy` remove everything, the database and buckets
 included: use it for a test, not for anything you want to keep.
@@ -73,6 +80,32 @@ terraform output -raw admin_password_command | sh     # the admin's password
 
 Sign in as `admin_email` with that password, and change it.
 
+### The smallest highly available size
+
+`xsmall` keeps what lets an install survive losing a machine or an AZ: a load
+balancer, two of every service in two AZs, and a database with a standby in the
+second. It saves on what does not change that:
+
+- **NAT instances, not NAT gateways.** A NAT gateway is about $33 a month
+  before any traffic, one per AZ. `xsmall` (and `dev`) run a `t4g.nano` NAT
+  instance per AZ instead, about $7 each with its public address
+  ([`modules/network`](../../deploy/aws/terraform/modules/network)). The app
+  subnets route to a fixed network interface; an Auto Scaling group keeps one
+  instance per AZ, and a replacement takes the interface over at boot
+  (`nat.sh.tftpl`). If one fails, outbound traffic from its AZ (model calls,
+  image pulls) pauses for the minute or two the replacement takes. Pass
+  `nat = "gateway"` for gateways at any size.
+- **A micro database.** `db.t4g.micro`, Multi-AZ: 1 GB of memory and about 100
+  connections. Performance Insights is off on it. If the logs say _too many
+  connections_, move to `small` or override the class.
+- **Small machines.** ECS on two `t4g.medium` hosts, VMs and EKS on two
+  `t4g.large`. The lakehouse engine in each web and analytics worker is held
+  to 512 MB (`LAKEHOUSE_MEMORY_LIMIT`, from the size's `app_env`) and spills the rest to
+  disk. On EKS the size lowers the chart's resource requests (`eks.requests`)
+  so two copies of everything fit, and the sandbox pool starts from none
+  (`sandbox_min = 0`): the first notebook after a quiet spell waits the few
+  minutes a node takes to join.
+
 ### HTTPS
 
 - **Your domain** (`domain_name`): give `route53_zone_id` and a certificate is
@@ -91,6 +124,82 @@ Sign in as `admin_email` with that password, and change it.
 Without SMTP the admin can sign in, and sign-ups wait for a confirmation that
 never arrives. For Amazon SES, pass `smtp = { host, port, user, from,
 password_secret_arn }`, the SMTP password in a Secrets Manager secret of its own.
+
+## One machine (tiny)
+
+[`deploy/aws/terraform/tiny`](../../deploy/aws/terraform/tiny) runs everything
+on one EC2 instance, for about $115 a month: the install a single VM or a
+laptop gets from [`scripts/setup-selfhosted.sh`](../../scripts/setup-selfhosted.sh)
+(self-hosted Supabase and every AgentSwarms service), from the release's
+published images, with Caddy in front for HTTPS. It is for a team of a few,
+and it is not highly available.
+
+```bash
+cd deploy/aws/terraform/tiny
+terraform init
+terraform apply -var release=1.7.0 -var admin_email=you@example.com
+terraform output url
+terraform output -raw admin_password_command | sh     # once the install has finished
+```
+
+What it builds:
+
+- a VPC with one public subnet, a security group open on 80 and 443 (with a
+  domain) or on 80 to CloudFront only (without one), and no SSH;
+- a `t4g.xlarge` (4 vCPU, 16 GB) with a fixed address, and EC2's automatic
+  recovery onto healthy hardware;
+- a separate 100 GB data disk at `/opt/agentswarms`, holding Docker's data root
+  (images, containers and volumes, so the database and the lake), the checkout
+  and every setting, snapshotted daily (Data Lifecycle Manager, last 7 kept);
+- a Secrets Manager secret the install puts the first admin's password in;
+- a Session Manager document and association that run `agentswarms-converge`
+  on the machine whenever `release` or `app_env` changes;
+- without `domain_name`, a CloudFront distribution in front, which the machine
+  answers only when a request carries its secret header.
+
+The first boot (`boot.sh.tftpl`, log in `/var/log/agentswarms-boot.log`)
+mounts the data disk, installs Docker with its data root there, Docker Compose
+(pinned, checksum checked), git and Node.js 22, starts Caddy, then runs
+`agentswarms-converge` (`converge.sh.tftpl`). That checks out the release's
+tag, sets the settings in `.env`, runs `setup-selfhosted.sh --yes` against
+Supabase on the machine itself, then gives Supabase and the app the public
+address. The whole install takes about 25 minutes from `apply`.
+
+Caddy routes the one address: `/auth/v1`, `/rest/v1`, `/storage/v1` and
+`/realtime/v1` to Supabase's gateway on port 8000, `/nbgw` to the notebook
+gateway on 8090, and everything else to the app on 8080. The instance metadata
+answers one network hop only, so containers, sandboxes among them, cannot use
+the machine's role.
+
+**What it gives up.** A hardware fault is minutes of downtime while EC2 moves
+the instance. An AZ outage is downtime until the AZ is back, or until a
+snapshot is restored in another. An upgrade is a few minutes offline. Training
+jobs are held to 4 GB (`ML_TRAIN_MEM_LIMIT_MB`) so they fit beside everything
+else.
+
+**Upgrades and settings.** Change `release` (or `app_env`) and apply. The
+association runs `agentswarms-converge` with the new values: for a new release
+it snapshots the data disk first, then checks out the new tag and reruns the
+installer, which keeps every secret, applies the new migrations and pulls the
+new images. Settings alone only restart. The run's output is in Systems
+Manager, State Manager, under the association's history. Snapshots taken before
+an upgrade are not rotated: delete old ones yourself.
+
+**Restoring.** A restore is a new install from a snapshot, in any AZ of the
+region, under a new `name` (or after destroying the old stack):
+
+```bash
+aws ec2 describe-snapshots --owner-ids self \
+  --filters Name=tag:agentswarms:stack,Values=agentswarms \
+  --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output table
+terraform apply -var release=1.7.0 -var admin_email=you@example.com \
+  -var name=agentswarms-restored -var data_snapshot_id=snap-0123456789abcdef0
+```
+
+The new machine finds the install on its disk, gives it its own address and
+starts it; the admin's password is the old one. A snapshot is taken while the
+database runs, as if the power went, and PostgreSQL replays its log when it
+starts, as after a crash.
 
 ## Day two
 
@@ -220,7 +329,8 @@ call goes to an emulated account (`000000000000`), nothing reaches AWS, and
 nothing costs anything:
 
 ```bash
-bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs      # or vm, or eks; then destroy
+bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs      # or vm, eks or tiny; then destroy
+SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size other than dev
 ```
 
 It needs Docker, Terraform, curl and Python 3.9 or later. It builds the
@@ -237,6 +347,12 @@ could not be planned before the network existed, and security group
 descriptions with an apostrophe, which EC2 refuses. Then `ecs` applied all 169
 resources, `vm` all 139, and `eks` its 96 AWS ones.
 
+For R622 it applied `ecs` at `xsmall` (178 resources: a NAT instance, its
+fixed network interface and its Auto Scaling group in each AZ, the app routes
+pointing at the interfaces) and `tiny`, and found one more: Data Lifecycle
+Manager refuses a colon in a policy's description, which `validate` cannot see
+when the text holds the stack's name.
+
 What it cannot show: containers starting, DNS, certificates, or anything inside
 Kubernetes. On `eks` it applies only the AWS resources, not the Helm releases.
 The emulator is not AWS either, and where it differs, the work copy bends
@@ -252,6 +368,10 @@ instead of the roots. Each override is in `deploy/aws/emulator`:
 | RDS does not report log exports or the Performance Insights key                                                                  | Nothing: every plan shows one in-place change to the database                                                                        |
 | ECS cannot delete a capacity provider                                                                                            | Nothing: an `ecs` destroy stops there, with the cluster, its instances' group and the VPC left                                       |
 | Auto Scaling cannot delete a scaling policy                                                                                      | Nothing: a `vm` destroy stops there. `terraform state rm module.app.aws_autoscaling_policy.cpu` in the work copy, then destroy again |
+| No AWS-managed CloudFront prefix list, read by the `tiny` root itself                                                            | `overrides/root-tiny.tf.tmpl` points it at the same stand-in                                                                         |
+| RunInstances refuses an instance with no zone, though AWS takes it from the subnet                                               | The same override names the subnet's zone                                                                                            |
+| Reading a burstable (`t4g`) instance asks for its CPU credits, which the emulator does not implement                             | The same override runs an `m7g.xlarge` instead                                                                                       |
+| Reading an SSM document asks for its permissions, which the emulator does not implement                                          | A `tiny` run targets everything but the converge document and its association                                                        |
 
 The proxy changes signed requests, so the emulator runs with request signing
 checks off. Delete each override when the emulator fixes what it is for.

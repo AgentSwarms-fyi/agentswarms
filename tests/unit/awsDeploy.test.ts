@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
 const rd = (p: string) => readFileSync(p, "utf8");
 const TF = "deploy/aws/terraform";
 const ROOTS = ["ecs", "vm", "eks"] as const;
+// The sizes those three roots take; tiny is a root of its own (one machine).
+const SCALABLE = ["dev", "xsmall", "small", "medium", "large"];
+const HA = ["xsmall", "small", "medium", "large"];
 const sizes = JSON.parse(rd("deploy/aws/spec/sizes.json")) as {
   tiers: Record<string, Record<string, unknown>>;
 };
@@ -18,15 +21,43 @@ const module = (name: string) =>
     .map((f) => rd(join(TF, "modules", name, f)))
     .join("\n");
 
+type Tier = {
+  azs: number;
+  single_nat: boolean;
+  nat: string;
+  interface_endpoint_azs: number;
+  rds: { multi_az: boolean; performance_insights: boolean };
+  app_env: Record<string, string>;
+  ecs: {
+    instance_type: string;
+    instances: { min: number };
+    web: { cpu: number; memory: number; min: number };
+    analytics: { cpu: number; memory: number; count: number };
+    supabase: { cpu: number; memory: number; count: number };
+    gateway_count: number;
+    internal_count: number;
+    internal: Record<string, { cpu: number; memory: number }>;
+    egress_count: number;
+  };
+  eks: { min: number; sandbox_min: number; sandbox_max: number };
+};
+const tier = (name: string) => sizes.tiers[name] as unknown as Tier;
+
 describe("the size tiers", () => {
-  it("are the four the roots accept, each with every value a root reads", () => {
-    expect(Object.keys(sizes.tiers)).toEqual(["dev", "small", "medium", "large"]);
-    for (const [name, t] of Object.entries(sizes.tiers)) {
+  it("are tiny and the five the roots accept, each with every value a root reads", () => {
+    expect(Object.keys(sizes.tiers)).toEqual(["tiny", ...SCALABLE]);
+    const tiny = sizes.tiers.tiny as { machine: object; monthly_usd: object };
+    expect(Object.keys(tiny.machine).sort()).toEqual(["data_gb", "instance_type", "snapshot_days"]);
+    expect(Object.keys(tiny.monthly_usd)).toEqual(["tiny"]);
+    for (const name of SCALABLE) {
+      const t = sizes.tiers[name];
       for (const k of [
         "azs",
         "single_nat",
+        "nat",
         "interface_endpoint_azs",
         "rds",
+        "app_env",
         "ecs",
         "vm",
         "eks",
@@ -34,6 +65,10 @@ describe("the size tiers", () => {
       ]) {
         expect(t, `${name}.${k}`).toHaveProperty(k);
       }
+      expect(["gateway", "instance"], name).toContain(t.nat);
+      expect(typeof (t.rds as { performance_insights: unknown }).performance_insights, name).toBe(
+        "boolean",
+      );
       expect(Object.keys(t.monthly_usd as object).sort(), name).toEqual(["ecs", "eks", "vm"]);
       const ecs = t.ecs as Record<string, unknown>;
       for (const k of [
@@ -44,16 +79,19 @@ describe("the size tiers", () => {
         "supabase",
         "gateway_count",
         "internal_count",
+        "internal",
         "egress_count",
       ]) {
         expect(ecs, `${name}.ecs.${k}`).toHaveProperty(k);
       }
+      expect(Object.keys(ecs.internal as object).sort(), name).toEqual(["docgen", "js-sandbox"]);
       for (const k of [
         "instance_type",
         "min",
         "max",
         "desired",
         "sandbox_instance_type",
+        "sandbox_min",
         "sandbox_max",
       ]) {
         expect(t.eks, `${name}.eks.${k}`).toHaveProperty(k);
@@ -61,31 +99,88 @@ describe("the size tiers", () => {
     }
   });
 
-  it("are highly available above dev: Multi-AZ, a NAT per AZ, two of everything", () => {
-    for (const name of ["small", "medium", "large"]) {
-      const t = sizes.tiers[name] as {
-        single_nat: boolean;
-        rds: { multi_az: boolean };
-        ecs: {
-          web: { min: number };
-          analytics: { count: number };
-          supabase: { count: number };
-          egress_count: number;
-        };
-      };
+  it("are the ones each root accepts: the five, and not tiny", () => {
+    for (const r of ROOTS) {
+      const v = rd(join(TF, r, "variables.tf"));
+      const list = /contains\(\[([^\]]*)\],\s*var\.size\)/.exec(v)?.[1] ?? "";
+      expect(
+        list.split(",").map((x) => x.trim().replace(/"/g, "")),
+        r,
+      ).toEqual(SCALABLE);
+    }
+  });
+
+  it("are highly available from xsmall up: Multi-AZ, a NAT per AZ, two of everything", () => {
+    for (const name of HA) {
+      const t = tier(name);
       expect(t.rds.multi_az, name).toBe(true);
       expect(t.single_nat, name).toBe(false);
+      // A sandbox that starts while an AZ is down pulls its image through an
+      // endpoint in an AZ that is up.
+      expect(t.interface_endpoint_azs, name).toBe(t.azs);
       expect(t.ecs.web.min, name).toBeGreaterThanOrEqual(2);
       expect(t.ecs.analytics.count, name).toBeGreaterThanOrEqual(2);
       expect(t.ecs.supabase.count, name).toBeGreaterThanOrEqual(2);
+      expect(t.ecs.gateway_count, name).toBeGreaterThanOrEqual(2);
+      expect(t.ecs.internal_count, name).toBeGreaterThanOrEqual(2);
       expect(t.ecs.egress_count, name).toBeGreaterThanOrEqual(2);
+      expect(t.ecs.instances.min, name).toBeGreaterThanOrEqual(2);
+      expect(t.eks.min, name).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("fit their ECS services on their hosts", () => {
+    // vCPU in ECS units and memory in MiB, per instance type a size uses. A
+    // host registers less memory than it has (the OS, the ECS agent): 92%.
+    const host: Record<string, { cpu: number; memory: number }> = {
+      "t4g.medium": { cpu: 2048, memory: 4096 },
+      "t4g.large": { cpu: 2048, memory: 8192 },
+      "r7g.large": { cpu: 2048, memory: 16384 },
+      "r7g.xlarge": { cpu: 4096, memory: 32768 },
+      "m7g.2xlarge": { cpu: 8192, memory: 32768 },
+    };
+    const gateway = { cpu: 256, memory: 512 }; // modules/app-ecs, fixed
+    for (const name of SCALABLE) {
+      const { ecs } = tier(name);
+      const h = host[ecs.instance_type];
+      expect(h, `${name}: ${ecs.instance_type}`).toBeDefined();
+      const tasks = [
+        ...Array(ecs.web.min).fill(ecs.web),
+        ...Array(ecs.analytics.count).fill(ecs.analytics),
+        ...Array(ecs.supabase.count).fill(ecs.supabase),
+        ...Array(ecs.gateway_count).fill(gateway),
+      ] as { cpu: number; memory: number }[];
+      const room = { cpu: h.cpu * ecs.instances.min, memory: h.memory * 0.92 * ecs.instances.min };
+      expect(
+        tasks.reduce((a, t) => a + t.cpu, 0),
+        `${name} cpu`,
+      ).toBeLessThanOrEqual(room.cpu);
+      expect(
+        tasks.reduce((a, t) => a + t.memory, 0),
+        `${name} memory`,
+      ).toBeLessThanOrEqual(room.memory);
+      for (const t of tasks) expect(t.memory, name).toBeLessThanOrEqual(h.memory * 0.92);
+    }
+  });
+
+  it("give docgen and js-sandbox sizes Fargate runs", () => {
+    // Fargate takes these memory sizes (MiB) for each CPU size.
+    const ok: Record<number, number[]> = {
+      256: [512, 1024, 2048],
+      512: [1024, 2048, 3072, 4096],
+      1024: [2048, 3072, 4096, 5120, 6144, 7168, 8192],
+    };
+    for (const name of SCALABLE) {
+      for (const [svc, size] of Object.entries(tier(name).ecs.internal)) {
+        expect(ok[size.cpu] ?? [], `${name} ${svc}`).toContain(size.memory);
+      }
     }
   });
 });
 
 describe("pins", () => {
   it("every root pins its providers exactly, and the same versions", () => {
-    const pins = ROOTS.map((r) => {
+    const pins = [...ROOTS, "tiny"].map((r) => {
       const v = rd(join(TF, r, "versions.tf"));
       const found = [
         ...v.matchAll(/source\s*=\s*"hashicorp\/(\w+)"\s*\n\s*version\s*=\s*"([^"]+)"/g),
@@ -96,7 +191,7 @@ describe("pins", () => {
     for (const p of pins) {
       expect(p.aws).toBe(pins[0].aws);
       expect(p.random).toBe(pins[0].random);
-      expect(p.archive).toBe(pins[0].archive);
+      if (p.archive) expect(p.archive).toBe(pins[0].archive);
     }
   });
 
@@ -239,17 +334,95 @@ describe("a first apply", () => {
     // the AWS Emulator rehearsal found four.
     const allowed = /^[a-zA-Z0-9 ._\-:/()#,@[\]+=&;{}!$*]*$/;
     const offenders: string[] = [];
-    for (const name of readdirSync(join(TF, "modules"))) {
+    const sources = [
+      ...readdirSync(join(TF, "modules")).map((name) => [`modules/${name}`, module(name)]),
+      ["tiny", rd(join(TF, "tiny", "main.tf"))],
+    ];
+    for (const [name, text] of sources) {
       let kind = "";
-      for (const line of module(name).split("\n")) {
+      for (const line of text.split("\n")) {
         kind = /^(?:resource|data) "([a-z0-9_]+)"/.exec(line)?.[1] ?? kind;
         if (!/security_group/.test(kind)) continue;
-        const text = /\bdescription\s*=\s*"(.*)"\s*$/.exec(line)?.[1];
-        if (text !== undefined && !allowed.test(text.replace(/\$\{[^}]*\}/g, "x"))) {
-          offenders.push(`modules/${name}: ${text}`);
+        const desc = /\bdescription\s*=\s*"(.*)"\s*$/.exec(line)?.[1];
+        if (desc !== undefined && !allowed.test(desc.replace(/\$\{[^}]*\}/g, "x"))) {
+          offenders.push(`${name}: ${desc}`);
         }
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("the smallest sizes", () => {
+  it("run a NAT instance that only its own interface's routes use, and that containers cannot borrow", () => {
+    const net = module("network");
+    // The route never changes: it names a fixed interface the instance takes over.
+    expect(net).toMatch(
+      /network_interface_id = var\.nat == "instance" \? aws_network_interface\.nat\[/,
+    );
+    expect(net).toMatch(/source_dest_check = false/);
+    // Its role may attach, detach and reconfigure only this stack's NAT parts.
+    expect(net).toContain('StringEquals = { "ec2:ResourceTag/agentswarms:nat" = var.name }');
+    const lt = net.slice(net.indexOf('resource "aws_launch_template" "nat"'));
+    expect(lt.slice(0, lt.indexOf("\nresource "))).toMatch(/http_put_response_hop_limit = 1/);
+    const boot = rd(join(TF, "modules/network/nat.sh.tftpl"));
+    expect(boot).toContain("--no-source-dest-check");
+    expect(boot).toContain("masquerade");
+    expect(boot).toContain("attach-network-interface");
+  });
+
+  it("start the EKS sandbox pool from none with the tags the autoscaler needs", () => {
+    const eks = rd(join(TF, "eks/main.tf"));
+    expect(eks).toContain("min_size     = local.tier.eks.sandbox_min");
+    expect(eks).toContain('resource "aws_autoscaling_group_tag" "sandboxes"');
+    expect(eks).toContain('"k8s.io/cluster-autoscaler/node-template/taint/${local.sbx_tag}"');
+    // The chart's requests come down only through the size's own values.
+    expect(eks).toContain('lookup(local.requests, "web", {})');
+  });
+
+  it("keep tiny's data on its own disk, snapshotted, and its upgrades behind a snapshot", () => {
+    const main = rd(join(TF, "tiny/main.tf"));
+    const boot = rd(join(TF, "tiny/boot.sh.tftpl"));
+    const converge = rd(join(TF, "tiny/converge.sh.tftpl"));
+    // Docker's data root is the data disk, so a snapshot of it is the install.
+    expect(boot).toContain('"data-root": "/opt/agentswarms/docker"');
+    expect(boot).toContain("RequiresMountsFor=/opt/agentswarms");
+    expect(main).toContain('target_tags    = { "agentswarms:snapshot" = local.name }');
+    expect(main).toMatch(/"agentswarms:snapshot" = local\.name/);
+    // A new release snapshots the disk before the checkout moves.
+    expect(converge.indexOf("create-snapshot")).toBeGreaterThan(0);
+    expect(converge.indexOf("create-snapshot")).toBeLessThan(converge.indexOf("checkout"));
+    // A newer image or boot script never replaces a running install.
+    expect(main).toContain("ignore_changes = [ami, user_data_base64]");
+  });
+
+  it("give tiny no SSH, no instance role to its containers, and only checked parameters to its upgrades", () => {
+    const main = rd(join(TF, "tiny/main.tf"));
+    expect(main).not.toMatch(/\b22\b/);
+    expect(main).toMatch(/http_put_response_hop_limit = 1/);
+    expect(main).toMatch(/http_tokens\s+= "required"/);
+    // Session Manager hands the release and settings to a shell: both are
+    // checked against a pattern before they get there.
+    const patterns = [...main.matchAll(/allowedPattern = "([^"]+)"/g)].map((m) => m[1]);
+    expect(patterns).toHaveLength(2);
+    expect(main).toContain("Settings = local.settings_b64");
+  });
+
+  it("describe tiny's snapshot policy only in the characters DLM accepts (R622)", () => {
+    // CreateLifecyclePolicy refuses anything but letters, digits, spaces,
+    // hyphens and underscores; "agentswarms: daily snapshots" passed validate
+    // and failed the AWS Emulator rehearsal.
+    const main = rd(join(TF, "tiny/main.tf"));
+    const dlm = main.slice(main.indexOf('resource "aws_dlm_lifecycle_policy"'));
+    const desc = /\bdescription\s*=\s*"(.*)"/.exec(dlm)?.[1] ?? "";
+    expect(desc.replace(/\$\{[^}]*\}/g, "x")).toMatch(/^[0-9A-Za-z _-]+$/);
+  });
+
+  it("pin what tiny downloads at boot", () => {
+    const main = rd(join(TF, "tiny/main.tf"));
+    expect(main).toMatch(/compose_version\s+= "v\d+\.\d+\.\d+"/);
+    expect([...main.matchAll(/compose_sha256_\w+\s+= "([0-9a-f]{64})"/g)]).toHaveLength(2);
+    expect(rd(join(TF, "tiny/boot.sh.tftpl"))).toContain("sha256sum -c -");
+    expect(main).toMatch(/caddy_image\s+= "caddy:\d+\.\d+\.\d+-alpine"/);
   });
 });

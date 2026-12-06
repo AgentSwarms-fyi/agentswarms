@@ -22,12 +22,12 @@ export const Route = createFileRoute("/docs/self-hosting_/aws")({
       {
         name: "description",
         content:
-          "Deploy AgentSwarms on AWS with Terraform: VMs behind a load balancer, Amazon ECS, or Amazon EKS, with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first.",
+          "Deploy AgentSwarms on AWS with Terraform: one machine for a small team, or VMs behind a load balancer, Amazon ECS or Amazon EKS with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first.",
       },
       { property: "og:title", content: "Install & deploy · AWS — AgentSwarms Documentation" },
       {
         property: "og:description",
-        content: "Three Terraform targets on AWS, and a local rehearsal.",
+        content: "Four Terraform targets on AWS, from one machine up, and a local rehearsal.",
       },
       { property: "og:url", content: "https://agentswarms.fyi/docs/self-hosting/aws" },
       { property: "og:type", content: "article" },
@@ -44,17 +44,23 @@ function SelfHostingAwsPage() {
       <DocsHeader
         eyebrow="Self-hosting"
         title="Install & deploy · AWS"
-        description="Deploy AgentSwarms on AWS with Terraform: VMs behind a load balancer, Amazon ECS, or Amazon EKS, with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first."
+        description="Deploy AgentSwarms on AWS with Terraform: one machine for a small team, or VMs behind a load balancer, Amazon ECS or Amazon EKS with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first."
       />
       <P>
-        Part of the <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink> guide. Three
-        ways to run AgentSwarms on AWS come from the same Terraform modules, under{" "}
-        <C>deploy/aws/terraform</C>. The full reference, with every input, is{" "}
-        <C>docs/deploy/AWS.md</C> in the repository.
+        Part of the <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink> guide. Four ways
+        to run AgentSwarms on AWS, each a Terraform root under <C>deploy/aws/terraform</C>. The full
+        reference, with every input, is <C>docs/deploy/AWS.md</C> in the repository.
       </P>
       <Table
         headers={["Target", "Directory", "The app runs on", "Users' code runs on", "Pick it when"]}
         rows={[
+          [
+            "One machine",
+            <C key="d">tiny/</C>,
+            "One EC2 instance running every service with Docker, Supabase included",
+            "Docker containers on the same machine",
+            "A team of a few, and the lowest bill; not highly available",
+          ],
           [
             "VMs behind a load balancer",
             <C key="d">vm/</C>,
@@ -81,11 +87,11 @@ function SelfHostingAwsPage() {
         ]}
       />
       <P>
-        All three share the VPC (public, app, sandbox and data subnets in 2 or 3 Availability
-        Zones), RDS PostgreSQL 17 (Multi-AZ above the <C>dev</C> size), two versioned, encrypted S3
-        buckets (the lake, and Supabase Storage), one KMS key, one Secrets Manager secret, and the
-        load balancer. Supabase&apos;s services run beside the app. Realtime stays off on RDS, which
-        has no true superuser to give it, and the app polls instead.
+        The other three share the VPC (public, app, sandbox and data subnets in 2 or 3 Availability
+        Zones), RDS PostgreSQL 17 (Multi-AZ from the <C>xsmall</C> size up), two versioned,
+        encrypted S3 buckets (the lake, and Supabase Storage), one KMS key, one Secrets Manager
+        secret, and the load balancer. Supabase&apos;s services run beside the app. Realtime stays
+        off on RDS, which has no true superuser to give it, and the app polls instead.
       </P>
 
       <H2 id="before">Before you start</H2>
@@ -107,16 +113,16 @@ function SelfHostingAwsPage() {
         <li>
           A region with Graviton instances. <C>region</C> defaults to <C>us-east-1</C>, and every
           size runs on ARM64 (<C>t4g</C> for <C>dev</C>, <C>r7g</C> and <C>m7g</C> above it), which
-          costs less for the same work. For x86, set <C>architecture = &quot;X86_64&quot;</C> and
-          an x86 <C>instance_type</C>.
+          costs less for the same work. For x86, set <C>architecture = &quot;X86_64&quot;</C> and an
+          x86 <C>instance_type</C>.
         </li>
         <li>
           For <C>vm</C> and <C>ecs</C>, room in the account&apos;s Fargate quota. Every open
           notebook, ETL run on the Python engine, MCP server and model scorer is a Fargate task of
           its own, beside the egress proxy, and a new account&apos;s{" "}
           <em>Fargate On-Demand vCPU resource count</em> can be small. A sandbox past it does not
-          start. Check it under Service Quotas before a team starts using the install. On{" "}
-          <C>eks</C> sandboxes are pods on the cluster&apos;s own sandbox nodes instead.
+          start. Check it under Service Quotas before a team starts using the install. On <C>eks</C>{" "}
+          sandboxes are pods on the cluster&apos;s own sandbox nodes instead.
         </li>
       </UL>
 
@@ -126,16 +132,23 @@ terraform init
 terraform apply -var release=1.7.0 -var admin_email=you@example.com -var size=dev -var deletion_protection=false`}</Code>
       <P>
         <C>size</C> picks a tier from <C>deploy/aws/spec/sizes.json</C>. Every value in a tier can
-        be overridden.
+        be overridden. For a team of a few, <DocLink to="#tiny">one machine</DocLink> costs less
+        than any of these, and is not highly available.
       </P>
       <Table
         headers={["Size", "For", "Highly available", "Base cost a month (us-east-1)"]}
         rows={[
           [
             <C key="s">dev</C>,
-            "Trying it out",
-            "No: one NAT, single-AZ database",
-            "About $260 (vm), $300 (ecs), $400 (eks)",
+            "Trying a target out",
+            "No: one of everything, one NAT, a single-AZ database",
+            "About $155 (vm, ecs), $230 (eks)",
+          ],
+          [
+            <C key="s">xsmall</C>,
+            "Up to about 10 users",
+            "Yes, 2 AZs, with the fewest pieces",
+            "About $235 (ecs), $255 (vm), $260 (eks)",
           ],
           [<C key="s">small</C>, "10 to 50 users", "Yes, 2 AZs", "About $500 to $650"],
           [<C key="s">medium</C>, "50 to 250 users", "Yes, 3 AZs", "About $1,200 to $1,400"],
@@ -143,11 +156,63 @@ terraform apply -var release=1.7.0 -var admin_email=you@example.com -var size=de
         ]}
       />
       <P>
-        Sandboxes, data through the NAT, logs and S3 come on top. <C>monthly_budget_usd</C> adds an
-        AWS Budget that e-mails <C>admin_email</C> at 80% spent and at 100% forecast.{" "}
+        Sandboxes, data through the NAT, logs and S3 come on top. The costs are list prices, not a
+        bill: the first week of a real install is the check. <C>monthly_budget_usd</C> adds an AWS
+        Budget that e-mails <C>admin_email</C> at 80% spent and at 100% forecast.{" "}
         <C>deletion_protection=false</C> makes <C>terraform destroy</C> remove everything, the
         database and buckets included: use it for a test, not for anything you want to keep.
       </P>
+      <H3 id="xsmall">The smallest highly available size</H3>
+      <P>
+        <C>xsmall</C> keeps everything that lets an install survive losing a machine or a whole
+        Availability Zone: a load balancer, two of every service in two zones, and a database with a
+        standby in the second zone. It saves on what does not change that:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "NAT instances, not NAT gateways",
+            body: (
+              <>
+                An AWS NAT gateway costs about $33 a month before any traffic, and HA needs one per
+                zone. <C>xsmall</C> runs a <C>t4g.nano</C> NAT instance per zone instead, about $7
+                each with its address. The app subnets route to a fixed network interface; an Auto
+                Scaling group keeps one instance per zone, and a replacement takes that interface
+                over when it boots. If one fails, outbound traffic from its zone (model calls, image
+                pulls) pauses for the minute or two the replacement takes. Set{" "}
+                <C>nat = &quot;gateway&quot;</C> to use gateways at any size.
+              </>
+            ),
+          },
+          {
+            name: "A micro database",
+            body: (
+              <>
+                <C>db.t4g.micro</C>, Multi-AZ: 1 GB of memory and about 100 connections, enough for
+                a small team. If the logs show <em>too many connections</em>, move to <C>small</C>,
+                or override the instance class.
+              </>
+            ),
+          },
+          {
+            name: "Small machines",
+            body: (
+              <>
+                ECS runs on two <C>t4g.medium</C> hosts, VMs and EKS on two <C>t4g.large</C>. The
+                lakehouse engine in each web and analytics worker is held to 512 MB (
+                <C>LAKEHOUSE_MEMORY_LIMIT</C>), and spills the rest of a big query to disk. On EKS
+                the chart&apos;s resource requests are lowered to fit, and the sandbox node pool
+                starts from none: the first notebook after a quiet spell waits the few minutes a
+                node takes to join.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info">
+        The users each size suits are estimates until a load test measures them. Watch the first
+        weeks: CPU on the hosts, memory on the tasks or pods, connections on the database.
+      </Callout>
       <P>An apply takes 25 to 40 minutes, most of it RDS and, on EKS, the cluster. In order:</P>
       <Steps
         items={[
@@ -191,12 +256,140 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
         Manager secret holding the SMTP password.
       </P>
 
+      <H2 id="tiny">One machine</H2>
+      <P>
+        For a team of a few, <C>deploy/aws/terraform/tiny</C> runs everything on one EC2 instance
+        for about $115 a month: the same install a single VM or a laptop gets (
+        <DocLink to="/docs/self-hosting">
+          self-hosted Supabase and every AgentSwarms service
+        </DocLink>
+        ), from the release&apos;s published images, with HTTPS in front. It is not highly
+        available; the sizes above are.
+      </P>
+      <H3 id="tiny-before">Before you begin</H3>
+      <UL>
+        <li>An AWS account and a role with administrator rights, and Terraform 1.6 or later.</li>
+        <li>A published release, such as 1.7.0, and an e-mail address for the first admin.</li>
+        <li>
+          Optional: a domain. Without one, CloudFront&apos;s <C>*.cloudfront.net</C> name serves it.
+        </li>
+        <li>
+          For a shell on the machine: the AWS CLI with its Session Manager plugin. No SSH port is
+          open.
+        </li>
+      </UL>
+      <H3 id="tiny-deploy">Deploy it</H3>
+      <Code lang="bash">{`cd deploy/aws/terraform/tiny
+terraform init
+terraform apply -var release=1.7.0 -var admin_email=you@example.com`}</Code>
+      <Steps
+        items={[
+          {
+            title: "Terraform builds the machine",
+            body: "A network with one public subnet, a t4g.xlarge (4 vCPU, 16 GB), a separate 100 GB data disk, a fixed address and, without a domain, a CloudFront distribution. Most of the 10 or so minutes is CloudFront.",
+          },
+          {
+            title: "The machine installs itself",
+            body: (
+              <>
+                At first boot: Docker on the data disk, then <C>scripts/setup-selfhosted.sh</C>,
+                which starts Supabase, applies the migrations, creates the admin and starts every
+                service. About 15 minutes more. To watch it, open a shell with{" "}
+                <C>terraform output -raw connect</C> and run{" "}
+                <C>sudo tail -f /var/log/agentswarms-boot.log</C>. The last line is{" "}
+                <em>AgentSwarms 1.7.0 is running at</em> and the address.
+              </>
+            ),
+          },
+          {
+            title: "Sign in",
+            body: (
+              <>
+                <C>terraform output -raw admin_password_command | sh</C> prints the password the
+                install made; it is kept only in Secrets Manager. Open <C>terraform output url</C>,
+                sign in as <C>admin_email</C>, and change it.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        With <C>domain_name</C>, Caddy on the machine gets a certificate from Let&apos;s Encrypt
+        once the name points at it: give <C>route53_zone_id</C> and the record is made, or point an
+        A record at <C>terraform output public_ip</C> yourself. Without one, CloudFront serves
+        HTTPS, and the machine answers only CloudFront: its address ranges, carrying a secret
+        header.
+      </P>
+      <H3 id="tiny-trade-offs">What one machine gives up</H3>
+      <FieldList
+        items={[
+          {
+            name: "A hardware fault",
+            body: "EC2 restarts the instance on healthy hardware with the same disks and address. Minutes of downtime, no data lost.",
+          },
+          {
+            name: "A zone outage",
+            body: "Down until the zone is back, or until you restore the latest snapshot in another zone (below).",
+          },
+          {
+            name: "Upgrades",
+            body: "A few minutes offline while the new release starts.",
+          },
+          {
+            name: "Room",
+            body: (
+              <>
+                16 GB for everything. A training job is held to 4 GB (<C>ML_TRAIN_MEM_LIMIT_MB</C>),
+                and a few notebooks can run at once. Code sandboxes are containers beside the app,
+                as on a single VM; the machine&apos;s AWS role is out of their reach, because its
+                metadata answers one network hop only.
+              </>
+            ),
+          },
+        ]}
+      />
+      <H3 id="tiny-backups">Backups and restoring</H3>
+      <P>
+        Everything is on the data disk: Docker&apos;s images, containers and volumes (so the
+        database and the lake), the checkout and every setting. It is snapshotted every day at 03:00
+        UTC, and the last 7 are kept (<C>snapshot_time_utc</C>, <C>snapshot_days</C>). A snapshot is
+        taken while the database runs, as if the power went: PostgreSQL replays its log when it next
+        starts, as after a crash.
+      </P>
+      <P>
+        To restore, make a new install from a snapshot, under a new name or after destroying the old
+        one. It can be in any zone of the region:
+      </P>
+      <Code lang="bash">{`aws ec2 describe-snapshots --owner-ids self   --filters Name=tag:agentswarms:stack,Values=agentswarms   --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output table
+terraform apply -var release=1.7.0 -var admin_email=you@example.com   -var name=agentswarms-restored -var data_snapshot_id=snap-0123456789abcdef0`}</Code>
+      <P>
+        The new machine finds the install on the disk and starts it at its own address. The admin
+        password is the one the old install had. Point your domain at the new address, then destroy
+        the old stack.
+      </P>
+      <H3 id="tiny-upgrades">Upgrades and settings</H3>
+      <P>
+        Change <C>release</C> and apply. Session Manager runs <C>agentswarms-converge</C> on the
+        machine: it snapshots the data disk (<em>before upgrading from 1.7.0 to 1.8.0</em>), checks
+        out the new release and reruns the installer, which keeps every secret, applies the new
+        migrations and pulls the new images. The run&apos;s output is under Systems Manager, State
+        Manager, in the association&apos;s history. Changing <C>app_env</C> and applying runs the
+        same way, and only restarts what changed.
+      </P>
+      <P>
+        To roll back, apply the previous release: migrations are written so the release before them
+        runs on the newer schema. For a migration that went wrong, restore the{" "}
+        <em>before upgrading</em> snapshot. The daily rotation does not remove those snapshots;
+        delete old ones yourself.
+      </P>
+
       <H2 id="rehearse">Rehearse it locally first</H2>
       <P>
         Before an apply on a real account, run it against AWS Emulator on your own machine. Every
         call goes to an emulated account, nothing reaches AWS, and nothing costs anything:
       </P>
-      <Code lang="bash">{`bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs      # or vm, or eks; then destroy`}</Code>
+      <Code lang="bash">{`bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs      # or vm, eks or tiny; then destroy
+SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size other than dev`}</Code>
       <P>
         It needs Docker, Terraform, curl and Python 3.9 or later, and it applies a copy of the root:
         the repository is never changed. It finds what <C>terraform validate</C> cannot: a request
@@ -271,7 +464,7 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
         items={[
           {
             name: "Network",
-            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all) and data (RDS and Valkey). A sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3.",
+            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all) and data (RDS and Valkey). A sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3. The app subnets reach the internet through a NAT gateway per AZ, or on dev and xsmall through a NAT instance per AZ that replaces itself.",
           },
           {
             name: "Sandboxes",

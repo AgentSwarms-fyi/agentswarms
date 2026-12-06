@@ -169,6 +169,30 @@ describe("what a report refuses to be", () => {
     const blocks = [{ id: "a", kind: "chart" }] as unknown as ReportBlock[];
     expect(validateReport({ name: "R", page: DEFAULT_PAGE, blocks })).toMatch(/no widget/);
   });
+
+  it("a list parameter with nothing to choose", () => {
+    // A new list starts empty in the designer (it used to start with an
+    // option "A", and EMEA typed after it became AEMEA). Saved empty, it would
+    // vanish when the report loads, since a list with no options is dropped.
+    const list = {
+      id: "p1",
+      name: "region",
+      label: "Region",
+      control: "dropdown" as const,
+      default: "",
+      options: [] as { value: string; label: string }[],
+    };
+    const page = (options: { value: string; label: string }[]) => ({
+      ...DEFAULT_PAGE,
+      params: [{ ...list, options, default: options[0]?.value ?? "" }],
+    });
+    expect(validateReport({ name: "R", page: page([]), blocks: [] })).toBe(
+      "The list Region has no options: write one per line, such as EMEA, or AMER | Americas",
+    );
+    expect(
+      validateReport({ name: "R", page: page([{ value: "EMEA", label: "EMEA" }]), blocks: [] }),
+    ).toBeNull();
+  });
 });
 
 describe("the planned outline", () => {

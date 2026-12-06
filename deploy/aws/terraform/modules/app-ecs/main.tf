@@ -477,8 +477,8 @@ resource "aws_ecs_task_definition" "internal" {
     docgen = {
       image   = "${var.source_registry}/docgen:${var.release}"
       port    = 8099
-      cpu     = 1024
-      memory  = 2048
+      cpu     = var.internal_sizes.docgen.cpu
+      memory  = var.internal_sizes.docgen.memory
       health  = ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=5).status == 200 else 1)"]
       secrets = [{ name = "DOCGEN_TOKEN", valueFrom = local.s.docgen_token }]
       env     = []
@@ -486,8 +486,8 @@ resource "aws_ecs_task_definition" "internal" {
     "js-sandbox" = {
       image   = "${var.source_registry}/js-sandbox:${var.release}"
       port    = 8091
-      cpu     = 512
-      memory  = 1024
+      cpu     = var.internal_sizes["js-sandbox"].cpu
+      memory  = var.internal_sizes["js-sandbox"].memory
       health  = ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       secrets = [{ name = "INTERNAL_RUN_SECRET", valueFrom = local.s.internal_run_secret }]
       env     = [{ name = "PORT", value = "8091" }]

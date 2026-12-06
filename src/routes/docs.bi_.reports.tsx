@@ -96,6 +96,153 @@ function BiReportsPage() {
         ]}
       />
 
+      <H2 id="first-report">Tutorial: one report for any region</H2>
+      <P>
+        A sales pack a regional manager can run for their own region: a list parameter, a heading
+        that names the region, totals from one query, and a customer table that runs onto more pages
+        and redraws its header on each. It uses the bundled <C>saas_sales</C> sample (9,994 order
+        lines) through your local datasets, so every query runs in your browser. What follows is
+        what one run on 6 December 2026 showed.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create the report",
+            body: (
+              <>
+                In <strong>Analysis → BI Workspace</strong>, open <strong>Reports</strong> and
+                select <strong>New report</strong>. Name it <C>Regional sales pack</C> and select{" "}
+                <strong>Create report</strong>. It opens on an empty A4 portrait page with 40-point
+                margins: the header carries <C>{"{{date}}"}</C> on the right, and the footer the
+                report&apos;s <C>{"{{title}}"}</C> on the left and{" "}
+                <C>{"Page {{page}} of {{pages}}"}</C> on the right. The blocks column says{" "}
+                <em>No blocks yet.</em>
+              </>
+            ),
+          },
+          {
+            title: "Add a region parameter",
+            body: (
+              <>
+                Under <strong>Parameters</strong> in the right-hand column, select{" "}
+                <strong>Add</strong>. A bar appears above the page holding the new parameter and{" "}
+                <strong>Run report</strong>. Rename <C>param_1</C> to <C>region</C>, set its label
+                to <C>Region</C> and its kind to <strong>List</strong>. The options box shows its
+                example; type one option per line, the value a query receives first and the label a
+                reader sees after a bar:
+                <br />
+                <C>EMEA | Europe, Middle East and Africa</C>
+                <br />
+                <C>AMER | Americas</C>
+                <br />
+                <C>APJ | Asia Pacific</C>
+                <br />
+                The first option becomes the default, and the bar now offers <strong>
+                  Region
+                </strong>{" "}
+                set to <em>Europe, Middle East and Africa</em>.
+              </>
+            ),
+          },
+          {
+            title: "Name the region in a heading",
+            body: (
+              <>
+                Select <strong>Heading</strong> under Blocks and replace its text with{" "}
+                <C>{"Sales in {{region}}"}</C>. The page reads{" "}
+                <em>Sales in Europe, Middle East and Africa</em>: text prints the option&apos;s
+                label, not <C>EMEA</C>.
+              </>
+            ),
+          },
+          {
+            title: "Total the region",
+            body: (
+              <>
+                Select <strong>Fields</strong>, set its title to <C>Totals</C>, leave{" "}
+                <strong>Local datasets</strong>, and write
+                <br />
+                <C>
+                  {`SELECT COUNT(DISTINCT "Order ID") AS orders, SUM("Quantity") AS units, ROUND(SUM("Sales"), 2) AS sales FROM saas_sales WHERE "Region" = {{region}}`}
+                </C>
+                <br />
+                then select <strong>Run</strong>. No quotes around <C>{"{{region}}"}</C>: the report
+                quotes the value itself. Under the query: <em>1 row(s), 3 column(s)</em>, and on the
+                page <strong>Orders</strong> 2,098, <strong>Units</strong> 16,033,{" "}
+                <strong>Sales</strong> 1,043,887.01.
+              </>
+            ),
+          },
+          {
+            title: "List the region's customers",
+            body: (
+              <>
+                Select <strong>Table</strong>, title it <C>Customers</C>, and write
+                <br />
+                <C>
+                  {`SELECT "Customer", COUNT(DISTINCT "Order ID") AS orders, ROUND(SUM("Sales"), 2) AS sales FROM saas_sales WHERE "Region" = {{region}} GROUP BY 1 ORDER BY 3 DESC`}
+                </C>
+                <br />
+                then select <strong>Run report</strong> in the bar, which runs every block with the
+                bar&apos;s values. The block says{" "}
+                <em>
+                  99 row(s) available. The table continues across pages, with its header on each.
+                </em>{" "}
+                The preview grows to three pages: 44 customers on the first under the totals, 50 on
+                the second and 5 on the third, each page starting with{" "}
+                <em>Customer, orders, sales</em>, and the footer counting <em>Page 1 of 3</em>. Set{" "}
+                <strong>Max rows</strong> to <C>10</C> and it is one page again: the top ten, led by
+                Example Corp Life Sciences with 27 orders and 44,302.76.
+              </>
+            ),
+          },
+          {
+            title: "Put the region in the header",
+            body: (
+              <>
+                Select <strong>Token</strong> beside <strong>Header left</strong>. The menu lists
+                what the report fills itself (<C>page</C>, <C>pages</C>, <C>title</C>, <C>date</C>,{" "}
+                <C>time</C>) and, under Parameters, <C>region</C>; choose it. Every page now names
+                the region at its top left.
+              </>
+            ),
+          },
+          {
+            title: "Run it for another region",
+            body: (
+              <>
+                In the bar, choose <strong>Americas</strong>. The heading and the header change at
+                once to <em>Sales in Americas</em>, but the totals still read 1,043,887.01, and the
+                bar says <em>Values changed: run the report to update its blocks</em>. Text follows
+                the choice; numbers wait for a run. Select <strong>Run report</strong>: Orders
+                1,842, Units 13,879, Sales 837,850.6, and the top customer is AnyCompany CPG with
+                23,277.92.
+              </>
+            ),
+          },
+          {
+            title: "Save it",
+            body: (
+              <>
+                Select <strong>Save</strong>; it says <em>Saved</em>. A saved report keeps the rows
+                of its last run and opens on each parameter&apos;s default: reopened, this one read{" "}
+                <em>Sales in Europe, Middle East and Africa</em> over the Americas totals, with the
+                bar asking for a run. <strong>Export PDF</strong> runs the report first whenever the
+                bar asks, so a PDF never prints one region&apos;s numbers under another&apos;s name.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="why" title="What the run showed">
+        A list parameter has two halves: the value a query receives (<C>EMEA</C>) and the label a
+        reader sees (<em>Europe, Middle East and Africa</em>). Text fills in as soon as you choose;
+        rows change only when the report runs, and the bar says when they are behind. A long table
+        breaks across pages and redraws its header on each, exactly where the PDF will, because the
+        preview and the PDF lay out the page with the same function.
+      </Callout>
+
+      <H2 id="report-reference">How a report is built</H2>
       <H3 id="report-blocks">Blocks</H3>
       <FieldList
         items={[

@@ -1,0 +1,84 @@
+#!/bin/bash
+# A NAT instance for AgentSwarms (deploy/aws/terraform/modules/network, nat =
+# "instance"), rendered by Terraform. At every first boot it takes over the
+# fixed interface the app subnets route through, then forwards what arrives on
+# it and masquerades it out of this instance's own public address.
+#
+#   app subnet --> fixed interface (second NIC) --> forward --> own NIC --> internet
+#
+# Replies come back to the own NIC and go straight to the app host, so both
+# NICs carry packets for other addresses: source/destination checks are off on
+# both, and reverse-path filtering is off (a packet can arrive on one NIC and
+# be answered through the other).
+set -euo pipefail
+exec > >(tee -a /var/log/agentswarms-nat.log) 2>&1
+
+ENI="${eni_id}"
+REGION="${region}"
+
+imds() {
+  local token
+  token="$(curl -sf -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
+  curl -sf -H "X-aws-ec2-metadata-token: $token" "http://169.254.169.254/latest/meta-data/$1"
+}
+IID="$(imds instance-id)"
+
+cat >/etc/sysctl.d/90-agentswarms-nat.conf <<'EOF'
+net.ipv4.ip_forward = 1
+net.ipv4.conf.all.rp_filter = 0
+net.ipv4.conf.default.rp_filter = 0
+EOF
+sysctl --system >/dev/null
+
+# Masquerade out of the interface the default route uses now, before the
+# second one is attached and adds routes of its own.
+OUT="$(ip route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')"
+[ -n "$OUT" ] || { echo "no default route"; exit 1; }
+
+dnf install -y nftables
+cat >/etc/nftables/agentswarms-nat.nft <<EOF
+table ip agentswarms_nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    oifname "$OUT" masquerade
+  }
+}
+EOF
+grep -q agentswarms-nat.nft /etc/sysconfig/nftables.conf 2>/dev/null \
+  || echo 'include "/etc/nftables/agentswarms-nat.nft"' >>/etc/sysconfig/nftables.conf
+systemctl enable nftables
+systemctl restart nftables
+
+aws ec2 modify-instance-attribute --region "$REGION" --instance-id "$IID" --no-source-dest-check
+
+# Take the interface over. The instance this one replaces lets go of it when
+# it is terminated; wait up to five minutes for that, then pull it away.
+status() {
+  aws ec2 describe-network-interfaces --region "$REGION" --network-interface-ids "$ENI" \
+    --query 'NetworkInterfaces[0].Status' --output text
+}
+for _ in $(seq 1 60); do
+  [ "$(status)" = "available" ] && break
+  sleep 5
+done
+if [ "$(status)" != "available" ]; then
+  ATTACHMENT="$(aws ec2 describe-network-interfaces --region "$REGION" --network-interface-ids "$ENI" \
+    --query 'NetworkInterfaces[0].Attachment.AttachmentId' --output text)"
+  echo "the interface is still attached ($ATTACHMENT); detaching it"
+  aws ec2 detach-network-interface --region "$REGION" --attachment-id "$ATTACHMENT" --force
+  for _ in $(seq 1 24); do
+    [ "$(status)" = "available" ] && break
+    sleep 5
+  done
+fi
+aws ec2 attach-network-interface --region "$REGION" --network-interface-id "$ENI" \
+  --instance-id "$IID" --device-index 1
+
+# The new NIC takes the default (0) when it appears; set it explicitly too.
+for _ in $(seq 1 30); do
+  [ "$(ls /sys/class/net | wc -l)" -gt 2 ] && break
+  sleep 2
+done
+for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >"$f"; done
+
+echo "NAT ready: forwarding through $ENI, out of $OUT"

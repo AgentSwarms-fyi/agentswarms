@@ -19,12 +19,12 @@ variable "release" {
 }
 
 variable "size" {
-  description = "dev, small, medium or large (deploy/aws/spec/sizes.json)."
+  description = "dev, xsmall, small, medium or large (deploy/aws/spec/sizes.json). xsmall is the smallest highly available one; for one machine, see the tiny root."
   type        = string
   default     = "dev"
   validation {
-    condition     = contains(["dev", "small", "medium", "large"], var.size)
-    error_message = "size is dev, small, medium or large."
+    condition     = contains(["dev", "xsmall", "small", "medium", "large"], var.size)
+    error_message = "size is dev, xsmall, small, medium or large (tiny is its own root, deploy/aws/terraform/tiny)."
   }
 }
 
@@ -67,14 +67,26 @@ variable "instance_type" {
   default     = null
 }
 
+variable "db_instance_class" {
+  description = "Override the size's RDS instance class, e.g. db.t4g.small when xsmall's micro database runs short of connections. Changing it on a running install restarts the database (a failover on Multi-AZ)."
+  type        = string
+  default     = null
+}
+
 variable "vpc_cidr" {
   type    = string
   default = "10.40.0.0/16"
 }
 
 variable "single_nat" {
-  description = "Override the tier: one NAT gateway for every AZ."
+  description = "Override the size: one NAT (gateway or instance) for every AZ."
   type        = bool
+  default     = null
+}
+
+variable "nat" {
+  description = "Override the size: gateway (AWS NAT gateways) or instance (a small NAT instance per AZ that replaces itself; modules/network)."
+  type        = string
   default     = null
 }
 

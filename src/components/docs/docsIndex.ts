@@ -19,8 +19,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "route": "/docs/account",
     "title": "Account",
     "description": "The Account page at /account covers your identity and credentials. Spend controls live separately at /budgets.",
-    "terms": [],
+    "terms": [
+      "/account",
+      "DELETE",
+      "ENFORCE_BUDGET_CAP"
+    ],
     "headings": [
+      {
+        "id": "account-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
       {
         "id": "settings",
         "text": "Account settings",
@@ -893,18 +902,28 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Paginated reports: blocks, reusing a dashboard's widgets, parameters, a block's own query, pictures and barcodes, page setup, long tables, AI generation, export and schedules.",
     "terms": [
       ".client.com",
+      "10",
+      "Customers",
+      "EMEA",
       "EMEA-2025-100111",
       "LANG",
       "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "REPORT_EMAIL_DOMAINS",
       "RESEND_API_KEY",
+      "Region",
       "SMTP_HOST",
+      "Totals",
       "client.com",
       "date",
       "order_id",
       "page",
+      "pages",
+      "param_1",
+      "region",
       "saas_sales",
-      "ship_mode"
+      "ship_mode",
+      "time",
+      "title"
     ],
     "headings": [
       {
@@ -916,6 +935,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "report-prereqs",
         "text": "Before you begin",
         "level": 3
+      },
+      {
+        "id": "first-report",
+        "text": "Tutorial: one report for any region",
+        "level": 2
+      },
+      {
+        "id": "report-reference",
+        "text": "How a report is built",
+        "level": 2
       },
       {
         "id": "report-blocks",
@@ -5506,21 +5535,27 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/self-hosting/aws",
     "title": "Install & deploy · AWS",
-    "description": "Deploy AgentSwarms on AWS with Terraform: VMs behind a load balancer, Amazon ECS, or Amazon EKS, with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first.",
+    "description": "Deploy AgentSwarms on AWS with Terraform: one machine for a small team, or VMs behind a load balancer, Amazon ECS or Amazon EKS with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first.",
     "terms": [
       "*.cloudfront.net",
       "/agentswarms/<name>/",
       "/api/health/ready?scope=local",
       "APP_ROLE=analytics",
       "EARLY_HEADERS_AFTER_MS",
+      "LAKEHOUSE_MEMORY_LIMIT",
+      "ML_TRAIN_MEM_LIMIT_MB",
       "NOTEBOOK_EGRESS_MODE=pull",
       "NOTEBOOK_RUNTIME_BACKEND=ecs",
       "admin_email",
+      "agentswarms-converge",
+      "app_env",
       "certificate_arn",
+      "db.t4g.micro",
       "deletion_protection",
       "deletion_protection=false",
       "deploy/aws/spec/sizes.json",
       "deploy/aws/terraform",
+      "deploy/aws/terraform/tiny",
       "deploy/helm/agentswarms",
       "dev",
       "docs/deploy/AWS.md",
@@ -5536,16 +5571,25 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "monthly_budget_usd",
       "r7g",
       "region",
+      "release",
       "route53_zone_id",
       "sandbox_image_override",
+      "scripts/setup-selfhosted.sh",
       "size",
       "small",
       "smtp",
+      "snapshot_days",
+      "snapshot_time_utc",
       "sslmode=require",
       "t4g",
+      "t4g.large",
+      "t4g.medium",
+      "t4g.nano",
+      "tiny/",
       "us-east-1",
       "vm",
-      "vm/"
+      "vm/",
+      "xsmall"
     ],
     "headings": [
       {
@@ -5559,6 +5603,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "xsmall",
+        "text": "The smallest highly available size",
+        "level": 3
+      },
+      {
         "id": "https",
         "text": "HTTPS",
         "level": 3
@@ -5566,6 +5615,36 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "mail",
         "text": "Mail",
+        "level": 3
+      },
+      {
+        "id": "tiny",
+        "text": "One machine",
+        "level": 2
+      },
+      {
+        "id": "tiny-before",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "tiny-deploy",
+        "text": "Deploy it",
+        "level": 3
+      },
+      {
+        "id": "tiny-trade-offs",
+        "text": "What one machine gives up",
+        "level": 3
+      },
+      {
+        "id": "tiny-backups",
+        "text": "Backups and restoring",
+        "level": 3
+      },
+      {
+        "id": "tiny-upgrades",
+        "text": "Upgrades and settings",
         "level": 3
       },
       {

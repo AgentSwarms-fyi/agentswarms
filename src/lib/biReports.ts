@@ -17,6 +17,7 @@
 
 import type { BiWidget } from "@/lib/biDashboards";
 import { hasRawDateValues, parseDateValue } from "@/lib/biChartMath";
+import { yearColumns } from "@/lib/biColumnKinds";
 import type { BarcodeFormat } from "@/lib/biBarcode";
 import {
   paramValueLabel,
@@ -317,14 +318,11 @@ export function reportColumnKinds(
       out[c] = withTime ? "datetime" : "date";
       continue;
     }
-    // A column of plain four-digit integers reads as years — the same reading
-    // parseDateValue takes of 2026 — and a year is not a quantity, so it must
-    // not be grouped into "2,026".
-    const nums = rows.map((r) => r[c]).filter((v) => v !== null && v !== undefined && v !== "");
-    const allYears =
-      nums.length > 0 &&
-      nums.every((v) => typeof v === "number" && Number.isInteger(v) && v >= 1000 && v <= 9999);
-    out[c] = allYears ? "year" : "other";
+    // A year is not a quantity, so it must not be grouped into "2,026". It is
+    // a year when its name says so AND every value is a whole 1000..9999, the
+    // rule every other table follows (R567). By values alone, a fields block's
+    // one row of 2,098 orders printed "2098" beside "16,033" units.
+    out[c] = yearColumns(rows, [c]).has(c) ? "year" : "other";
   }
   return out;
 }
@@ -470,6 +468,10 @@ export function validateReport(r: {
     }
     if (names.has(p.name)) return `Two parameters are called ${p.name}`;
     names.add(p.name);
+    // A list with nothing to choose would be dropped when the report loads.
+    if ((p.control === "dropdown" || p.control === "radio") && !p.options?.length) {
+      return `The list ${p.label || p.name} has no options: write one per line, such as EMEA, or AMER | Americas`;
+    }
   }
   return null;
 }

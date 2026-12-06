@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars (ignored by git) and fill in. Every variable is in
+# variables.tf with what it does; these are the ones worth deciding.
+
+region      = "us-east-1"
+release     = "1.7.0"
+admin_email = "you@example.com"
+
+# A throwaway test: destroy removes the machine and its data disk, with no
+# final snapshot.
+deletion_protection = false
+
+# HTTPS on your own name (otherwise CloudFront's *.cloudfront.net). Caddy gets
+# the certificate itself once the name points at the machine:
+# domain_name     = "agentswarms.example.com"
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"
+
+# An AWS Budget e-mailing admin_email at 80% spent and 100% forecast:
+monthly_budget_usd = 150
+
+# How many daily snapshots of the data disk to keep (the size's default is 7):
+# snapshot_days = 14

@@ -88,9 +88,16 @@ function ParamRow({
     else if (control === "number")
       Object.assign(next, { min: 0, max: 1000000, step: 1, default: "0" });
     else if (control === "dropdown") {
-      const options = param.options?.length ? param.options : [{ value: "A", label: "A" }];
-      Object.assign(next, { options, default: options[0].value });
-      setOptionText(options.map((o) => o.value).join("\n"));
+      // A new list starts with no options, so the box shows its example and
+      // what you type is the whole first line. It used to start with an
+      // option "A" in the box: typed after, EMEA became AEMEA, the default,
+      // and every query for it found nothing. Saving refuses a list with no
+      // options (validateReport).
+      const options = param.options ?? [];
+      Object.assign(next, { options, default: options[0]?.value ?? "" });
+      setOptionText(
+        options.map((o) => (o.label === o.value ? o.value : `${o.value} | ${o.label}`)).join("\n"),
+      );
     } else next.default = "";
     onChange(next);
   };
@@ -143,15 +150,13 @@ function ParamRow({
           onChange={(e) => {
             setOptionText(e.target.value);
             const options = parseOptionLines(e.target.value);
-            if (options.length) {
-              onChange({
-                ...param,
-                options,
-                default: options.some((o) => o.value === param.default)
-                  ? param.default
-                  : options[0].value,
-              });
-            }
+            onChange({
+              ...param,
+              options,
+              default: options.some((o) => o.value === param.default)
+                ? param.default
+                : (options[0]?.value ?? ""),
+            });
           }}
         />
       ) : null}

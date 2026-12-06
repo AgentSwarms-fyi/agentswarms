@@ -1,0 +1,84 @@
+#!/bin/bash
+# AgentSwarms on one machine (deploy/aws/terraform/tiny), rendered by Terraform.
+# Runs at the instance's first boot (and on a replacement instance, which finds
+# the data disk already installed and only starts it again):
+#
+#   1. the data disk, mounted at /opt/agentswarms. Everything lives on it:
+#      Docker's images, containers and volumes (so the database), the checkout,
+#      the settings. A snapshot of it is the whole install.
+#   2. Docker, Docker Compose (pinned, checksum checked), git and Node.js 22
+#   3. Caddy on ports 80 and 443: HTTPS with your domain, or CloudFront's origin
+#   4. agentswarms-converge: the install itself (see converge.sh.tftpl)
+#
+# Its log: /var/log/agentswarms-boot.log (Session Manager: sudo tail -f ...).
+set -euo pipefail
+exec > >(tee -a /var/log/agentswarms-boot.log) 2>&1
+export HOME=/root
+ROOT=/opt/agentswarms
+
+# ── 1. The data disk ────────────────────────────────────────────────────────
+# A Nitro instance names an EBS volume nvmeN, with the volume id (no dash) as
+# its serial; it appears once Terraform has attached it, after this boot began.
+SERIAL="${volume_serial}"
+DEV=""
+for _ in $(seq 1 120); do
+  DEV="$(lsblk -dno NAME,SERIAL | awk -v s="$SERIAL" '$2 == s { print "/dev/" $1 }')"
+  [ -n "$DEV" ] && break
+  sleep 5
+done
+[ -n "$DEV" ] || { echo "The data disk ($SERIAL) never appeared."; exit 1; }
+blkid "$DEV" >/dev/null 2>&1 || mkfs.xfs -q -L agentswarms "$DEV"
+install -d "$ROOT"
+grep -q 'LABEL=agentswarms' /etc/fstab \
+  || echo 'LABEL=agentswarms /opt/agentswarms xfs defaults,nofail 0 2' >>/etc/fstab
+systemctl daemon-reload
+mountpoint -q "$ROOT" || mount "$ROOT"
+
+# ── 2. Docker, Compose, git, Node.js ────────────────────────────────────────
+dnf install -y docker git jq nodejs22 nodejs22-npm
+install -d /etc/docker /etc/systemd/system/docker.service.d
+cat >/etc/docker/daemon.json <<'EOF'
+{ "data-root": "/opt/agentswarms/docker", "log-driver": "local" }
+EOF
+# Docker starts only once the data disk is mounted, on every boot.
+printf '[Unit]\nRequiresMountsFor=/opt/agentswarms\n' \
+  >/etc/systemd/system/docker.service.d/data-disk.conf
+systemctl daemon-reload
+systemctl enable --now docker
+
+case "$(uname -m)" in
+  aarch64) ARCH=aarch64 SUM="${compose_sha256_arm64}" ;;
+  x86_64) ARCH=x86_64 SUM="${compose_sha256_x86_64}" ;;
+  *) echo "No Docker Compose build for $(uname -m)"; exit 1 ;;
+esac
+curl -fsSL -o /tmp/docker-compose \
+  "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-$ARCH"
+echo "$SUM  /tmp/docker-compose" | sha256sum -c -
+install -D -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+docker compose version
+
+# Amazon Linux names Node.js 22's commands node-22, npm-22 and npx-22, and
+# points node, npm and npx at the installed one; make sure they are there.
+for b in node npm npx; do
+  command -v "$b" >/dev/null 2>&1 || ln -sf "/usr/bin/$b-22" "/usr/local/bin/$b"
+done
+node --version
+
+# ── 3. Caddy ────────────────────────────────────────────────────────────────
+install -d "$ROOT/caddy"
+cat >"$ROOT/caddy/Caddyfile" <<'CADDYFILE'
+${caddyfile}
+CADDYFILE
+docker rm -f caddy >/dev/null 2>&1 || true
+docker run -d --name caddy --restart unless-stopped --network host \
+  -v "$ROOT/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -v caddy-data:/data -v caddy-config:/config \
+  "${caddy_image}"
+
+# ── 4. The install ──────────────────────────────────────────────────────────
+install -d "$ROOT/bin"
+cat >"$ROOT/bin/agentswarms-converge" <<'CONVERGE'
+${converge}
+CONVERGE
+chmod 0755 "$ROOT/bin/agentswarms-converge"
+"$ROOT/bin/agentswarms-converge" "${release}" "${settings}"

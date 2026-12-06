@@ -32,6 +32,12 @@ variable "multi_az" {
   default     = true
 }
 
+variable "performance_insights" {
+  description = "RDS Performance Insights (the database's load by query). Off on the micro class, where it is not offered for every engine."
+  type        = bool
+  default     = true
+}
+
 variable "db_storage_gb" {
   type    = number
   default = 50

@@ -16,6 +16,14 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **An AWS install at `size=dev` changes on its next apply** (R622). `dev`
+  now runs a NAT instance instead of a NAT gateway, a `db.t4g.micro` database,
+  one ECS host or VM of `t4g.large` (EKS: one `t4g.xlarge` node), and a sandbox
+  pool that starts from none. The apply replaces the NAT and the hosts, and
+  modifies the database in place, which restarts it. To stay closer to the
+  old shape, pass `nat = "gateway"`, `db_instance_class = "db.t4g.medium"` and
+  `instance_type = "t4g.xlarge"`. Other sizes are unchanged.
+
 - **An agent whose SQL query tool is narrowed to tables no longer reaches
   warehouses** (R613). Until now the warehouse tools came with SQL query
   whatever tables were picked. After upgrading, an agent or swarm node with
@@ -486,6 +494,34 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **AWS for small teams: one machine, and a smaller highly available size**
+  (R622). The smallest AWS install was the `dev` size, at $260 to $400 a
+  month and not highly available.
+  - **One machine** (`deploy/aws/terraform/tiny`, about $115 a month). One
+    `t4g.xlarge` runs the install `setup-selfhosted.sh` gives a single VM, from
+    the release's published images, with Caddy in front for HTTPS (your domain
+    through Let's Encrypt, or CloudFront's name). Everything lives on a separate
+    data disk, Docker's data root included, snapshotted daily; a restore is a
+    new install from a snapshot (`data_snapshot_id`). Changing `release` or
+    `app_env` and applying runs the installer again through Session Manager,
+    after a snapshot. No SSH; containers cannot use the machine's role.
+  - **`xsmall`, highly available** (about $235 on ECS, $255 on VMs, $260 on
+    EKS). Two of everything in two AZs and a Multi-AZ database, as `small`,
+    but on `t4g` machines, a `db.t4g.micro` database, and a self-replacing NAT
+    instance per AZ instead of a NAT gateway (`nat = "instance"` in
+    `modules/network`, about $7 an AZ against $33). On EKS the chart's requests
+    come down to fit and the sandbox pool starts from none.
+  - **Smaller knobs on every root**: `nat`, `db_instance_class`, and a size's
+    own app settings (`app_env` in `sizes.json`) and helper sizes.
+  - Tests check that every size's ECS services fit its hosts, that docgen and
+    js-sandbox sizes are ones Fargate runs, and that the HA sizes keep two of
+    everything and endpoints in every AZ. The AWS Emulator rehearsal takes
+    `tiny` and a `SIZE`: `ecs` at `xsmall` applied 178 resources and `tiny`
+    18, and it found Data Lifecycle Manager refusing a colon in the snapshot
+    policy's description.
+  - The AWS page (and `docs/deploy/AWS.md`) has the new sizes, a section on
+    the smallest HA size, and one on one machine: deploying it, what it gives
+    up, backups and restoring, upgrades.
 - **Tutorial: build a tool server for an agent** (MCP guide). Deploy the Hello
   world server, call a tool by hand, register it for your agents, and watch an
   agent call it warm and from cold, run end to end on a real install: the
@@ -1308,6 +1344,34 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A report's list parameter starts empty, and a count of 2,098 orders reads
+  2,098** (R623). Both found running the paginated report tutorial on a real
+  install.
+  - **List parameters.** Choosing **List** filled the options box with a
+    made-up option `A`, so its example never showed and what you typed joined
+    onto it: `EMEA | Europe, Middle East and Africa` became `AEMEA`, the
+    default, and every query for the region found nothing, while the page
+    still printed the right label. A new list now starts empty with the example
+    showing, and saving refuses a list with no options.
+  - **Numbers in reports.** A report's Fields and Table blocks took any column
+    whose values were all whole numbers from 1,000 to 9,999 for years, so a
+    fields block's one row printed _Orders 2098_ beside _Units 16,033_. A
+    report now reads a year as every other table does (R567): by its name
+    (`year`, `fiscal_year`, `season` and the like) as well as its values. The
+    preview and the PDF share the rule.
+  - **Docs.** Paginated reports opens with a tutorial, one report for any
+    region, run end to end on 6 December 2026: a list parameter whose label the
+    page prints and whose value the query reads, totals for EMEA, a customer
+    table across three pages with its header on each, and numbers that wait for
+    a run while the heading already names the new region. The docs home lists
+    thirteen tutorials.
+  - **Account docs.** Before you begin says how to reach the Account page
+    (Settings, Account, then _Change email or delete your account_) and that
+    an email change needs mail set up. Every setting is described from the
+    page itself, including that saving a first and last name replaces the
+    display name. The page's budget summary was wrong: the monthly cap is
+    your own, and refuses calls only where `ENFORCE_BUDGET_CAP` is set, and
+    per-agent limits are stored, not enforced.
 - **Every button and link on a row says which row** (R621). Lists drew the
   same "Open", "Revoke", "Restore" or "Delete" on every row, so a screen
   reader's list of links read "Open, Open, Open" and speech control, told

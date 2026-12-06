@@ -103,12 +103,24 @@ describe("a date column in a report table", () => {
 
   it("does not group a year into a quantity", () => {
     // parseDateValue already reads 2026 as a year; a year is not 2,026.
-    const years = [{ y: 2022 }, { y: 2023 }, { y: 2024 }];
-    expect(reportColumnKinds(years, ["y"]).y).toBe("year");
+    const years = [{ year: 2022 }, { year: 2023 }, { year: 2024 }];
+    expect(reportColumnKinds(years, ["year"]).year).toBe("year");
     expect(reportCellText(2022, "year")).toBe("2022");
     // …while a four-digit COUNT is still a count.
     const counts = [{ n: 1500 }, { n: 42 }];
     expect(reportColumnKinds(counts, ["n"]).n).toBe("other");
+  });
+
+  it("reads a year by its name as well as its values, as every other table does (R567)", () => {
+    // Found writing the paginated report tutorial: a fields block's one row
+    // read Orders 2098 beside Units 16,033. By values alone, any count from
+    // 1,000 to 9,999 in one row, or in every row, was a year.
+    const totals = [{ orders: 2098, units: 16033, sales: 1043887.01 }];
+    const kinds = reportColumnKinds(totals, ["orders", "units", "sales"]);
+    expect(kinds.orders).toBe("other");
+    expect(reportCellText(2098, kinds.orders)).toBe((2098).toLocaleString());
+    // A fiscal year column, named so, still prints whole.
+    expect(reportColumnKinds([{ fiscal_year: 2026 }], ["fiscal_year"]).fiscal_year).toBe("year");
   });
 
   it("falls back rather than blanking a cell it cannot parse", () => {

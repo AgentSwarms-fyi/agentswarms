@@ -174,6 +174,19 @@ variable "internal_count" {
   default     = 2
 }
 
+variable "internal_sizes" {
+  description = "docgen's and js-sandbox's Fargate sizes (cpu in ECS units, memory in MiB): a valid Fargate pair each."
+  type        = map(object({ cpu = number, memory = number }))
+  default = {
+    docgen       = { cpu = 1024, memory = 2048 }
+    "js-sandbox" = { cpu = 512, memory = 1024 }
+  }
+  validation {
+    condition     = alltrue([for k in ["docgen", "js-sandbox"] : contains(keys(var.internal_sizes), k)])
+    error_message = "internal_sizes needs docgen and js-sandbox."
+  }
+}
+
 variable "schema_deploy" {
   description = "The deploy task's result (modules/supabase deployed): the app's task definitions wait for it."
   type        = string

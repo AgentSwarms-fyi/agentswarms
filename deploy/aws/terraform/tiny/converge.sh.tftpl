@@ -1,0 +1,90 @@
+#!/bin/bash
+# Brings this machine to a release and its settings (deploy/aws/terraform/tiny).
+# Run by the first boot, and by Session Manager whenever `release` or `app_env`
+# changes in Terraform:
+#
+#   agentswarms-converge <release> <settings: base64 of KEY=value lines>
+#
+# The first run installs: the same scripts/setup-selfhosted.sh a single VM or a
+# laptop runs, from the release's published images. A new release snapshots the
+# data disk first, then reruns it: it keeps every secret, applies the new
+# migrations and pulls the new images. Settings alone restart what they change.
+set -euo pipefail
+
+WANT="$1"
+SETTINGS="$(printf '%s' "$${2:-}" | base64 -d)"
+ROOT=/opt/agentswarms
+APP="$ROOT/app"
+MARK="$ROOT/.release"
+export HOME=/root
+
+exec 9>"$ROOT/.converge.lock"
+if ! flock -n 9; then
+  echo "An install or upgrade is already running on this machine; run this again when it ends."
+  exit 0
+fi
+
+# KEY VALUE: replace the key's line in .env, or add it.
+setenv() {
+  local f="$APP/.env"
+  if grep -qE "^$1=" "$f"; then
+    awk -v k="$1" -v v="$2" 'index($0, k "=") == 1 { print k "=\"" v "\""; next } { print }' "$f" >"$f.tmp"
+    mv "$f.tmp" "$f"
+  else
+    printf '%s="%s"\n' "$1" "$2" >>"$f"
+  fi
+}
+
+HAVE="$(cat "$MARK" 2>/dev/null || true)"
+
+if [ ! -d "$APP/.git" ]; then
+  git clone --quiet --depth 1 --branch "v$WANT" "${repository}" "$APP"
+elif [ "$HAVE" != "$WANT" ]; then
+  if [ -n "$HAVE" ]; then
+    echo "Snapshotting the data disk before upgrading from $HAVE to $WANT"
+    aws ec2 create-snapshot --region "${region}" --volume-id "${volume_id}" \
+      --description "${name}: before upgrading from $HAVE to $WANT" \
+      --tag-specifications "ResourceType=snapshot,Tags=[{Key=Name,Value=${name}-before-$WANT},{Key=agentswarms:stack,Value=${name}}]" \
+      --query SnapshotId --output text
+  fi
+  git -C "$APP" fetch --quiet --depth 1 origin tag "v$WANT"
+  git -C "$APP" checkout --quiet "v$WANT"
+fi
+
+cd "$APP"
+[ -f .env ] || cp .env.example .env
+setenv AGENTSWARMS_VERSION "$WANT"
+while IFS= read -r line; do
+  [ -n "$line" ] && setenv "$${line%%=*}" "$${line#*=}"
+done <<<"$SETTINGS"
+
+if [ "$HAVE" != "$WANT" ]; then
+  PASSWORD=""
+  if [ -z "$HAVE" ]; then
+    # The first admin's password, made here and kept only in Secrets Manager.
+    PASSWORD="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
+    aws secretsmanager put-secret-value --region "${region}" --secret-id "${admin_secret_arn}" \
+      --secret-string "$PASSWORD" >/dev/null
+  fi
+  # The installer talks to Supabase on this machine: on a first boot the
+  # public address may not answer yet (DNS still spreading, no certificate).
+  SITE_URL="${public_url}" SUPABASE_PUBLIC_URL="http://localhost:8000" \
+    ADMIN_EMAIL="${admin_email}" ADMIN_PASSWORD="$PASSWORD" \
+    bash scripts/setup-selfhosted.sh --yes
+fi
+
+# Browsers reach Supabase at the public address, through Caddy, on the same
+# origin as the app; the app's server half reaches it on this machine.
+SB_ENV="$APP/supabase-docker/docker/.env"
+sbset() { sed -i -E "s|^$1=.*|$1=$2|" "$SB_ENV"; }
+sbset SITE_URL "${public_url}"
+sbset API_EXTERNAL_URL "${public_url}"
+sbset SUPABASE_PUBLIC_URL "${public_url}"
+(cd "$APP/supabase-docker/docker" && docker compose up -d)
+setenv SUPABASE_URL "http://host.docker.internal:8000"
+setenv VITE_SUPABASE_URL "${public_url}"
+setenv PUBLIC_SUPABASE_URL "${public_url}"
+docker compose up -d --no-build
+
+echo "$WANT" >"$MARK"
+echo "AgentSwarms $WANT is running at ${public_url}"

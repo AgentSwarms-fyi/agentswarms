@@ -23,22 +23,24 @@ module "network" {
   cidr                   = var.vpc_cidr
   az_count               = local.tier.azs
   single_nat             = coalesce(var.single_nat, local.tier.single_nat)
+  nat                    = coalesce(var.nat, local.tier.nat)
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
 
 module "data" {
-  source              = "../modules/data"
-  name                = local.name
-  vpc_id              = module.network.vpc_id
-  data_subnet_ids     = module.network.data_subnet_ids
-  db_instance_class   = local.tier.rds.instance_class
-  multi_az            = local.tier.rds.multi_az
-  db_storage_gb       = local.tier.rds.storage_gb
-  db_max_storage_gb   = local.tier.rds.max_storage_gb
-  deletion_protection = var.deletion_protection
-  valkey_node_type    = try(local.tier.valkey.node_type, null)
-  valkey_replicas     = try(local.tier.valkey.replicas, 0)
+  source               = "../modules/data"
+  name                 = local.name
+  vpc_id               = module.network.vpc_id
+  data_subnet_ids      = module.network.data_subnet_ids
+  db_instance_class    = coalesce(var.db_instance_class, local.tier.rds.instance_class)
+  multi_az             = local.tier.rds.multi_az
+  performance_insights = local.tier.rds.performance_insights
+  db_storage_gb        = local.tier.rds.storage_gb
+  db_max_storage_gb    = local.tier.rds.max_storage_gb
+  deletion_protection  = var.deletion_protection
+  valkey_node_type     = try(local.tier.valkey.node_type, null)
+  valkey_replicas      = try(local.tier.valkey.replicas, 0)
   db_clients = {
     app      = module.app.app_security_group_id
     supabase = module.supabase.security_group_id
@@ -161,7 +163,7 @@ module "app" {
   valkey_url_secret_arn = module.data.valkey_url_secret_arn
   sandbox_env           = module.sandboxes.app_env
   sandbox_policy_json   = module.sandboxes.app_policy_json
-  extra_env             = var.app_env
+  extra_env             = merge(local.tier.app_env, var.app_env)
   extra_app_policy_arns = var.app_policy_arns
   instance_type         = coalesce(var.instance_type, local.tier.ecs.instance_type)
   instances             = local.tier.ecs.instances
@@ -169,6 +171,7 @@ module "app" {
   analytics             = local.tier.ecs.analytics
   gateway_count         = local.tier.ecs.gateway_count
   internal_count        = local.tier.ecs.internal_count
+  internal_sizes        = local.tier.ecs.internal
   # The app's task definitions name the deploy run that migrated the schema
   # they run on: they cannot be registered, and no service rolls, before it.
   schema_deploy = module.supabase.deployed

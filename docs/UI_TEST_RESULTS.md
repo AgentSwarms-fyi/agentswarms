@@ -15,6 +15,27 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-06 — R621 and R623: row buttons name their row; a report's list parameter and its four-digit counts
+
+Driven on the 8080 stack, signed in as the owner, in the Browser pane, with visible clicks. Names read from the accessibility tree (`read_page`, `find`) and by a script run in the page that counts the names of visible buttons and links repeated three times or more (menus and hidden parts left out).
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| MCP Builder | R621: the server list | Each card's link named for its server: *Open R99 hello*, *Open R366 not MCP*, *Open r214 before*. No name repeated three times |
+| Agent Builder | R621: the agent cards | *Chat with Sales helper*, *More actions for Sales helper*, the same for every agent. No name repeated three times |
+| Knowledge Base, **Billing policies** | R621: the knowledge base list and one document | Cards: *Delete Billing policies*, *Add Billing policies to favourites*. The document row: *View content of Refund policy 2026*, *Download Refund policy 2026*, *Delete Refund policy 2026* |
+| Developer workspace, **My Python notebook** | R621: the cells | *Move cell 1 up*, *Move cell 1 down*, *Delete cell 1*, *Add Code below cell 1*, the same for cell 2. **Bug:** *Run cell (Shift+Enter)* and *Edit* three times each. The source scan had passed them: their words or icon change with page state, which it took for words that change with the row. The scan now tells the two apart; it found 34, and 33 now name their row (*Run cell 2*, *Edit cell 3*, *Sync now* plus the connection). The 33 reach 8080 with the next build |
+| BI, Reports, **New report** | Tutorial run: *Regional sales pack* | The dialog: *It opens on A4 portrait with a page-number footer.* The designer: A4 portrait, margin 40, header right `{{date}}`, footer left `{{title}}`, footer right `Page {{page}} of {{pages}}`, *No blocks yet.* |
+| Same report, Parameters, **Add**, kind List | Typed the three options after choosing List | **Bug:** the first Fields block for EMEA read *Orders 0*. The options box held `AEMEA \| Europe, Middle East and Africa`: choosing List had put a made-up option `A` in the box, and the typing joined onto it. Fixed (R623): a new list starts empty with its example showing, and saving refuses a list with no options. Retyped on this build: the bar offers Europe, Middle East and Africa, Americas and Asia Pacific |
+| Same report, Heading `Sales in {{region}}` | Typed | The page reads *Sales in Europe, Middle East and Africa*: the label, not the value |
+| Same report, Fields *Totals* over `saas_sales` | Run | *1 row(s), 3 column(s)*. Orders 2098, Units 16,033, Sales 1,043,887.01. **Bug:** 2,098 orders printed like a year (a report took any whole 1000..9999 for one). Fixed (R623): by name and values, as every other table |
+| Same report, Table *Customers* | **Run report** | *99 row(s) available. The table continues across pages, with its header on each.* Three pages: 44, 50 and 5 rows, each page starting with the header, footers *Page 1 of 3* to *Page 3 of 3*. Max rows 10: one page, led by Example Corp Life Sciences, 27 orders, 44,302.76 |
+| Same report, **Token** beside Header left | Chose *region* | The menu lists page, pages, title, date, time and, under Parameters, region. The page's top left reads *Europe, Middle East and Africa* |
+| Same report, run bar | Chose Americas | Heading and header read *Sales in Americas* at once; Totals still 1,043,887.01; the bar: *Values changed: run the report to update its blocks*. **Run report**: Orders 1842, Units 13,879, Sales 837,850.6; top customer AnyCompany CPG, 23,277.92 |
+| Same report | **Save**, then reload | *Saved*. Reopened on the default region: *Sales in Europe, Middle East and Africa* over the Americas totals, and the bar asking for a run. Run again for EMEA and saved |
+
+Not exercised: **Export PDF**, which downloads a file (the code runs the report first whenever the bar asks). The R623 fixes and R621's 33 later names were checked by unit tests here and reach 8080 with the next build.
+
 ## 2026-12-06 — R619–R620: every form field says what it is; the Graph tab names its model
 
 Driven on the 8080 stack, signed in as the owner, in the Browser pane. Names read from the page's accessibility tree (`read_page`, `find`) and, for every page in the menu, by a script run in the page that lists each visible text box, list, switch, checkbox, radio, slider and code editor with no name from `aria-label`, `aria-labelledby`, a linked or wrapping label, or (for a radio, checkbox or switch) its own text. Before: the report designer while writing the paginated report tutorial (the bae06cc4 build). After: the R619 build (up at 09:14 UTC, 6 December; the 749 named controls, without the sweep fixes below), then the sweep-fix build (ready 11:46 UTC).
