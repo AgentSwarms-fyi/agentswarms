@@ -68,10 +68,11 @@ export function SkillPicker({ value, onChange }: Props) {
         className="mt-0.5"
       />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{s.name}</span>
+        <div className="flex items-start gap-2">
+          {/* Wraps rather than cuts: in the node inspector a cut name read "C…". */}
+          <span className="line-clamp-2 min-w-0 break-words text-sm font-medium">{s.name}</span>
           {sample && (
-            <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+            <Badge variant="secondary" className="mt-0.5 h-4 shrink-0 px-1.5 text-[10px]">
               sample
             </Badge>
           )}
@@ -95,8 +96,11 @@ export function SkillPicker({ value, onChange }: Props) {
     </label>
   );
 
+  // Two columns by the picker's own width, not the window's: in the swarm
+  // node inspector (about 20rem) two columns cut every skill's name to one
+  // letter while the window was wide.
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-3">
       <div className="flex items-center justify-between">
         <Label className="flex items-center gap-2 text-sm">
           <Wand2 className="h-4 w-4 text-primary" />
@@ -120,7 +124,7 @@ export function SkillPicker({ value, onChange }: Props) {
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Built-in samples
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 @lg:grid-cols-2">
           {SAMPLE_SKILLS.map((s) => renderSkill(s, true))}
         </div>
       </div>
@@ -140,7 +144,7 @@ export function SkillPicker({ value, onChange }: Props) {
             .
           </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 @lg:grid-cols-2">
             {userSkills.map((s) => renderSkill(s, false))}
           </div>
         )}
