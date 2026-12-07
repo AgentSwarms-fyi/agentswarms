@@ -345,11 +345,24 @@ Always state which source you used.`}</Code>
         Open <strong>Build → Agent Chat</strong>, select your agent, and ask it something real.
       </P>
       <P>
-        Under the answer you'll see <strong>Sources</strong>, grouped by where the information came
-        from — web links, knowledge base documents, the tables a query read, or an MCP tool. This is
-        the fastest honesty check available: if you asked a data question and the sources show a
-        document rather than a table, the agent answered from prose it half-remembered instead of
-        counting.
+        Ask <em>"What did we refund in March?"</em> Under the answer, <strong>Sources (n)</strong>{" "}
+        lists what the agent read to write it:
+      </P>
+      <UL>
+        <li>
+          a query cites each table it read by name (<C>refunds</C>), how many rows came back, and
+          the SQL it ran, so you can check the <C>WHERE</C> clause yourself;
+        </li>
+        <li>a knowledge base passage cites its document and the collection it came from;</li>
+        <li>a web result is a link you can open.</li>
+      </UL>
+      <P>
+        When one answer drew on more than one kind, they are grouped under <em>Web</em>,{" "}
+        <em>Knowledge base</em>, <em>Data</em>, <em>MCP</em> and <em>Tool</em>. This is the fastest
+        honesty check available: if you asked a data question and the sources show a document rather
+        than a table, the agent answered from prose it half-remembered instead of counting. No{" "}
+        <strong>Sources</strong> box means nothing it read was cited: the model answered on its own,
+        or a tool call failed. The trace in step 5 tells you which.
       </P>
       <H3 id="generate-a-document">Generate a document</H3>
       <P>
@@ -362,10 +375,64 @@ Always state which source you used.`}</Code>
 
       <H2 id="step-5">5. Read the trace</H2>
       <P>
-        Open <strong>Observability → Traces &amp; Logs</strong> and find the run you just made. The
-        trace shows what actually happened, not what the agent claims happened: the fully resolved
-        system prompt, every tool call with its arguments and result, tokens in and out, latency and
-        cost.
+        The sources under an answer are what the agent says it read. The trace is what it actually
+        did: the message it answered, each tool it called with the arguments it chose and what came
+        back, the prompt the model was really given, and the tokens, time and cost. Check the
+        refunds answer against it:
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Find the turn",
+            body: (
+              <>
+                Open <strong>Observability → Traces &amp; Logs</strong> and pick your agent under{" "}
+                <strong>Source</strong>: Agent Chat records each turn under the agent that answered.
+                The newest row is your question.
+              </>
+            ),
+          },
+          {
+            title: "See how many calls it took",
+            body: (
+              <>
+                A turn that used a tool has rows under it, indented and marked ↳: one for each call
+                the model made while it was using tools. The turn's own row counts the whole turn,
+                so its tokens and cost already include them.
+              </>
+            ),
+          },
+          {
+            title: "Open it and read the tool calls",
+            body: (
+              <>
+                Click the turn's row. Under <strong>Tool calls</strong>, <C>sql_query</C> shows the
+                SQL the model wrote, then the first 400 characters of the rows it got back (marked{" "}
+                <em>result</em>) or the error (marked <em>failed</em>). It should be the same SQL
+                the answer's sources showed. <strong>Provenance</strong> lists the same read, with
+                the table it went to.
+              </>
+            ),
+          },
+          {
+            title: "Read what the model was told",
+            body: (
+              <>
+                <strong>Request payload</strong> holds the system prompt as you wrote it and as it
+                was resolved, with knowledge base passages and memory folded in. If you attached a
+                collection, its passages are there under <C>=== SOURCES ===</C>, numbered as the
+                answer cites them.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        If step 4 showed no <strong>Sources</strong> box, this is where you find out why. No{" "}
+        <C>sql_query</C> call at all means the model never used it: check that the tool is switched
+        on for this agent and that <C>refunds</C> is ticked under <strong>Allowed tables</strong>. A
+        call marked <em>failed</em> shows the error the database returned, often a column the model
+        guessed and the table doesn't have.
       </P>
       <Shot
         src="/docs-shots/quickstart/traces.png"

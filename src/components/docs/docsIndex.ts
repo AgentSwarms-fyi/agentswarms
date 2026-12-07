@@ -5320,6 +5320,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".xls",
       ".xlsx",
       "OPENROUTER_API_KEY",
+      "WHERE",
       "refund_usd",
       "refunds",
       "refunds.csv",
