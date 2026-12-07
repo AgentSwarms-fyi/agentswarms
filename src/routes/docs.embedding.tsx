@@ -332,7 +332,7 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
           ],
           [
             "Which version runs",
-            "For an embedded SWARM, the published snapshot — not your working canvas. Creating the embed key publishes the current graph, and later edits stay private until you press Publish in the Deploy dialog.",
+            "For an embedded SWARM, the published snapshot — not your working canvas — down to each node's prompt, model, knowledge base and guardrails. Creating the embed key publishes the current graph, and later edits stay private until you press Publish in the Deploy dialog.",
           ],
           [
             "New data",

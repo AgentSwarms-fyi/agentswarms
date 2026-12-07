@@ -17,6 +17,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { nodeTemperature } from "@/lib/swarmGraph";
+import { resolveDeployedGraph } from "@/lib/swarmPublish";
 import { touchEmbedKey, validateEmbedKey } from "@/utils/embed.server";
 import { rateLimitedGlobal } from "@/utils/rateLimit.server";
 import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
@@ -207,14 +208,20 @@ async function resolveConfig(
   if (!nodeId) return { ok: false, status: 400, error: "nodeId is required for swarm embeds." };
   const { data: swarm, error: swarmErr } = await supabaseAdmin
     .from("swarms")
-    .select("id, user_id, name, nodes")
+    .select("id, user_id, name, nodes, edges, published_nodes, published_edges, published_at")
     .eq("id", keyRow.resource_id)
     .maybeSingle();
   if (swarmErr) return { ok: false, status: 503, error: EMBED_CONFIG_UNREADABLE };
   if (!swarm || swarm.user_id !== keyRow.user_id) {
     return { ok: false, status: 404, error: "The embedded swarm no longer exists." };
   }
-  const nodes = (Array.isArray(swarm.nodes) ? swarm.nodes : []) as Array<{
+  // The PUBLISHED graph, as /api/embed serves the page (R636). This read the
+  // draft: the visitor ran the published shape with each node's prompt,
+  // model, knowledge base and guardrails as last saved on the canvas, so an
+  // unpublished edit reached a public site at once, and a node deleted on the
+  // canvas broke the embed. A swarm never published keeps serving its draft.
+  const deployed = resolveDeployedGraph(swarm);
+  const nodes = (Array.isArray(deployed.nodes) ? deployed.nodes : []) as Array<{
     id?: string;
     data?: Record<string, unknown>;
   }>;

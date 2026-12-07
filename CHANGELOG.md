@@ -1350,6 +1350,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An embedded swarm runs what you published, node settings included**
+  (R636). The page an embedded swarm runs in was served the published graph,
+  but each node's call took its prompt, model, knowledge base and guardrails
+  from the draft on your canvas. An unpublished edit reached visitors at
+  once, and deleting a node on the canvas broke the embed with "Swarm node
+  not found". Each call now reads the node from the published graph, as the
+  page does; a swarm never published still runs its draft.
+
 - **A judge scores the same way on the canvas and deployed** (R635). An
   Evaluate or Extract node with no temperature of its own ran at 0.1 on the
   canvas, but at 0.4 in a deployed run, a swarm eval and an embedded swarm,

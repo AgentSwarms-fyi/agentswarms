@@ -109,6 +109,22 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R636: an embedded swarm ran its draft's prompts
+
+**Why this round.** Following R635's temperature rule into `/api/embed/chat`, the third path that runs a swarm node, showed where that path gets the node from. It read `swarms.nodes`, the draft.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An embedded swarm's nodes ran with the draft's settings | S2 | `/api/embed` serves the visitor's page the published graph, and the embedding guide promises "the published snapshot — not your working canvas". But every node's call resolves its prompt, model, knowledge base and guardrails in `/api/embed/chat`, from the draft. An edit saved on the canvas and never published reached anonymous visitors on a public site at once: a guardrail switched off to try something, a half-written prompt, a knowledge base swapped |
+| Deleting a node on the canvas broke the embed | S3 | The visitor's page still ran the published node; its call looked it up in the draft and answered 404 *Swarm node not found* |
+
+**What changed.**
+- `/api/embed/chat` loads the published graph with the draft and finds the node through `resolveDeployedGraph`, as `/api/embed` does. A swarm never published still serves its draft, as before.
+- The guide's "Which version runs" row says the snapshot covers each node's prompt, model, knowledge base and guardrails.
+- `embedSwarmPublishedNodes.test.ts` pins the read and the rule; the mutant that reads `swarm.nodes` again is caught.
+
+Not changed: notebook `run_swarm` and swarm evals run the draft. Both are the owner trying what they are editing, and the evals guide says a prompt tweak is measured that way.
+
 ### 2026-12-07 — R635: a judge's temperature, on the canvas and deployed
 
 **Why this round.** R634 diffed the fields the two executors read across whole files. This round diffed them node kind by node kind, which a whole-file diff misses when two kinds read the same field. The evaluate and extract blocks on the canvas read `temperature` with their own fallback, 0.1. The server read it once, in its chat wrapper, with 0.4 for every kind.
