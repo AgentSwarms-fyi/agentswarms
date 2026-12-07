@@ -218,6 +218,7 @@ export function ComponentLibraryDialog({ open, onOpenChange, onChanged }: Props)
             )}
             {list.map((c) => (
               <button
+                aria-pressed={draft.id === c.id}
                 key={c.id}
                 onClick={() => edit(c)}
                 className={cn(

@@ -2299,6 +2299,7 @@ export function BiChartRender({
         {drillable ? (
           <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-muted-foreground">
             <button
+              aria-current={drillPath.length === 0 ? "location" : undefined}
               type="button"
               className={cn(
                 "hover:text-foreground",
@@ -2312,6 +2313,7 @@ export function BiChartRender({
               <span key={i} className="flex items-center gap-1">
                 <span className="text-muted-foreground/50">›</span>
                 <button
+                  aria-current={i === drillPath.length - 1 ? "location" : undefined}
                   type="button"
                   className={cn(
                     "max-w-28 truncate hover:text-foreground",
@@ -2336,6 +2338,7 @@ export function BiChartRender({
           <div className="flex shrink-0 gap-0.5" title="Date grain">
             {(["auto", "day", "week", "month", "quarter", "year"] as const).map((g) => (
               <button
+                aria-pressed={grain === g}
                 key={g}
                 type="button"
                 onClick={() => setGrainOverride(g)}

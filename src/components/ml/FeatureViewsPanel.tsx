@@ -811,6 +811,7 @@ function ColumnPicker({
       <div className="flex flex-wrap gap-1.5 pt-1">
         {columns.map((c) => (
           <button
+            aria-pressed={chosen.includes(c.name)}
             key={c.name}
             type="button"
             onClick={() => onToggle(c.name)}

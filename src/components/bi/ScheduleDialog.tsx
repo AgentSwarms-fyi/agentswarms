@@ -423,6 +423,7 @@ export function ScheduleDialog({
                       </Badge>
                     )}
                     <Button
+                      aria-pressed={!!a.email_enabled}
                       variant="ghost"
                       size="icon"
                       className={`h-6 w-6 ${a.email_enabled ? "text-primary" : "text-muted-foreground"}`}

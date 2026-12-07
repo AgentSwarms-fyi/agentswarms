@@ -303,6 +303,7 @@ function McpBuilderPage() {
               <div className="grid gap-2">
                 {MCP_TEMPLATES.map((t) => (
                   <button
+                    aria-pressed={template === t.id}
                     key={t.id}
                     type="button"
                     onClick={() => setTemplate(t.id)}

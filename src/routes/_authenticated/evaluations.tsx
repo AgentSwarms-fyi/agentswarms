@@ -316,6 +316,7 @@ function EvaluationsPage() {
                 // The row is a button, so the star sits over its right edge, not inside it.
                 <div key={d.id} className="relative flex">
                   <button
+                    aria-pressed={selDataset?.id === d.id}
                     onClick={() => setSel({ kind: "dataset", id: d.id })}
                     className={cn(
                       "w-full rounded-lg border px-3 py-2 pr-9 text-left text-sm transition-colors hover:bg-accent",
@@ -346,6 +347,7 @@ function EvaluationsPage() {
               )}
               {runs.map((r) => (
                 <button
+                  aria-pressed={selRun?.id === r.id}
                   key={r.id}
                   onClick={() => setSel({ kind: "run", id: r.id })}
                   className={cn(

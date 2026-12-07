@@ -265,6 +265,7 @@ export function FairnessPanel({
                   )}
                   {candidates.map((c) => (
                     <button
+                      aria-pressed={columns.includes(c)}
                       key={c}
                       type="button"
                       onClick={() => toggle(c)}

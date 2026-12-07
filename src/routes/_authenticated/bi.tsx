@@ -340,6 +340,7 @@ function BiWorkspacePage() {
             <aside className="shrink-0 space-y-3 lg:w-56">
               <div className="space-y-0.5">
                 <button
+                  aria-pressed={scopeWs === null}
                   type="button"
                   onClick={() => selectScope(null)}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm ${
@@ -350,6 +351,7 @@ function BiWorkspacePage() {
                 </button>
                 {workspaces.map((w) => (
                   <button
+                    aria-pressed={scopeWs === w.id}
                     key={w.id}
                     type="button"
                     onClick={() => selectScope(w.id)}
@@ -389,6 +391,7 @@ function BiWorkspacePage() {
                   </button>
                 </div>
                 <button
+                  aria-pressed={folderSel === null}
                   type="button"
                   onClick={() => setFolderSel(null)}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm ${

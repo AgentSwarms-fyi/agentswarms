@@ -493,6 +493,7 @@ function ActionTypeDialog(props: {
                   const isKey = t?.primaryKey.includes(p.name);
                   return (
                     <button
+                      aria-pressed={on}
                       key={p.name}
                       type="button"
                       disabled={a.kind === "modify" && isKey}

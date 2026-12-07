@@ -314,6 +314,7 @@ with agentswarms.start_run("churn-v2", params={"lr": 0.01}) as run:
           <div className="space-y-1.5">
             {experiments.map((e) => (
               <button
+                aria-pressed={selected === e.id}
                 key={e.id}
                 type="button"
                 onClick={() => {
@@ -415,6 +416,7 @@ with agentswarms.start_run("churn-v2", params={"lr": 0.01}) as run:
                           {metricKeys.map((k) => (
                             <th key={k} className="px-3 py-2 font-medium">
                               <button
+                                aria-pressed={sortBy === k}
                                 type="button"
                                 className={cn(
                                   "font-mono hover:text-foreground",

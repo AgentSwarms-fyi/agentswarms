@@ -83,6 +83,7 @@ export function BiCondFormatEditor({
         <div className="flex items-center gap-1.5 pt-0.5">
           {Object.entries(COND_COLORS).map(([id, c]) => (
             <button
+              aria-pressed={matScaleColor === id}
               key={id}
               type="button"
               title={c.label}
@@ -184,6 +185,7 @@ export function BiCondFormatEditor({
               <div className="flex gap-0.5">
                 {Object.entries(COND_COLORS).map(([id, c]) => (
                   <button
+                    aria-pressed={r.color === id}
                     key={id}
                     type="button"
                     title={c.label}

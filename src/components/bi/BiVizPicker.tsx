@@ -61,6 +61,7 @@ export function BiVizPicker({
             const req = VIZ_REQUIREMENTS[v.value];
             const btn = (
               <button
+                aria-pressed={value === v.value}
                 key={v.value}
                 type="button"
                 onClick={() => onChange(v.value)}

@@ -382,6 +382,7 @@ function TrainWizard() {
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <button
+              aria-current={i === step ? "step" : undefined}
               type="button"
               disabled={i > step}
               onClick={() => setStep(i)}
@@ -452,6 +453,7 @@ function TrainWizard() {
                             const selected = table?.schema === t.schema && table?.table === t.table;
                             return (
                               <button
+                                aria-pressed={selected}
                                 key={`${t.schema}.${t.table}`}
                                 type="button"
                                 onClick={() => void pickTable(t)}
@@ -493,6 +495,7 @@ function TrainWizard() {
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                   {GOALS.map((g) => (
                     <button
+                      aria-pressed={goal === g.id}
                       key={g.id}
                       type="button"
                       data-goal={g.id}
@@ -524,6 +527,7 @@ function TrainWizard() {
                         const selected = target === c.name;
                         return (
                           <button
+                            aria-pressed={selected}
                             key={c.name}
                             type="button"
                             disabled={disabled}
@@ -571,6 +575,7 @@ function TrainWizard() {
                             const off = t === "forecast" && datetimeColumns.length === 0;
                             return (
                               <button
+                                aria-pressed={task === t}
                                 key={t}
                                 type="button"
                                 disabled={off}

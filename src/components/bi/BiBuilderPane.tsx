@@ -1643,6 +1643,7 @@ export function BiBuilderPane({
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <div className="flex flex-1 rounded-md bg-muted p-0.5">
           <button
+            aria-pressed={tab === "build"}
             type="button"
             className={cn(
               "flex-1 rounded px-2 py-1 text-xs font-medium transition",
@@ -1655,6 +1656,7 @@ export function BiBuilderPane({
             Build a chart
           </button>
           <button
+            aria-pressed={tab === "ai"}
             type="button"
             className={cn(
               "flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-xs font-medium transition",

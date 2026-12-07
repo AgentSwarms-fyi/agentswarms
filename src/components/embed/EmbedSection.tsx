@@ -463,7 +463,7 @@ export function EmbedSection({
                         <div className="flex items-center justify-end gap-1">
                           {k.resource_type === "bi_dashboard" && (
                             <Button
-                              aria-label={`Signed viewers for ${k.name}`}
+                              aria-label={`Signed viewers for ${k.name}${k.require_signed_viewer ? ": required" : ""}`}
                               variant="ghost"
                               size="icon"
                               className={cn("h-7 w-7", k.require_signed_viewer && "text-primary")}

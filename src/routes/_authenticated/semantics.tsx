@@ -2940,6 +2940,7 @@ function SemanticsPage() {
                             </SelectContent>
                           </Select>
                           <Button
+                            aria-expanded={openDetails.has(`d-${i}`)}
                             variant="ghost"
                             size="icon"
                             className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`d-${i}`) ? "text-primary" : "text-muted-foreground"}`}
@@ -3125,6 +3126,7 @@ function SemanticsPage() {
                             }
                           />
                           <Button
+                            aria-expanded={openDetails.has(`m-${i}`)}
                             variant="ghost"
                             size="icon"
                             className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`m-${i}`) ? "text-primary" : "text-muted-foreground"}`}

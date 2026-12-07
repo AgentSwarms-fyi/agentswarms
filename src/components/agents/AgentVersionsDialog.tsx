@@ -201,6 +201,7 @@ export function AgentVersionsDialog({
                 <div className="space-y-1.5">
                   {versions.map((v) => (
                     <button
+                      aria-pressed={selected?.id === v.id}
                       key={v.id}
                       type="button"
                       onClick={() => setSelected(v)}

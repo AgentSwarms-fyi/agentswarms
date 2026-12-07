@@ -264,6 +264,7 @@ export function PrepOptions({
           <div className="grid gap-2 sm:grid-cols-3">
             {ML_TUNINGS.map((t) => (
               <button
+                aria-pressed={tuning === t}
                 key={t}
                 type="button"
                 onClick={() => onTuningChange(t)}

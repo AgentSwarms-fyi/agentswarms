@@ -958,6 +958,7 @@ function WorkflowsPage() {
                 ) : null}
                 {runs.map((r) => (
                   <button
+                    aria-pressed={openRun?.run.id === r.id}
                     key={r.id}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[11px]",

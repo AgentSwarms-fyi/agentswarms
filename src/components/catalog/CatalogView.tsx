@@ -794,6 +794,7 @@ export function CatalogView({
         <ScrollArea className="flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
           <div className="space-y-0.5 p-2">
             <button
+              aria-pressed={sourceFilter === "all"}
               type="button"
               onClick={() => setSourceFilter("all")}
               className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs ${
@@ -816,6 +817,7 @@ export function CatalogView({
               </span>
             </button>
             <button
+              aria-pressed={sourceFilter === LOCAL_SOURCE_ID}
               type="button"
               onClick={() => setSourceFilter(LOCAL_SOURCE_ID)}
               className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs ${
@@ -860,6 +862,7 @@ export function CatalogView({
                   }`}
                 >
                   <button
+                    aria-pressed={sourceFilter === s.id}
                     type="button"
                     onClick={() => setSourceFilter(s.id)}
                     className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-xs ${
@@ -1003,6 +1006,7 @@ export function CatalogView({
                 }`}
               >
                 <button
+                  aria-pressed={sourceFilter === s.id}
                   type="button"
                   onClick={() => setSourceFilter(s.id)}
                   className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-xs ${

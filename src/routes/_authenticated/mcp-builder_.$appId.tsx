@@ -978,6 +978,7 @@ function ToolsTab({
       <div className="space-y-1.5">
         {app.tools.map((t) => (
           <button
+            aria-pressed={selected === t.name}
             key={t.name}
             type="button"
             onClick={() => {
@@ -1188,6 +1189,7 @@ function AccessTab({
           <div className="flex flex-wrap gap-1">
             {app.tools.map((t) => (
               <button
+                aria-pressed={allowTools.includes(t.name)}
                 key={t.name}
                 type="button"
                 onClick={() =>

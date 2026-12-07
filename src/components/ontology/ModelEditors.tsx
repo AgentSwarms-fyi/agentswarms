@@ -231,6 +231,7 @@ export function LinkEditor({
         <div className="mb-3 inline-flex rounded-lg border border-border p-0.5 text-xs">
           {(["foreign_key", "join_table"] as const).map((k) => (
             <button
+              aria-pressed={k === link.join.kind}
               key={k}
               type="button"
               disabled={ro}

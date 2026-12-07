@@ -270,6 +270,7 @@ export function TypeEditor({
               const on = (t.interfaces ?? []).includes(i.name);
               return (
                 <button
+                  aria-pressed={on}
                   key={i.name}
                   type="button"
                   disabled={ro}

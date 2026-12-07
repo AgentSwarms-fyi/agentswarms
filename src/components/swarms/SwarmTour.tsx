@@ -240,6 +240,7 @@ export function SwarmTour({
           <div className="flex gap-1">
             {steps.map((_, i) => (
               <button
+                aria-current={i === idx ? "step" : undefined}
                 key={i}
                 onClick={() => setIdx(i)}
                 className={`h-1.5 rounded-full transition-all ${

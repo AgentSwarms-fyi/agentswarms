@@ -186,6 +186,7 @@ export function ModelFallbackDialog({
                     selected?.provider === "openrouter" && selected?.model === m.id;
                   return (
                     <button
+                      aria-pressed={isSelected}
                       key={m.id}
                       type="button"
                       onClick={() =>
@@ -219,6 +220,7 @@ export function ModelFallbackDialog({
                       selected?.provider === m.provider && selected?.model === m.model;
                     return (
                       <button
+                        aria-pressed={isSelected}
                         key={`${m.provider}:${m.model}`}
                         type="button"
                         onClick={() =>

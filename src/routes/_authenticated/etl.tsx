@@ -882,6 +882,7 @@ function NewPipelineDialog({
               ] as const
             ).map(([value, label, Icon, hint]) => (
               <button
+                aria-pressed={mode === value && !templateId}
                 key={value}
                 type="button"
                 onClick={() => {
@@ -908,6 +909,7 @@ function NewPipelineDialog({
             <div className="max-h-56 space-y-1.5 overflow-auto pr-1">
               {ETL_TEMPLATES.map((t) => (
                 <button
+                  aria-pressed={templateId === t.id}
                   key={t.id}
                   type="button"
                   onClick={() => setTemplateId(templateId === t.id ? null : t.id)}

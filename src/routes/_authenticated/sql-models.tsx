@@ -650,6 +650,7 @@ function SqlModelsPage() {
                   )}
                 >
                   <button
+                    aria-pressed={draft?.id === m.id}
                     type="button"
                     onClick={() => {
                       if (m.id !== draft?.id) void openModel(m);
@@ -689,6 +690,7 @@ function SqlModelsPage() {
               ] as const
             ).map(([key, label, Icon]) => (
               <button
+                aria-pressed={tab === key}
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}

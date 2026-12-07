@@ -416,6 +416,7 @@ export function AddSourceWizard({
 
   const typeCard = (k: SourceKind, icon: React.ReactNode, title: string, desc: string) => (
     <button
+      aria-pressed={kind === k}
       type="button"
       onClick={() => setKind(k)}
       className={`flex flex-1 flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors ${

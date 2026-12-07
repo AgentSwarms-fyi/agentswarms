@@ -796,6 +796,7 @@ function TracePanel({
                   const isActive = t.id === active?.id;
                   return (
                     <button
+                      aria-pressed={isActive}
                       key={t.id}
                       type="button"
                       onClick={() => onSelect(t.id)}

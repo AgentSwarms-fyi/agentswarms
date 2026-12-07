@@ -1415,6 +1415,7 @@ function DataSqlPage({
                   return (
                     <div key={w.id}>
                       <button
+                        aria-pressed={selected}
                         type="button"
                         onClick={() => {
                           setDataSource(selected ? "local" : w.id);

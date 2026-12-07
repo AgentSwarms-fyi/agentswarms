@@ -360,6 +360,7 @@ function NewScheduleDialog({
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <button
+              aria-pressed={kind === "retrain"}
               type="button"
               onClick={() => setKind("retrain")}
               className={`rounded-lg border p-3 text-left text-sm ${kind === "retrain" ? "border-primary bg-primary/10" : "hover:border-primary/40"}`}
@@ -370,6 +371,7 @@ function NewScheduleDialog({
               </p>
             </button>
             <button
+              aria-pressed={kind === "batch_predict"}
               type="button"
               disabled={task === "forecast"}
               onClick={() => setKind("batch_predict")}

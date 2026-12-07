@@ -1029,6 +1029,7 @@ function NewMonitorDialog({
             <div className="grid gap-2 sm:grid-cols-3">
               {MONITOR_KINDS.map((k) => (
                 <button
+                  aria-pressed={kind === k}
                   key={k}
                   type="button"
                   disabled={!!editing && editing.kind !== k}

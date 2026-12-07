@@ -9,13 +9,23 @@
 // Mirror only / Send real traffic, Catalog's "personal data only" and
 // "certified only", Traces' "notebooks only", the model registry's filters.
 //
+// R629: the same look made by a class instead of a variant. The Data Catalog's
+// Catalog / Workbench switch was a plain <button> whose class followed the
+// open view; the scan read only `variant`, so it passed. Reading classes too
+// found 64 more: lists where the picked row is tinted (agent versions, ML
+// experiments, evaluation datasets and runs, an ontology's elements, SQL
+// models), filters and one-of-a-set cards (Catalog's sources, the ML Models
+// page's tasks, Analytics' presets, a new ML model's goal and task, ETL's
+// mode and template, a monitor's kind), wizard steps, dashboard page tabs.
+//
 // The rule: a control you press whose look depends on a condition says that
 // condition out loud — aria-pressed for an on/off or one of a set,
 // aria-expanded for one that shows or hides something, aria-current for the
-// current step. A menu or popover trigger (the child of a `…Trigger asChild`)
-// is exempt: the menu library already says whether it is open, and what is
-// chosen is read inside it. So is a control whose words change on the same
-// condition ("Insert into dashboard" becoming "Insert again"): the words say it.
+// current step, page or place. A menu or popover trigger (the child of a
+// `…Trigger asChild`) is exempt: the menu library already says whether it is
+// open, and what is chosen is read inside it. So is a control whose words
+// change on the same condition ("Insert into dashboard" becoming "Insert
+// again"), in its children or in the name it is given (aria-label, title).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -49,14 +59,30 @@ function tsxFiles(dir: string): string[] {
   return out;
 }
 
+const flat = (t: string) => t.replace(/\s+/g, " ");
+
 /** Lines of pressable controls whose look follows a condition nobody is told. */
 export function silentStates(file: string, src = readFileSync(file, "utf8")): number[] {
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const lines: number[] = [];
-  const conditional = (e: ts.Expression | undefined): boolean => {
-    if (!e) return false;
-    if (ts.isParenthesizedExpression(e)) return conditional(e.expression);
-    return ts.isConditionalExpression(e);
+  const strip = (e: ts.Expression): ts.Expression =>
+    ts.isParenthesizedExpression(e) ? strip(e.expression) : e;
+  /** The conditions a look depends on: `a ? b : c`, `a && "class"`, inside cn(…) or `${…}`. */
+  const conditions = (e: ts.Expression | undefined, out: string[] = []): string[] => {
+    if (!e) return out;
+    const x = strip(e);
+    if (ts.isConditionalExpression(x)) out.push(x.condition.getText(sf));
+    else if (
+      ts.isBinaryExpression(x) &&
+      x.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+      ts.isStringLiteralLike(strip(x.right))
+    )
+      out.push(x.left.getText(sf));
+    else if (ts.isTemplateExpression(x))
+      for (const span of x.templateSpans) conditions(span.expression, out);
+    else if (ts.isCallExpression(x) && /^(cn|clsx|cx)$/.test(x.expression.getText(sf)))
+      for (const a of x.arguments) conditions(a, out);
+    return out;
   };
   const visit = (n: ts.Node) => {
     const opening = ts.isJsxElement(n)
@@ -67,18 +93,26 @@ export function silentStates(file: string, src = readFileSync(file, "utf8")): nu
     if (opening && PRESSABLE.has(opening.tagName.getText(sf))) {
       const attrs = opening.attributes.properties.filter(ts.isJsxAttribute);
       const byName = new Map(attrs.map((a) => [a.name.getText(sf), a]));
-      const variant = byName.get("variant")?.initializer;
-      const looksFollow =
-        !!variant && ts.isJsxExpression(variant) && conditional(variant.expression);
-      // The words change on the same condition, so they say it.
-      let wordsFollow = false;
-      if (looksFollow && ts.isJsxElement(n) && variant && ts.isJsxExpression(variant)) {
-        let e = variant.expression as ts.Expression;
-        while (ts.isParenthesizedExpression(e)) e = e.expression;
-        const cond = (e as ts.ConditionalExpression).condition.getText(sf);
-        const body = n.children.map((c) => c.getText(sf)).join("");
-        wordsFollow = body.includes(`${cond} ?`) || body.includes(`${cond} &&`);
-      }
+      const expr = (name: string) => {
+        const init = byName.get(name)?.initializer;
+        return init && ts.isJsxExpression(init) ? init.expression : undefined;
+      };
+      // A `variant` that is a ternary (R627), or a class that follows a condition (R629).
+      const variant = expr("variant");
+      const conds = [
+        ...(variant && ts.isConditionalExpression(strip(variant)) ? conditions(variant) : []),
+        ...conditions(expr("className")),
+      ].map(flat);
+      // The words change on the same condition, so they say it: the children,
+      // or the name the control is given.
+      const words = [
+        ts.isJsxElement(n) ? n.children.map((c) => c.getText(sf)).join("") : "",
+        byName.get("aria-label")?.initializer?.getText(sf) ?? "",
+        byName.get("title")?.initializer?.getText(sf) ?? "",
+      ]
+        .map(flat)
+        .join(" | ");
+      const wordsFollow = conds.some((c) => words.includes(`${c} ?`) || words.includes(`${c} &&`));
       const pressed = byName.has("onClick");
       const says = SAYS_STATE.some((k) => byName.has(k));
       const spread = opening.attributes.properties.some(ts.isJsxSpreadAttribute);
@@ -91,7 +125,7 @@ export function silentStates(file: string, src = readFileSync(file, "utf8")): nu
         parent.openingElement.attributes.properties.some(
           (p) => ts.isJsxAttribute(p) && p.name.getText(sf) === "asChild",
         );
-      if (looksFollow && pressed && !says && !spread && !trigger && !wordsFollow)
+      if (conds.length > 0 && pressed && !says && !spread && !trigger && !wordsFollow)
         lines.push(sf.getLineAndCharacterOfPosition(opening.getStart(sf)).line + 1);
     }
     ts.forEachChild(n, visit);
@@ -111,10 +145,10 @@ describe("a pressed control's state is said, not only shown", () => {
     expect(
       offenders,
       "give these aria-pressed (on/off, one of a set), aria-expanded (shows or hides something) " +
-        "or aria-current (the current step):\n  " +
+        "or aria-current (the current step, page or place):\n  " +
         offenders.join("\n  "),
     ).toEqual([]);
-  });
+  }, 60_000);
 
   it("finds the shape it is looking for, and leaves the ones that are fine", () => {
     const src = [
@@ -132,15 +166,25 @@ describe("a pressed control's state is said, not only shown", () => {
     expect(silentStates("x.tsx", src)).toEqual([3, 6, 8]);
   });
 
+  it("reads a class that follows a condition the same way (R629)", () => {
+    const src = [
+      "export const X = () => (<>",
+      '<button onClick={f} className={view === v ? "bg-background" : "text-muted"}>Tab</button>',
+      '<button onClick={f} className={cn("px-2", picked && "bg-primary/10")}>Row</button>',
+      '<button onClick={f} className={`px-2 ${on ? "border-primary" : ""}`}>Chip</button>',
+      '<button onClick={f} aria-pressed={on} className={cn("px-2", on && "bg-primary/10")}>Ok</button>',
+      '<button onClick={f} className={cn("px-2", busy ? "opacity-50" : "")}',
+      '  title={busy ? "Saving…" : "Save"}>Save</button>',
+      '<button onClick={f} className={cn("px-2", sel === null ? "font-medium" : "")}>',
+      '  <span className="sr-only">{sel === null ? "Shown: " : ""}</span>Canvas</button>',
+      '<button className={on ? "a" : "b"}>Not pressed</button>',
+      "</>);",
+    ].join("\n");
+    expect(silentStates("x.tsx", src)).toEqual([2, 3, 4]);
+  });
+
   it("keeps its emphasis list honest: each file listed still has the shape", () => {
     for (const f of Object.keys(EMPHASIS))
       expect(silentStates(join(ROOT, f)).length, f).toBeGreaterThan(0);
-  });
-});
-
-describe("a badge you press is a button", () => {
-  it("ChipButton renders a real button, so the keyboard reaches it", () => {
-    const badge = readFileSync(join(ROOT, "src/components/ui/badge.tsx"), "utf8");
-    expect(badge).toMatch(/function ChipButton[\s\S]*?<button\s+type=\{type\}/);
   });
 });

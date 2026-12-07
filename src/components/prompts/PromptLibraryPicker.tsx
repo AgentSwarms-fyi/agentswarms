@@ -217,6 +217,7 @@ export function PromptLibraryPicker({
                     const isActive = preview?.id === p.id;
                     return (
                       <button
+                        aria-pressed={isActive}
                         key={p.id}
                         type="button"
                         onClick={() => setPreviewId(p.id)}

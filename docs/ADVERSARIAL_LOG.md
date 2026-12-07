@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R629: a choice shown by a class, which R627's scan did not read
+
+**Why this round.** R628 found the Data Catalog's Catalog / Workbench switch showing the open view by colour alone, past R627's scan, because its look came from a conditional class and the scan read only a conditional `variant`. The same scan over classes (`a ? "x" : "y"`, `a && "x"`, inside `cn(…)` or a template) found 64 more.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| 64 buttons showed the chosen one by a class alone | S4 | The picked row of master-detail lists (agent versions, ML experiments, evaluation datasets and runs, ontology types, links, values and interfaces, SQL models, workflow runs, MCP builder tools, prompt library, image playground history, model fallback choices), filters (Catalog sources, ML tasks, Analytics presets, BI workspaces and folders), one-of-a-set cards (new ML model goal, target, task, tuning; ETL mode and template; monitor kind; schedule kind; add-source kind; MCP template), swatches, chart type, date grain, a sort header, wizard steps, dashboard page tabs, a drill-down trail, two detail toggles |
+| An ontology's problem list told problems from suggestions by colour alone | S4 | Rose for an error, grey for a suggestion, and nothing else on the row |
+| An embed key's signed-viewers button showed "required" by colour alone | S4 | Tinted when the key requires signed viewers; its name did not change |
+
+**What changed.** `aria-pressed` on the 56 picks, filters and toggles; `aria-current` `step` on wizard steps, `page` on a dashboard's page tabs (embed and share), `location` on the drill trail; `aria-expanded` on the semantic model's detail toggles. The problem rows carry a screen-reader-only Problem / Suggestion; the signed-viewers name ends ": required" when it is. `stateNotByColourAlone.test.ts` reads conditions in `className` as well as `variant`, and counts words that follow the same condition in the control's `aria-label` or `title` as well as its children.
+
 ### 2026-12-07 — R628: hints that sent people to a page by a name it no longer has
 
 **Why this round.** Checking the Quickstart's data step against the agent form, the SQL query tool's empty state said "Upload a CSV in Data & SQL Agents". The menu has no such page; it is Data engineering → Data Catalog, and the upload is its Workbench's Upload data.

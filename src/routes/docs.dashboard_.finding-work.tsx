@@ -262,6 +262,17 @@ function DashboardFindingDoc() {
         like Agent Chat&apos;s inspector, says whether the panel is open.
       </P>
       <P>
+        Lists work the same way. The row you have picked in a list that opens its details beside it
+        (an agent&apos;s versions, ML experiments, an evaluation&apos;s datasets and runs, an
+        ontology&apos;s types and links, SQL models) is read as pressed, and so is the source you
+        filtered the Catalog to. A wizard&apos;s steps say which one you are on, a shared
+        dashboard&apos;s page tabs say which page is open, and a chart&apos;s drill-down trail says
+        which level you are looking at. The Data Catalog&apos;s <strong>Catalog</strong> and{" "}
+        <strong>Workbench</strong> switch says which view is showing. In an ontology&apos;s problem
+        list a screen reader reads each row starting with <em>Problem</em> or <em>Suggestion</em>,
+        which only its colour used to show.
+      </P>
+      <P>
         Small chips you press are buttons too, so Tab reaches them and Enter or Space presses them:
         the AI Model Catalog&apos;s kind and provider filters, the suggested models under an
         agent&apos;s <strong>Model</strong> box, the <strong>Metrics</strong> and{" "}

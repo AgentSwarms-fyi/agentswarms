@@ -494,6 +494,7 @@ function AnalyticsPage() {
             <div className="inline-flex rounded-md border border-border bg-background p-0.5">
               {PRESETS.map((p) => (
                 <button
+                  aria-pressed={preset === p.id}
                   key={p.id}
                   type="button"
                   onClick={() => setPreset(p.id)}

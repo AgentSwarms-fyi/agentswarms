@@ -165,6 +165,7 @@ function MlPage() {
         <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
           {(["all", ...ML_TASKS] as const).map((t) => (
             <button
+              aria-pressed={task === t}
               key={t}
               type="button"
               onClick={() => setTask(t)}

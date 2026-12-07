@@ -1350,6 +1350,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Picked rows, steps and tabs say which is current** (R629). R627's check
+  read a button's `variant`; sixty-four buttons showed what was chosen with a
+  class instead, so a screen reader could not tell: the picked row in lists
+  that open details beside them (agent versions, ML experiments, evaluation
+  datasets and runs, an ontology's elements, SQL models, workflow runs, MCP
+  tools), Catalog's source filter, the ML Models page's task filter,
+  Analytics' date presets, a new ML model's goal, target and task, ETL's
+  mode and templates, a monitor's kind, BI's workspace and folder filters,
+  colour and accent swatches, chart types and date grain. They say pressed;
+  wizard steps, a shared dashboard's page tabs and a chart's drill-down
+  trail say which is current; a semantic model's detail toggles say whether
+  they are open. An ontology's problem list says Problem or Suggestion on
+  each row, and an embed key's signed-viewers button says when they are
+  required. The check now reads classes as well as variants.
+
 - **Hints send you to pages that exist** (R628). An agent's SQL query tool,
   with no tables yet, said "Upload a CSV in Data & SQL Agents", a page the
   menu has not had since it became the Data Catalog. The tool told the model

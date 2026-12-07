@@ -53,6 +53,7 @@ export function BiWidgetAppearance({
           <div className="grid grid-cols-5 gap-1 px-2 pb-1.5">
             {Object.entries(WIDGET_ACCENTS).map(([id, a]) => (
               <button
+                aria-pressed={(t.accent ?? "default") === id}
                 key={id}
                 type="button"
                 title={a.label}

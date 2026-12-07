@@ -163,6 +163,7 @@ export function ModelTab() {
           aria-label="Model elements"
         >
           <button
+            aria-pressed={sel === null}
             type="button"
             onClick={() => setSel(null)}
             className={cn(
@@ -186,6 +187,7 @@ export function ModelTab() {
                   const active = sel?.kind === "type" && sel.name === t.name;
                   return (
                     <button
+                      aria-pressed={active}
                       key={t.name}
                       type="button"
                       onClick={() => setSel({ kind: "type", name: t.name })}
@@ -219,6 +221,7 @@ export function ModelTab() {
                   const n = problemsFor(`linkTypes.${l.from}.${l.name}`);
                   return (
                     <button
+                      aria-pressed={active}
                       key={`${l.from}.${l.name}`}
                       type="button"
                       onClick={() => setSel({ kind: "link", from: l.from, name: l.name })}
@@ -251,6 +254,7 @@ export function ModelTab() {
                 .filter((v) => match(v.name))
                 .map((v) => (
                   <button
+                    aria-pressed={sel?.kind === "value" && sel.name === v.name}
                     key={v.name}
                     type="button"
                     onClick={() => setSel({ kind: "value", name: v.name })}
@@ -277,6 +281,7 @@ export function ModelTab() {
                 .filter((i) => match(i.name))
                 .map((i) => (
                   <button
+                    aria-pressed={sel?.kind === "interface" && sel.name === i.name}
                     key={i.name}
                     type="button"
                     onClick={() => setSel({ kind: "interface", name: i.name })}
@@ -328,6 +333,9 @@ export function ModelTab() {
                         : "text-muted-foreground",
                     )}
                   >
+                    <span className="sr-only">
+                      {i.level === "error" ? "Problem: " : "Suggestion: "}
+                    </span>
                     <span className="font-mono">
                       {i.path.replace(
                         /^(objectTypes|linkTypes|valueTypes|interfaces|rules|actionTypes)\./,

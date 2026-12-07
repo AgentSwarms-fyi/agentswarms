@@ -210,6 +210,7 @@ function EmbedBiPage() {
           <div className="mb-3 flex items-center gap-1 overflow-x-auto pb-1">
             {pages.map((p, i) => (
               <button
+                aria-current={i === activePageIndex ? "page" : undefined}
                 key={p.id}
                 type="button"
                 onClick={() => {

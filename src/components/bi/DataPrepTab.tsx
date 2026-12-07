@@ -2390,6 +2390,7 @@ function ChipToggle({
         const on = selected.includes(c);
         return (
           <button
+            aria-pressed={on}
             key={c}
             type="button"
             onClick={() => onToggle(c, !on)}
