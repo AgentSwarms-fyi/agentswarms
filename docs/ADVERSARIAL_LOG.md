@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R630: a tutorial and a guide that had Support Copilot's router wrong
+
+**Why this round.** Checking the Quickstart's first step against the Support Copilot template, its second question ("what is our refund window?") was said to end in "a refusal rather than an invention". The template's router lists refunds as *sensitive*, and that branch goes straight to Human approval. The in-app tutorial built on the same template had the same gap and one more.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The approval tutorial said a rejected run carries on | S3 | "The run carries on either way." The runtime throws *Approval rejected* on a rejection: the run ends and nothing reaches Reply sent. Someone rejecting to be safe was told the reply would still go |
+| The approval tutorial's question reached the approval with no draft | S4 | "I was charged twice this month, can you refund one?" asks for a refund, which the router sends to a person without a draft, while the next step said to read the drafted reply |
+| The Quickstart promised a refusal | S4 | The refund question is not refused: it stops at Human approval, files *Send reply to customer* under Pending approvals and waits with no timeout, which the page did not mention |
+
+**What changed.** The tutorial asks a billing question the account assistant drafts, says a refund question goes to a person with no draft, and says what approving and rejecting each do. The Quickstart follows the sample question down the product path, sends the reader to the Router prompt, says where the refund question stops and how to reject the request it files, and what a product question the sample base does not cover does.
+
 ### 2026-12-07 — R629: a choice shown by a class, which R627's scan did not read
 
 **Why this round.** R628 found the Data Catalog's Catalog / Workbench switch showing the open view by colour alone, past R627's scan, because its look came from a conditional class and the scan read only a conditional `variant`. The same scan over classes (`a ? "x" : "y"`, `a && "x"`, inside `cn(…)` or a template) found 64 more.

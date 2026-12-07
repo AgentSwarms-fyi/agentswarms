@@ -1350,6 +1350,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The approval tutorial says what a rejection does** (R630). "Run a swarm
+  that asks before it acts" said the run carries on whether you approve or
+  reject; a rejected approval ends the run with nothing sent. Its sample
+  question asked for a refund, which Support Copilot's router sends to a
+  person with no draft, while the next step said to read the drafted reply.
+  It now asks a billing question the account assistant drafts. The
+  Quickstart's first step had the same router wrong: its refund question
+  stops at Human approval rather than being refused, and the page now says
+  so, and how to reject the request it files.
+
 - **Picked rows, steps and tabs say which is current** (R629). R627's check
   read a button's `variant`; sixty-four buttons showed what was chosen with a
   class instead, so a screen reader could not tell: the picked row in lists

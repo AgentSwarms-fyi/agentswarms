@@ -145,10 +145,30 @@ function QuickstartPage() {
       <Code lang="text">{`How does retrieval-augmented generation reduce hallucinations,
 and when should I use it instead of fine-tuning?`}</Code>
       <P>
-        Then ask something the sample base plainly does not contain —{" "}
-        <em>"what is our refund window?"</em> — and watch what it does with a question it cannot
-        answer. That contrast is the whole subject of this platform: the first answer should carry
-        citations, and the second should be a refusal rather than an invention.
+        The router calls it a <em>product</em> question, so it takes the top path: KB retrieval
+        pulls the five best passages from the sample base, the answerer writes from them and names
+        the documents it drew on, and the judge scores the draft for faithfulness, relevance and
+        completeness. A score of 0.7 or more goes straight to <strong>Reply sent</strong>.
+      </P>
+      <P>
+        Before asking anything else, click <strong>Intake router</strong> and read its{" "}
+        <strong>Router prompt</strong>. It sends each question one of three ways: <em>product</em>{" "}
+        to the knowledge base, <em>account</em> (billing, login) to an account assistant, and{" "}
+        <em>sensitive</em> (refunds, legal, security) straight to a person. So{" "}
+        <em>"what is our refund window?"</em> is not answered at all. The run stops at{" "}
+        <strong>Human approval</strong> and files a request to approve{" "}
+        <em>Send reply to customer</em>, holding only the customer's message, under the{" "}
+        <strong>Pending approvals</strong> bell. Nothing reaches Reply sent until someone approves
+        it, and the run waits as long as that takes. When you have seen it, press{" "}
+        <strong>Reject</strong> there: the run ends with <em>Approval rejected</em>.
+      </P>
+      <P>
+        A product question the sample base does not cover goes the top way, and the answerer is told
+        to say plainly that its sources do not cover it rather than invent an answer. If the judge
+        scores that below 0.7, it waits at Human approval too instead of going out. That is the
+        whole subject of this platform in one graph: answers that carry their sources, and the
+        questions a model should not settle alone handed to a person. Every run here makes real
+        model calls on your provider.
       </P>
 
       <H2 id="step-2">2. Give the platform something to work with</H2>

@@ -244,14 +244,14 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "run",
         title: "Run it on a billing question",
-        how: "Replace the example with a billing question, such as “I was charged twice this month, can you refund one?”, and choose Run. It drafts a reply, then stops before sending it.",
+        how: "Ask a billing question, such as “I was charged twice this month. What should I do?”, and choose Run. The account assistant drafts a reply, then the run stops before sending it. (Ask for a refund and it goes to a person with no draft.)",
         link: { to: "/swarms" },
         cta: "Open Agent Swarms",
       },
       {
         id: "answer",
         title: "Answer it in the approvals inbox",
-        how: "Open the approvals inbox at the top of the page, read the drafted reply, and approve or reject it. The run carries on either way.",
+        how: "Open Pending approvals (the bell at the top of the page), read the customer's message and the drafted reply, and approve or reject it. Approve, and the run carries on to Reply sent; reject, and it ends there with nothing sent.",
         link: { to: "/swarms" },
         cta: "Open Agent Swarms",
       },
