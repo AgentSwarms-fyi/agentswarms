@@ -475,12 +475,13 @@ Always state which source you used.`}</Code>
           ],
           [
             "A model you expected is missing",
-            "A model rule limits this user or group",
+            "A model rule limits this user or one of their groups, or the workspace denies every model no rule allows",
             <>
-              <DocLink key="d" to="/docs/iam">
+              <strong key="d">Admin → IAM → Access → Model access</strong> lists the rules; whether
+              the default is allow or deny is under <strong key="e">Settings</strong>. See{" "}
+              <DocLink key="f" to="/docs/iam">
                 Access control
-              </DocLink>{" "}
-              → Access → model rules
+              </DocLink>
             </>,
           ],
         ]}
