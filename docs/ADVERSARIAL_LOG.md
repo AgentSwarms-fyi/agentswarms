@@ -109,6 +109,23 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R635: a judge's temperature, on the canvas and deployed
+
+**Why this round.** R634 diffed the fields the two executors read across whole files. This round diffed them node kind by node kind, which a whole-file diff misses when two kinds read the same field. The evaluate and extract blocks on the canvas read `temperature` with their own fallback, 0.1. The server read it once, in its chat wrapper, with 0.4 for every kind.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An evaluate or extract node with no temperature ran at 0.1 on the canvas and 0.4 deployed | S3 | A judge scored more loosely once deployed, and in a swarm eval, which runs on the same engine. An extraction varied more between runs. Tested on the canvas, it looked steadier than it was |
+| Embedded swarms ran them at 0.4 too | S4 | `/api/embed/chat` loads each node's config itself and kept its own 0.4 fallback |
+| The inspector said 0.40 for both | S4 | The slider showed `data.temperature ?? 0.4`, so on the canvas it named a temperature the node did not run at |
+
+**What changed.**
+- `nodeTemperature` (`swarmGraph.ts`) is the one rule: the node's own value, or 0.1 for evaluate and extract and 0.4 for the rest.
+- The canvas, the server executor, the embed chat and the inspector's slider all read it.
+- `swarmExecutorParity.test.ts` pins every caller and forbids a fallback of their own. `swarmGraph.test.ts` pins the rule.
+- `nodeConfigReachable.test.ts` now counts a control's `onChange({ field: … })` as binding that field, since the slider no longer reads `data.temperature` directly.
+- The Swarm nodes guide gives both defaults, and says on evaluate and extract why they start low.
+
 ### 2026-12-07 — R634: what a deployed agent or Evaluate node was never told
 
 **Why this round.** After R633, every field the canvas reads was diffed against the server executor's. Six came back canvas-only, and `knowledgeBaseId` was read by the server only for the tool and retrieve nodes. `approvalTimeoutMs` is by design: a deployed run parks at an approval, and the docs say so. Memory is off for headless runs by design. `agentId` is always null: an import copies the agent into the node and clears it, and nothing else sets it. The other four are real: an agent node's **Knowledge base**, **Re-ranker** and **Skills**, and an Evaluate node's **Custom instructions for the judge**. The canvas sends the agent node's three to `/api/chat`. The headless call sends none of them. Even if it had, `/api/chat` resolved skills and the knowledge-base search only for a caller with a user token, which an internal run never has.

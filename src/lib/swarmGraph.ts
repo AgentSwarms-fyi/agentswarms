@@ -102,6 +102,28 @@ export function nodeCallTimeoutMs(d: { nodeTimeoutMs?: number | null }): number 
   return Math.min(raw, MAX_NODE_TIMEOUT_MS);
 }
 
+/** A node's temperature when it sets none. */
+export const DEFAULT_NODE_TEMPERATURE = 0.4;
+/** Judging and extracting want the same answer twice, so they start lower. */
+export const PRECISE_NODE_TEMPERATURE = 0.1;
+const PRECISE_KINDS = new Set(["evaluate", "extract"]);
+
+/**
+ * The temperature a node's model call runs at: its own, or the default for
+ * its kind — 0.1 for evaluate and extract, 0.4 for the rest.
+ *
+ * FOUND IN R635. The canvas ran an evaluate or extract node with no
+ * temperature at 0.1, a deployed run at 0.4, and the inspector's slider said
+ * 0.40 for both. A judge that scores more loosely once deployed is the
+ * difference nobody looks for. All three read it from here.
+ */
+export function nodeTemperature(d: { kind?: string; temperature?: number | null }): number {
+  if (typeof d.temperature === "number" && Number.isFinite(d.temperature)) return d.temperature;
+  return PRECISE_KINDS.has(String(d.kind ?? ""))
+    ? PRECISE_NODE_TEMPERATURE
+    : DEFAULT_NODE_TEMPERATURE;
+}
+
 /**
  * May a failed node be skipped past, leaving its fallback in state?
  *

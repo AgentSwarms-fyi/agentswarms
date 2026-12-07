@@ -189,8 +189,8 @@ function SwarmsNodesPage() {
           },
           {
             name: "Temperature",
-            body: "0 for anything mechanical, as on an agent.",
-            default: "0.40",
+            body: "0 for anything mechanical, as on an agent. The slider shows what the node runs at, unset included, on the canvas, in a deployed run and embedded alike.",
+            default: "0.40; 0.10 on evaluate and extract, which should give the same answer twice",
             limits: "0 to 1 on the slider.",
           },
           {
@@ -402,7 +402,11 @@ function SwarmsNodesPage() {
       </P>
 
       <H3 id="n-evaluate">evaluate</H3>
-      <P>LLM-as-a-judge scoring. Five metrics ship enabled, with these default weights:</P>
+      <P>
+        LLM-as-a-judge scoring. The judge runs at temperature 0.10 unless you move the slider, so
+        the same answer scores the same way twice. Five metrics ship enabled, with these default
+        weights:
+      </P>
       <Table
         headers={["Metric", "Weight", "Checks"]}
         rows={[
@@ -603,7 +607,10 @@ Path:    data.id`}</Code>
       </Callout>
 
       <H3 id="n-extract">extract</H3>
-      <P>LLM structured output. Produces a JSON object matching a schema you declare.</P>
+      <P>
+        LLM structured output. Produces a JSON object matching a schema you declare, at temperature
+        0.10 unless you move the slider.
+      </P>
       <FieldList
         items={[
           {

@@ -95,6 +95,7 @@ import {
 } from "@/components/templates/TemplateInsert";
 import { useInsertAtCaret } from "@/hooks/use-insert-at-caret";
 import { swarmVarNames, type SwarmTemplateVar } from "@/lib/swarmTemplateVars";
+import { nodeTemperature } from "@/lib/swarmGraph";
 import { cn } from "@/lib/utils";
 
 /** A connected MCP server, with the tools its last probe listed. */
@@ -939,10 +940,12 @@ export function NodeInspector({
               </p>
             </Section>
 
-            <Section label={`Temperature: ${(data.temperature ?? 0.4).toFixed(2)}`}>
+            {/* What the node runs at, unset included: 0.10 for evaluate and
+                extract, 0.40 otherwise (R635). It said 0.40 for every kind. */}
+            <Section label={`Temperature: ${nodeTemperature(data).toFixed(2)}`}>
               <Slider
                 aria-label="Temperature"
-                value={[data.temperature ?? 0.4]}
+                value={[nodeTemperature(data)]}
                 min={0}
                 max={1}
                 step={0.05}

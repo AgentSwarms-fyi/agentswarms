@@ -70,8 +70,15 @@ const typeStart = runtime.indexOf("export type SwarmNodeData = {");
 const typeBody = runtime.slice(typeStart, runtime.indexOf("\n};", typeStart));
 const declared = [...typeBody.matchAll(/^\s{2}(\w+)\??:/gm)].map((m) => m[1]);
 
-/** Fields the inspector binds a control to. */
-const bound = new Set([...inspector.matchAll(/\bdata\.(\w+)/g)].map((m) => m[1]));
+/**
+ * Fields the inspector binds a control to: read as `data.foo`, or written by a
+ * control as `onChange({ foo: … })`. The Temperature slider shows
+ * `nodeTemperature(data)` (R635), so it binds by what it writes.
+ */
+const bound = new Set([
+  ...[...inspector.matchAll(/\bdata\.(\w+)/g)].map((m) => m[1]),
+  ...[...inspector.matchAll(/onChange\(\{\s*(\w+):/g)].map((m) => m[1]),
+]);
 
 /** Read as a property — `node.data.foo`, `d.foo` — rather than merely declared. */
 const isRead = (field: string) => new RegExp(`\\.${field}\\b`).test(consumers);

@@ -222,3 +222,29 @@ describe("a node's Retries hold on both executors", () => {
     );
   });
 });
+
+// FOUND IN R635. An evaluate or extract node with no temperature ran at 0.1
+// on the canvas and 0.4 deployed or embedded, and the inspector said 0.40.
+describe("a node's temperature is one rule everywhere", () => {
+  const embed = readFileSync("src/routes/api/embed.chat.ts", "utf8");
+  const inspector = readFileSync("src/components/swarms/NodeInspector.tsx", "utf8");
+
+  it("every path that runs or shows a node reads nodeTemperature", () => {
+    expect(canvas.match(/temperature: nodeTemperature\(node\.data\),/g)?.length).toBe(3);
+    expect(server).toMatch(/temperature: nodeTemperature\(d\),/);
+    expect(embed).toMatch(/temperature: nodeTemperature\(d\),/);
+    expect(inspector).toMatch(
+      /label=\{`Temperature: \$\{nodeTemperature\(data\)\.toFixed\(2\)\}`\}/,
+    );
+    expect(inspector).toMatch(/value=\{\[nodeTemperature\(data\)\]\}/);
+  });
+
+  it("none keeps a default of its own", () => {
+    for (const src of [canvas, server, embed]) {
+      expect(src).not.toMatch(
+        /typeof (node\.data|d)\.temperature === "number" \? (node\.data|d)\.temperature : 0\.\d/,
+      );
+    }
+    expect(inspector).not.toMatch(/data\.temperature \?\? 0\.4/);
+  });
+});

@@ -16,6 +16,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { nodeTemperature } from "@/lib/swarmGraph";
 import { touchEmbedKey, validateEmbedKey } from "@/utils/embed.server";
 import { rateLimitedGlobal } from "@/utils/rateLimit.server";
 import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
@@ -282,7 +283,8 @@ async function resolveConfig(
       systemPrompt,
       provider: (d.provider || "openrouter") as ProviderId,
       model: d.model || "",
-      temperature: typeof d.temperature === "number" ? d.temperature : 0.4,
+      // The canvas's rule (R635): 0.1 for an evaluate or extract node left unset.
+      temperature: nodeTemperature(d),
       maxTokens: 8192,
       kbIds: [...new Set(kbIds)],
       reranker:

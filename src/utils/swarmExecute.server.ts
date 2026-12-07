@@ -39,6 +39,7 @@ import {
   clampIters,
   indexEdges,
   nodeCallTimeoutMs,
+  nodeTemperature,
   retryPolicyOf,
   FOREACH_DEFAULT_ITEMS,
   FOREACH_MAX_ITEMS,
@@ -181,7 +182,9 @@ async function serverChat(args: {
       provider: d.provider || undefined,
       model: d.model || undefined,
       systemPrompt: args.systemPrompt,
-      temperature: typeof d.temperature === "number" ? d.temperature : 0.4,
+      // One rule with the canvas and the inspector (R635): 0.1 for evaluate
+      // and extract when unset, which ran at 0.4 here.
+      temperature: nodeTemperature(d),
       maxTokens: 8192,
       messages: [
         ...(args.history ?? []).map((h) => ({ role: h.role, content: h.content })),

@@ -32,6 +32,7 @@ import {
   clampIters,
   indexEdges,
   nodeCallTimeoutMs,
+  nodeTemperature,
   retryPolicyOf,
   topoLevelIds,
   FOREACH_DEFAULT_ITEMS,
@@ -773,7 +774,7 @@ async function callAgentImpl(
         provider,
         model,
         systemPrompt: node.data.systemPrompt || "",
-        temperature: typeof node.data.temperature === "number" ? node.data.temperature : 0.4,
+        temperature: nodeTemperature(node.data),
         maxTokens: 8192,
         messages: messagesPayload,
         agentId: node.data.agentId || undefined,
@@ -1825,7 +1826,7 @@ export async function runSwarm(
               systemPrompt: sys,
               provider: node.data.provider,
               model: node.data.model,
-              temperature: typeof node.data.temperature === "number" ? node.data.temperature : 0.1,
+              temperature: nodeTemperature(node.data),
             },
           };
           const result = await callAgent(
@@ -2018,7 +2019,7 @@ Evaluate the candidate output above against each metric and return the JSON scor
               // No model on the node: the instance default evaluates.
               provider: node.data.provider,
               model: node.data.model,
-              temperature: typeof node.data.temperature === "number" ? node.data.temperature : 0.1,
+              temperature: nodeTemperature(node.data),
             },
           };
 

@@ -23,6 +23,9 @@ import {
   MAX_RETRIES,
   MAX_RETRY_DELAY_MS,
   nodeCallTimeoutMs,
+  nodeTemperature,
+  PRECISE_NODE_TEMPERATURE,
+  DEFAULT_NODE_TEMPERATURE,
   retryPolicyOf,
   SkipTracker,
   topoLevelIds,
@@ -301,5 +304,28 @@ describe("nodeCallTimeoutMs (R633)", () => {
     expect(nodeCallTimeoutMs({ nodeTimeoutMs: 3_600_000 })).toBe(MAX_NODE_TIMEOUT_MS);
     expect(nodeCallTimeoutMs({ nodeTimeoutMs: -5 })).toBe(240_000);
     expect(nodeCallTimeoutMs({ nodeTimeoutMs: Number.NaN })).toBe(240_000);
+  });
+});
+
+describe("nodeTemperature (R635)", () => {
+  it("keeps a temperature the node sets, 0 included", () => {
+    expect(nodeTemperature({ kind: "evaluate", temperature: 0.7 })).toBe(0.7);
+    expect(nodeTemperature({ kind: "agent", temperature: 0 })).toBe(0);
+  });
+
+  it("starts an evaluate or extract node at 0.1 when it sets none", () => {
+    expect(nodeTemperature({ kind: "evaluate" })).toBe(PRECISE_NODE_TEMPERATURE);
+    expect(nodeTemperature({ kind: "extract", temperature: null })).toBe(0.1);
+  });
+
+  it("starts every other node at 0.4", () => {
+    for (const kind of ["agent", "condition", "router", "loop", "foreach", undefined]) {
+      expect(nodeTemperature({ kind })).toBe(DEFAULT_NODE_TEMPERATURE);
+    }
+    expect(DEFAULT_NODE_TEMPERATURE).toBe(0.4);
+  });
+
+  it("ignores a value that is not a number", () => {
+    expect(nodeTemperature({ kind: "extract", temperature: Number.NaN })).toBe(0.1);
   });
 });

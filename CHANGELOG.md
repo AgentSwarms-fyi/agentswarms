@@ -1350,6 +1350,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A judge scores the same way on the canvas and deployed** (R635). An
+  Evaluate or Extract node with no temperature of its own ran at 0.1 on the
+  canvas, but at 0.4 in a deployed run, a swarm eval and an embedded swarm,
+  and the inspector's slider said 0.40 for both. One rule now sets it
+  everywhere: the node's own value, or 0.1 for Evaluate and Extract and 0.4
+  for every other node. The slider shows the value the node runs at.
+
 - **A deployed agent node searches its knowledge base, and keeps its skills**
   (R634). A run started by an API key or a schedule never sent an agent
   node's knowledge base, re-ranker or skills, so a node that answered from its
