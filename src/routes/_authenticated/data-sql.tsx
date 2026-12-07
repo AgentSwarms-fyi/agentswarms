@@ -1917,6 +1917,7 @@ function DataSqlPage({
                   className="h-7 w-7 bg-primary hover:bg-primary/90 text-primary-foreground"
                   onClick={() => handleBiSend()}
                   disabled={biBusy || !biInput.trim()}
+                  aria-label="Ask the question"
                 >
                   {biBusy ? (
                     <Loader2 className="h-3 w-3 animate-spin" />

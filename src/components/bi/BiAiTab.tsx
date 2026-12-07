@@ -310,6 +310,7 @@ export function BiAiTab({
           size="icon"
           className="h-9 w-9"
           onClick={() => void sendQuestion()}
+          aria-label="Ask the question"
           disabled={aiBusy || !question.trim() || schemaLoading}
         >
           {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

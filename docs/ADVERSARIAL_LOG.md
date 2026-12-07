@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R626: picture-only buttons whose picture changes had no name
+
+**Why this round.** Found checking the IAM guide against the Add user dialog on 8080: reading the dialog's accessibility tree, the button beside **Generate** had no name.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The copy-password button was read as "button" | S4 | Its only child was `{copied ? <Check /> : <Copy />}`. `iconButtonNames.test.ts` looked for a button whose single child is an icon, so a choice between two icons passed as named. Widened, the scan found eleven more: three embeds' Send (the public face of an agent, analyst or dashboard), the BI tab's and SQL page's Ask, Prompt Compare's Send, Create workspace, and copy buttons for an API key, a webhook secret, the Teams endpoint, SSO and SCIM fields, and an MCP server's URL and key |
+| Invite by email / Set a password did not say which was chosen | S4 | Two buttons whose colour alone marked the chosen one; no `aria-pressed` |
+| The page-wide sweep could not see either | — | The dialog is not in the page until **Add user** is pressed; R619's in-page sweep counts what is rendered |
+
+**What changed.** Each of the twelve buttons has an `aria-label` saying what it does (a copy button says so once copied); `CopyRow` on the MCP builder takes a `name`, never the value, since one value is a key. The mode buttons carry `aria-pressed`. The scanner now follows a conditional to icons on both sides; its fixture covers that and a conditional with text. `iamAddUserDialog.test.ts` holds the dialog's names and state.
+
 ### 2026-12-06 — R625: a picture too big for a report was dropped without a word
 
 **Why this round.** Found writing the Paginated reports guide's field list for the Picture block from the editor's code: the file box's handler returned early when the picture was over the limit.

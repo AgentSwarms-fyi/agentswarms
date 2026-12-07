@@ -683,6 +683,7 @@ function UsersTab({
                 type="button"
                 size="sm"
                 variant={mode === "invite" ? "default" : "outline"}
+                aria-pressed={mode === "invite"}
                 onClick={() => setMode("invite")}
               >
                 Invite by email
@@ -691,6 +692,7 @@ function UsersTab({
                 type="button"
                 size="sm"
                 variant={mode === "password" ? "default" : "outline"}
+                aria-pressed={mode === "password"}
                 onClick={() => setMode("password")}
               >
                 Set a password
@@ -740,6 +742,7 @@ function UsersTab({
                     variant="outline"
                     size="sm"
                     disabled={!password}
+                    aria-label={copied ? "Password copied" : "Copy the password"}
                     onClick={() => {
                       void navigator.clipboard.writeText(password);
                       setCopied(true);
@@ -2350,6 +2353,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
           type="button"
           variant="outline"
           size="sm"
+          aria-label={copied ? `${label} copied` : `Copy ${label}`}
           onClick={() => {
             void navigator.clipboard.writeText(value);
             setCopied(true);

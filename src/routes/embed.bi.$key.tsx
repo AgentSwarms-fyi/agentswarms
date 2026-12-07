@@ -336,6 +336,7 @@ function EmbedBiPage() {
                   className="h-8 w-8"
                   onClick={() => void ask()}
                   disabled={busy || !question.trim()}
+                  aria-label="Ask the question"
                 >
                   {busy ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

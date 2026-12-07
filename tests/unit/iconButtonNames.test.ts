@@ -37,6 +37,21 @@ function unnamedIconButtons(file: string): number[] {
       if (name && !name.startsWith("type ")) icons.add(name);
     }
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tagOf = (n: ts.Node): string | null =>
+    ts.isJsxSelfClosingElement(n)
+      ? n.tagName.getText(sf)
+      : ts.isJsxElement(n)
+        ? n.openingElement.tagName.getText(sf)
+        : null;
+  // An icon, or a choice between icons: `{copied ? <Check /> : <Copy />}` is
+  // still a button with nothing but a picture in it (R626: IAM's Copy button).
+  const onlyIcons = (n: ts.Node): boolean => {
+    if (ts.isParenthesizedExpression(n)) return onlyIcons(n.expression);
+    if (ts.isJsxExpression(n)) return !!n.expression && onlyIcons(n.expression);
+    if (ts.isConditionalExpression(n)) return onlyIcons(n.whenTrue) && onlyIcons(n.whenFalse);
+    const tag = tagOf(n);
+    return !!tag && icons.has(tag);
+  };
   const lines: number[] = [];
   const visit = (n: ts.Node) => {
     if (ts.isJsxElement(n)) {
@@ -48,13 +63,7 @@ function unnamedIconButtons(file: string): number[] {
         const spread = props.some(ts.isJsxSpreadAttribute);
         const kids = n.children.filter((c) => !(ts.isJsxText(c) && !c.text.trim()));
         const only = kids.length === 1 ? kids[0] : null;
-        const iconTag =
-          only && ts.isJsxSelfClosingElement(only)
-            ? only.tagName.getText(sf)
-            : only && ts.isJsxElement(only)
-              ? only.openingElement.tagName.getText(sf)
-              : null;
-        if (iconTag && icons.has(iconTag) && !named && !spread && !attrs.includes("asChild")) {
+        if (only && onlyIcons(only) && !named && !spread && !attrs.includes("asChild")) {
           lines.push(sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
         }
       }
@@ -79,10 +88,10 @@ describe("icon-only buttons", () => {
     const tmp = join(ROOT, "tests/unit/__fixtures__icon-button.tsx");
     writeFileSync(
       tmp,
-      'import { Trash2 } from "lucide-react";\nexport const X = () => (<>\n<Button onClick={f}><Trash2 /></Button>\n<Button aria-label="Delete it"><Trash2 /></Button>\n</>);\n',
+      'import { Trash2, Check, Copy } from "lucide-react";\nexport const X = () => (<>\n<Button onClick={f}><Trash2 /></Button>\n<Button aria-label="Delete it"><Trash2 /></Button>\n<Button onClick={g}>{done ? <Check /> : <Copy />}</Button>\n<Button onClick={g}>{done ? <Check /> : "Copy"}</Button>\n</>);\n',
     );
     try {
-      expect(unnamedIconButtons(tmp)).toEqual([3]);
+      expect(unnamedIconButtons(tmp)).toEqual([3, 5]);
     } finally {
       unlinkSync(tmp);
     }

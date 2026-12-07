@@ -204,6 +204,7 @@ export function TeamsTab() {
               <Button
                 variant="outline"
                 size="sm"
+                aria-label={copied ? "Messaging endpoint copied" : "Copy the messaging endpoint"}
                 onClick={() => {
                   void navigator.clipboard.writeText(endpoint);
                   setCopied(true);

@@ -147,8 +147,9 @@ function IamPage() {
             limits: "At least 8 characters",
             body: (
               <>
-                Type one, or <strong>Generate</strong> a random 16 characters; the button beside it
-                copies it. It is not emailed: give it to them another way.
+                Type one, or <strong>Generate</strong> a random 16 characters; the copy icon beside
+                it (<em>Copy the password</em> to a screen reader) puts it on the clipboard. It is
+                not emailed: give it to them another way.
               </>
             ),
           },

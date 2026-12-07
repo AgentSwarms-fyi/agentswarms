@@ -194,6 +194,7 @@ export function BiWorkspaceManager({
                 className="h-8 gap-1"
                 onClick={() => void create()}
                 disabled={creating}
+                aria-label="Create the workspace"
               >
                 {creating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

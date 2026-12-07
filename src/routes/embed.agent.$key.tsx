@@ -224,6 +224,7 @@ function EmbedAgentPage() {
           className="h-10 w-10"
           onClick={() => void send()}
           disabled={busy || !input.trim()}
+          aria-label="Send the message"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>

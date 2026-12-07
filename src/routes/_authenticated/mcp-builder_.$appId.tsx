@@ -121,7 +121,8 @@ const editorTheme = EditorView.theme({
   ".cm-activeLine": { backgroundColor: "transparent" },
 });
 
-function CopyRow({ value }: { value: string }) {
+// `name` says what is copied; never the value itself (one of them is a key).
+function CopyRow({ value, name }: { value: string; name: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -132,6 +133,7 @@ function CopyRow({ value }: { value: string }) {
         size="sm"
         variant="secondary"
         className="h-7 shrink-0 gap-1 text-xs"
+        aria-label={copied ? `Copied the ${name}` : `Copy the ${name}`}
         onClick={() => {
           void navigator.clipboard.writeText(value);
           setCopied(true);
@@ -1133,7 +1135,7 @@ function AccessTab({
         </div>
         {app.is_public ? (
           <>
-            <CopyRow value={publicUrl} />
+            <CopyRow value={publicUrl} name="public URL" />
             <p className="text-[11px] leading-relaxed text-muted-foreground">
               Anyone holding a key below can call this from anywhere. Point an MCP client at the URL
               with <code>Authorization: Bearer mcps_…</code>.
@@ -1297,7 +1299,7 @@ function AccessTab({
               revoked and replaced.
             </DialogDescription>
           </DialogHeader>
-          {minted && <CopyRow value={minted} />}
+          {minted && <CopyRow value={minted} name="key" />}
           <DialogFooter>
             <Button onClick={() => setMinted(null)}>Done</Button>
           </DialogFooter>

@@ -1350,6 +1350,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Twelve picture-only buttons say what they do** (R626). In IAM's Add user
+  dialog the button beside Generate, which copies the temporary password, was
+  read out as just "button", and the two ways of adding someone (Invite by
+  email, Set a password) changed colour without saying which was chosen. The
+  check that every picture-only button has a name missed buttons whose picture
+  changes, such as a copy icon that turns into a tick; it now looks inside that
+  choice and found eleven more: the Send buttons of the three embeds, the BI
+  tab's and SQL page's Ask, Prompt Compare's Send, Create workspace, and the
+  copy buttons for a new API key and webhook secret, the Teams messaging
+  endpoint, single sign-on and SCIM settings, and an MCP server's public URL
+  and new key. Each now says what it does; the mode buttons say which is on.
 - **A picture too big for a report says so** (R625). Choosing a picture over
   about 1 MB in the report designer did nothing at all: the file box showed
   the file's name and the block stayed empty, with no word why. It now says,

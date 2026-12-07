@@ -346,6 +346,7 @@ function PromptComparePage() {
               <Button
                 onClick={handleSend}
                 disabled={!prompt.trim() || isRunning}
+                aria-label="Send the prompt"
                 size="icon"
                 className="shrink-0 h-10 w-10"
               >

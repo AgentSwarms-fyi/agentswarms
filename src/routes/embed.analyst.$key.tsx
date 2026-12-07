@@ -298,6 +298,7 @@ function EmbedAnalystPage() {
           className="h-9 w-9"
           onClick={() => void ask(question)}
           disabled={busy || !question.trim()}
+          aria-label="Ask the question"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>

@@ -254,6 +254,7 @@ function CopyField({ value, label }: { value: string; label: string }) {
           size="sm"
           variant="outline"
           className="h-8 shrink-0 text-xs"
+          aria-label={copied ? `${label} copied` : `Copy ${label}`}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(value);
