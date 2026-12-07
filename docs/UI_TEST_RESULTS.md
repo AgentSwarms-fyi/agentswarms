@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-07 — R627 and R628 on screen: chips that say they are chosen, and hints that name real pages
+
+Driven on the 8080 stack rebuilt from d4b6f80b (R626–R628), signed in as the owner, in the Browser pane.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Data Catalog | Read the Catalog / Workbench switch, then clicked **Workbench** | *Catalog* pressed and *Workbench* not; after the click, the other way round (R628) |
+| Search palette (Ctrl+K) | Typed *data & sql*, the page's old name | First result under Pages: **Data Catalog** (Data engineering). The old name still finds the page |
+| AI Model Catalog | Read the kind chips, then clicked **video (198)** | 13 chips are buttons that say whether they are pressed; *text (378)* pressed on arrival, then *video (198)* pressed and *text* not (R627). No div with a button role or a pointer cursor left on the page |
+| BI Workspace | Read the page's text | No *Data & SQL* anywhere (R628) |
+| Docs, `/docs/quickstart#step-2` | Read the step | *Data engineering → Data Catalog*, *refunds.csv* and *Allowed tables*; no *Data & SQL* |
+| Docs, `/docs/dashboard/finding-work#chosen-says-so` | Read the section | *A choice says which is chosen*, naming the AI Model Catalog's kind and provider filters and the Data Catalog's BI agent tab |
+
+Not exercised: the SQL tool's no-tables hint (this workspace has tables, so the hint does not show; `pageNamesInHints.test.ts` holds its wording). R629 and the Quickstart's rewritten steps 4 and 5 were committed after this build began and reach 8080 with the next one.
+
 ## 2026-12-07 — R624 and R625 on screen: the Default box's name, and a picture too big for a report
 
 Driven on the 8080 stack rebuilt from bf4e3cfa (R624, R625 and the reports guide's field lists), signed in as the owner, in the Browser pane.
