@@ -529,9 +529,10 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
       {
         nodeId: "approval",
         title: "Step 7 — Human approval",
-        what: "Execution pauses. The approver sees the proposed reply and approves or rejects it.",
+        what: "Execution pauses. The approver sees the customer's message, with the drafted reply when there is one (a sensitive request arrives with none), and approves or rejects it. A rejection ends the run with nothing sent.",
         why: "Human-in-the-loop is the safety valve for anything with real-world consequences.",
-        watchFor: "The node turns amber and waits — open the Approvals inbox to act.",
+        watchFor:
+          "The node turns amber and waits — open Pending approvals (the bell at the top) to act.",
         realWorldRef: {
           org: "Intercom Fin",
           label:
@@ -544,7 +545,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 8 — Output",
         what: "The approved (or auto-passed) reply is the final result of the run.",
         why: "A terminal output node is what your app or webhook reads when the swarm finishes.",
-        watchFor: "Final output in the run panel on the right.",
+        watchFor: "Final output in the run panel at the bottom of the canvas.",
       },
     ],
     caseStudies: [
@@ -1258,7 +1259,8 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 8 — Human approval (high-risk only)",
         what: "Containment (isolate host, block IP) pauses for a human to approve — a high-risk gate.",
         why: "Destructive, high-blast-radius actions should never be fully autonomous.",
-        watchFor: "The node waits amber; approve or reject from the Approvals inbox.",
+        watchFor:
+          "The node waits amber; approve or reject from Pending approvals (the bell at the top).",
         realWorldRef: {
           org: "SOAR (Tines / Torq)",
           label:
@@ -1451,7 +1453,8 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 5 — Human approval",
         what: "Execution pauses here. The approver sees the proposed reply and approves or rejects.",
         why: "Human-in-the-loop is the safety valve for any action with real-world consequences (refunds, emails, transactions).",
-        watchFor: "The node turns amber and waits — open the Approvals inbox to act.",
+        watchFor:
+          "The node turns amber and waits — open Pending approvals (the bell at the top) to act.",
         realWorldRef: {
           org: "Intercom Fin",
           label:
@@ -1464,7 +1467,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 6 — Output",
         what: "The approved reply is the final result of the run.",
         why: "A terminal output node is what your application or webhook reads when the swarm finishes.",
-        watchFor: "Final output appears in the run panel on the right.",
+        watchFor: "Final output appears in the run panel at the bottom of the canvas.",
       },
     ],
     caseStudies: [
@@ -1843,7 +1846,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 6 — Approve send",
         what: "Pauses for a human to review the email before it actually goes out.",
         why: "You almost never want an LLM emailing prospects unsupervised — approval is the safety valve.",
-        watchFor: "Node turns amber; act in the Approvals inbox.",
+        watchFor: "Node turns amber; act in Pending approvals (the bell at the top).",
       },
       {
         nodeId: "out",

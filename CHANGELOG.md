@@ -1358,7 +1358,9 @@ development branch and may be ahead of the latest tag.
   It now asks a billing question the account assistant drafts. The
   Quickstart's first step had the same router wrong: its refund question
   stops at Human approval rather than being refused, and the page now says
-  so, and how to reject the request it files.
+  so, and how to reject the request it files. The template tours sent people
+  to "the Approvals inbox" and "the run panel on the right": the bell is
+  Pending approvals, and the run panel sits at the bottom of the canvas.
 
 - **Picked rows, steps and tabs say which is current** (R629). R627's check
   read a button's `variant`; sixty-four buttons showed what was chosen with a
