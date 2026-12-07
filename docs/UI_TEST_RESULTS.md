@@ -15,6 +15,18 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-07 — R629 and the Quickstart's trace step on screen (docs only)
+
+Driven on the 8080 stack rebuilt from 62a5b179 (R629, the Quickstart's steps 4 and 5, and its model-access row), in the Browser pane, signed out: the pane's 8080 session had ended, so only the public documentation was driven.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Docs, `/docs/quickstart` step 5 | Scrolled to *Read the trace* | Four steps: *Find the turn*, *See how many calls it took*, *Open it and read the tool calls*, *Read what the model was told*, then the paragraph for a turn with no Sources box |
+| Docs, `/docs/quickstart`, *If the first run doesn't work* | Read the row for a missing model, then clicked **Access control** | The row names **Admin → IAM → Access → Model access** and the default under **Settings**; the link opens `/docs/iam` (*Access control*) |
+| Docs, `/docs/dashboard/finding-work#chosen-says-so` | Read the section | The second paragraph, *Lists work the same way*, names picked rows read as pressed, wizard steps, page tabs, the drill-down trail, the Catalog / Workbench switch and the ontology problem list's *Problem* / *Suggestion* |
+
+Not exercised: R629 in the app itself (Analytics presets, the Catalog source filter, the ML new-model wizard's current step, the ontology problem rows), which needs a signed-in session; `stateNotByColourAlone.test.ts` holds those conditions. Every page load logs *An unknown error occurred when fetching the script*: the pane refuses the service worker's script, which 8080 serves (`/sw.js`, 200, `text/javascript`); the app swallows the failure.
+
 ## 2026-12-07 — R627 and R628 on screen: chips that say they are chosen, and hints that name real pages
 
 Driven on the 8080 stack rebuilt from d4b6f80b (R626–R628), signed in as the owner, in the Browser pane.
