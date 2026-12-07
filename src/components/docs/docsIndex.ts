@@ -5317,7 +5317,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Quickstart",
     "description": "Thirty minutes, five steps. At the end you'll have an agent that answers from your own documents and data, and you'll know how to check whether its answer was honest.",
     "terms": [
+      ".xls",
+      ".xlsx",
       "OPENROUTER_API_KEY",
+      "refund_usd",
+      "refunds",
       "refunds.csv",
       "sql_query",
       "web_search"

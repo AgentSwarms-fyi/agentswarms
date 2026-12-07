@@ -757,7 +757,7 @@ export function WarehousesTab() {
           <CardHeader>
             <CardTitle className="text-base">Your connections</CardTitle>
             <CardDescription>
-              These are available on the Data &amp; SQL page and to agents with the SQL tool
+              These are available on the Data Catalog page and to agents with the SQL tool
               enabled. Queries are read-only and capped at 1,000 rows.
             </CardDescription>
           </CardHeader>

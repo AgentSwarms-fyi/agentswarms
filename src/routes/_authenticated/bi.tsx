@@ -471,7 +471,7 @@ function BiWorkspacePage() {
                       </p>
                       <p className="mt-1 max-w-md text-sm text-muted-foreground">
                         {(dashboards?.length ?? 0) === 0
-                          ? "Create a project to compose charts from your Data & SQL datasets or connected warehouses, or generate visuals with AI."
+                          ? "Create a project to compose charts from your Data Catalog datasets or connected warehouses, or generate visuals with AI."
                           : "No dashboards in this location. Create one, or move an existing dashboard here."}
                       </p>
                     </div>

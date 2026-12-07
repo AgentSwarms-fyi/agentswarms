@@ -248,6 +248,7 @@ function DataCatalogRoute() {
   const switchBtn = (v: "catalog" | "workbench", icon: React.ReactNode, label: string) => (
     <button
       type="button"
+      aria-pressed={view === v}
       onClick={() => {
         if (v === "workbench") setWbMounted(true);
         setView(v);

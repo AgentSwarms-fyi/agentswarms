@@ -34,7 +34,7 @@ export const sqlQueryTool: ToolDef = {
   function: {
     name: "sql_query",
     description:
-      "EXECUTES a read-only SQL SELECT against the user's local data tables (CSVs they uploaded in the Data & SQL Agents page) and returns the actual result rows. " +
+      "EXECUTES a read-only SQL SELECT against the user's local data tables (files they uploaded with Upload data in the Data Catalog page's Workbench) and returns the actual result rows. " +
       "You MUST call this tool whenever the user asks any question that can be answered from their structured data — top customers, totals, " +
       "averages, time-series, joins, counts, breakdowns, rankings. " +
       "DO NOT write or display SQL in your reply text — call this tool to run it and answer from the returned rows. " +
@@ -191,7 +191,7 @@ export async function runListDataTables(
   if (visible.length === 0) {
     return JSON.stringify({
       tables: [],
-      note: "No data tables found. The user can upload a CSV in the Data & SQL Agents page.",
+      note: "No data tables found. The user can upload a CSV with Upload data in the Data Catalog page's Workbench.",
     });
   }
   // Every table is listed, an oversized one included (R487). It used to fail
@@ -235,7 +235,7 @@ export async function runSqlQuery(
       error:
         allowSet && allowSet.size > 0
           ? `No tables in this agent's allow-list are available. Allowed: ${Array.from(allowSet).join(", ")}.`
-          : "User has no data tables yet. Suggest uploading a CSV in the Data & SQL Agents page.",
+          : "User has no data tables yet. Suggest uploading a CSV with Upload data in the Data Catalog page's Workbench.",
     });
   }
 

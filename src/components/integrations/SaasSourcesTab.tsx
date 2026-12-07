@@ -845,7 +845,7 @@ export function SaasSourcesTab({
                   </li>
                 </ul>
                 <p className="text-muted-foreground">
-                  Delete those datasets separately from Data &amp; SQL if you want them gone.
+                  Delete those datasets separately on the Data Catalog page if you want them gone.
                 </p>
               </div>
             </AlertDialogDescription>

@@ -263,12 +263,12 @@ function DashboardFindingDoc() {
       </P>
       <P>
         Small chips you press are buttons too, so Tab reaches them and Enter or Space presses them:
-        the model registry&apos;s kind and provider filters, the suggested models under an
+        the AI Model Catalog&apos;s kind and provider filters, the suggested models under an
         agent&apos;s <strong>Model</strong> box, the <strong>Metrics</strong> and{" "}
         <strong>Dimensions</strong> chips of a semantic model&apos;s query runner, and a saved
-        metric&apos;s name in the SQL page&apos;s BI chat, which asks its question. A button that
-        shows only a picture says what it does; the copy buttons beside a new key, an endpoint or a
-        single sign-on setting say what they copy, then <em>copied</em>.
+        metric&apos;s name on the Data Catalog&apos;s <strong>BI agent</strong> tab, which asks its
+        question. A button that shows only a picture says what it does; the copy buttons beside a
+        new key, an endpoint or a single sign-on setting say what they copy, then <em>copied</em>.
       </P>
       <P>
         Speech control relies on the same names. Saying <em>click Files per run</em> moves to the

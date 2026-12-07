@@ -35,12 +35,12 @@ describe("generationSource, when the local list is empty", () => {
     expect(g.notReady).toMatch(
       /Local datasets could not be read — injected: user_data_tables unreachable/,
     );
-    expect(g.notReady).not.toMatch(/Data & SQL/);
+    expect(g.notReady).not.toMatch(/Data Catalog/);
   });
 
   it("still says where to get data when there simply is none", () => {
-    expect(generationSource({ ...base, datasetsError: null }).notReady).toMatch(/Data & SQL/);
-    expect(generationSource(base).notReady).toMatch(/Data & SQL/);
+    expect(generationSource({ ...base, datasetsError: null }).notReady).toMatch(/Data Catalog/);
+    expect(generationSource(base).notReady).toMatch(/Data Catalog/);
   });
 
   it("does not block generation over a kept list because a re-read failed", () => {

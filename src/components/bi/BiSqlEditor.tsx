@@ -42,7 +42,7 @@ export function BiSqlEditor({
         <div className="flex flex-wrap items-center gap-1 pb-0.5">
           <span
             className="flex items-center gap-1 text-[10px] text-muted-foreground"
-            title="Certified metrics saved from Data & SQL — click to insert as a query"
+            title="Certified metrics saved from the Data Catalog — click to insert as a query"
           >
             <BadgeCheck className="h-3 w-3 text-primary" /> Metrics:
           </span>

@@ -109,13 +109,27 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R628: hints that sent people to a page by a name it no longer has
+
+**Why this round.** Checking the Quickstart's data step against the agent form, the SQL query tool's empty state said "Upload a CSV in Data & SQL Agents". The menu has no such page; it is Data engineering → Data Catalog, and the upload is its Workbench's Upload data.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The SQL tool sent the model, and so the user, to a page that does not exist | S3 | `sql_query`'s description and both of its no-tables messages named "the Data & SQL Agents page"; an agent asked about data before any upload relayed it. The agent form and the swarm SQL node's table pickers said the same |
+| More hints named retired pages | S4 | "Data & SQL" in the BI editor's AI pane, its data source list and Ontology tab, Generate dashboard and Generate report with AI, the BI home page, the warehouse list, a SaaS source's delete note and the BI SQL editor's metrics tip; "the Knowledge page" in three knowledge hints. Docs said "the ML page", "the Traces page", "the SQL page's BI chat" |
+| The Data Catalog's Catalog / Workbench switch showed the open view by colour alone | S4 | A plain `<button>` with a conditional class and no `aria-pressed`; R627's scan reads a conditional `variant`, not a class |
+
+**What changed.** The hints name the Data Catalog (Workbench, Upload data) and the Knowledge Base. The menu records "Data & SQL" as the Data Catalog's former name (`formerly`), so Ctrl+K still finds it by that. `tests/unit/pageNamesInHints.test.ts` reads the words the app shows (string literals, template text and JSX text joined across elements, never comments): "on / in / from / to / under the X page" must name a menu page, or on a docs page a docs page, and no former name is shown outside the docs. The switch carries `aria-pressed`. The Quickstart's data step follows the upload dialog (Upload a dataset, Table name, Create dataset) and its build step ticks the table under Allowed tables.
+
+**Still open.** Buttons whose class, not variant, follows a condition are not scanned for `aria-pressed`; this switch was found by reading.
+
 ### 2026-12-07 — R627: a choice shown by colour alone, and chips only a mouse could press
 
 **Why this round.** R626 gave IAM's Invite by email / Set a password `aria-pressed`; a scan for the same shape across the app (a pressed control whose `variant` follows a condition) found many more, and reading them found clickable badges.
 
 | Finding | Sev | What was wrong |
 | --- | --- | --- |
-| Thirteen clickable chips were keyboard-unreachable | S3 | `Badge` renders a `div`. With an `onClick` it worked for the mouse only: not in the tab order, Enter and Space did nothing, not announced as a control. Among them the model registry's kind and integration filters, the model picker's kind and provider filters, an agent's suggested-model chips, a semantic model's Metrics and Dimensions chips (the query runner's only way to pick), the Explore dialog's narrowing, Agent Chat's model override and a saved metric in the SQL page's BI chat |
+| Thirteen clickable chips were keyboard-unreachable | S3 | `Badge` renders a `div`. With an `onClick` it worked for the mouse only: not in the tab order, Enter and Space did nothing, not announced as a control. Among them the model registry's kind and integration filters, the model picker's kind and provider filters, an agent's suggested-model chips, a semantic model's Metrics and Dimensions chips (the query runner's only way to pick), the Explore dialog's narrowing, Agent Chat's model override and a saved metric on the Data Catalog's BI agent tab |
 | `keyboardOperable.test.ts` reported two of those pages fixed | — | Its tag list (Card, div, span, li, tr…) left out `Badge`, so `ModelRegistryPicker.tsx` and `semantics.tsx` passed "the four primary selection surfaces are fixed" while their chips were mouse-only |
 | Twenty-four buttons showed their state by colour alone | S4 | One-of-a-set and on/off buttons filled in when chosen, with no `aria-pressed`: lakehouse masking style, a view's Refresh schedule and new-table mode, dashboard picture source and fit, BI date presets, Generate dashboard's source, deployment mode, SSO metadata mode, the filter popover's mode, Catalog's and Traces' filters, budget alert presets, ETL's Code view; Agent Chat's inspector and a swarm tour's case studies with no `aria-expanded` |
 

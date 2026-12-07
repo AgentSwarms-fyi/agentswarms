@@ -405,7 +405,7 @@ RAG demonstrated that grounding LLM outputs in **retrievable evidence** improves
         id: "approval_decided",
         title: "Customize for your own corpus",
         description:
-          "Replace the seed documents with your own PDFs from the Knowledge page to make this template yours.",
+          "Replace the seed documents with your own PDFs from the Knowledge Base page to make this template yours.",
         suggestedPrompt: "Summarize all three papers in one paragraph each, with citations.",
         promptHint: "Multi-doc synthesis across the whole corpus",
         learnMoreRoute: "/knowledge",

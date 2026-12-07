@@ -159,7 +159,7 @@ export function BiOntologyTab({
               <div className="ml-4 space-y-0.5 border-l border-border/40 pl-2">
                 {ctx.datasets.length === 0 && (
                   <p className="px-1 py-1 text-[10px] text-muted-foreground">
-                    No local datasets — upload data on the Data &amp; SQL page.
+                    No local datasets — upload data on the Data Catalog page.
                   </p>
                 )}
                 {ctx.datasets.map((d) => (
@@ -324,7 +324,7 @@ export function BiOntologyTab({
                 )}
                 {kbListArr && kbListArr.length === 0 && (
                   <p className="px-1 py-1 text-[10px] text-muted-foreground">
-                    No knowledge bases yet — create one on the Knowledge page.
+                    No knowledge bases yet — create one on the Knowledge Base page.
                   </p>
                 )}
                 {kbListArr?.map((k) => (

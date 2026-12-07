@@ -84,7 +84,7 @@ export function generationSource(args: {
       ? null
       : args.datasetsError
         ? `Local datasets could not be read — ${args.datasetsError}`
-        : "No local datasets — upload data on the Data & SQL page first.",
+        : "No local datasets — upload data on the Data Catalog page first.",
   };
   if (args.sourceKey === LOCAL_SOURCE_KEY) return local;
 

@@ -942,7 +942,7 @@ ORDER BY r.round, total_points DESC`}</Code>
         the past, a straight line otherwise. Its band is the spread of its own one-step errors,
         widened with distance. It knows nothing about launches, pricing or anything that has not
         already happened. The same module projects for the AI Analyst and for forecast alerts, so a
-        chart, its write-up and its alert cannot disagree; a model trained on the ML page can be
+        chart, its write-up and its alert cannot disagree; a model trained on the ML Models page can be
         attached instead, in which case the chart draws that model&apos;s projection from the
         registry. Use any of them to frame a conversation, never to commit to a number.
       </Callout>

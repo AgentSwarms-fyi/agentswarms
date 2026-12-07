@@ -337,7 +337,7 @@ const TOOL_CATALOG: { id: SwarmToolId; label: string; desc: string; icon: typeof
   {
     id: "sql_query",
     label: "SQL query",
-    desc: "Run read-only SQL against the user's local CSV-derived tables (Data & SQL page).",
+    desc: "Run read-only SQL against the user's uploaded tables (Data Catalog → Workbench → Upload data).",
     icon: Database,
   },
   {
@@ -1326,9 +1326,11 @@ export function NodeInspector({
                                   />
                                 ) : availableDataTables.length === 0 ? (
                                   <p className="text-[10px] text-muted-foreground">
-                                    No tables yet. Upload a CSV in{" "}
+                                    No tables yet. Upload one with{" "}
+                                    <span className="font-medium text-foreground">Upload data</span>{" "}
+                                    on{" "}
                                     <span className="font-medium text-foreground">
-                                      Data &amp; SQL Agents
+                                      Data Catalog → Workbench
                                     </span>
                                     .
                                   </p>

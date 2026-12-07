@@ -114,7 +114,7 @@ describe("generating from local datasets", () => {
 
   it("says where to get data when there is none", () => {
     const g = generationSource({ ...base, datasets: [], sourceKey: LOCAL_SOURCE_KEY });
-    expect(g.notReady).toMatch(/Data & SQL/);
+    expect(g.notReady).toMatch(/Data Catalog/);
   });
 });
 

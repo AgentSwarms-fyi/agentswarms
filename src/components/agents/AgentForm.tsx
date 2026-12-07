@@ -2821,9 +2821,13 @@ export function AgentForm({
                                       </p>
                                     ) : availableDataTables.length === 0 ? (
                                       <p className="text-[11px] text-muted-foreground">
-                                        No tables yet. Upload a CSV in{" "}
+                                        No tables yet. Upload one with{" "}
                                         <span className="font-medium text-foreground">
-                                          Data &amp; SQL Agents
+                                          Upload data
+                                        </span>{" "}
+                                        on{" "}
+                                        <span className="font-medium text-foreground">
+                                          Data Catalog → Workbench
                                         </span>
                                         .
                                       </p>

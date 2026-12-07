@@ -164,7 +164,7 @@ export const NAV_GROUPS: NavGroup[] = [
     // In the order one table moves through the platform.
     items: [
       // 1. Find it.
-      { title: "Data Catalog", url: "/data-sql", icon: Database },
+      { title: "Data Catalog", url: "/data-sql", icon: Database, formerly: "Data & SQL" },
       // 2. Move it.
       { title: "ETL Pipelines", url: "/etl", icon: Waypoints },
       // 3. Store it.

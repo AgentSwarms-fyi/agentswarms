@@ -76,11 +76,11 @@ function BiBuildingPage() {
         items={[
           {
             title: "Create the project",
-            body: "On BI Workspace, Projects tab, select New BI project. Enter a Name (required, such as Q3 Revenue Overview) and, if you like, a Description of what it tracks and who it is for, then Create project. The editor opens on an empty first page. A new project is yours alone and in no folder: the card's Move button puts it in a workspace or a folder, and, once your organisation has workspaces, Promote publishes a governed copy into one, which promoting again brings up to date (see Versioning and promotion on the Sharing page).",
+            body: "On BI Workspace, Projects tab, select New BI project. Enter a Name (required, such as Q3 Revenue Overview) and, if you like, a Description of what it tracks and who it is for, then Create project. The editor opens on an empty first page. A new project is yours alone and in no folder: the card's Move button puts it in a workspace or a folder, and, once your organisation has workspaces, Promote publishes a governed copy into one, which promoting again brings up to date (see Versioning and promotion on the Sharing and publishing page).",
           },
           {
             title: "Add a chart",
-            body: "Select + Chart. The pane on the right opens on Build a chart: pick the visual, then the Data source (Local datasets (Data & SQL), Governed metrics (Semantic Layer), or one of your warehouse connections), and click fields to group and add up — it writes the query, picks the chart and names it (see Build a visual from fields below). Or switch to SQL and write the query yourself. Until the visual can be added, the line under Add to dashboard says what is still missing: a query to run, the columns to chart, or the title.",
+            body: "Select + Chart. The pane on the right opens on Build a chart: pick the visual, then the Data source (Local datasets (Data Catalog), Governed metrics (Semantic Layer), or one of your warehouse connections), and click fields to group and add up — it writes the query, picks the chart and names it (see Build a visual from fields below). Or switch to SQL and write the query yourself. Until the visual can be added, the line under Add to dashboard says what is still missing: a query to run, the columns to chart, or the title.",
           },
           {
             title: "Or ask for one",
@@ -111,8 +111,8 @@ function BiBuildingPage() {
         items={[
           {
             name: "Data source",
-            body: "Where the questions are answered: Local datasets (Data & SQL) or one of your warehouse connections. Governed metrics are offered on Build a chart only.",
-            default: "Local datasets (Data & SQL)",
+            body: "Where the questions are answered: Local datasets (Data Catalog) or one of your warehouse connections. Governed metrics are offered on Build a chart only.",
+            default: "Local datasets (Data Catalog)",
           },
           {
             name: "AI model",

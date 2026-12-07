@@ -201,7 +201,7 @@ export function BiAiTab({
                 )}
                 {Array.isArray(kbDocOptions) && kbDocOptions.length === 0 && (
                   <p className="px-1 py-2 text-[11px] text-muted-foreground">
-                    No documents with text content — add some on the Knowledge page first.
+                    No documents with text content — add some on the Knowledge Base page first.
                   </p>
                 )}
                 {docGroups.map(([kb, docs]) => (

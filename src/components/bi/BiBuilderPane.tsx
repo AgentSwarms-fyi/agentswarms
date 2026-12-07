@@ -1471,7 +1471,7 @@ export function BiBuilderPane({
       toast.error(
         activeWarehouse
           ? "The warehouse schema hasn't loaded yet."
-          : "No local datasets — upload data on the Data & SQL page first.",
+          : "No local datasets — upload data on the Data Catalog page first.",
       );
       return;
     }
@@ -1616,7 +1616,7 @@ export function BiBuilderPane({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="local" className="text-xs">
-            Local datasets (Data &amp; SQL)
+            Local datasets (Data Catalog)
           </SelectItem>
           {/* Governed metrics need the semantic-layer hooks, the Build tab
               (the AI analyst reasons over tables), and a fresh widget —

@@ -57,7 +57,7 @@ function KnowledgeRecipesPage() {
           </>,
           <>
             Where each setting lives: chunking, retrieval and the embedding model are the
-            collection&apos;s, under <strong>RAG settings</strong> on the Knowledge page; the
+            collection&apos;s, under <strong>RAG settings</strong> on the Knowledge Base page; the
             re-ranker is the agent&apos;s, on its <strong>Knowledge</strong> tab; the prompt is the
             agent&apos;s <strong>System prompt</strong>.
           </>,

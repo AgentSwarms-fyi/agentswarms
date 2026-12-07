@@ -1350,6 +1350,20 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Hints send you to pages that exist** (R628). An agent's SQL query tool,
+  with no tables yet, said "Upload a CSV in Data & SQL Agents", a page the
+  menu has not had since it became the Data Catalog. The tool told the model
+  the same, so agents passed it on. The BI editor's AI pane, its Ontology
+  tab, Generate dashboard, Generate report with AI, the BI home page, the
+  warehouse list and the SaaS sources tab said "Data & SQL" too; three
+  knowledge hints said "the Knowledge page". They name the Data Catalog
+  (Workbench, Upload data) and the Knowledge Base now, and Ctrl+K finds the
+  Data Catalog by its old name. A new check reads every page name the app
+  shows against the menu. The Data Catalog's Catalog / Workbench switch says
+  which view is open. The Quickstart walks the real upload and ticks the
+  table under Allowed tables, since with nothing ticked the SQL tool reads
+  every table and connection.
+
 - **A choice says which is chosen, and chips work from the keyboard** (R627).
   Twenty-four buttons showed what was chosen by colour alone, so a screen
   reader could not tell: the lakehouse's Blank / Scramble masking and
@@ -1363,10 +1377,10 @@ development branch and may be ahead of the latest tag.
   the model registry's filters, the model picker's kind and provider filters,
   an agent's suggested models, a semantic model's Metrics and Dimensions
   chips, the Explore dialog's narrowing, Agent Chat's model override, and a
-  saved metric in the SQL page's BI chat. They are buttons now. The keyboard
-  check had passed those pages because it never looked at that kind of
-  element; it does now, and a new check fails any button whose look follows
-  a condition it does not say.
+  saved metric on the Data Catalog's BI agent tab. They are buttons now.
+  The keyboard check had passed those pages because it never looked at that
+  kind of element; it does now, and a new check fails any button whose look
+  follows a condition it does not say.
 - **Twelve picture-only buttons say what they do** (R626). In IAM's Add user
   dialog the button beside Generate, which copies the temporary password, was
   read out as just "button", and the two ways of adding someone (Invite by

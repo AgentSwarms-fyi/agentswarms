@@ -181,9 +181,8 @@ and when should I use it instead of fine-tuning?`}</Code>
       </Callout>
       <P>Upload one small file to each. A ten-row CSV and a two-page PDF are enough to learn on.</P>
       <P>
-        If you have nothing to hand, save this as <C>refunds.csv</C> and upload it under{" "}
-        <strong>Data engineering → Data Catalog</strong>. It is deliberately small enough to check
-        the agent's arithmetic by eye:
+        If you have nothing to hand, save this as <C>refunds.csv</C>. It is deliberately small
+        enough to check the agent's arithmetic by eye:
       </P>
       <Code lang="csv">{`order_id,customer,region,refund_usd,refunded_on
 1001,Acme,EMEA,120.00,2026-03-02
@@ -193,6 +192,55 @@ and when should I use it instead of fine-tuning?`}</Code>
 1005,Acme,EMEA,15.75,2026-03-19
 1006,Hooli,AMER,220.00,2026-04-02
 1007,Globex,AMER,60.00,2026-04-08`}</Code>
+      <Steps
+        items={[
+          {
+            title: "Open the upload",
+            body: (
+              <>
+                Open <strong>Data engineering → Data Catalog</strong>, switch to{" "}
+                <strong>Workbench</strong> at the top, and press <strong>Upload data</strong> at the
+                foot of the table list.
+              </>
+            ),
+          },
+          {
+            title: "Drop the file",
+            body: (
+              <>
+                Drop <C>refunds.csv</C> on <strong>Upload a dataset</strong>, or click it to browse.
+                CSV, TSV, JSON, NDJSON and Excel <C>.xlsx</C> are read; an old <C>.xls</C> is
+                refused with a note to re-save it as <C>.xlsx</C>.
+              </>
+            ),
+          },
+          {
+            title: "Name the table",
+            body: (
+              <>
+                <strong>Table name</strong> starts as the file name, so <C>refunds</C>; the line
+                under it shows the name it will be saved as. Uploading again under the same name
+                replaces the table and keeps the old contents as a version you can restore.
+              </>
+            ),
+          },
+          {
+            title: "Create the dataset",
+            body: (
+              <>
+                Press <strong>Create dataset</strong>. <strong>Dataset created</strong> gives the
+                rows and columns it read (7 and 5 here) and the type it found for each column. Check
+                that <C>refund_usd</C> is a number before you ask anything that adds it up.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        Then add the prose: in <strong>Build → Knowledge Base</strong>, create a collection and add
+        a short document to it, such as a page of your refund policy. See{" "}
+        <DocLink to="/docs/knowledge/sources">Adding sources</DocLink>.
+      </P>
       <Callout kind="info" title="The check that teaches the most">
         March refunds total <strong>571.50</strong> across five rows. Ask the agent for that number
         once the table is attached. A correct answer with the table in its sources means the wiring
@@ -244,7 +292,8 @@ and when should I use it instead of fine-tuning?`}</Code>
             body: (
               <>
                 On the <strong>Knowledge</strong> tab, attach the collection you just created. The
-                agent can now retrieve from it.
+                agent can now retrieve from it: <strong>Knowledge base search</strong> on the Tools
+                tab is marked <em>Auto</em> and switches itself on once a base is attached.
               </>
             ),
           },
@@ -252,9 +301,12 @@ and when should I use it instead of fine-tuning?`}</Code>
             title: "Tools",
             body: (
               <>
-                On the <strong>Tools</strong> tab, enable <C>sql_query</C> so it can read your
-                table, and <C>web_search</C> if it should be allowed to look things up online.
-                Enable only what this agent genuinely needs — see the note below.
+                On the <strong>Tools</strong> tab, switch on <strong>SQL query</strong> (
+                <C>sql_query</C>) and, under <strong>Allowed tables</strong>, tick <C>refunds</C>.
+                With nothing ticked, the line under the list says so: the agent may query every
+                table and every connection you can read. Add <strong>Web search</strong> (
+                <C>web_search</C>) only if it should look things up online. Enable only what this
+                agent genuinely needs — see the note below.
               </>
             ),
           },
