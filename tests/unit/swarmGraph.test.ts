@@ -16,10 +16,13 @@ import { describe, expect, it } from "vitest";
 import {
   canContinueOnError,
   commitLevelWrites,
+  DEFAULT_NODE_TIMEOUT_MS,
   DEFAULT_RETRY_DELAY_MS,
   indexEdges,
+  MAX_NODE_TIMEOUT_MS,
   MAX_RETRIES,
   MAX_RETRY_DELAY_MS,
+  nodeCallTimeoutMs,
   retryPolicyOf,
   SkipTracker,
   topoLevelIds,
@@ -280,5 +283,23 @@ describe("indexEdges", () => {
     expect(graph.outgoing.get("a")).toHaveLength(2);
     expect(graph.incoming.get("c")).toHaveLength(2);
     expect(graph.incoming.get("a")).toBeUndefined();
+  });
+});
+
+describe("nodeCallTimeoutMs (R633)", () => {
+  it("is 240 seconds when the node sets none, or sets 0", () => {
+    expect(nodeCallTimeoutMs({})).toBe(DEFAULT_NODE_TIMEOUT_MS);
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: 0 })).toBe(240_000);
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: null })).toBe(240_000);
+  });
+
+  it("is the node's own Timeout when it sets one", () => {
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: 30_000 })).toBe(30_000);
+  });
+
+  it("holds an imported or hand-written value to the inspector's 600 seconds", () => {
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: 3_600_000 })).toBe(MAX_NODE_TIMEOUT_MS);
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: -5 })).toBe(240_000);
+    expect(nodeCallTimeoutMs({ nodeTimeoutMs: Number.NaN })).toBe(240_000);
   });
 });

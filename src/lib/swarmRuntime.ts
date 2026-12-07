@@ -31,6 +31,7 @@ import {
   canContinueOnError,
   clampIters,
   indexEdges,
+  nodeCallTimeoutMs,
   retryPolicyOf,
   topoLevelIds,
   FOREACH_DEFAULT_ITEMS,
@@ -596,10 +597,9 @@ export function outputVarOf(node: Pick<Node<SwarmNodeData>, "id" | "data">): str
 // scope is "swarm" — that way STM (rolling summary + scratchpad) persists
 // across multiple nodes within a single execution but is isolated from the
 // agent's normal chat sessions.
-// Default per-node timeout: 240 seconds. Tool-calling agents (SQL, RAG)
-// can legitimately need >2 min when the model issues several tool calls
-// before finalizing.
-const DEFAULT_NODE_TIMEOUT_MS = 240_000;
+// Per-node timeout: nodeCallTimeoutMs (swarmGraph), 240 seconds by default.
+// Tool-calling agents (SQL, RAG) can legitimately need >2 min when the model
+// issues several tool calls before finalizing.
 
 // How many independent nodes in one topological level may run at once. Levels
 // used to be dispatched all at once, so a wide fan-out opened one LLM request
@@ -674,10 +674,7 @@ async function callAgentImpl(
 ): Promise<string> {
   // Combine user-level abort signal with a per-node timeout so hung calls
   // don't block the swarm forever.
-  const timeoutMs =
-    typeof node.data.nodeTimeoutMs === "number" && node.data.nodeTimeoutMs > 0
-      ? node.data.nodeTimeoutMs
-      : DEFAULT_NODE_TIMEOUT_MS;
+  const timeoutMs = nodeCallTimeoutMs(node.data);
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   // Resolve memory wiring for this node:
@@ -1557,7 +1554,12 @@ export async function runSwarm(
             remoteAuthHeader: node.data.a2aAuthHeader,
             stream: wantsStream,
             authToken,
-            signal,
+            // The node's Timeout, which the inspector offers here and nothing
+            // applied (R633), as well as the run's own stop.
+            signal: AbortSignal.any([
+              ...(signal ? [signal] : []),
+              AbortSignal.timeout(nodeCallTimeoutMs(node.data)),
+            ]),
             onToken: (chunk) => onEvent({ type: "node_token", nodeId: node.id, token: chunk }),
           });
           if (!result.ok) {

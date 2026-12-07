@@ -1350,6 +1350,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A node's Timeout and Retries hold once the swarm is deployed** (R633).
+  Only the canvas read a node's Timeout: a run started by an API key or a
+  schedule gave each model call whatever was left of its ten-minute run
+  limit, so a node set to 30 seconds while testing could hang for ten
+  minutes once deployed. Both now take the limit from one rule, each retry
+  with a fresh one, and an imported value is held to the inspector's 600
+  seconds. The canvas's remote-agent (A2A) call ignored the Timeout too.
+  Deployed runs also skipped the Retries of function and Execute Swarm
+  nodes, which the canvas honours. The Swarm nodes guide lists every node
+  with Error handling and says it applies to both.
+
 - **A request whose run stopped waiting is withdrawn** (R632). A swarm run
   started on the canvas waits for its approval in the tab that started it.
   When it stopped waiting with nobody having decided (its timeout ran out,

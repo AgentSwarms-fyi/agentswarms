@@ -176,3 +176,49 @@ describe("a step records the tools it called, on both paths", () => {
     expect(canvas).toContain("toolCalls: toolCallsByNode.get(e.nodeId) ?? [],");
   });
 });
+
+// FOUND IN R633. A node's Timeout was read by the canvas only: a deployed run
+// gave each model call whatever was left of the run's ten minutes, so a node
+// set to 30 seconds while testing could hang for ten once deployed. The
+// canvas's a2a_remote call ignored it too, though the inspector offers it there.
+describe("a node's Timeout holds on both executors", () => {
+  it("the canvas takes each model call's limit from the shared rule", () => {
+    expect(canvas).toContain("const timeoutMs = nodeCallTimeoutMs(node.data);");
+    expect(canvas).not.toMatch(/node\.data\.nodeTimeoutMs/);
+  });
+
+  it("a remote agent's call on the canvas stops at the node's Timeout as well", () => {
+    expect(canvas).toMatch(
+      /signal: AbortSignal\.any\(\[\s*\.\.\.\(signal \? \[signal\] : \[\]\),\s*AbortSignal\.timeout\(nodeCallTimeoutMs\(node\.data\)\),\s*\]\)/,
+    );
+  });
+
+  it("the server gives each attempt the node's limit as well as the run's deadline", () => {
+    expect(server).toMatch(
+      /withNodeRetry\(a\.node\.data, \(\) =>\s*serverChat\(\{[^]*?signal: AbortSignal\.any\(\[ac\.signal, AbortSignal\.timeout\(nodeCallTimeoutMs\(a\.node\.data\)\)\]\)/,
+    );
+  });
+});
+
+// FOUND IN R633 as well. The canvas wraps every node in its Retries; the
+// server retried model calls, http, tool and retrieve nodes only, so a
+// function or Execute Swarm node's Retries did nothing once deployed.
+describe("a node's Retries hold on both executors", () => {
+  it("the canvas runs every node through its retry policy", () => {
+    expect(canvas).toMatch(/const runNodeWithPolicy = async \(node: Node<SwarmNodeData>\) => \{/);
+  });
+
+  it("the server retries a function node and a sub-swarm too", () => {
+    const fn = server.slice(server.indexOf('if (kind === "function") {'));
+    expect(fn).toMatch(
+      /const result = await withNodeRetry\(d, async \(\) => \{\s*const r = await runSandboxedServer\(/,
+    );
+    const sub = server.slice(server.indexOf('if (kind === "subswarm") {'));
+    expect(sub).toMatch(
+      /const subResult = await withNodeRetry\(d, async \(\) => \{\s*const r = await executeSwarmServer\(\{/,
+    );
+    expect(sub).toContain(
+      'if (r.status === "error") throw new Error(`Sub-swarm failed: ${r.error}`);',
+    );
+  });
+});

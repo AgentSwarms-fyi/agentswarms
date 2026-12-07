@@ -7436,8 +7436,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ml_predict",
       "none",
       "other",
+      "retrieve",
       "return",
       "rows",
+      "subswarm",
       "swarm",
       "technical",
       "tool"

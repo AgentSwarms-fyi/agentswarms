@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R633: error-handling settings the deployed run did not read
+
+**Why this round.** Checking the Swarm nodes guide's Error handling fields against both executors after R632. `nodeTimeoutMs` appeared in `swarmRuntime.ts` and nowhere in `swarmExecute.server.ts`. `nodeConfigReachable.test.ts` asks whether *something* reads each field, so a field one executor reads passes it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A node's Timeout did nothing in a deployed run | S3 | API, schedule and deployed runs gave every model call the run's signal alone, so the only limit was what was left of `SWARM_RUN_TIMEOUT_MS` (ten minutes). A node set to 30 s on the canvas could hang for ten minutes once deployed, holding a worker and the caller's connection |
+| The canvas's A2A call ignored the Timeout the inspector offers on it | S4 | `invokeAgent` got the run's signal only |
+| A function or Execute Swarm node's Retries did nothing in a deployed run | S4 | The canvas wraps every node in its retry policy; the server retried model calls, http, tool and retrieve only |
+| The guide's Error handling list left out retrieve and subswarm | S4 | Both show the section in the inspector |
+
+**What changed.**
+- `nodeCallTimeoutMs` (swarmGraph) is the one rule: the node's Timeout, held to 600 s, or 240 s.
+- The server gives each attempt `AbortSignal.any([run deadline, node timeout])`.
+- The canvas's A2A call takes the same limit.
+- Headless function and subswarm nodes run through `withNodeRetry`.
+- `swarmExecutorParity.test.ts` pins both settings on both executors, and `swarmGraph.test.ts` pins the rule.
+
 ### 2026-12-07 — R632: requests left waiting for runs that had ended
 
 **Why this round.** Writing the approval node's Timeout field from the code, the question was what happens when the time runs out. `waitForApproval` throws *Approval timed out after N s — no response received* and the canvas run ends. Nothing touched its request. The run had waited in the tab that started it, polling the row every two seconds, so nothing else was left to act on a decision.

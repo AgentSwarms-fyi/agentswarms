@@ -82,6 +82,26 @@ export function retryPolicyOf(d: {
   };
 }
 
+/** How long one model call may take when its node sets no Timeout. */
+export const DEFAULT_NODE_TIMEOUT_MS = 240_000;
+/** The longest Timeout a node may ask for: the inspector's 600 seconds. */
+export const MAX_NODE_TIMEOUT_MS = 600_000;
+
+/**
+ * How long one model call of a node may take: the node's Timeout, held to the
+ * inspector's range, or 240 seconds when it sets none.
+ *
+ * FOUND IN R633. Only the canvas read the setting. A deployed run (the API, a
+ * schedule) gave every model call as long as the whole run had left, so a node
+ * set to 30 seconds on the canvas could hang for ten minutes once deployed.
+ * Both executors take the limit from here, each attempt its own.
+ */
+export function nodeCallTimeoutMs(d: { nodeTimeoutMs?: number | null }): number {
+  const raw = Number(d.nodeTimeoutMs ?? 0);
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_NODE_TIMEOUT_MS;
+  return Math.min(raw, MAX_NODE_TIMEOUT_MS);
+}
+
 /**
  * May a failed node be skipped past, leaving its fallback in state?
  *

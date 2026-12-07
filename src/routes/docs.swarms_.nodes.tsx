@@ -702,14 +702,15 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
       {/* ── ERROR HANDLING ── */}
       <H2 id="errors">Error handling</H2>
       <P>
-        These apply to <C>agent</C>, <C>http</C>, <C>tool</C>, <C>foreach</C>, <C>extract</C>,{" "}
-        <C>evaluate</C>, <C>a2a_remote</C>, <C>function</C> and <C>loop</C>:
+        These apply to <C>agent</C>, <C>http</C>, <C>tool</C>, <C>retrieve</C>, <C>foreach</C>,{" "}
+        <C>extract</C>, <C>evaluate</C>, <C>subswarm</C>, <C>a2a_remote</C>, <C>function</C> and{" "}
+        <C>loop</C>, on the canvas and in a deployed run alike:
       </P>
       <FieldList
         items={[
           {
             name: "Retries",
-            body: "Attempts after the first when the call fails.",
+            body: "Attempts after the first when the node fails. Each attempt runs the node again; a subswarm runs its swarm again as a new run.",
             default: "0",
             limits: "0 to 5.",
           },
@@ -731,7 +732,7 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
           },
           {
             name: "Timeout (s, 0 = default 240s)",
-            body: "How long one model call of this node may take. Shown on agent, loop, foreach, extract, evaluate and a2a_remote; http and function nodes have their own timeout.",
+            body: "How long one model call of this node may take, each retry with a fresh limit. Shown on agent, loop, foreach, extract, evaluate and a2a_remote; http and function nodes have their own timeout. A deployed run also stops when its whole-run limit, ten minutes by default, runs out.",
             default: "0: the platform's 240 seconds",
             limits: "0 to 600.",
           },

@@ -38,6 +38,7 @@ import {
   canContinueOnError,
   clampIters,
   indexEdges,
+  nodeCallTimeoutMs,
   retryPolicyOf,
   FOREACH_DEFAULT_ITEMS,
   FOREACH_MAX_ITEMS,
@@ -370,7 +371,9 @@ export async function executeSwarmServer(opts: {
         runId,
         traceName: swarmTraceName(opts.swarm.name),
         history: opts.history,
-        signal: ac.signal,
+        // The run's deadline, and the node's own Timeout for this attempt,
+        // as on the canvas (R633). Each retry starts a fresh limit.
+        signal: AbortSignal.any([ac.signal, AbortSignal.timeout(nodeCallTimeoutMs(a.node.data))]),
         onUsage: (u) => {
           const prev = nodeUsage.get(a.node.id) ?? { costUsd: 0, tokensIn: 0, tokensOut: 0 };
           nodeUsage.set(a.node.id, {
@@ -1011,19 +1014,23 @@ export async function executeSwarmServer(opts: {
             // A nested swarm resolves the same way as its parent: a headless
             // run must not pick up someone's in-progress edit of the child.
             const subGraph = resolveDeployedGraph(sub);
-            const subResult = await executeSwarmServer({
-              swarm: { id: sub.id, name: sub.name, nodes: subGraph.nodes, edges: subGraph.edges },
-              userId: opts.userId,
-              origin: opts.origin,
-              input: gatherInputs(node, ctx, lastOutput),
-              rejectApprovals: opts.rejectApprovals,
-              source: opts.source,
-              depth: depth + 1,
-              // Inherit the parent's budget — nesting must not multiply it.
-              deadlineAt,
+            // The node's Retries, as on the canvas (R633): a failed child runs
+            // again, as a new run, until the retries are spent.
+            const subResult = await withNodeRetry(d, async () => {
+              const r = await executeSwarmServer({
+                swarm: { id: sub.id, name: sub.name, nodes: subGraph.nodes, edges: subGraph.edges },
+                userId: opts.userId,
+                origin: opts.origin,
+                input: gatherInputs(node, ctx, lastOutput),
+                rejectApprovals: opts.rejectApprovals,
+                source: opts.source,
+                depth: depth + 1,
+                // Inherit the parent's budget — nesting must not multiply it.
+                deadlineAt,
+              });
+              if (r.status === "error") throw new Error(`Sub-swarm failed: ${r.error}`);
+              return r;
             });
-            if (subResult.status === "error")
-              throw new Error(`Sub-swarm failed: ${subResult.error}`);
             write(subResult.output);
             return;
           }
@@ -1049,20 +1056,24 @@ export async function executeSwarmServer(opts: {
                 );
               }
             }
-            const result = await runSandboxedServer(
-              snippet,
-              {
-                input: inputValue,
-                vars: { ...ctx },
-                params: cParams.length > 0 ? coerceParams(cParams, cValues) : {},
-              },
-              timeoutMs,
-              ac.signal,
-            );
-            if (!result.ok) {
-              const who = d.componentName ? `Component "${d.componentName}"` : "Function node";
-              throw new Error(`${who} error: ${result.error}`);
-            }
+            // The node's Retries, as on the canvas (R633).
+            const result = await withNodeRetry(d, async () => {
+              const r = await runSandboxedServer(
+                snippet,
+                {
+                  input: inputValue,
+                  vars: { ...ctx },
+                  params: cParams.length > 0 ? coerceParams(cParams, cValues) : {},
+                },
+                timeoutMs,
+                ac.signal,
+              );
+              if (!r.ok) {
+                const who = d.componentName ? `Component "${d.componentName}"` : "Function node";
+                throw new Error(`${who} error: ${r.error}`);
+              }
+              return r;
+            });
             write(safeStringify(result.value));
             return;
           }
