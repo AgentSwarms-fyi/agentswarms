@@ -188,6 +188,13 @@ async function serverChat(args: {
         { role: "user", content: args.userMessage },
       ],
       enabledTools,
+      // The node's knowledge base, re-ranker and skills, as the canvas sends
+      // them (R634). Without these a node grounded in its collection on the
+      // canvas answered from the model's memory once deployed. /api/chat
+      // resolves them for the owner, scoped as the data tools are.
+      knowledgeBaseIds: d.knowledgeBaseId ? [d.knowledgeBaseId] : undefined,
+      reranker: d.reranker || undefined,
+      skillIds: Array.isArray(d.skillIds) && d.skillIds.length > 0 ? d.skillIds : undefined,
       toolConfigs: d.toolConfigs && typeof d.toolConfigs === "object" ? d.toolConfigs : undefined,
       guardrails:
         d.guardrails && typeof d.guardrails === "object" && Object.keys(d.guardrails).length > 0
@@ -772,7 +779,12 @@ export async function executeSwarmServer(opts: {
             const refBlock =
               ref && ctx[ref] ? `\n\n## Reference / Original Question\n${ctx[ref]}` : "";
             const rubric = d.evalRubric?.trim() ? `\n\n## Evaluation Rubric\n${d.evalRubric}` : "";
-            const sys = `You are a strict, impartial LLM evaluation judge. Score the CANDIDATE OUTPUT against each metric on a 0.0–1.0 scale.\n\n## Metrics\n${metricsBlock}${rubric}\n\n## Output format\nReturn ONLY valid JSON — no fences:\n{\n  "metrics": {\n${metrics.map((m) => `    "${m.id}": { "score": <0.0-1.0>, "reason": "<why>" }`).join(",\n")}\n  },\n  "overall_score": <weighted average>,\n  "pass": <true if overall_score >= ${threshold}>,\n  "summary": "<2-3 sentences>"\n}`;
+            // The judge's custom instructions, which only the canvas passed on
+            // (R634): a deployed run and a swarm eval judged without them.
+            const custom = d.evalCustomInstructions?.trim()
+              ? `\n\n## Additional Instructions\n${d.evalCustomInstructions}`
+              : "";
+            const sys = `You are a strict, impartial LLM evaluation judge. Score the CANDIDATE OUTPUT against each metric on a 0.0–1.0 scale.\n\n## Metrics\n${metricsBlock}${rubric}${custom}\n\n## Output format\nReturn ONLY valid JSON — no fences:\n{\n  "metrics": {\n${metrics.map((m) => `    "${m.id}": { "score": <0.0-1.0>, "reason": "<why>" }`).join(",\n")}\n  },\n  "overall_score": <weighted average>,\n  "pass": <true if overall_score >= ${threshold}>,\n  "summary": "<2-3 sentences>"\n}`;
             const result = await chat({
               origin: opts.origin,
               userId: opts.userId,

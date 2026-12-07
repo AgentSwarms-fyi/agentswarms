@@ -203,7 +203,7 @@ function SwarmsNodesPage() {
           },
           {
             name: "Skills (from Skill Library)",
-            body: 'Adds a "Skills available to you" block to the prompt.',
+            body: 'Adds a "Skills available to you" block in front of the system prompt, alongside the knowledge base when the node has one. Your own skills and the built-in samples.',
           },
           {
             name: "Tools (server-side, executed during run)",
@@ -211,7 +211,7 @@ function SwarmsNodesPage() {
           },
           {
             name: "Knowledge base (optional, for grounding)",
-            body: "Searched for this node's call.",
+            body: "Searched with the node's input before its model answers. The passages found go to the model as numbered sources to quote; when nothing matches, the model is told it searched and found nothing. Only a collection the swarm's owner may read is searched.",
           },
           {
             name: "Retrieval re-ranker (optional)",
@@ -223,11 +223,21 @@ function SwarmsNodesPage() {
           },
           {
             name: "Memory",
-            body: "Short-term memory for the conversation and the long-term memory scope; see Node memory scope below.",
+            body: "Short-term memory for the conversation and the long-term memory scope; see Node memory scope below. A run started by an API key or a schedule keeps no memory.",
           },
         ]}
       />
       <P>A node&apos;s reply may be up to 8,192 tokens; there is no per-node setting for it.</P>
+      <P>
+        A deployed run, started by an API key or a schedule, sends the node the same prompt, model,
+        guardrails, skills, knowledge base and re-ranker the node holds, as the canvas does. Two
+        things differ. It keeps no memory. And it runs as the swarm&apos;s owner with nobody signed
+        in, so the node keeps only the tools that can: <C>web_search</C>, <C>web_browse</C>,{" "}
+        <C>calculator</C>, <C>datetime</C>, <C>weather</C>, <C>mcp_call_tool</C>, <C>sql_query</C>,{" "}
+        <C>kb_search</C>, <C>metric_query</C>, <C>ontology_query</C>, <C>data_health</C>,{" "}
+        <C>ml_predict</C> and <C>ml_train</C>. Any other tool ticked on the node is left out of a
+        deployed run without an error, so a node that needs one works on the canvas only.
+      </P>
       <P>
         The inspector&apos;s pickers read your tables, semantic models, ML models, MCP servers and
         connected providers when it opens. A list that could not be read says so rather than

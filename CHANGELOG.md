@@ -1350,6 +1350,19 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A deployed agent node searches its knowledge base, and keeps its skills**
+  (R634). A run started by an API key or a schedule never sent an agent
+  node's knowledge base, re-ranker or skills, so a node that answered from its
+  collection on the canvas answered from the model's memory once deployed. It
+  now sends all three, and the search covers only collections the swarm's
+  owner may read. A deployed Evaluate node now gets its custom instructions
+  for the judge, as on the canvas; swarm evals run on the same engine.
+  Separately, any agent with both skills and a knowledge base lost its skills
+  on every turn, in Agent Chat too: adding the knowledge base's sources rebuilt
+  the prompt without them. The Swarm nodes guide now says what a deployed run
+  sends a node, and its two differences: no memory, and only the tools that
+  can run with nobody signed in.
+
 - **A node's Timeout and Retries hold once the swarm is deployed** (R633).
   Only the canvas read a node's Timeout: a run started by an API key or a
   schedule gave each model call whatever was left of its ten-minute run

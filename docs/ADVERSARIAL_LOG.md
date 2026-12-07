@@ -109,6 +109,27 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R634: what a deployed agent or Evaluate node was never told
+
+**Why this round.** After R633, every field the canvas reads was diffed against the server executor's. Six came back canvas-only, and `knowledgeBaseId` was read by the server only for the tool and retrieve nodes. `approvalTimeoutMs` is by design: a deployed run parks at an approval, and the docs say so. Memory is off for headless runs by design. `agentId` is always null: an import copies the agent into the node and clears it, and nothing else sets it. The other four are real: an agent node's **Knowledge base**, **Re-ranker** and **Skills**, and an Evaluate node's **Custom instructions for the judge**. The canvas sends the agent node's three to `/api/chat`. The headless call sends none of them. Even if it had, `/api/chat` resolved skills and the knowledge-base search only for a caller with a user token, which an internal run never has.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A deployed agent node never searched its knowledge base | S2 | On the canvas the node's answer is grounded in its collection, cited, and told when nothing matched. Deployed through an API key or a schedule, the same node answered from the model's memory, with no grounding block and no sign anything was missing. This is the "worked when I tried it" class `swarmGraph.ts` exists to prevent |
+| A deployed agent node lost its skills and its re-ranker | S3 | Neither was sent; user skills also needed the caller's token |
+| A deployed Evaluate node judged without its custom instructions | S3 | The server's judge prompt had the rubric and no `evalCustomInstructions`, so "penalise any mention of a competitor" held on the canvas and not in a deployed run or a swarm eval, which runs on the same engine |
+| An agent with skills and a knowledge base lost its skills on every turn, everywhere | S2 | The skills block was put in front of the system prompt, then auto-RAG rebuilt the prompt from `body.systemPrompt`, discarding it. Since the first commit, in Agent Chat, the canvas and the API alike. A deferred skill set kept its `use_skill` tool, but the model was no longer told which skills existed |
+
+**What changed.**
+- The headless call sends `knowledgeBaseIds`, `reranker` and `skillIds`, as the canvas does.
+- On an internal run, `/api/chat` reads the owner's own skills with the service role and `.eq("user_id", userId)`. That mirrors the owner-only RLS on `agent_skills`.
+- On an internal run, the knowledge-base search runs on the service-role client with `scopeUserId`, the existing tenant guard in `retrieveCitationsReport`: the owner's own, sample and IAM-shared collections only. A node naming anyone else's collection searches nothing.
+- The caller's claims are read only when there is a token.
+- The server's judge prompt carries the node's custom instructions after the rubric, as the canvas's does.
+- Grounding builds on the prompt so far, so the skills block survives.
+- The Swarm nodes guide says what a deployed run sends a node, and names its two differences: no memory, and only the tools that can run with nobody signed in.
+- `agentNodeDeployedContext.test.ts` pins the three fields, the scoped reads, the judge's instructions and the grounding base.
+
 ### 2026-12-07 — R633: error-handling settings the deployed run did not read
 
 **Why this round.** Checking the Swarm nodes guide's Error handling fields against both executors after R632. `nodeTimeoutMs` appeared in `swarmRuntime.ts` and nowhere in `swarmExecute.server.ts`. `nodeConfigReachable.test.ts` asks whether *something* reads each field, so a field one executor reads passes it.

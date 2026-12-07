@@ -146,7 +146,7 @@ describe("the kb_search tool and the chat route", () => {
     expect(CHAT).toMatch(/citations = report\.citations;/);
     expect(CHAT).toMatch(/searched: report\.searched > 0,\s*degraded: report\.degraded,/);
     expect(CHAT).toMatch(
-      /console\.error\("RAG retrieval failed:", err\);[\s\S]{0,600}?buildGroundingPrompt\(\[\], body\.systemPrompt, \{\s*searched: true,\s*degraded: \[\s*`retrieval failed: /,
+      /console\.error\("RAG retrieval failed:", err\);[\s\S]{0,600}?buildGroundingPrompt\(\[\], effectiveSystemPrompt, \{\s*searched: true,\s*degraded: \[\s*`retrieval failed: /,
     );
   });
 });

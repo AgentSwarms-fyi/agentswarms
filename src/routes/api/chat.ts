@@ -1745,6 +1745,16 @@ async function chatPost(request: Request): Promise<Response> {
                 .in("id", dbIds);
               userSkillRows = (data ?? []) as typeof userSkillRows;
             }
+          } else if (dbIds.length > 0 && isInternalRun && userId) {
+            // A deployed swarm's node (R634): no user token, so the service
+            // role reads, held to the owner's own skills — the owner-only
+            // RLS on agent_skills, said here because RLS is off.
+            const { data } = await supabaseAdmin
+              .from("agent_skills")
+              .select("id, name, description, body, tags")
+              .in("id", dbIds)
+              .eq("user_id", userId);
+            userSkillRows = (data ?? []) as typeof userSkillRows;
           }
           const resolved = resolveSkills(effectiveSkillIds, userSkillRows);
           if (resolved.length > 0) {
@@ -1800,11 +1810,21 @@ async function chatPost(request: Request): Promise<Response> {
     const explicitAllowList = Array.isArray(body.enabledTools) ? body.enabledTools : null;
     const autoRagAllowed = !explicitAllowList || explicitAllowList.includes("kb_search");
 
-    if (autoRagAllowed && (body.agentId || extraKbIds.length > 0) && authToken) {
+    // A deployed swarm's node comes in as an internal run with no user token
+    // (R634). It used to skip this block, so a node grounded in its knowledge
+    // base on the canvas answered from memory once deployed. It now searches
+    // on the service-role client with scopeUserId, as the embed widget and the
+    // headless kb_search tool do: only the owner's own, sample and IAM-shared
+    // collections, whatever ids the graph names.
+    if (
+      autoRagAllowed &&
+      (body.agentId || extraKbIds.length > 0) &&
+      (authToken || (isInternalRun && userId))
+    ) {
       const query = guardedPrompt;
       if (query) {
         try {
-          const sbAuto = getServerSupabase(authToken);
+          const sbAuto = authToken ? getServerSupabase(authToken) : supabaseAdmin;
           if (sbAuto) {
             const { retrieveCitationsReport, buildGroundingPrompt, autoRagMinSimilarity } =
               await import("@/utils/tools/kb.server");
@@ -1812,13 +1832,16 @@ async function chatPost(request: Request): Promise<Response> {
             // connector documents (source_acl scope). Absent claim →
             // restricted docs stay owner-only, which is the safe side.
             let principalEmail: string | null = null;
-            try {
-              // caller-lookup: a failed check leaves the email unknown, and
-              // restricted documents owner-only - the safe side (above).
-              const { data: claimsRes } = await sbAuto.auth.getClaims(authToken);
-              principalEmail = (claimsRes?.claims as { email?: string } | undefined)?.email ?? null;
-            } catch {
-              principalEmail = null;
+            if (authToken) {
+              try {
+                // caller-lookup: a failed check leaves the email unknown, and
+                // restricted documents owner-only - the safe side (above).
+                const { data: claimsRes } = await sbAuto.auth.getClaims(authToken);
+                principalEmail =
+                  (claimsRes?.claims as { email?: string } | undefined)?.email ?? null;
+              } catch {
+                principalEmail = null;
+              }
             }
             const report = await retrieveCitationsReport({
               sb: sbAuto,
@@ -1830,6 +1853,8 @@ async function chatPost(request: Request): Promise<Response> {
               reranker: bodyReranker,
               principal: { email: principalEmail },
               minSimilarity: autoRagMinSimilarity(),
+              // The tenant guard while RLS is off (the service-role client).
+              scopeUserId: isInternalRun && userId ? userId : undefined,
             });
             citations = report.citations;
             // Audited when a search happened: a provenance record that
@@ -1865,7 +1890,10 @@ async function chatPost(request: Request): Promise<Response> {
             // here, and an agent with no knowledge base was told "A
             // knowledge base is attached ... It returned no matching
             // passages", and declined to answer from what it knew (R348).
-            effectiveSystemPrompt = buildGroundingPrompt(citations, body.systemPrompt, {
+            // Built on the prompt so far, not the request's own: from the
+            // request's, the skills block put in front of it above was
+            // dropped for every agent with skills and a knowledge base (R634).
+            effectiveSystemPrompt = buildGroundingPrompt(citations, effectiveSystemPrompt, {
               searched: report.searched > 0,
               degraded: report.degraded,
             });
@@ -1876,7 +1904,7 @@ async function chatPost(request: Request): Promise<Response> {
           // searched either: the model answered from memory over a failed
           // retrieval, with no word that it had. Tell it.
           const { buildGroundingPrompt } = await import("@/utils/tools/kb.server");
-          effectiveSystemPrompt = buildGroundingPrompt([], body.systemPrompt, {
+          effectiveSystemPrompt = buildGroundingPrompt([], effectiveSystemPrompt, {
             searched: true,
             degraded: [`retrieval failed: ${err instanceof Error ? err.message : String(err)}`],
           });
