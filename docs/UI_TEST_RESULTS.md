@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-07 — R632 on screen: a timed-out approval leaves Pending approvals
+
+Driven on the 8080 stack rebuilt from e131fd4e (R632), signed in as the owner, in the Browser pane. The count was read from the inbox button's name, and the request's row from the database, read-only.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Build | **New swarm**, then Input, Approval and Output from the palette, wired in that order. On the Approval node: title *R632 timeout test (leave undecided)*, **Timeout** 15 seconds, no approvers. **Save** | *Swarm saved*. No node calls a model |
+| Before | Read the header | *Pending approvals (292)* |
+| Run | Typed *R632 test input* and pressed **Run** | The log read *start Approval*, then *awaiting approval (60bcefe5…) — open the inbox to decide*; the header went to *Pending approvals (293)* |
+| Timeout | Waited 16 seconds and decided nothing | The log read *error Approval: Approval timed out after 15s — no response received.* and *run failed*; the header was back to *Pending approvals (292)* |
+| Row | Read the request in `approvals` | `status` *cancelled*, `decided_at` set, `action_type` *swarm_step* (R632) |
+
+The 292 requests already pending were left alone: 218 belong to deployed runs parked at an approval (`suspended`), 72 have no run row, one is a canvas run from 2026-12-05 still marked *running*, and one is a Run fix. Clearing them is the owner's call. Kept for review: the swarm *R632 approval timeout test*.
+
 ## 2026-12-07 — R629 in the app, and R630 and R631 on screen
 
 Driven on the 8080 stack rebuilt from bdb388d4 (R629 to R631), signed in as the owner, in the Browser pane. The states were read from the page's buttons after each click.
