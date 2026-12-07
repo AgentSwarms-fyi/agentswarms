@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-07 — R629 in the app, and R630 and R631 on screen
+
+Driven on the 8080 stack rebuilt from bdb388d4 (R629 to R631), signed in as the owner, in the Browser pane. The states were read from the page's buttons after each click.
+
+| Surface | What was driven | Result |
+| --- | --- | --- |
+| Analytics | Read the range presets, clicked **7d**, then **1m** again | *1m* pressed on arrival; after the click *7d* pressed and the others not, and the header read *Last 7 days · bucketed by day* (R629) |
+| Data Catalog | Clicked **Local tables** in the source filter, then **All assets** | *Local tables* pressed and *All assets* not, *41 of 124 assets*; back to *All assets* pressed, *124 of 124* (R629) |
+| ML Models, Train a model | Picked **bi_demo_sales**, waited for its profile, pressed **Next** | Step 1 *Data* was the current step and steps 2–4 locked; the picked table read pressed; on Goal, *Goal* was the current step and *Predict a column* pressed. Nothing was trained |
+| Enterprise Ontology, Test1, Model tab | Read the Problems list | *Problems · 1 suggestions*; its row reads *Suggestion: NewType Describe it…* to a screen reader (R629) |
+| Header | Looked at the top bar | Keyboard shortcuts, then the inbox icon named *Pending approvals*, then the bell (R631) |
+| Docs, `/docs/quickstart` step 1 | Read the refund question's paragraph | *under Pending approvals (the inbox icon at the top, left of the bell)*, and *press Reject there: the run ends with Approval rejected* (R630, R631) |
+| Learn | Read the card *Run a swarm that asks before it acts* | Step 2 is *Run it on a billing question* (R630). The tutorial was not started: it makes a Support Copilot and a run that waits for approval |
+| Docs, `/docs/swarms/patterns` | Read the router diagram | *account agent ──▶ approval ──▶ output* and *(sensitive) ──▶ approval ──▶ output* |
+
+Not exercised: Support Copilot's approval paths, which leave a real request in Pending approvals. R632 (requests withdrawn when their run stops waiting) was committed after this build began and reaches 8080 with the next one.
+
 ## 2026-12-07 — R629 and the Quickstart's trace step on screen (docs only)
 
 Driven on the 8080 stack rebuilt from 62a5b179 (R629, the Quickstart's steps 4 and 5, and its model-access row), in the Browser pane, signed out: the pane's 8080 session had ended, so only the public documentation was driven.
