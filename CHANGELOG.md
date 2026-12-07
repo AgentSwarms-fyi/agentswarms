@@ -1350,6 +1350,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Pending approvals is the inbox icon, not the bell** (R631). The email a
+  swarm's approvers get told them to "check the approvals bell in the top
+  bar". The headless-run setting, the approval node's note on approvers and
+  the approval durability template's tour said the same. The bell in the top
+  bar is notifications, and a swarm's approval never reaches it: approvals
+  wait under Pending approvals, the inbox icon to the bell's left. An
+  approver who followed the email opened the bell and found nothing waiting,
+  while the run waited on them. Each of these now names Pending approvals
+  and says where it is, and so do R630's tours, tutorial and Quickstart
+  step, which had repeated the mistake.
+
 - **The approval tutorial says what a rejection does** (R630). "Run a swarm
   that asks before it acts" said the run carries on whether you approve or
   reject; a rejected approval ends the run with nothing sent. Its sample
@@ -1359,8 +1370,9 @@ development branch and may be ahead of the latest tag.
   Quickstart's first step had the same router wrong: its refund question
   stops at Human approval rather than being refused, and the page now says
   so, and how to reject the request it files. The template tours sent people
-  to "the Approvals inbox" and "the run panel on the right": the bell is
-  Pending approvals, and the run panel sits at the bottom of the canvas.
+  to "the Approvals inbox" and "the run panel on the right": the inbox is
+  called Pending approvals, and the run panel sits at the bottom of the
+  canvas.
 
 - **Picked rows, steps and tabs say which is current** (R629). R627's check
   read a button's `variant`; sixty-four buttons showed what was chosen with a

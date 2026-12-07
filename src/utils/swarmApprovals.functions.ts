@@ -137,7 +137,7 @@ function approvalEmailHtml(args: {
       Review pending approvals
     </a>
     <p style="margin:16px 0 0;color:#94a3b8;font-size:12px">
-      Open AgentSwarms and check the approvals bell in the top bar to approve or reject this step.
+      Open AgentSwarms and choose Pending approvals, the inbox icon in the top bar, to approve or reject this step.
     </p>
   </div>`;
 }
@@ -214,7 +214,7 @@ export const notifySwarmApprovers = createServerFn({ method: "POST" })
             to: email,
             subject: `Approval needed: ${approval.action_title}`,
             html,
-            text: `${runnerName} ran a swarm that needs your approval: ${approval.action_title}. Open AgentSwarms and check the approvals bell.`,
+            text: `${runnerName} ran a swarm that needs your approval: ${approval.action_title}. Open AgentSwarms and choose Pending approvals, the inbox icon in the top bar.`,
           });
           if (res.sent) notified += 1;
         }),

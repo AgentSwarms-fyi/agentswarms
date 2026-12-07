@@ -61,7 +61,7 @@ describe("the Deploy dialog's warning about approval steps", () => {
 
   it("says OFF parks the run and waits for someone to decide", () => {
     expect(warning).toContain("OFF <strong>parks</strong> the run instead");
-    expect(warning).toContain("lands in your approvals bell");
+    expect(warning).toContain("lands in your Pending approvals (the inbox icon at the top)");
     expect(warning).toContain("once someone decides");
   });
 

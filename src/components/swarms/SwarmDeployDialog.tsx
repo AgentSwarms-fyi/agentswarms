@@ -565,8 +565,8 @@ export function SwarmDeployDialog({
                 happens at the gate. Neither setting approves anything on its own. ON (the default)
                 stops the run at the step and ends it as an <strong>error</strong>: nothing past the
                 gate runs, and nobody is asked. OFF <strong>parks</strong> the run instead — it
-                waits at the gate, the request lands in your approvals bell, and it carries on from
-                that step once someone decides.
+                waits at the gate, the request lands in your Pending approvals (the inbox icon at
+                the top), and it carries on from that step once someone decides.
               </p>
               <p className="mt-1 text-muted-foreground">
                 A parked run answers its caller with{" "}

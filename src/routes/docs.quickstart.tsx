@@ -157,10 +157,11 @@ and when should I use it instead of fine-tuning?`}</Code>
         <em>sensitive</em> (refunds, legal, security) straight to a person. So{" "}
         <em>"what is our refund window?"</em> is not answered at all. The run stops at{" "}
         <strong>Human approval</strong> and files a request to approve{" "}
-        <em>Send reply to customer</em>, holding only the customer's message, under the{" "}
-        <strong>Pending approvals</strong> bell. Nothing reaches Reply sent until someone approves
-        it, and the run waits as long as that takes. When you have seen it, press{" "}
-        <strong>Reject</strong> there: the run ends with <em>Approval rejected</em>.
+        <em>Send reply to customer</em>, holding only the customer's message, under{" "}
+        <strong>Pending approvals</strong> (the inbox icon at the top, left of the bell). Nothing
+        reaches Reply sent until someone approves it, and the run waits as long as that takes. When
+        you have seen it, press <strong>Reject</strong> there: the run ends with{" "}
+        <em>Approval rejected</em>.
       </P>
       <P>
         A product question the sample base does not cover goes the top way, and the answerer is told

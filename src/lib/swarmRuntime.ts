@@ -1290,7 +1290,7 @@ export async function runSwarm(
           });
           if (error || !created) throw new Error(error?.message || "Could not create approval");
           // Best-effort: email the targeted approvers (users + group members).
-          // Never blocks the run — the in-app approvals bell is the source of
+          // Never blocks the run — Pending approvals in the app is the source of
           // truth; email is a convenience nudge.
           if (approverUserIds.length > 0 || approverGroupIds.length > 0) {
             try {

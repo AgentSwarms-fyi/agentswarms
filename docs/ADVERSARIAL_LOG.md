@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R631: approvers sent to the bell, where approvals never go
+
+**Why this round.** Checking R630's own wording against the header before pushing it, the tours and tutorial it had just written said Pending approvals was "the bell at the top". The header draws Pending approvals as an inbox icon, chosen because the notification bell sits beside it (`ApprovalInbox.tsx`). A swarm's approval is written to `approvals` only, never to `notifications`, so the bell never shows one. The older copy that R630 had followed said the same.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The approvers' email pointed at the bell | S3 | Both the HTML and the text part said to "check the approvals bell in the top bar". An approver who did so opened the notifications, found nothing, and the run went on waiting for them |
+| The headless-run setting and the approval node's note said the same | S4 | Reject approvals OFF: "the request lands in your approvals bell". The approver picker: approvers get an email "and the in-app bell" |
+| The approval durability template's tour said "the bell menu" three times | S4 | Where to approve it, where the approver reads the summary, and what to watch for |
+| R630's tours, tutorial and Quickstart step repeated it | S4 | Caught before they were pushed |
+
+**What changed.** Each place names Pending approvals and says where it is: the inbox icon at the top, left of the bell. The email's text part and HTML footer say to choose it.
+
 ### 2026-12-07 — R630: a tutorial and a guide that had Support Copilot's router wrong
 
 **Why this round.** Checking the Quickstart's first step against the Support Copilot template, its second question ("what is our refund window?") was said to end in "a refusal rather than an invention". The template's router lists refunds as *sensitive*, and that branch goes straight to Human approval. The in-app tutorial built on the same template had the same gap and one more.

@@ -251,7 +251,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "answer",
         title: "Answer it in the approvals inbox",
-        how: "Open Pending approvals (the bell at the top of the page), read the customer's message and the drafted reply, and approve or reject it. Approve, and the run carries on to Reply sent; reject, and it ends there with nothing sent.",
+        how: "Open Pending approvals (the inbox icon at the top, left of the bell), read the customer's message and the drafted reply, and approve or reject it. Approve, and the run carries on to Reply sent; reject, and it ends there with nothing sent.",
         link: { to: "/swarms" },
         cta: "Open Agent Swarms",
       },

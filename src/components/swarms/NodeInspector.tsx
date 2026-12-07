@@ -2311,7 +2311,7 @@ function VariableSelect({
 // ───────────────────── Approval routing (IAM users + groups) ─────────────────
 // Choose which IAM users and/or groups should be notified and can decide this
 // approval. When at least one is chosen, those approvers receive an email +
-// the in-app approvals bell. The person running the swarm is only notified if
+// Pending approvals in the app. The person running the swarm is only notified if
 // they appear here — by picking themselves, or a group they belong to. With
 // nothing chosen, the approval falls back to the runner (legacy behaviour).
 function ApproverPicker({
@@ -2519,7 +2519,7 @@ function ApproverPicker({
         <p className="text-[10px] text-muted-foreground leading-relaxed">
           <Mail className="inline h-3 w-3 mr-0.5 -mt-0.5" />
           Chosen approvers get an email (asking them to check AgentSwarms for pending approvals) and
-          the in-app bell.{" "}
+          the request under Pending approvals in the app.{" "}
           {total > 0 &&
             (runnerNotified
               ? "You'll be notified too, because you picked yourself or a group you belong to."

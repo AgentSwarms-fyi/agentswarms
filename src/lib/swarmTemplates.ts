@@ -102,7 +102,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
   // What it proves, in order:
   //   1. the run reaches the approval node and PARKS (status "suspended")
   //   2. its checkpoint survives, routing decisions included
-  //   3. approving from the bell menu resumes it FROM THAT NODE
+  //   3. approving from Pending approvals resumes it FROM THAT NODE
   //   4. the summarise agent does not run twice (the trace shows one entry)
   //   5. rejecting fails the run with the reason instead of continuing
   {
@@ -110,7 +110,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
     title: "Approval durability check",
     tagline: "input → agent → human approval → branch — the suspend/resume test",
     description:
-      'A minimal swarm for verifying that runs survive being parked at a human approval. Run it from the API or a schedule with "Reject approvals" OFF and it stops at the approval step reporting status "suspended" rather than finishing. Approve it from the bell menu and it resumes from that step — the agent above it does not run a second time. Reject it and the run fails with your reason. Small on purpose: if something breaks, there is only one place it can be.',
+      'A minimal swarm for verifying that runs survive being parked at a human approval. Run it from the API or a schedule with "Reject approvals" OFF and it stops at the approval step reporting status "suspended" rather than finishing. Approve it under Pending approvals (the inbox icon at the top) and it resumes from that step — the agent above it does not run a second time. Reject it and the run fails with your reason. Small on purpose: if something breaks, there is only one place it can be.',
     category: "Operations",
     exampleInput:
       "Refund request #4821: customer reports the item arrived damaged and wants a full refund of $240.",
@@ -207,7 +207,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         nodeId: "summarise",
         title: "Step 2 — Summarise",
         what: "A cheap model reduces the request to three lines an approver can judge at a glance.",
-        why: "The approver sees this text in the bell menu, so it has to stand alone — they will not have the original request in front of them.",
+        why: "The approver sees this text under Pending approvals, so it has to stand alone — they will not have the original request in front of them.",
         watchFor:
           "Note the time this node takes. After you approve and the run resumes, it should NOT run again — that is the whole point of the checkpoint.",
       },
@@ -217,7 +217,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         what: 'Run headlessly with "Reject approvals" off, the run stops here, writes a checkpoint and reports status "suspended". It is neither finished nor failed.',
         why: "Before checkpointing existed there was nothing to park: an unattended run could only auto-approve or fail. Now the run survives the process that started it and waits for a real decision.",
         watchFor:
-          'A new item in the bell menu, and the run showing "suspended" in Recent runs rather than success or error.',
+          'A new item under Pending approvals, and the run showing "suspended" in Recent runs rather than success or error.',
       },
       {
         nodeId: "check",
@@ -532,7 +532,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         what: "Execution pauses. The approver sees the customer's message, with the drafted reply when there is one (a sensitive request arrives with none), and approves or rejects it. A rejection ends the run with nothing sent.",
         why: "Human-in-the-loop is the safety valve for anything with real-world consequences.",
         watchFor:
-          "The node turns amber and waits — open Pending approvals (the bell at the top) to act.",
+          "The node turns amber and waits — open Pending approvals (the inbox icon at the top, left of the bell) to act.",
         realWorldRef: {
           org: "Intercom Fin",
           label:
@@ -1260,7 +1260,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         what: "Containment (isolate host, block IP) pauses for a human to approve — a high-risk gate.",
         why: "Destructive, high-blast-radius actions should never be fully autonomous.",
         watchFor:
-          "The node waits amber; approve or reject from Pending approvals (the bell at the top).",
+          "The node waits amber; approve or reject from Pending approvals (the inbox icon at the top, left of the bell).",
         realWorldRef: {
           org: "SOAR (Tines / Torq)",
           label:
@@ -1454,7 +1454,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         what: "Execution pauses here. The approver sees the proposed reply and approves or rejects.",
         why: "Human-in-the-loop is the safety valve for any action with real-world consequences (refunds, emails, transactions).",
         watchFor:
-          "The node turns amber and waits — open Pending approvals (the bell at the top) to act.",
+          "The node turns amber and waits — open Pending approvals (the inbox icon at the top, left of the bell) to act.",
         realWorldRef: {
           org: "Intercom Fin",
           label:
@@ -1846,7 +1846,8 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 6 — Approve send",
         what: "Pauses for a human to review the email before it actually goes out.",
         why: "You almost never want an LLM emailing prospects unsupervised — approval is the safety valve.",
-        watchFor: "Node turns amber; act in Pending approvals (the bell at the top).",
+        watchFor:
+          "Node turns amber; act in Pending approvals (the inbox icon at the top, left of the bell).",
       },
       {
         nodeId: "out",
