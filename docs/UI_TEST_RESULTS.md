@@ -15,6 +15,24 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R634 on screen: a swarm run from a workflow uses its knowledge base and skills
+
+Driven on the 8080 stack rebuilt from bd8ca96b (R634), signed in as the owner, in the Browser pane. The trace was read from the Traces page, and the rows from the database, read-only.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Build | **New swarm**, Input, Agent and Output from the palette, **Auto-arrange**, wired in order. On the Agent node: the built-in *Customer Support Tone* skill ticked, **Knowledge base** *Billing policies* (one document, *Refund policy 2026*). Named *R634 knowledge and skill check*, **Save**, not published | *Swarm saved*; the row's agent node held `knowledgeBaseId` (Billing policies) and `skillIds: ["sample:support-tone"]` |
+| Workflow | **New workflow** *R634 deployed agent check*, a **Swarm** step on that swarm, input *I'm on an annual plan and paid 20 days ago. Can I still get a refund?*, **Save**, **Run now** | The step went green; the Runs tab showed *succeeded* and the step's output |
+| Trace | Opened *Swarm: R634 knowledge and skill check* (gemini-3-flash-preview, 647 in, 108 out, $0.00065) on **Traces & Logs** | Provenance: *1 data read*, `kb.search` via auto-RAG on *Billing policies*. Request payload: `effectiveSystemPrompt` opens with *## Skills available to you* and *### Skill: Customer Support Tone*, then *=== SOURCES === [1] Refund policy 2026 (collection: Billing policies)*. The answer opened with an acknowledgement, as the skill asks, and said the request was within the 30-day window for annual plans, citing [1] |
+| Before R634 | — | A run from an API key, a schedule or a workflow sent the node neither field, and answered from the model's memory |
+
+**Found on screen.**
+- The step's row had `rag_chunks: []` while its answer cited a passage. A canvas run keeps them. Fixed as R637.
+- The palette's Swarm tile still said *Run a published agent swarm*; the step runs a swarm never published too. Reworded with R637.
+- The skill cards in the narrow node inspector cut their titles to one letter (*C…*, *S…*). Each card's description and tags still read; not changed this round.
+
+The swarm and the workflow were kept as fixtures for the R637 after-test.
+
 ## 2026-12-07 — R632 on screen: a timed-out approval leaves Pending approvals
 
 Driven on the 8080 stack rebuilt from e131fd4e (R632), signed in as the owner, in the Browser pane. The count was read from the inbox button's name, and the request's row from the database, read-only.

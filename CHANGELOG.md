@@ -1350,6 +1350,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A deployed swarm step keeps its sources and its reasoning** (R637). A step
+  run by a workflow, a schedule or an API key showed an empty RAG tab and no
+  thinking, while the same node run on the canvas kept the knowledge-base
+  passages it was given and the model's reasoning. Both are now kept, sealed,
+  whoever starts the run. With `PERSIST_PROMPT_BODIES=false` a step keeps only
+  where each passage came from, its document and collection, never its text;
+  the canvas used to keep the text. The workflow palette's Swarm tile no longer
+  says a swarm must be published.
+
 - **An embedded swarm runs what you published, node settings included**
   (R636). The page an embedded swarm runs in was served the published graph,
   but each node's call took its prompt, model, knowledge base and guardrails

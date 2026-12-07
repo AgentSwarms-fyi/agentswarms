@@ -428,6 +428,36 @@ describe("a canvas run", () => {
     expect(fake.tables.swarm_runs[0]!.swarm_snapshot).toEqual({ nodes: [{ id: "n1" }], edges: [] });
   });
 
+  it("with PERSIST_PROMPT_BODIES=false keeps where a source came from, never its text (R637)", async () => {
+    process.env.PERSIST_PROMPT_BODIES = "false";
+    const { runId } = await startRun(ALICE, { inputPrompt: "About Halvard" });
+    const { stepId } = await startStep(ALICE, { runId, nodeId: "n1" });
+    await finishStep(ALICE, {
+      stepId,
+      status: "success",
+      output: "Halvard",
+      ragChunks: [
+        {
+          index: 2,
+          documentName: "Contracts",
+          knowledgeBaseName: "Legal",
+          snippet: "Halvard's contract",
+        },
+      ],
+    });
+    noText(fake.tables);
+    const step = fake.tables.swarm_run_steps[0] as ReturnType<typeof stepRow>;
+    expect((await openStepRow({ ...stepRow(), ...step })).rag_chunks).toEqual([
+      {
+        index: 2,
+        documentId: null,
+        documentName: "Contracts",
+        knowledgeBaseId: null,
+        knowledgeBaseName: "Legal",
+      },
+    ]);
+  });
+
   it("drops its bodies, as ever, with PERSIST_PROMPT_BODIES=false", async () => {
     process.env.PERSIST_PROMPT_BODIES = "false";
     const { runId } = await startRun(ALICE, { inputPrompt: "About Halvard" });
@@ -486,6 +516,62 @@ describe("a server run", () => {
     });
     const edge = fake.tables.swarm_run_edges[0] as ReturnType<typeof edgeRow>;
     expect(await openEdgeRow(edge)).toMatchObject({ payload_preview: "Halvard earned" });
+  });
+
+  // R637. A deployed step kept no sources and no reasoning: the canvas
+  // recorded both on the same node, so a trace could not show what a
+  // workflow's or a schedule's answer was based on.
+  const PASSAGE = {
+    index: 1,
+    documentId: "d1",
+    documentName: "Refund policy",
+    knowledgeBaseId: "k1",
+    knowledgeBaseName: "Billing",
+    snippet: "Halvard's contract allows a refund",
+  };
+
+  it("keeps the sources and the reasoning of a step, sealed, as the canvas does", async () => {
+    const tracer = (await trace())!;
+    await tracer.startStep({ nodeId: "n1" });
+    await tracer.finishStep("n1", {
+      status: "success",
+      output: RESULT.output,
+      ragChunks: [PASSAGE],
+      thinking: RESULT.thinking,
+    });
+    noText(fake.tables);
+    const step = fake.tables.swarm_run_steps[0] as ReturnType<typeof stepRow>;
+    expect(await openStepRow({ ...stepRow(), ...step })).toMatchObject({
+      rag_chunks: [PASSAGE],
+      thinking: RESULT.thinking,
+      body_unreadable: null,
+    });
+  });
+
+  it("with PERSIST_PROMPT_BODIES=false keeps where a source came from, never its text", async () => {
+    process.env.PERSIST_PROMPT_BODIES = "false";
+    const tracer = (await trace())!;
+    await tracer.startStep({ nodeId: "n1" });
+    await tracer.finishStep("n1", {
+      status: "success",
+      output: "Halvard",
+      ragChunks: [PASSAGE],
+      thinking: "Look up Halvard",
+    });
+    noText(fake.tables);
+    const step = fake.tables.swarm_run_steps[0] as ReturnType<typeof stepRow>;
+    const opened = await openStepRow({ ...stepRow(), ...step });
+    expect(opened.thinking).toBeNull();
+    // Exactly where it came from: no `snippet` rides along.
+    expect(opened.rag_chunks).toEqual([
+      {
+        index: 1,
+        documentId: "d1",
+        documentName: "Refund policy",
+        knowledgeBaseId: "k1",
+        knowledgeBaseName: "Billing",
+      },
+    ]);
   });
 
   it("keeps no link preview with PERSIST_PROMPT_BODIES=false, which it used to", async () => {

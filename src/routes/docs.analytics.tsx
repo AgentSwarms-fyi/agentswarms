@@ -254,7 +254,7 @@ function AnalyticsDoc() {
           },
           {
             name: "Timeline",
-            body: "The execution order, node by node, with each step's kind and model. Clicking a step opens its detail: input, output, thinking, and tool calls.",
+            body: "The execution order, node by node, with each step's kind and model. Clicking a step opens its detail: input, output, thinking, tool calls, and the knowledge-base passages it was given.",
           },
           {
             name: "Data flow",

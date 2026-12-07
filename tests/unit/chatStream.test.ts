@@ -81,6 +81,30 @@ describe("readChatStream", () => {
     expect(tools).toHaveLength(1);
   });
 
+  // R637. The canvas keeps a step's sources (the `citations` event) and its
+  // reasoning; the server read neither, so a deployed step had no sources.
+  it("hands over the sources the turn was grounded in, and the model's reasoning", async () => {
+    const cited: unknown[] = [];
+    let thought = "";
+    const passage = { index: 1, documentName: "Refund policy 2026", snippet: "30 days" };
+    const body = stream([
+      sse("citations", JSON.stringify({ citations: [passage] })),
+      sse(null, JSON.stringify({ choices: [{ delta: { reasoning: "Annual plan, " } }] })),
+      sse(null, JSON.stringify({ choices: [{ delta: { reasoning_content: "20 days." } }] })),
+      sse(null, JSON.stringify({ choices: [{ delta: { content: "Yes [1]." } }] })),
+      sse("citations", JSON.stringify({ citations: [] })),
+      sse("citations", "{not json"),
+      "data: [DONE]\n\n",
+    ]);
+    const text = await readChatStream(body, {
+      citations: (c) => cited.push(...c),
+      thinking: (t) => (thought += t),
+    });
+    expect(text).toBe("Yes [1].");
+    expect(cited).toEqual([passage]);
+    expect(thought).toBe("Annual plan, 20 days.");
+  });
+
   it("reads the text alone when no handlers are given", async () => {
     const body = stream([
       sse("tool", JSON.stringify({ type: "tool_call", name: "x", args: "{}", id: "1" })),

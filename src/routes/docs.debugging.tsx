@@ -686,7 +686,7 @@ returns different data today than when the answer was given`}</Code>
           ["Memory", "The memory read into this step."],
           [
             "RAG",
-            "The retrieved chunks — the ones in the prompt, so an answer citing nothing shows an empty list here.",
+            "The retrieved chunks — the ones in the prompt, so an answer citing nothing shows an empty list here. Recorded the same way whether the canvas, a workflow, a schedule or an API key started the run.",
           ],
           ["Error", "The failure message, when the step failed."],
         ]}
@@ -712,7 +712,8 @@ returns different data today than when the answer was given`}</Code>
             "Environment (default ON)",
             <>
               Set it to <C key="b">false</C> and free text is never written: prompts, model
-              responses, node inputs and outputs, chain-of-thought.
+              responses, node inputs and outputs, chain-of-thought, and the text of the passages a
+              step retrieved.
             </>,
           ],
           [
@@ -726,9 +727,10 @@ returns different data today than when the answer was given`}</Code>
       />
       <Callout kind="info" title="Turning bodies off keeps the skeleton">
         You do not lose observability — model, provider, tokens, cost, latency, status, the node
-        graph and the <em>shape</em> of each tool call are all still recorded. What you lose is the
-        text inside them. That is usually enough to spot a loop, a cost blow-up or a failing tool,
-        and not enough to see what the user actually asked.
+        graph, the <em>shape</em> of each tool call and the document each retrieved passage came
+        from are all still recorded. What you lose is the text inside them. That is usually enough
+        to spot a loop, a cost blow-up or a failing tool, and not enough to see what the user
+        actually asked.
       </Callout>
       <Callout kind="warn" title="It is not retroactive">
         The setting drops bodies at <strong>write</strong> time. Turning it off today does nothing

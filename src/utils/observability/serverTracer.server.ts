@@ -8,7 +8,7 @@
 // Everything is best-effort and awaited sequentially (the server executor runs
 // nodes sequentially): a tracing failure never breaks a run.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { bodyJson, bodyText } from "@/utils/observability/redaction.server";
+import { bodyCitations, bodyJson, bodyText } from "@/utils/observability/redaction.server";
 import {
   sealEdgePreview,
   sealRunInput,
@@ -33,6 +33,13 @@ type FinishStepArgs = {
    * page reads both. Stored as the canvas stores them.
    */
   toolCalls?: unknown[];
+  /**
+   * The knowledge-base passages the node's turns were grounded in, and the
+   * model's reasoning: what the canvas tracer writes as `rag_chunks` and
+   * `thinking`. Sealed like the rest of the step (R637).
+   */
+  ragChunks?: unknown[];
+  thinking?: string | null;
 };
 
 export type ServerSwarmTracer = {
@@ -223,7 +230,9 @@ export async function createServerSwarmTracer(opts: {
         try {
           const bodies = await sealStepResult(opts.userId, stepId, {
             output: bodyText(args.output ?? null),
+            thinking: bodyText(args.thinking ?? null),
             tool_calls: args.toolCalls ?? [],
+            rag_chunks: bodyCitations(args.ragChunks ?? []),
           });
           const { error: finishErr } = await supabaseAdmin
             .from("swarm_run_steps")

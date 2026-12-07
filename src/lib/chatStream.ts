@@ -39,6 +39,14 @@ export async function readChatStream(
     usage?: (u: ChatUsage) => void;
     tool?: (e: ToolEvent) => void;
     delta?: (text: string) => void;
+    /**
+     * The knowledge-base passages the turn was grounded in, from the
+     * `citations` event /api/chat sends before the answer. The canvas keeps
+     * them on its step as `rag_chunks`; a headless step had none (R637).
+     */
+    citations?: (c: unknown[]) => void;
+    /** Each piece of the model's reasoning, as the canvas keeps it (R637). */
+    thinking?: (text: string) => void;
   } = {},
 ): Promise<string> {
   const reader = body.getReader();
@@ -108,16 +116,38 @@ export async function readChatStream(
         }
         continue;
       }
+      if (event === "citations") {
+        try {
+          const c = JSON.parse(payload) as { citations?: unknown };
+          if (Array.isArray(c.citations) && c.citations.length > 0) on.citations?.(c.citations);
+        } catch {
+          /* telemetry only */
+        }
+        continue;
+      }
       if (event !== "message") continue;
       try {
-        const p = JSON.parse(payload) as {
-          choices?: { delta?: { content?: string }; message?: { content?: string } }[];
+        type Said = {
+          content?: string;
+          reasoning?: string;
+          reasoning_content?: string;
+          thinking?: string;
         };
+        const p = JSON.parse(payload) as { choices?: { delta?: Said; message?: Said }[] };
         const delta = p.choices?.[0]?.delta?.content ?? p.choices?.[0]?.message?.content ?? "";
         if (typeof delta === "string" && delta) {
           text += delta;
           on.delta?.(delta);
         }
+        // The same fields the canvas reads its reasoning from.
+        const reasoning =
+          p.choices?.[0]?.delta?.reasoning ??
+          p.choices?.[0]?.delta?.reasoning_content ??
+          p.choices?.[0]?.delta?.thinking ??
+          p.choices?.[0]?.message?.reasoning ??
+          p.choices?.[0]?.message?.reasoning_content ??
+          "";
+        if (typeof reasoning === "string" && reasoning) on.thinking?.(reasoning);
       } catch {
         /* keep-alive */
       }

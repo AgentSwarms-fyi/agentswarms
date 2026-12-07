@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R637: a deployed step kept no sources and no reasoning
+
+**Why this round.** R634's after-test on 8080 ran a swarm from a workflow: one agent node with the *Billing policies* knowledge base and the *Customer Support Tone* skill. The model call's trace held both, and the answer cited *Refund policy 2026*. The step's row in `swarm_run_steps` had `rag_chunks: []`. The canvas reads `/api/chat`'s `citations` event into that column, and the reasoning fields of each delta into `thinking`. The server's stream reader read text, cost and tool events only.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A step run by a workflow, schedule or API key recorded no sources | S3 | The same node, grounded in the same collection, showed its numbered passages under the step's RAG tab when run on the canvas and an empty list when deployed. The debugging guide says an empty list means the answer cited nothing, so a grounded deployed answer read as ungrounded, on the path where nobody watched it run |
+| …and no reasoning | S4 | The Thinking tab of a deployed step was always empty, for a model that emits reasoning |
+| With `PERSIST_PROMPT_BODIES=false` the canvas still stored every retrieved passage's text | S3 | The guide promises free text is never written with bodies off. `rag_chunks` carries each passage's `snippet`, and the canvas's store wrote it whole. Carrying the sources to server runs as they were would have spread that to every deployed step |
+
+**What changed.**
+- `readChatStream` (`lib/chatStream.ts`) hands over the `citations` event and the reasoning fields the canvas reads (`reasoning`, `reasoning_content`, `thinking`).
+- The server executor keeps both per node, as it keeps tool events, and finishes the step with `ragChunks` and `thinking`. The server tracer writes them sealed, as the canvas's store does.
+- `bodyCitations` (`redaction.server.ts`): with bodies off, both writers keep where each passage came from (index, document, collection) and never its text. Thinking passes `bodyText`, as on the canvas.
+- The workflow palette's Swarm tile said *Run a published agent swarm*. It now says *Run one of your agent swarms*, as the step's note does since the previous round.
+- The debugging guide says the RAG tab is the same whoever started the run, and what bodies off keeps of a source. The Swarm Traces section names the passages in a step's detail.
+- Tests: `chatStream.test.ts` reads both from bytes; `runSealing.test.ts` checks a server step keeps them sealed, and that both writers keep no passage text with bodies off; `swarmExecutorParity.test.ts` pins the wiring on both paths. Three mutants (the reader drops citations; the server tracer skips the gate; the gate passes text) are each caught.
+
 ### 2026-12-07 — R636: an embedded swarm ran its draft's prompts
 
 **Why this round.** Following R635's temperature rule into `/api/embed/chat`, the third path that runs a swarm node, showed where that path gets the node from. It read `swarms.nodes`, the draft.

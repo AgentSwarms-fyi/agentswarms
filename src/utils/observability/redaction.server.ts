@@ -26,3 +26,22 @@ export function bodyText<T>(value: T): T | null {
 export function bodyJson<T>(value: T): T | { redacted: true } {
   return persistPromptBodies() ? value : { redacted: true };
 }
+
+/**
+ * The knowledge-base passages a swarm step was grounded in, to store: whole,
+ * or with bodies off only where each came from, the document and collection,
+ * never its text. The canvas kept every passage's text with bodies off (R637).
+ */
+export function bodyCitations(citations: unknown[]): unknown[] {
+  if (persistPromptBodies()) return citations;
+  return citations.map((c) => {
+    const x = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
+    return {
+      index: x.index ?? null,
+      documentId: x.documentId ?? null,
+      documentName: x.documentName ?? null,
+      knowledgeBaseId: x.knowledgeBaseId ?? null,
+      knowledgeBaseName: x.knowledgeBaseName ?? null,
+    };
+  });
+}

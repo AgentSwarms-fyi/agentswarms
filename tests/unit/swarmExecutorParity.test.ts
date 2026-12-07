@@ -160,8 +160,8 @@ describe("a step records the tools it called, on both paths", () => {
   const tracer = readFileSync("src/utils/observability/serverTracer.server.ts", "utf8");
 
   it("the server reads the stream through the shared reader, with a tool handler", () => {
-    expect(server).toContain(
-      "readChatStream(res.body, { usage: args.onUsage, tool: args.onToolEvent })",
+    expect(server).toMatch(
+      /readChatStream\(res\.body, \{\s*usage: args\.onUsage,\s*tool: args\.onToolEvent,/,
     );
     expect(server).toContain("onToolEvent: (e) => recordToolEvents(a.node.id, [e]),");
   });
@@ -174,6 +174,37 @@ describe("a step records the tools it called, on both paths", () => {
     expect(server).toContain("toolCalls: nodeToolCalls.get(node.id) ?? [],");
     expect(tracer).toContain("tool_calls: args.toolCalls ?? [],");
     expect(canvas).toContain("toolCalls: toolCallsByNode.get(e.nodeId) ?? [],");
+  });
+});
+
+// FOUND IN R637. A step's sources and reasoning were recorded by the canvas
+// only. The same node, grounded in the same knowledge base, kept its
+// numbered passages in `rag_chunks` when run on the canvas and `[]` when a
+// workflow, schedule or API key ran it, so its trace could not show what the
+// answer was based on.
+describe("a step records its sources and reasoning, on both paths", () => {
+  const tracer = readFileSync("src/utils/observability/serverTracer.server.ts", "utf8");
+  const store = readFileSync("src/utils/observability/swarmTraceStore.server.ts", "utf8");
+
+  it("the server hands the stream's citations and reasoning to the step", () => {
+    expect(server).toMatch(/citations: args\.onCitations,\s*thinking: args\.onThinking,/);
+    expect(server).toContain("onCitations: (c) =>");
+    expect(server).toContain("onThinking: (t) =>");
+    expect(server).toContain("ragChunks: nodeRagChunks.get(node.id) ?? [],");
+    expect(server).toContain("thinking: nodeThinking.get(node.id) || null,");
+  });
+
+  it("the canvas reads the same event and records the same fields", () => {
+    expect(canvas).toContain('currentEvent === "citations"');
+    expect(canvas).toContain("ragChunks: ragChunksByNode.get(e.nodeId) ?? [],");
+    expect(canvas).toContain("thinking: thinkingByNode.get(e.nodeId) || null,");
+  });
+
+  it("both writers store them under the same body rule", () => {
+    expect(tracer).toContain("thinking: bodyText(args.thinking ?? null),");
+    expect(tracer).toContain("rag_chunks: bodyCitations(args.ragChunks ?? []),");
+    expect(store).toContain("thinking: bodyText(data.thinking ?? null),");
+    expect(store).toContain("rag_chunks: bodyCitations(data.ragChunks ?? []),");
   });
 });
 

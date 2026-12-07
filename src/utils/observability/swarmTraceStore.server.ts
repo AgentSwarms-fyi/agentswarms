@@ -27,7 +27,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
-import { bodyJson, bodyText } from "@/utils/observability/redaction.server";
+import { bodyCitations, bodyJson, bodyText } from "@/utils/observability/redaction.server";
 import { beginDecision } from "@/utils/provenance/decision.server";
 import {
   sealEdgePreview,
@@ -154,7 +154,7 @@ export async function finishStep(userId: string, data: z.infer<typeof finishStep
     thinking: bodyText(data.thinking ?? null),
     tool_calls: data.toolCalls ?? [],
     memory_used: data.memoryUsed ?? [],
-    rag_chunks: data.ragChunks ?? [],
+    rag_chunks: bodyCitations(data.ragChunks ?? []),
     data_extractions: data.dataExtractions ?? [],
   });
   const { data: updated, error } = await supabaseAdmin

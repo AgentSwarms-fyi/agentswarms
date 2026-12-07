@@ -104,7 +104,7 @@ export const KIND_STYLE: Record<WorkflowNodeKind, KindStyle> = {
     ring: "border-fuchsia-500/60",
     chip: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400",
     tile: "border-fuchsia-500/40 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-fuchsia-700 dark:text-fuchsia-300",
-    blurb: "Run a published agent swarm",
+    blurb: "Run one of your agent swarms",
   },
   dashboard_refresh: {
     icon: LayoutDashboard,

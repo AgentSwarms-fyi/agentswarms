@@ -156,6 +156,14 @@ async function serverChat(args: {
    * step said `tool_calls: []` while its agent had called three tools.
    */
   onToolEvent?: (e: ToolEvent) => void;
+  /**
+   * Receive the knowledge-base passages the turn was grounded in and the
+   * model's reasoning, which the canvas keeps on its step as `rag_chunks`
+   * and `thinking`. A deployed step kept neither, so its trace could not
+   * show what the answer was based on (R637).
+   */
+  onCitations?: (c: unknown[]) => void;
+  onThinking?: (t: string) => void;
 }): Promise<string> {
   const secret = internalRunSecret();
   if (!secret) {
@@ -213,7 +221,12 @@ async function serverChat(args: {
   }
   // Text, the `cost` event and every `tool` event, read by the same pure
   // reader a test can feed bytes to (src/lib/chatStream.ts).
-  return readChatStream(res.body, { usage: args.onUsage, tool: args.onToolEvent });
+  return readChatStream(res.body, {
+    usage: args.onUsage,
+    tool: args.onToolEvent,
+    citations: args.onCitations,
+    thinking: args.onThinking,
+  });
 }
 
 // Extract a JSON payload from an optionally fenced string.
@@ -370,6 +383,11 @@ export async function executeSwarmServer(opts: {
     nodeToolCalls.set(nodeId, arr);
   };
 
+  // The passages an LLM node's turns were grounded in, and its reasoning, as
+  // the canvas tracer keeps them on the step (R637).
+  const nodeRagChunks = new Map<string, unknown[]>();
+  const nodeThinking = new Map<string, string>();
+
   // Inject the conversation history into every LLM node call (chat mode), and
   // record what the call actually cost.
   const chat = (a: Parameters<typeof serverChat>[0]) =>
@@ -394,6 +412,9 @@ export async function executeSwarmServer(opts: {
           });
         },
         onToolEvent: (e) => recordToolEvents(a.node.id, [e]),
+        onCitations: (c) =>
+          nodeRagChunks.set(a.node.id, [...(nodeRagChunks.get(a.node.id) ?? []), ...c]),
+        onThinking: (t) => nodeThinking.set(a.node.id, (nodeThinking.get(a.node.id) ?? "") + t),
       }),
     );
 
@@ -1139,8 +1160,12 @@ export async function executeSwarmServer(opts: {
               costUsd: used?.costUsd,
               latencyMs: Date.now() - stepStartedAt,
               toolCalls: nodeToolCalls.get(node.id) ?? [],
+              ragChunks: nodeRagChunks.get(node.id) ?? [],
+              thinking: nodeThinking.get(node.id) || null,
             });
             nodeToolCalls.delete(node.id);
+            nodeRagChunks.delete(node.id);
+            nodeThinking.delete(node.id);
           }
           // Checkpoint AFTER the node, in `finally`, so a node that failed but
           // was continued past (onError: continue) is still recorded as done —
