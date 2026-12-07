@@ -251,6 +251,25 @@ function DashboardFindingDoc() {
         <strong>More</strong> button that opens a row&apos;s menu. The items inside that menu say
         only what they do, because only that row&apos;s menu is open.
       </P>
+      <H3 id="chosen-says-so">A choice says which is chosen</H3>
+      <P>
+        Where buttons offer a choice, the chosen one says so as well as looking filled in. In
+        IAM&apos;s <strong>Add user</strong> a screen reader reads <em>Invite by email, pressed</em>{" "}
+        and <em>Set a password, not pressed</em>; the same holds for a dashboard picture&apos;s{" "}
+        <strong>From URL</strong> and <strong>Upload</strong>, a masked column&apos;s{" "}
+        <strong>Blank</strong> and <strong>Scramble</strong>, and on/off filters such as
+        Catalog&apos;s personal-data and certified filters. A button that shows or hides a panel,
+        like Agent Chat&apos;s inspector, says whether the panel is open.
+      </P>
+      <P>
+        Small chips you press are buttons too, so Tab reaches them and Enter or Space presses them:
+        the model registry&apos;s kind and provider filters, the suggested models under an
+        agent&apos;s <strong>Model</strong> box, the <strong>Metrics</strong> and{" "}
+        <strong>Dimensions</strong> chips of a semantic model&apos;s query runner, and a saved
+        metric&apos;s name in the SQL page&apos;s BI chat, which asks its question. A button that
+        shows only a picture says what it does; the copy buttons beside a new key, an endpoint or a
+        single sign-on setting say what they copy, then <em>copied</em>.
+      </P>
       <P>
         Speech control relies on the same names. Saying <em>click Files per run</em> moves to the
         box under those words, because the name is the words on the screen and not a different

@@ -29,4 +29,23 @@ function Badge({ className, variant, ...props }: BadgeProps) {
   return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
-export { Badge, badgeVariants };
+export interface ChipButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof badgeVariants> {}
+
+/**
+ * A badge you press: a filter chip, a suggested value. A Badge is a div, so a
+ * click handler on one reached the mouse and nothing else (R627); this is a
+ * real button, so Tab reaches it and Enter or Space press it. When it is one
+ * of a set, or on/off, give it aria-pressed.
+ */
+function ChipButton({ className, variant, type = "button", ...props }: ChipButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(badgeVariants({ variant }), "cursor-pointer", className)}
+      {...props}
+    />
+  );
+}
+
+export { Badge, ChipButton, badgeVariants };

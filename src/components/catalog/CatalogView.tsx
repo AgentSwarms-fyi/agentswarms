@@ -1139,6 +1139,7 @@ export function CatalogView({
           <Button
             size="sm"
             variant={piiOnly ? "default" : "outline"}
+            aria-pressed={piiOnly}
             className="h-8 gap-1.5 px-2.5 text-xs"
             onClick={() => setPiiOnly((v) => !v)}
             title="Only assets with likely-PII columns"
@@ -1148,6 +1149,7 @@ export function CatalogView({
           <Button
             size="sm"
             variant={certOnly ? "default" : "outline"}
+            aria-pressed={certOnly}
             className="h-8 gap-1.5 px-2.5 text-xs"
             onClick={() => setCertOnly((v) => !v)}
             title="Only certified assets"

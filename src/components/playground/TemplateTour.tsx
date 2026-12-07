@@ -265,6 +265,7 @@ export function TemplateTour({ templateId, signals, onUseSuggestedPrompt }: Tour
                             aria-label={`Try this prompt: ${step.title}`}
                             size="sm"
                             variant={isCurrent ? "default" : "outline"}
+                            aria-current={isCurrent ? "step" : undefined}
                             className="h-6 px-2 text-[10px] gap-1 flex-1"
                             onClick={() => onUseSuggestedPrompt(prompt)}
                             title="Insert this prompt into the chat input"

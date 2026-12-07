@@ -1631,6 +1631,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "field-names",
         "text": "Every field says what it is",
         "level": 3
+      },
+      {
+        "id": "chosen-says-so",
+        "text": "A choice says which is chosen",
+        "level": 3
       }
     ]
   },

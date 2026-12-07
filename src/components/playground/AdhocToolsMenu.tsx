@@ -92,7 +92,9 @@ export function AdhocToolsMenu({
           className="h-7 gap-1.5 text-xs"
           disabled={disabled}
           title="Enable tools for this chat only — the agent's saved configuration is not changed"
-          aria-label="Tools for this chat"
+          aria-label={
+            addedCount > 0 ? `Tools for this chat, ${addedCount} on` : "Tools for this chat"
+          }
         >
           <Plus className="h-3.5 w-3.5" /> Tools
           {addedCount > 0 && (

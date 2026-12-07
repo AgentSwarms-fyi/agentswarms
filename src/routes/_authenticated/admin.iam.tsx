@@ -2611,6 +2611,7 @@ function SsoTab({
                 type="button"
                 size="sm"
                 variant={metaMode === "url" ? "default" : "outline"}
+                aria-pressed={metaMode === "url"}
                 onClick={() => setMetaMode("url")}
               >
                 Metadata URL
@@ -2619,6 +2620,7 @@ function SsoTab({
                 type="button"
                 size="sm"
                 variant={metaMode === "xml" ? "default" : "outline"}
+                aria-pressed={metaMode === "xml"}
                 onClick={() => setMetaMode("xml")}
               >
                 Paste metadata XML

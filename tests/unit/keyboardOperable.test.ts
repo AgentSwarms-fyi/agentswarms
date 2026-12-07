@@ -29,7 +29,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const TAGS = ["Card", "CardHeader", "CardContent", "div", "span", "li", "tr"];
+// Badge renders a div: thirteen clickable badges hid here until R627.
+const TAGS = ["Card", "CardHeader", "CardContent", "Badge", "div", "span", "li", "tr"];
 
 /**
  * Read the whole opening tag at `i`, tracking {} and quotes.

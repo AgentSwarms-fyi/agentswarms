@@ -1842,11 +1842,24 @@ function DataSqlPage({
                     <Badge
                       key={m.id}
                       variant="outline"
-                      className="text-[10px] h-5 px-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 group cursor-pointer"
-                      onClick={() => m.example_question && handleBiSend(m.example_question)}
+                      className="text-[10px] h-5 px-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 group"
                       title={m.description ?? m.sql_expression}
                     >
-                      {m.name}
+                      {/* The chip holds its own delete button, so the name is the
+                          button that asks the metric's question (R627: the chip
+                          was a div, reached by the mouse alone). */}
+                      {m.example_question ? (
+                        <button
+                          type="button"
+                          className="cursor-pointer rounded-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          onClick={() => handleBiSend(m.example_question ?? undefined)}
+                          aria-label={`${m.name}: ask ${m.example_question}`}
+                        >
+                          {m.name}
+                        </button>
+                      ) : (
+                        m.name
+                      )}
                       <button
                         aria-label={`Delete the saved metric ${m.name}`}
                         title="Delete"

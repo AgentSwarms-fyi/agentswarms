@@ -22,7 +22,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
+import { Badge, ChipButton } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
@@ -1827,12 +1827,13 @@ export function AgentForm({
             {suggestedModels.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {suggestedModels.map(({ id: m, free }) => (
-                  <Badge
+                  <ChipButton
                     key={m}
                     variant={model === m ? "default" : "outline"}
                     className="cursor-pointer text-xs gap-1"
                     onClick={() => setModel(m)}
                     title={isImageModelId(m) ? "Image-generation model" : undefined}
+                    aria-pressed={model === m}
                   >
                     {m}
                     {free && (
@@ -1845,7 +1846,7 @@ export function AgentForm({
                         Image
                       </span>
                     )}
-                  </Badge>
+                  </ChipButton>
                 ))}
               </div>
             )}

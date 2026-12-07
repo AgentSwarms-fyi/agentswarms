@@ -1966,6 +1966,7 @@ function CanvasBuilder({
           <Button
             size="sm"
             variant={showCode ? "default" : "outline"}
+            aria-pressed={showCode}
             onClick={() => setShowCode((v) => !v)}
           >
             <Code2 className="mr-1 h-3 w-3" /> Code

@@ -411,6 +411,7 @@ function TracesPage() {
           </Select>
           <Button
             variant={notebooksOnly ? "default" : "outline"}
+            aria-pressed={notebooksOnly}
             size="sm"
             className="h-9 gap-1.5"
             onClick={() => setNotebooksOnly((v) => !v)}

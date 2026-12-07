@@ -12,7 +12,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Download, Loader2, SearchCode } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { ChipButton } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -210,15 +210,16 @@ export function BiExploreDialog({
 
         <div className="flex flex-wrap items-center gap-2">
           {predicates.length > 0 && (
-            <Badge
+            <ChipButton
               variant={narrow ? "secondary" : "outline"}
               className="cursor-pointer gap-1 text-[11px]"
               onClick={() => setNarrow((v) => !v)}
               title={narrow ? "Click to drop the narrowing" : "Click to narrow again"}
+              aria-pressed={narrow}
             >
               {narrow ? "" : "Not narrowed · "}
               {predicates.map((p) => `${p.column}: ${p.value}`).join(" · ")}
-            </Badge>
+            </ChipButton>
           )}
           <span className="text-[11px] text-muted-foreground">{countLabel}</span>
           <div className="ml-auto flex gap-1.5">

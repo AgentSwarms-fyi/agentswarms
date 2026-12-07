@@ -121,6 +121,7 @@ export function SwarmTour({
           {caseStudies && caseStudies.length > 0 && (
             <Button
               variant={showCases ? "default" : "ghost"}
+              aria-expanded={showCases}
               size="sm"
               className="h-6 px-2 text-[10px] gap-1"
               onClick={() => setShowCases((s) => !s)}

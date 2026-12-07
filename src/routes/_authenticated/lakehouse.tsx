@@ -1692,6 +1692,7 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
                   key={opt}
                   size="sm"
                   variant={schedule === opt ? "default" : "outline"}
+                  aria-pressed={schedule === opt}
                   className="flex-1 text-xs capitalize"
                   onClick={() => setSchedule(opt)}
                 >
@@ -1838,6 +1839,7 @@ function PolicyDialog({
                 <Button
                   size="sm"
                   variant={style === "null" ? "default" : "outline"}
+                  aria-pressed={style === "null"}
                   className="flex-1 text-xs"
                   onClick={() => setStyle("null")}
                 >
@@ -1846,6 +1848,7 @@ function PolicyDialog({
                 <Button
                   size="sm"
                   variant={style === "hash" ? "default" : "outline"}
+                  aria-pressed={style === "hash"}
                   className="flex-1 text-xs"
                   onClick={() => setStyle("hash")}
                 >
@@ -2822,6 +2825,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant={mode === "columns" ? "default" : "outline"}
+              aria-pressed={mode === "columns"}
               size="sm"
               onClick={() => setMode("columns")}
             >
@@ -2829,6 +2833,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
             </Button>
             <Button
               variant={mode === "import" ? "default" : "outline"}
+              aria-pressed={mode === "import"}
               size="sm"
               onClick={() => setMode("import")}
             >

@@ -191,6 +191,7 @@ export function TableFilterPopover({
               key={m}
               size="sm"
               variant={mode === m ? "secondary" : "ghost"}
+              aria-pressed={mode === m}
               className="h-6 px-2 text-xs"
               onClick={() => setMode(m)}
             >

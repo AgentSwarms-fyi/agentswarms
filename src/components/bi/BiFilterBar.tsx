@@ -472,6 +472,7 @@ function DateFilterChip({
               key={p.id}
               size="sm"
               variant={activePreset === p.id ? "secondary" : "outline"}
+              aria-pressed={activePreset === p.id}
               className="h-6 px-2 text-[10px]"
               onClick={() => {
                 const r = presetRange(p.id);

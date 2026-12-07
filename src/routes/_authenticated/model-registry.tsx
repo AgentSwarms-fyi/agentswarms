@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Badge, ChipButton } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -317,22 +317,24 @@ function ModelRegistryPage() {
               </SelectContent>
             </Select>
             <div className="md:col-span-4 flex flex-wrap gap-1.5">
-              <Badge
+              <ChipButton
                 variant={modality === "all" ? "default" : "outline"}
                 className="cursor-pointer"
                 onClick={() => setModality("all")}
+                aria-pressed={modality === "all"}
               >
                 All ({totalLabel})
-              </Badge>
+              </ChipButton>
               {modalities.map(([m, n]) => (
-                <Badge
+                <ChipButton
                   key={m}
                   variant={modality === m ? "default" : "outline"}
                   className="cursor-pointer capitalize"
                   onClick={() => setModality(m)}
+                  aria-pressed={modality === m}
                 >
                   {m.replace("-", " ")} ({n})
-                </Badge>
+                </ChipButton>
               ))}
             </div>
             {/* The filters here sort and search the array in hand, so a capped
@@ -346,27 +348,30 @@ function ModelRegistryPage() {
             )}
             <div className="md:col-span-4 flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40 mt-1">
               <span className="text-xs text-muted-foreground mr-1">Integration:</span>
-              <Badge
+              <ChipButton
                 variant={supportFilter === "all" ? "default" : "outline"}
                 className="cursor-pointer"
                 onClick={() => setSupportFilter("all")}
+                aria-pressed={supportFilter === "all"}
               >
                 All
-              </Badge>
-              <Badge
+              </ChipButton>
+              <ChipButton
                 variant={supportFilter === "supported" ? "default" : "outline"}
                 className="cursor-pointer gap-1"
                 onClick={() => setSupportFilter("supported")}
+                aria-pressed={supportFilter === "supported"}
               >
                 <CheckCircle2 className="h-3 w-3" /> Available
-              </Badge>
-              <Badge
+              </ChipButton>
+              <ChipButton
                 variant={supportFilter === "unsupported" ? "default" : "outline"}
                 className="cursor-pointer gap-1"
                 onClick={() => setSupportFilter("unsupported")}
+                aria-pressed={supportFilter === "unsupported"}
               >
                 <XCircle className="h-3 w-3" /> Not yet supported
-              </Badge>
+              </ChipButton>
             </div>
           </CardContent>
         </Card>

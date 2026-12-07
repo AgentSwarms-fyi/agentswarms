@@ -584,6 +584,7 @@ function CandidateReport({
             <Button
               size="sm"
               variant={candidate.mode === "shadow" ? "default" : "outline"}
+              aria-pressed={candidate.mode === "shadow"}
               className="h-6 px-2 text-[11px]"
               disabled={busy || !comparable}
               title={comparable ? undefined : "Answers cannot be compared for this task"}
@@ -594,6 +595,7 @@ function CandidateReport({
             <Button
               size="sm"
               variant={candidate.mode === "canary" ? "default" : "outline"}
+              aria-pressed={candidate.mode === "canary"}
               className="h-6 px-2 text-[11px]"
               disabled={busy}
               onClick={() => onMode("canary")}

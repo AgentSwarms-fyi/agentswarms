@@ -42,7 +42,7 @@ import { useRecordOpened } from "@/hooks/use-object-marks";
 import { usePageIntent } from "@/hooks/use-page-intent";
 import { announceTrashed } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
-import { Badge } from "@/components/ui/badge";
+import { Badge, ChipButton } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -4192,16 +4192,17 @@ function Picker({
           <span className="text-xs text-muted-foreground">none defined</span>
         ) : (
           options.map((o) => (
-            <Badge
+            <ChipButton
               key={o}
               variant="outline"
               className={`cursor-pointer font-mono text-[10px] transition-colors ${
                 picked.includes(o) ? PICKER_TONES[tone] : "hover:bg-muted"
               }`}
               onClick={() => onToggle(o)}
+              aria-pressed={picked.includes(o)}
             >
               {o}
-            </Badge>
+            </ChipButton>
           ))
         )}
       </div>

@@ -2530,6 +2530,7 @@ function ImageWidgetDialog({
               type="button"
               size="sm"
               variant={mode === "url" ? "default" : "outline"}
+              aria-pressed={mode === "url"}
               onClick={() => setMode("url")}
             >
               From URL
@@ -2538,6 +2539,7 @@ function ImageWidgetDialog({
               type="button"
               size="sm"
               variant={mode === "upload" ? "default" : "outline"}
+              aria-pressed={mode === "upload"}
               onClick={() => setMode("upload")}
             >
               Upload
@@ -2585,6 +2587,7 @@ function ImageWidgetDialog({
                   type="button"
                   size="sm"
                   variant={fit === "contain" ? "default" : "outline"}
+                  aria-pressed={fit === "contain"}
                   onClick={() => setFit("contain")}
                 >
                   Contain
@@ -2593,6 +2596,7 @@ function ImageWidgetDialog({
                   type="button"
                   size="sm"
                   variant={fit === "cover" ? "default" : "outline"}
+                  aria-pressed={fit === "cover"}
                   onClick={() => setFit("cover")}
                 >
                   Cover

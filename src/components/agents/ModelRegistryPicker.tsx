@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Badge, ChipButton } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Search, Boxes, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -108,7 +108,7 @@ export function ModelRegistryPicker({ trigger, defaultModality = "text", onPick 
           <div className="flex flex-wrap gap-1.5">
             {["text", "image", "video", "embedding", "speech-to-text", "text-to-speech", "all"].map(
               (m) => (
-                <Badge
+                <ChipButton
                   key={m}
                   variant={modality === m ? "default" : "outline"}
                   className="cursor-pointer capitalize"
@@ -116,30 +116,33 @@ export function ModelRegistryPicker({ trigger, defaultModality = "text", onPick 
                     setModality(m);
                     setProvider("all");
                   }}
+                  aria-pressed={modality === m}
                 >
                   {m.replace("-", " ")}
-                </Badge>
+                </ChipButton>
               ),
             )}
           </div>
           {providers.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              <Badge
+              <ChipButton
                 variant={provider === "all" ? "default" : "outline"}
                 className="cursor-pointer"
                 onClick={() => setProvider("all")}
+                aria-pressed={provider === "all"}
               >
                 All providers
-              </Badge>
+              </ChipButton>
               {providers.slice(0, 12).map((p) => (
-                <Badge
+                <ChipButton
                   key={p.slug}
                   variant={provider === p.slug ? "default" : "outline"}
                   className="cursor-pointer"
                   onClick={() => setProvider(p.slug)}
+                  aria-pressed={provider === p.slug}
                 >
                   {p.label} ({p.count})
-                </Badge>
+                </ChipButton>
               ))}
             </div>
           )}

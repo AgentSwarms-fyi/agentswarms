@@ -1350,6 +1350,23 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A choice says which is chosen, and chips work from the keyboard** (R627).
+  Twenty-four buttons showed what was chosen by colour alone, so a screen
+  reader could not tell: the lakehouse's Blank / Scramble masking and
+  Define columns / Import dataset, a dashboard picture's From URL / Upload and
+  Contain / Cover, the BI date presets, a deployment's Mirror only / Send real
+  traffic, single sign-on's metadata URL / XML, Catalog's personal-data and
+  certified filters, Traces' notebooks filter, a budget's alert presets and
+  others. Each now says it is pressed; Agent Chat's inspector and a swarm
+  tour's case studies say whether they are open. Thirteen chips with a click
+  handler were not buttons at all and could not be reached from the keyboard:
+  the model registry's filters, the model picker's kind and provider filters,
+  an agent's suggested models, a semantic model's Metrics and Dimensions
+  chips, the Explore dialog's narrowing, Agent Chat's model override, and a
+  saved metric in the SQL page's BI chat. They are buttons now. The keyboard
+  check had passed those pages because it never looked at that kind of
+  element; it does now, and a new check fails any button whose look follows
+  a condition it does not say.
 - **Twelve picture-only buttons say what they do** (R626). In IAM's Add user
   dialog the button beside Generate, which copies the temporary password, was
   read out as just "button", and the two ways of adding someone (Invite by

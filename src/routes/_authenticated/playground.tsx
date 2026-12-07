@@ -23,7 +23,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import { Badge, ChipButton } from "@/components/ui/badge";
 import { formatNumber, type MlToolData } from "@/lib/mlToolResult";
 import { openApprovalsInbox } from "@/lib/approvalsInbox";
 import {
@@ -1846,20 +1846,22 @@ function PlaygroundPage() {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {overrideModel && (
-              <Badge
+              <ChipButton
                 variant="outline"
-                className="cursor-pointer gap-1 hover:bg-muted"
+                className="gap-1 hover:bg-muted"
                 onClick={() => setOverrideModel(null)}
                 title="Click to revert to the agent's default model"
+                aria-label={`Using ${overrideModel.label}: press to go back to the agent's model`}
               >
                 <Sparkles className="h-3 w-3 text-primary" />
                 <span className="max-w-[140px] truncate text-[10px] font-medium">
                   Using {overrideModel.label}
                 </span>
-              </Badge>
+              </ChipButton>
             )}
             <Button
               variant={inspectorOpen ? "secondary" : "ghost"}
+              aria-expanded={inspectorOpen}
               size="sm"
               className="hidden h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground lg:inline-flex"
               onClick={() => setInspectorOpen((v) => !v)}

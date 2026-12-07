@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R627: a choice shown by colour alone, and chips only a mouse could press
+
+**Why this round.** R626 gave IAM's Invite by email / Set a password `aria-pressed`; a scan for the same shape across the app (a pressed control whose `variant` follows a condition) found many more, and reading them found clickable badges.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Thirteen clickable chips were keyboard-unreachable | S3 | `Badge` renders a `div`. With an `onClick` it worked for the mouse only: not in the tab order, Enter and Space did nothing, not announced as a control. Among them the model registry's kind and integration filters, the model picker's kind and provider filters, an agent's suggested-model chips, a semantic model's Metrics and Dimensions chips (the query runner's only way to pick), the Explore dialog's narrowing, Agent Chat's model override and a saved metric in the SQL page's BI chat |
+| `keyboardOperable.test.ts` reported two of those pages fixed | — | Its tag list (Card, div, span, li, tr…) left out `Badge`, so `ModelRegistryPicker.tsx` and `semantics.tsx` passed "the four primary selection surfaces are fixed" while their chips were mouse-only |
+| Twenty-four buttons showed their state by colour alone | S4 | One-of-a-set and on/off buttons filled in when chosen, with no `aria-pressed`: lakehouse masking style, a view's Refresh schedule and new-table mode, dashboard picture source and fit, BI date presets, Generate dashboard's source, deployment mode, SSO metadata mode, the filter popover's mode, Catalog's and Traces' filters, budget alert presets, ETL's Code view; Agent Chat's inspector and a swarm tour's case studies with no `aria-expanded` |
+
+**What changed.** `ChipButton` (src/components/ui/badge.tsx) is a badge-styled `<button type="button">`; the thirteen chips use it, with `aria-pressed` where they are one of a set or on/off. A saved metric keeps its chip and its delete button; its name becomes the button that asks its question. The twenty-four buttons carry `aria-pressed` or `aria-expanded`; the template tour's current step `aria-current="step"`; the Tools button's name gives how many are on. `keyboardOperable.test.ts` scans `Badge`; `stateNotByColourAlone.test.ts` fails a pressed control whose `variant` follows a condition that neither an ARIA state nor its own words say (menu triggers excepted; one listed exception, login's SSO emphasis). The Finding work guide says so under *A choice says which is chosen*.
+
 ### 2026-12-07 — R626: picture-only buttons whose picture changes had no name
 
 **Why this round.** Found checking the IAM guide against the Add user dialog on 8080: reading the dialog's accessibility tree, the button beside **Generate** had no name.

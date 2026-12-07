@@ -536,6 +536,7 @@ export function GenerateDashboardDialog({
                     type="button"
                     size="sm"
                     variant={sourceKind === "table" ? "secondary" : "ghost"}
+                    aria-pressed={sourceKind === "table"}
                     className="h-7 flex-1 gap-1.5 text-[11px]"
                     onClick={() => setSourceKind("table")}
                     disabled={busy}
@@ -546,6 +547,7 @@ export function GenerateDashboardDialog({
                     type="button"
                     size="sm"
                     variant={sourceKind === "semantic" ? "secondary" : "ghost"}
+                    aria-pressed={sourceKind === "semantic"}
                     className="h-7 flex-1 gap-1.5 text-[11px]"
                     onClick={() => setSourceKind("semantic")}
                     disabled={busy}

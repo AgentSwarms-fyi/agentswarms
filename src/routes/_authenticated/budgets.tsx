@@ -444,6 +444,7 @@ function BudgetsPage() {
                     <Button
                       key={p.value}
                       variant={isSelected ? "default" : "outline"}
+                      aria-pressed={isSelected}
                       size="sm"
                       className="h-9 text-xs"
                       onClick={() =>
