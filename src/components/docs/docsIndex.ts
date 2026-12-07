@@ -7643,6 +7643,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "where-it-runs",
+        "text": "Where a swarm runs, and what changes",
+        "level": 3
+      },
+      {
         "id": "file-inputs",
         "text": "File inputs",
         "level": 2

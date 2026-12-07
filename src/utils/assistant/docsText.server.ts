@@ -6571,6 +6571,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/swarms/running",
   "page": "Swarm Canvas · Running and deploying",
+  "id": "where-it-runs",
+  "heading": "Where a swarm runs, and what changes",
+  "text": "The same swarm can be started from six places. They differ in which version of the graph runs, where it runs, and what happens when it reaches an approval node: Started from Runs Where At an approval: Run on the canvas — What is on the canvas now, saved or not — Your browser tab — Waits in the tab for a decision, up to the node's Timeout. An API key — The published snapshot — The server, as you — The key's Reject approvals switch: ends as an error, or parks until decided. A schedule — The published snapshot — The server, as you — The schedule's Reject approvals switch, as for a key. A workflow's swarm step — The published snapshot, or the last saved graph if it was never published — The server, as you — The step fails: nobody is there to ask. A web embed — The published snapshot, each node's settings included — The visitor's browser, each node's call made by the server — Not allowed: a swarm with an approval node cannot be embedded. A batch evaluation, or a notebook's run_swarm — The last saved graph, so you can measure an edit before you publish it — The server, as you — An evaluation has its own Reject approvals switch, on by default; a notebook always rejects. A run on the server keeps no memory, and each agent node in it keeps only the tools that can run with nobody signed in; the agent node lists them. Everything else a node holds (its prompt, model, guardrails, skills, knowledge base and re-ranker, timeout and retries) applies wherever it runs."
+ },
+ {
+  "route": "/docs/swarms/running",
+  "page": "Swarm Canvas · Running and deploying",
   "id": "file-inputs",
   "heading": "File inputs",
   "text": "A start-form field of type file lets whoever runs the swarm attach a PDF, DOCX or text document. The file is converted to text in the browser and that text is seeded into flow state under the field’s name — so downstream nodes read it like any other variable, and no document is ever uploaded to the server. Limit Value What happens at the edge: File size — 10 MB — Larger files are refused before parsing. Extracted text — 200,000 characters — Longer documents are truncated, with a visible notice in the field and in the text itself — never silently. Scanned PDFs — — — A PDF with no text layer yields nothing and is refused with a message pointing at OCR."

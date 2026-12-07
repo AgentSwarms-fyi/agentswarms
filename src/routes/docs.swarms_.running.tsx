@@ -5,6 +5,7 @@ import {
   DocLink,
   DocsHeader,
   H2,
+  H3,
   NextPrev,
   P,
   Prereqs,
@@ -222,6 +223,66 @@ function SwarmsRunningPage() {
         would run the swarm twice. The toolbar&apos;s Deploy button carries the same{" "}
         <em>Draft ahead</em> badge; if what is live cannot be re-read after a Publish, the button
         says <em>Live not checked</em> instead of dropping the badge.
+      </P>
+
+      <H3 id="where-it-runs">Where a swarm runs, and what changes</H3>
+      <P>
+        The same swarm can be started from six places. They differ in which version of the graph
+        runs, where it runs, and what happens when it reaches an approval node:
+      </P>
+      <Table
+        headers={["Started from", "Runs", "Where", "At an approval"]}
+        rows={[
+          [
+            "Run on the canvas",
+            "What is on the canvas now, saved or not",
+            "Your browser tab",
+            "Waits in the tab for a decision, up to the node's Timeout",
+          ],
+          [
+            "An API key",
+            "The published snapshot",
+            "The server, as you",
+            "The key's Reject approvals switch: ends as an error, or parks until decided",
+          ],
+          [
+            "A schedule",
+            "The published snapshot",
+            "The server, as you",
+            "The schedule's Reject approvals switch, as for a key",
+          ],
+          [
+            <DocLink key="w" to="/docs/workflows" hash="steps">
+              A workflow&apos;s swarm step
+            </DocLink>,
+            "The published snapshot, or the last saved graph if it was never published",
+            "The server, as you",
+            "The step fails: nobody is there to ask",
+          ],
+          [
+            <DocLink key="e" to="/docs/embedding">
+              A web embed
+            </DocLink>,
+            "The published snapshot, each node's settings included",
+            "The visitor's browser, each node's call made by the server",
+            "Not allowed: a swarm with an approval node cannot be embedded",
+          ],
+          [
+            "A batch evaluation, or a notebook's run_swarm",
+            "The last saved graph, so you can measure an edit before you publish it",
+            "The server, as you",
+            "An evaluation has its own Reject approvals switch, on by default; a notebook always rejects",
+          ],
+        ]}
+      />
+      <P>
+        A run on the server keeps no memory, and each agent node in it keeps only the tools that can
+        run with nobody signed in;{" "}
+        <DocLink to="/docs/swarms/nodes" hash="n-agent">
+          the agent node
+        </DocLink>{" "}
+        lists them. Everything else a node holds (its prompt, model, guardrails, skills, knowledge
+        base and re-ranker, timeout and retries) applies wherever it runs.
       </P>
 
       <H2 id="file-inputs">File inputs</H2>
