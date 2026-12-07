@@ -6510,7 +6510,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Swarm Canvas · Patterns",
   "id": "pattern-router",
   "heading": "Router to specialists",
-  "text": "Use when requests arrive mixed and each kind wants a different prompt, different tools or a different model. This is the bundled Support Copilot template, and the cheapest way to make one agent stop being mediocre at four jobs. Watch for routes that overlap. The router picks exactly one, so two plausible destinations means the same question can take different paths on different days. Make the route descriptions mutually exclusive and give the router a low temperature — it is classifying, not writing."
+  "text": "Use when requests arrive mixed and each kind wants a different prompt, different tools or a different model. It is the cheapest way to make one agent stop being mediocre at four jobs. The bundled Support Copilot template has this shape: its product path retrieves from a knowledge base and has a judge score the answer before it goes out, an account reply always waits for a person, and a sensitive request (refunds, legal, security) goes to a person with no draft at all. Watch for routes that overlap. The router picks exactly one, so two plausible destinations means the same question can take different paths on different days. Make the route descriptions mutually exclusive and give the router a low temperature — it is classifying, not writing."
  },
  {
   "route": "/docs/swarms/patterns",
@@ -6538,7 +6538,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Swarm Canvas · Patterns",
   "id": "pattern-gate",
   "heading": "Human gate before something irreversible",
-  "text": "Use when a step sends an email, moves money, writes to a system of record or publishes something. Gate on the risk, not on every run, or approvals become noise that people click through without reading. Watch for approvals that never get answered. A parked run holds its state and waits, which is correct, but nobody is watching by default — decide who is notified and what happens to a run nobody answers. A run nobody will answer can be cancelled from Recent runs; rejecting it instead records a rejection and ends the run as an error. Real swarms nest these. Support Copilot is a router whose sensitive branch ends in a gate, and whose product branch is a small pipeline with a judge on the end. Build one shape, get it working, then extend — a graph assembled all at once gives you no moment where it was last known to be correct."
+  "text": "Use when a step sends an email, moves money, writes to a system of record or publishes something. Gate on the risk, not on every run, or approvals become noise that people click through without reading. Watch for approvals that never get answered. A parked run holds its state and waits, which is correct, but nobody is watching by default — decide who is notified and what happens to a run nobody answers. A run nobody will answer can be cancelled from Recent runs; rejecting it instead records a rejection and ends the run as an error. Real swarms nest these. Support Copilot is a router whose account and sensitive branches end at a human approval, and whose product branch is a small pipeline with a judge on the end and a condition that sends a low score to that same approval. Build one shape, get it working, then extend — a graph assembled all at once gives you no moment where it was last known to be correct."
  },
  {
   "route": "/docs/swarms/running",
