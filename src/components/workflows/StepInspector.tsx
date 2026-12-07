@@ -278,8 +278,9 @@ function WhatItRuns({
             onChange={(text) => onChange({ text })}
           />
           <p className="text-[10px] leading-relaxed text-muted-foreground">
-            The PUBLISHED graph runs, not the draft on the canvas. A swarm that stops at an approval
-            fails the step — an unattended run has nobody to ask.
+            The published graph runs, not the draft on the canvas; a swarm never published runs its
+            last saved graph. A swarm that stops at an approval fails the step — an unattended run
+            has nobody to ask.
           </p>
         </>
       );

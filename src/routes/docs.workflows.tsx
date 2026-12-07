@@ -69,9 +69,8 @@ function WorkflowsDocs() {
           <>
             The work the graph will run, already set up and yours: an{" "}
             <DocLink to="/docs/etl">ETL pipeline</DocLink>,{" "}
-            <DocLink to="/docs/sql-models">SQL models</DocLink>, an ML schedule, a notebook, a{" "}
-            <strong>published</strong> swarm, a dashboard or a data monitor. A step can only point
-            at something you own.
+            <DocLink to="/docs/sql-models">SQL models</DocLink>, an ML schedule, a notebook, a
+            swarm, a dashboard or a data monitor. A step can only point at something you own.
           </>,
           <>
             For a scheduled run, the platform scheduler. It runs inside the app unless{" "}
@@ -134,7 +133,7 @@ function WorkflowsDocs() {
           },
           {
             name: "Swarm",
-            body: "Runs a swarm's PUBLISHED graph, not the draft on the canvas. A swarm that stops at an approval fails the step — an unattended run has nobody to ask.",
+            body: "Runs the swarm's published graph, not the draft on the canvas; a swarm never published runs its last saved graph. It runs as a deployed run does, so the node gets no memory and only the tools that can run with nobody signed in. A swarm that stops at an approval fails the step — an unattended run has nobody to ask.",
           },
           {
             name: "Refresh dashboard",
