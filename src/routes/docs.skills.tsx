@@ -8,6 +8,7 @@ import {
   FieldList,
   Steps,
   H2,
+  H3,
   NextPrev,
   Note,
   P,
@@ -116,7 +117,7 @@ function SkillsDoc() {
         ]}
       />
       <Callout kind="why" title="Why the default keeps everything inline">
-        All six sample skills together are about 6,700 characters, so the default limit means every
+        All six sample skills together are about 7,000 characters, so the default limit means every
         configuration built from them behaves exactly as before — one prompt, no extra round trip.
         The index mode exists for heavy setups: ten skills, or two very long ones. There, inlining
         means resending every playbook on every turn while the model needs at most one or two of
@@ -133,6 +134,49 @@ function SkillsDoc() {
         </DocLink>
         .
       </Callout>
+
+      <H3 id="where-skills-apply">Where attached skills apply</H3>
+      <P>
+        A skill goes wherever its agent or node runs, not only where you tried it. What changes is
+        who reads it and in which form.
+      </P>
+      <Table
+        headers={["Where it runs", "Skills it gets", "Form"]}
+        rows={[
+          [
+            "Agent Chat, and a swarm run from the canvas",
+            "Yours and the samples",
+            "Inline, or the index above the limit",
+          ],
+          [
+            <>
+              A deployed swarm: an API key, a schedule, a{" "}
+              <DocLink key="w" to="/docs/workflows" hash="steps">
+                workflow step
+              </DocLink>
+            </>,
+            "The swarm owner's and the samples, read without anyone signed in",
+            "Inline, or the index above the limit",
+          ],
+          [
+            <>
+              An{" "}
+              <DocLink key="e" to="/docs/embedding" hash="what-visitors-get">
+                embedded agent or swarm
+              </DocLink>
+            </>,
+            "The owner's and the samples",
+            "Always inline: an embed runs no tools, so there is no use_skill to load one later",
+          ],
+        ]}
+      />
+      <P>
+        A skill id that names somebody else&apos;s skill, or one deleted since, is left out
+        everywhere. To check what an Agent Chat or swarm turn was given, open it under{" "}
+        <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink>: the request payload&apos;s{" "}
+        <C>effectiveSystemPrompt</C> starts with the <em>Skills available to you</em> block. An
+        embed&apos;s trace records the visitor&apos;s message, not the prompt.
+      </P>
 
       <H2 id="skill-tool-prompt">Skill, tool, or just the system prompt?</H2>
       <P>

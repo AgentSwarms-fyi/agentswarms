@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R638: an embed ran without its skills, and the guide promised it tools
+
+**Why this round.** A field-by-field pass of the Skills guide asked where an attached skill applies. R634 had made deployed swarms read them. `/api/embed/chat` builds its own prompt from the owner's rows, and `skill` appears nowhere in it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An embedded agent answered without its skills | S3 | The embed's config read the agent's prompt, model, knowledge bases, re-ranker and guardrails, and not `tools.skillIds`. An agent that followed *Customer Support Tone*, or a house rule written as a skill, in Agent Chat dropped it for every visitor to the site it was embedded on |
+| An embedded swarm node did the same | S3 | The canvas sends a node's `skillIds` on every call; in an embed the server looks the node up by id and read no skills, its own or its linked agent's |
+| The embedding guide said an embed runs the agent's tools | S3 | "Tools: only what the underlying agent has enabled." The route's own header says workspace tools are hard-disabled in embeds, and the provider call carries none. An owner could publish an agent that needs SQL or web search to answer, read the guide, and expect it to work; the swarm callout said the server re-reads each node's "tools" too, and the checklist asked for tools "limited to what a stranger may trigger" |
+| A swarm with a Tool, HTTP request or Retrieve node embeds, then fails for every visitor | S3 | `/api/embed` refuses a swarm with an Approval step up front. The other three are let in and stop the run when reached (*… nodes are not supported in embedded swarms*). The guide named only Approval. Documented now; refusing them up front is a follow-up |
+
+**What changed.**
+- `ownerSkills` (`utils/ownerSkills.server.ts`): the owner's skills by id with the service role, `.eq("user_id", owner)` said in the query because RLS is off; samples from code with no read; ids kept in order.
+- `/api/embed/chat` carries `skillIds` for an agent (its saved list) and a node (its own, else its linked agent's, as `/api/chat` falls back), and puts the block in front of the prompt before grounding. Every skill inline: the embed has no tool loop to serve `use_skill`. A failed read answers 503 like the rest of the config (R234).
+- The embedding guide's Tools row says an embed runs none, a new Skills row says how they arrive, the swarm callout lists what is re-read and which nodes stop a run, and the checklist asks for no answer that depends on a tool.
+- The Skills guide's *Where attached skills apply* table: Agent Chat and the canvas, deployed swarms, embeds, and the form each gets. Its sample total was 6,700 characters; it is 7,028.
+- `embedSkills.test.ts` (10): the read with a fake PostgREST (own, someone else's dropped, samples with no read, a failed read), the inline block past 20,000 characters, and the route's wiring. Two mutants (no owner filter; grounding on the prompt without skills) are caught.
+
 ### 2026-12-08 — R637: a deployed step kept no sources and no reasoning
 
 **Why this round.** R634's after-test on 8080 ran a swarm from a workflow: one agent node with the *Billing policies* knowledge base and the *Customer Support Tone* skill. The model call's trace held both, and the answer cited *Refund policy 2026*. The step's row in `swarm_run_steps` had `rag_chunks: []`. The canvas reads `/api/chat`'s `citations` event into that column, and the reasoning fields of each delta into `thinking`. The server's stream reader read text, cost and tool events only.

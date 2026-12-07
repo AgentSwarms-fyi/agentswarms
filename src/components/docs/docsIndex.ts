@@ -7224,6 +7224,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Two small libraries of reusable text: skills are focused playbooks composed into an agent's system prompt at run time; prompts are complete starter system prompts. Both exist so good instructions get written once and reused everywhere.",
     "terms": [
       "SKILLS_INLINE_MAX_CHARS",
+      "effectiveSystemPrompt",
       "skill.md",
       "sql_query",
       "use_skill",
@@ -7239,6 +7240,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "loading",
         "text": "How skills reach the model",
         "level": 2
+      },
+      {
+        "id": "where-skills-apply",
+        "text": "Where attached skills apply",
+        "level": 3
       },
       {
         "id": "skill-tool-prompt",

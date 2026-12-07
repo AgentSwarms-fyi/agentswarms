@@ -1350,6 +1350,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An embedded agent or swarm node keeps its skills** (R638). An embed
+  answered with the agent's prompt, knowledge base and guardrails but none of
+  its skills, so a playbook it followed in Agent Chat was dropped on your
+  website. The embed now puts the agent's skills, or a node's own, in front of
+  its prompt, in full, since an embed runs no tools to load one later. The
+  embedding guide said an embed runs the agent's tools; it runs none, and a
+  swarm stops at a Tool, HTTP request or Retrieve node. The guide now says so.
+
 - **A deployed swarm step keeps its sources and its reasoning** (R637). A step
   run by a workflow, a schedule or an API key showed an empty RAG tab and no
   thinking, while the same node run on the canvas kept the knowledge-base

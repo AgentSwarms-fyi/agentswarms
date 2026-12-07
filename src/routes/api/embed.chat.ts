@@ -18,6 +18,7 @@ import { providerFetch } from "@/utils/ssrfGuard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { nodeTemperature } from "@/lib/swarmGraph";
 import { resolveDeployedGraph } from "@/lib/swarmPublish";
+import { embedSkillsBlock } from "@/utils/ownerSkills.server";
 import { touchEmbedKey, validateEmbedKey } from "@/utils/embed.server";
 import { rateLimitedGlobal } from "@/utils/rateLimit.server";
 import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
@@ -120,6 +121,12 @@ type ResolvedConfig = {
   kbIds: string[];
   reranker?: { provider: string; model: string };
   guardrails: Guardrails;
+  /**
+   * The skills the agent or node runs with, as /api/chat applies them: a
+   * node's own, else its linked agent's. The embed read none, so an agent
+   * that followed a playbook in Agent Chat dropped it on a website (R638).
+   */
+  skillIds: string[];
   /** Agent-only: generate a visual BI widget alongside the answer. */
   biVisuals: boolean;
   /**
@@ -149,6 +156,13 @@ function readSqlTables(tools: unknown): string[] | null {
   ).tables;
 }
 
+/** The non-empty strings of a saved id list; anything else is no list. */
+function idList(v: unknown): string[] {
+  return Array.isArray(v)
+    ? v.filter((s): s is string => typeof s === "string" && s.length > 0)
+    : [];
+}
+
 /** Load the effective config for this embed call from the owner's rows. */
 async function resolveConfig(
   keyRow: { resource_type: string; resource_id: string; user_id: string },
@@ -175,6 +189,7 @@ async function resolveConfig(
       reranker?: { provider?: string; model?: string };
       guardrails?: unknown;
       biVisuals?: unknown;
+      skillIds?: unknown;
     };
     const kbIds = [
       ...(agent.knowledge_base_id ? [agent.knowledge_base_id] : []),
@@ -198,6 +213,7 @@ async function resolveConfig(
             ? { provider: tools.reranker.provider, model: tools.reranker.model }
             : undefined,
         guardrails: parseGuardrails(tools.guardrails),
+        skillIds: idList(tools.skillIds),
         biVisuals: !!tools.biVisuals,
         sqlTableNames: readSqlTables(agent.tools),
       },
@@ -238,6 +254,7 @@ async function resolveConfig(
     reranker?: { provider?: string; model?: string } | null;
     guardrails?: Record<string, unknown>;
     agentId?: string;
+    skillIds?: unknown;
   };
 
   // Judge nodes use fixed classifier prompts; agent nodes their saved prompt.
@@ -249,6 +266,7 @@ async function resolveConfig(
   let agentKbId: string | null = null;
   let agentGuardrailsRaw: unknown;
   let agentReranker: { provider?: string; model?: string } | undefined;
+  let agentSkillIds: string[] = [];
   if (d.agentId) {
     const { data: linked, error: linkedErr } = await supabaseAdmin
       .from("agents")
@@ -266,9 +284,11 @@ async function resolveConfig(
       const t = (linked.tools ?? {}) as {
         guardrails?: unknown;
         reranker?: { provider?: string; model?: string };
+        skillIds?: unknown;
       };
       agentGuardrailsRaw = t.guardrails;
       agentReranker = t.reranker;
+      agentSkillIds = idList(t.skillIds);
     }
   }
 
@@ -299,6 +319,10 @@ async function resolveConfig(
           ? { provider: reranker.provider, model: reranker.model }
           : undefined,
       guardrails: mergedGuardrails,
+      // The node's own when it has any, else the linked agent's: the canvas
+      // sends a node's list only when it is not empty, and /api/chat then
+      // falls back to the agent's saved one.
+      skillIds: idList(d.skillIds).length > 0 ? idList(d.skillIds) : agentSkillIds,
       biVisuals: false,
       // Swarm nodes never generate a widget (biVisuals is false above), but the
       // node's own allow-list is carried anyway so enabling it later cannot
@@ -450,9 +474,21 @@ export const Route = createFileRoute("/api/embed/chat")({
             console.warn("[embed chat] RAG failed:", (e as Error).message);
           }
         }
+        // Skills go in front of the prompt, and grounding builds on both, as
+        // in /api/chat (R634, R638). Every skill inline: the embed has no
+        // tool loop to serve use_skill. A failed read answers 503 like the
+        // rest of the config (R234) rather than run without the playbook.
+        let basePrompt = cfg.systemPrompt;
+        if (cfg.skillIds.length > 0) {
+          const skills = await embedSkillsBlock(keyRow.user_id, cfg.skillIds);
+          if (!skills.ok) return json({ error: EMBED_CONFIG_UNREADABLE }, 503);
+          if (skills.block) {
+            basePrompt = basePrompt ? `${skills.block}\n\n${basePrompt}` : skills.block;
+          }
+        }
         // `searched` is the same condition that gated retrieval above — a
         // widget with no knowledge base wired must not claim one was consulted.
-        const systemPrompt = buildGroundingPrompt(citations, cfg.systemPrompt, {
+        const systemPrompt = buildGroundingPrompt(citations, basePrompt, {
           searched: cfg.kbIds.length > 0 && !!userText,
         });
 

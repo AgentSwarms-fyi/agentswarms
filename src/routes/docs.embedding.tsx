@@ -324,7 +324,11 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
           ["Model cost", "Billed to the key owner's workspace, under the owner's provider keys."],
           [
             "Tools",
-            "Only what the underlying agent has enabled — an embed does not add capability.",
+            "None. An embed calls the model with no tools, whatever the agent has enabled, so an agent that needs SQL, web search or MCP to answer answers without them. What runs is the prompt, the skills, the knowledge-base search and the guardrails, plus the chart below when Visual BI is on.",
+          ],
+          [
+            "Skills",
+            "The agent's skills, or a swarm node's own, put in front of its prompt in full. Agent Chat loads a large set on demand with use_skill; an embed has no tools, so it always sends them whole.",
           ],
           [
             "Guardrails",
@@ -351,7 +355,7 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
         Anything the agent can read, a visitor can ask it to reveal — including by writing a prompt
         that tries to talk it out of its instructions. Before publishing, ask: if a stranger asked
         this agent for everything it knows, what would come back? Attach only the collections and
-        tables the public may see, and enable only the tools they may trigger.
+        tables the public may see.
       </Callout>
 
       <H2 id="security">How access is enforced</H2>
@@ -548,10 +552,13 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
       </Callout>
       <Callout kind="info" title="A swarm embed orchestrates in the visitor's browser">
         The graph runs client-side, but each node's call carries only the node's <em>id</em> — the
-        server re-reads that node's real provider, model, prompt and tools from your stored swarm. A
-        visitor cannot select a more expensive model, change the prompt, or reach a node you did not
-        publish. Swarms containing a human-approval step are refused for embedding outright, since
-        no anonymous visitor can ever release the gate.
+        server re-reads that node's real provider, model, prompt, skills, knowledge base and
+        guardrails from the published swarm. A visitor cannot select a more expensive model, change
+        the prompt, or reach a node you did not publish. Swarms containing a human-approval step are
+        refused for embedding outright, since no anonymous visitor can ever release the gate. Tool,
+        HTTP request and Retrieve (KB) nodes are not refused up front, but a run stops with an error
+        when it reaches one, because an embed runs no tools: keep them out of a swarm you embed, and
+        give an agent node a knowledge base instead of a Retrieve node.
       </Callout>
 
       <H2 id="troubleshooting">When an embed does not work</H2>
@@ -635,7 +642,10 @@ const { turns, activeTurn, ask, isRunning, error } = useAgentAnalyst({
       <UL>
         <li>Domains restricted to sites you control.</li>
         <li>Only public-safe knowledge collections and tables attached to the agent.</li>
-        <li>Tools limited to what a stranger may trigger.</li>
+        <li>
+          No answer that depends on a tool: an embed runs none, and a swarm stops at a Tool, HTTP
+          request or Retrieve node.
+        </li>
         <li>Guardrails on, with PII redaction if visitors might type personal details.</li>
         <li>A budget cap on the key.</li>
         <li>A transcript retention window you can justify.</li>
