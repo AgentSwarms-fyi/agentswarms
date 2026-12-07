@@ -212,6 +212,57 @@ describe("a finished thing stays as it finished", () => {
   });
 });
 
+// FOUND IN R632. A canvas run that ended while it waited at an approval left
+// the request pending in every approver's inbox, and a yes given afterwards
+// went to a run that would never go on.
+describe("a run that has ended leaves no request waiting (R632)", () => {
+  const request = (runId: string, over: Row = {}) => {
+    const r: Row = {
+      id: `ap-${(db.approvals ??= []).length + 1}`,
+      user_id: ME,
+      swarm_run_id: runId,
+      status: "pending",
+      ...over,
+    };
+    db.approvals.push(r);
+    return r;
+  };
+
+  it("Cancel withdraws the run's pending requests, and only those", async () => {
+    const { runId } = await store.startRun(ME, {});
+    const { runId: other } = await store.startRun(ME, {});
+    const waiting = request(runId);
+    const decided = request(runId, { status: "approved" });
+    const elsewhere = request(other);
+    const theirs = request(runId, { user_id: THEM });
+    expect(await store.cancelRun(ME, { runId })).toEqual({ cancelled: true });
+    expect(waiting.status).toBe("cancelled");
+    expect(waiting.decided_at).toEqual(expect.any(String));
+    expect(decided.status).toBe("approved");
+    expect(elsewhere.status).toBe("pending");
+    expect(theirs.status).toBe("pending");
+  });
+
+  it("a run closed with an error withdraws them too", async () => {
+    const { runId } = await store.startRun(ME, {});
+    const waiting = request(runId);
+    await store.finishRun(ME, {
+      runId,
+      status: "error",
+      errorMessage: "Approval timed out after 60s — no response received.",
+    });
+    expect(waiting.status).toBe("cancelled");
+  });
+
+  it("a Cancel that changes nothing withdraws nothing", async () => {
+    const { runId } = await store.startRun(ME, {});
+    await store.finishRun(ME, { runId, status: "success" });
+    const later = request(runId);
+    expect(await store.cancelRun(ME, { runId })).toEqual({ cancelled: false });
+    expect(later.status).toBe("pending");
+  });
+});
+
 describe("PERSIST_PROMPT_BODIES now covers canvas runs (VA-2026-10-25-47)", () => {
   it("drops the prompt, input, output, thinking and edge preview when it is off", async () => {
     process.env.PERSIST_PROMPT_BODIES = "false";

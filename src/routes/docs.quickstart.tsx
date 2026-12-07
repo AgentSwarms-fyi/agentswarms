@@ -159,8 +159,8 @@ and when should I use it instead of fine-tuning?`}</Code>
         <strong>Human approval</strong> and files a request to approve{" "}
         <em>Send reply to customer</em>, holding only the customer's message, under{" "}
         <strong>Pending approvals</strong> (the inbox icon at the top, left of the bell). Nothing
-        reaches Reply sent until someone approves it, and the run waits as long as that takes. When
-        you have seen it, press <strong>Reject</strong> there: the run ends with{" "}
+        reaches Reply sent until someone approves it, and the run waits in this tab as long as that
+        takes. When you have seen it, press <strong>Reject</strong> there: the run ends with{" "}
         <em>Approval rejected</em>.
       </P>
       <P>

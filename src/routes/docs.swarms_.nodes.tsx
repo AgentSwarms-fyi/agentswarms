@@ -8,6 +8,7 @@ import {
   FieldList,
   H2,
   H3,
+  H4,
   NextPrev,
   P,
   Prereqs,
@@ -63,8 +64,9 @@ function SwarmsNodesPage() {
           <>
             What the nodes point at, made first: agents for agent nodes (
             <DocLink to="/docs/agents">Agent Builder</DocLink>), a knowledge base for retrieve, and
-            for an http node&apos;s credential a secret under <strong>Integrations → Secrets</strong>,
-            picked by name and filled in by the server at run time.
+            for an http node&apos;s credential a secret under{" "}
+            <strong>Integrations → Secrets</strong>, picked by name and filled in by the server at
+            run time.
           </>,
           <>
             Someone to answer an approval node: it waits in the approvals inbox (
@@ -335,13 +337,14 @@ function SwarmsNodesPage() {
           },
           {
             name: "Timeout (seconds)",
-            body: "How long the run waits for a decision.",
+            body: "How long the run waits for a decision. When it runs out, the run ends with Approval timed out after N s — no response received, and its request leaves Pending approvals.",
             default: "No timeout: wait until someone decides",
             limits: "0 or empty waits indefinitely.",
+            example: "3600 (an hour)",
           },
           {
             name: "Approvers (IAM users & groups)",
-            body: "Who is told and may decide, searched by name; Add me puts you on the list.",
+            body: "Who is told and may decide, searched by name; Add me puts you on the list. Each gets an email, Approval needed: and the title, and the request under Pending approvals.",
             default: "None: only the person who started the run can decide",
           },
         ]}
@@ -350,8 +353,32 @@ function SwarmsNodesPage() {
         With both approver lists empty, only the person who started the run can decide it. The
         runner is emailed only if they explicitly appear in the lists — picked individually, or via
         a group they belong to. An approval is decided once: the first decision resumes the run, and
-        a second, from another tab or another approver, is told it was already decided.
+        a second, from another tab or another approver, is told the request is no longer waiting and
+        that nothing was recorded.
       </Callout>
+
+      <H4>Where the run waits</H4>
+      <P>
+        A run started on the canvas waits in the browser tab that started it, checking for a
+        decision every two seconds. Approve, and it carries on from the approval with the text the
+        approver saw; reject, and it ends with <em>Approval rejected</em>. When it stops waiting
+        with nobody having decided, because its timeout ran out or you pressed <strong>Stop</strong>
+        , its request is withdrawn: it leaves every approver&apos;s Pending approvals, and an
+        approver who presses Approve or Reject on it in a list not yet refreshed is told it is no
+        longer waiting.
+      </P>
+      <P>
+        Close the tab while it waits and nothing is left to carry the run on, or to say so. It stays{" "}
+        <em>Running</em> under <strong>Recent runs</strong>, and its request stays waiting; a yes
+        given there does nothing. Cancel the run from Recent runs: that ends it and withdraws the
+        request. A swarm deployed behind an API key or a schedule waits differently. With{" "}
+        <strong>Reject approvals</strong> off, its run parks, saved, and carries on from the
+        approval whenever someone decides (
+        <DocLink to="/docs/swarms/running" hash="deploy">
+          Deploying
+        </DocLink>
+        ).
+      </P>
 
       <P>
         What an approval request shows is stored encrypted under the key of whoever ran the swarm.

@@ -342,8 +342,10 @@ export function ApprovalInbox() {
     }
     if ((decided ?? []).length === 0) {
       dropDecided(id);
-      toast.info(`Already decided: ${item?.action_title ?? "this approval"}`, {
-        description: "It was decided elsewhere first. Your decision was not recorded.",
+      // Decided first, or withdrawn as its run ended (R632): name both.
+      toast.info(`No longer waiting: ${item?.action_title ?? "this approval"}`, {
+        description:
+          "Someone decided it first, or its run ended before anyone did. Your decision was not recorded.",
       });
       return;
     }

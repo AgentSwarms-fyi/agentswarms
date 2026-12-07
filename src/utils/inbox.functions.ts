@@ -198,3 +198,39 @@ export const listNotifications = createServerFn({ method: "POST" })
       return { ok: true, notifications };
     },
   );
+
+/**
+ * Withdraw a request a canvas run raised, once the run has stopped waiting for
+ * it: its timeout ran out, or it was stopped (R632). Left pending, it stayed in
+ * every approver's Pending approvals, and a yes given there afterwards was
+ * recorded against a run that would never go on, with nothing to say so.
+ *
+ * Only the caller's own swarm step, and only while nobody has decided it. The
+ * status it ends with comes back, so a decision that landed as the wait ended
+ * still counts.
+ */
+export const withdrawSwarmApproval = createServerFn({ method: "POST" })
+  .validator((v: unknown) => z.object({ access_token: token, approval_id: uuid }).parse(v))
+  .handler(
+    async ({ data }): Promise<{ ok: true; status: string } | { ok: false; error: string }> => {
+      const user = await callerId(data.access_token);
+      if (typeof user !== "string") return { ok: false, error: user.error };
+      const { error } = await supabaseAdmin
+        .from("approvals")
+        .update({ status: "cancelled", decided_at: new Date().toISOString() })
+        .eq("id", data.approval_id)
+        .eq("user_id", user)
+        .eq("action_type", "swarm_step")
+        .eq("status", "pending");
+      if (error) return { ok: false, error: error.message };
+      const { data: row, error: readErr } = await supabaseAdmin
+        .from("approvals")
+        .select("status")
+        .eq("id", data.approval_id)
+        .eq("user_id", user)
+        .maybeSingle();
+      if (readErr) return { ok: false, error: readErr.message };
+      if (!row) return { ok: false, error: "Approval not found" };
+      return { ok: true, status: row.status };
+    },
+  );

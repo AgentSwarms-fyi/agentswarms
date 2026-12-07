@@ -280,8 +280,9 @@ export function RecentRunsPanel() {
             )}
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Runs keep executing even if you leave the canvas. Cancel a running run here, or one
-            parked at an approval: that also closes its approval request.
+            A run started here keeps going while this tab is open, even if you leave the canvas.
+            Cancel a running run here, or one parked at an approval: that also closes its approval
+            request.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()} className="h-8">

@@ -1350,6 +1350,20 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A request whose run stopped waiting is withdrawn** (R632). A swarm run
+  started on the canvas waits for its approval in the tab that started it.
+  When it stopped waiting with nobody having decided (its timeout ran out,
+  or it was stopped or cancelled), its request stayed in every approver's
+  Pending approvals. A yes given there afterwards was recorded and nothing
+  ran; after a timeout or a closed tab, nothing said so. The run now withdraws the request as it ends, and
+  cancelling a run from Recent runs withdraws its requests too, which is the
+  way to end a run whose tab was closed while it waited. A decision that
+  lands just as the timeout runs out still counts. Deciding a request that
+  is no longer waiting says that someone decided it first or its run ended,
+  rather than only "decided elsewhere". The Swarm nodes guide says where a
+  run waits and what ends the wait, and the Deploying section explains the
+  Reject approvals switch on keys and schedules.
+
 - **Pending approvals is the inbox icon, not the bell** (R631). The email a
   swarm's approvers get told them to "check the approvals bell in the top
   bar". The headless-run setting, the approval node's note on approvers and

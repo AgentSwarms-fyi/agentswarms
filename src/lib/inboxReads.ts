@@ -9,6 +9,7 @@ import {
   listNotifications,
   listPendingApprovals,
   raiseSwarmApproval,
+  withdrawSwarmApproval,
 } from "@/utils/inbox.functions";
 
 /**
@@ -65,4 +66,16 @@ export async function raiseApproval(args: {
     }),
   );
   return { data: r.data?.id ? { id: r.data.id } : null, error: r.error };
+}
+
+/**
+ * Withdraw a request a canvas run raised, once the run has stopped waiting for
+ * it (R632). Gives back the status the request ended with: "cancelled", or the
+ * decision someone made just before.
+ */
+export async function withdrawApproval(id: string) {
+  const r = await withToken((t) =>
+    withdrawSwarmApproval({ data: { access_token: t, approval_id: id } }),
+  );
+  return { status: r.data?.status ?? null, error: r.error };
 }

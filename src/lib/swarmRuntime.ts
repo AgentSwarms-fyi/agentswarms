@@ -18,7 +18,7 @@
 // browser supabase client.
 
 import { supabase } from "@/integrations/supabase/client";
-import { raiseApproval } from "@/lib/inboxReads";
+import { raiseApproval, withdrawApproval } from "@/lib/inboxReads";
 import { sessionUser } from "@/lib/sessionUser";
 import type { Node, Edge } from "@xyflow/react";
 import { buildUserMessage, invokeAgent, type AgentCard } from "@/lib/a2aClient";
@@ -1311,7 +1311,23 @@ export async function runSwarm(
             }
           }
           onEvent({ type: "approval_pending", nodeId: node.id, approvalId: created.id });
-          const decision = await waitForApproval(created.id, signal, node.data.approvalTimeoutMs);
+          let decision: "approved" | "rejected";
+          try {
+            decision = await waitForApproval(created.id, signal, node.data.approvalTimeoutMs);
+          } catch (e) {
+            // FOUND IN R632. The run stopped waiting with nobody having
+            // decided (the timeout ran out, or the run was stopped), and the
+            // request stayed in every approver's Pending approvals: a yes
+            // given there later was recorded against a run that would never
+            // go on. It is withdrawn now. A decision that landed as the
+            // timeout ran out still counts; a stopped run ends either way.
+            const late = await withdrawApproval(created.id).catch(() => ({ status: null }));
+            if (!signal?.aborted && (late.status === "approved" || late.status === "rejected")) {
+              decision = late.status;
+            } else {
+              throw e;
+            }
+          }
           if (decision === "rejected") {
             throw new Error("Approval rejected");
           }

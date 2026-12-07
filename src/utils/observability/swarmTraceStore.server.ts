@@ -266,7 +266,10 @@ export async function finishRun(userId: string, data: z.infer<typeof finishRunSc
       .eq("status", "running")
       .select("id");
     if (error) throw new Error(error.message);
-    if (closed?.length) return { ok: true, closed: true };
+    if (closed?.length) {
+      await withdrawRunApprovals(userId, data.runId);
+      return { ok: true, closed: true };
+    }
   }
   const { error } = await supabaseAdmin
     .from("swarm_runs")
@@ -299,5 +302,26 @@ export async function cancelRun(userId: string, data: z.infer<typeof cancelRunSc
     .eq("status", "running")
     .select("id");
   if (error) throw new Error(error.message);
-  return { cancelled: (ended?.length ?? 0) > 0 };
+  const cancelled = (ended?.length ?? 0) > 0;
+  if (cancelled) await withdrawRunApprovals(userId, data.runId);
+  return { cancelled };
+}
+
+/**
+ * A run that has ended leaves nothing waiting for a decision (R632). A canvas
+ * run waits for its approvals in the tab that started it; once it is over,
+ * whether it was cancelled here or from Recent runs, or closed with an error,
+ * a request it left pending is withdrawn, so no approver is asked about a run
+ * that will not go on. This is also the only way to withdraw the request of a
+ * run whose tab was closed while it waited: that run stays Running until it is
+ * cancelled. Best effort: the run has ended either way.
+ */
+async function withdrawRunApprovals(userId: string, runId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("approvals")
+    .update({ status: "cancelled", decided_at: new Date().toISOString() })
+    .eq("swarm_run_id", runId)
+    .eq("user_id", userId)
+    .eq("status", "pending");
+  if (error) console.warn(`[swarm-runs] approvals of run ${runId} not withdrawn: ${error.message}`);
 }

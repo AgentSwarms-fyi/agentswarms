@@ -98,7 +98,7 @@ function SwarmsRunningPage() {
           },
           {
             title: "Watch each step",
-            body: "Each node shows its state (running, done, error, waiting, skipped) and its last output. A node waiting at an approval stays waiting until a person decides in the approvals inbox.",
+            body: "Each node shows its state (running, done, error, waiting, skipped) and its last output. A node waiting at an approval stays waiting, in this tab, until a person decides under Pending approvals; keep the tab open until then.",
           },
           {
             title: "Read the run afterwards",
@@ -195,6 +195,19 @@ function SwarmsRunningPage() {
         <strong>Chat</strong> exposes it as a conversational surface. A schedule can run it
         unattended. Full detail in <DocLink to="/docs/api">API &amp; webhooks</DocLink> and{" "}
         <DocLink to="/docs/embedding">Web embedding</DocLink>.
+      </P>
+      <P>
+        A key and a schedule each have a <strong>Reject approvals</strong> switch, which decides
+        what a run they start does at an approval node, since nobody is watching it. On, the
+        default, the run ends there as an error: nothing past the approval runs and nobody is asked.
+        Off, the run parks, saved, files its request under Pending approvals and answers its caller
+        with <C>status: suspended</C>; whoever decides it carries the run on from the approval, or
+        ends it with a rejection. A run that parks needs no open tab, unlike one started on the
+        canvas (
+        <DocLink to="/docs/swarms/nodes" hash="n-approval">
+          approval node
+        </DocLink>
+        ).
       </P>
       <P>
         The canvas edits a <strong>draft</strong>; deployed runs execute the{" "}

@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-07 — R632: requests left waiting for runs that had ended
+
+**Why this round.** Writing the approval node's Timeout field from the code, the question was what happens when the time runs out. `waitForApproval` throws *Approval timed out after N s — no response received* and the canvas run ends. Nothing touched its request. The run had waited in the tab that started it, polling the row every two seconds, so nothing else was left to act on a decision.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A request outlived the canvas run that raised it | S3 | After a timeout, a Stop, a cancel from Recent runs or a closed tab, the request stayed in every approver's Pending approvals. Approving it was recorded and nothing ran. After a timeout or a closed tab the inbox's resume found no checkpoint and returned without a word, so the approver saw a decision taken (*Send reply to customer*, approved) and nothing was sent; after a Stop or a cancel it warned that the run was cancelled, about a request that should not have been there |
+| A run whose tab closed while it waited stayed Running | S4 | Nothing ends it, and its request waits with it. Recent runs' Cancel ended the run but not the request |
+| The inbox named one reason a decision was not recorded | S4 | "It was decided elsewhere first", which is not the reason when the run has ended |
+
+**What changed.**
+- The runtime withdraws its request when the wait ends with no decision, through the server, because an owner may not update a request routed to approvers. A decision that landed as the timeout ran out is kept.
+- Closing a canvas run (`finishRun`) and cancelling one (`cancelRun`) withdraw its pending requests, which covers a run whose tab is gone.
+- Withdrawn requests are `cancelled`, as a parked run's are when it is cancelled (R179).
+- The inbox's message names both reasons, without reading the row itself (its text is sealed; `inboxSealing.test.ts`).
+- The Swarm nodes guide has *Where the run waits*.
+- The running guide explains **Reject approvals**, which no page had named.
+
 ### 2026-12-07 — R631: approvers sent to the bell, where approvals never go
 
 **Why this round.** Checking R630's own wording against the header before pushing it, the tours and tutorial it had just written said Pending approvals was "the bell at the top". The header draws Pending approvals as an inbox icon, chosen because the notification bell sits beside it (`ApprovalInbox.tsx`). A swarm's approval is written to `approvals` only, never to `notifications`, so the bell never shows one. The older copy that R630 had followed said the same.
