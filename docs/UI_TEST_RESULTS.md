@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R641 and R642 on screen: a schedule's last run, a trace that is gone
+
+Driven on the 8080 stack rebuilt with R641 to R643 in (a61dcfba), signed in as the owner, in the Browser pane. Nothing was created or changed.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Swarm Traces | Observability, **Swarm Traces** | The subtitle reads *Click a run to see what each agent in it did. Runs are kept until the trace retention an admin sets removes them; with none set, they are kept for good.* (R642); the 30-day claim is gone |
+| A run that is gone | Opened `/analytics/observability/f1d9f81d…`, the run case one used to link to | An **All runs** link, then *No run with this id is here. A run is removed once it is older than the trace retention an admin sets, and a run another account started is never shown to you.* (R642) |
+| Evaluation case | Evaluations, run *R109 chat echo*, case *r186 case one* | Input, Expected and Output, then *This case's trace is no longer kept.* in place of the **Open trace** link (R642) |
+| Schedule list | Agent Swarms, *Approval durability check*, **Deploy**, **Schedules** | *R92 one-run probe: daily · last 12/7/2026, 7:21:59 PM · parked at an approval*; *R95 heartbeat: every 15 minutes … · error* with its message (R641). Closed with nothing changed |
+
+**Found on screen.**
+- *parked at an approval* is amber, but in the 400 shade only (`text-amber-400`, read from the DOM), which is pale on the light theme; the green for *success* beside it was the same. Both now take the app's light and dark pair (`text-amber-700 dark:text-amber-400`, `text-emerald-700 dark:text-emerald-400`), on screen after the next rebuild.
+
 ## 2026-12-08 — R639 and R640 on screen: a run named by what started it, an evaluation with no approval switch
 
 Driven on the 8080 stack rebuilt with R638 to R640 in (b5624694), signed in as the owner, in the Browser pane. Rows were read from the database, read-only.

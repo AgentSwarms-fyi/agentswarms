@@ -895,15 +895,15 @@ export function SwarmDeployDialog({
                             ? ` · last ${new Date(s.last_run_at).toLocaleString()}`
                             : " · not run yet"}
                           {/* A run that parked at an approval was shown in green, like a
-                              success. */}
+                              success. The 400 shades alone are pale on the light theme. */}
                           {s.last_run_status && (
                             <span
                               className={
                                 s.last_run_status === "error"
                                   ? "text-destructive"
                                   : s.last_run_status === "success"
-                                    ? "text-emerald-400"
-                                    : "text-amber-400"
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-amber-700 dark:text-amber-400"
                               }
                             >
                               {" · "}
