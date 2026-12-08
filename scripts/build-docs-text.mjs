@@ -173,6 +173,35 @@ function sectionsOf(file, src) {
     }
     return undefined;
   };
+  /**
+   * A table's rows given as a constant of this file, directly or through a
+   * helper (`rows={adminRows(DATA_PLATFORM)}`): the constant's array literal.
+   * The Admin settings reference (configuration page) is written that way so
+   * a test can read it, and its 54 rows were missing from search.
+   */
+  const localArray = (x) => {
+    const name = ts.isIdentifier(x)
+      ? x.text
+      : ts.isCallExpression(x) && x.arguments.length === 1 && ts.isIdentifier(x.arguments[0])
+        ? x.arguments[0].text
+        : null;
+    if (!name) return null;
+    let found = null;
+    const look = (y) => {
+      if (found) return;
+      if (
+        ts.isVariableDeclaration(y) &&
+        ts.isIdentifier(y.name) &&
+        y.name.text === name &&
+        y.initializer &&
+        ts.isArrayLiteralExpression(y.initializer)
+      ) {
+        found = y.initializer;
+      } else ts.forEachChild(y, look);
+    };
+    look(sf);
+    return found;
+  };
   const words = (x) => (x ? tidy(textOfNode(x)) : "");
   const sentence = (s) => (!s || /[.!?:…]$/.test(s) ? s : s + ".");
   const visit = (n) => {
@@ -197,10 +226,19 @@ function sectionsOf(file, src) {
       const rows = attr(n, "rows");
       const headers = attr(n, "headers");
       if (headers && typeof headers !== "string") push(tidy(textOfNode(headers)) + ":");
-      if (rows && typeof rows !== "string" && ts.isArrayLiteralExpression(rows)) {
-        for (const row of rows.elements) {
+      const list =
+        rows && typeof rows !== "string"
+          ? ts.isArrayLiteralExpression(rows)
+            ? rows
+            : localArray(rows)
+          : null;
+      if (list) {
+        for (const row of list.elements) {
           if (ts.isArrayLiteralExpression(row)) {
-            const line = row.elements.map((c) => tidy(textOfNode(c))).join(" — ");
+            const line = row.elements
+              .map((c) => tidy(textOfNode(c)))
+              .filter((c) => c !== "")
+              .join(" — ");
             push(/[.!?:]$/.test(line) ? line : line + ".");
           } else push(tidy(textOfNode(row)));
         }

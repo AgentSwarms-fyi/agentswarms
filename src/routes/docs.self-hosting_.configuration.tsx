@@ -39,6 +39,340 @@ export const Route = createFileRoute("/docs/self-hosting_/configuration")({
   component: SelfHostingConfigurationPage,
 });
 
+/**
+ * The Admin → Developer runtime fields outside the notebook tabs: the label on
+ * the page, the variable that sets it until a value is saved there (null for
+ * the three model fields, which have none), the built-in default, and what it
+ * bounds. tests/unit/adminSettingsReference.test.ts holds this to the page and
+ * to the resolver.
+ */
+type AdminSetting = [field: string, variable: string | null, builtIn: string, what: string];
+
+const DATA_PLATFORM: AdminSetting[] = [
+  [
+    "Memory limit",
+    "LAKEHOUSE_MEMORY_LIMIT",
+    "2GB",
+    "Memory one lakehouse query engine may use; a query past it spills to disk instead of failing. Each app worker has its own engine, and the page shows the limit times the workers.",
+  ],
+  [
+    "Threads",
+    "LAKEHOUSE_THREADS",
+    "4",
+    "Threads per lakehouse query engine. Above the host's CPUs is flagged, not refused.",
+  ],
+  [
+    "Concurrent runs / user",
+    "ETL_MAX_CONCURRENT_RUNS_PER_USER",
+    "3",
+    "Runs of one owner's pipelines queued or running at once; the next is refused until one ends.",
+  ],
+  [
+    "Pipelines started per sweep",
+    "ETL_PIPELINES_PER_SWEEP",
+    "3",
+    "Due scheduled pipelines started in one pass of the scheduler, which runs once a minute. The rest start on later passes.",
+  ],
+  ["Monitors per sweep", "DATA_MONITORS_PER_SWEEP", "20", "Due data monitors one pass runs."],
+  [
+    "Anomaly threshold (sigma)",
+    "DATA_MONITOR_ANOMALY_SIGMA",
+    "3",
+    "Standard deviations from a monitor's learned baseline beyond which a volume check alerts.",
+  ],
+  [
+    "Cells per grid sheet",
+    "SHEETS_MAX_CELLS",
+    "200,000",
+    "Non-empty cells one grid sheet may hold, on save and on import. Large data belongs in a table sheet.",
+  ],
+  [
+    "Table sheet page (rows)",
+    "SHEETS_PAGE_ROWS",
+    "500",
+    "Rows a table sheet fetches from the lakehouse at a time while you scroll.",
+  ],
+  [
+    "Upload size (MB)",
+    "SHEETS_UPLOAD_MAX_MB",
+    "50",
+    "Largest CSV one upload from Sheets brings into the lakehouse. Larger files go through object storage and an ETL pipeline.",
+  ],
+  [
+    "Sheets per file import",
+    "SHEETS_IMPORT_MAX_SHEETS",
+    "100",
+    "Sheets one Excel or CSV import brings into a workbook.",
+  ],
+  [
+    "Rows per table in a download",
+    "SHEETS_EXPORT_MAX_ROWS",
+    "100,000",
+    "Rows of a table sheet written into a downloaded .xlsx or .csv; the download says when it stopped short.",
+  ],
+  [
+    "Minutes between automatic versions",
+    "SHEETS_VERSION_INTERVAL_MINUTES",
+    "30",
+    "The least time between two versions a workbook keeps of itself as people save. Named versions are not limited.",
+  ],
+  [
+    "Automatic versions kept per workbook",
+    "SHEETS_VERSIONS_MAX",
+    "50",
+    "Older automatic versions are removed first; named ones are kept.",
+  ],
+  [
+    "Assistant model",
+    null,
+    "The default model",
+    "The model the Sheets assistant and Fill with AI call. Each person may pick another in the panel; their model rules and budget apply.",
+  ],
+  [
+    "Assistant requests per person a minute",
+    "SHEETS_ASSIST_PER_MINUTE",
+    "30",
+    "Model calls one person's Sheets assistant and Fill with AI make in a minute; each step of a question is one call.",
+  ],
+  [
+    "Rows one Fill with AI may write",
+    "SHEETS_AI_FILL_MAX_ROWS",
+    "2,000",
+    "Rows one Fill with AI works through, sent to the model 50 at a time.",
+  ],
+  [
+    "Clusters come from",
+    "SPARK_PROVIDER",
+    "An endpoint you run",
+    "Where a Spark-engine run gets its cluster: one shared endpoint, or a driver and executors per run on Kubernetes.",
+  ],
+  [
+    "Spark Connect URL",
+    "SPARK_CONNECT_URL",
+    "None",
+    "The shared endpoint every run dials. With none, the engine picker says Spark is unavailable.",
+  ],
+  [
+    "Spark image",
+    "SPARK_IMAGE",
+    "apache/spark:4.1.4-python3, pinned by digest",
+    "Kubernetes only: the driver's and executors' image. It must be Spark 4.1.",
+  ],
+  ["Executors per run", "SPARK_EXECUTORS", "2", "Kubernetes only: executor pods one run asks for."],
+  ["Cores per executor", "SPARK_EXECUTOR_CORES", "1", "Kubernetes only."],
+  ["Executor memory (MB)", "SPARK_EXECUTOR_MEM_MB", "2048", "Kubernetes only."],
+  [
+    "Driver memory (MB)",
+    "SPARK_DRIVER_MEM_MB",
+    "2048",
+    "Kubernetes only. Collected results land here.",
+  ],
+];
+
+const MACHINE_LEARNING: AdminSetting[] = [
+  [
+    "Training rows",
+    "ML_TRAIN_MAX_ROWS",
+    "2,000,000",
+    "Rows one training run reads; a larger table is reservoir-sampled down to this.",
+  ],
+  [
+    "Training time budget (min)",
+    "ML_TRAIN_TIME_BUDGET_MINUTES",
+    "30",
+    "A training run's time budget unless the wizard sets a lower one.",
+  ],
+  [
+    "Training sandbox memory (MB)",
+    "ML_TRAIN_MEM_LIMIT_MB",
+    "8192",
+    "Memory for each training and batch-prediction sandbox.",
+  ],
+  [
+    "Serving sandbox memory (MB)",
+    "ML_SERVE_MEM_LIMIT_MB",
+    "2048",
+    "Memory for each copy of a warm endpoint, which holds one fitted model. On Kubernetes a namespace quota counts it per copy.",
+  ],
+  [
+    "Concurrent trainings / user",
+    "ML_MAX_CONCURRENT_TRAININGS_PER_USER",
+    "2",
+    "Training runs one model owner may have going at once. Batch predictions count against it too, with at least 2 allowed.",
+  ],
+  [
+    "Batch prediction rows",
+    "ML_PREDICT_MAX_ROWS",
+    "5,000,000",
+    "Rows one batch prediction may score; a larger one is refused before a sandbox starts.",
+  ],
+  [
+    "Search workers",
+    "ML_TRAIN_WORKERS",
+    "1",
+    "Sandboxes one classification or regression search spreads its candidates across. Never more than the sessions a person has left (Sandboxes → Max sessions / user).",
+  ],
+  [
+    "Training GPUs",
+    "ML_TRAIN_GPUS",
+    "0",
+    "GPUs for the sandbox that trains XGBoost in a search. Not on the ecs backend: Fargate has none.",
+  ],
+  [
+    "Notebook artifact size (MB)",
+    "ML_ARTIFACT_MAX_MB",
+    "512",
+    "Largest model a notebook run may save into the lake through the platform.",
+  ],
+  [
+    "Drift alert threshold (PSI)",
+    "ML_DRIFT_ALERT_PSI",
+    "0.25",
+    "A batch prediction whose rows drift past this population stability index notifies the model's owner.",
+  ],
+  [
+    "Fairness review threshold (ratio)",
+    "ML_FAIRNESS_MIN_RATIO",
+    "0.8",
+    "A group selected less often than this share of the best-treated group's rate asks for review: the four-fifths rule of thumb.",
+  ],
+  [
+    "Cross-validate below this many holdout rows",
+    "ML_CV_MIN_HOLDOUT_ROWS",
+    "2,000",
+    "Below it, candidates are compared with k-fold; above it, one inner split. Time-ordered data always uses time-series folds.",
+  ],
+  [
+    "Split training above this many rows per worker",
+    "ML_PARALLEL_MIN_ROWS",
+    "25,000",
+    "A dataset is refitted across several containers only when each still gets this many rows.",
+  ],
+  [
+    "Decay alert threshold (ratio)",
+    "ML_DECAY_ALERT_RATIO",
+    "0.1",
+    "How much worse than its training score a model may do against real outcomes before its owner is told; 0.1 is ten per cent.",
+  ],
+  [
+    "Warm endpoints per person",
+    "ML_MAX_DEPLOYMENTS_PER_USER",
+    "2",
+    "Warm endpoints one person may hold open; each holds a model in memory whether or not anyone scores.",
+  ],
+  [
+    "Warm endpoints in total",
+    "ML_MAX_DEPLOYMENTS_TOTAL",
+    "10",
+    "Warm endpoints across the instance.",
+  ],
+  [
+    "Requests a minute per copy",
+    "ML_SERVE_TARGET_RPM_PER_REPLICA",
+    "120",
+    "What one copy of a warm endpoint is sized for; past it a copy is added, up to the endpoint's own maximum.",
+  ],
+  [
+    "Wait between resizes (s)",
+    "ML_SERVE_SCALE_COOLDOWN_SECONDS",
+    "180",
+    "So a short burst does not start a copy that is stopped again a minute later.",
+  ],
+  [
+    "Rows one request may explain",
+    "ML_EXPLAIN_MAX_ROWS",
+    "20",
+    "Every feature of every row costs one more prediction, so this bounds work, not who may ask.",
+  ],
+  [
+    "Features per explanation",
+    "ML_EXPLAIN_TOP_K",
+    "8",
+    "Features an explanation lists, largest effect first.",
+  ],
+  [
+    "Rows a batch may write reason codes for",
+    "ML_EXPLAIN_BATCH_MAX_ROWS",
+    "50,000",
+    "Above it, a batch with reason codes is refused before a sandbox starts, from the page and the API alike.",
+  ],
+  [
+    "Reason codes per row in a batch",
+    "ML_EXPLAIN_BATCH_TOP_K",
+    "3",
+    "Each is two columns on the scored table.",
+  ],
+  [
+    "Rows explained together",
+    "ML_EXPLAIN_CHUNK_ROWS",
+    "2,000",
+    "Rows that share one stacked frame while a batch writes reason codes: higher is faster and takes more memory.",
+  ],
+  [
+    "API calls a minute per key",
+    "ML_API_RATE_LIMIT_PER_MIN",
+    "60",
+    "Calls a minute one ML API key may make to /api/ml/*.",
+  ],
+  [
+    "Largest MLflow import (MB)",
+    "ML_IMPORT_MAX_MB",
+    "500",
+    "1 to 4,096. The model file is checked again after unzipping.",
+  ],
+  [
+    "Accuracy checks per sweep",
+    "ML_EVALUATIONS_PER_SWEEP",
+    "20",
+    "Prediction runs re-measured against real outcomes in one pass of the scheduler.",
+  ],
+];
+
+const AI_SERVICES: AdminSetting[] = [
+  [
+    "AI calls per statement",
+    "AI_SQL_MAX_CALLS_PER_STATEMENT",
+    "200",
+    "Model calls one lakehouse statement may make through ai_* functions. Only distinct inputs count; cached answers are free.",
+  ],
+  [
+    "Default model",
+    null,
+    "The default model",
+    "The model an ai_* function uses when the statement names none.",
+  ],
+  [
+    "Answer cache (days)",
+    "AI_SQL_CACHE_TTL_DAYS",
+    "30",
+    "How long an ai_* answer is reused for the same input and model.",
+  ],
+  [
+    "Vision model",
+    null,
+    "The default model",
+    "The model that reads scanned PDF pages and images uploaded to a knowledge base. It must accept images.",
+  ],
+  [
+    "Pages per document",
+    "DOCUMENT_VISION_MAX_PAGES",
+    "200",
+    "Pages of one uploaded document the vision model reads, one call per page.",
+  ],
+];
+
+/** One tab's fields as table rows. */
+function adminRows(settings: AdminSetting[]) {
+  return settings.map(([field, variable, builtIn, what]) => [
+    <strong key="f">{field}</strong>,
+    variable ? <C key="v">{variable}</C> : "None: set here only",
+    builtIn,
+    what,
+  ]);
+}
+
+const ADMIN_HEADERS = ["Field", "Variable", "Built in", "What it bounds"];
+
 function SelfHostingConfigurationPage() {
   return (
     <>
@@ -710,6 +1044,66 @@ SITE_URL="https://your-domain.com"`}</Code>
         </DocLink>
         . The AWS deploys and the Helm chart set the ones their backend needs.
       </P>
+
+      <H2 id="admin-settings">Settings saved in the app</H2>
+      <P>
+        Many limits can also be changed in the app, under <strong>Admin → Developer runtime</strong>
+        , by a superadmin, with no restart: the next request reads the new value. The page has six
+        tabs. <strong>Runtime</strong>, <strong>Sandboxes</strong> and <strong>Access</strong> are
+        about notebooks, and{" "}
+        <DocLink to="/docs/notebooks/running" hash="runtime-tab">
+          Running notebooks
+        </DocLink>{" "}
+        covers them. The other three are below, every field on them.
+      </P>
+      <P>
+        <strong>Which value wins.</strong> On these three tabs a value saved on the page wins. Until
+        one is, the variable decides, then the built-in default. A line under each number says which
+        it is: <em>Saved here</em> with a <strong>Reset</strong> link that hands it back, or the
+        variable it came from, or the built-in value. A text field the server sets says so under it.
+        The three model fields have no variable: left empty, that feature runs on the
+        workspace&apos;s default model. On the <strong>Runtime</strong> tab it is the other way
+        round: <C>NOTEBOOK_RUNTIME_ENABLED</C>, <C>NOTEBOOK_RUNTIME_BACKEND</C>,{" "}
+        <C>NOTEBOOK_RUNTIME_IMAGE</C> and <C>NOTEBOOK_CELL_TIMEOUT_SECONDS</C> win over the page.
+      </P>
+      <P>
+        Nothing here is capped by the application. A value above what the host reports is flagged,
+        not refused, because a container&apos;s view of its host is not always the whole story. One{" "}
+        <strong>Save settings</strong> button at the foot of the page saves every tab, and only what
+        changed. Each save is in the audit log as <C>runtime.settings.update</C>, with every field
+        it changed, from and to; an address that may carry credentials is recorded only as changed.
+      </P>
+
+      <H3 id="admin-data-platform">Data platform</H3>
+      <P>
+        The lakehouse query engine, ETL throughput, data monitors, Sheets, and where a Spark-engine
+        pipeline gets its cluster. More on the Spark choice in{" "}
+        <DocLink to="/docs/etl/running" hash="engines">
+          Running pipelines
+        </DocLink>
+        .
+      </P>
+      <Table headers={ADMIN_HEADERS} rows={adminRows(DATA_PLATFORM)} />
+
+      <H3 id="admin-machine-learning">Machine learning</H3>
+      <P>
+        Budgets for training, prediction and serving, explanations, and when an alert fires.{" "}
+        <DocLink to="/docs/ml/operations">ML operations</DocLink> explains what each alert does.
+      </P>
+      <Table headers={ADMIN_HEADERS} rows={adminRows(MACHINE_LEARNING)} />
+
+      <H3 id="admin-ai-services">AI services</H3>
+      <P>
+        The workspace&apos;s <strong>Default model</strong> at the top of this tab is the model
+        every feature uses when it has none of its own (
+        <DocLink to="/docs/models">Models &amp; providers</DocLink>). Below it, AI in SQL and
+        document reading. The six AI gateway fields are listed with what they limit in{" "}
+        <DocLink to="/docs/gateway" hash="limits">
+          AI Gateway → Limits
+        </DocLink>
+        .
+      </P>
+      <Table headers={ADMIN_HEADERS} rows={adminRows(AI_SERVICES)} />
 
       <H2 id="recipes">Configuration by use case</H2>
       <P>

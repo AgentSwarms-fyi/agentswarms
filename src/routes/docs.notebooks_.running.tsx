@@ -233,10 +233,14 @@ function NotebooksRunningPage() {
       <P>
         Then turn it on under <strong>Admin → Developer runtime</strong>. Enabling it mints the
         signing secret automatically. The page has six tabs: <strong>Runtime</strong>,{" "}
-        <strong>Sandboxes</strong> and <strong>Access</strong> are about notebooks, and{" "}
+        <strong>Sandboxes</strong> and <strong>Access</strong> are about notebooks, and are below.{" "}
         <strong>Data platform</strong>, <strong>Machine learning</strong> and{" "}
-        <strong>AI services</strong> hold settings their own guides cover. One{" "}
-        <strong>Save settings</strong> button at the foot of the page saves every tab.
+        <strong>AI services</strong> are listed field by field, with each one&apos;s variable and
+        default, in{" "}
+        <DocLink to="/docs/self-hosting/configuration" hash="admin-settings">
+          Configuration → Settings saved in the app
+        </DocLink>
+        . One <strong>Save settings</strong> button at the foot of the page saves every tab.
       </P>
 
       <H3 id="runtime-tab">The Runtime tab</H3>

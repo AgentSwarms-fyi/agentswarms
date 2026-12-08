@@ -5974,6 +5974,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "on",
       "onboarding@resend.dev",
       "openrouter/google/gemini-2.5-flash",
+      "runtime.settings.update",
       "script-src",
       "smtp",
       "tiny",
@@ -6056,6 +6057,26 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "env-notebooks",
         "text": "Notebook runtime",
+        "level": 3
+      },
+      {
+        "id": "admin-settings",
+        "text": "Settings saved in the app",
+        "level": 2
+      },
+      {
+        "id": "admin-data-platform",
+        "text": "Data platform",
+        "level": 3
+      },
+      {
+        "id": "admin-machine-learning",
+        "text": "Machine learning",
+        "level": 3
+      },
+      {
+        "id": "admin-ai-services",
+        "text": "AI services",
         "level": 3
       },
       {
