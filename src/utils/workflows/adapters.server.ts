@@ -358,11 +358,34 @@ export async function startNode(args: StartArgs): Promise<StartResult> {
         // the same question the workspace asks. MEASURED before: with "Enable
         // server runtime" off, the workspace said "Server runtime required"
         // and this step started a kernel and ran the notebook anyway.
-        const { notebookRuntimeRefusal } = await import("@/utils/notebookRuntime/config.server");
+        const {
+          notebookRuntimeRefusal,
+          getRuntimeSettings,
+          countLiveSessions,
+          countLiveSessionsTotal,
+        } = await import("@/utils/notebookRuntime/config.server");
         const refused = await notebookRuntimeRefusal(userId);
         if (refused)
           return { ok: false, error: `The notebook step cannot run: ${refused.message}` };
-        const { startSession } = await import("@/utils/notebookRuntime/service.server");
+        const { startSession, reconcileUserSessions } =
+          await import("@/utils/notebookRuntime/service.server");
+        // And the same session limits (R648). This step started a sandbox past
+        // the owner's Max sessions / user and the instance's total, as a
+        // published notebook's runs did before R644. Reconcile first, as the
+        // workspace does, so a kernel that died out of band frees its slot.
+        await reconcileUserSessions(userId);
+        const limits = await getRuntimeSettings();
+        const { sessionCapRefusal } = await import("@/utils/notebookRuntime/sessionCaps");
+        const capped = sessionCapRefusal(
+          {
+            live: await countLiveSessions(userId),
+            liveTotal: await countLiveSessionsTotal(),
+            maxSessionsPerUser: limits.maxSessionsPerUser,
+            maxSessionsTotal: limits.maxSessionsTotal,
+          },
+          "workspace",
+        );
+        if (capped) return { ok: false, error: `The notebook step cannot run: ${capped.message}` };
         const { session } = await startSession({
           userId,
           notebookId: node.targetId,

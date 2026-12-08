@@ -109,6 +109,21 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R648: a workflow's notebook step ran past the session limits
+
+**Why this round.** Found while writing R647's Sandboxes tab docs, listing which runs use the batch sizes.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A Notebook step started a sandbox past the owner's limit | S3 | The step asked `notebookRuntimeRefusal` (enabled, permitted) and then `startSession`, which leaves the session limits to its caller. The workspace and, since R644, published runs check *Max sessions / user* and *Max sessions (total)*; this step did not, so scheduled workflows could hold sandboxes past both |
+
+**What changed.**
+- The step reconciles the owner's sessions and asks `sessionCapRefusal` before it starts one; at a limit it fails with *The notebook step cannot run:* and the workspace's own words.
+- The workflows guide's Notebook step says it counts against the owner's limits.
+- `notebookRunLimits.test.ts` gains the order check (12 tests).
+
+**Checked and fine.** Pipeline runs and ML jobs also start batch sandboxes without this check, by design: each checks its own per-user concurrency limit first, set on the Data platform and ML tabs (`etl/service.server.ts`, `ml/train.server.ts`, `ml/predict.server.ts`).
+
 ### 2026-12-08 — R647: Admin → Developer runtime saved settings the server overrode
 
 **Why this round.** The docs pass after R645 documented Admin → Developer runtime field by field, reading each field against `config.server.ts`, `egress.ts` and the preflight.
@@ -131,7 +146,7 @@ Never infer it from what rendered.
 
 **Left open.**
 - Turning package installs off for real would need a per-sandbox egress policy, which the shared proxy cannot express; nothing was built.
-- The workflow notebook step starts a batch sandbox without the session limits, as published runs did before R644.
+- The workflow notebook step started a batch sandbox without the session limits, as published runs did before R644: fixed as R648.
 - The grant picker lists the first 200 users only.
 
 ### 2026-12-08 — R646: run_swarm gave up on a run that was still going

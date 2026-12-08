@@ -129,7 +129,7 @@ function WorkflowsDocs() {
           },
           {
             name: "Notebook",
-            body: "Runs a notebook in a batch sandbox, with the run's parameters in its inputs.",
+            body: "Runs a notebook in a batch sandbox, with the run's parameters in its inputs. The sandbox counts against the owner's session limits under Admin → Developer runtime: when the owner already has as many live sessions as Max sessions / user allows, or the instance is at Max sessions (total), the step fails and says which.",
           },
           {
             name: "Swarm",

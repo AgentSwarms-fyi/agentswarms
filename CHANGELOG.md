@@ -1350,6 +1350,10 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A workflow's notebook step keeps to the session limits** (R648). It started
+  a sandbox after asking only whether the owner may use the runtime; it now
+  fails, saying why, when the owner or the instance is at its session limit,
+  as the workspace and published runs do.
 - **Admin → Developer runtime says when the server's settings decide** (R647).
   `.env.example` ships `NOTEBOOK_RUNTIME_ENABLED=""`, every installer copies
   it, and Compose passes the empty value through; it read as "off", so on a

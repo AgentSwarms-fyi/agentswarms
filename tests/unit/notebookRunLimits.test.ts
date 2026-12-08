@@ -99,3 +99,26 @@ describe("the publishing guide", () => {
     expect(d).toContain("Run not found");
   });
 });
+
+// R648. A workflow's Notebook step started a batch sandbox after asking only
+// whether the owner may use the runtime, so it ran past the session limits as
+// published runs did before R644.
+describe("a workflow's notebook step", () => {
+  const adapters = read("src/utils/workflows/adapters.server.ts");
+  const step = adapters.slice(adapters.indexOf('case "notebook": {'));
+  const body = step.slice(0, step.indexOf('case "sub_workflow"'));
+
+  it("checks the session limits before it starts a sandbox", () => {
+    const reconcile = body.indexOf("await reconcileUserSessions(userId);");
+    const check = body.search(/sessionCapRefusal\([\s\S]*?"workspace",?\s*\)/);
+    const refuse = body.indexOf(
+      "if (capped) return { ok: false, error: `The notebook step cannot run: ${capped.message}` };",
+    );
+    const start = body.indexOf("await startSession({");
+    expect(reconcile).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(reconcile);
+    expect(refuse).toBeGreaterThan(check);
+    expect(start).toBeGreaterThan(refuse);
+    expect(body).toContain("live: await countLiveSessions(userId),");
+  });
+});
