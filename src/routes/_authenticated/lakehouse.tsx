@@ -3,6 +3,7 @@
 // platform datasets — all through the server chokepoint that enforces
 // schema access, audits every statement, and writes query history.
 import { formatUsd } from "@/lib/usd";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { SharesDialog } from "@/components/lakehouse/SharesDialog";
@@ -178,6 +179,11 @@ function LakehousePage() {
   const [askedShare, setAskedShare] = useState<string | null>(null);
   const [tab, setTab] = useState("query");
   const [sql, setSql] = useState("");
+  // FOUND IN R655: below the lg breakpoint the object explorer was `hidden`
+  // with nothing to bring it back, so a window under 1024px could not open,
+  // browse or drop a table — only type SQL. There it now opens on demand,
+  // over the working pane; lg and up keep the fixed rail and ignore this.
+  const [railOpen, setRailOpen] = useState(false);
   // A table is only ever chosen by the reader, from the list or from a link.
   useRecordOpened(
     "lakehouse_table",
@@ -217,6 +223,8 @@ function LakehousePage() {
   const openTable = (schema: string, table: string) => {
     setSelected({ schema, table });
     setTab("table");
+    // The floating explorer (narrow windows) gets out of the table's way.
+    setRailOpen(false);
   };
 
   // A link here can ask for one table to be opened. It is named schema.table,
@@ -304,11 +312,13 @@ function LakehousePage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="flex min-h-0 flex-1 gap-3">
+        <div className="relative flex min-h-0 flex-1 gap-3">
           <SchemaRail
             data={data}
             broken={broken}
             selected={selected}
+            open={railOpen}
+            onClose={() => setRailOpen(false)}
             onOpenTable={openTable}
             onChanged={reload}
           />
@@ -317,13 +327,27 @@ function LakehousePage() {
             onValueChange={setTab}
             className="flex min-w-0 flex-1 flex-col overflow-hidden"
           >
-            <TabsList className="flex-none self-start">
-              <TabsTrigger value="query">Query</TabsTrigger>
-              <TabsTrigger value="table" disabled={!selected}>
-                {selected ? `${selected.schema}.${selected.table}` : "Table"}
-              </TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-            </TabsList>
+            <div className="flex flex-none items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="lg:hidden"
+                onClick={() => setRailOpen((v) => !v)}
+                aria-pressed={railOpen}
+                aria-label={railOpen ? "Hide the object explorer" : "Show the object explorer"}
+              >
+                <DatabaseIcon className="mr-1 h-4 w-4" /> Tables
+              </Button>
+              <TabsList className="min-w-0 self-start">
+                <TabsTrigger value="query">Query</TabsTrigger>
+                <TabsTrigger value="table" disabled={!selected} className="min-w-0">
+                  <span className="truncate">
+                    {selected ? `${selected.schema}.${selected.table}` : "Table"}
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value="history">History</TabsTrigger>
+              </TabsList>
+            </div>
             <TabsContent value="query" className="mt-2 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1">
               <QueryTab
                 sql={sql}
@@ -374,6 +398,8 @@ function SchemaRail({
   data,
   broken,
   selected,
+  open,
+  onClose,
   onOpenTable,
   onChanged,
 }: {
@@ -381,6 +407,9 @@ function SchemaRail({
   /** schema.table -> files the store is missing. Empty until the check returns. */
   broken: Map<string, { missing: number; rows: number }>;
   selected: { schema: string; table: string } | null;
+  /** Below lg only: the rail floats over the working pane while this is on. */
+  open: boolean;
+  onClose: () => void;
   onOpenTable: (schema: string, table: string) => void;
   onChanged: () => void;
 }) {
@@ -415,10 +444,23 @@ function SchemaRail({
   );
 
   return (
-    <aside className="hidden w-64 flex-none flex-col overflow-hidden rounded-lg border bg-card lg:flex xl:w-72">
+    <aside
+      className={cn(
+        "w-64 flex-none flex-col overflow-hidden rounded-lg border bg-card lg:static lg:flex lg:shadow-none xl:w-72",
+        open ? "absolute inset-y-0 left-0 z-30 flex w-72 shadow-2xl lg:w-64" : "hidden",
+      )}
+    >
       <div className="flex-none space-y-2 border-b px-3 py-2.5">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           <DatabaseIcon className="h-3.5 w-3.5" /> Object explorer
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-6 px-2 text-xs normal-case tracking-normal lg:hidden"
+            onClick={onClose}
+          >
+            Close
+          </Button>
         </div>
         <Input
           aria-label="Search schemas and tables"

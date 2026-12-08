@@ -279,6 +279,12 @@ function WorkflowsDocs() {
         ]}
       />
 
+      <P>
+        In a window narrower than 1024 pixels the three columns stack and the page scrolls: the
+        workflow list and palette first, then the graph at most of the window&apos;s height, then
+        the step and run panel.
+      </P>
+
       <H2 id="settings">Workflow settings — every field</H2>
       <P>
         Open a workflow and select <strong>Settings</strong>. A change takes effect when you save

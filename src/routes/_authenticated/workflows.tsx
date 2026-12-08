@@ -664,7 +664,12 @@ function WorkflowsPage() {
   if (loading) return <Skeleton className="m-6 h-96" />;
 
   return (
-    <div className="flex h-canvas w-full min-h-0 flex-col gap-3 overflow-hidden p-4">
+    // FOUND IN R655: below the lg breakpoint the three columns stack inside
+    // this fixed-height page, and the graph — the flex-1 box under the
+    // toolbar — was the one that gave way: 0px tall at an 800px window, so
+    // the page showed a toolbar and no graph. Narrow now scrolls the page,
+    // and the graph keeps a height of its own; lg and up is unchanged.
+    <div className="flex h-canvas w-full min-h-0 flex-col gap-3 overflow-y-auto p-4 lg:overflow-hidden">
       <PageHeader
         title="Workflows"
         description="Join your pipelines, models, retrains, notebooks and swarms into one graph, with branches, retries and approval steps."
@@ -675,13 +680,13 @@ function WorkflowsPage() {
         }
       />
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[248px_1fr_300px]">
+      <div className="grid shrink-0 gap-3 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-[248px_1fr_300px]">
         {/* Left: the saved workflows, then the palette.
             The list is deliberately CAPPED rather than allowed to grow: an
             unbounded list pushes the palette off the bottom of the card, so
             the twentieth workflow you save is the one that hides the buttons
             you need to edit it. Five rows and a search box instead. */}
-        <Card className="flex min-h-0 flex-col overflow-hidden">
+        <Card className="flex max-h-[26rem] min-h-0 flex-col overflow-hidden lg:max-h-none">
           <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-2">
             <div className="flex shrink-0 flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -789,8 +794,9 @@ function WorkflowsPage() {
           </CardContent>
         </Card>
 
-        {/* Centre: the graph. */}
-        <div className="flex min-h-0 flex-col gap-2">
+        {/* Centre: the graph. Stacked (narrow), it takes most of a window
+            of its own; side by side, the row's height. */}
+        <div className="flex h-[max(24rem,70dvh)] min-h-0 flex-col gap-2 lg:h-auto">
           {selected ? (
             <>
               <div className="flex flex-wrap items-center gap-2">

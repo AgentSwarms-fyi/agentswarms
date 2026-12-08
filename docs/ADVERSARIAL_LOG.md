@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-09 — R655: two pages lost their main tool in a narrow window
+
+**Why this round.** Found while taking the docs screenshots at an 800px window (the docs' capture size), page by page. Two full-height pages had nothing where their main tool should be.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The Workflows graph was 0px tall | S2 | Below `lg` the list, graph and step panel stack inside `h-canvas … overflow-hidden`; the grid was `min-h-0 flex-1`, so it shrank to the page and the graph (the `flex-1` box under the toolbar) absorbed the shortfall. Measured on 8080: `.react-flow` 766×0 at 800×800. Nothing could be added, wired or inspected on the graph at that width |
+| The Lakehouse object explorer could not be opened | S3 | The rail was `hidden … lg:flex` with no toggle, so under 1024px no table could be opened, browsed, shared from its tab or dropped; only typed SQL worked |
+
+**What changed.**
+- Workflows: below `lg` the page scrolls (`overflow-y-auto lg:overflow-hidden`), the grid keeps its content's height, the graph column is `h-[max(24rem,70dvh)]` and the list-and-palette card is capped at 26rem so its palette scrolls inside it. `lg` and up are unchanged. Measured in the page with the new rules applied as inline styles: graph 518px tall, page 1254px scrolling in 711px.
+- Lakehouse: a **Tables** button (`lg:hidden`, `aria-pressed`, labelled for what it does) opens the explorer as a panel over the working pane, with a Close button; opening a table closes it. Checked the same way: 288×555 panel over the query editor, 17 schemas listed.
+- `narrowWindowPages.test.ts` (8 tests), including the merged classes for the rail open and closed (`tailwind-merge`, as `cn` does).
+
 ### 2026-12-08 — R654: a training run could ask for more time than the Admin limit
 
 **Why this round.** Found while writing the reference for the Admin → Developer runtime fields, checking each hint against the code. *Training time budget (min)* says "default per run; the wizard can lower it".

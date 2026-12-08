@@ -1350,6 +1350,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Workflows and the Lakehouse keep their main tool in a narrow window**
+  (R655). Below 1024px the Workflows page stacked its three columns inside
+  a fixed-height page and the graph took the shortfall: 0px tall at an
+  800px window, a toolbar with no graph under it. The page now scrolls
+  there and the graph keeps a height of its own. The Lakehouse hid its
+  object explorer below 1024px with nothing to bring it back, so a table
+  could not be opened, browsed or dropped; a **Tables** button now opens it
+  over the working pane, and opening a table closes it.
 - **A training run's time budget is held to the Admin limit** (R654). The
   one place every training path pins a version's settings held the rows to
   the operator's Training rows and passed the time budget through, so the

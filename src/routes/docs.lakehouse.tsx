@@ -192,6 +192,12 @@ function LakehouseDocsPage() {
         ]}
       />
 
+      <P>
+        In a window narrower than 1024 pixels the Object explorer is folded away to leave the editor
+        room. Press <strong>Tables</strong>, beside the Query tab, to open it over the editor;
+        opening a table, or <strong>Close</strong>, folds it away again.
+      </P>
+
       <H2 id="first-table">Tutorial: your first table in ten minutes</H2>
       <P>
         A table of four orders, made by hand. Then a question asked in plain language, the plan the
