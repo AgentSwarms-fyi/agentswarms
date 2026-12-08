@@ -109,6 +109,28 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R641: a schedule did not say when it runs
+
+**Why this round.** The next field-by-field pass read the guide's *Deploying* steps against the Deploy dialog's API keys and Schedules tabs, and against `utils/swarmSchedules.server.ts`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The guide never said when a schedule runs | S3 | `isScheduleDue` runs a never-run schedule at once, and each run re-stamps `last_run_at` when it *finishes*. So a new schedule runs within a minute of Add. "Daily" is an interval, not a time of day, and it creeps later by each run's length. Someone expecting a 09:00 run, or a first run tomorrow, had nothing to go on |
+| With Reject approvals off, a schedule piles up parked runs | S3 | Each interval starts a new run whether or not the last one was decided. A 15-minute schedule left overnight files a few dozen requests. 8080's *Approval durability check (schedule)* holds 218. The guide did not warn of it. Documented; skipping a turn while a run waits is a design choice left open |
+| The list said "every 1440 min" | S4 | For a schedule made from the *Daily* preset |
+| A parked run was green | S4 | `last_run_status` anything but `error` was coloured as a success, so *suspended* read like *success* |
+| The key and schedule fields had no defaults or limits in the guide | S4 | Name (*Production key*, *Daily run*), Expires (30 days, 90 days, 1 year, never; default 90), Runs (five presets, default Daily), Input, Reject approvals (on). Rotate takes the form's Expires, not the old key's, and leaves the old key working |
+
+**What changed.**
+- `lib/swarmScheduleText.ts`: `INTERVAL_PRESETS` moved out of the dialog, and `scheduleIntervalText` names a preset the way the menu offered it. The list uses it.
+- A schedule's last status is green only for *success*. *Suspended* reads *parked at an approval*, in amber. The schedule row is not updated when someone later decides the run, so the wording says how it ended, not that it still waits.
+- The guide has *API key fields* and *Schedule fields* as field lists, the key's one-time display (key and webhook signing secret), the timing paragraph, and a warning that a schedule does not wait for a parked run.
+- `swarmScheduleText.test.ts` (6 tests):
+  - the wording for each preset and for other intervals;
+  - the list's render and colour;
+  - `isScheduleDue` for a new schedule and for one counted from a finish;
+  - the guide's fields, against the dialog's defaults.
+
 ### 2026-12-08 — R640: an evaluation's approval switch only filled the inbox
 
 **Why this round.** A field-by-field pass of the guide's *Batch evaluations* section was read against `evaluations.tsx` and `runEvalCase`. The guide said that with auto-reject off, a case "parks as suspended and waits for a person".

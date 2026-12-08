@@ -1350,6 +1350,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A schedule says when it runs** (R641). The Deploy dialog's schedule list
+  said "every 1440 min" for a schedule made as Daily; it now says "daily". A
+  run that parked at an approval was coloured green like a success; it now
+  reads "parked at an approval" in amber. The Running and deploying guide
+  lists every field of the API key and schedule forms with their defaults,
+  and says when a schedule runs:
+  - within a minute of Add;
+  - then each wait counted from when the last run finished, so Daily is not
+    a time of day;
+  - with Reject approvals off, every interval parks another run.
 - **A batch evaluation never leaves an approval behind** (R640). With the
   New eval run dialog's "Auto-reject approval nodes" switch off, a case whose
   swarm reached an approval step still ended as an error, and its run was left

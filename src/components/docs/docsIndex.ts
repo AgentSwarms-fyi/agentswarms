@@ -7653,6 +7653,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "deploy-key-fields",
+        "text": "API key fields",
+        "level": 3
+      },
+      {
+        "id": "deploy-schedule-fields",
+        "text": "Schedule fields",
+        "level": 3
+      },
+      {
         "id": "where-it-runs",
         "text": "Where a swarm runs, and what changes",
         "level": 3

@@ -16,6 +16,7 @@ import {
   graphFingerprint,
   type PublishableSwarm,
 } from "@/lib/swarmPublish";
+import { INTERVAL_PRESETS, scheduleIntervalText } from "@/lib/swarmScheduleText";
 import {
   Dialog,
   DialogContent,
@@ -103,14 +104,6 @@ type ScheduleRow = {
   last_run_status: string | null;
   last_run_error: string | null;
 };
-
-const INTERVAL_PRESETS: { label: string; minutes: number }[] = [
-  { label: "Every 15 minutes", minutes: 15 },
-  { label: "Every hour", minutes: 60 },
-  { label: "Every 6 hours", minutes: 360 },
-  { label: "Daily", minutes: 1440 },
-  { label: "Weekly", minutes: 10080 },
-];
 
 function CopyButton({ text, label }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -897,20 +890,26 @@ export function SwarmDeployDialog({
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{s.name}</p>
                         <p className="text-[10px] text-muted-foreground">
-                          every {s.interval_minutes} min
+                          {scheduleIntervalText(s.interval_minutes)}
                           {s.last_run_at
                             ? ` · last ${new Date(s.last_run_at).toLocaleString()}`
                             : " · not run yet"}
+                          {/* A run that parked at an approval was shown in green, like a
+                              success. */}
                           {s.last_run_status && (
                             <span
                               className={
                                 s.last_run_status === "error"
                                   ? "text-destructive"
-                                  : "text-emerald-400"
+                                  : s.last_run_status === "success"
+                                    ? "text-emerald-400"
+                                    : "text-amber-400"
                               }
                             >
-                              {" "}
-                              · {s.last_run_status}
+                              {" · "}
+                              {s.last_run_status === "suspended"
+                                ? "parked at an approval"
+                                : s.last_run_status}
                             </span>
                           )}
                         </p>

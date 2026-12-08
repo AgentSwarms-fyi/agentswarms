@@ -192,6 +192,66 @@ function SwarmsRunningPage() {
           },
         ]}
       />
+      <H3 id="deploy-key-fields">API key fields</H3>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            default: "Production key",
+            body: "How the key is listed. Name it after the system that holds it, so you know what breaks when you revoke it.",
+          },
+          {
+            name: "Expires",
+            default: "90 days",
+            limits: "30 days, 90 days, 1 year or Never expires",
+            body: "After this the key is refused. Rotate makes a replacement with the Expires chosen in the form, not the old key's, and leaves the old key working until you revoke it.",
+          },
+          {
+            name: "Reject approvals",
+            default: "On",
+            body: "What a run this key starts does at an approval node; see below.",
+          },
+        ]}
+      />
+      <P>
+        <strong>Create</strong> shows the key once, with the webhook signing secret that async runs
+        sign their callbacks with. Neither is shown again: copy both before you close the dialog.
+      </P>
+
+      <H3 id="deploy-schedule-fields">Schedule fields</H3>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            default: "Daily run",
+            body: "How the schedule is listed.",
+          },
+          {
+            name: "Runs",
+            default: "Daily",
+            limits: "Every 15 minutes, every hour, every 6 hours, daily or weekly",
+            body: "How long to wait between runs, counted from when the last run finished; see below.",
+          },
+          {
+            name: "Input",
+            body: "The text each run starts with, as if typed into the Run panel. Left empty, every run starts with no input.",
+            example: "Summarise yesterday's support tickets.",
+          },
+          {
+            name: "Reject approvals",
+            default: "On",
+            body: "As for a key.",
+          },
+        ]}
+      />
+      <P>
+        A new schedule runs at the next tick of the server&apos;s scheduler, within a minute of{" "}
+        <strong>Add</strong>, rather than one interval later. After that, the wait is counted from
+        when the previous run <em>finished</em>, so a run never overlaps the last one. It also means{" "}
+        <strong>Daily</strong> is not a time of day: a run that takes five minutes starts five
+        minutes later the next day. The list shows each schedule&apos;s interval, when it last ran
+        and how that run ended; its switch pauses it without deleting it.
+      </P>
       <P>
         <strong>Deploy</strong> gives a swarm an API key so your own systems can run it, and{" "}
         <strong>Chat</strong> exposes it as a conversational surface. A schedule can run it
@@ -210,6 +270,12 @@ function SwarmsRunningPage() {
           approval node
         </DocLink>
         ).
+      </P>
+      <P>
+        A schedule does not wait for a parked run to be decided. Each interval starts a new run, and
+        each one that reaches the approval parks and files its own request. A schedule every 15
+        minutes, left undecided overnight, files a few dozen. Turn Reject approvals off on a
+        schedule only when someone will decide each run before the next one.
       </P>
       <P>
         The canvas edits a <strong>draft</strong>; deployed runs execute the{" "}
