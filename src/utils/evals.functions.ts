@@ -323,7 +323,8 @@ export const runEvalCase = createServerFn({ method: "POST" })
         input: kase.input ?? "",
         initialState: (kase.input_state ?? {}) as Record<string, string>,
         rejectApprovals: run.reject_approvals,
-        source: "api",
+        // Named "(evaluation)" on the run, not "(api)" (R639).
+        source: "evaluation",
       });
       swarmRunId = result.runId;
       if (result.status === "success") output = result.output;

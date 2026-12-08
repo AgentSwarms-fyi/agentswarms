@@ -1350,6 +1350,12 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A swarm run says what started it** (R639). A run on the server is listed
+  under the swarm's name and what started it, but there were only two words
+  for five ways in. A workflow's swarm step was listed as "(schedule)", and a
+  batch evaluation or a notebook's run_swarm as "(api)", as if an API key had
+  called it. They now read "(workflow)", "(evaluation)" and "(notebook)". The
+  Running and deploying guide says how to tell the runs apart.
 - **An embedded agent or swarm node keeps its skills** (R638). An embed
   answered with the agent's prompt, knowledge base and guardrails but none of
   its skills, so a playbook it followed in Agent Chat was dropped on your

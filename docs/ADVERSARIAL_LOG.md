@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R639: a workflow's swarm run was named as a schedule
+
+**Why this round.** The R637 after-test re-ran the workflow *R634 deployed agent check* with **Run now**. Swarm Traces titled the run it started *R634 knowledge and skill check (schedule)*. Nothing had scheduled it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A workflow's swarm step named its run "(schedule)" | S4 | `executeSwarmServer` takes `source: "api" \| "schedule"` and writes it after the swarm's name. `swarm_runs` has no other column for where a run came from. The workflow adapter passed "schedule", so on Swarm Traces, Recent runs and Runs a manual workflow run read as a scheduled one. Anyone looking for the schedule that ran it would find none |
+| A batch evaluation and a notebook's run_swarm named theirs "(api)" | S4 | Both passed "api", so their runs read as calls from an API key. When the keys are audited, an evaluation run looks like a key's use |
+
+**What changed.**
+- `SwarmRunSource` is now api, schedule, workflow, evaluation or notebook. The workflow step, the evaluation and the notebook route pass their own.
+  - A nested swarm passes its parent's on; it is not traced on its own.
+  - A resume reopens the parked run by id, so the run keeps its first name.
+- The *Running and deploying* guide says how a run is named on each list. A canvas run carries the name alone. An embed adds no run there; each node's call is in Traces & Logs as *Embed: swarm · node*.
+- `swarmRunSource.test.ts` (10 tests):
+  - The executor runs once for each of the five sources, and its tracer is caught opening `Refund triage (<source>)`.
+  - Each caller's `source:` is read from its file.
+
 ### 2026-12-08 — R638: an embed ran without its skills, and the guide promised it tools
 
 **Why this round.** A field-by-field pass of the Skills guide asked where an attached skill applies. R634 had made deployed swarms read them. `/api/embed/chat` builds its own prompt from the owner's rows, and `skill` appears nowhere in it.

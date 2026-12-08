@@ -232,7 +232,8 @@ export const Route = createFileRoute("/api/python-agent")({
               // watching the canvas, so a gate would hang the cell until the
               // run timeout rather than ever being decided.
               rejectApprovals: true,
-              source: "api",
+              // Named "(notebook)" on the run, not "(api)" (R639).
+              source: "notebook",
             });
             if (result.status === "error") {
               return json(502, { error: result.error || "Swarm run failed" });

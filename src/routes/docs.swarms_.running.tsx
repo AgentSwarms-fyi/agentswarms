@@ -284,6 +284,15 @@ function SwarmsRunningPage() {
         lists them. Everything else a node holds (its prompt, model, guardrails, skills, knowledge
         base and re-ranker, timeout and retries) applies wherever it runs.
       </P>
+      <P>
+        To tell the runs apart afterwards, read the name. On Swarm Traces, Recent runs and the Runs
+        page, a run on the server carries the swarm&apos;s name and what started it, such as{" "}
+        <code>Refund triage (workflow)</code>. The word is <code>api</code>, <code>schedule</code>,{" "}
+        <code>workflow</code>, <code>evaluation</code> or <code>notebook</code>. A canvas run
+        carries the name alone. An embed adds no run to those lists: each node&apos;s call is in
+        Traces &amp; Logs as <code>Embed: Refund triage · Classify</code>, the swarm&apos;s name and
+        the node&apos;s.
+      </P>
 
       <H2 id="file-inputs">File inputs</H2>
       <P>

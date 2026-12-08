@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R637 and R635 on screen: a deployed step's sources, an Evaluate node's temperature
+
+Driven on the 8080 stack rebuilt from 68be89b7 (R637), signed in as the owner, in the Browser pane. Rows were read from the database, read-only.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Re-run | Workflows, *R634 deployed agent check*, **Run now** | *Showing run · succeeded* about 25 seconds later. The palette's Swarm tile reads *Run one of your agent swarms* (R637) |
+| Row | `swarm_run_steps` of run c3f9a19f | The agent step's `rag_chunks` is sealed (`ck1`), 872 bytes. The Output step holds the sealed empty list, 76 bytes. Before R637 the agent step had `rag_chunks: []`. `thinking` is empty: the model streamed no reasoning |
+| Swarm Traces | Opened the run, then the **Agent** step, then its **RAG** tab. Run header: *success*, 3 steps, 23 s, 647 tokens in, 133 out, $0.00072 | One passage, index 1: *Refund policy 2026* from *Billing policies*, its snippet opening *Refund policy (2026) Monthly plans* (R637) |
+| Evaluate node | Agent Swarms, *Support Copilot*, the *Answer judge* node | *Temperature: 0.10*. The node stores no temperature, so this is the default the run uses (R635). Closed with nothing changed |
+| Docs | /docs/swarms/running, *Where a swarm runs, and what changes* | All six rows and four columns read; links to the workflow and embedding guides |
+
+**Found on screen.**
+- The run was titled *(schedule)*, though a manual workflow run started it. An evaluation, or a notebook's run_swarm, would have read *(api)*. Fixed as R639.
+
 ## 2026-12-08 — R634 on screen: a swarm run from a workflow uses its knowledge base and skills
 
 Driven on the 8080 stack rebuilt from bd8ca96b (R634), signed in as the owner, in the Browser pane. The trace was read from the Traces page, and the rows from the database, read-only.

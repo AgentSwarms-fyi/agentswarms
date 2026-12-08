@@ -468,7 +468,8 @@ export async function startNode(args: StartArgs): Promise<StartResult> {
             // A workflow is unattended, so an approval node inside the swarm
             // would park it forever. Rejecting is the honest answer.
             rejectApprovals: true,
-            source: "schedule",
+            // Named "(workflow)" on the run, not "(schedule)" (R639).
+            source: "workflow",
           });
           if (res.status === "success") {
             return { ok: true, output: { run_id: res.runId, output: res.output?.slice(0, 500) } };

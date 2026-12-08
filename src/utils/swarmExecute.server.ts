@@ -297,6 +297,15 @@ async function createApprovalRequest(args: {
   }
 }
 
+/**
+ * What started a server run. It is written after the swarm's name on the run
+ * ("Refund triage (workflow)"), which is how Swarm Traces, Recent runs and the
+ * Runs page say where a run came from: swarm_runs has no other column for it.
+ * Until R639 there were only "api" and "schedule", so a workflow's swarm step
+ * was named as a schedule and an evaluation or a notebook as an API key.
+ */
+export type SwarmRunSource = "api" | "schedule" | "workflow" | "evaluation" | "notebook";
+
 // ── main executor ────────────────────────────────────────────────────────────
 export async function executeSwarmServer(opts: {
   swarm: { id: string; name: string; nodes: unknown; edges: unknown };
@@ -307,7 +316,7 @@ export async function executeSwarmServer(opts: {
   // Chat mode (API): prior conversation turns replayed into every agent node.
   history?: { role: "user" | "assistant"; content: string }[];
   rejectApprovals: boolean;
-  source: "api" | "schedule";
+  source: SwarmRunSource;
   depth?: number;
   /**
    * Absolute wall-clock deadline for the whole run. Nested Execute-Swarm nodes
