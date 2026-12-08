@@ -232,9 +232,11 @@ function NotebooksRunningPage() {
       <Code lang="bash">{`docker compose up -d --build`}</Code>
       <P>
         Then turn it on under <strong>Admin → Developer runtime</strong>. Enabling it mints the
-        signing secret automatically. The page has six tabs; Runtime, Sandboxes and Access are about
-        notebooks, and the other three hold the data platform, ML and AI settings their own guides
-        cover. One <strong>Save</strong> at the foot of the page covers every tab.
+        signing secret automatically. The page has six tabs: <strong>Runtime</strong>,{" "}
+        <strong>Sandboxes</strong> and <strong>Access</strong> are about notebooks, and{" "}
+        <strong>Data platform</strong>, <strong>Machine learning</strong> and{" "}
+        <strong>AI services</strong> hold settings their own guides cover. One{" "}
+        <strong>Save settings</strong> button at the foot of the page saves every tab.
       </P>
 
       <H3 id="runtime-tab">The Runtime tab</H3>
@@ -292,7 +294,8 @@ function NotebooksRunningPage() {
         each sandbox. The page shows what this host has and warns, without refusing, when a value
         goes past it. <em>Interactive</em> sizes are notebook kernels and MCP servers;{" "}
         <em>batch</em> sizes are published notebook runs, pipeline runs and workflow notebook steps.
-        ML training, prediction and serving take their memory from the ML tab instead.
+        ML training, prediction and serving take their memory from the{" "}
+        <strong>Machine learning</strong> tab instead.
       </P>
       <FieldList
         items={[

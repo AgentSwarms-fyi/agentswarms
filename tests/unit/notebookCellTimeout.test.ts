@@ -123,7 +123,7 @@ describe("the gateway, Compose and the Admin page", () => {
 
   it("is copied into the gateway image", () => {
     expect(read("services/notebook-gateway/Dockerfile")).toMatch(
-      /^COPY index\.mjs kernels\.mjs cellTimeout\.mjs \.\/$/m,
+      /^COPY index\.mjs kernels\.mjs cellTimeout\.mjs( \S+\.mjs)* \.\/$/m,
     );
   });
 

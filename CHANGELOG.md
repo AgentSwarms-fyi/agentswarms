@@ -1350,6 +1350,10 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A notebook error reads as text** (R649). IPython colours a traceback with
+  terminal escape codes, and the gateway passed them to the page, which
+  showed them: `[31m---…[39m` around every frame of every error. The gateway
+  now strips them from errors and printed output.
 - **A workflow's notebook step keeps to the session limits** (R648). It started
   a sandbox after asking only whether the owner may use the runtime; it now
   fails, saying why, when the owner or the instance is at its session limit,

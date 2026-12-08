@@ -14,6 +14,7 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { deriveSandboxToken, ensureKernel } from "./kernels.mjs";
 import { cellTimeoutResolver } from "./cellTimeout.mjs";
+import { errorText, plainText } from "./output.mjs";
 
 const PORT = Number(process.env.PORT || 8090);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -271,15 +272,12 @@ wss.on("connection", async (browser, req) => {
     const t = m.header && m.header.msg_type;
     const c = m.content || {};
     if (t === "stream") {
-      send({ type: "stream", id: p.browserId, text: c.text || "" });
+      send({ type: "stream", id: p.browserId, text: plainText(c.text) });
     } else if (t === "execute_result" || t === "display_data") {
       send({ type: "result", id: p.browserId, text: (c.data && c.data["text/plain"]) || "" });
     } else if (t === "error") {
-      send({
-        type: "error",
-        id: p.browserId,
-        text: (c.traceback || []).join("\n") || `${c.ename}: ${c.evalue}`,
-      });
+      // Without the terminal colour codes IPython puts in a traceback (R649).
+      send({ type: "error", id: p.browserId, text: errorText(c) });
     } else if (t === "status" && c.execution_state === "idle") {
       clearTimeout(p.timer);
       pending.delete(parent);

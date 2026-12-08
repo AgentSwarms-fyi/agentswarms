@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R649: every notebook error showed terminal colour codes
+
+**Why this round.** Seen on 8080 in the R646 after-test: the error from a `run_swarm` call was the last of about thirty lines of escape codes.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A cell's traceback showed raw ANSI codes | S3 | IPython sends a traceback coloured for a terminal (`\x1b[31m`, `\x1b[38;5;28;01m`). The gateway joined the lines as they came, and the page, which renders text, showed every code: `[31m---…[39m`, `[38;5;28;01mawait[39;00m`. Every error in every notebook looked like this, and the line that says what went wrong was hard to find among them |
+
+**What changed.**
+- `services/notebook-gateway/output.mjs`: `plainText` removes CSI sequences (colours, cursor moves, line erases); `errorText` is the traceback without them, or the name and value. The gateway sends errors and printed output through them, and its image copies the module.
+- `notebookCellErrorText.test.ts` (6 tests), with a traceback in the shape the 8080 cell received.
+
 ### 2026-12-08 — R648: a workflow's notebook step ran past the session limits
 
 **Why this round.** Found while writing R647's Sandboxes tab docs, listing which runs use the batch sizes.
@@ -122,7 +134,7 @@ Never infer it from what rendered.
 - The workflows guide's Notebook step says it counts against the owner's limits.
 - `notebookRunLimits.test.ts` gains the order check (12 tests).
 
-**Checked and fine.** Pipeline runs and ML jobs also start batch sandboxes without this check, by design: each checks its own per-user concurrency limit first, set on the Data platform and ML tabs (`etl/service.server.ts`, `ml/train.server.ts`, `ml/predict.server.ts`).
+**Checked and fine.** Pipeline runs and ML jobs also start batch sandboxes without this check, by design: each checks its own per-user concurrency limit first, set on the Data platform and Machine learning tabs (`etl/service.server.ts`, `ml/train.server.ts`, `ml/predict.server.ts`).
 
 ### 2026-12-08 — R647: Admin → Developer runtime saved settings the server overrode
 

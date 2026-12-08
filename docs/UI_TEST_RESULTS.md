@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R645 and R646 on screen: a cell stopped by the limit an admin saved, run_swarm waiting for its run
+
+Driven on the 8080 stack rebuilt with R644 to R646 in (8039f294), the app, the notebook gateway and the kernel image, signed in as the owner, in the Browser pane. The stack now comes up with the commit's `docker-compose.yml`, so the gateway gets `NOTEBOOK_CELL_TIMEOUT_SECONDS` empty. Rows were read from the database, read-only. Three cells were added to the fixture notebook *R406 kernel image check* and deleted afterwards; its kernel was stopped.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Schedule colours | Agent Swarms, *Approval durability check*, **Deploy**, **Schedules** | *· parked at an approval* now has `text-amber-700 dark:text-amber-400`, computed `oklch(0.555 0.163 49)` on the light theme (R641 follow-up) |
+| Cell timeout field | Admin → Developer runtime, **Sandboxes** | *Cell timeout (s)* reads 120 with the hint *A cell running longer is stopped. Applies to notebooks opened after saving.* No override line: the server does not set the variable (R645) |
+| Kernel start | Ran a new cell in the notebook | The gateway logged `cell limit 120s (settings)`: the saved value, not the variable (R645). The first kernel after the Docker restart took about 13 s to create |
+| `run_swarm` | `os.environ["AGENTSWARMS_SWARM_RUN_TIMEOUT_S"]`, then `await agentswarms.run_swarm(<R634 knowledge and skill check>, "What is our refund window?")` | *budget: 600*, then after 48 s the swarm's answer (monthly plans 14 days, annual 30 days). The `swarm_runs` row is *R634 knowledge and skill check (notebook)*, success, 44.7 s (R646) |
+| A failed run | `await agentswarms.run_swarm(<R632 approval timeout test>, "Refund order 1001")` | `RuntimeError: Stopped at human-approval step "Approval": this run has nobody to approve it. A notebook's run_swarm cannot wait for one. … (run 9f779e73-6e13-40de-9c5f-6fcd680cd5b8)`: the error ends with its run (R646) |
+| Cell limit | `import time; time.sleep(125); print("finished")` | After 119,994 ms: *Cell timed out after 120s, the cell limit set under Admin → Developer runtime.* (R645) |
+
+**Found on screen.**
+- The failed run's traceback showed IPython's terminal colour codes as text (`[31m---…[39m`, `[38;5;28;01mawait[39;00m`) around every frame; the error line was the last of about thirty such lines. Every notebook error has looked like this. Fixed as R649: the gateway strips the escape sequences from errors and printed output.
+- The tabs on Admin → Developer runtime are *Machine learning* and *AI services*, and the button is *Save settings*; the new docs said *ML tab* and *Save*. Corrected before commit.
+
 ## 2026-12-08 — R641 and R642 on screen: a schedule's last run, a trace that is gone
 
 Driven on the 8080 stack rebuilt with R641 to R643 in (a61dcfba), signed in as the owner, in the Browser pane. Nothing was created or changed.
