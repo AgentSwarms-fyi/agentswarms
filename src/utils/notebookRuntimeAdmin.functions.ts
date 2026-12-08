@@ -13,6 +13,7 @@ import { ensureRuntimeSecret, runtimeSecretConfigured } from "@/utils/notebookRu
 import { appInContainer, dockerBase, kernelNetwork } from "@/utils/notebookRuntime/docker.server";
 import {
   ENV_BACKED_SETTINGS,
+  envGatewayFallbackModels,
   resolvePlatformResources,
   runtimeEnvOverrides,
   settingEnvName,
@@ -147,6 +148,12 @@ export type NbRuntimeState = {
    * (R647), so the field under it says so.
    */
   runtimeEnv: { enabled: boolean | null; backend: string | null; image: string | null };
+  /**
+   * The chain AI_GATEWAY_FALLBACK_MODELS gives, while it is the one calls use:
+   * the Gateway fallback chain has never been saved. Empty otherwise. The box
+   * read empty, with "Empty = none" under it, while this chain answered (R651).
+   */
+  gatewayFallbackEnv: string[];
   /**
    * Where each setting that may come from the page OR the environment takes
    * its value from (R550), the environment variable behind it, and what it
@@ -399,6 +406,7 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
       host: hostResources(),
       cellTimeoutEnvSeconds: envCellTimeoutSeconds(),
       runtimeEnv: runtimeEnvOverrides(),
+      gatewayFallbackEnv: row?.gateway_fallback_models == null ? envGatewayFallbackModels() : [],
       sources,
       fallbackSources: settingSources(null),
       envNames,

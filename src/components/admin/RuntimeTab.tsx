@@ -1418,8 +1418,14 @@ export function RuntimeTab({
                 />
                 <p className="text-xs text-muted-foreground">
                   provider/model entries, one per line, tried in order when a gateway call&apos;s
-                  model fails with a provider error, after the key&apos;s own chain. Empty = none.
+                  model fails with a provider error, after the key&apos;s own chain.
+                  {state?.gatewayFallbackEnv.length ? "" : " Empty = none."}
                 </p>
+                {state?.gatewayFallbackEnv.length ? (
+                  <PinnedNote
+                    text={`The server sets ${state.gatewayFallbackEnv.join(" → ")} (AI_GATEWAY_FALLBACK_MODELS), which calls use until a chain is saved here.`}
+                  />
+                ) : null}
               </div>
               <NumberField
                 label="Metrics API rows per query"

@@ -80,6 +80,17 @@ export function parseGatewayModel(
   return { kind: "model", provider, model: rest };
 }
 
+/**
+ * The ILIKE pattern that finds an agent by its exact name, case ignored.
+ *
+ * R651: the name went in as typed, so its `_` and `%` were wildcards:
+ * `agent:support_bot` also matched "support-bot" and "support bot", and with
+ * two of them the call answered "More than one agent is named".
+ */
+export function agentNamePattern(name: string): string {
+  return name.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

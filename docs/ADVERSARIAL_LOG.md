@@ -109,6 +109,27 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R651: a gateway call that failed after the early headers came back empty
+
+**Why this round.** Found reading the AI Gateway guide against `src/utils/gateway/api.server.ts`, field by field: the gateway reads `/api/chat`'s stream with its own parser, and that parser has no case for the `event: error` R481 added.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A failure after the early headers read as an empty answer | S2 | With `EARLY_HEADERS_AFTER_MS` set (deploy/aws: 45 s behind CloudFront), `/api/chat` answers 200 when a turn is slow and reports a later failure as `event: error` with its status. Every browser reader handles it; the gateway's `foldFrame` read it as nothing. A collected call answered 200 with empty content and `finish_reason: "stop"`; a streamed one ended with an empty stop chunk and was audited `gateway.chat` success; the fallback chain never ran, because the 200 had already been taken for success |
+| A conversation over the chat limits answered 502 | S3 | `/api/chat` refuses more than 200 messages or 500,000 characters with 413 `conversation_too_large`; `mapUpstreamFailure` had no case for 413 and answered 502 `upstream_error`, which OpenAI SDKs retry twice by themselves |
+| A spent budget was retried on the next model | S4 | `/api/chat`'s 402 `budget_exceeded` read as "the provider reports exhausted credits" and, 402 being retryable, went to the next model: the same budget. Reachable only when spend crosses the cap between the gateway's own check and the chat route's |
+| `agent:<name>` matched wildcards | S4 | The name went into `ilike` unescaped: `agent:support_bot` also matched "support-bot", and with both the call answered "More than one agent is named" |
+| Raw validation dump in the key dialog | S4 | Calls per minute 0, a name over 80 characters or an 11th fallback model went to the server and came back as zod's issue list in the toast |
+| Admin's fallback chain read empty while one applied | S4 | `AI_GATEWAY_FALLBACK_MODELS` applies until the box is first saved; the box read empty with "Empty = none" under it |
+
+**What changed.**
+- `foldFrame` throws `UpstreamEventError` (message, status) for an `error` event. The stream adapter ends with an OpenAI error chunk in the code `mapUpstreamFailure` gives the status, and reports the reason to the audit row; `collectUpstreamSse` marks whether any text came first. A collected call whose failure came before any text goes to the next candidate under the same rule as a failure that came as a status (`worthAnotherModel`, which never retries `insufficient_quota`).
+- `mapUpstreamFailure`: 413 and 422 → 400 `invalid_request_error`; `budget_exceeded` → 429 `insufficient_quota`. The final audit row's `candidates_tried` lists only the models asked.
+- `agentNamePattern` escapes `\`, `%` and `_`. `keyFormProblem` checks the dialog against the server's limits; the name box takes 80 characters.
+- `envGatewayFallbackModels` is the one reader of the variable; Admin shows it under the box while no chain is saved.
+- AI Gateway guide: what a request may carry (every field, its range and its default, text parts only, the conversation limits), what the reply adds (the `agentswarms` fields), keys are fixed once made, the early-headers fallback rule, where a stream's error arrives, the Limits table by Admin field, and three troubleshooting rows.
+- `gatewayEventError.test.ts` (16 tests) runs `runGatewayCompletion` against a fake chat route sending what `withEarlyHeaders` sends.
+
 ### 2026-12-08 — R650: a kernel the page gave up on kept running
 
 **Why this round.** Seen on 8080 in the R649 after-test, right after a rebuild: the gateway's first kernel create timed out (28 s, the machine still busy after Docker restarted), the cell said *Kernel connect timed out*, and running it again worked on a new session.

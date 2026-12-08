@@ -439,7 +439,9 @@ describe("a gateway turn is governed like any other", () => {
     const cfg = rd("src/utils/notebookRuntime/config.server.ts");
     expect(cfg).toContain("gatewayRateLimitPerMin:");
     expect(cfg).toContain('envInt("AI_GATEWAY_RATE_LIMIT_PER_MIN")');
-    expect(cfg).toContain("process.env.AI_GATEWAY_FALLBACK_MODELS");
+    // Read through envGatewayFallbackModels, which the Admin page also shows (R651).
+    expect(cfg).toContain('env.AI_GATEWAY_FALLBACK_MODELS ?? ""');
+    expect(cfg).toContain(": envGatewayFallbackModels(),");
     const admin = rd("src/utils/notebookRuntimeAdmin.functions.ts");
     expect(admin).toContain(
       "gateway_fallback_models: z.array(z.string().min(1).max(160)).max(10).optional()",

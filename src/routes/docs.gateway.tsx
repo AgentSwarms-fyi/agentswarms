@@ -63,7 +63,9 @@ function GatewayDocsPage() {
       <P>
         Mint a key under <strong>Integrations → LLM gateway → API access</strong>. The plaintext{" "}
         <C>gw_…</C> is shown once; the row keeps a hash and the first characters. Revoking is
-        immediate and permanent, and every change to a key is audited by trigger.
+        immediate and permanent, and every change to a key is audited by trigger. Once a key is
+        made, the list changes only its <strong>Cache</strong> switch: to change what a key reaches
+        or its limits, create a new one, move the caller to it, and revoke the old.
       </P>
       <H3 id="gateway-prereqs">Before you begin</H3>
       <Prereqs
@@ -159,19 +161,19 @@ function GatewayDocsPage() {
           },
           {
             name: "Calls per minute",
-            body: "This key's rate limit.",
+            body: "This key's rate limit, counted over every call it makes: chat, GET /models and the metrics API.",
             default: (
               <>
                 The instance default, <C>AI_GATEWAY_RATE_LIMIT_PER_MIN</C> (60)
               </>
             ),
-            limits: "1 to 100,000.",
+            limits: "A whole number, 1 to 100,000.",
           },
           {
             name: "Monthly budget (USD)",
             body: "A ceiling on what this key may spend in a month, measured from the traces it makes.",
             default: "none",
-            limits: "0 to 1,000,000.",
+            limits: "0 to 1,000,000; 0 sets none.",
           },
           {
             name: "Expires",
@@ -200,25 +202,99 @@ reply = client.chat.completions.create(
     messages=[{"role": "user", "content": "What is a lakehouse?"}],
 )
 print(reply.choices[0].message.content)`}</Code>
-      <UL>
-        <li>
-          <strong>Taken from the request:</strong> <C>model</C>, <C>messages</C> (system and
-          developer messages become the instruction; tool messages are dropped, because an agent
-          runs its own tools), <C>stream</C>, <C>temperature</C>, <C>max_tokens</C>, and{" "}
-          <C>stream_options.include_usage</C>. Client-supplied <C>tools</C> are ignored: an
-          agent&apos;s tools are the ones its owner configured, and a bare model has none.
-        </li>
-        <li>
-          <strong>Added to the reply:</strong> an <C>agentswarms</C> object with the trace id, the
-          model fallen back from, citations, tool calls and any guardrail note; headers{" "}
-          <C>X-Trace-Id</C>, <C>X-Gateway-Model</C> (the model that answered),{" "}
-          <C>X-Gateway-Fallback</C> and <C>X-Gateway-Cache</C>.
-        </li>
-        <li>
-          <strong>No memory between calls.</strong> The caller holds the conversation and replays
-          it, the way the OpenAI API works; a key is not a person.
-        </li>
-      </UL>
+      <H3 id="request">What a request may carry</H3>
+      <P>
+        Every other field of an OpenAI request is ignored, client-supplied <C>tools</C> included: an
+        agent&apos;s tools are the ones its owner configured, and a bare model has none.
+      </P>
+      <Table
+        headers={["Field", "What it does", "When it is left out"]}
+        rows={[
+          [
+            <C key="f">model</C>,
+            <>
+              <C>agent:&lt;name or id&gt;</C> or <C>&lt;provider&gt;/&lt;model&gt;</C>. A name is
+              matched whole, case ignored, among your active agents; two agents with one name need
+              the id.
+            </>,
+            "Required: 404 model_not_found.",
+          ],
+          [
+            <C key="f">messages</C>,
+            <>
+              <C>system</C> and <C>developer</C> messages become the instruction, added after an
+              agent&apos;s own prompt; <C>user</C> and <C>assistant</C> messages are the
+              conversation; <C>tool</C> messages are dropped, because an agent runs its own tools.
+              Only the text parts of a message are read; images are dropped. At most 200 messages
+              and 500,000 characters.
+            </>,
+            "Required: 400 invalid_request_error.",
+          ],
+          [
+            <C key="f">stream</C>,
+            "true answers as server-sent events, one chat.completion.chunk per piece of text.",
+            "One chat.completion object when the answer is finished.",
+          ],
+          [
+            <C key="f">temperature</C>,
+            "0 to 2; a value outside is clamped.",
+            "The agent's own temperature; 0.4 for a bare model.",
+          ],
+          [
+            <>
+              <C>max_completion_tokens</C> or <C>max_tokens</C>
+            </>,
+            "1 to 200,000. max_completion_tokens wins when both are sent.",
+            "The agent's own maximum; 8,192 for a bare model.",
+          ],
+          [
+            <C key="f">stream_options.include_usage</C>,
+            "With stream, puts usage on the last chunk.",
+            "A streamed answer carries no usage; a collected one always does.",
+          ],
+        ]}
+      />
+      <H3 id="reply">What the reply adds</H3>
+      <P>
+        The OpenAI shape, plus an <C>agentswarms</C> object that OpenAI clients ignore: on the
+        collected answer, and on the last chunk of a streamed one.
+      </P>
+      <Table
+        headers={["Field", "What it holds"]}
+        rows={[
+          [<C key="f">trace_id</C>, "The turn's execution trace; also the X-Trace-Id header."],
+          [
+            <C key="f">fallback_from</C>,
+            "The model asked first, when a fallback answered; null otherwise.",
+          ],
+          [
+            <C key="f">tools</C>,
+            "The agent's tool calls in order: a tool_call entry with the name and arguments, then a tool_result entry with ok and the first characters of the result.",
+          ],
+          [
+            <>
+              <C>citations</C>, <C>sources</C>
+            </>,
+            "What a knowledge base contributed, when the agent has one.",
+          ],
+          [<C key="f">guardrail</C>, "A guardrail's rewrite or warning, when one fired."],
+          [<C key="f">cost_usd</C>, "What the turn cost, as Traces records it."],
+          [
+            <C key="f">cached</C>,
+            "Only on an answer from the semantic cache: the similarity and the question it matched.",
+          ],
+        ]}
+      />
+      <P>
+        Headers: <C>X-Trace-Id</C>, <C>X-Gateway-Model</C> (the model that answered),{" "}
+        <C>X-Gateway-Fallback</C> (true when a fallback answered) and <C>X-Gateway-Cache</C>. The{" "}
+        <C>model</C> field of the reply also names the model that answered.
+      </P>
+      <Callout title="No memory between calls">
+        The caller holds the conversation and replays it, the way the OpenAI API works; a key is not
+        a person. A long conversation is the caller&apos;s to trim: past the limits above, a call
+        answers 400.
+      </Callout>
 
       <H2 id="metrics">The semantic layer</H2>
       <P>
@@ -278,8 +354,17 @@ curl https://<your host>/api/v1/metrics/query \\
         entry once, and answers with the first that works. For an agent only the model changes; the
         prompt, tools and knowledge stay the agent&apos;s. A caller&apos;s own mistake is never
         retried, and a policy refusal of the model the caller asked for answers 403; a forbidden
-        model that only appears in a chain is skipped. A fallback happens only before any token has
-        reached the caller. Every switch is audited as <C>gateway.fallback</C>.
+        model that only appears in a chain is skipped. A spent budget is never retried: it is the
+        same budget for every model. A fallback happens only before any token has reached the
+        caller. Every switch is audited as <C>gateway.fallback</C>.
+      </P>
+      <P>
+        Behind a proxy that gives up on a slow first byte, such as CloudFront on an AWS install with
+        no domain, <C>EARLY_HEADERS_AFTER_MS</C> makes a turn that is not ready in time answer at
+        once and report a later failure inside the stream. A collected call still falls back then,
+        because nothing has reached its caller. A streamed call&apos;s headers have already gone, so
+        it ends with an error chunk in the failure&apos;s own code, and is audited as an error with
+        the reason.
       </P>
 
       <H2 id="governance">Governance</H2>
@@ -315,7 +400,9 @@ curl https://<your host>/api/v1/metrics/query \\
         <C>{'{ "error": { "message", "type", "code" } }'}</C> with codes <C>invalid_api_key</C>{" "}
         (401), <C>insufficient_scope</C> and <C>model_not_allowed</C> (403), <C>model_not_found</C>{" "}
         (404), <C>rate_limit_exceeded</C> and <C>insufficient_quota</C> (429),{" "}
-        <C>invalid_request_error</C> (400), <C>upstream_error</C> (502).
+        <C>invalid_request_error</C> (400), <C>upstream_error</C> (502). A streamed answer that
+        fails after it started ends with one more <C>data:</C> chunk holding the same object, and no{" "}
+        <C>[DONE]</C>.
       </Callout>
 
       <H2 id="cache">Semantic cache</H2>
@@ -377,43 +464,62 @@ curl https://<your host>/api/v1/metrics/query \\
       </Callout>
 
       <H2 id="limits">Limits</H2>
+      <P>
+        Each instance setting is a field under{" "}
+        <strong>Admin → Developer runtime → AI services</strong>, and a variable in the
+        server&apos;s environment. Here a value saved in Admin wins; the variable applies until the
+        field is first saved, and a line under the field shows where its value comes from.
+      </P>
       <Table
-        headers={["Setting", "Default", "Where"]}
+        headers={["Admin field", "Variable", "Default", "What it limits"]}
         rows={[
           [
+            "Gateway calls per minute",
             "AI_GATEWAY_RATE_LIMIT_PER_MIN",
             "60",
-            "Calls a minute one key may make unless it sets its own; Admin → Developer runtime.",
+            "Calls a minute one key may make unless it sets its own. Every call counts: chat, GET /models and the metrics API. Over it answers 429 rate_limit_exceeded.",
           ],
           [
+            "Gateway fallback chain",
             "AI_GATEWAY_FALLBACK_MODELS",
             "none",
-            "Comma-separated provider/model entries every call may fall back to, after the key's chain.",
+            "provider/model entries every call may fall back to, after the key's own chain: one per line in Admin, comma-separated in the variable.",
           ],
           [
+            "Metrics API rows per query",
             "AI_GATEWAY_METRICS_MAX_ROWS",
             "10,000",
-            "Rows one metrics query may return; a smaller limit in the request wins. Admin → Developer runtime.",
+            "Rows one metrics query may return; a smaller limit in the request wins.",
           ],
           [
+            "Similarity to reuse an answer",
             "AI_GATEWAY_CACHE_SIMILARITY",
             "0.97",
-            "Similarity a cached question must reach to answer a new one; Admin → Developer runtime.",
+            "Similarity a cached question must reach to answer a new one.",
           ],
           [
+            "Answer lifetime (hours)",
             "AI_GATEWAY_CACHE_TTL_HOURS",
             "24",
             "Hours a cached answer stays reusable; expired rows are never served.",
           ],
           [
+            "Temperature ceiling",
             "AI_GATEWAY_CACHE_MAX_TEMPERATURE",
             "0.3",
             "Above this temperature a turn is neither served from nor written to the cache.",
           ],
           [
-            "Fallback entries per key",
-            "10",
+            "Fallback chain (on a key)",
+            "—",
+            "10 entries",
             "Entries that do not parse as provider/model are dropped when saved, and said so.",
+          ],
+          [
+            "—",
+            "—",
+            "200 messages, 500,000 characters",
+            "One conversation, the chat route's own limit. Over it answers 400 invalid_request_error.",
           ],
         ]}
       />
@@ -438,7 +544,7 @@ curl https://<your host>/api/v1/metrics/query \\
           ],
           [
             "404 model_not_found",
-            "model is neither agent:<name or id> nor <provider>/<model>, the agent is inactive, or two agents share the name — use agent:<id>.",
+            "model is neither agent:<name or id> nor <provider>/<model>, the provider is not one the platform knows, the agent is inactive, or two agents share the name (case ignored) — use agent:<id>. GET /models lists every agent the key may call, by id.",
           ],
           [
             "403 insufficient_scope",
@@ -449,6 +555,18 @@ curl https://<your host>/api/v1/metrics/query \\
             "Your IAM model rules forbid the model, or the key's model patterns do.",
           ],
           ["429 insufficient_quota", "The owner's or the key's monthly budget is spent."],
+          [
+            "429 rate_limit_exceeded",
+            "The key made more calls this minute than its Calls per minute, or the instance's Gateway calls per minute; the message names the limit. Or the provider throttled the model and the fallback chain ran out.",
+          ],
+          [
+            "400 invalid_request_error: Conversations are limited to …",
+            "The replayed conversation is over 200 messages or 500,000 characters. Trim the oldest turns.",
+          ],
+          [
+            "A streamed reply ends with an error chunk",
+            "The model failed after the answer started, or after the early headers went (EARLY_HEADERS_AFTER_MS); a stream that has started is never switched to another model. The chunk carries the code and the reason, and the audit log has gateway.chat with status error.",
+          ],
           [
             "The reply came from a different model",
             "A fallback fired; X-Gateway-Model names it and the audit log has gateway.fallback with the reason.",

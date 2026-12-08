@@ -34,6 +34,7 @@ import {
   storeCached,
 } from "@/utils/gateway/cache.server";
 import {
+  agentNamePattern,
   fallbackCandidates,
   hashGatewayKey,
   isRetryableFailure,
@@ -229,7 +230,9 @@ export async function resolveGatewayTarget(
         "id, name, system_prompt, llm_provider, llm_model, temperature, max_tokens, knowledge_base_id, tools, is_active",
       )
       .eq("user_id", key.user_id);
-    q = UUID.test(parsed.ref) ? q.eq("id", parsed.ref) : q.ilike("name", parsed.ref);
+    q = UUID.test(parsed.ref)
+      ? q.eq("id", parsed.ref)
+      : q.ilike("name", agentNamePattern(parsed.ref));
     const { data } = await q.limit(2);
     const rows = (data ?? []) as AgentRowForGateway[];
     if (rows.length === 0) {
@@ -405,7 +408,31 @@ async function* sseFrames(
   }
 }
 
-/** Fold one upstream frame into the running text, usage and extras. Returns the text delta, if any. */
+/**
+ * A failure the platform's stream reported as an event rather than a status
+ * (R651), with the status it would have had.
+ *
+ * With EARLY_HEADERS_AFTER_MS set (deploy/aws sets 45 s behind CloudFront),
+ * a turn not ready in time is answered 200 at once and its failure arrives
+ * later as `event: error`. The gateway read that event as nothing: the caller
+ * got an empty answer with finish_reason "stop", a streamed call was audited
+ * as a success, and the fallback chain never ran.
+ */
+export class UpstreamEventError extends Error {
+  readonly status: number;
+  /** Whether some of the answer had already arrived when it failed. */
+  afterText = false;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "UpstreamEventError";
+    this.status = status;
+  }
+}
+
+/**
+ * Fold one upstream frame into the running text, usage and extras. Returns
+ * the text delta, if any; throws UpstreamEventError for an `error` event.
+ */
 function foldFrame(
   frame: { event: string; data: string },
   acc: { text: string; usage: Usage | null; extras: UpstreamExtras; done: boolean },
@@ -418,9 +445,17 @@ function foldFrame(
   try {
     payload = JSON.parse(frame.data);
   } catch {
-    return null;
+    if (frame.event !== "error") return null;
+    payload = { error: frame.data };
   }
   const p = (payload ?? {}) as Record<string, unknown>;
+  if (frame.event === "error") {
+    const status = Number(p.status);
+    throw new UpstreamEventError(
+      typeof p.error === "string" && p.error.trim() ? p.error : "The model call failed",
+      Number.isInteger(status) && status >= 400 && status <= 599 ? status : 502,
+    );
+  }
   switch (frame.event) {
     case "cost": {
       const tokensIn = Number(p.tokensIn ?? 0);
@@ -491,6 +526,8 @@ export function adaptUpstreamSse(
     usage: Usage | null;
     extras: UpstreamExtras;
     ended: StreamEnd["how"];
+    /** Why it failed, when it did. */
+    error?: string;
   }) => void,
   /** The call's request: a failure after it aborted is its caller leaving. */
   signal?: AbortSignal,
@@ -524,6 +561,7 @@ export function adaptUpstreamSse(
         if (!left) controller.enqueue(bytes);
       };
       let ended: StreamEnd["how"] = "complete";
+      let error: string | undefined;
       try {
         for await (const frame of sseFrames(upstream)) {
           if (left) {
@@ -552,13 +590,16 @@ export function adaptUpstreamSse(
         send(enc.encode("data: [DONE]\n\n"));
       } catch (e) {
         ended = left || signal?.aborted ? "left" : "failed";
-        send(
-          enc.encode(
-            `data: ${JSON.stringify(openAiError((e as Error).message || "Stream failed", "upstream_error"))}\n\n`,
-          ),
-        );
+        // An error event keeps the status it would have had (R651): a
+        // throttled model reads as rate_limit_exceeded, not a server error.
+        const failure =
+          e instanceof UpstreamEventError
+            ? mapUpstreamFailure(e.status, e.message)
+            : { code: "upstream_error" as const, message: (e as Error).message || "Stream failed" };
+        error = failure.message;
+        send(enc.encode(`data: ${JSON.stringify(openAiError(failure.message, failure.code))}\n\n`));
       } finally {
-        onDone?.({ text: acc.text, usage: acc.usage, extras: acc.extras, ended });
+        onDone?.({ text: acc.text, usage: acc.usage, extras: acc.extras, ended, error });
         if (!left) controller.close();
       }
     },
@@ -579,7 +620,14 @@ export async function collectUpstreamSse(
   extras: UpstreamExtras;
 }> {
   const acc = { text: "", usage: null as Usage | null, extras: {} as UpstreamExtras, done: false };
-  for await (const frame of sseFrames(upstream)) foldFrame(frame, acc);
+  try {
+    for await (const frame of sseFrames(upstream)) foldFrame(frame, acc);
+  } catch (e) {
+    // Whether any of the answer came first decides if another model may
+    // still be asked (R651).
+    if (e instanceof UpstreamEventError) e.afterText = acc.text !== "";
+    throw e;
+  }
   const body: Record<string, unknown> = {
     id: meta.id,
     object: "chat.completion",
@@ -704,7 +752,7 @@ export function buildInternalChatBody(args: {
 }
 
 /** How /api/chat's failure reads to an OpenAI client. */
-function mapUpstreamFailure(
+export function mapUpstreamFailure(
   status: number,
   text: string,
 ): { status: number; code: OpenAiErrorCode; message: string } {
@@ -716,9 +764,21 @@ function mapUpstreamFailure(
     if (j.error === "model_not_allowed") {
       return { status: 403, code: "model_not_allowed", message };
     }
+    // The owner's budget, spent between the gateway's own check and the
+    // chat route's: the gateway's answer for a spent budget, not "the
+    // provider reports exhausted credits" (R651).
+    if (j.error === "budget_exceeded") {
+      return { status: 429, code: "insufficient_quota", message };
+    }
   } catch {
     /* plain text */
   }
+  // A conversation over the chat route's limits (413), or a body it could not
+  // take (422), is the caller's to fix. As a 502 it read as a server fault,
+  // and OpenAI SDKs retry a 5xx by themselves: the same doomed request sent
+  // three times (R651).
+  if (status === 413 || status === 422)
+    return { status: 400, code: "invalid_request_error", message: message || "Bad request" };
   if (status === 429)
     return {
       status: 429,
@@ -740,6 +800,23 @@ function mapUpstreamFailure(
     code: "upstream_error",
     message: message || `The model call failed (${status})`,
   };
+}
+
+/**
+ * Whether a failed candidate is worth the next model in the chain. A provider
+ * failure is; a caller's own mistake is not. A fallback candidate the owner's
+ * IAM rules forbid is skipped, not reported: the policy is the point. The
+ * PRIMARY being forbidden is the caller's answer. A spent budget is the same
+ * budget for every model.
+ */
+export function worthAnotherModel(
+  status: number,
+  mapped: { code: OpenAiErrorCode },
+  index: number,
+): boolean {
+  if (mapped.code === "insufficient_quota") return false;
+  const policyOnFallback = index > 0 && mapped.code === "model_not_allowed";
+  return isRetryableFailure(status) || policyOnFallback;
 }
 
 /**
@@ -916,8 +993,11 @@ export async function runGatewayCompletion(args: {
   const cacheState = !key.semantic_cache ? "off" : lookup.cacheable ? "miss" : "skip";
 
   let lastFailure: { status: number; code: OpenAiErrorCode; message: string } | null = null;
+  /** How many candidates were asked: the audit names those, not the whole chain. */
+  let tried = 0;
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
+    tried = i + 1;
     const internal = i === 0 ? primaryBody : internalFor(candidate);
     let res: Response;
     try {
@@ -965,11 +1045,7 @@ export async function runGatewayCompletion(args: {
       const text = await res.text().catch(() => "");
       const mapped = mapUpstreamFailure(res.status, text);
       lastFailure = mapped;
-      // A fallback candidate the owner's IAM rules forbid is skipped, not
-      // reported: the policy is the point. The PRIMARY being forbidden is
-      // the caller's answer.
-      const policyOnFallback = i > 0 && mapped.code === "model_not_allowed";
-      if ((isRetryableFailure(res.status) || policyOnFallback) && i < candidates.length - 1) {
+      if (worthAnotherModel(res.status, mapped, i) && i < candidates.length - 1) {
         auditFallback(key, candidate, candidates[i + 1], String(res.status), mapped.message);
         continue;
       }
@@ -992,7 +1068,11 @@ export async function runGatewayCompletion(args: {
       ...(meta.traceId ? { "X-Trace-Id": meta.traceId } : {}),
       ...(i > 0 ? { "X-Gateway-Fallback": "true" } : {}),
     };
-    const audit = (status: "success" | "error" | "cancelled", usage: Usage | null) =>
+    const audit = (
+      status: "success" | "error" | "cancelled",
+      usage: Usage | null,
+      error?: string,
+    ) =>
       auditEvent({
         userId: key.user_id,
         action: "gateway.chat",
@@ -1011,6 +1091,7 @@ export async function runGatewayCompletion(args: {
           tokens_in: usage?.prompt_tokens ?? null,
           tokens_out: usage?.completion_tokens ?? null,
           trace_id: meta.traceId,
+          ...(error ? { error } : {}),
         },
       });
     /**
@@ -1041,6 +1122,7 @@ export async function runGatewayCompletion(args: {
           audit(
             s.ended === "left" ? "cancelled" : s.ended === "complete" ? "success" : "error",
             s.usage,
+            s.error,
           );
           // Only a whole answer is worth repeating to the next caller (R363).
           if (s.ended === "complete") maybeStore(s.text, s.extras);
@@ -1067,6 +1149,19 @@ export async function runGatewayCompletion(args: {
         audit("cancelled", null);
         return new Response(null, { status: 499 });
       }
+      // A failure the stream reported as an event (R651) is decided by the
+      // status it would have had, like one that came as a status. Nothing has
+      // reached the caller of a collected answer, so a call that failed before
+      // any of its answer arrived falls back down the chain.
+      if (e instanceof UpstreamEventError) {
+        const mapped = mapUpstreamFailure(e.status, e.message);
+        lastFailure = mapped;
+        if (!e.afterText && worthAnotherModel(e.status, mapped, i) && i < candidates.length - 1) {
+          auditFallback(key, candidate, candidates[i + 1], String(e.status), mapped.message);
+          continue;
+        }
+        break;
+      }
       audit("error", null);
       return gatewayFail(502, "upstream_error", (e as Error).message || "The model call failed");
     }
@@ -1089,7 +1184,7 @@ export async function runGatewayCompletion(args: {
       target: target.kind === "agent" ? `agent:${target.agent.id}` : requestedModel,
       status: "error",
       error: f.message,
-      candidates_tried: candidates.map((c) => `${c.provider}/${c.model}`),
+      candidates_tried: candidates.slice(0, tried).map((c) => `${c.provider}/${c.model}`),
     },
   });
   return gatewayFail(f.status, f.code, f.message);

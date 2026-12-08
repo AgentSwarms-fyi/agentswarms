@@ -77,6 +77,38 @@ function untilTime(iso: string): string {
   return `in ${Math.round(h / 24)}d`;
 }
 
+/**
+ * What is wrong with the Create a gateway key form by the server's limits, in
+ * words, or null. The server refuses the same values (gatewayKeyCreate); its
+ * refusal read as a raw validation dump (R651).
+ */
+export function keyFormProblem(f: {
+  name: string;
+  rateLimit: string;
+  budget: string;
+  fallbacks: string[];
+  patterns: string[];
+}): string | null {
+  if (f.name.trim().length > 80) return "A key's name can be at most 80 characters.";
+  if (f.rateLimit.trim()) {
+    const n = Number(f.rateLimit);
+    if (!Number.isInteger(n) || n < 1 || n > 100_000)
+      return "Calls per minute must be a whole number from 1 to 100,000, or empty for the instance default.";
+  }
+  if (f.budget.trim()) {
+    const n = Number(f.budget);
+    if (!Number.isFinite(n) || n < 0 || n > 1_000_000)
+      return "Monthly budget must be from 0 to 1,000,000 USD, or empty for none.";
+  }
+  if (f.fallbacks.length > 10)
+    return `The fallback chain takes up to 10 models; it lists ${f.fallbacks.length}.`;
+  if (f.patterns.length > 50)
+    return `A key takes up to 50 model patterns; it lists ${f.patterns.length}.`;
+  const long = [...f.fallbacks, ...f.patterns].find((l) => l.length > 160);
+  if (long) return `Each line can be at most 160 characters: ${long.slice(0, 40)}…`;
+  return null;
+}
+
 function CopyButton({ text, label }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -173,6 +205,16 @@ export function GatewayApiCard({ token }: { token: string }) {
   async function create() {
     if (!name.trim()) return toast.error("Give the key a name");
     if (scopes.length === 0) return toast.error("Pick at least one scope");
+    // The server's own limits, said in words before the request goes (R651).
+    // Refused by its validator, they came back as a raw list of issues.
+    const problem = keyFormProblem({
+      name,
+      rateLimit,
+      budget,
+      fallbacks: lines(fallbacks),
+      patterns: scopes.includes("models") ? lines(modelAllow) : [],
+    });
+    if (problem) return toast.error(problem);
     setBusy(true);
     try {
       const expires_at =
@@ -564,6 +606,7 @@ curl ${baseUrl}/metrics/query \\
               <Label htmlFor="gw-name">Name</Label>
               <Input
                 id="gw-name"
+                maxLength={80}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Support bot in Slack"

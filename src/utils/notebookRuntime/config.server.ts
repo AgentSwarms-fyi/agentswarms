@@ -420,10 +420,7 @@ export function resolvePlatformResources(
       ? data.gateway_fallback_models.filter(
           (s): s is string => typeof s === "string" && s.trim() !== "",
         )
-      : (process.env.AI_GATEWAY_FALLBACK_MODELS ?? "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
+      : envGatewayFallbackModels(),
     dataMonitorsPerSweep:
       positive(data?.data_monitors_per_sweep) ?? envInt("DATA_MONITORS_PER_SWEEP") ?? 20,
     dataMonitorAnomalySigma:
@@ -505,6 +502,18 @@ function envBool(name: string, env: NodeJS.ProcessEnv = process.env): boolean | 
  * Compose, NOTEBOOK_RUNTIME_IMAGE is always set (to this release's kernel
  * image), and the Kernel image field was saved and never used.
  */
+/**
+ * AI_GATEWAY_FALLBACK_MODELS as a list. It applies until the Gateway fallback
+ * chain under Admin -> Developer runtime is first saved; that box read empty,
+ * with "Empty = none" under it, while this chain answered calls (R651).
+ */
+export function envGatewayFallbackModels(env: NodeJS.ProcessEnv = process.env): string[] {
+  return (env.AI_GATEWAY_FALLBACK_MODELS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export function runtimeEnvOverrides(env: NodeJS.ProcessEnv = process.env): {
   enabled: boolean | null;
   backend: string | null;

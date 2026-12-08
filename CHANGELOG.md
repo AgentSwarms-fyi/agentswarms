@@ -1350,6 +1350,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A gateway call whose model fails after a slow start says so** (R651). With
+  `EARLY_HEADERS_AFTER_MS` set (an AWS install with no domain sets 45 s), a
+  chat turn not ready in time is answered at once and its failure arrives
+  later inside the stream. The AI gateway read that failure as nothing: a
+  caller got an empty answer marked finished, a streamed call was audited as
+  a success, and the key's fallback chain never ran. A collected call now
+  falls back down the chain, or answers the failure in OpenAI's shape and its
+  own code; a streamed one ends with an error chunk and is audited as an
+  error with the reason. Also: a conversation over the chat limits answered
+  502, which OpenAI SDKs retry by themselves, and now answers 400; a spent
+  budget is never retried on another model; `agent:<name>` no longer treats
+  `_` and `%` as wildcards; the Create a gateway key dialog says which limit a
+  value breaks instead of showing a raw validation error; and Admin's Gateway
+  fallback chain shows the chain the server's settings give while none is
+  saved.
 - **A kernel that started and could not be reached is stopped** (R650). When
   a notebook's kernel start failed after the server had made a session (the
   gateway gave up creating the kernel, the connection timed out), the page
