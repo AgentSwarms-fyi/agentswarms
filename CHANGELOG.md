@@ -1350,6 +1350,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Admin → Developer runtime says when the server's settings decide** (R647).
+  `.env.example` ships `NOTEBOOK_RUNTIME_ENABLED=""`, every installer copies
+  it, and Compose passes the empty value through; it read as "off", so on a
+  fresh install _Enable server runtime_ could never turn the runtime on. An
+  empty value is now no setting. _Backend_ and _Kernel image_ were saved and
+  ignored wherever the server's variable is set (Compose always sets the
+  image); each field now says when that is so, and _Run preflight_ checks the
+  backend in force. The _Allow runtime pip install_ switch, which nothing
+  read, is gone, and the allowlist says what is always allowed. The running
+  guide documents the Runtime, Sandboxes and Access tabs field by field.
 - **The cell timeout an admin sets is the one cells keep** (R645). Admin →
   Developer runtime → _Cell timeout_ was saved and never enforced: the
   notebook gateway, which interrupts a cell, read only

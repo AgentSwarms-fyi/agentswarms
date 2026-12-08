@@ -4946,6 +4946,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Developer workspace · Running code",
     "description": "How a notebook's cells run, the agentswarms helper that reaches your data and agents from code, the one sandboxed runtime and its libraries, and the kernel's network isolation.",
     "terms": [
+      ".env.example",
       "NOTEBOOK_CELL_TIMEOUT_SECONDS",
       "NOTEBOOK_CRON_TOKEN",
       "NOTEBOOK_GATEWAY_URL",
@@ -4957,14 +4958,20 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "SWARM_RUN_TIMEOUT_MS",
       "build-essential",
       "chat",
+      "deploy/aws",
       "docker/notebook-runtime/requirements.txt",
+      "duckdb.org",
+      "false",
+      "files.pythonhosted.org",
       "inputs",
       "kb_ids=[…]",
       "max_tokens=",
       "messages=",
+      "pypi.org",
       "run_swarm",
       "system=",
       "temperature=",
+      "true",
       "~/.local"
     ],
     "headings": [
@@ -4992,6 +4999,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "runtimes",
         "text": "There is one runtime, and it is off by default",
         "level": 2
+      },
+      {
+        "id": "runtime-tab",
+        "text": "The Runtime tab",
+        "level": 3
+      },
+      {
+        "id": "sandboxes-tab",
+        "text": "The Sandboxes tab",
+        "level": 3
+      },
+      {
+        "id": "access-tab",
+        "text": "The Access tab",
+        "level": 3
       },
       {
         "id": "libraries",

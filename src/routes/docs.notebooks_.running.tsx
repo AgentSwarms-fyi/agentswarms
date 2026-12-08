@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -231,8 +232,123 @@ function NotebooksRunningPage() {
       <Code lang="bash">{`docker compose up -d --build`}</Code>
       <P>
         Then turn it on under <strong>Admin → Developer runtime</strong>. Enabling it mints the
-        signing secret automatically.
+        signing secret automatically. The page has six tabs; Runtime, Sandboxes and Access are about
+        notebooks, and the other three hold the data platform, ML and AI settings their own guides
+        cover. One <strong>Save</strong> at the foot of the page covers every tab.
       </P>
+
+      <H3 id="runtime-tab">The Runtime tab</H3>
+      <P>
+        Three of its settings can also be set in the server&apos;s environment, and there the
+        variable wins over the field. A line under the field says so, with the value in force.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Enable server runtime",
+            body: (
+              <>
+                Lets Developer-workspace notebooks start server kernels.{" "}
+                <C>NOTEBOOK_RUNTIME_ENABLED</C> set to <C>true</C> or <C>false</C> decides instead;
+                left empty, as <C>.env.example</C> ships it, the switch decides.
+              </>
+            ),
+            default: "Off",
+          },
+          {
+            name: "Backend",
+            body: (
+              <>
+                Where kernels run: <strong>Docker</strong> (needs Docker on this host),{" "}
+                <strong>Kubernetes</strong> (the app must run in the cluster),{" "}
+                <strong>Amazon ECS (Fargate)</strong> (set up by <C>deploy/aws</C>) or{" "}
+                <strong>E2B</strong> (not implemented yet). Choosing one installs nothing; it picks
+                which API starts kernels. <C>NOTEBOOK_RUNTIME_BACKEND</C>, when set, wins.
+              </>
+            ),
+            default: "Docker",
+          },
+          {
+            name: "Kernel image",
+            body: (
+              <>
+                The image kernels start from. On Docker Compose the server always sets{" "}
+                <C>NOTEBOOK_RUNTIME_IMAGE</C> to this release&apos;s kernel image, so the field
+                applies only where that variable is unset. The ECS backend runs its task
+                definition&apos;s image whatever either says.
+              </>
+            ),
+          },
+          {
+            name: "Run preflight",
+            body: "Checks whether the backend in force can start a kernel right now: each check is marked pass, warn or fail, with what it found. It checks the server's backend when NOTEBOOK_RUNTIME_BACKEND is set, not the one chosen in the field.",
+          },
+        ]}
+      />
+
+      <H3 id="sandboxes-tab">The Sandboxes tab</H3>
+      <P>
+        The limits in <a href="#limits">Limits on a session</a> are here, and with them the size of
+        each sandbox. The page shows what this host has and warns, without refusing, when a value
+        goes past it. <em>Interactive</em> sizes are notebook kernels and MCP servers;{" "}
+        <em>batch</em> sizes are published notebook runs, pipeline runs and workflow notebook steps.
+        ML training, prediction and serving take their memory from the ML tab instead.
+      </P>
+      <FieldList
+        items={[
+          { name: "Interactive CPU", body: "Cores one notebook kernel may use.", default: "1" },
+          {
+            name: "Interactive memory (MB)",
+            body: "Memory one notebook kernel may use. A kernel that goes past it is killed, and what it held in memory is lost.",
+            default: "2048",
+          },
+          { name: "Batch CPU", body: "Cores one batch sandbox may use.", default: "2" },
+          { name: "Batch memory (MB)", body: "Memory one batch sandbox may use.", default: "4096" },
+          {
+            name: "Batch max (min)",
+            body: "How long a batch sandbox may live before it is stopped, unless the run sets its own limit (ML jobs and continuous pipelines do).",
+            default: "120",
+          },
+          {
+            name: "Sandbox scratch (MB)",
+            body: "The writable space each sandbox gets, for ~/.local (where pip installs go) and ~/work. Under 1 GB the page warns: a pipeline using both the SQL transform and a lakehouse node can run out while it installs.",
+            default: "512",
+          },
+          {
+            name: "Egress allowlist",
+            body: (
+              <>
+                Hosts kernels may reach, one per line; a hostname also covers its subdomains, and an
+                IP address is matched exactly. Lines that are neither are listed as ignored before
+                you save. Saving applies the list to the egress proxy, and says so if it could not.
+                PyPI (<C>pypi.org</C>, <C>files.pythonhosted.org</C>) and <C>duckdb.org</C> are
+                always allowed, because pipelines install packages and DuckDB extensions as they
+                run, and so is the lakehouse&apos;s object store.
+              </>
+            ),
+            default: "pypi.org, files.pythonhosted.org, openrouter.ai, api.openai.com",
+          },
+        ]}
+      />
+      <Note>
+        There is no switch for <C>pip install</C>. Until R647 the page had one, and nothing read it:
+        PyPI is always reachable, so turning it off changed nothing.
+      </Note>
+
+      <H3 id="access-tab">The Access tab</H3>
+      <FieldList
+        items={[
+          {
+            name: "Require an access grant",
+            body: "When on, only superadmins and the users and groups granted below may start a kernel. When off, every signed-in user may.",
+            default: "Off",
+          },
+          {
+            name: "Access grants",
+            body: "Choose Group or User, pick one, and press Grant; the bin icon on a row removes it. Grants apply only while the switch above is on. The user list shows the first 200 accounts.",
+          },
+        ]}
+      />
 
       <H3 id="libraries">Installing libraries</H3>
       <P>
@@ -252,13 +368,21 @@ function NotebooksRunningPage() {
       <Table
         headers={["Env var", "Values", "Purpose"]}
         rows={[
-          [<C key="a">NOTEBOOK_RUNTIME_ENABLED</C>, "on / off", "Master switch"],
+          [
+            <C key="a">NOTEBOOK_RUNTIME_ENABLED</C>,
+            "true / false, or empty",
+            "Wins over Enable server runtime when set; empty leaves it to the switch",
+          ],
           [
             <C key="b">NOTEBOOK_RUNTIME_BACKEND</C>,
-            "docker | k8s | ecs | e2b",
-            "Where kernels are launched",
+            "docker | k8s | ecs | e2b, or empty",
+            "Where kernels are launched; wins over the Backend field when set",
           ],
-          [<C key="c">NOTEBOOK_RUNTIME_IMAGE</C>, "image ref", "Kernel image"],
+          [
+            <C key="c">NOTEBOOK_RUNTIME_IMAGE</C>,
+            "image ref",
+            "Kernel image; wins over the Kernel image field. Compose always sets it",
+          ],
           [<C key="d">NOTEBOOK_GATEWAY_URL</C>, "url", "Websocket gateway the browser connects to"],
           [
             <C key="e">NOTEBOOK_RUNTIME_SECRET</C>,

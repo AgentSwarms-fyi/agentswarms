@@ -166,6 +166,11 @@ function ServingEnvPanel({ view }: { view: ServingEnvView }) {
   );
 }
 
+/** A value the server's environment sets, which wins over the field above it (R645, R647). */
+function PinnedNote({ text }: { text: string }) {
+  return <p className="text-[10px] text-amber-600 dark:text-amber-500">{text}</p>;
+}
+
 function NumberField({
   label,
   value,
@@ -521,6 +526,12 @@ export function RuntimeTab({
                 onCheckedChange={(v) => set("server_runtime_enabled", v)}
               />
             </label>
+            {/* The server's variables win over these three fields (R647). */}
+            {state?.runtimeEnv.enabled != null && (
+              <PinnedNote
+                text={`The server turns the runtime ${state.runtimeEnv.enabled ? "on" : "off"} (NOTEBOOK_RUNTIME_ENABLED), whatever this switch says.`}
+              />
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Backend</Label>
@@ -540,6 +551,11 @@ export function RuntimeTab({
                   which API the orchestrator calls. Run the preflight below to confirm it can
                   actually launch kernels here.
                 </p>
+                {state?.runtimeEnv.backend && (
+                  <PinnedNote
+                    text={`The server sets ${state.runtimeEnv.backend} (NOTEBOOK_RUNTIME_BACKEND), which kernels use whatever is chosen here.`}
+                  />
+                )}
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Kernel image</Label>
@@ -549,6 +565,11 @@ export function RuntimeTab({
                   onChange={(e) => set("default_image", e.target.value)}
                   className="h-8"
                 />
+                {state?.runtimeEnv.image && (
+                  <PinnedNote
+                    text={`The server sets ${state.runtimeEnv.image} (NOTEBOOK_RUNTIME_IMAGE), which kernels start from whatever is entered here. On Docker Compose that is this release's kernel image.`}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -702,8 +723,11 @@ export function RuntimeTab({
           <div className="space-y-2 rounded-lg border border-border/60 p-3">
             <p className="text-sm font-medium">Egress allowlist</p>
             <p className="text-xs text-muted-foreground">
-              Domains kernels may reach (one per line). Everything else is denied. Keep the egress
-              proxy&apos;s allowlist file in sync when you change this.
+              Hosts kernels may reach, one per line. Everything else is denied. Saving applies the
+              list to the egress proxy, and says so if it could not. PyPI (pypi.org,
+              files.pythonhosted.org) and duckdb.org are always allowed, because pipelines install
+              packages and DuckDB extensions as they run, and so is the lakehouse&apos;s object
+              store.
             </p>
             <Textarea
               aria-label="Egress allowlist"
@@ -729,10 +753,6 @@ export function RuntimeTab({
                 that domain and its subdomains; an IP address is matched exactly.
               </p>
             )}
-            <label className="flex items-center gap-2 pt-1 text-xs">
-              <Switch checked={form.pip_allowed} onCheckedChange={(v) => set("pip_allowed", v)} />
-              Allow runtime <code>pip install</code>
-            </label>
           </div>
         </TabsContent>
 

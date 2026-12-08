@@ -14,6 +14,7 @@ import { appInContainer, dockerBase, kernelNetwork } from "@/utils/notebookRunti
 import {
   ENV_BACKED_SETTINGS,
   resolvePlatformResources,
+  runtimeEnvOverrides,
   settingEnvName,
   settingKey,
   settingSources,
@@ -140,6 +141,12 @@ export type NbRuntimeState = {
    * so the field has to say so.
    */
   cellTimeoutEnvSeconds: number | null;
+  /**
+   * What the server's environment pins on the Runtime tab: NOTEBOOK_RUNTIME_ENABLED,
+   * _BACKEND and _IMAGE, each null when unset. Each wins over the saved value
+   * (R647), so the field under it says so.
+   */
+  runtimeEnv: { enabled: boolean | null; backend: string | null; image: string | null };
   /**
    * Where each setting that may come from the page OR the environment takes
    * its value from (R550), the environment variable behind it, and what it
@@ -391,6 +398,7 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
       groups,
       host: hostResources(),
       cellTimeoutEnvSeconds: envCellTimeoutSeconds(),
+      runtimeEnv: runtimeEnvOverrides(),
       sources,
       fallbackSources: settingSources(null),
       envNames,
@@ -625,11 +633,13 @@ export const nbRuntimePreflight = createServerFn({ method: "POST" })
       .select("backend, default_image")
       .eq("id", true)
       .maybeSingle();
-    const backend = data.backend ?? row?.backend ?? "docker";
+    // The backend and image kernels will actually use (R647): the server's
+    // variables win over the field, so checking the field's choice could pass
+    // a backend no kernel starts on.
+    const pinned = runtimeEnvOverrides();
+    const backend = pinned.backend ?? data.backend ?? row?.backend ?? "docker";
     const image =
-      process.env.NOTEBOOK_RUNTIME_IMAGE ||
-      row?.default_image ||
-      "ghcr.io/agentswarms-fyi/notebook-runtime:local";
+      pinned.image || row?.default_image || "ghcr.io/agentswarms-fyi/notebook-runtime:local";
     const checks: PreflightCheck[] = [];
 
     checks.push(

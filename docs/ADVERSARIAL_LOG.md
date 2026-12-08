@@ -109,6 +109,31 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R647: Admin → Developer runtime saved settings the server overrode
+
+**Why this round.** The docs pass after R645 documented Admin → Developer runtime field by field, reading each field against `config.server.ts`, `egress.ts` and the preflight.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| *Enable server runtime* could not turn the runtime on after a standard install | S2 | `.env.example` ships `NOTEBOOK_RUNTIME_ENABLED=""` ("force-enable without using the admin UI", meant as unset), and `setup.sh`, `setup.ps1` and `setup-selfhosted.sh` copy it to `.env`. Compose's `env_file` passes an empty value through set (measured with a throwaway service: `X=""` and `Y=` both arrive set to ""). `envBool` returned `false` for anything but `undefined`, and `false ?? saved` is `false`, so the switch the docs and the page point to could never take effect. 8080 was unaffected only because its `.env` predates the line |
+| *Backend* and *Kernel image* were saved and ignored | S3 | The server's variable wins over the saved value for both. `.env.example` pinned `NOTEBOOK_RUNTIME_BACKEND="docker"`, and Compose always sets `NOTEBOOK_RUNTIME_IMAGE` (to the release's kernel image, deliberately: the table's own default is the unowned Docker Hub name R470 removed). Nothing on the page said so |
+| *Run preflight* checked the field's backend | S4 | It checked the backend chosen in the field, so with the backend pinned by the server it could pass a backend no kernel starts on |
+| *Allow runtime pip install* did nothing | S3 | `pip_allowed` was saved and read into `pipAllowed`, which nothing used. PyPI is in `EGRESS_BASELINE`, always allowed by the proxy, because pipelines install packages as they run. An admin who turned it off to stop package installs was told nothing |
+| The allowlist hint was out of date | S4 | *Keep the egress proxy's allowlist file in sync when you change this*, from before saving applied the list to the proxy. The always-allowed hosts were not mentioned |
+
+**What changed.**
+- `envBool` reads an empty or blank value as no setting. `runtimeEnvOverrides()` reports what the environment pins, and `getRuntimeSettings` and the preflight both use it.
+- The Runtime tab shows, under each of the three fields, the value the server sets and that it wins. The preflight checks the backend and image in force.
+- `.env.example` leaves `NOTEBOOK_RUNTIME_BACKEND` empty and says what an empty `NOTEBOOK_RUNTIME_ENABLED` means.
+- The pip switch is removed; the `pip_allowed` column stays, unread. The allowlist text says saving applies it and which hosts are always allowed.
+- The notebooks running guide gains the Runtime, Sandboxes and Access tabs field by field (sizes, which runs use the interactive and batch sizes, the 200-user grant list); the configuration guide's and the running guide's variable rows say which field each one wins over.
+- `runtimeEnvPinned.test.ts` (8 tests).
+
+**Left open.**
+- Turning package installs off for real would need a per-sandbox egress policy, which the shared proxy cannot express; nothing was built.
+- The workflow notebook step starts a batch sandbox without the session limits, as published runs did before R644.
+- The grant picker lists the first 200 users only.
+
 ### 2026-12-08 — R646: run_swarm gave up on a run that was still going
 
 **Why this round.** The docs pass after R644 read the notebooks running guide against `docker/notebook-runtime/agentswarms_helper.py` and `routes/api/python-agent.ts`.

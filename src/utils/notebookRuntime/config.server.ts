@@ -25,7 +25,6 @@ export type RuntimeSettings = {
   batchMemLimitMb: number;
   batchMaxMinutes: number;
   egressAllowlist: string[];
-  pipAllowed: boolean;
   /** Writable tmpfs per sandbox (~/.local and ~/work), in MB. */
   sandboxTmpfsMb: number;
 };
@@ -491,10 +490,31 @@ export function hostResources(): { cpus: number; totalMemMb: number; workers: nu
   };
 }
 
-function envBool(name: string): boolean | undefined {
-  const v = process.env[name];
-  if (v === undefined) return undefined;
+function envBool(name: string, env: NodeJS.ProcessEnv = process.env): boolean | undefined {
+  // An empty value is no setting (R647). .env.example ships
+  // NOTEBOOK_RUNTIME_ENABLED="" and every installer copies it; an empty value
+  // read as "off" and beat the switch on Admin → Developer runtime.
+  const v = env[name]?.trim();
+  if (!v) return undefined;
   return v === "1" || v.toLowerCase() === "true";
+}
+
+/**
+ * What the server's environment pins on the Runtime tab (R647). Each of these
+ * wins over the value saved on the page, so the page has to say so: on
+ * Compose, NOTEBOOK_RUNTIME_IMAGE is always set (to this release's kernel
+ * image), and the Kernel image field was saved and never used.
+ */
+export function runtimeEnvOverrides(env: NodeJS.ProcessEnv = process.env): {
+  enabled: boolean | null;
+  backend: string | null;
+  image: string | null;
+} {
+  return {
+    enabled: envBool("NOTEBOOK_RUNTIME_ENABLED", env) ?? null,
+    backend: env.NOTEBOOK_RUNTIME_BACKEND?.trim() || null,
+    image: env.NOTEBOOK_RUNTIME_IMAGE?.trim() || null,
+  };
 }
 
 /**
@@ -519,19 +539,15 @@ export async function getRuntimeSettings(): Promise<RuntimeSettings> {
   if (error) throw new Error(`Could not read the developer runtime settings: ${error.message}`);
 
   const envEnabled = envBool("NOTEBOOK_RUNTIME_ENABLED");
-  const backend = (process.env.NOTEBOOK_RUNTIME_BACKEND ||
-    data?.backend ||
-    "docker") as RuntimeBackend;
+  const pinned = runtimeEnvOverrides();
+  const backend = (pinned.backend || data?.backend || "docker") as RuntimeBackend;
 
   return {
     enabled:
       (envEnabled ?? data?.server_runtime_enabled ?? false) && (await runtimeSecretConfigured()),
     requireGrant: data?.require_grant ?? false,
     backend,
-    image:
-      process.env.NOTEBOOK_RUNTIME_IMAGE ||
-      data?.default_image ||
-      "ghcr.io/agentswarms-fyi/notebook-runtime:local",
+    image: pinned.image || data?.default_image || "ghcr.io/agentswarms-fyi/notebook-runtime:local",
     maxSessionsPerUser: data?.max_sessions_per_user ?? 3,
     maxSessionsTotal: data?.max_sessions_total ?? 50,
     idleTtlMinutes: data?.idle_ttl_minutes ?? 30,
@@ -549,7 +565,6 @@ export async function getRuntimeSettings(): Promise<RuntimeSettings> {
       "openrouter.ai",
       "api.openai.com",
     ],
-    pipAllowed: data?.pip_allowed ?? true,
   };
 }
 

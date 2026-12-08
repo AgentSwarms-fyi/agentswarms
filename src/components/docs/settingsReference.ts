@@ -2364,7 +2364,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               },
               {
                 "kind": "text",
-                "text": "Force-enable without using the admin UI (the DB setting is the normal switch):"
+                "text": "Leave empty: the switch under Admin → Developer runtime decides. \"true\" keeps the runtime on and \"false\" keeps it off whatever that switch says (the page then says so)."
               }
             ]
           },
@@ -2387,14 +2387,14 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "settings": [
               {
                 "name": "NOTEBOOK_RUNTIME_BACKEND",
-                "line": "NOTEBOOK_RUNTIME_BACKEND=\"docker\"",
+                "line": "NOTEBOOK_RUNTIME_BACKEND=\"\"",
                 "note": ""
               }
             ],
             "body": [
               {
                 "kind": "text",
-                "text": "Backend: docker (single host) | k8s (app must run IN-cluster) | ecs (one Fargate task per sandbox, on AWS) | e2b (stub)."
+                "text": "Backend: docker (single host) | k8s (app must run IN-cluster) | ecs (one Fargate task per sandbox, on AWS) | e2b (stub). Leave empty to choose it under Admin → Developer runtime (docker until you do); set, it wins over that field."
               }
             ]
           },

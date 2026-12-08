@@ -667,13 +667,22 @@ SITE_URL="https://your-domain.com"`}</Code>
       <Table
         headers={["Variable", "Purpose"]}
         rows={[
-          [<C key="a">NOTEBOOK_RUNTIME_ENABLED</C>, "Turn the server runtime on"],
+          [
+            <C key="a">NOTEBOOK_RUNTIME_ENABLED</C>,
+            "true or false keeps the server runtime on or off, whatever the switch under Admin → Developer runtime says. Leave it empty to use the switch.",
+          ],
           [
             <C key="b">NOTEBOOK_RUNTIME_SECRET</C>,
             "Session-token signing key. Omit and the server generates one.",
           ],
-          [<C key="c">NOTEBOOK_RUNTIME_BACKEND</C>, "docker | k8s | ecs | e2b"],
-          [<C key="d">NOTEBOOK_RUNTIME_IMAGE</C>, "Kernel image to launch"],
+          [
+            <C key="c">NOTEBOOK_RUNTIME_BACKEND</C>,
+            "docker | k8s | ecs | e2b. Set, it wins over the Backend field; empty leaves it to the field.",
+          ],
+          [
+            <C key="d">NOTEBOOK_RUNTIME_IMAGE</C>,
+            "Kernel image to launch. Wins over the Kernel image field; Compose always sets it to this release's image.",
+          ],
           [<C key="e">NOTEBOOK_GATEWAY_URL</C>, "Websocket gateway address"],
           [
             <C key="f">SPARK_CONNECT_TOKEN</C>,
