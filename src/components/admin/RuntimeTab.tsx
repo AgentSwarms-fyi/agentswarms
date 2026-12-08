@@ -1181,7 +1181,7 @@ export function RuntimeTab({
                 onChange={(n) => set("ml_train_gpus", n)}
                 source={src("ml_train_gpus")}
                 hint={
-                  form.backend === "ecs"
+                  (state?.runtimeEnv.backend ?? form.backend) === "ecs"
                     ? "Fargate has no GPUs, so on this backend keep this at 0; GPU training runs on the Kubernetes backend (EKS) or a single GPU host with Docker."
                     : "GPUs for a classification or regression search, where XGBoost joins the candidates and trains on them. Only the sandbox that runs XGBoost asks for one; imports, forecasts and predictions never do. A Docker device request, or nvidia.com/gpu on Kubernetes."
                 }
