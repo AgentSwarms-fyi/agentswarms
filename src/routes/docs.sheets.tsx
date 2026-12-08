@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -45,6 +46,14 @@ function SheetsDocsPage() {
         eyebrow="Data & analytics"
         title="Sheets"
         description="Spreadsheets with the Excel formulas people already know, over data far larger than a browser could hold: the lakehouse computes the big tables, the browser only shows the rows on screen."
+      />
+
+      <Shot
+        src="/docs-shots/sheets/start.png"
+        alt="The Sheets page: Import and New workbook, a Blank workbook and a From an Excel or CSV file start, three sample workbooks (Sales performance 2026, Project tracker, Budget and cash flow), and the workbook search"
+        width={784}
+        height={618}
+        caption="Analysis → Sheets. Start blank, from a file or from a sample; a sample you already have opens your copy."
       />
 
       <H2 id="what">Two kinds of sheet</H2>

@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -52,6 +53,14 @@ function DataConnectionsPage() {
       </P>
 
       {/* ── CONNECTORS ── */}
+      <Shot
+        src="/docs-shots/data/connections.png"
+        alt="Integrations → Data sources: cards for PostgreSQL (connected, with Disconnect), MySQL, Microsoft SQL Server / Azure SQL, Oracle Database, Amazon Redshift and Snowflake, each saying how it connects"
+        width={784}
+        height={574}
+        caption="Integrations → Data sources. Each card says how the connection is made: directly, over the warehouse's SQL API, or only from a Node deployment."
+      />
+
       <H2 id="connectors">External connections — every field</H2>
       <H3 id="connection-prereqs">Before you begin</H3>
       <Prereqs

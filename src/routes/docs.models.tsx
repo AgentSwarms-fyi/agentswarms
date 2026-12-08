@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -45,6 +46,14 @@ function ModelsPage() {
         eyebrow="Integrate & ship"
         title="Models & providers"
         description="Which models your workspace can reach, whose account pays for them, and how to pick sensibly between them."
+      />
+
+      <Shot
+        src="/docs-shots/models/providers.png"
+        alt="Integrations → LLM providers: cards for NVIDIA NIM and OpenRouter (both marked Free tier, OpenRouter connected), OpenAI, Anthropic, Google Gemini (connected) and Grok, each with Configure, and Disconnect once connected"
+        width={784}
+        height={558}
+        caption="Integrations → LLM providers. A connected provider's models appear in every model picker; the two free-tier cards are the quickest start."
       />
 
       <H2 id="models-prereqs">Before you begin</H2>

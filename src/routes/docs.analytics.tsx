@@ -10,6 +10,7 @@ import {
   Note,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -52,6 +53,14 @@ function AnalyticsDoc() {
         eyebrow="Govern & operate"
         title="Analytics"
         description="Two views built on the same telemetry: workspace-level cost analytics at /analytics, and per-run swarm observability that replays a swarm execution node by node."
+      />
+
+      <Shot
+        src="/docs-shots/analytics/spend.png"
+        alt="The Analytics page: tiles for spend this month with its change on last week, total tokens in and out, average latency and active agents, and the Spend over time chart for the last 30 days, by day"
+        width={784}
+        height={650}
+        caption="Observability → Analytics. Administrators also see spend per user and per group above these tiles."
       />
 
       <H2 id="analytics-prereqs">Before you begin</H2>

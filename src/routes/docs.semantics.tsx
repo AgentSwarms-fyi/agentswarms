@@ -8,6 +8,7 @@ import {
   H2,
   NextPrev,
   P,
+  Shot,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -55,6 +56,14 @@ function SemanticsPage() {
         defended in a meeting. A metric definition makes the choice once, in the open, and every
         consumer inherits it.
       </Callout>
+
+      <Shot
+        src="/docs-shots/semantics/models.png"
+        alt="The Semantic Layer page: New model and Import from dbt, and six semantic models, each with its name, its key and the table it is built on"
+        width={784}
+        height={610}
+        caption="Analysis → Semantic Layer. Each model sits on one table or view and defines the metrics and dimensions that dashboards and agents share."
+      />
 
       <H2 id="guide">What you can do here</H2>
       <GuideMap

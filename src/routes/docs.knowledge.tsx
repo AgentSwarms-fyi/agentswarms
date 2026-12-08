@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
   UL,
@@ -51,6 +52,14 @@ function KnowledgePage() {
         Open <strong>Build → Knowledge Base</strong>. A <strong>collection</strong> is a named group
         of documents; agents attach to collections, not to individual files.
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/list.png"
+        alt="The Knowledge Base page: RAG settings and New knowledge base, a banner saying retrieval searches vectors in Qdrant (1536-dimensional embeddings, cosine distance), and the first knowledge base, Billing policies"
+        width={784}
+        height={382}
+        caption="Build → Knowledge Base. The banner names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
+      />
 
       <H2 id="guide">What you can do here</H2>
       <GuideMap

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DocsHeader, GuideMap, H2, NextPrev, P } from "@/components/docs/DocsShell";
+import { DocsHeader, GuideMap, H2, NextPrev, P, Shot } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/bi")({
   head: () => ({
@@ -37,6 +37,14 @@ function BiPage() {
         Open <strong>Analysis → BI Workspace</strong>. Dashboards live in workspaces and folders;
         each is a grid of resizable widgets you drag into place.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/dashboard.png"
+        alt="The Revenue Command Center sample dashboard open for editing: the toolbar (Chart, AI analyst, Text, Image, Refresh, Schedule, Scan, Theme, History, Export, Generate entire dashboard, Publish & share), the Region, Segment, Industry and Order date filters, an About this sample card, and four KPIs: total revenue $2.3M, total profit $286.4K, 5.0k orders and a 12.5% profit margin"
+        width={800}
+        height={552}
+        caption="Analysis → BI Workspace, a project open. The badge at the top left says when the widgets last read their data."
+      />
 
       <H2 id="guide">What you can do here</H2>
       <GuideMap

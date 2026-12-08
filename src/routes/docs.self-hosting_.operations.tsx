@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   UL,
 } from "@/components/docs/DocsShell";
 
@@ -49,6 +50,14 @@ function SelfHostingOperationsPage() {
         is for running the platform after it is up: scaling from one machine to many, keeping every
         service available, data residency, and the checks before exposing an instance.
       </P>
+
+      <Shot
+        src="/docs-shots/operations/monitoring.png"
+        alt="Admin → Monitoring: which node is reporting and how many workers share it, then CPU at 27% of 8 cores, memory 2.5 of 4.8 GB, disk 193 of 1007 GB, and the app process at 403 MB with its heap and uptime"
+        width={768}
+        height={446}
+        caption="Admin → Monitoring. Behind a load balancer these figures describe the replica that answered, not the fleet."
+      />
 
       <H2 id="operations-prereqs">Before you begin</H2>
       <Prereqs

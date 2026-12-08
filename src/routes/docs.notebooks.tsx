@@ -3,14 +3,15 @@ import {
   Callout,
   DocLink,
   DocsHeader,
-  GuideMap,
   FieldList,
-  Prereqs,
+  GuideMap,
   H2,
   H3,
   NextPrev,
   Note,
   P,
+  Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -50,6 +51,14 @@ function NotebooksDoc() {
         eyebrow="Build"
         title="Developer workspace"
         description="Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account."
+      />
+
+      <Shot
+        src="/docs-shots/notebooks/workspace.png"
+        alt="The Developer workspace: on the left New notebook, four read-only samples and your notebooks; on the right Import from repo and New Python notebook, three cards on how the kernels run, and the Learn by example samples"
+        width={800}
+        height={701}
+        caption="Data science → Developer workspace. Samples are read-only: fork one to edit it. Your own notebooks are listed under My notebooks."
       />
 
       <H2 id="guide">What you can do here</H2>

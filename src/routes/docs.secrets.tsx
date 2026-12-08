@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -56,6 +57,14 @@ function SecretsPage() {
         four connectors and rotation means finding all four, one of which someone set up last year
         and forgot. A reference means the value exists once and every consumer follows it.
       </Callout>
+
+      <Shot
+        src="/docs-shots/secrets/list.png"
+        alt="The Secrets page: Your secrets, how sharing works, how a field stores the reference {{secret:NAME}} rather than the value, and the New secret button"
+        width={784}
+        height={358}
+        caption="Integrations → Secrets. A value is encrypted and never shown again; every form that uses it stores the reference."
+      />
 
       <H2 id="secrets-prereqs">Before you begin</H2>
       <Prereqs

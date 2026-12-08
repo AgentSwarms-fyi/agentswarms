@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -43,6 +44,14 @@ function OntologyDocsPage() {
         eyebrow="Data & analytics"
         title="Enterprise Ontology"
         description="Describe the business once — the things it deals in, how they connect, what is measured, what must hold true and what may be changed — on top of your lakehouse tables. People, dashboards and agents then ask in business words and get governed answers."
+      />
+
+      <Shot
+        src="/docs-shots/ontology/list.png"
+        alt="The Enterprise Ontology page: Refresh, Import, Draft from tables and New ontology; counts of ontologies, object types, metrics and ontologies shared with you; a search box; and ontology cards with their types, links, metrics, rules and actions and whether they are published"
+        width={784}
+        height={588}
+        caption="Analysis → Enterprise Ontology. Each card counts what the ontology defines and says whether it is published and whether its rules pass."
       />
 
       <H2 id="guide">What you can do here</H2>

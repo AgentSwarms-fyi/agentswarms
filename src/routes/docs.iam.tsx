@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -49,6 +50,14 @@ function IamPage() {
         row-level security in the database, which is the reason it holds: an agent, an API call and
         the UI all hit the same rules, so there is no path that quietly bypasses them.
       </P>
+
+      <Shot
+        src="/docs-shots/iam/access.png"
+        alt="Admin → IAM → Access: Model access, where rules restrict a user or group to an allow-list of models, and Resource shares, which grant read-only use of a knowledge base, table, secret, dashboard and more to a user or group"
+        width={784}
+        height={694}
+        caption="Admin → IAM → Access. By default everyone can use every model; a rule narrows that for a user or group. A shared secret is usable, never readable."
+      />
 
       <H2 id="iam-prereqs">Before you begin</H2>
       <Prereqs

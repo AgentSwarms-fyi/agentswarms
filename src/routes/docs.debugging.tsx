@@ -12,6 +12,7 @@ import {
   Note,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -54,6 +55,14 @@ function DebuggingDoc() {
         eyebrow="Govern & operate"
         title="Logs & traces"
         description="Every run on the platform — playground chats, swarm nodes, notebook calls — is recorded as a trace. Reading traces is the core debugging skill in agentic systems, and the one course environments almost never let you practice."
+      />
+
+      <Shot
+        src="/docs-shots/debugging/traces.png"
+        alt="Traces & Logs: a note that only the most recent 1,000 of 1,147 traces are loaded, the search, source, model and date filters, and the trace list with timestamp, source, model, latency, tokens in and out, status and cost"
+        width={784}
+        height={696}
+        caption="Observability → Traces & Logs. Click a row for its full detail; narrow the date range when the note says not every trace is loaded."
       />
 
       <H2 id="debugging-prereqs">Before you begin</H2>

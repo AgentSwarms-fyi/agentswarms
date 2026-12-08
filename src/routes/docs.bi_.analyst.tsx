@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -48,6 +49,14 @@ function BiAnalystPage() {
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. A question in plain words,
         answered as a plan of checked steps.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/analyst.png"
+        alt="The AI Analyst: analysts on the left, each with its model, its data and the predictive models it may use; on the right the end of an answer, with its chart, its result table, Check passed, and Findings that name the assumption they rest on, with Mark verified, Flag as wrong and three suggested next questions"
+        width={800}
+        height={711}
+        caption="Analysis → AI Analyst. Findings say when they rest on an assumption, and every step carries the result of its own check."
+      />
 
       <H2 id="analyst-prereqs">Before you begin</H2>
       <Prereqs

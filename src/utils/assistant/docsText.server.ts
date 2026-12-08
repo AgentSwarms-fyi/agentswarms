@@ -54,6 +54,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/agents",
   "page": "Agent Builder",
+  "id": "",
+  "heading": "Agent Builder",
+  "text": "An agent is a model with a job: standing instructions, the knowledge and tools to do it, what it remembers, and the checks it works within. Agent Builder is where you create and change one. Build → Agent Builder. Each card is one agent; Guarded means it has guardrails on. Chat talks to it, Edit opens it at the General tab."
+ },
+ {
+  "route": "/docs/agents",
+  "page": "Agent Builder",
   "id": "guide",
   "heading": "What you can do here",
   "text": "Create an agent: A name and a model are all it needs; everything else has a working default. What to have in place first; Create an agent, step by step; Write a system prompt that holds; Choose its model and temperature. Ground it in what you know: Documents to quote, and what it remembers within and across conversations. Attach knowledge bases; Keep a long conversation coherent; Remember facts across conversations. Keep it safe: Checks that run on the server, on what goes in and what comes out. Set its guardrails; Protect personal data; Cap what it can spend. Give it tools: Search, SQL over your tables, models, workflows and other systems. Choose its tools; Limit the tables and servers it may use. Ship and maintain it: Use it elsewhere, undo a change, and find out why an answer was wrong. Follow a worked example; Restore an earlier version; Export it as code; Fix a wrong answer."
@@ -383,6 +390,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/analytics",
   "page": "Analytics",
+  "id": "",
+  "heading": "Analytics",
+  "text": "Two views built on the same telemetry: workspace-level cost analytics at /analytics, and per-run swarm observability that replays a swarm execution node by node. Observability → Analytics. Administrators also see spend per user and per group above these tiles."
+ },
+ {
+  "route": "/docs/analytics",
+  "page": "Analytics",
   "id": "analytics-prereqs",
   "heading": "Before you begin",
   "text": "A signed-in account. Analytics sums the same calls Traces & Logs lists, so it fills in by itself once agents run. Nothing run yet? The empty page offers Generate sample data, which writes example traces to your account so you can explore the charts. To see spend per user and per IAM group across the whole instance (the Team spend card), a superadmin account."
@@ -581,7 +595,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "BI Workspace",
   "id": "",
   "heading": "BI Workspace",
-  "text": "Dashboards built on the same catalog, prepared tables and metrics your agents use — so a chart and an agent answering about it cannot disagree. Open Analysis → BI Workspace. Dashboards live in workspaces and folders; each is a grid of resizable widgets you drag into place."
+  "text": "Dashboards built on the same catalog, prepared tables and metrics your agents use — so a chart and an agent answering about it cannot disagree. Open Analysis → BI Workspace. Dashboards live in workspaces and folders; each is a grid of resizable widgets you drag into place. Analysis → BI Workspace, a project open. The badge at the top left says when the widgets last read their data."
  },
  {
   "route": "/docs/bi",
@@ -595,7 +609,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Asking the AI Analyst",
   "id": "",
   "heading": "Asking the AI Analyst",
-  "text": "The AI Analyst: governed steps, predictions, what-if scenarios, verified answers and the self-check, charts and pinning, concurrency and schedules, sharing, provenance and export. Part of the BI Workspace guide. A question in plain words, answered as a plan of checked steps."
+  "text": "The AI Analyst: governed steps, predictions, what-if scenarios, verified answers and the self-check, charts and pinning, concurrency and schedules, sharing, provenance and export. Part of the BI Workspace guide. A question in plain words, answered as a plan of checked steps. Analysis → AI Analyst. Findings say when they rest on an assumption, and every step carries the result of its own check."
  },
  {
   "route": "/docs/bi/analyst",
@@ -938,7 +952,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Paginated reports",
   "id": "",
   "heading": "Paginated reports",
-  "text": "Paginated reports: blocks, reusing a dashboard's widgets, parameters, a block's own query, pictures and barcodes, page setup, long tables, AI generation, export and schedules. Part of the BI Workspace guide. Documents laid out for a page, with the same data as the dashboards."
+  "text": "Paginated reports: blocks, reusing a dashboard's widgets, parameters, a block's own query, pictures and barcodes, page setup, long tables, AI generation, export and schedules. Part of the BI Workspace guide. Documents laid out for a page, with the same data as the dashboards. Analysis → BI Workspace → Reports. A report has fixed pages, a running header and footer, and tables that continue onto the next page with their header repeated."
  },
  {
   "route": "/docs/bi/reports",
@@ -1338,6 +1352,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "chart-notes",
   "heading": "Notes pinned to a point",
   "text": "Column, line and area charts take up to ten Notes on the chart. Each is an x value and a line of text of up to 80 characters: 34 and Safety car on a lap chart, 2026-07 and Heatwave on a monthly one. The note is drawn above the highest mark at that x (the top of the stack where the series stack) with a dot and a short stem, and notes side by side take separate rows rather than printing over each other. Type the x value as the chart shows it on its axis: a line bucketed by month shows 2026-07, not a date inside July. A note whose value is not on the chart, because a filter left it out or the value was mistyped, is not drawn rather than drawn somewhere else."
+ },
+ {
+  "route": "/docs/budgets",
+  "page": "Budgets & cost",
+  "id": "",
+  "heading": "Budgets & cost",
+  "text": "Agents spend money on every turn, and a looping graph or a public embed can spend a lot of it quickly. Caps are the control that turns a bad day into a stopped run. Observability → AI Budgets. Here the cap is tracked, not enforced: the card says so and names the setting that turns enforcement on."
  },
  {
   "route": "/docs/budgets",
@@ -1755,6 +1776,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/data-monitors",
   "page": "Data monitors",
+  "id": "",
+  "heading": "Data monitors",
+  "text": "Standing checks on your tables, run on the platform's own clock, with the history to know what normal looks like, an incident opened when a check fails and closed when it passes again, and a notification either way. Data engineering → Data monitors. An incident opens when a check fails and closes when it passes again; Acknowledge marks one as being looked at."
+ },
+ {
+  "route": "/docs/data-monitors",
+  "page": "Data monitors",
   "id": "what",
   "heading": "What it is",
   "text": "The catalog notices schema drift when it crawls and ETL gates quality on the way in. Nothing watched a table that was simply standing there: going stale, shrinking, filling with nulls, growing duplicates. That is how a dashboard shows last week's number with today's date on it. A monitor is the standing question; an incident is the open answer. Find them under Data engineering → Data monitors."
@@ -1925,7 +1953,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Data Catalog & SQL",
   "id": "",
   "heading": "Data Catalog & SQL",
-  "text": "Everything tabular: uploaded files, 22 databases and warehouses, 18 app sources, the catalog that describes them, and the workbench that queries them. Open Data engineering → Data Catalog."
+  "text": "Everything tabular: uploaded files, 22 databases and warehouses, 18 app sources, the catalog that describes them, and the workbench that queries them. Open Data engineering → Data Catalog. Data → Data Catalog. Every table from every source in one list. A PII badge means the values were judged to hold personal data."
  },
  {
   "route": "/docs/data",
@@ -2030,7 +2058,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Connecting a data source",
   "id": "",
   "heading": "Connecting a data source",
-  "text": "Connect a database, warehouse, object store or app: every connector's fields, direct query against import, sharing a connection with your team, following a source as it changes, and keeping it connected. Part of the Data Catalog & SQL guide. Each connector lists the fields its form asks for, which are required, and an example of each."
+  "text": "Connect a database, warehouse, object store or app: every connector's fields, direct query against import, sharing a connection with your team, following a source as it changes, and keeping it connected. Part of the Data Catalog & SQL guide. Each connector lists the fields its form asks for, which are required, and an example of each. Integrations → Data sources. Each card says how the connection is made: directly, over the warehouse's SQL API, or only from a Node deployment."
  },
  {
   "route": "/docs/data/connections",
@@ -2227,6 +2255,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "query-history",
   "heading": "Query history",
   "text": "Data engineering → Query history lists every query run for you, not only the ones you typed: the workbench, and the dashboards, agents, the AI Analyst, schedules, data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it was for, which engine and connection ran it, how long it took, how many rows came back, how much data the engine read where it says, and what it cost. Totals for the period sit at the top; filter by source, engine or failed queries, search the SQL, or sort by cost, time or data read. Open in workbench writes a query into the editor with its source chosen, without running it, since running a warehouse query again costs again. Engine What is recorded about cost: Athena — Bytes scanned, priced at $5 per TB with a 10 MB minimum, unless your server sets QUERY_COST_ATHENA_USD_PER_TB. BigQuery — Bytes processed, and the bytes billed priced at $6.25 per TiB on demand (QUERY_COST_BIGQUERY_USD_PER_TIB); a cached answer bills nothing. Trino — Bytes processed, and the engine's query id; no amount, as Trino has no price per query. Lakehouse — Time and rows, and the model cost of any ai_* functions the statement called. Other warehouses, the local engine, your browser — Time and rows; these are billed by the hour or not at all, so no amount is made up. An amount is an estimate at the price shown beside it, and the price used is kept with the query, so a later change of price does not rewrite last month. The server alone writes the history: you can read yours, and no one can edit or delete what a query cost. A query that runs for nobody in particular (a catalog crawl, a connection test) is not in anyone's. It is kept as long as runs and traces are (Admin → IAM → Settings, trace retention). Query history needs migrations 20261127000000 and 20261128000000 on the database. Until they are applied, the page says so and nothing else changes."
+ },
+ {
+  "route": "/docs/debugging",
+  "page": "Logs & traces",
+  "id": "",
+  "heading": "Logs & traces",
+  "text": "Every run on the platform — playground chats, swarm nodes, notebook calls — is recorded as a trace. Reading traces is the core debugging skill in agentic systems, and the one course environments almost never let you practice. Observability → Traces & Logs. Click a row for its full detail; narrow the date range when the note says not every trace is loaded."
  },
  {
   "route": "/docs/debugging",
@@ -2476,6 +2511,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/etl",
   "page": "ETL Pipelines",
+  "id": "",
+  "heading": "ETL Pipelines",
+  "text": "Move data from APIs, databases, warehouses and files into destinations the Data Catalog, BI, the AI Analyst and agents can query. Build on a visual canvas, write Python, or generate it with AI — every run executes in the same sandboxed runtime with full logs and audit. Data engineering → ETL Pipelines. The dots are its recent runs. Changed since this run means the pipeline was edited after the run its status describes."
+ },
+ {
+  "route": "/docs/etl",
+  "page": "ETL Pipelines",
   "id": "guide",
   "heading": "What you can do here",
   "text": "Build a pipeline: On a canvas, in code, or drafted by AI from a description. Decide whether a pipeline is the right tool; Start from a sample; Tutorial: load only what changed; Build one on the canvas; Write one in code; Draft one with AI. Connect it: The systems it reads and writes, and the secrets it uses. See which systems it connects to; Keep credentials as secrets. Run and schedule it: Where a run executes, on what engine, and when. Know how a run executes; Choose the sandbox or a Spark cluster; Schedule, trigger and chain runs; Load only what changed; Retry, and stop runs overlapping. Deliver and operate: Send results on, watch runs, and size the machines. Write back into a SaaS tool; See where the data goes next; Read logs, audit and access; Size it for your data; Know its limits."
@@ -2513,7 +2555,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Building a pipeline",
   "id": "",
   "heading": "Building a pipeline",
-  "text": "Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets. Part of the ETL Pipelines guide. Three ways to make one, and what it can reach."
+  "text": "Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets. Part of the ETL Pipelines guide. Three ways to make one, and what it can reach. A Visual pipeline on Build. Add steps with Source, Transform and Target and connect them left to right; Code shows what the graph runs."
  },
  {
   "route": "/docs/etl/building",
@@ -2933,7 +2975,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Access control",
   "id": "",
   "heading": "Access control",
-  "text": "Provision people, put them in groups, control which models they may run, and share data read-only — enforced in the database, not just hidden in the interface. Open Admin → IAM (superadmins only). Everything here is enforced by row-level security in the database, which is the reason it holds: an agent, an API call and the UI all hit the same rules, so there is no path that quietly bypasses them."
+  "text": "Provision people, put them in groups, control which models they may run, and share data read-only — enforced in the database, not just hidden in the interface. Open Admin → IAM (superadmins only). Everything here is enforced by row-level security in the database, which is the reason it holds: an agent, an API call and the UI all hit the same rules, so there is no path that quietly bypasses them. Admin → IAM → Access. By default everyone can use every model; a rule narrows that for a user or group. A shared secret is usable, never readable."
  },
  {
   "route": "/docs/iam",
@@ -3136,14 +3178,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Integrations",
   "id": "connect-provider",
   "heading": "Connect a provider",
-  "text": "1. Open its card. In Integrations → LLM providers, select Configure on the provider's card. 2. Fill in its fields. Only the fields that provider needs are shown, such as a key, an organisation or a base URL. 3. Test and connect. Select Test & connect. The app makes a real authenticated call first and marks the provider connected only if it answers. Otherwise the dialog shows Connection failed with the provider's reason, and what you typed is kept, encrypted and not connected, so you can fix it without retyping. A local Ollama server uses Connect; a cloud platform the app cannot test this way shows Save and is saved untested. 4. Use it. Pick the provider and a model on an agent's Model tab, or in a swarm node."
+  "text": "1. Open its card. In Integrations → LLM providers, select Configure on the provider's card. 2. Fill in its fields. Only the fields that provider needs are shown, such as a key, an organisation or a base URL. 3. Test and connect. Select Test & connect. The app makes a real authenticated call first and marks the provider connected only if it answers. Otherwise the dialog shows Connection failed with the provider's reason, and what you typed is kept, encrypted and not connected, so you can fix it without retyping. A local Ollama server uses Connect; a cloud platform the app cannot test this way shows Save and is saved untested. 4. Use it. Pick the provider and a model on an agent's Model tab, or in a swarm node. The LLM providers tab, first of the Integrations tabs. Configure opens the provider's key form; Connected means a key is saved for it."
  },
  {
   "route": "/docs/integrations",
   "page": "Integrations",
   "id": "gateway",
   "heading": "LLM gateway",
-  "text": "The LLM gateway tab points the platform at your own OpenAI-compatible gateway — LiteLLM and similar. You give it a base URL and a key, and choose one of two routing modes. Mode What routes through it Use it for: Per-agent — Only agents that switch on Route through gateway in their tool settings. Everything else talks to providers directly. — Trying the gateway on one workload before committing to it. Route all — Every LLM call on the account: chat, swarms, BI answers, embeds, skill generation, notebooks, model listings and embeddings. — The one-gateway-one-bill pattern — central rate limits, central spend, one audit trail. Enabling either mode validates against the gateway first, so a wrong key fails at configuration time rather than on someone's next question. An auth failure blocks activation; a gateway that does not expose /models is tolerated, since not all of them do. If the gateway integration cannot be read at call time — a database blip, a config that failed to resolve — the call goes direct to the provider rather than failing. That is deliberate: a transient lookup problem taking down every model call on the instance would be worse. But it means route all is not something to rely on as the control that guarantees no traffic ever reaches a provider directly. If you need that guarantee, enforce it at the network, and use this for billing and observability."
+  "text": "The LLM gateway tab points the platform at your own OpenAI-compatible gateway — LiteLLM and similar. You give it a base URL and a key, and choose one of two routing modes. Integrations → LLM gateway. The key comes from Secrets and is sent only to the base URL above; Enable gateway checks the gateway before it turns on. Mode What routes through it Use it for: Per-agent — Only agents that switch on Route through gateway in their tool settings. Everything else talks to providers directly. — Trying the gateway on one workload before committing to it. Route all — Every LLM call on the account: chat, swarms, BI answers, embeds, skill generation, notebooks, model listings and embeddings. — The one-gateway-one-bill pattern — central rate limits, central spend, one audit trail. Enabling either mode validates against the gateway first, so a wrong key fails at configuration time rather than on someone's next question. An auth failure blocks activation; a gateway that does not expose /models is tolerated, since not all of them do. If the gateway integration cannot be read at call time — a database blip, a config that failed to resolve — the call goes direct to the provider rather than failing. That is deliberate: a transient lookup problem taking down every model call on the instance would be worse. But it means route all is not something to rely on as the control that guarantees no traffic ever reaches a provider directly. If you need that guarantee, enforce it at the network, and use this for billing and observability."
  },
  {
   "route": "/docs/integrations",
@@ -3213,7 +3255,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Integrations",
   "id": "categories",
   "heading": "What can be connected",
-  "text": "Category Connects Documented in: Model providers — 14 providers — OpenAI, Anthropic, Gemini, Vertex, Bedrock, Azure OpenAI, OCI, Grok, Qwen, Groq, NVIDIA, OpenRouter, Ollama, vLLM — Models & providers. Data sources — 22 database/warehouse connectors queried in place, 18 apps synced into datasets, plus object stores and external table catalogs — Data Catalog & SQL. Web search — Firecrawl (built in), Brave, Tavily, SerpAPI; ScrapingBee for page fetching — Agent Builder → Tools. MLOps — MLflow tracking servers: runs, models and a registered version per model version — ML Models → MLflow. Git repository — GitHub or GitLab: ML pipelines and model configurations, notebooks and BI definitions kept as files, reviewed in pull requests, deployed by CI — Integrations → Git repository. ML pipelines — Kubeflow Pipelines servers: a pipeline run as a step of an ML pipeline, waited for — Data science → ML pipelines. Automation — n8n workflows, triggered by an agent tool — Agent Builder → Tools. Notifications — Slack, Microsoft Teams, Discord, custom webhooks — system alerts + the send_notification agent tool — Agent Builder → Tools. MCP servers — Any Streamable HTTP MCP endpoint — MCP servers. SaaS tools (Google Drive, Jira, GitHub, CRMs…) connect through MCP servers or n8n workflows — that is the deliberate strategy, not a gap in the catalog. Native per-provider OAuth connectors would require every operator to register their own OAuth apps with each vendor, so they are not shipped in the self-hosted build."
+  "text": "Integrations → Apps. An app connection syncs its records into datasets you can query, chart and give to agents. Category Connects Documented in: Model providers — 14 providers — OpenAI, Anthropic, Gemini, Vertex, Bedrock, Azure OpenAI, OCI, Grok, Qwen, Groq, NVIDIA, OpenRouter, Ollama, vLLM — Models & providers. Data sources — 22 database/warehouse connectors queried in place, 18 apps synced into datasets, plus object stores and external table catalogs — Data Catalog & SQL. Web search — Firecrawl (built in), Brave, Tavily, SerpAPI; ScrapingBee for page fetching — Agent Builder → Tools. MLOps — MLflow tracking servers: runs, models and a registered version per model version — ML Models → MLflow. Git repository — GitHub or GitLab: ML pipelines and model configurations, notebooks and BI definitions kept as files, reviewed in pull requests, deployed by CI — Integrations → Git repository. ML pipelines — Kubeflow Pipelines servers: a pipeline run as a step of an ML pipeline, waited for — Data science → ML pipelines. Automation — n8n workflows, triggered by an agent tool — Agent Builder → Tools. Notifications — Slack, Microsoft Teams, Discord, custom webhooks — system alerts + the send_notification agent tool — Agent Builder → Tools. MCP servers — Any Streamable HTTP MCP endpoint — MCP servers. SaaS tools (Google Drive, Jira, GitHub, CRMs…) connect through MCP servers or n8n workflows — that is the deliberate strategy, not a gap in the catalog. Native per-provider OAuth connectors would require every operator to register their own OAuth apps with each vendor, so they are not shipped in the self-hosted build."
  },
  {
   "route": "/docs/integrations",
@@ -3367,7 +3409,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Knowledge Base",
   "id": "",
   "heading": "Knowledge Base",
-  "text": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies. Open Build → Knowledge Base. A collection is a named group of documents; agents attach to collections, not to individual files."
+  "text": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies. Open Build → Knowledge Base. A collection is a named group of documents; agents attach to collections, not to individual files. Build → Knowledge Base. The banner names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
  },
  {
   "route": "/docs/knowledge",
@@ -3668,7 +3710,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Lakehouse",
   "id": "use",
   "heading": "Working in the Lakehouse",
-  "text": "1. Create a schema. Schemas are the unit of ownership and sharing. New schema in the sidebar; share it from Admin → IAM. 2. Add tables. Define columns, or import a platform dataset (uploads, prep outputs, connector-synced tables, samples). 3. Query. Type SQL (Ctrl+Enter runs) or ask in plain language. One statement runs at a time: a second Ctrl+Enter or click while one is running is ignored, so an INSERT never lands twice. Results are a virtualized grid with CSV export. 4. Inspect and time-travel. The table view shows columns, a live preview, and the snapshot history — click a version to query the table as it was."
+  "text": "1. Create a schema. Schemas are the unit of ownership and sharing. New schema in the sidebar; share it from Admin → IAM. 2. Add tables. Define columns, or import a platform dataset (uploads, prep outputs, connector-synced tables, samples). 3. Query. Type SQL (Ctrl+Enter runs) or ask in plain language. One statement runs at a time: a second Ctrl+Enter or click while one is running is ignored, so an INSERT never lands twice. Results are a virtualized grid with CSV export. 4. Inspect and time-travel. The table view shows columns, a live preview, and the snapshot history — click a version to query the table as it was. In a window narrower than 1024 pixels the Object explorer is folded away to leave the editor room. Press Tables, beside the Query tab, to open it over the editor; opening a table, or Close, folds it away again."
  },
  {
   "route": "/docs/lakehouse",
@@ -3885,7 +3927,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "MCP servers",
   "id": "",
   "heading": "MCP servers",
-  "text": "The Model Context Protocol is a standard way for a system to expose its tools to any agent. Connect one and its tools become available to yours. Open Integrations → MCP Servers. Once a server is connected and allow-listed on an agent, the agent can discover its tools and call them. Before MCP, every integration was bespoke: someone wrote a wrapper per system, per platform. MCP inverts it — the system that owns a capability describes its own tools once, and any MCP-speaking agent can use them. The practical benefit is that the team owning the ticketing system owns its tool definitions, instead of you guessing at their API."
+  "text": "The Model Context Protocol is a standard way for a system to expose its tools to any agent. Connect one and its tools become available to yours. Open Integrations → MCP Servers. Once a server is connected and allow-listed on an agent, the agent can discover its tools and call them. Before MCP, every integration was bespoke: someone wrote a wrapper per system, per platform. MCP inverts it — the system that owns a capability describes its own tools once, and any MCP-speaking agent can use them. The practical benefit is that the team owning the ticketing system owns its tool definitions, instead of you guessing at their API. Integrations → MCP Servers. A connected server lists the tools it exposes; Refresh reads them again after the server changes. This one was deployed from MCP Builder."
  },
  {
   "route": "/docs/mcp",
@@ -4009,6 +4051,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/ml",
   "page": "ML Models",
+  "id": "",
+  "heading": "ML Models",
+  "text": "Train a model on a lakehouse table without writing code, keep every version with its metrics and the snapshot it learned from, score rows back into the lakehouse, let agents predict with it, and draw its forecasts on a dashboard — all on your own infrastructure. Data science → ML Models. Each card shows the metric its kind is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
+ },
+ {
+  "route": "/docs/ml",
+  "page": "ML Models",
   "id": "guide",
   "heading": "What you can do here",
   "text": "Train: A model from a lakehouse table, without code, and every run kept. Prepare a training set; Train a model; Read the results; Compare runs as experiments. Predict: Score one row, a whole table, or let an agent ask. Try a prediction; Score a table in batch; Let agents predict; Draw a forecast on a dashboard; Call a model from your code. Serve: Keep a model answering in milliseconds, and change it safely. Keep an endpoint warm; Try a version on real traffic; Give a version a share of traffic; Serve on Kubernetes. Trust and operate: Know when it drifts, why it answered, and whether it was right. Watch for drift; Explain one answer; Check its probabilities; Set where the line is drawn; Fix a problem."
@@ -4060,7 +4109,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "ML Models · Operations",
   "id": "",
   "heading": "ML Models · Operations",
-  "text": "Sharing and governance, the configurable limits, day-to-day operations, and what to do when something reads wrong. Part of the ML Models guide. This page is for whoever runs the registry: sharing, the limits and the settings behind them, day-to-day operations and what to do when something reads wrong."
+  "text": "Sharing and governance, the configurable limits, day-to-day operations, and what to do when something reads wrong. Part of the ML Models guide. This page is for whoever runs the registry: sharing, the limits and the settings behind them, day-to-day operations and what to do when something reads wrong. Data science → ML operations. Needs a look gathers failures, drift, decay and missing inputs across every model you can see."
  },
  {
   "route": "/docs/ml/operations",
@@ -4263,7 +4312,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "ML Models · Serving",
   "id": "",
   "heading": "ML Models · Serving",
-  "text": "Warm endpoints for low-latency prediction: copies and autoscaling, what a copy can and cannot do, trying a version on real traffic as a shadow or a canary, and training past what one container holds. Part of the ML Models guide. This page covers the warm endpoints that answer in milliseconds instead of starting a container per request, the copies they scale across, and how a candidate version is tried on real traffic before it is promoted. Data science → Model serving lists every endpoint across the models you can see, and puts the ones that need a look first. Each row gives: the version the endpoint serves, and whether it is behind production; how its traffic splits between versions, shadow or canary; how many copies run, and where they run (sandboxes or KServe); its requests, and when it was last called. Below them it names the production versions with no endpoint. A row opens the model on its Automation tab, where the endpoint is run."
+  "text": "Warm endpoints for low-latency prediction: copies and autoscaling, what a copy can and cannot do, trying a version on real traffic as a shadow or a canary, and training past what one container holds. Part of the ML Models guide. This page covers the warm endpoints that answer in milliseconds instead of starting a container per request, the copies they scale across, and how a candidate version is tried on real traffic before it is promoted. Data science → Model serving lists every endpoint across the models you can see, and puts the ones that need a look first. Each row gives: the version the endpoint serves, and whether it is behind production; how its traffic splits between versions, shadow or canary; how many copies run, and where they run (sandboxes or KServe); its requests, and when it was last called. Below them it names the production versions with no endpoint. A row opens the model on its Automation tab, where the endpoint is run. Data science → Model serving, before the first deployment. A production model still predicts in batches and through the ML API without an endpoint."
  },
  {
   "route": "/docs/ml/serving",
@@ -4354,7 +4403,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "ML Models · Training",
   "id": "",
   "heading": "ML Models · Training",
-  "text": "From a lakehouse table to a versioned model: preparing the training set, the trainer's search, reading the results and its warnings, how the winner is chosen, versions, and experiments run from a notebook. Part of the ML Models guide. This page follows a model from a lakehouse table to a versioned, promoted model; Predictions is what happens once it exists."
+  "text": "From a lakehouse table to a versioned model: preparing the training set, the trainer's search, reading the results and its warnings, how the winner is chosen, versions, and experiments run from a notebook. Part of the ML Models guide. This page follows a model from a lakehouse table to a versioned, promoted model; Predictions is what happens once it exists. Data science → ML Models → Train a model. Pick a lakehouse table you own or that was shared with you; the column to predict must be in it."
  },
  {
   "route": "/docs/ml/training",
@@ -4618,6 +4667,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/models",
   "page": "Models & providers",
+  "id": "",
+  "heading": "Models & providers",
+  "text": "Which models your workspace can reach, whose account pays for them, and how to pick sensibly between them. Integrations → LLM providers. A connected provider's models appear in every model picker; the two free-tier cards are the quickest start."
+ },
+ {
+  "route": "/docs/models",
+  "page": "Models & providers",
   "id": "models-prereqs",
   "heading": "Before you begin",
   "text": "An account with the provider you mean to use and an API key from it, or a model server of your own (Ollama, vLLM and the like) that this instance can reach. Where it goes: Integrations → LLM providers. A key there is yours; calls made as you use it. For the default model and the model rules on this page, a super admin: Admin → Developer runtime and Admin → IAM are theirs."
@@ -4691,6 +4747,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "cost",
   "heading": "Cost",
   "text": "Every call records tokens in/out, latency and cost against the user who made it. Spend is visible in Analytics, and can be capped per user, group or credential in Budgets. On a shared instance, set a cap before handing out access rather than after the first surprise."
+ },
+ {
+  "route": "/docs/notebooks",
+  "page": "Developer workspace",
+  "id": "",
+  "heading": "Developer workspace",
+  "text": "Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account. Data science → Developer workspace. Samples are read-only: fork one to edit it. Your own notebooks are listed under My notebooks."
  },
  {
   "route": "/docs/notebooks",
@@ -4866,6 +4929,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "run-agent",
   "heading": "Calling your deployed agents and swarms",
   "text": "The helper also reaches the things you have already built, so a notebook can orchestrate them rather than re-implement them: Call Returns: await agentswarms.chat(prompt, model=…) — A raw model completion. await agentswarms.kb_search(query) — Knowledge base hits. await agentswarms.list_knowledge_bases() — Collections you can read. await agentswarms.run_swarm(swarm_id, input, inputs= {…}) — A saved swarm's final output. await agentswarms.list_agents() — Your agents and swarms, with ids. await agentswarms.run_agent(agent_id, prompt) — Not available — returns 501. See below. run_swarm is not chat with extra steps. It runs what you built exactly as configured, so a notebook gets the same behaviour as the canvas instead of a Python re-implementation that drifts from it. Provider keys never enter the sandbox — the call is brokered by the platform and stays governed by IAM model rules, budgets and traces. The kernel authenticates with a runtime session token; the chat route accepts only a user JWT or the internal-run secret, so this call has never succeeded from a notebook. It is listed here because the function exists in the helper and you will find it — not because it works. To run one saved agent from a notebook, wrap it in a single-node swarm. Importing an agent onto a swarm node copies its prompt, model, tools and knowledge base onto that node, so the run is faithful to the agent. The one difference worth knowing: the copy is a snapshot, so later edits to the agent do not reach a swarm built from it — re-import the node to pick them up. inputs fills the swarm's start form by field name, as the Run panel does. The run appears on Swarm Traces, named after the swarm with (notebook), and a failed run's error ends with its id, for example (run 5f1c0f0e-…). run_swarm waits as long as the platform lets a swarm run take: 10 minutes unless an administrator changes SWARM_RUN_TIMEOUT_MS, plus a minute. In the workspace the cell timeout still applies, 120 s by default, so the cell can stop first (see Limits on a session). Either way the run carries on: find it on Swarm Traces before you run the cell again, because that starts a second run, billed again. A notebook cell is unattended, so a swarm that reaches a human approval gate fails fast rather than hanging until the run timeout. Sample notebooks ship read-only. Fork one to get an editable copy — that way the originals stay a working reference no matter what you do to your copy."
+ },
+ {
+  "route": "/docs/ontology",
+  "page": "Enterprise Ontology",
+  "id": "",
+  "heading": "Enterprise Ontology",
+  "text": "Describe the business once — the things it deals in, how they connect, what is measured, what must hold true and what may be changed — on top of your lakehouse tables. People, dashboards and agents then ask in business words and get governed answers. Analysis → Enterprise Ontology. Each card counts what the ontology defines and says whether it is published and whether its rules pass."
  },
  {
   "route": "/docs/ontology",
@@ -5278,7 +5348,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Secrets",
   "id": "",
   "heading": "Secrets",
-  "text": "A vault for the credentials the platform uses on your behalf. Store once, reference by name, rotate in one place. Open Integrations → Secrets. Anywhere a credential is needed — a warehouse connection, a provider key, an MCP token — you can reference a secret instead of typing the value in. The problem isn't storing a key; it's the copies. Paste a warehouse password into four connectors and rotation means finding all four, one of which someone set up last year and forgot. A reference means the value exists once and every consumer follows it."
+  "text": "A vault for the credentials the platform uses on your behalf. Store once, reference by name, rotate in one place. Open Integrations → Secrets. Anywhere a credential is needed — a warehouse connection, a provider key, an MCP token — you can reference a secret instead of typing the value in. The problem isn't storing a key; it's the copies. Paste a warehouse password into four connectors and rotation means finding all four, one of which someone set up last year and forgot. A reference means the value exists once and every consumer follows it. Integrations → Secrets. A value is encrypted and never shown again; every form that uses it stores the reference."
  },
  {
   "route": "/docs/secrets",
@@ -5796,7 +5866,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy · Operations",
   "id": "",
   "heading": "Install & deploy · Operations",
-  "text": "Scaling from one machine to many, keeping every service available, data residency, and the checks to make before exposing an instance. Part of the Install & deploy guide. This page is for running the platform after it is up: scaling from one machine to many, keeping every service available, data residency, and the checks before exposing an instance."
+  "text": "Scaling from one machine to many, keeping every service available, data residency, and the checks to make before exposing an instance. Part of the Install & deploy guide. This page is for running the platform after it is up: scaling from one machine to many, keeping every service available, data residency, and the checks before exposing an instance. Admin → Monitoring. Behind a load balancer these figures describe the replica that answered, not the fleet."
  },
  {
   "route": "/docs/self-hosting/operations",
@@ -5866,7 +5936,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Semantic Layer",
   "id": "",
   "heading": "Semantic Layer",
-  "text": "A metric defined once and reused everywhere. It exists so that two people asking the same question of the same data cannot get two different answers. Open Analysis → Semantic Layer. You define metrics (numbers) and dimensions (ways to slice them) over your tables; the platform compiles a request for them into SQL and runs it. Without this layer, \"revenue\" is whatever SQL the last person wrote. One analyst excludes refunds, another includes tax, an agent invents a third variation — and all three are defended in a meeting. A metric definition makes the choice once, in the open, and every consumer inherits it."
+  "text": "A metric defined once and reused everywhere. It exists so that two people asking the same question of the same data cannot get two different answers. Open Analysis → Semantic Layer. You define metrics (numbers) and dimensions (ways to slice them) over your tables; the platform compiles a request for them into SQL and runs it. Without this layer, \"revenue\" is whatever SQL the last person wrote. One analyst excludes refunds, another includes tax, an agent invents a third variation — and all three are defended in a meeting. A metric definition makes the choice once, in the open, and every consumer inherits it. Analysis → Semantic Layer. Each model sits on one table or view and defines the metrics and dimensions that dashboards and agents share."
  },
  {
   "route": "/docs/semantics",
@@ -6130,6 +6200,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/sheets",
   "page": "Sheets",
+  "id": "",
+  "heading": "Sheets",
+  "text": "Spreadsheets with the Excel formulas people already know, over data far larger than a browser could hold: the lakehouse computes the big tables, the browser only shows the rows on screen. Analysis → Sheets. Start blank, from a file or from a sample; a sample you already have opens your copy."
+ },
+ {
+  "route": "/docs/sheets",
+  "page": "Sheets",
   "id": "what",
   "heading": "Two kinds of sheet",
   "text": "Find workbooks under Analysis → Sheets. A workbook holds grid sheets and table sheets side by side, and formulas reach across both. Sheet Data lives in Size Computed by: Grid sheet — The workbook (cells, formats, styles) — Up to SHEETS_MAX_CELLS non-empty cells (200,000) — The browser. Table sheet — A lakehouse table; the sheet keeps only its view — As large as the lakehouse holds — The lakehouse."
@@ -6287,6 +6364,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "writing",
   "heading": "Writing one that works",
   "text": "Be procedural. A skill is at its best describing a repeatable format or sequence, not general advice. Keep it short. Every attached skill is prompt tokens on every turn. One skill, one job. Two loosely-related skills beat one that covers both, because you can attach them independently."
+ },
+ {
+  "route": "/docs/sql-models",
+  "page": "SQL Models",
+  "id": "",
+  "heading": "SQL Models",
+  "text": "A model is one SELECT that becomes a lakehouse table. ref('other') names another model, which both declares the dependency and resolves to its table. A build walks the graph in dependency order, so a staging table is always rebuilt before the fact that reads it. Data engineering → SQL Models. Models are listed in the order they build; the dot beside each is the state of its last build."
  },
  {
   "route": "/docs/sql-models",
@@ -6783,7 +6867,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Workflows",
   "id": "step-fields",
   "heading": "How the run treats a step — every field",
-  "text": "The lower half of a step's panel, the same for all eighteen kinds. What the step runs is the upper half, described with each kind above. Label: The name on the canvas, in the run view and in notifications. Default: The kind's own name, such as ETL pipeline. Limits: Up to 120 characters. Start this step: Its trigger rule: how its parents must have finished. Shown only on a step that has a parent. Default: after every parent succeeds. Limits: after every parent succeeds, after every parent finishes however it finished, or as soon as any one parent succeeds. See Trigger rules. Retries: Attempts after the first. A retry reuses the step's row, so it stays one line in the run view with its attempt count. Default: 0, one try. Limits: 0 to 10. First wait (s): How long before the first retry. Each later wait doubles. Default: 60. Limits: 1 to 3,600 seconds; a doubled wait stops at an hour. Example: 3 retries with a first wait of 60: tries again after 60, 120 and 240 seconds. Give up after (minutes): How long the step may stay running before it is marked failed. Its retries then apply. The work it started keeps running. Default: WORKFLOW_STEP_TIMEOUT_MINUTES, 240 unless set. Limits: 1 to 10,080 minutes (7 days). Carry on if this step fails: Its children run anyway, and its failure does not fail the run. Default: Off: a failure skips everything downstream and fails the run."
+  "text": "The lower half of a step's panel, the same for all eighteen kinds. What the step runs is the upper half, described with each kind above. Label: The name on the canvas, in the run view and in notifications. Default: The kind's own name, such as ETL pipeline. Limits: Up to 120 characters. Start this step: Its trigger rule: how its parents must have finished. Shown only on a step that has a parent. Default: after every parent succeeds. Limits: after every parent succeeds, after every parent finishes however it finished, or as soon as any one parent succeeds. See Trigger rules. Retries: Attempts after the first. A retry reuses the step's row, so it stays one line in the run view with its attempt count. Default: 0, one try. Limits: 0 to 10. First wait (s): How long before the first retry. Each later wait doubles. Default: 60. Limits: 1 to 3,600 seconds; a doubled wait stops at an hour. Example: 3 retries with a first wait of 60: tries again after 60, 120 and 240 seconds. Give up after (minutes): How long the step may stay running before it is marked failed. Its retries then apply. The work it started keeps running. Default: WORKFLOW_STEP_TIMEOUT_MINUTES, 240 unless set. Limits: 1 to 10,080 minutes (7 days). Carry on if this step fails: Its children run anyway, and its failure does not fail the run. Default: Off: a failure skips everything downstream and fails the run. In a window narrower than 1024 pixels the three columns stack and the page scrolls: the workflow list and palette first, then the graph at most of the window's height, then the step and run panel."
  },
  {
   "route": "/docs/workflows",

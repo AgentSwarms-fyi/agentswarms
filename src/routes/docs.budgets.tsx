@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -45,6 +46,14 @@ function BudgetsPage() {
         eyebrow="Govern & operate"
         title="Budgets & cost"
         description="Agents spend money on every turn, and a looping graph or a public embed can spend a lot of it quickly. Caps are the control that turns a bad day into a stopped run."
+      />
+
+      <Shot
+        src="/docs-shots/budgets/cap.png"
+        alt="The AI Budgets page: the three budgets that can apply to a call, and the Monthly hard cap card at $20 a month with $0.10 spent this month (0.5% used), noting that the cap is tracked but not enforced on this deployment"
+        width={784}
+        height={416}
+        caption="Observability → AI Budgets. Here the cap is tracked, not enforced: the card says so and names the setting that turns enforcement on."
       />
 
       <H2 id="what-costs">What actually costs money</H2>

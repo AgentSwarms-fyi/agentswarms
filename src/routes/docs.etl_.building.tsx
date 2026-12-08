@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -46,6 +47,14 @@ function EtlBuildingPage() {
         Part of the <DocLink to="/docs/etl">ETL Pipelines</DocLink> guide. Three ways to make one,
         and what it can reach.
       </P>
+
+      <Shot
+        src="/docs-shots/etl/visual-builder.png"
+        alt="A Visual pipeline open on its Build tab: Source, Transform and Target buttons, Code and Eject to code, and a three-step graph from a Lakehouse table through Filter rows to a Lakehouse table"
+        width={784}
+        height={466}
+        caption="A Visual pipeline on Build. Add steps with Source, Transform and Target and connect them left to right; Code shows what the graph runs."
+      />
 
       <H2 id="building-prereqs">Before you begin</H2>
       <Prereqs

@@ -9,6 +9,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -49,6 +50,14 @@ function DataPage() {
       <P>
         Open <strong>Data engineering → Data Catalog</strong>.
       </P>
+
+      <Shot
+        src="/docs-shots/data/catalog.png"
+        alt="The Data Catalog: sources on the left (all assets, local tables, connected sources and the lakehouse catalog), and the asset list with search, a type filter, PII, Certified and Glossary, and each table's source, type and column count; PII badges mark tables holding personal data"
+        width={800}
+        height={607}
+        caption="Data → Data Catalog. Every table from every source in one list. A PII badge means the values were judged to hold personal data."
+      />
 
       <H2 id="guide">What you can do here</H2>
       <GuideMap

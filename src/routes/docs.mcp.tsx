@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -59,6 +60,14 @@ function McpPage() {
         MCP-speaking agent can use them. The practical benefit is that the team owning the ticketing
         system owns its tool definitions, instead of you guessing at their API.
       </Callout>
+
+      <Shot
+        src="/docs-shots/mcp/servers.png"
+        alt="The MCP Servers page with one connected server: its endpoint URL, Active status, the two tools it exposes (greet and word_count) with their descriptions, and Disconnect and Refresh; an Add MCP server tile beside it"
+        width={784}
+        height={552}
+        caption="Integrations → MCP Servers. A connected server lists the tools it exposes; Refresh reads them again after the server changes. This one was deployed from MCP Builder."
+      />
 
       <H2 id="mcp-prereqs">Before you begin</H2>
       <Prereqs

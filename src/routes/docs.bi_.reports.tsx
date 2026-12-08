@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   UL,
 } from "@/components/docs/DocsShell";
@@ -49,6 +50,14 @@ function BiReportsPage() {
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. Documents laid out for a
         page, with the same data as the dashboards.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/reports.png"
+        alt="BI Workspace → Reports: what a paginated report is, the New report button, and report cards with their block count, page size (A4 portrait) and when they were last edited"
+        width={784}
+        height={412}
+        caption="Analysis → BI Workspace → Reports. A report has fixed pages, a running header and footer, and tables that continue onto the next page with their header repeated."
+      />
 
       <H2 id="paginated">Paginated reports</H2>
       <P>

@@ -6,12 +6,13 @@ import {
   DocLink,
   DocsHeader,
   FieldList,
-  Prereqs,
-  Steps,
   H2,
   H3,
   NextPrev,
   P,
+  Prereqs,
+  Shot,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -47,6 +48,14 @@ function SqlModelsDocsPage() {
         eyebrow="Data & analytics"
         title="SQL Models"
         description="A model is one SELECT that becomes a lakehouse table. ref('other') names another model, which both declares the dependency and resolves to its table. A build walks the graph in dependency order, so a staging table is always rebuilt before the fact that reads it."
+      />
+
+      <Shot
+        src="/docs-shots/sql-models/list.png"
+        alt="The SQL Models page: Build all and New model, six models listed in build order with a status dot each, and the Model, Build order and Builds tabs under them"
+        width={784}
+        height={556}
+        caption="Data engineering → SQL Models. Models are listed in the order they build; the dot beside each is the state of its last build."
       />
 
       <H2 id="what">What it is</H2>

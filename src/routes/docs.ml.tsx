@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
   UL,
@@ -45,6 +46,14 @@ function MlDocsPage() {
         eyebrow="Data & analytics"
         title="ML Models"
         description="Train a model on a lakehouse table without writing code, keep every version with its metrics and the snapshot it learned from, score rows back into the lakehouse, let agents predict with it, and draw its forecasts on a dashboard — all on your own infrastructure."
+      />
+
+      <Shot
+        src="/docs-shots/ml/models.png"
+        alt="The ML Models page: Refresh and Train a model; counts of models, in production, training now and shared with you; search and a filter by kind; and model cards with their table and target, kind, headline metric, production version and number of versions"
+        width={784}
+        height={528}
+        caption="Data science → ML Models. Each card shows the metric its kind is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
       />
 
       <H2 id="guide">What you can do here</H2>

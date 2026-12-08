@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -46,6 +47,14 @@ function DataMonitorsDocsPage() {
         eyebrow="Data & analytics"
         title="Data monitors"
         description="Standing checks on your tables, run on the platform's own clock, with the history to know what normal looks like, an incident opened when a check fails and closed when it passes again, and a notification either way."
+      />
+
+      <Shot
+        src="/docs-shots/data-monitors/list.png"
+        alt="The Data monitors page: counts of monitors, alerting, errors and open incidents, then three open warning incidents (one acknowledged), each with what failed, when it opened, how often it was seen, and Acknowledge and Resolve"
+        width={784}
+        height={662}
+        caption="Data engineering → Data monitors. An incident opens when a check fails and closes when it passes again; Acknowledge marks one as being looked at."
       />
 
       <H2 id="what">What it is</H2>

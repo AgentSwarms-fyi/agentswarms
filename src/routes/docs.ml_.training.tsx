@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -52,6 +53,14 @@ function MlTrainingPage() {
         a lakehouse table to a versioned, promoted model;{" "}
         <DocLink to="/docs/ml/predictions">Predictions</DocLink> is what happens once it exists.
       </P>
+
+      <Shot
+        src="/docs-shots/ml/train.png"
+        alt="Train a model, step 1 of 4 (Data, Goal, Options, Review): which table has the rows to learn from, a filter box, and the lakehouse tables of one schema with their column counts"
+        width={784}
+        height={658}
+        caption="Data science → ML Models → Train a model. Pick a lakehouse table you own or that was shared with you; the column to predict must be in it."
+      />
 
       <H2 id="training-prereqs">Before you begin</H2>
       <Prereqs

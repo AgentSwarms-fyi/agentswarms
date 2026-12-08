@@ -8,6 +8,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -45,6 +46,14 @@ function MlOperationsPage() {
         the registry: sharing, the limits and the settings behind them, day-to-day operations and
         what to do when something reads wrong.
       </P>
+
+      <Shot
+        src="/docs-shots/ml/operations.png"
+        alt="The ML operations page: counts needing a look, running, predicting and scheduled; two Needs a look items for one production classifier (its accuracy has decayed, and its inputs arrive empty more often than in training); and Coming up, with a nightly retrain"
+        width={784}
+        height={610}
+        caption="Data science → ML operations. Needs a look gathers failures, drift, decay and missing inputs across every model you can see."
+      />
 
       <H2 id="operations-prereqs">Before you begin</H2>
       <Prereqs

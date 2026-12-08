@@ -8,6 +8,7 @@ import {
   H2,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -47,6 +48,14 @@ function AgentsPage() {
         eyebrow="Build"
         title="Agent Builder"
         description="An agent is a model with a job: standing instructions, the knowledge and tools to do it, what it remembers, and the checks it works within. Agent Builder is where you create and change one."
+      />
+
+      <Shot
+        src="/docs-shots/agents/list.png"
+        alt="The Agent Builder page: the search box and the agents as cards, each with its name, Active status, a Guarded badge where guardrails are on, its provider and model, and Chat and Edit buttons"
+        width={784}
+        height={708}
+        caption="Build → Agent Builder. Each card is one agent; Guarded means it has guardrails on. Chat talks to it, Edit opens it at the General tab."
       />
 
       <H2 id="guide">What you can do here</H2>

@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -67,6 +68,14 @@ function MlServingPage() {
         Below them it names the production versions with no endpoint. A row opens the model on its
         Automation tab, where the endpoint is run.
       </P>
+
+      <Shot
+        src="/docs-shots/ml/serving.png"
+        alt="The Model serving page with nothing served: zero endpoints, copies, requests and endpoints needing a look, and the empty state explaining that a model answers requests once its production version is deployed from the model's Automation tab"
+        width={784}
+        height={638}
+        caption="Data science → Model serving, before the first deployment. A production model still predicts in batches and through the ML API without an endpoint."
+      />
 
       <H2 id="serving-prereqs">Before you begin</H2>
       <Prereqs
