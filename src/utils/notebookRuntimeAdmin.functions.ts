@@ -135,6 +135,12 @@ export type NbRuntimeState = {
    */
   host: { cpus: number; totalMemMb: number; workers: number };
   /**
+   * NOTEBOOK_CELL_TIMEOUT_SECONDS as this server sees it, or null when unset.
+   * When set, the gateway enforces it instead of the saved Cell timeout (R645),
+   * so the field has to say so.
+   */
+  cellTimeoutEnvSeconds: number | null;
+  /**
    * Where each setting that may come from the page OR the environment takes
    * its value from (R550), the environment variable behind it, and what it
    * would be without the value saved here: what Reset puts back.
@@ -384,6 +390,7 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
       users,
       groups,
       host: hostResources(),
+      cellTimeoutEnvSeconds: envCellTimeoutSeconds(),
       sources,
       fallbackSources: settingSources(null),
       envNames,
@@ -899,3 +906,11 @@ export const nbRuntimeRemoveGrant = createServerFn({ method: "POST" })
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   });
+
+/** The gateway's reading of NOTEBOOK_CELL_TIMEOUT_SECONDS (services/notebook-gateway/cellTimeout.mjs). */
+function envCellTimeoutSeconds(): number | null {
+  const text = (process.env.NOTEBOOK_CELL_TIMEOUT_SECONDS ?? "").trim();
+  if (text === "") return null;
+  const n = Number(text);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
+}

@@ -1350,9 +1350,25 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The cell timeout an admin sets is the one cells keep** (R645). Admin →
+  Developer runtime → _Cell timeout_ was saved and never enforced: the
+  notebook gateway, which interrupts a cell, read only
+  `NOTEBOOK_CELL_TIMEOUT_SECONDS`, and Compose always passed it (120 when
+  unset). The gateway now reads the saved value when a notebook connects (at
+  most every 30 s); the variable, when an operator sets it, still wins, and
+  the field then says so. The timeout message names the limit.
+- **A notebook's `run_swarm` waits as long as the run may take** (R646). It
+  gave up after 120 s while a swarm run may take 10 minutes
+  (`SWARM_RUN_TIMEOUT_MS`), so a longer run failed the cell with a bare
+  timeout and kept running, and spending; running the cell again started a
+  second run. The platform passes its run budget into the kernel and the
+  helper waits for it, a timeout says the run may still be going and where
+  to find it, and a failed run's error ends with its id. The running guide
+  gains the session limits, the helper's parameters and the reaper's real
+  schedule.
 - **A published notebook keeps to the runtime's session limits** (R644).
   `POST /api/notebook/run` started a new sandbox on every call, never asking
-  the owner's *Max sessions / user* or the instance's *Max sessions (total)*,
+  the owner's _Max sessions / user_ or the instance's _Max sessions (total)_,
   so a leaked notebook key or a retry loop could start as many as it called.
   It now answers `429` (`user_limit` or `at_capacity`) before anything starts,
   as the Developer workspace does. A run is tied to its key when it is

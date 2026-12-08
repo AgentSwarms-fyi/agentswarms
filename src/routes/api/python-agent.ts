@@ -235,8 +235,19 @@ export const Route = createFileRoute("/api/python-agent")({
               // Named "(notebook)" on the run, not "(api)" (R639).
               source: "notebook",
             });
+            // The run id goes back with a failure too (R646), so the cell can
+            // name the run to open on Swarm Traces.
             if (result.status === "error") {
-              return json(502, { error: result.error || "Swarm run failed" });
+              return json(502, { error: result.error || "Swarm run failed", runId: result.runId });
+            }
+            // A parked run's output is the draft awaiting a decision (R643).
+            // Approvals are rejected here, so this should not happen; if it
+            // does, the draft is not handed to the notebook as an answer.
+            if (result.status === "suspended") {
+              return json(502, {
+                error: "The run stopped at an approval step, which a notebook cannot wait for.",
+                runId: result.runId,
+              });
             }
             return json(200, { output: result.output, runId: result.runId });
           } catch (e) {

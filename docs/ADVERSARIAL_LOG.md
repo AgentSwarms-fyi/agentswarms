@@ -109,6 +109,41 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R646: run_swarm gave up on a run that was still going
+
+**Why this round.** The docs pass after R644 read the notebooks running guide against `docker/notebook-runtime/agentswarms_helper.py` and `routes/api/python-agent.ts`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| `run_swarm` stopped waiting after 120 s | S2 | Every helper call shares an `httpx` client with `timeout=120`. `swarmExecute` gives a run `SWARM_RUN_TIMEOUT_MS`, 600 000 ms by default. A swarm that ran longer than two minutes failed the cell with a bare `ReadTimeout` and no run id, while the run carried on, and spent, on the platform. The natural next step, running the cell again, started a second run. In a published notebook (a batch run, no cell timeout) this was the only limit that applied |
+| A failed run did not say which run | S4 | The route answered a failed run `502 {error}` without the run id it had, so the cell could not point at the run to open |
+| A parked run's draft could be returned as output | S4 | The route returned `output` for anything but `error`. Approvals are rejected for notebook runs, so `suspended` should not occur, but if it did the answer would be the draft awaiting a decision (the R643 leak) |
+
+**What changed.**
+- `buildKernelEnv` passes `AGENTSWARMS_SWARM_RUN_TIMEOUT_S`, the same `envInt("SWARM_RUN_TIMEOUT_MS", 600_000)` the executor reads, in seconds.
+- `run_swarm` waits that long plus a minute (connect 10 s). A kernel started before the change waits 660 s. A timeout says the run may still be going, where to find it on Swarm Traces, and that running the cell again starts a second run. Every other call keeps 120 s.
+- The route answers a failed or parked run `502` with its `runId`, and the helper ends the error with `(run …)`.
+- The running guide documents `run_swarm`'s `inputs`, what the run is named on Swarm Traces, the wait and the cell timeout in front of it, `chat`'s and `kb_search`'s other parameters, and a table of the session limits (cell, idle, session, per user, total) with what each refusal says. It credited an outside cron with stopping idle kernels; the app's own scheduler does that every minute (`kernel-reap` in `runCronPass`).
+- `notebookRunSwarmWait.test.ts` (7 tests) runs the helper in Python against a fake `httpx` and checks the timeout it is given, the messages and the payload.
+
+**Checked and fine.** Idle and expired kernels are reaped: `runCronPass` runs `reapSessions` every pass, which the guide's environment table had attributed to an outside cron. Approval rejection reaches nested Execute-swarm nodes (`rejectApprovals` is passed down).
+
+### 2026-12-08 — R645: the cell timeout an admin set was never enforced
+
+**Why this round.** Found with R646: in the workspace the cell timeout, not the helper, decides how long `run_swarm` can wait, so the guide had to say where that limit is set.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Admin → Developer runtime → *Cell timeout* did nothing | S3 | The field saves `notebook_runtime_settings.cell_timeout_seconds`. The gateway, the only thing that interrupts a cell, read `NOTEBOOK_CELL_TIMEOUT_SECONDS` alone, and `docker-compose.yml` passed `${NOTEBOOK_CELL_TIMEOUT_SECONDS:-120}`, so it was always set. An admin who raised the field to give long cells room saw them stopped at 120 s all the same, with nothing saying why. DEVELOPER_WORKSPACE_RUNTIME.md and `.env.example` described the two values as separate, as a trap to know about, rather than fixing it |
+
+**What changed.**
+- `services/notebook-gateway/cellTimeout.mjs`: the variable when an operator sets it, otherwise the saved value, otherwise 120. Read when a notebook connects, at most once every 30 s; a failed read keeps the last value and logs why. The gateway logs the limit and where it came from.
+- Compose passes the variable only when it is set (`:-`), so an install that set it keeps its value and one that did not gets the saved one.
+- The timeout message names the limit: *Cell timed out after 120s, the cell limit set under Admin → Developer runtime.*
+- The Admin field says a longer cell is stopped and that a change applies to notebooks opened after saving, and warns when the server's variable overrides it.
+- The configuration guide, DEVELOPER_WORKSPACE_RUNTIME.md and `.env.example` describe the one value.
+- `notebookCellTimeout.test.ts` (12 tests) runs the resolver against a fake read and clock.
+
 ### 2026-12-08 — R644: a published notebook started sandboxes without limit
 
 **Why this round.** The next docs pass read the notebook publishing guide against `routes/api/notebook.run.ts` and `notebook.run.status.ts`.

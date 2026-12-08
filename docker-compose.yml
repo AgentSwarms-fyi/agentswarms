@@ -121,7 +121,9 @@ services:
       # Optional: only if you manage the signing secret yourself. Otherwise the
       # gateway reads the server-generated one from the database.
       NOTEBOOK_RUNTIME_SECRET: ${NOTEBOOK_RUNTIME_SECRET:-}
-      NOTEBOOK_CELL_TIMEOUT_SECONDS: ${NOTEBOOK_CELL_TIMEOUT_SECONDS:-120}
+      # Empty unless you set it: then the cell limit saved under Admin →
+      # Developer runtime applies (R645). Set, it wins over that field.
+      NOTEBOOK_CELL_TIMEOUT_SECONDS: ${NOTEBOOK_CELL_TIMEOUT_SECONDS:-}
       KERNEL_CREATE_TIMEOUT_MS: ${KERNEL_CREATE_TIMEOUT_MS:-28000}
       # Idle keep-alive window, as for the app: above any balancer's (R463).
       HTTP_KEEPALIVE_TIMEOUT_MS: ${HTTP_KEEPALIVE_TIMEOUT_MS:-75000}

@@ -88,7 +88,8 @@ function NotebooksRunningPage() {
         <li>
           Cells execute on a <strong>sandboxed container kernel</strong> — non-root, read-only root
           filesystem, capabilities dropped, network egress restricted to an allowlist. The kernel
-          starts on your first run and is reaped when idle.
+          starts on your first run and is stopped when it has been idle for a while (see{" "}
+          <a href="#limits">Limits on a session</a>).
         </li>
         <li>
           All cells share one interpreter, Jupyter-style: variables defined in one cell are visible
@@ -113,13 +114,15 @@ function NotebooksRunningPage() {
           </code>{" "}
           — a chat completion through any OpenAI-compatible provider you've connected under{" "}
           <DocLink to="/integrations">Integrations</DocLink> (openrouter, openai, gemini, groq,
-          grok, qwen, ollama, vllm, nvidia).
+          grok, qwen, ollama, vllm, nvidia). It also takes <C>system=</C>, <C>temperature=</C> (0.7
+          unless you say), <C>max_tokens=</C> (1024), and <C>messages=</C>, a list of role and
+          content pairs, in place of the prompt.
         </li>
         <li>
           <code>hits = await agentswarms.kb_search("refund policy", top_k=5)</code> — hybrid (vector
           + keyword) retrieval over your <DocLink to="/knowledge">Knowledge Base</DocLink>. Access
           is enforced by the same rules as everywhere else: you only search KBs you own, were
-          granted, or that are public samples.
+          granted, or that are public samples. <C>kb_ids=[…]</C> searches only those.
         </li>
         <li>
           <code>kbs = await agentswarms.list_knowledge_bases()</code> — the knowledge bases your
@@ -162,6 +165,61 @@ function NotebooksRunningPage() {
         of them is capped by the app: the page reports what the host actually has and lets you spend
         it, warning rather than blocking when a value goes past what it detected.
       </Note>
+
+      <H2 id="limits">Limits on a session</H2>
+      <P>
+        An administrator sets these under <strong>Admin → Developer runtime → Sandboxes</strong>, in
+        the <strong>Limits</strong> box. They apply to every notebook on the instance; the
+        app&apos;s own scheduler checks for idle and expired kernels every minute.
+      </P>
+      <Table
+        headers={["Limit", "Default", "What happens at it"]}
+        rows={[
+          [
+            <strong key="a">Cell timeout (s)</strong>,
+            "120",
+            <>
+              The cell&apos;s kernel is interrupted and the cell reads{" "}
+              <em>
+                Cell timed out after 120s, the cell limit set under Admin → Developer runtime.
+              </em>{" "}
+              Variables from earlier cells are kept. A new value reaches notebooks opened after it
+              is saved. When the server sets <C>NOTEBOOK_CELL_TIMEOUT_SECONDS</C>, that wins, and
+              the field says so.
+            </>,
+          ],
+          [
+            <strong key="b">Idle TTL (min)</strong>,
+            "30",
+            "A kernel left unused this long is stopped. What it held in memory is gone; the notebook itself is saved, and the next run starts a fresh kernel.",
+          ],
+          [
+            <strong key="c">Session max (min)</strong>,
+            "480 (8 hours)",
+            "A kernel is stopped this long after it started, used or not.",
+          ],
+          [
+            <strong key="d">Max sessions / user</strong>,
+            "3",
+            <>
+              One more kernel is refused:{" "}
+              <em>
+                You already have 3 live runtime sessions (the per-user limit). Stop one under
+                &quot;Running kernels&quot; in the Developer workspace, then try again.
+              </em>{" "}
+              Runs of a published notebook count against its owner; MCP servers do not count.
+            </>,
+          ],
+          [
+            <strong key="e">Max sessions (total)</strong>,
+            "50",
+            <>
+              Any new kernel is refused:{" "}
+              <em>The runtime is at capacity right now — try again shortly.</em>
+            </>,
+          ],
+        ]}
+      />
 
       <H2 id="runtimes">There is one runtime, and it is off by default</H2>
       <P>
@@ -210,7 +268,7 @@ function NotebooksRunningPage() {
           [
             <C key="f">NOTEBOOK_CRON_TOKEN</C>,
             "token",
-            "Presented by the external cron that reaps idle sessions",
+            "Only for an outside scheduler calling /api/notebook/runtime/reap. The app's own scheduler already stops idle and expired kernels every minute.",
           ],
         ]}
       />
@@ -261,7 +319,7 @@ function NotebooksRunningPage() {
           [<C key="b">await agentswarms.kb_search(query)</C>, "Knowledge base hits"],
           [<C key="c">await agentswarms.list_knowledge_bases()</C>, "Collections you can read"],
           [
-            <C key="e">await agentswarms.run_swarm(swarm_id, input)</C>,
+            <C key="e">await agentswarms.run_swarm(swarm_id, input, inputs={"{…}"})</C>,
             "A saved swarm's final output",
           ],
           [<C key="f">await agentswarms.list_agents()</C>, "Your agents and swarms, with ids"],
@@ -300,6 +358,19 @@ print(result)`}</Code>
         that node, so the run is faithful to the agent. The one difference worth knowing: the copy
         is a <em>snapshot</em>, so later edits to the agent do not reach a swarm built from it —
         re-import the node to pick them up.
+      </Callout>
+      <P>
+        <C>inputs</C> fills the swarm&apos;s start form by field name, as the Run panel does. The
+        run appears on <DocLink to="/docs/debugging">Swarm Traces</DocLink>, named after the swarm
+        with <em>(notebook)</em>, and a failed run&apos;s error ends with its id, for example{" "}
+        <em>(run 5f1c0f0e-…)</em>.
+      </P>
+      <Callout kind="warn" title="A long swarm needs a longer cell timeout">
+        <C>run_swarm</C> waits as long as the platform lets a swarm run take: 10 minutes unless an
+        administrator changes <C>SWARM_RUN_TIMEOUT_MS</C>, plus a minute. In the workspace the cell
+        timeout still applies, 120 s by default, so the cell can stop first (see{" "}
+        <a href="#limits">Limits on a session</a>). Either way the run carries on: find it on Swarm
+        Traces before you run the cell again, because that starts a second run, billed again.
       </Callout>
       <Callout kind="warn" title="Approval nodes are rejected, not awaited">
         A notebook cell is unattended, so a swarm that reaches a human approval gate fails fast

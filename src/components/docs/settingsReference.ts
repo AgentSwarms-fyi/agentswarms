@@ -3035,13 +3035,13 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "name": "NOTEBOOK_CELL_TIMEOUT_SECONDS",
                 "line": "NOTEBOOK_CELL_TIMEOUT_SECONDS=\"\"",
-                "note": "120"
+                "note": ""
               }
             ],
             "body": [
               {
                 "kind": "text",
-                "text": "Cell wall-clock limit enforced BY THE GATEWAY (services/notebook-gateway). The admin UI's cell_timeout_seconds is a separate value read by the app — change one and the gateway keeps using its own until you set this too."
+                "text": "Cell wall-clock limit in seconds, enforced by the gateway. Leave it empty to use the Cell timeout saved under Admin → Developer runtime (120 by default); set, it wins over that field, which then says so."
               }
             ]
           },

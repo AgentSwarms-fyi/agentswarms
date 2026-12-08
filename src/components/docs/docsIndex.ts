@@ -4946,6 +4946,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Developer workspace · Running code",
     "description": "How a notebook's cells run, the agentswarms helper that reaches your data and agents from code, the one sandboxed runtime and its libraries, and the kernel's network isolation.",
     "terms": [
+      "NOTEBOOK_CELL_TIMEOUT_SECONDS",
       "NOTEBOOK_CRON_TOKEN",
       "NOTEBOOK_GATEWAY_URL",
       "NOTEBOOK_RUNTIME_BACKEND",
@@ -4953,10 +4954,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "NOTEBOOK_RUNTIME_IMAGE",
       "NOTEBOOK_RUNTIME_SECRET",
       "PIP_USER=1",
+      "SWARM_RUN_TIMEOUT_MS",
       "build-essential",
       "chat",
       "docker/notebook-runtime/requirements.txt",
+      "inputs",
+      "kb_ids=[…]",
+      "max_tokens=",
+      "messages=",
       "run_swarm",
+      "system=",
+      "temperature=",
       "~/.local"
     ],
     "headings": [
@@ -4973,6 +4981,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "helper",
         "text": "The agentswarms helper",
+        "level": 2
+      },
+      {
+        "id": "limits",
+        "text": "Limits on a session",
         "level": 2
       },
       {

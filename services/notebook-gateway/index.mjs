@@ -13,11 +13,11 @@ import http from "node:http";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { deriveSandboxToken, ensureKernel } from "./kernels.mjs";
+import { cellTimeoutResolver } from "./cellTimeout.mjs";
 
 const PORT = Number(process.env.PORT || 8090);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const CELL_TIMEOUT = Number(process.env.NOTEBOOK_CELL_TIMEOUT_SECONDS || 120);
 
 function b64urlJson(part) {
   return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
@@ -65,6 +65,23 @@ async function verifyToken(token) {
   if (typeof claims.sub !== "string" || typeof claims.sid !== "string") return null;
   return claims;
 }
+
+// The cell limit (R645): NOTEBOOK_CELL_TIMEOUT_SECONDS when an operator sets
+// it, otherwise the one saved under Admin → Developer runtime (cellTimeout.mjs).
+async function readSavedCellTimeout() {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/notebook_runtime_settings?select=cell_timeout_seconds&id=eq.true`,
+    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } },
+  );
+  if (!res.ok) throw new Error(`settings read answered ${res.status}`);
+  const rows = await res.json();
+  return Array.isArray(rows) && rows[0] ? rows[0].cell_timeout_seconds : null;
+}
+const cellTimeout = cellTimeoutResolver({
+  readSaved: readSavedCellTimeout,
+  onError: (e) =>
+    console.warn(`[gateway] cell limit not read, keeping the last one: ${e && e.message}`),
+});
 
 async function lookupSession(sid) {
   const url =
@@ -182,6 +199,11 @@ wss.on("connection", async (browser, req) => {
   if (!session.endpoint) return reject(4004, "session has no endpoint yet");
   const endpoint = session.endpoint.replace(/\/$/, "");
   console.log(`[gateway] session ok endpoint=${endpoint}`);
+  // Read once per connection, so the cells of one notebook all keep one limit.
+  const limit = await cellTimeout();
+  const limitSource =
+    limit.source === "env" ? "set on the server" : "set under Admin → Developer runtime";
+  console.log(`[gateway] cell limit ${limit.seconds}s (${limit.source})`);
   // Every request to the kernel carries the sandbox's token (R466).
   const kernelAuth = {
     Authorization: `token ${deriveSandboxToken(await getSecret(), claims.sid)}`,
@@ -222,10 +244,14 @@ wss.on("connection", async (browser, req) => {
           method: "POST",
           headers: kernelAuth,
         }).catch(() => {});
-        send({ type: "error", id: m.id, text: `Cell timed out after ${CELL_TIMEOUT}s` });
+        send({
+          type: "error",
+          id: m.id,
+          text: `Cell timed out after ${limit.seconds}s, the cell limit ${limitSource}.`,
+        });
         send({ type: "done", id: m.id });
         pending.delete(msgId);
-      }, CELL_TIMEOUT * 1000);
+      }, limit.seconds * 1000);
       pending.set(msgId, { browserId: m.id, timer });
       if (kernel.readyState === WebSocket.OPEN)
         kernel.send(executeRequest(msgId, jsession, m.code));

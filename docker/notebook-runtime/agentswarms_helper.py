@@ -25,12 +25,12 @@ __all__ = [
 ]
 
 
-async def _post(path, payload):
+async def _post(path, payload, timeout=120):
     if not _ORIGIN or not _TOKEN:
         raise RuntimeError(
             "AgentSwarms runtime is not configured (AGENTSWARMS_ORIGIN / AGENTSWARMS_TOKEN)."
         )
-    async with httpx.AsyncClient(timeout=120, trust_env=True) as client:
+    async with httpx.AsyncClient(timeout=timeout, trust_env=True) as client:
         resp = await client.post(
             _ORIGIN + path, json=payload, headers={"Authorization": "Bearer " + _TOKEN}
         )
@@ -39,8 +39,28 @@ async def _post(path, payload):
     except Exception:
         data = {}
     if resp.status_code // 100 != 2:
-        raise RuntimeError(data.get("message") or data.get("error") or f"HTTP {resp.status_code}")
+        message = data.get("message") or data.get("error") or f"HTTP {resp.status_code}"
+        # A swarm run that failed names its run, so it can be opened on Swarm Traces.
+        if data.get("runId"):
+            message += f" (run {data['runId']})"
+        raise RuntimeError(message)
     return data
+
+
+def _swarm_wait_seconds():
+    """How long run_swarm waits: the platform's whole-run budget, plus a minute.
+
+    FOUND IN R646. run_swarm shared the 120 s every other call gets, while the
+    platform gives a swarm run 10 minutes by default (SWARM_RUN_TIMEOUT_MS). A
+    longer run failed the cell with a bare timeout and kept going, and spending,
+    on the platform; running the cell again started a second one. The platform
+    passes its budget in AGENTSWARMS_SWARM_RUN_TIMEOUT_S.
+    """
+    try:
+        budget = int(os.environ.get("AGENTSWARMS_SWARM_RUN_TIMEOUT_S") or 600)
+    except ValueError:
+        budget = 600
+    return max(budget, 1) + 60
 
 
 async def chat(prompt=None, *, model, provider="openrouter", system=None,
@@ -102,14 +122,26 @@ async def run_swarm(swarm_id, input="", *, inputs=None):
 
     `inputs` supplies typed start-form values by field name. Approval nodes are
     REJECTED rather than waited on: a notebook cell is unattended, so a human
-    gate would simply hang until the run times out.
+    gate would simply hang until the run times out. It waits as long as the
+    platform lets a run take (10 minutes by default); in the workspace, the
+    cell time limit may stop the cell sooner.
 
         out = await agentswarms.run_swarm(swarm_id, "Weekly summary")
     """
     payload = {"action": "run_swarm", "swarm_id": swarm_id, "input": input}
     if inputs:
         payload["inputs"] = inputs
-    data = await _post("/api/python-agent", payload)
+    wait = _swarm_wait_seconds()
+    try:
+        data = await _post(
+            "/api/python-agent", payload, timeout=httpx.Timeout(wait, connect=10)
+        )
+    except httpx.TimeoutException:
+        raise RuntimeError(
+            f"run_swarm had no answer within {wait} s. The run may still be going: "
+            'find it on Swarm Traces, named after the swarm with "(notebook)". '
+            "Running this cell again starts a second run."
+        ) from None
     return data.get("output", "")
 
 

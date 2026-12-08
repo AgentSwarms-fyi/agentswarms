@@ -621,6 +621,14 @@ export function RuntimeTab({
                 label="Cell timeout (s)"
                 value={form.cell_timeout_seconds}
                 onChange={(n) => set("cell_timeout_seconds", n)}
+                hint="A cell running longer is stopped. Applies to notebooks opened after saving."
+                // The server's variable wins over this field (R645): say so,
+                // rather than let a saved value look like it took effect.
+                warn={
+                  state?.cellTimeoutEnvSeconds
+                    ? `The server sets ${state.cellTimeoutEnvSeconds} s (NOTEBOOK_CELL_TIMEOUT_SECONDS), which cells keep while it is set.`
+                    : null
+                }
               />
               <NumberField
                 label="Idle TTL (min)"

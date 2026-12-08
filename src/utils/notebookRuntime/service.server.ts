@@ -9,6 +9,7 @@ import { getRuntimeSettings } from "./config.server";
 import { sandboxToken } from "./sandboxAuth.server";
 import { signSessionToken } from "./token.server";
 import { appInContainer } from "./docker.server";
+import { envInt } from "@/utils/rateLimit.server";
 
 export type SessionRow = Database["public"]["Tables"]["notebook_runtime_sessions"]["Row"];
 
@@ -90,6 +91,13 @@ function buildKernelEnv(opts: {
     // check the same value. Only the platform can derive it, so a neighbouring
     // sandbox on the same network can no longer open this one's kernel.
     KG_AUTH_TOKEN: opts.portToken,
+    // How long the helper's run_swarm waits for an answer (R646): the whole-run
+    // budget swarmExecute gives a run (SWARM_RUN_TIMEOUT_MS, the same default),
+    // in seconds. It waited 120 s, so a longer run failed the cell while it
+    // kept going, and spending, here.
+    AGENTSWARMS_SWARM_RUN_TIMEOUT_S: String(
+      Math.ceil(envInt("SWARM_RUN_TIMEOUT_MS", 600_000) / 1000),
+    ),
   };
   const proxy = egressProxy();
   if (proxy) {

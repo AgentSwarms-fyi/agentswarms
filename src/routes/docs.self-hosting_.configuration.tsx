@@ -428,8 +428,8 @@ SITE_URL="https://your-domain.com"`}</Code>
           ],
           [
             <C key="f">NOTEBOOK_CELL_TIMEOUT_SECONDS</C>,
-            "120",
-            "Wall-clock ceiling on one notebook cell.",
+            "unset",
+            "Wall-clock ceiling on one notebook cell, in seconds. Leave it unset to use the Cell timeout saved under Admin → Developer runtime (120 by default); set, it wins over that field.",
           ],
         ]}
       />

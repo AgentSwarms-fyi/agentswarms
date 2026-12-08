@@ -120,8 +120,9 @@ describe("the gateway", () => {
     expect(index).toContain('import { deriveSandboxToken, ensureKernel } from "./kernels.mjs";');
     // With the sandbox's port token (R466, sandboxPortAuth.test.ts).
     expect(index).toContain("kernelId = await ensureKernel(endpoint, { headers: kernelAuth });");
-    expect(readFileSync("services/notebook-gateway/Dockerfile", "utf8")).toContain(
-      "COPY index.mjs kernels.mjs ./",
+    // cellTimeout.mjs joined it in R645 (notebookCellTimeout.test.ts).
+    expect(readFileSync("services/notebook-gateway/Dockerfile", "utf8")).toMatch(
+      /^COPY index\.mjs kernels\.mjs( \S+\.mjs)* \.\/$/m,
     );
   });
 
