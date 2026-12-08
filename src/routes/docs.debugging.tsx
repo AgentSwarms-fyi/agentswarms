@@ -652,6 +652,16 @@ returns different data today than when the answer was given`}</Code>
         views, and they answer different questions — reaching for the wrong one is why a trace can
         feel unreadable.
       </P>
+      <P>
+        The list holds your runs from the last 30 days, newest first, up to 200; its headline says
+        when there are more. That window is the list&apos;s, not the data&apos;s: an older run is
+        still kept, and links to it from an evaluation result or a workflow step still open it. Runs
+        are removed only by the trace retention an admin sets in{" "}
+        <strong>Admin → IAM → Settings → Trace retention</strong>, and with none set they are kept
+        for good (see <DocLink to="/docs/analytics#retention">Retention</DocLink>). A link to a run
+        that has been removed, or that another account started, opens a page saying so, with a link
+        back to all runs.
+      </P>
       <Table
         headers={["View", "Answers"]}
         rows={[

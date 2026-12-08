@@ -6,6 +6,7 @@ import { runById, runEdges, runSteps } from "@/lib/swarmRunReads";
 import { scanRows } from "@/lib/cursorScan";
 import { UNKNOWN_COUNT } from "@/lib/listClaim";
 import { runStepsCaveat } from "@/lib/traceWindow";
+import { RUN_NOT_KEPT_TEXT } from "@/lib/swarmRunsKept";
 import { formatRunDuration, runElapsedMs } from "@/lib/swarmRunStatus";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -148,10 +149,19 @@ function TraceDetail() {
     );
   if (!run)
     return (
-      <div className="p-6 text-sm text-muted-foreground">
+      <div className="p-6 space-y-3 text-sm text-muted-foreground">
+        <Link
+          to="/analytics/observability"
+          className="text-xs text-muted-foreground hover:text-primary inline-flex items-center gap-1"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> All runs
+        </Link>
         {/* "Not found" is a claim about the database. A read that failed has
-            not established that. */}
-        {loadError ? `This run could not be read — ${loadError}` : "Run not found."}
+            not established that. R642: links from evaluations and workflow
+            steps outlive their runs, so the page says why a run can be gone. */}
+        <p className="max-w-prose">
+          {loadError ? `This run could not be read — ${loadError}` : RUN_NOT_KEPT_TEXT}
+        </p>
       </div>
     );
 

@@ -11,6 +11,7 @@ import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatPassRate } from "@/lib/evalPassRate";
+import { runsNoLongerKept } from "@/lib/swarmRunsKept";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageIntent } from "@/hooks/use-page-intent";
@@ -857,6 +858,10 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
   // The baseline's own results; compareError below is the list of runs.
   const [baselineError, setBaselineError] = useState<string | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
+  // R642: results whose run is no longer kept, so "Open trace" would land on
+  // a run page with nothing to show. Each id is asked about once.
+  const [goneRuns, setGoneRuns] = useState<ReadonlySet<string>>(() => new Set());
+  const settledRuns = useRef(new Set<string>());
   const [compareResults, setCompareResults] = useState<EvalResultLite[] | null>(null);
   const stopRef = useRef(false);
   // Reentrancy guard. `driving` is React state and updates asynchronously, so
@@ -876,7 +881,17 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
       return;
     }
     setResultsError(null);
-    setResults((data as unknown as ResultRow[]) ?? []);
+    const rows = (data as unknown as ResultRow[]) ?? [];
+    setResults(rows);
+    const unasked = rows
+      .map((r) => r.swarm_run_id)
+      .filter((id): id is string => !!id && !settledRuns.current.has(id));
+    if (unasked.length === 0) return;
+    const { gone, settled } = await runsNoLongerKept(unasked, (ids) =>
+      supabase.from("swarm_runs").select("id").in("id", ids),
+    );
+    for (const id of settled) settledRuns.current.add(id);
+    if (gone.size > 0) setGoneRuns((prev) => new Set([...prev, ...gone]));
   }, [run.id]);
   useEffect(() => {
     void loadResults();
@@ -1265,7 +1280,12 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
                 {/* R640: this copied the run id and said to find it under
                     Swarm Traces, which has no search; the trace page is one
                     link away. */}
-                {r.swarm_run_id && (
+                {r.swarm_run_id && goneRuns.has(r.swarm_run_id) && (
+                  <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Activity className="h-3 w-3" /> This case&apos;s trace is no longer kept.
+                  </p>
+                )}
+                {r.swarm_run_id && !goneRuns.has(r.swarm_run_id) && (
                   <Link
                     aria-label={`Trace of ${(r.case_name || r.case_input || "this case").slice(0, 40)}`}
                     className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"

@@ -567,7 +567,10 @@ function SwarmsRunningPage() {
         has nobody to approve it, and an evaluation never leaves a request in Pending approvals.
         Remove the approval step from a swarm you mean to evaluate. Each result&apos;s{" "}
         <strong>Open trace</strong> shows that case&apos;s run on Swarm Traces, where it is named
-        after the swarm with <C>(evaluation)</C>.
+        after the swarm with <C>(evaluation)</C>. A result outlives its run: once the run is older
+        than the trace retention an admin sets, the link is replaced by{" "}
+        <em>This case&apos;s trace is no longer kept</em>, and the score, output and judge scorecard
+        stay where they are.
       </P>
       <P>
         <strong>Compare against</strong> lists, from the 50 newest other runs on the same dataset,

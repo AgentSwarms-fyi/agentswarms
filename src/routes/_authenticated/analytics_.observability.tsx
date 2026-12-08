@@ -4,6 +4,7 @@ import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { listClaim, UNKNOWN_COUNT } from "@/lib/listClaim";
 import { countHeadline, windowComplete } from "@/lib/traceWindow";
+import { SWARM_TRACES_DESCRIPTION } from "@/lib/swarmRunsKept";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
@@ -107,7 +108,7 @@ function ObservabilityList() {
       <div>
         <PageHeader
           title="Swarm Traces"
-          description="Click a run to see what each agent in it did; runs are deleted after 30 days."
+          description={SWARM_TRACES_DESCRIPTION}
           meta={
             <TitleCount>
               {claim.message === "error"

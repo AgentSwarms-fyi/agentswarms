@@ -109,6 +109,26 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R642: a link to a run outlived the run
+
+**Why this round.** The R640 after-test opened an evaluation result's **Open trace** on 8080 and landed on a page that said only *Run not found.*
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An evaluation result linked to a run that was gone | S3 | `eval_results.swarm_run_id` has no foreign key and outlives its run. On 8080, all 6 results with a run id point at removed runs: the results are from 30 September, and the 30-day database purge (dropped in 20261113000000) took runs before 25 October. Today the same happens to any result older than the trace retention an admin sets. The link was offered anyway |
+| The run page said only "Run not found." | S4 | It gave no reason a run can be missing (retention, or another account's run) and no way back to the list |
+| Swarm Traces promised deletion after 30 days | S3 | Its subtitle said *runs are deleted after 30 days*. Since 20261113000000 nothing deletes them unless `trace_retention_days` is set, and the default is 0 (kept for good), as the Analytics guide's *Retention* section says. The 30 days is the list's window, not the data's: an older run is still kept and its links still open it |
+
+**What changed.**
+- `lib/swarmRunsKept.ts`: `runsNoLongerKept` asks which of a set of run ids still exist, 100 at a time. A failed read settles nothing, so the link stays for those ids. Also the Swarm Traces subtitle and the run page's not-kept text.
+- Evaluations asks once per run id, after each results read, and replaces **Open trace** with *This case's trace is no longer kept.* for a run that is gone. Score, output and scorecard are unchanged.
+- The run page, for a run it cannot find, says why one can be missing and links back to all runs. A read that failed still says so instead.
+- The Swarm Traces subtitle says runs are kept until an admin's trace retention removes them.
+- Docs: the debugging guide says what the list holds (30 days, up to 200) and what removes a run; the evaluations section says what a result shows once its run is gone.
+- `swarmRunsKept.test.ts` (11 tests): the chunked reads, a failed read, deduplication, the three pages and the two guides. `evalApprovals.test.ts` now reads the link behind its kept-run guard.
+
+**Left as is.** A workflow step's **Trace** link is not checked in advance; it opens the run page, which now says why a run can be gone.
+
 ### 2026-12-08 — R641: a schedule did not say when it runs
 
 **Why this round.** The next field-by-field pass read the guide's *Deploying* steps against the Deploy dialog's API keys and Schedules tabs, and against `utils/swarmSchedules.server.ts`.

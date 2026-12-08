@@ -15,6 +15,22 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R639 and R640 on screen: a run named by what started it, an evaluation with no approval switch
+
+Driven on the 8080 stack rebuilt with R638 to R640 in (b5624694), signed in as the owner, in the Browser pane. Rows were read from the database, read-only.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Workflow run | Workflows, *R634 deployed agent check*, **Run now** | *Run started*. The `swarm_runs` row 731012a2 is named *R634 knowledge and skill check (workflow)*, status *success* (R639). The two runs before it, started by its schedule, read *(schedule)* |
+| Swarm Traces | Found the run in the list by its name and opened it | The run page is titled *R634 knowledge and skill check (workflow)*: 3 steps, 0 errors, 22 s, 647 tokens in, 137 out, $0.00073 |
+| New eval run | Evaluations, dataset *r186 evals*, **New eval run** | Swarm, Label, Evaluator, Judge model, Pass threshold and Extra rubric; no approval switch; the note *A case that reaches an approval step ends as an error: a batch has nobody to approve it.* (R640). Closed with **Cancel** |
+| Open trace | Evaluations, run *R109 chat echo*, case *r186 case one*, **Open trace** | The link opened `/analytics/observability/f1d9f81d…`, which said only *Run not found.* (see below) |
+| Skill picker | Agent Swarms, *R634 knowledge and skill check*, the **Agent** node | In the narrow inspector the skill cards sit in one column with full names: *Code Reviewer*, *SQL Analyst*, *Research Synthesizer*, *Customer Support Tone* (ticked). Closed with nothing changed |
+
+**Found on screen.**
+- All 6 evaluation results with a run id point at runs that are gone. The results are from 30 September; the oldest run kept is from 25 October, removed by the 30-day database purge that 20261113000000 later dropped (`trace_retention_days` is 0 here). **Open trace** led to a bare *Run not found.* Fixed as R642.
+- The Swarm Traces subtitle said *runs are deleted after 30 days*. That has been false since the purge went: runs are kept until an admin sets a trace retention window. Fixed as R642.
+
 ## 2026-12-08 — R637 and R635 on screen: a deployed step's sources, an Evaluate node's temperature
 
 Driven on the 8080 stack rebuilt from 68be89b7 (R637), signed in as the owner, in the Browser pane. Rows were read from the database, read-only.

@@ -1350,6 +1350,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A link to a swarm run says when the run is gone** (R642). An
+  evaluation result outlives its run, and **Open trace** led to a page that
+  said only "Run not found." once the run was removed. The result now says
+  "This case's trace is no longer kept." instead of offering the link, and the
+  run page says why a run can be missing, with a link back to all runs. Swarm
+  Traces no longer says runs are deleted after 30 days: they are kept until an
+  admin sets a trace retention window.
 - **A schedule says when it runs** (R641). The Deploy dialog's schedule list
   said "every 1440 min" for a schedule made as Daily; it now says "daily". A
   run that parked at an approval was coloured green like a success; it now

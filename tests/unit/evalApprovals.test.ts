@@ -57,7 +57,7 @@ describe("the New eval run dialog", () => {
 
 describe("a result's trace", () => {
   it("opens the run's page rather than copying an id to look for", () => {
-    const link = between(page, "{r.swarm_run_id && (", "</Link>");
+    const link = between(page, "{r.swarm_run_id && !goneRuns.has(r.swarm_run_id) && (", "</Link>");
     expect(link).toContain('to="/analytics/observability/$runId"');
     expect(link).toContain("params={{ runId: r.swarm_run_id }}");
     expect(link).toContain("Open trace");
