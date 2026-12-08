@@ -15,6 +15,18 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R651 on screen: the gateway guide's tables, the fallback chain's hint, the key form
+
+Driven on the 8080 stack rebuilt with R651 in (e0f7b3a7), signed in as the owner, in the Browser pane. Nothing was saved and no key was made. The R651 failure itself (a model failing after the early headers went out) cannot be reached on this stack without a new gateway key, so it rests on `tests/unit/gatewayEventError.test.ts`. R652 (the A2A node's Timeout) was not in this build and needs a public A2A agent; it rests on `tests/unit/a2aInvokeTimeout.test.ts`.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The guide | Docs → AI Gateway | New sections *What a request may carry* (6 rows: Field, What it does, When it is left out) and *What the reply adds* (7 rows: Field, What it holds). *Limits* is now by Admin field (8 rows: Admin field, Variable, Default, What it limits). *Troubleshooting* has 14 rows |
+| Fallback chain | Admin → Developer runtime → **AI services** | *Gateway fallback chain* is empty and its hint ends *after the key's own chain. Empty = none.* No *The server sets …* note, since this server sets no `AI_GATEWAY_FALLBACK_MODELS` |
+| Key form | Integrations → **LLM gateway** → API access → **Create key** | Dialog *Create a gateway key*. The Name box takes at most 80 characters (`maxLength` 80). The form was closed with **Cancel**; the key list still has the same 8 rows, all revoked |
+
+**Not driven.** The refusal of *Calls per minute* 0 needs **Create key** clicked, which would make a live key if the check failed. It was left for the owner to try. The check (`keyFormProblem`) and the server's own refusal are covered by unit tests.
+
 ## 2026-12-08 — R647 and R649 on screen: what the server sets, a traceback without colour codes
 
 Driven on the 8080 stack rebuilt with R647 to R649 in (866cdba8), the app and the notebook gateway, signed in as the owner, in the Browser pane. Nothing was saved on the settings page. One cell was added to the fixture notebook *R406 kernel image check* and deleted afterwards; both kernels it started were stopped.
