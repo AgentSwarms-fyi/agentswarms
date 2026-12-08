@@ -442,9 +442,9 @@ function McpPage() {
       <P>
         Done with them? Delete <strong>Word helper</strong> from Agent Builder (it goes to the
         trash). A server is deleted from the MCP Builder list for good, so if you might want it
-        again, stop it instead: a stopped server costs nothing until it is called. Called it
-        still is, though: while <strong>Your agents</strong> is on, an agent&apos;s next call starts
-        it again, as in step 7. To take it away from your agents as well, turn{" "}
+        again, stop it instead: a stopped server costs nothing until it is called. Called it still
+        is, though: while <strong>Your agents</strong> is on, an agent&apos;s next call starts it
+        again, as in step 7. To take it away from your agents as well, turn{" "}
         <strong>Your agents</strong> off; the switch works while the server is stopped, and the
         toast says <em>Unregistered</em>.
       </P>
@@ -585,6 +585,27 @@ def get_customer(customer_id: str) -> dict:
         latency-sensitive servers — it holds a container permanently, which is why it is off by
         default.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Keep warm",
+            body: "Holds the server's container running between calls, so no call waits for a start.",
+            default: "Off",
+          },
+          {
+            name: "Idle timeout",
+            body: "Minutes without a call after which a server that is not kept warm is stopped. The box is greyed out while Keep warm is on.",
+            default: "15",
+            limits: "1 to 1,440 minutes",
+          },
+        ]}
+      />
+      <P>
+        One person may have 3 servers running at once and the instance 20 (
+        <C>MCP_MAX_SERVERS_PER_USER</C>, <C>MCP_MAX_SERVERS_TOTAL</C>); a call that would start one
+        more is refused (see <a href="#build-answers">What the endpoint answers</a>). Notebook
+        kernels do not count against these, nor these against the notebook limits.
+      </P>
 
       <H3 id="build-access">Who can call it</H3>
       <Steps
@@ -613,6 +634,28 @@ def get_customer(customer_id: str) -> dict:
         your own agents — the same response an unknown slug gets, so probing cannot tell the
         difference.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "API keys",
+            body: (
+              <>
+                Type a <strong>Key name</strong>, optionally click the tool chips under it to limit
+                the key to those tools, and press <strong>Create</strong>.{" "}
+                <em>Copy your key now</em> shows the key once. A key limited to some tools cannot
+                list the others either. Each row shows the key&apos;s first characters, how many
+                calls it has made, when it was last used and which tools it may call;{" "}
+                <strong>Revoke</strong> ends it, and the row stays, marked <em>Revoked</em>.
+              </>
+            ),
+          },
+          {
+            name: "Browser origins",
+            body: "Comma-separated hosts a browser-based MCP client may call from, such as app.example.com or *.example.com; * allows any site. Pages on this instance's own address are always allowed. A request with no Origin header, from curl, a desktop client or another server, is not affected: this is the DNS-rebinding check the MCP specification asks for, not a way to sign in.",
+            default: "Empty: browsers on other sites are refused",
+          },
+        ]}
+      />
 
       <H3 id="build-client">Pointing an external client at it</H3>
       <P>
@@ -674,6 +717,84 @@ def get_customer(customer_id: str) -> dict:
         <C>404</C>, check whether the key was revoked or public access was turned off before
         suspecting the URL.
       </Callout>
+
+      <H3 id="build-answers">What the endpoint answers</H3>
+      <P>
+        A refused call answers before it reaches your code. JSON-RPC errors carry the code in the
+        body; the others answer <C>{"{ error, message }"}</C>.
+      </P>
+      <Table
+        headers={["Status", "When", "What it says"]}
+        rows={[
+          ["200", "The call reached the server", "The server's JSON-RPC answer"],
+          [
+            "400",
+            "The body is not JSON, is a batch, or calls a method the endpoint does not pass on",
+            <>
+              <C key="a">-32700 Parse error</C>, <C key="b">-32600</C> (batching was removed in
+              2025-06-18), or <C key="c">-32601 Method not permitted</C>. Passed on:{" "}
+              <C key="d">initialize</C>, <C key="e">notifications/initialized</C>,{" "}
+              <C key="f">notifications/cancelled</C>, <C key="g">ping</C>, <C key="h">tools/list</C>
+              , <C key="i">tools/call</C>
+            </>,
+          ],
+          [
+            "401",
+            "No key, a key in the wrong shape, a revoked key or another server's key",
+            <>
+              <em key="a">Missing or malformed API key</em> or{" "}
+              <em key="b">Invalid or disabled API key</em>
+            </>,
+          ],
+          [
+            "403",
+            "A browser origin not on Browser origins, or a tool the key may not call",
+            <>
+              <C key="a">origin_not_allowed</C>, or{" "}
+              <em key="b">Tool &quot;…&quot; is not permitted for this API key</em>
+            </>,
+          ],
+          [
+            "404",
+            "An unknown slug, a server not exposed publicly, or a session that has ended",
+            <>
+              <em key="a">Not found</em>, or <C key="b">-32001 Unknown or expired session</C>
+            </>,
+          ],
+          ["405", "A GET", <C key="a">method_not_allowed</C>],
+          [
+            "409",
+            "The server's tools changed since its owner approved them, or it was stopped while starting",
+            <>
+              <C key="a">tools_changed</C>: the owner approves the new list in MCP Builder;{" "}
+              <C key="b">stopped</C>: deploy it again
+            </>,
+          ],
+          ["413", "A request body over 1 MB", <C key="a">payload_too_large</C>],
+          [
+            "429",
+            "Over 120 calls a minute on one key, 8 calls already in progress on this server, or the owner already running 3 servers",
+            <>
+              <C key="a">rate_limited</C> (<C key="b">Retry-After: 60</C>), <C key="c">busy</C> (
+              <C key="d">Retry-After: 5</C>) or <C key="e">user_limit</C>
+            </>,
+          ],
+          [
+            "503",
+            "The runtime is off, the server did not start within 90 seconds or stopped as it started, or the instance runs 20 servers",
+            <>
+              <C key="a">runtime_disabled</C>, <C key="b">starting</C>, <C key="c">start_failed</C>{" "}
+              (with the reason) or <C key="d">at_capacity</C>, with <C key="e">Retry-After: 10</C>
+            </>,
+          ],
+        ]}
+      />
+      <P>
+        The per-key rate is <C>MCP_RATE_LIMIT_PER_MIN</C> and the calls in progress per server{" "}
+        <C>MCP_MAX_CONCURRENT_PER_SERVER</C>. Refusals of a known server (a bad key, an origin, an
+        address) are written to its owner&apos;s audit log, so a leaked key shows up there; an
+        unknown slug is not logged.
+      </P>
 
       <H3 id="build-security">How a built server is contained</H3>
       <UL>

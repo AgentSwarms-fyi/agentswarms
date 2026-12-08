@@ -3094,6 +3094,16 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
                 "note": "8   — in-flight calls per published MCP server"
               },
               {
+                "name": "MCP_MAX_SERVERS_PER_USER",
+                "line": "MCP_MAX_SERVERS_PER_USER=\"\"",
+                "note": "3   — MCP servers one person may have running"
+              },
+              {
+                "name": "MCP_MAX_SERVERS_TOTAL",
+                "line": "MCP_MAX_SERVERS_TOTAL=\"\"",
+                "note": "20  — MCP servers running at once, counted in the database"
+              },
+              {
                 "name": "ETL_TRIGGER_PER_MIN",
                 "line": "ETL_TRIGGER_PER_MIN=\"\"",
                 "note": "6   — external trigger calls per ETL pipeline"
