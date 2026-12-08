@@ -86,9 +86,34 @@ export class ServerRuntime {
       await this.waitReady();
       await this.connect();
     } catch (e) {
+      this.abandon();
       this.onStatus?.("error", e instanceof Error ? e.message : "Failed to start runtime");
       throw e;
     }
+  }
+
+  /**
+   * Stop a session this runtime started and could not use.
+   *
+   * FOUND IN R650, on 8080. When a start failed after the server had made a
+   * session (the gateway gave up creating the kernel, the connect timed out),
+   * the page dropped this runtime and started a new session on the next run.
+   * The first one went on holding a container and one of the owner's session
+   * slots until the idle reaper took it, half an hour later. Stopping it is
+   * best effort: the reason the start failed is what the page reports.
+   */
+  private abandon(): void {
+    const sessionId = this.sessionId;
+    this.stopping = true;
+    try {
+      this.ws?.close();
+    } catch {
+      /* noop */
+    }
+    this.ws = null;
+    this.ready = false;
+    this.sessionId = null;
+    if (sessionId) void this.call({ action: "stop", sessionId }).catch(() => {});
   }
 
   private async waitReady(timeoutMs = 120_000): Promise<void> {

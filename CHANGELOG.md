@@ -1350,6 +1350,12 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A kernel that started and could not be reached is stopped** (R650). When
+  a notebook's kernel start failed after the server had made a session (the
+  gateway gave up creating the kernel, the connection timed out), the page
+  started a new session on the next run and left the first running, holding
+  a container and one of the owner's session slots until the idle reaper
+  took it half an hour later. The page now stops the session it gave up on.
 - **A notebook error reads as text** (R649). IPython colours a traceback with
   terminal escape codes, and the gateway passed them to the page, which
   showed them: `[31m---…[39m` around every frame of every error. The gateway

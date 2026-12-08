@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R650: a kernel the page gave up on kept running
+
+**Why this round.** Seen on 8080 in the R649 after-test, right after a rebuild: the gateway's first kernel create timed out (28 s, the machine still busy after Docker restarted), the cell said *Kernel connect timed out*, and running it again worked on a new session.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The first session stayed up | S3 | `ServerRuntime.start()` reported the failure and threw; the notebook page dropped the runtime (`serverRef.current = null`) without stopping it, and the next run started a second session. The first stayed *starting* in `notebook_runtime_sessions`, with its container up, until the idle reaper's 30 minutes: one of the owner's three session slots and a 2 GB container gone for nothing. *Running kernels* listed it, so it could be stopped by hand; it was |
+
+**What changed.**
+- `start()` stops the session it made when anything after the server's answer fails (the wait for ready, the connection): the socket is closed and the server asked to stop, best effort. The page is still told why the start failed, and a later `stop()` does not stop it twice.
+- `kernelStartAbandon.test.ts` (4 tests) drives `ServerRuntime` against a fake runtime endpoint and socket.
+
 ### 2026-12-08 — R649: every notebook error showed terminal colour codes
 
 **Why this round.** Seen on 8080 in the R646 after-test: the error from a `run_swarm` call was the last of about thirty lines of escape codes.

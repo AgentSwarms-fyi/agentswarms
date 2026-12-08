@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-08 — R647 and R649 on screen: what the server sets, a traceback without colour codes
+
+Driven on the 8080 stack rebuilt with R647 to R649 in (866cdba8), the app and the notebook gateway, signed in as the owner, in the Browser pane. Nothing was saved on the settings page. One cell was added to the fixture notebook *R406 kernel image check* and deleted afterwards; both kernels it started were stopped.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Runtime tab | Admin → Developer runtime | Under *Kernel image*: *The server sets ghcr.io/agentswarms-fyi/notebook-runtime:local (NOTEBOOK_RUNTIME_IMAGE), which kernels start from whatever is entered here. On Docker Compose that is this release's kernel image.* The field itself holds `agentswarms/notebook-runtime:latest`, the unowned name R470 retired, never used here because the variable wins. No line under the switch or *Backend*: this server sets neither (R647) |
+| Run preflight | **Run preflight** | Six checks: signing secret configured, gateway `ws://localhost:8090`, socket proxy reachable, *Kernel image — ghcr.io/agentswarms-fyi/notebook-runtime:local present* (the image in force, not the field's), kernel network isolated, egress proxy (R647) |
+| Sandboxes tab | **Sandboxes** | No *Allow runtime pip install* switch. The allowlist reads *Hosts kernels may reach, one per line. … Saving applies the list to the egress proxy, and says so if it could not. PyPI (pypi.org, files.pythonhosted.org) and duckdb.org are always allowed …* (R647) |
+| A cell's error | `totals = {"EU": 10}`, `print("before")`, `totals["US"] / 0` | *before*, then *KeyError … Traceback (most recent call last) / Cell In[1], line 3 / ----> 3 totals["US"] / 0 / KeyError: 'US'*, with no escape sequence in the page's text (R649) |
+
+**Found on screen.**
+- The first run after the rebuild failed: the gateway's kernel create timed out at 28 s (`kernel create attempt 1 failed: The operation was aborted due to timeout`), and the cell said *Kernel connect timed out*. Running it again started a second session, ready in under a second. The first session stayed *starting* with its container up and was listed under *Running kernels*; it was stopped there by hand. Fixed as R650: the page stops a session it gave up on.
+
 ## 2026-12-08 — R645 and R646 on screen: a cell stopped by the limit an admin saved, run_swarm waiting for its run
 
 Driven on the 8080 stack rebuilt with R644 to R646 in (8039f294), the app, the notebook gateway and the kernel image, signed in as the owner, in the Browser pane. The stack now comes up with the commit's `docker-compose.yml`, so the gateway gets `NOTEBOOK_CELL_TIMEOUT_SECONDS` empty. Rows were read from the database, read-only. Three cells were added to the fixture notebook *R406 kernel image check* and deleted afterwards; its kernel was stopped.
