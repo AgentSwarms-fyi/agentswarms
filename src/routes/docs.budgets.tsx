@@ -162,8 +162,8 @@ function BudgetsPage() {
           [
             "Swarm API key",
             "One deployed swarm's key",
-            "Enforced when present, but no screen sets it yet",
-            "Bounds a retry storm in someone else's code",
+            "No screen sets it, and none of a run's spend is counted against the key yet, so a cap stored for one never trips",
+            "Meant to bound a retry storm in someone else's code. Until it counts, use the owner's personal or group cap, and the key's rate and concurrency limits",
           ],
         ]}
       />

@@ -1350,6 +1350,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An API caller never gets an approval's draft as its answer** (R643). With
+  Reject approvals off, a synchronous call to a swarm that parked at an
+  approval step answered 200 with the text waiting for approval as `output`,
+  and a retry with the same Idempotency-Key replayed it. It now answers 202
+  with `status: suspended`, the run id and no output, as the Deploy dialog
+  already said. The async callback for a parked run has an empty `output` and
+  the event `swarm.run.suspended`. The API guide lists every status code with
+  its body, the callback body field by field, and what Reject approvals on and
+  off do; it no longer promises a callback after the decision, which nothing
+  sends. The Budgets guide no longer says a swarm API key cap is enforced:
+  nothing counts spend against the key yet.
 - **A link to a swarm run says when the run is gone** (R642). An
   evaluation result outlives its run, and **Open trace** led to a page that
   said only "Run not found." once the run was removed. The result now says

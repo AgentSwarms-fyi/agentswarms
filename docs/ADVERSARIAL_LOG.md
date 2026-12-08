@@ -109,6 +109,39 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R643: an API caller was handed an approval's draft as the answer
+
+**Why this round.** The next field-by-field docs pass read the API guide (*API & webhooks*) against `routes/api/swarm.run.ts`, `utils/swarmWebhook.server.ts` and the Deploy dialog.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A synchronous call to a parked run returned the unapproved draft as its answer | S2 | With Reject approvals off, a run that reaches an approval step returns status *suspended*, and its `output` is the text waiting for the decision. The synchronous path checked only for *error*, so it answered `200 { output: <draft>, runId }`, the shape of a finished answer. It also stored that reply as the completed result, so a retry with the same Idempotency-Key got the draft again. An approval step exists so a person reads text before it goes further; this sent it out first. The Deploy dialog said a parked run answers *status: suspended and no output*; the guide said the call would time out. Neither was true |
+| The async callback carried the draft too | S2 | Its `output` was the same draft, under the event *swarm.run.completed*. A receiver that read `output` without checking `status` acted on unapproved text |
+| A promised second callback is never sent | S3 | The callback type said "a second callback follows when someone decides and the run completes", and the guide said to collect a parked run's outcome from the webhook. Nothing sends one: the resume path knows nothing of keys or callbacks |
+| A parked async run's retry answered 409 for as long as the record was kept | S4 | The idempotency record was left *in progress* "so the request can be retried after the approval lands". Nothing ever moved it on, so a retry got *still in progress*, decided or not |
+| The status table left out four answers | S4 | 400 (a failed run, or async with no callback), 403 (an expired key, or one without the *run* scope; the table said expiry was 401), the second 429 (too many runs at once) and 503 (a stored result that cannot be opened) |
+| Claims about keys that nothing implements | S4 | "attributed to the key that started it": no run records its key. `read_runs` is accepted but opens no endpoint. A key's default callback URL has no field in the Deploy dialog. `revoked_at` is never set for a swarm key: revoke deletes it |
+| The Budgets guide said a swarm API key cap is enforced | S3 | No run's spend is ever counted against a `swarm_api_key` scope, so a cap stored for one sees $0 and never trips |
+
+**What changed.**
+- `utils/swarmApiReply.ts` (pure, tested directly):
+  - `syncReply`: a parked run answers `202 { status: "suspended", runId, error }` with no output, recorded as answered;
+  - `callbackFor`: a parked run's callback has an empty `output`, under the new event *swarm.run.suspended*;
+  - `replayStatus`: a stored parked reply replays as 202.
+- The endpoint answers through these. The async path records a parked run as answered too, so a retry is told it parked.
+- `deliverRunCallback` takes the event; the callback type's comment no longer promises a second delivery.
+- The API guide:
+  - the order of the key checks, and what fails each;
+  - the full status table, with each body;
+  - the 400 example is the real approval-stop message;
+  - the callback body field by field, both events, and the retry timing (3 tries, 2 then 4 s apart, a 4xx ends it);
+  - a table of what Reject approvals on and off do, and that nothing is sent when a parked run is decided;
+  - *Seeing what happened* names Swarm Traces and *(api)*, and says the trace does not name the key.
+- The Budgets guide says a swarm API key cap does not count spend yet.
+- `swarmApiReply.test.ts` (14 tests). `inAppDocsAccuracy.test.ts` now checks every event name the callback can carry.
+
+**Left open (candidates).** Sending a parked run's outcome to its callback once it is decided needs the callback stored with the run: a table and a migration. Counting a run's spend against the key that started it (so the key cap means something, and the trace can name the key) needs the key threaded through the executor's model calls.
+
 ### 2026-12-08 — R642: a link to a run outlived the run
 
 **Why this round.** The R640 after-test opened an evaluation result's **Open trace** on 8080 and landed on a page that said only *Run not found.*

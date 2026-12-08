@@ -2,8 +2,8 @@
 //
 // A long swarm can run for minutes; holding an HTTP connection open for that
 // is fragile (proxy and browser timeouts, no retry story). With `async: true`
-// the endpoint returns a runId immediately and POSTs the result to the
-// caller's callback URL when it finishes.
+// the endpoint answers 202 at once and POSTs the result, run id included, to
+// the caller's callback URL when the run finishes, fails or parks.
 //
 // The payload is signed with the API key's own secret so the receiver can
 // prove it came from us — the callback URL is otherwise an unauthenticated
@@ -14,10 +14,11 @@ import { assertPublicUrl, safeFetch } from "@/utils/ssrfGuard.server";
 export type SwarmRunCallback = {
   runId: string | null;
   /**
-   * "suspended" = the run parked at a human-approval step. It is not finished;
-   * a second callback follows when someone decides and the run completes.
-   * Receivers that only branch on success/error should treat it as "still
-   * running" rather than as a terminal outcome.
+   * "suspended" = the run parked at a human-approval step, waiting for a
+   * person. It arrives under the event "swarm.run.suspended" with an empty
+   * `output`: the text waiting for approval is not sent (R643). This used to
+   * say a second callback follows the decision; nothing sends one, and the
+   * run's outcome after the decision is on Swarm Traces.
    */
   status: "success" | "error" | "suspended";
   output: string;
@@ -47,6 +48,8 @@ export async function deliverRunCallback(opts: {
   url: string;
   secret: string | null;
   payload: SwarmRunCallback;
+  /** X-AgentSwarms-Event; "swarm.run.completed" unless the run parked (R643). */
+  event?: string;
 }): Promise<void> {
   // The URL comes from an API caller, so it is attacker-controlled: refuse
   // private/internal targets exactly as the web_browse tool does.
@@ -59,7 +62,7 @@ export async function deliverRunCallback(opts: {
   const body = JSON.stringify(opts.payload);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-AgentSwarms-Event": "swarm.run.completed",
+    "X-AgentSwarms-Event": opts.event ?? "swarm.run.completed",
   };
   if (opts.secret) {
     const ts = Math.floor(Date.now() / 1000).toString();

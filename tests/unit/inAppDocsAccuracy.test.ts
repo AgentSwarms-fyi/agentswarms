@@ -338,11 +338,18 @@ describe("the knowledge and API pages quote real values", () => {
     }
   });
 
-  it("the webhook event name is the one actually sent", () => {
+  it("the webhook event names are the ones actually sent", () => {
+    // R643: the event depends on how the run ended, so the header takes it
+    // from RUN_EVENT, with "swarm.run.completed" as the fallback.
     const hook = readFileSync("src/utils/swarmWebhook.server.ts", "utf8");
-    const event = hook.match(/"X-AgentSwarms-Event": "([a-z.]+)"/)?.[1];
-    expect(event).toBeTruthy();
-    expect(readFileSync("src/routes/docs.api.tsx", "utf8")).toContain(event!);
+    const reply = readFileSync("src/utils/swarmApiReply.ts", "utf8");
+    const fallback = hook.match(/"X-AgentSwarms-Event": opts\.event \?\? "([a-z.]+)"/)?.[1];
+    expect(fallback).toBeTruthy();
+    const events = [...reply.matchAll(/: "(swarm\.run\.[a-z]+)"/g)].map((m) => m[1]);
+    expect(events).toContain(fallback!);
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    const docs = readFileSync("src/routes/docs.api.tsx", "utf8");
+    for (const e of events) expect(docs).toContain(e);
   });
 });
 

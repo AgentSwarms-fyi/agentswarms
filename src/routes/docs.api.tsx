@@ -111,7 +111,8 @@ function ApiPage() {
             title: "Read the run",
             body: (
               <>
-                Every run the key starts has a full trace, attributed to the key, in Traces; see{" "}
+                Every run the key starts is on <strong>Swarm Traces</strong>, named after the swarm
+                with <C>(api)</C>; see{" "}
                 <DocLink to="/docs/api" hash="observability">
                   Seeing what happened
                 </DocLink>
@@ -127,54 +128,77 @@ function ApiPage() {
       <P>
         Create one from the swarm's <strong>Deploy</strong> dialog. Keys look like <C>sk_swarm_…</C>{" "}
         and the secret is shown <strong>once</strong> — it is stored hashed and cannot be recovered,
-        only rotated.
+        only rotated. The dialog's fields (name, expiry, Reject approvals) are listed in{" "}
+        <DocLink to="/docs/swarms/running" hash="deploy-key-fields">
+          API key fields
+        </DocLink>
+        .
       </P>
+      <P>Each request is checked in this order, and the first check that fails answers:</P>
       <Table
-        headers={["Property", "Values", "Notes"]}
+        headers={["Check", "Fails with", "Notes"]}
         rows={[
           [
-            <C key="a">scopes</C>,
+            "A bearer token is present",
+            "401 Missing API key",
             <>
-              <C key="r">run</C>, <C key="rr">read_runs</C>
-            </>,
-            <>
-              Defaults to <C key="d">['run']</C>. A database constraint rejects any other value, so
-              a typo fails at write time rather than silently granting nothing.
+              The header is <C key="h">Authorization: Bearer sk_swarm_…</C>.
             </>,
           ],
           [
-            <C key="b">expires_at</C>,
-            "timestamp / null",
-            "Optional expiry. Set one on keys for a specific integration.",
+            "The key exists",
+            "401 Invalid or disabled API key",
+            "Revoke deletes the key, so a revoked key is simply unknown from the next request on.",
           ],
           [
-            <C key="c">revoked_at</C>,
-            "timestamp / null",
-            "Revocation is immediate — the next request fails closed.",
+            "The key is enabled",
+            "401 Invalid or disabled API key",
+            "Audited as key_disabled, so a disabled key still in use shows in the Audit Log.",
           ],
           [
-            <C key="d">rotated_from</C>,
-            "key id",
-            "Set on a replacement key, so you can see what superseded what.",
+            "The key has not expired",
+            "403 This API key has expired.",
+            "Expiry is chosen when the key is made: 30 days, 90 days (the default), 1 year or never. Audited as key_expired.",
           ],
           [
-            <C key="e">last_used_ip</C>,
-            "text",
-            "Source IP of the last request — an unused key is obvious, a stolen one traceable.",
+            <>
+              The key may <C key="r">run</C>
+            </>,
+            "403 This API key is not allowed to run swarms.",
+            <>
+              Keys from the Deploy dialog have the <C key="r2">run</C> scope. The only other scope
+              the database accepts, <C key="rr">read_runs</C>, opens no endpoint yet, so a key
+              holding only that is refused here.
+            </>,
           ],
           [
-            <C key="f">reject_approvals</C>,
-            "boolean",
-            "When set, runs that hit an approval node fail rather than hanging waiting for a human who isn't watching.",
+            "Rate and concurrency",
+            "429",
+            <>
+              See{" "}
+              <DocLink to="/docs/api" hash="limits">
+                Limits
+              </DocLink>
+              .
+            </>,
           ],
-          [<C key="g">webhook_secret</C>, "text", "Used to sign callbacks — see below."],
           [
-            <C key="h">callback_url</C>,
-            "url",
-            "Default callback for this key; can be overridden per request.",
+            "Spend",
+            "402",
+            <>
+              See <DocLink to="/docs/budgets">Budgets</DocLink>.
+            </>,
           ],
         ]}
       />
+      <P>
+        A key also carries a <strong>webhook signing secret</strong> (<C>whsec_…</C>), shown once
+        beside the key, which signs its callbacks. A key can hold a default callback URL, but the
+        Deploy dialog has no field for one, so send <C>callback_url</C> with each asynchronous
+        request. Each request stamps the key&apos;s last use and the calling IP.{" "}
+        <strong>Rotate</strong> makes a replacement and leaves the old key working until you revoke
+        it, so callers can move over without downtime.
+      </P>
 
       {/* ── PUBLISHING ── */}
       <H2 id="publishing">Which version your key runs</H2>
@@ -281,11 +305,16 @@ function ApiPage() {
           ],
         ]}
       />
-      <Callout kind="warn" title="An approval node makes the choice for you">
-        A run that reaches a human-approval node parks and waits for a person. Called synchronously,
-        that request simply times out — the run is fine and still parked, but your caller has an
-        error and no result. Any swarm with an approval in any branch should be called with{" "}
-        <C>async: true</C> and its outcome collected from the webhook.
+      <Callout kind="warn" title="An approval node ends the call, not the run">
+        With <strong>Reject approvals</strong> on (the default), a run that reaches an approval node
+        ends there as an error. With it off, the run parks and waits for a person, and your caller
+        is answered at once, synchronously or by callback, with <C>status: suspended</C> and the run
+        id. The text waiting for approval is never sent, and neither is what the run produces after
+        the decision: read that on Swarm Traces. See{" "}
+        <DocLink to="/docs/api" hash="approvals">
+          Runs that hit an approval node
+        </DocLink>
+        .
       </Callout>
       <P>
         Both forms accept <C>Idempotency-Key</C>, and retrying with the same key returns the
@@ -307,6 +336,23 @@ function ApiPage() {
   "output": "The customer reports a faulty hinge …",
   "runId": "5f1c0f0e-…"
 }`}</Code>
+      <P>
+        A run that fails answers <C>400</C> with the error and the run id, so you can open the
+        failed run. With <strong>Reject approvals</strong> on, the key&apos;s default, a run that
+        reaches an approval step fails like this:
+      </P>
+      <Code lang="400 response">{`{
+  "error": "Stopped at human-approval step \\"Refund check\\": this run has nobody to approve it. That is the safe default. …",
+  "runId": "5f1c0f0e-…"
+}`}</Code>
+      <P>
+        With it off, the run parks and the call answers <C>202</C>:
+      </P>
+      <Code lang="202 response">{`{
+  "status": "suspended",
+  "runId": "5f1c0f0e-…",
+  "error": "The run is parked at an approval step, waiting for a person's decision. …"
+}`}</Code>
 
       <H3 id="req-async">Asynchronous run</H3>
       <Code lang="bash">{`curl -X POST https://your-instance.example.com/api/swarm/run \\
@@ -323,44 +369,92 @@ function ApiPage() {
 }`}</Code>
       <P>
         Use async for anything that takes longer than a request should — a long graph, an approval
-        gate, a large document.
+        gate, a large document. The 202 carries no run id: the run id arrives in the callback.
+        Without a <C>callback_url</C> in the request or on the key, the call is refused with{" "}
+        <C>400</C> before anything runs.
       </P>
 
       {/* ── STATUS CODES ── */}
       <H2 id="status">Status codes</H2>
+      <P>
+        Every answer is JSON. A refusal carries an <C>error</C> string that says what was wrong.
+      </P>
       <Table
-        headers={["Code", "Meaning", "What to do"]}
+        headers={["Code", "Meaning", "Body", "What to do"]}
         rows={[
-          ["200", "Run finished (sync)", "Read output and runId."],
-          ["202", "Accepted (async)", "Wait for the callback."],
+          ["200", "The run finished (sync)", "output, runId", "Read output."],
+          [
+            "202",
+            "Accepted (async)",
+            "accepted, callback_url",
+            "Wait for the callback; it carries the run id.",
+          ],
+          [
+            "202",
+            "The run parked at an approval step (sync)",
+            "status: suspended, runId, error",
+            "A person decides it in Pending approvals; read the outcome on Swarm Traces.",
+          ],
+          [
+            "400",
+            "The run failed (sync)",
+            "error, runId",
+            "Open the run to see which node failed. A retry with the same Idempotency-Key runs again.",
+          ],
+          ["400", "async: true with no callback URL", "error", "Send callback_url. Nothing ran."],
           [
             "401",
-            "Missing, invalid, disabled or expired key",
+            "No key, an unknown or revoked key, or a disabled one",
+            "error",
             "Check the key; do not retry blindly.",
           ],
           [
             "402",
-            "Budget cap exceeded",
             <>
-              Spend ceiling hit — see{" "}
+              A monthly spend cap is reached, or spend could not be checked and the server refuses
+              what it cannot check (<C key="f">BUDGET_FAIL_CLOSED</C>)
+            </>,
+            "error",
+            <>
+              The error says whose budget: yours or your team&apos;s. Retry after the month turns or
+              the cap is raised; see{" "}
               <DocLink key="b" to="/docs/budgets">
                 Budgets
               </DocLink>
               .
             </>,
           ],
-          ["404", "Swarm not found", "The key's swarm was deleted."],
+          [
+            "403",
+            "The key has expired, or may not run swarms",
+            "error",
+            "Make a new key in the Deploy dialog.",
+          ],
+          ["404", "Swarm not found", "error", "The key's swarm was deleted."],
           [
             "409",
             "A run with this Idempotency-Key is still in progress",
+            "error",
             "Back off and retry; do not start a second run.",
           ],
           [
             "422",
             "Idempotency-Key reused with a different body",
+            "error",
             "A client bug — either reuse the exact body or use a new key.",
           ],
-          ["429", "Rate limit exceeded", "Slow down and retry."],
+          [
+            "429",
+            "Too many requests this minute, or too many runs at once",
+            "error",
+            "Slow down; for the second, retry when a run finishes.",
+          ],
+          [
+            "503",
+            "A stored idempotent result could not be opened",
+            "error",
+            "The run is not repeated: its stored result could not be opened, and the error says why.",
+          ],
         ]}
       />
 
@@ -438,11 +532,53 @@ function ApiPage() {
 
       {/* ── WEBHOOKS ── */}
       <H2 id="webhooks">Webhook callbacks</H2>
+      <P>
+        An asynchronous run is delivered once, as a POST of this JSON to the callback URL, when it
+        finishes, fails or parks:
+      </P>
+      <Code lang="callback body">{`{
+  "runId": "5f1c0f0e-…",
+  "status": "success",
+  "output": "Weekly summary: 41 tickets closed …",
+  "error": null,
+  "swarmId": "9b2d…"
+}`}</Code>
+      <Table
+        headers={["Field", "Holds"]}
+        rows={[
+          [
+            <C key="a">status</C>,
+            <>
+              <C key="s">success</C>, <C key="e">error</C> or <C key="p">suspended</C> (parked at an
+              approval step).
+            </>,
+          ],
+          [
+            <C key="b">output</C>,
+            "The swarm's answer. Empty for a parked run: the text waiting for approval is not sent.",
+          ],
+          [
+            <C key="c">error</C>,
+            "Why the run failed, or, for a parked run, that it waits for a person. null on success.",
+          ],
+          [
+            <C key="d">runId</C>,
+            "The run on Swarm Traces. null only when the run could not be started at all.",
+          ],
+          [<C key="f">swarmId</C>, "The swarm the key belongs to."],
+        ]}
+      />
       <P>Each delivery carries these headers:</P>
       <Table
         headers={["Header", "Value"]}
         rows={[
-          [<C key="a">X-AgentSwarms-Event</C>, <C key="v">swarm.run.completed</C>],
+          [
+            <C key="a">X-AgentSwarms-Event</C>,
+            <>
+              <C key="v">swarm.run.completed</C> for a finished or failed run,{" "}
+              <C key="w">swarm.run.suspended</C> for a parked one
+            </>,
+          ],
           [<C key="b">X-AgentSwarms-Timestamp</C>, "Unix seconds, included in the signed material"],
           [
             <C key="c">X-AgentSwarms-Signature</C>,
@@ -453,7 +589,12 @@ function ApiPage() {
           ],
         ]}
       />
-      <P>Delivery is retried up to 3 times, with a 15-second timeout per attempt.</P>
+      <P>
+        Delivery is tried up to 3 times, 2 and then 4 seconds apart, with a 15-second timeout per
+        attempt. A <C>2xx</C> answer ends it, and so does a <C>4xx</C>: your endpoint refused it,
+        and sending it again would not help. A delivery that never lands does not change the run,
+        which stays on Swarm Traces.
+      </P>
 
       <H3 id="verify">Verifying the signature</H3>
       <Code lang="javascript">{`import { createHmac, timingSafeEqual } from "node:crypto";
@@ -495,19 +636,53 @@ function verify(rawBody, headers, secret) {
 
       <H2 id="approvals">Runs that hit an approval node</H2>
       <P>
-        A swarm with an <DocLink to="/docs/swarms">approval node</DocLink> will wait for a human.
-        For an unattended integration that is a hang, so set <C>reject_approvals</C> on the key and
-        such runs fail fast instead. Approvals fail closed either way — a run never proceeds past a
-        gate on a timeout.
+        A swarm with an <DocLink to="/docs/swarms">approval node</DocLink> waits for a human. What a
+        run started by a key does there is the key&apos;s <strong>Reject approvals</strong> switch:
       </P>
+      <Table
+        headers={["Reject approvals", "The run", "Your caller gets"]}
+        rows={[
+          [
+            "On (the default)",
+            "Ends at the approval step as an error. Nothing past it runs, and nobody is asked.",
+            "400 with the error and run id, or a callback with status error.",
+          ],
+          [
+            "Off",
+            "Parks, files a request in Pending approvals, and carries on or ends when someone decides.",
+            <>
+              202 with <C key="s">status: suspended</C> and the run id, or a callback with status{" "}
+              <C key="t">suspended</C> under <C key="e">swarm.run.suspended</C>. Either way, without
+              the text waiting for approval.
+            </>,
+          ],
+        ]}
+      />
+      <P>
+        Nothing is sent when the parked run is decided. Its outcome, and what it produced after the
+        approval, are on <strong>Swarm Traces</strong>. A retry with the same <C>Idempotency-Key</C>{" "}
+        answers the same <C>suspended</C> reply rather than starting a second run. For an
+        integration that needs an answer in every call, keep Reject approvals on, or take the
+        approval step out of the swarm it calls.
+      </P>
+      <Callout kind="why" title="Why the waiting text is not returned">
+        An approval step exists so that a person reads something before it goes further. Returned to
+        the caller, the text waiting for approval would leave before anyone had read it, in the same
+        shape as a finished answer.
+      </Callout>
 
       <H2 id="observability">Seeing what happened</H2>
       <P>
-        Every API-triggered run produces a full trace attributed to the key that started it, visible
-        in <DocLink to="/docs/debugging">Traces</DocLink>, with cost attributed in{" "}
-        <DocLink to="/docs/analytics">Analytics</DocLink>. When an integration misbehaves, start
-        there rather than in your own logs — the trace shows the resolved prompt and every tool
-        call.
+        Every run a key starts has a full trace on <strong>Swarm Traces</strong>, named after the
+        swarm with <C>(api)</C>, under the id your call was given; see{" "}
+        <DocLink to="/docs/debugging" hash="swarm-traces">
+          Swarm traces
+        </DocLink>
+        . Its cost counts toward the swarm owner&apos;s spend in{" "}
+        <DocLink to="/docs/analytics">Analytics</DocLink>. The trace does not say which key started
+        the run, so give each integration its own swarm if you need to tell them apart. When an
+        integration misbehaves, start there rather than in your own logs — the trace shows the
+        resolved prompt and every tool call.
       </P>
 
       <H2 id="notebooks">Calling a notebook instead of a swarm</H2>

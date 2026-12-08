@@ -7,6 +7,8 @@
 //     "history": [{ "role": "user"|"assistant", "content": "…" }],
 //     "async": false, "callback_url": "https://…" }
 //   → { "output": "…", "runId": "…" }          (sync)
+//   → 202 { "status": "suspended", "runId": "…", "error": "…" }
+//                                               (sync, parked at an approval)
 //   → 202 { "accepted": true, "callback_url": … } (async)
 //
 // Idempotency-Key makes retries safe: repeating a key returns the original
@@ -36,6 +38,7 @@ import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
 import { budgetMessage, getBudgetDecision } from "@/utils/budgetGuard.server";
 import { deliverRunCallback, hashBody } from "@/utils/swarmWebhook.server";
 import { idempotencyVerdict, type IdempotencyRow } from "@/utils/swarmIdempotency";
+import { callbackFor, replayStatus, syncReply } from "@/utils/swarmApiReply";
 import { openIdempotentReply, sealIdempotentReply } from "@/utils/observability/sealedRuns.server";
 
 const cors = {
@@ -172,7 +175,8 @@ export const Route = createFileRoute("/api/swarm/run")({
               // Sealed under the key's owner (R449). A reply that cannot be opened
               // is refused, not run again: this retry was promised no second bill.
               try {
-                return json(await openIdempotentReply(verdict.response, key.id, idemKey));
+                const stored = await openIdempotentReply(verdict.response, key.id, idemKey);
+                return json(stored, replayStatus(stored));
               } catch (e) {
                 return json(
                   { error: `This key's stored result cannot be read: ${(e as Error).message}` },
@@ -338,23 +342,19 @@ export const Route = createFileRoute("/api/swarm/run")({
             void (async () => {
               try {
                 const result = await runSwarm();
-                const body = {
-                  runId: result.runId,
-                  status: result.status,
-                  output: result.output,
-                  error: result.error,
-                  swarmId: swarm.id,
-                };
-                // A suspended run is NOT complete: leaving the idempotency
-                // record open lets the same request be retried after the
-                // approval lands, rather than replaying a half-run result.
-                if (result.status !== "suspended") {
-                  await finishIdempotency(result.status === "error" ? "failed" : "completed", body);
-                }
+                // R643: a parked run's callback carries no output. Its output
+                // was the draft waiting for approval, sent as if finished.
+                const { event, payload: body } = callbackFor(result, swarm.id);
+                // A parked run is recorded as answered, so a retry is told it
+                // parked. Left in progress, as it was, a retry got 409 "still
+                // in progress" for as long as the record was kept, decided or
+                // not; nothing ever moved it on.
+                await finishIdempotency(result.status === "error" ? "failed" : "completed", body);
                 await deliverRunCallback({
                   url: callbackUrl,
                   secret: key.webhook_secret,
                   payload: body,
+                  event,
                 });
               } catch (e) {
                 const body = {
@@ -379,15 +379,11 @@ export const Route = createFileRoute("/api/swarm/run")({
           }
 
           // ── Synchronous mode (default) ────────────────────────────────
-          const result = await runSwarm();
-          if (result.status === "error") {
-            const body = { error: result.error, runId: result.runId };
-            await finishIdempotency("failed", body);
-            return json(body, 400);
-          }
-          const body = { output: result.output, runId: result.runId };
-          await finishIdempotency("completed", body);
-          return json(body);
+          // R643: a parked run answers 202 { status: "suspended" } and never
+          // its output, which is the draft waiting for approval.
+          const reply = syncReply(await runSwarm());
+          await finishIdempotency(reply.record, reply.body);
+          return json(reply.body, reply.status);
         } finally {
           // Give the concurrency slot back — except in async mode, where the
           // detached task owns it until the run actually finishes.
