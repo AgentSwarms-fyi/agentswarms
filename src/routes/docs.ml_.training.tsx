@@ -67,8 +67,8 @@ function MlTrainingPage() {
             user and one naming the item.
           </>,
           <>
-            Time: a job trains in a sandbox for up to its time budget, 30 minutes unless you or the
-            operator (<C>ML_TRAIN_TIME_BUDGET_MINUTES</C>) set another.
+            Time: a job trains in a sandbox for up to its time budget: 30 minutes, or what the
+            operator set (<C>ML_TRAIN_TIME_BUDGET_MINUTES</C>). You may ask for less, not more.
           </>,
         ]}
       />
@@ -269,12 +269,14 @@ function MlTrainingPage() {
             name: "Time budget (minutes)",
             body: "Candidates stop being tried once 85% of it is spent; the best so far is kept.",
             default: "ML_TRAIN_TIME_BUDGET_MINUTES (30)",
+            limits:
+              "At least 1. More than the operator's budget is held to it, and the version records the budget it ran with",
           },
           {
             name: "Max training rows",
             body: "Larger tables are reservoir-sampled down to it.",
             default: "ML_TRAIN_MAX_ROWS (2,000,000)",
-            limits: "At least 100",
+            limits: "At least 100. More than the operator's limit is held to it",
           },
         ]}
       />

@@ -103,7 +103,11 @@ function MlOperationsPage() {
             "2,000,000",
             "Rows one training run reads; larger tables are reservoir-sampled",
           ],
-          [<C key="b">ML_TRAIN_TIME_BUDGET_MINUTES</C>, "30", "Default wall-clock budget per run"],
+          [
+            <C key="b">ML_TRAIN_TIME_BUDGET_MINUTES</C>,
+            "30",
+            "Wall-clock budget per run, and the most a run may ask for",
+          ],
           [<C key="c">ML_TRAIN_MEM_LIMIT_MB</C>, "8192", "Memory ceiling of a training sandbox"],
           [
             <C key="d">ML_MAX_CONCURRENT_TRAININGS_PER_USER</C>,

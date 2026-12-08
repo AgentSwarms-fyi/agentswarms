@@ -1350,6 +1350,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A training run's time budget is held to the Admin limit** (R654). The
+  one place every training path pins a version's settings held the rows to
+  the operator's Training rows and passed the time budget through, so the
+  wizard, a retrain, a schedule or the ML API could ask for any number of
+  minutes while Admin → Developer runtime said the wizard could only lower
+  it. A longer budget is now held to the limit, and the version records the
+  budget it ran with.
 - **`SPARK_PROVIDER` reaches the Spark engine, and the admin page shows the
   server's Spark values** (R653). The settings row the first runtime migration
   creates had `spark_provider` as NOT NULL with a `static` default, so the

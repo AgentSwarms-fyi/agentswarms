@@ -46,7 +46,13 @@ export async function mlTrainConfig(input: MlTrainInput): Promise<MlTrainConfig>
     tuning: input.tuning && ML_TUNINGS.includes(input.tuning) ? input.tuning : "none",
     prep: input.prep ?? {},
     max_rows: Math.min(input.max_rows ?? r.mlTrainMaxRows, r.mlTrainMaxRows),
-    time_budget_minutes: input.time_budget_minutes ?? r.mlTrainTimeBudgetMinutes,
+    // FOUND IN R654: the rows were held to the operator's limit and the time
+    // budget was not, so a run could ask for any number of minutes while the
+    // Admin field said "the wizard can lower it".
+    time_budget_minutes: Math.min(
+      input.time_budget_minutes ?? r.mlTrainTimeBudgetMinutes,
+      r.mlTrainTimeBudgetMinutes,
+    ),
     validation_fraction: 0.2,
   };
 }

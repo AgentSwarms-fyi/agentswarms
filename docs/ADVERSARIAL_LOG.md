@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R654: a training run could ask for more time than the Admin limit
+
+**Why this round.** Found while writing the reference for the Admin → Developer runtime fields, checking each hint against the code. *Training time budget (min)* says "default per run; the wizard can lower it".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The budget was a default, not a ceiling | S3 | `mlTrainConfig`, which every training path (wizard, retrain, schedule, ML API, a model proposed in chat) goes through, held `max_rows` to the operator's limit with `Math.min` and passed `time_budget_minutes` through. The validators only ask for at least 1, so a run could ask for 600 minutes under a 30-minute limit, and the ML training guide said "30 minutes unless you or the operator set another" |
+
+**What changed.**
+- `mlTrainConfig` holds the budget to the limit, as it holds the rows; the version's pinned config and its audit record the budget it ran with.
+- ML training guide: you may ask for less, not more, and both fields' limits say they are held to the operator's. The operations table, `docs/ML.md` and `docs/SCALE_AND_LIMITS.md` say the same.
+- `mlTrainBudgetCeiling.test.ts` (3 tests).
+
 ### 2026-12-08 — R653: SPARK_PROVIDER was never read, and the page hid the server's Spark values
 
 **Why this round.** Found while R652 built, listing which **Admin → Developer runtime** fields no guide names (47 of them) and reading where each value comes from. The Spark engine's settings resolve in `sparkClusterSettings`, apart from the others, and the page never asked it.

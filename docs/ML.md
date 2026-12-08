@@ -2471,19 +2471,19 @@ column and no field.
   with, so they are set with the cluster (the installer, Helm or Terraform),
   not by an admin login.
 
-| Setting                                | Default   | What it bounds                                         |
-| -------------------------------------- | --------- | ------------------------------------------------------ |
-| `ML_TRAIN_MAX_ROWS`                    | 2,000,000 | Rows one training run reads; larger tables are sampled |
-| `ML_TRAIN_TIME_BUDGET_MINUTES`         | 30        | Default wall-clock budget per run                      |
-| `ML_TRAIN_MEM_LIMIT_MB`                | 8192      | Memory ceiling of a training sandbox                   |
-| `ML_MAX_CONCURRENT_TRAININGS_PER_USER` | 2         | Training jobs one user may have live at once           |
-| `ML_PREDICT_MAX_ROWS`                  | 5,000,000 | Rows one batch prediction may score                    |
-| `ML_API_RATE_LIMIT_PER_MIN`            | 60        | Calls a minute one ML API key may make                 |
-| `ML_TRAIN_GPUS`                        | 0         | GPUs a training sandbox that runs XGBoost asks for     |
-| `ML_DRIFT_ALERT_PSI`                   | 0.25      | PSI above which a prediction run raises a drift alert  |
-| `ML_ARTIFACT_MAX_MB`                   | 512       | Largest model a notebook run may save through the app  |
-| `ML_MAX_DEPLOYMENTS_PER_USER`          | 2         | Warm endpoints one person may hold open                |
-| `ML_MAX_DEPLOYMENTS_TOTAL`             | 10        | Warm endpoints this instance may hold open             |
+| Setting                                | Default   | What it bounds                                          |
+| -------------------------------------- | --------- | ------------------------------------------------------- |
+| `ML_TRAIN_MAX_ROWS`                    | 2,000,000 | Rows one training run reads; larger tables are sampled  |
+| `ML_TRAIN_TIME_BUDGET_MINUTES`         | 30        | Wall-clock budget per run, and the most one may ask for |
+| `ML_TRAIN_MEM_LIMIT_MB`                | 8192      | Memory ceiling of a training sandbox                    |
+| `ML_MAX_CONCURRENT_TRAININGS_PER_USER` | 2         | Training jobs one user may have live at once            |
+| `ML_PREDICT_MAX_ROWS`                  | 5,000,000 | Rows one batch prediction may score                     |
+| `ML_API_RATE_LIMIT_PER_MIN`            | 60        | Calls a minute one ML API key may make                  |
+| `ML_TRAIN_GPUS`                        | 0         | GPUs a training sandbox that runs XGBoost asks for      |
+| `ML_DRIFT_ALERT_PSI`                   | 0.25      | PSI above which a prediction run raises a drift alert   |
+| `ML_ARTIFACT_MAX_MB`                   | 512       | Largest model a notebook run may save through the app   |
+| `ML_MAX_DEPLOYMENTS_PER_USER`          | 2         | Warm endpoints one person may hold open                 |
+| `ML_MAX_DEPLOYMENTS_TOTAL`             | 10        | Warm endpoints this instance may hold open              |
 
 See [SCALE_AND_LIMITS.md](./SCALE_AND_LIMITS.md#machine-learning--srcutilsnotebookruntimeconfigserverts).
 
