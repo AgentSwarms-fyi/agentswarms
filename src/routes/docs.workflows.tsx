@@ -133,7 +133,18 @@ function WorkflowsDocs() {
           },
           {
             name: "Swarm",
-            body: "Runs the swarm's published graph, not the draft on the canvas; a swarm never published runs its last saved graph. It runs as a deployed run does, so the node gets no memory and only the tools that can run with nobody signed in. A swarm that stops at an approval fails the step — an unattended run has nobody to ask.",
+            body: (
+              <>
+                Runs the swarm&apos;s published graph, not the draft on the canvas; a swarm never
+                published runs its last saved graph. It runs as a deployed run does, so the node
+                gets no memory and only the tools that can run with nobody signed in. A swarm that
+                stops at an approval fails the step — an unattended run has nobody to ask.{" "}
+                <strong>Input</strong> is what the run starts with, and <C>{"{{ params.name }}"}</C>{" "}
+                works in it; left empty, the swarm is sent <em>Run this swarm.</em> The step keeps
+                the run&apos;s id and the first 500 characters of its answer; the whole run is on
+                Swarm Traces, named after the swarm with <C>(workflow)</C>.
+              </>
+            ),
           },
           {
             name: "Refresh dashboard",

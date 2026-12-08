@@ -7709,6 +7709,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Workflows",
     "description": "One graph over the pipelines, model builds, retrains, notebooks and swarms you already have — with the branching, retries, approvals and API trigger an orchestrator is expected to have.",
     "terms": [
+      "(workflow)",
       "200",
       "202",
       "20261206000000",
