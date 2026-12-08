@@ -643,13 +643,11 @@ export async function countLiveSessionsTotal(): Promise<number> {
  * settings migration and admin form.
  */
 export function mcpServiceCaps(): { perUser: number; total: number } {
-  const int = (name: string, fallback: number) => {
-    const n = Number.parseInt(process.env[name] ?? "", 10);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
-  };
+  // Read through envInt like every other knob here, so the settings checks
+  // see them (both were missing from .env.example until the MCP docs pass).
   return {
-    perUser: int("MCP_MAX_SERVERS_PER_USER", 3),
-    total: int("MCP_MAX_SERVERS_TOTAL", 20),
+    perUser: envInt("MCP_MAX_SERVERS_PER_USER") ?? 3,
+    total: envInt("MCP_MAX_SERVERS_TOTAL") ?? 20,
   };
 }
 
