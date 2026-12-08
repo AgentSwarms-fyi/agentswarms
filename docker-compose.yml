@@ -341,7 +341,7 @@ services:
     # A release opens storage from the previous minor only: moving this pin
     # across minors needs `node scripts/upgrade-qdrant.mjs` first (the
     # installers run it), and the minor it leaves added to that script's path.
-    image: qdrant/qdrant:v1.20.0@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
+    image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
     # Loopback only, so `scripts/setup.sh --dev` (app on the host) reaches the
     # same service the containerised app does rather than running without it.
     ports:
