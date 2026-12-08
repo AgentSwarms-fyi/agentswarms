@@ -20,6 +20,7 @@
 // and provider credentials. Without that service it is refused, with a message
 // saying how to enable it. Still owner-login-only: `a2a_remote` (needs the
 // owner's JWT for the /api/a2a proxy).
+import { approvalStopMessage, type SwarmRunSource } from "@/lib/swarmRunSource";
 import { beginDecision } from "@/utils/provenance/decision.server";
 import type { Node, Edge } from "@xyflow/react";
 import {
@@ -297,14 +298,9 @@ async function createApprovalRequest(args: {
   }
 }
 
-/**
- * What started a server run. It is written after the swarm's name on the run
- * ("Refund triage (workflow)"), which is how Swarm Traces, Recent runs and the
- * Runs page say where a run came from: swarm_runs has no other column for it.
- * Until R639 there were only "api" and "schedule", so a workflow's swarm step
- * was named as a schedule and an evaluation or a notebook as an API key.
- */
-export type SwarmRunSource = "api" | "schedule" | "workflow" | "evaluation" | "notebook";
+// What started a run, and what a run that may not wait says at an approval
+// step: src/lib/swarmRunSource.ts (R639, R640).
+export type { SwarmRunSource } from "@/lib/swarmRunSource";
 
 // ── main executor ────────────────────────────────────────────────────────────
 export async function executeSwarmServer(opts: {
@@ -972,13 +968,9 @@ export async function executeSwarmServer(opts: {
             if (opts.rejectApprovals) {
               // Fail closed stays the default for unattended callers: an API
               // key or schedule with nobody watching must not park a run
-              // forever waiting for a human who will never look.
-              throw new Error(
-                `Stopped at human-approval step "${d.label}": this run has nobody to approve it. ` +
-                  `That is the safe default. To let this swarm wait for a real decision, turn ` +
-                  `off "Reject approvals" on the API key or schedule — the run will then park ` +
-                  `here and resume when someone approves it.`,
-              );
+              // forever waiting for a human who will never look. What it says
+              // depends on whether the caller has a switch to change that.
+              throw new Error(approvalStopMessage(d.label, opts.source));
             }
             const pending = gatherInputs(node, ctx, lastOutput);
 

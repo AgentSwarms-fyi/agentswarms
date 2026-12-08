@@ -109,6 +109,37 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R640: an evaluation's approval switch only filled the inbox
+
+**Why this round.** A field-by-field pass of the guide's *Batch evaluations* section was read against `evaluations.tsx` and `runEvalCase`. The guide said that with auto-reject off, a case "parks as suspended and waits for a person".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| "Auto-reject approval nodes" off left a stranded approval per case | S3 | `runEvalCase` treated a `suspended` result as an error ("Run suspended at an approval node — enable auto-reject…"). The case was scored an error either way, but with the switch off its swarm run stayed parked and its request stayed in Pending approvals. Approving it finished a run the evaluation had already given up on. A 40-case batch could leave 40 requests in the owner's inbox that no decision could use |
+| The guide described a wait that never happens | S3 | "The case parks as suspended and waits for a person". The case does not wait; only its orphaned run does |
+| The stop message sent every unattended caller to a switch | S4 | At an approval step the executor said to turn off "Reject approvals" on the API key or schedule. A workflow step, a notebook's run_swarm and (now) an evaluation have no such switch |
+| A result's trace was a copied id to find "under Swarm Traces" | S4 | Swarm Traces has no search. The run page `/analytics/observability/$runId` was one link away |
+| A CSV over 500 rows was cut silently | S4 | The importer took `rows.slice(0, 500)` and toasted "Imported 500 cases", saying nothing of the rest |
+| The guide said a comparison needs "the same evaluator" | S4 | It needs the same *kind* of evaluator (a judge at 0.7 pairs with a judge at 0.8), among the 50 newest other runs on the dataset |
+
+**What changed.**
+- `runEvalCase` always passes `rejectApprovals: true`, including for runs stored with it off. `startEvalRun` no longer takes the setting and records `reject_approvals: true`; the column stays for older runs. The dialog's switch is replaced by one line: *A case that reaches an approval step ends as an error: a batch has nobody to approve it.*
+- `approvalStopMessage(label, source)` (`lib/swarmRunSource.ts`, beside R639's `SwarmRunSource`):
+  - an API key or a schedule keeps the advice to turn its switch off;
+  - a workflow step, an evaluation or a notebook is told it cannot wait, and to remove the step or start the swarm from a key or schedule.
+- Each result's *Copy trace id* is an *Open trace* link to the run's page.
+- The importer warns *Imported the first 500 of N rows* and says to import the rest as a second file.
+- The guide's Batch evaluations section is rewritten:
+  - steps to add cases, including how a CSV's columns map;
+  - every field of the New eval run dialog: the judge's three metrics and weights, its model at temperature 0, threshold 0.70 in steps of 0.05, and how contains, exact and regex compare;
+  - that the page drives the run, so leaving it stops new cases, and *Run remaining* carries on;
+  - what *Compare against* lists.
+- The "Where a swarm runs" table row for evaluations and notebooks now says the case or the cell ends as an error naming the step.
+- Tests:
+  - `evalApprovals.test.ts` (7): the wiring, the dialog, the link and the import cap.
+  - `swarmRunSource.test.ts` gained 2 that run a gated swarm as an evaluation and as a key.
+  - `swarmApprovalSwitchCopy.test.ts` reads the message per source and the guide's new note.
+
 ### 2026-12-08 — R639: a workflow's swarm run was named as a schedule
 
 **Why this round.** The R637 after-test re-ran the workflow *R634 deployed agent check* with **Run now**. Swarm Traces titled the run it started *R634 knowledge and skill check (schedule)*. Nothing had scheduled it.

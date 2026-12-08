@@ -217,7 +217,6 @@ export const startEvalRun = createServerFn({ method: "POST" })
         datasetId: z.string().uuid(),
         label: z.string().max(200).default(""),
         evaluator: evaluatorSchema,
-        rejectApprovals: z.boolean().default(true),
       })
       .parse(i),
   )
@@ -252,7 +251,9 @@ export const startEvalRun = createServerFn({ method: "POST" })
         dataset_name: ds.name,
         label: data.label.trim(),
         evaluator: data.evaluator,
-        reject_approvals: data.rejectApprovals,
+        // Always: an evaluation stops at an approval step (R640). The
+        // column stays so older runs keep their record.
+        reject_approvals: true,
         case_count: count,
       })
       .select("*")
@@ -322,15 +323,18 @@ export const runEvalCase = createServerFn({ method: "POST" })
         origin: resolveInternalOrigin(),
         input: kase.input ?? "",
         initialState: (kase.input_state ?? {}) as Record<string, string>,
-        rejectApprovals: run.reject_approvals,
+        // Always, even for a run stored with it off (R640). Off never let a
+        // case wait: the case ended as an error all the same, and left its
+        // swarm run parked with a request in Pending approvals that no
+        // decision could bring back into the evaluation.
+        rejectApprovals: true,
         // Named "(evaluation)" on the run, not "(api)" (R639).
         source: "evaluation",
       });
       swarmRunId = result.runId;
       if (result.status === "success") output = result.output;
       else if (result.status === "suspended")
-        execError =
-          "Run suspended at an approval node — enable “auto-reject approvals” or remove the gate for evals.";
+        execError = "The run parked at an approval step; an evaluation cannot wait for one.";
       else execError = result.error || "swarm run failed";
     } catch (e) {
       execError = (e as Error).message;

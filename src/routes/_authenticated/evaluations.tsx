@@ -8,7 +8,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { formatUsd } from "@/lib/usd";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatPassRate } from "@/lib/evalPassRate";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +22,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -40,9 +39,9 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
+  Activity,
   ChevronDown,
   ChevronRight,
-  Copy,
   FlaskConical,
   Loader2,
   Plus,
@@ -134,6 +133,8 @@ const JUDGE_MODELS = [
   { id: "openai/gpt-5.2", label: "GPT-5.2" },
 ];
 const CONCURRENCY = 2;
+/** Cases one CSV import adds: addEvalCases takes at most this many a call. */
+const CSV_IMPORT_MAX = 500;
 /** How many baseline runs the compare picker offers, newest first. */
 const COMPARE_CHOICES = 50;
 
@@ -462,7 +463,7 @@ function DatasetPanel({
       const parsed = await parseCsv(file);
       if (parsed.rows.length === 0) return toast.error("The CSV has no rows.");
       const reserved = new Set(["name", "input", "expected"]);
-      const rows = parsed.rows.slice(0, 500).map((r) => {
+      const rows = parsed.rows.slice(0, CSV_IMPORT_MAX).map((r) => {
         const state: Record<string, string> = {};
         for (const [k, v] of Object.entries(r)) {
           if (!reserved.has(k.toLowerCase()) && v != null && String(v).trim() !== "")
@@ -480,7 +481,15 @@ function DatasetPanel({
         };
       });
       await addEvalCases({ data: { datasetId: dataset.id, cases: rows } });
-      toast.success(`Imported ${rows.length} case${rows.length === 1 ? "" : "s"}`);
+      // R640: rows past the 500th were left out with no word of it.
+      const left = parsed.rows.length - rows.length;
+      if (left > 0) {
+        toast.warning(`Imported the first ${rows.length} of ${parsed.rows.length} rows`, {
+          description: `One import takes ${CSV_IMPORT_MAX}. Put the other ${left} in a second file and import that too.`,
+        });
+      } else {
+        toast.success(`Imported ${rows.length} case${rows.length === 1 ? "" : "s"}`);
+      }
       await load();
     } catch (e) {
       toast.error(`Import failed: ${(e as Error).message}`);
@@ -666,7 +675,6 @@ function NewRunDialog({
   const [rubric, setRubric] = useState("");
   const [containsValue, setContainsValue] = useState("");
   const [regexPattern, setRegexPattern] = useState("");
-  const [rejectApprovals, setRejectApprovals] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const start = async () => {
@@ -688,7 +696,7 @@ function NewRunDialog({
     setBusy(true);
     try {
       const run = (await startEvalRun({
-        data: { swarmId, datasetId: dataset.id, label, evaluator, rejectApprovals },
+        data: { swarmId, datasetId: dataset.id, label, evaluator },
       })) as unknown as Run;
       onOpenChange(false);
       onStarted(run.id);
@@ -819,19 +827,12 @@ function NewRunDialog({
               />
             </div>
           )}
-          <div className="flex items-center justify-between rounded-lg border p-3">
-            <div>
-              <p className="text-sm font-medium">Auto-reject approval nodes</p>
-              <p className="text-xs text-muted-foreground">
-                Keeps batch runs side-effect-safe; swarms that require approval will error instead.
-              </p>
-            </div>
-            <Switch
-              aria-label="Auto-reject approval nodes"
-              checked={rejectApprovals}
-              onCheckedChange={setRejectApprovals}
-            />
-          </div>
+          {/* R640: this was an "Auto-reject approval nodes" switch. Off, a
+              case still ended as an error, and its run was left parked with
+              a request in Pending approvals that nothing could use. */}
+          <p className="text-xs text-muted-foreground">
+            A case that reaches an approval step ends as an error: a batch has nobody to approve it.
+          </p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -1261,17 +1262,18 @@ function RunPanel({ run, runs, onChanged }: { run: Run; runs: Run[]; onChanged: 
                     </div>
                   </div>
                 )}
+                {/* R640: this copied the run id and said to find it under
+                    Swarm Traces, which has no search; the trace page is one
+                    link away. */}
                 {r.swarm_run_id && (
-                  <button
-                    aria-label={`Copy trace id of ${(r.case_name || r.case_input || "this case").slice(0, 40)}`}
+                  <Link
+                    aria-label={`Trace of ${(r.case_name || r.case_input || "this case").slice(0, 40)}`}
                     className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(r.swarm_run_id!);
-                      toast.success("Trace run id copied — find it under Swarm Traces");
-                    }}
+                    to="/analytics/observability/$runId"
+                    params={{ runId: r.swarm_run_id }}
                   >
-                    <Copy className="h-3 w-3" /> Copy trace id
-                  </button>
+                    <Activity className="h-3 w-3" /> Open trace
+                  </Link>
                 )}
               </div>
             )}

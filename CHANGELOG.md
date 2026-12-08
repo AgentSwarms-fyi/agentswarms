@@ -1350,6 +1350,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A batch evaluation never leaves an approval behind** (R640). With the
+  New eval run dialog's "Auto-reject approval nodes" switch off, a case whose
+  swarm reached an approval step still ended as an error, and its run was left
+  parked with a request in Pending approvals that no decision could bring back
+  into the evaluation. The switch is gone: a case stops at an approval step
+  with an error that names it. That error no longer tells a workflow step, an
+  evaluation or a notebook to turn off a "Reject approvals" switch they do not
+  have. Each result now opens its trace instead of copying an id to look for,
+  and a CSV import of more than 500 rows says how many it left out. The guide's
+  Batch evaluations section now has the steps and every field of the dialog.
 - **A swarm run says what started it** (R639). A run on the server is listed
   under the swarm's name and what started it, but there were only two words
   for five ways in. A workflow's swarm step was listed as "(schedule)", and a

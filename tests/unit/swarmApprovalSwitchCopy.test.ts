@@ -9,7 +9,10 @@
 // the one setting under which no human ever sees the request.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { approvalStopMessage, type SwarmRunSource } from "@/lib/swarmRunSource";
 import { docsFamily } from "./docsPages";
+
+const SOURCES: SwarmRunSource[] = ["api", "schedule", "workflow", "evaluation", "notebook"];
 
 const dialog = readFileSync("src/components/swarms/SwarmDeployDialog.tsx", "utf8");
 const ex = readFileSync("src/utils/swarmExecute.server.ts", "utf8");
@@ -32,14 +35,38 @@ const gate = between(ex, 'if (kind === "approval") {', "const pending = gatherIn
 describe("what the executor does at a human-approval gate", () => {
   it("rejectApprovals ON throws there, so nobody is ever asked", () => {
     expect(gate).toContain("if (opts.rejectApprovals) {");
-    expect(gate).toContain("throw new Error(");
-    expect(flat(gate)).toContain("this run has nobody to approve it");
+    expect(gate).toContain("throw new Error(approvalStopMessage(d.label, opts.source));");
+    for (const source of SOURCES) {
+      expect(approvalStopMessage("Refund sign-off", source)).toContain(
+        'Stopped at human-approval step "Refund sign-off": this run has nobody to approve it.',
+      );
+    }
   });
 
   it("and its own message says OFF is what parks the run for a person", () => {
-    expect(flat(gate)).toContain('off "Reject approvals" on the API key or schedule');
-    expect(flat(gate)).toContain("the run will then park");
-    expect(flat(gate)).toContain("resume when someone approves it");
+    for (const source of ["api", "schedule"] as const) {
+      const said = approvalStopMessage("Refund sign-off", source);
+      expect(said).toContain('off "Reject approvals" on the API key or schedule');
+      expect(said).toContain("the run will then park");
+      expect(said).toContain("resume when someone approves it");
+    }
+  });
+
+  // R640. A workflow step, an evaluation and a notebook have no such switch:
+  // sending them to it sent people looking for a setting their run lacks.
+  it("a caller with no switch is not told to turn one off", () => {
+    const who = {
+      workflow: "A workflow's swarm step cannot wait for one.",
+      evaluation: "A batch evaluation cannot wait for one.",
+      notebook: "A notebook's run_swarm cannot wait for one.",
+    } as const;
+    for (const [source, line] of Object.entries(who)) {
+      const said = approvalStopMessage("Refund sign-off", source as keyof typeof who);
+      expect(said).toContain(line);
+      expect(said).toContain("Remove the approval step from the swarm");
+      expect(said).not.toContain("turn off");
+      expect(said).not.toContain("the run will then park");
+    }
   });
 
   it("the OFF path parks with a checkpoint rather than approving anything", () => {
@@ -72,12 +99,17 @@ describe("the Deploy dialog's warning about approval steps", () => {
 });
 
 describe("the evaluations note in the swarms docs", () => {
-  it("says auto-reject errors the case and that turning it off parks it", () => {
+  // R640: it said that with the switch off a case parks and waits for a
+  // person. The case ended as an error either way; only its run was left
+  // parked, with a request nobody's decision could bring back. The switch is
+  // gone, and the note says what happens.
+  it("says a case at an approval step ends as an error and leaves no request", () => {
     const note = flat(
-      between(swarmDocs, "Approval nodes are auto-rejected by default", "Each result links"),
+      between(swarmDocs, "A case whose swarm reaches an approval step", "Open trace"),
     );
-    expect(note).toContain("ends such a case with an error rather than a verdict");
-    expect(note).toContain("does not approve them");
-    expect(note).toContain("<C>suspended</C> and waits for a person");
+    expect(note).toContain("ends as an error that names the step");
+    expect(note).toContain("never leaves a request in Pending approvals");
+    expect(swarmDocs).not.toContain("auto-rejected by default");
+    expect(swarmDocs).not.toContain("<C>suspended</C> and waits for a person");
   });
 });

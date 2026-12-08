@@ -7630,7 +7630,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Swarm Canvas · Running and deploying",
     "description": "Running a swarm and watching it, deploying it behind an endpoint or a schedule, file inputs, custom components, batch evaluations and export.",
     "terms": [
-      "suspended"
+      "(evaluation)",
+      "expected",
+      "input",
+      "name",
+      "tier"
     ],
     "headings": [
       {
@@ -7667,6 +7671,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "evaluations",
         "text": "Batch evaluations",
         "level": 2
+      },
+      {
+        "id": "eval-cases",
+        "text": "Add the cases",
+        "level": 3
+      },
+      {
+        "id": "eval-run",
+        "text": "Start a run",
+        "level": 3
+      },
+      {
+        "id": "eval-follow",
+        "text": "Follow it, stop it, compare it",
+        "level": 3
       },
       {
         "id": "export",

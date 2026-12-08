@@ -4,6 +4,7 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -271,7 +272,7 @@ function SwarmsRunningPage() {
             "A batch evaluation, or a notebook's run_swarm",
             "The last saved graph, so you can measure an edit before you publish it",
             "The server, as you",
-            "An evaluation has its own Reject approvals switch, on by default; a notebook always rejects",
+            "The case, or the cell, ends as an error naming the step: nobody is there to ask",
           ],
         ]}
       />
@@ -378,7 +379,7 @@ function SwarmsRunningPage() {
         rows={[
           [
             "Dataset",
-            "Named collection of cases. A case is an input, optional typed start-form values, and an optional expected answer. Import a CSV — columns beyond name/input/expected become start-form values.",
+            "Named collection of cases. A case is an input, optional typed start-form values, and an optional expected answer.",
           ],
           [
             "Evaluator",
@@ -390,8 +391,94 @@ function SwarmsRunningPage() {
           ],
           [
             "Comparison",
-            "Pick an earlier run on the same dataset with the same evaluator and every case is paired: improved, regressed or unchanged, with the score delta.",
+            "Pick an earlier run on the same dataset with the same kind of evaluator and every case is paired: improved, regressed or unchanged, with the score delta.",
           ],
+        ]}
+      />
+
+      <H3 id="eval-cases">Add the cases</H3>
+      <Steps
+        items={[
+          {
+            title: "Open Evaluations and press New dataset",
+            body: "Give it a Name (Support answers · golden set, say) and, if you like, a Description, then Create.",
+          },
+          {
+            title: "Type a case, or import many",
+            body: (
+              <>
+                Under the list, <strong>Input</strong> is what the swarm is sent;{" "}
+                <strong>Case name</strong> and <strong>Expected answer / reference</strong> are
+                optional; <strong>Add case</strong> saves it. To add many at once,{" "}
+                <strong>Import CSV</strong>: a column named <C>input</C> holds the input,{" "}
+                <C>name</C> and <C>expected</C> are read if present (in any letter case), and every
+                other non-empty column becomes a start-form value under its header, so a column{" "}
+                <C>tier</C> fills a start-form field named <C>tier</C>. One import takes the first
+                500 rows and says how many it left out.
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <H3 id="eval-run">Start a run</H3>
+      <P>
+        Press <strong>New eval run</strong> on the dataset. The dialog asks for:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Swarm",
+            required: true,
+            body: "Any swarm you have saved. The run executes its last saved graph, published or not, so you can measure an edit before you publish it.",
+          },
+          {
+            name: "Label",
+            body: "A name for this run, shown in the run list and the comparison picker. Without one the run is called by its swarm and dataset.",
+            example: "after prompt tweak v2",
+          },
+          {
+            name: "Evaluator",
+            required: true,
+            default: "LLM judge",
+            body: (
+              <>
+                <strong>LLM judge</strong> scores Correctness, Completeness and Clarity from 0 to 1
+                and weighs them 3, 2 and 1. <strong>Contains expected text</strong> passes when the
+                output contains the case&apos;s expected answer, ignoring letter case.{" "}
+                <strong>Exactly equals expected</strong> compares the two trimmed, ignoring letter
+                case; a case with no expected answer fails. <strong>Matches a regex</strong> passes
+                when the pattern is found anywhere in the output; letter case counts, and <C>.</C>{" "}
+                also matches a line break.
+              </>
+            ),
+          },
+          {
+            name: "Judge model",
+            default: "Gemini 3 Flash",
+            body: "LLM judge only. The model that scores each output, at temperature 0. Gemini 2.5 Pro, GPT-5 Mini and GPT-5.2 are the others offered.",
+          },
+          {
+            name: "Pass threshold",
+            default: "0.70",
+            limits: "0 to 1, in steps of 0.05",
+            body: "LLM judge only. A case passes when its weighted score reaches this.",
+          },
+          {
+            name: "Extra rubric",
+            body: "LLM judge only. Your own grading instructions, added to the judge's prompt.",
+            example: "A refund answer must name the 14-day window.",
+          },
+          {
+            name: "Fallback text",
+            body: "Contains only. Looked for in the output of a case that has no expected answer; with neither, the case fails.",
+          },
+          {
+            name: "Pattern",
+            required: true,
+            body: "Matches a regex only.",
+            example: "^\\s*APPROVED",
+          },
         ]}
       />
       <Callout kind="info">
@@ -400,14 +487,26 @@ function SwarmsRunningPage() {
         is rejected rather than counted as zero, so a lazy judge fails loudly instead of quietly
         failing your swarm.
       </Callout>
+
+      <H3 id="eval-follow">Follow it, stop it, compare it</H3>
       <P>
-        Runs are resumable and cancellable: cancelling is enforced server-side, and a case that
-        already has a verdict is never scored twice, so &ldquo;run remaining&rdquo; picks up exactly
-        where it stopped. Approval nodes are auto-rejected by default, which ends such a case with
-        an error rather than a verdict. Turning that off does not approve them: the case parks as{" "}
-        <C>suspended</C> and waits for a person, which is rarely what a batch wants, so remove the
-        gate from a swarm you mean to evaluate unattended. Each result links to its full execution
-        trace.
+        <strong>Start run</strong> begins with the first two cases, and this page sends the rest as
+        each finishes. Leave the page and no new case starts. Come back and{" "}
+        <strong>Run remaining</strong> carries on from where it stopped: a case that already has a
+        verdict is never scored twice. <strong>Cancel</strong> is enforced on the server, so a case
+        that has not started will not.
+      </P>
+      <P>
+        A case whose swarm reaches an approval step ends as an error that names the step: a batch
+        has nobody to approve it, and an evaluation never leaves a request in Pending approvals.
+        Remove the approval step from a swarm you mean to evaluate. Each result&apos;s{" "}
+        <strong>Open trace</strong> shows that case&apos;s run on Swarm Traces, where it is named
+        after the swarm with <C>(evaluation)</C>.
+      </P>
+      <P>
+        <strong>Compare against</strong> lists, from the 50 newest other runs on the same dataset,
+        those that used the same kind of evaluator. Each case is paired with its result in that run
+        and marked improved, regressed or unchanged, with the change in score.
       </P>
       <P>
         A list the page could not read says so, rather than showing nothing: the cases, a run&apos;s

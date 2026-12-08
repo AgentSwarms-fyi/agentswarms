@@ -102,6 +102,38 @@ describe("a server run's name", () => {
   }
 });
 
+describe("at an approval step, with approvals rejected (R640)", () => {
+  const GATED = [
+    node("in", { kind: "input" }),
+    node("gate", { kind: "approval", label: "Refund sign-off", inputs: ["input"] }),
+    node("out", { kind: "output" }),
+  ];
+  const GATED_EDGES = [link("in", "gate"), link("gate", "out")];
+  const stopAt = (source: "evaluation" | "api") =>
+    executeSwarmServer({
+      swarm: { id: "s1", name: "Refund triage", nodes: GATED, edges: GATED_EDGES },
+      userId: "u",
+      origin: "http://localhost",
+      input: "hi",
+      rejectApprovals: true,
+      source,
+    });
+
+  it("an evaluation's run ends as an error that does not send it to a switch it lacks", async () => {
+    const r = await stopAt("evaluation");
+    expect(r.status).toBe("error");
+    expect(r.error).toContain('Stopped at human-approval step "Refund sign-off"');
+    expect(r.error).toContain("A batch evaluation cannot wait for one.");
+    expect(r.error).not.toContain("turn off");
+  });
+
+  it("an API key's run still points at the key's Reject approvals switch", async () => {
+    const r = await stopAt("api");
+    expect(r.status).toBe("error");
+    expect(r.error).toContain('off "Reject approvals" on the API key or schedule');
+  });
+});
+
 describe("each caller says what it is", () => {
   /** The `source:` an executeSwarmServer call in this file passes. */
   const sourcesIn = (file: string) => {
