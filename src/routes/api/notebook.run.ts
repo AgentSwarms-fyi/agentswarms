@@ -15,8 +15,18 @@
 // attributed to the key that started it.
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { startSession, getSession } from "@/utils/notebookRuntime/service.server";
-import { notebookRuntimeRefusal } from "@/utils/notebookRuntime/config.server";
+import {
+  startSession,
+  getSession,
+  reconcileUserSessions,
+} from "@/utils/notebookRuntime/service.server";
+import {
+  countLiveSessions,
+  countLiveSessionsTotal,
+  getRuntimeSettings,
+  notebookRuntimeRefusal,
+} from "@/utils/notebookRuntime/config.server";
+import { sessionCapRefusal } from "@/utils/notebookRuntime/sessionCaps";
 import { hashNotebookApiKey } from "@/utils/notebookApiKeys";
 
 const corsHeaders = {
@@ -80,6 +90,25 @@ export const Route = createFileRoute("/api/notebook/run")({
           );
         }
 
+        // FOUND IN R644. startSession leaves the session limits to its caller,
+        // and this endpoint never asked: every call through a key started
+        // another sandbox, past the owner's "Max sessions / user" and the
+        // instance's "Max sessions (total)". A leaked key or a retry loop
+        // could start as many as it was called. Reconcile first, as the
+        // workspace does, so a kernel that died out of band frees its slot.
+        await reconcileUserSessions(key.user_id);
+        const limits = await getRuntimeSettings();
+        const capped = sessionCapRefusal(
+          {
+            live: await countLiveSessions(key.user_id),
+            liveTotal: await countLiveSessionsTotal(),
+            maxSessionsPerUser: limits.maxSessionsPerUser,
+            maxSessionsTotal: limits.maxSessionsTotal,
+          },
+          "api",
+        );
+        if (capped) return json(capped, 429);
+
         let body: { inputs?: Record<string, unknown>; async?: boolean } = {};
         try {
           body = (await request.json()) as typeof body;
@@ -111,19 +140,12 @@ export const Route = createFileRoute("/api/notebook/run")({
             kind: "batch",
             entrypoint: key.entrypoint || null,
             inputs: body.inputs ?? {},
+            apiKeyId: key.id,
           });
           session = started.session;
         } catch (e) {
           return json({ error: (e as Error).message || "Could not start the notebook" }, 503);
         }
-
-        // Attribute the run to this key so a published notebook's history is
-        // as traceable as an interactive one.
-        void supabaseAdmin
-          .from("notebook_runtime_sessions")
-          .update({ api_key_id: key.id })
-          .eq("id", session.id)
-          .then(() => {});
 
         if (body.async) {
           return json({ accepted: true, runId: session.id }, 202);

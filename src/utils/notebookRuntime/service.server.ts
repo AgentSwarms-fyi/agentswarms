@@ -148,6 +148,13 @@ export async function startSession(opts: {
   maxMinutes?: number;
   /** Batch only: GPUs to request for the sandbox. */
   gpus?: number;
+  /**
+   * The published-notebook key that started this run. Written with the row
+   * (R644): /api/notebook/run/status finds a run only by its key, and the
+   * update that used to stamp it afterwards was not awaited, so a caller
+   * polling straight after its 202 could be told "Run not found".
+   */
+  apiKeyId?: string | null;
 }): Promise<{ session: SessionRow; token: string; gatewayUrl: string }> {
   const settings = await getRuntimeSettings();
   const batch = opts.kind === "batch";
@@ -179,6 +186,7 @@ export async function startSession(opts: {
       notebook_id: notebookId,
       mcp_app_id: opts.mcpAppId ?? null,
       etl_run_id: opts.etlRunId ?? null,
+      api_key_id: opts.apiKeyId ?? null,
       kind: opts.kind,
       status: batch ? "running" : "starting",
       backend: settings.backend,

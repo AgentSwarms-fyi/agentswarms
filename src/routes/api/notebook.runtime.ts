@@ -31,6 +31,7 @@ import {
   touchSession,
 } from "@/utils/notebookRuntime/service.server";
 import { signSessionToken } from "@/utils/notebookRuntime/token.server";
+import { sessionCapRefusal } from "@/utils/notebookRuntime/sessionCaps";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 
 function json(status: number, body: unknown): Response {
@@ -86,20 +87,17 @@ async function handle(request: Request): Promise<Response> {
     }
     // Reconcile first: a kernel that died out-of-band must not hold a slot.
     await reconcileUserSessions(userId);
-    if ((await countLiveSessions(userId)) >= settings.maxSessionsPerUser) {
-      return json(429, {
-        error: "user_limit",
-        message:
-          `You already have ${settings.maxSessionsPerUser} live runtime sessions (the per-user limit). ` +
-          `Stop one under "Running kernels" in the Developer workspace, then try again.`,
-      });
-    }
-    if ((await countLiveSessionsTotal()) >= settings.maxSessionsTotal) {
-      return json(429, {
-        error: "at_capacity",
-        message: "The runtime is at capacity right now — try again shortly.",
-      });
-    }
+    // R644: the same rule the published-notebook endpoint now asks.
+    const capped = sessionCapRefusal(
+      {
+        live: await countLiveSessions(userId),
+        liveTotal: await countLiveSessionsTotal(),
+        maxSessionsPerUser: settings.maxSessionsPerUser,
+        maxSessionsTotal: settings.maxSessionsTotal,
+      },
+      "workspace",
+    );
+    if (capped) return json(429, capped);
     const kind = action === "run" ? "batch" : "interactive";
     try {
       const {

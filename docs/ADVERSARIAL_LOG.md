@@ -109,6 +109,25 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R644: a published notebook started sandboxes without limit
+
+**Why this round.** The next docs pass read the notebook publishing guide against `routes/api/notebook.run.ts` and `notebook.run.status.ts`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every call through a notebook key started another sandbox | S2 | `startSession` leaves the session limits to its caller ("Caller must have checked enablement, permission, and concurrency caps"). The Developer workspace checks *Max sessions / user* (3) and *Max sessions (total)* (50). `POST /api/notebook/run` checked only enablement and permission, and has no rate limit. Each sync call held a batch sandbox for up to its wall-clock limit, and each async call returned at once. So a leaked `nbk_` key, or a caller's retry loop, could start as many sandboxes as it made calls, past the owner's limit and the instance's |
+| A run could be unpollable | S4 | The run was tied to its key by an update the endpoint did not wait for, and the status endpoint finds a run only by its key. A caller polling straight after its 202 could be told *Run not found*, and for good if the update failed |
+| The guide gave no answers but 200 and 202 | S4 | 401, 403 (`runtime_disabled`, `not_permitted`), 502 (a failed sync run, with its run id), 503 (the sandbox could not start), and the status call's 400 and 404 were undocumented |
+
+**What changed.**
+- `utils/notebookRuntime/sessionCaps.ts`: `sessionCapRefusal` holds the rule, and words the refusal for the workspace user or for an API caller (whose sessions are the owner's).
+- The published endpoint reconciles the owner's sessions and refuses with `429` (`user_limit` or `at_capacity`) before anything starts. The workspace endpoint uses the same rule.
+- `startSession` takes `apiKeyId` and writes it with the row; the unawaited update is gone.
+- The publishing guide has the run call's answers in a table, which limits a published run counts against and where an admin sets them, and the status call's errors.
+- `notebookRunLimits.test.ts` (11 tests).
+
+**Left open.** A per-key rate limit, like the swarm run endpoint's, would bound refused calls as well; with the session limits in place, each refused call costs a few counted reads.
+
 ### 2026-12-08 — R643: an API caller was handed an approval's draft as the answer
 
 **Why this round.** The next field-by-field docs pass read the API guide (*API & webhooks*) against `routes/api/swarm.run.ts`, `utils/swarmWebhook.server.ts` and the Deploy dialog.

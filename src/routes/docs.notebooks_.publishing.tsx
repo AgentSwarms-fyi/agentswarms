@@ -151,7 +151,45 @@ function NotebooksPublishingPage() {
       <P>
         A synchronous call waits up to <strong>110 seconds</strong>. If the run is still going it
         returns <C>202</C> with a <C>runId</C> rather than holding the connection open — poll it the
-        same way an <C>async</C> run is polled:
+        same way an <C>async</C> run is polled. Every answer is JSON:
+      </P>
+      <Table
+        headers={["Code", "When", "Body"]}
+        rows={[
+          ["200", "The run finished (sync)", "result (the entrypoint's return value), runId"],
+          [
+            "202",
+            "async: true, or a sync run still going after 110 seconds",
+            "accepted, runId; the second also carries a note saying to poll",
+          ],
+          ["401", "No key, an unknown, disabled or revoked key, or an expired one", "error"],
+          [
+            "403",
+            <>
+              The server runtime is off (<C key="a">runtime_disabled</C>), or the notebook&apos;s
+              owner has no access to it (<C key="b">not_permitted</C>)
+            </>,
+            "error (the code), message",
+          ],
+          [
+            "429",
+            <>
+              The owner already has their limit of live sessions (<C key="a">user_limit</C>), or the
+              runtime is full (<C key="b">at_capacity</C>)
+            </>,
+            "error (the code), message",
+          ],
+          ["502", "The run failed (sync)", "error, runId"],
+          ["503", "The sandbox could not be started", "error"],
+        ]}
+      />
+      <P>
+        A published run is a batch session of the notebook&apos;s owner, so it counts against the
+        same limits as one started in the Developer workspace: <strong>Max sessions / user</strong>{" "}
+        (3 by default) and <strong>Max sessions (total)</strong> (50), under Admin → Developer
+        runtime → Sandboxes. A call over either is refused with <C>429</C> before anything starts,
+        so a caller that retries in a loop cannot start more sandboxes than the limit. Retry when a
+        run finishes.
       </P>
       <Code lang="bash">{`curl -X POST https://your-instance/api/notebook/run/status \\
   -H "Authorization: Bearer nbk_…" \\
@@ -159,7 +197,10 @@ function NotebooksPublishingPage() {
   -d '{"runId": "…"}'`}</Code>
       <P>
         Status is <C>queued</C>, <C>running</C>, <C>succeeded</C> (with <C>result</C>) or{" "}
-        <C>error</C> (with <C>error</C>).
+        <C>error</C> (with <C>error</C>). Use the same key that started the run: a key sees only its
+        own runs. The status call answers <C>400</C> for a body that is not JSON or has no{" "}
+        <C>runId</C> (<em>runId is required</em>), <C>401</C> like the run call, and <C>404</C>{" "}
+        <em>Run not found</em> for a run this key did not start.
       </P>
       <Callout kind="why">
         The endpoint runs the notebook on the same governed batch kernel a manual run uses — the

@@ -1350,6 +1350,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A published notebook keeps to the runtime's session limits** (R644).
+  `POST /api/notebook/run` started a new sandbox on every call, never asking
+  the owner's *Max sessions / user* or the instance's *Max sessions (total)*,
+  so a leaked notebook key or a retry loop could start as many as it called.
+  It now answers `429` (`user_limit` or `at_capacity`) before anything starts,
+  as the Developer workspace does. A run is tied to its key when it is
+  created, so polling straight after a `202` no longer finds nothing. The
+  publishing guide lists every answer of the run and status calls.
 - **An API caller never gets an approval's draft as its answer** (R643). With
   Reject approvals off, a synchronous call to a swarm that parked at an
   approval step answered 200 with the text waiting for approval as `output`,
