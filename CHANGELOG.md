@@ -1350,6 +1350,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **`SPARK_PROVIDER` reaches the Spark engine, and the admin page shows the
+  server's Spark values** (R653). The settings row the first runtime migration
+  creates had `spark_provider` as NOT NULL with a `static` default, so the
+  variable was never read: installs from `scripts/setup-k8s.sh`, which set
+  it to `k8s`, ran the shared-endpoint provider with no endpoint, and the
+  engine picker said Spark was unavailable. Migration `20261217000000` lets
+  the column be empty, meaning "not chosen on the page", and clears it where
+  it was still `static` with no endpoint saved beside it. A Kubernetes choice
+  or a saved endpoint is kept. On Admin → Developer runtime the Spark
+  Connect URL box was empty, with "Leave it empty and the engine picker says
+  Spark is unavailable" under it, while `SPARK_CONNECT_URL` ran every Compose
+  pipeline. It now says what the server sets, as do the provider and image
+  fields. The four cluster sizes show the environment's values, where they
+  come from, and a Reset. Apply the migration with
+  `npx supabase db push --remote`.
 - **An A2A node waits as long as its Timeout says** (R652). The server proxy
   between the canvas and the remote agent stopped every call at 60 seconds,
   under the node's own default of 240: a remote agent slower than a minute

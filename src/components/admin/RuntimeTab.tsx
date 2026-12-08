@@ -1003,6 +1003,9 @@ export function RuntimeTab({
                   <SelectItem value="k8s">Kubernetes — one cluster per run</SelectItem>
                 </SelectContent>
               </Select>
+              {state?.sparkEnv.provider === "k8s" && (
+                <PinnedNote text="The server sets k8s (SPARK_PROVIDER), which runs use until a choice is saved here." />
+              )}
             </div>
 
             {form.spark_provider === "static" ? (
@@ -1014,12 +1017,17 @@ export function RuntimeTab({
                   onChange={(e) => set("spark_connect_url", e.target.value)}
                   placeholder="sc://spark-connect:15002"
                 />
+                {state?.sparkEnv.connectUrl && (
+                  <PinnedNote
+                    text={`The server sets ${state.sparkEnv.connectUrl} (SPARK_CONNECT_URL), which runs use until a URL is saved here.`}
+                  />
+                )}
                 <p className="text-[11px] text-muted-foreground">
-                  Leave it empty and the engine picker says Spark is unavailable. gRPC cannot go
-                  through the egress proxy, so the host must be reachable from the kernel network
-                  directly — the Compose <code>spark</code> profile is; a remote cluster needs a
-                  route to it. A token in the URL (<code>;token=…</code>) is kept out of every run
-                  log.
+                  With no URL here or in <code>SPARK_CONNECT_URL</code>, the engine picker says
+                  Spark is unavailable. gRPC cannot go through the egress proxy, so the host must be
+                  reachable from the kernel network directly — the Compose <code>spark</code>{" "}
+                  profile is; a remote cluster needs a route to it. A token in the URL (
+                  <code>;token=…</code>) is kept out of every run log.
                 </p>
               </>
             ) : (
@@ -1034,6 +1042,11 @@ export function RuntimeTab({
                       onChange={(e) => set("spark_image", e.target.value)}
                       placeholder="apache/spark:4.1.4-python3"
                     />
+                    {state?.sparkEnv.image && (
+                      <PinnedNote
+                        text={`The server sets ${state.sparkEnv.image} (SPARK_IMAGE), which runs use until an image is saved here.`}
+                      />
+                    )}
                     <p className="text-[10px] text-muted-foreground">
                       Driver and executors. Must be Spark 4.1 — the client in the sandbox image
                       speaks that protocol version, and Delta and Iceberg are built for it.
@@ -1043,31 +1056,35 @@ export function RuntimeTab({
                     label="Executors per run"
                     value={form.spark_executors}
                     onChange={(n) => set("spark_executors", n)}
+                    source={src("spark_executors")}
                     hint="pods asked for per run"
                   />
                   <NumberField
                     label="Cores per executor"
                     value={form.spark_executor_cores}
                     onChange={(n) => set("spark_executor_cores", n)}
+                    source={src("spark_executor_cores")}
                   />
                   <NumberField
                     label="Executor memory (MB)"
                     value={form.spark_executor_mem_mb}
                     onChange={(n) => set("spark_executor_mem_mb", n)}
+                    source={src("spark_executor_mem_mb")}
                   />
                   <NumberField
                     label="Driver memory (MB)"
                     value={form.spark_driver_mem_mb}
                     onChange={(n) => set("spark_driver_mem_mb", n)}
+                    source={src("spark_driver_mem_mb")}
                     hint="collected results land here"
                   />
                 </div>
-                {form.backend !== "k8s" ? (
+                {(state?.runtimeEnv.backend ?? form.backend) !== "k8s" ? (
                   <p className="text-[11px] text-amber-600 dark:text-amber-500">
-                    The backend above is <code>{form.backend}</code>, so this app is probably not
-                    running in a cluster — and per-run clusters need it to be. Until it is, the
-                    engine picker shows Spark as unavailable rather than offering an engine every
-                    run would fail on.
+                    The backend in force is <code>{state?.runtimeEnv.backend ?? form.backend}</code>
+                    , so this app is probably not running in a cluster — and per-run clusters need
+                    it to be. Until it is, the engine picker shows Spark as unavailable rather than
+                    offering an engine every run would fail on.
                   </p>
                 ) : null}
                 <p className="text-[11px] text-muted-foreground">

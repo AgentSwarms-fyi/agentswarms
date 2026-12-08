@@ -2613,7 +2613,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Where a Spark-engine run's cluster comes from: \"static\" uses the endpoint above for every run; \"k8s\" creates a driver and its executors per run and deletes them when it ends (needs the app in-cluster, plus deploy/k8s/spark/spark-runtime.yaml). Sizing is in Admin -> Developer runtime, or SPARK_EXECUTORS / SPARK_EXECUTOR_CORES / SPARK_EXECUTOR_MEM_MB / SPARK_DRIVER_MEM_MB. See docs/ETL_PIPELINES.md."
+                "text": "Where a Spark-engine run's cluster comes from: \"static\" uses the endpoint above for every run; \"k8s\" creates a driver and its executors per run and deletes them when it ends (needs the app in-cluster, plus deploy/k8s/spark/spark-runtime.yaml). A choice saved under Admin -> Developer runtime wins; until one is, this decides. Sizing is in Admin -> Developer runtime, or SPARK_EXECUTORS / SPARK_EXECUTOR_CORES / SPARK_EXECUTOR_MEM_MB / SPARK_DRIVER_MEM_MB. See docs/ETL_PIPELINES.md."
               }
             ]
           },

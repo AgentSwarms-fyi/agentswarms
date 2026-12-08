@@ -338,7 +338,11 @@ Connect job's call site is its request, and a request carries a read's S3
 options, so the UI listed every run's keys (R459).
 
 **Settings and environment.** Each is the settings row first, then the
-environment, then the default.
+environment, then the default. The admin form says under a field when the
+environment's value is the one in force, and a saved size has a Reset back to
+it. `SPARK_PROVIDER` only applies once migration `20261217000000` has run:
+before it, the column defaulted to `static` on a row that always exists, so
+the variable was never read (R653).
 
 | Setting              | Env                                                           | Default                         | What it does                                                                             |
 | -------------------- | ------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |

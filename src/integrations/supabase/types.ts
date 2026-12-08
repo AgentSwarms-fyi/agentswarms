@@ -6947,7 +6947,7 @@ export type Database = {
           spark_executor_mem_mb: number | null;
           spark_executors: number | null;
           spark_image: string | null;
-          spark_provider: string;
+          spark_provider: string | null;
           updated_at: string;
         };
         Insert: {
@@ -7031,7 +7031,7 @@ export type Database = {
           spark_executor_mem_mb?: number | null;
           spark_executors?: number | null;
           spark_image?: string | null;
-          spark_provider?: string;
+          spark_provider?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -7115,7 +7115,7 @@ export type Database = {
           spark_executor_mem_mb?: number | null;
           spark_executors?: number | null;
           spark_image?: string | null;
-          spark_provider?: string;
+          spark_provider?: string | null;
           updated_at?: string;
         };
         Relationships: [];

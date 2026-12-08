@@ -223,6 +223,18 @@ function EtlRunningPage() {
         image, a run stays <em>queued</em> while its cluster comes up; bake the connector jars into
         your own image and set <C>SPARK_PACKAGES=</C> to make that fast.
       </P>
+      <P>
+        <strong>The page or the server&apos;s environment.</strong> Each Spark setting can also be
+        set as a variable: <C>SPARK_PROVIDER</C> (<C>static</C> or <C>k8s</C>; an install from{" "}
+        <C>scripts/setup-k8s.sh</C> sets <C>k8s</C>), <C>SPARK_CONNECT_URL</C>, <C>SPARK_IMAGE</C>,
+        and the four sizes <C>SPARK_EXECUTORS</C>, <C>SPARK_EXECUTOR_CORES</C>,{" "}
+        <C>SPARK_EXECUTOR_MEM_MB</C> and <C>SPARK_DRIVER_MEM_MB</C>. A value saved on the page wins;
+        until one is, the variable decides, and the page says so under the field, with the value in
+        force. A size saved on the page has a <strong>Reset</strong> link that hands it back to the
+        variable or the built-in default. Clearing the Spark Connect URL or the image does the same
+        for those two. The choice of where clusters come from has no Reset: once saved, it stays
+        until it is changed here.
+      </P>
       <Callout kind="info" title="What keeps a per-run cluster from outliving its run">
         Executors are owned by the driver pod, so deleting the driver removes them. The driver
         carries a deadline past the run&apos;s own timeout, so the kubelet ends it even if the app

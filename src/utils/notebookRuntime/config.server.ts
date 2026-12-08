@@ -29,8 +29,10 @@ export type RuntimeSettings = {
   sandboxTmpfsMb: number;
 };
 
-// The Spark engine's own settings — provider, endpoint and cluster sizing —
-// live in @/utils/etl/sparkCluster.server, next to the code that acts on them.
+// The Spark engine's own settings — provider, endpoint and image — live in
+// @/utils/etl/sparkCluster.server, next to the code that acts on them. Its
+// per-run cluster SIZES resolve here with the other numbers (R653), so the
+// page says where each one comes from, as it does for the rest.
 
 /**
  * Compute limits that are NOT about the notebook sandbox — the in-process
@@ -150,6 +152,11 @@ export type PlatformResourceSettings = {
   documentVisionModel: string | null;
   /** Pages one uploaded document may have read by the vision model. */
   documentVisionMaxPages: number;
+  /** Per-run Spark cluster on Kubernetes: executor pods, cores and memory each, and driver memory. */
+  sparkExecutors: number;
+  sparkExecutorCores: number;
+  sparkExecutorMemMb: number;
+  sparkDriverMemMb: number;
 };
 
 /** A stored override only counts when it is a usable positive number. */
@@ -252,6 +259,12 @@ export const ENV_BACKED_SETTINGS = [
   "ai_sql_max_calls_per_statement",
   "ai_sql_cache_ttl_days",
   "document_vision_max_pages",
+  // R653: the page showed their built-in values while SPARK_EXECUTORS and the
+  // rest sized every run, with no way to tell, and no Reset once saved.
+  "spark_executors",
+  "spark_executor_cores",
+  "spark_executor_mem_mb",
+  "spark_driver_mem_mb",
 ] as const;
 export type EnvBackedSetting = (typeof ENV_BACKED_SETTINGS)[number];
 
@@ -459,6 +472,11 @@ export function resolvePlatformResources(
       null,
     documentVisionMaxPages:
       positive(data?.document_vision_max_pages) ?? envInt("DOCUMENT_VISION_MAX_PAGES") ?? 200,
+    sparkExecutors: positive(data?.spark_executors) ?? envInt("SPARK_EXECUTORS") ?? 2,
+    sparkExecutorCores: positive(data?.spark_executor_cores) ?? envInt("SPARK_EXECUTOR_CORES") ?? 1,
+    sparkExecutorMemMb:
+      positive(data?.spark_executor_mem_mb) ?? envInt("SPARK_EXECUTOR_MEM_MB") ?? 2048,
+    sparkDriverMemMb: positive(data?.spark_driver_mem_mb) ?? envInt("SPARK_DRIVER_MEM_MB") ?? 2048,
   };
 }
 

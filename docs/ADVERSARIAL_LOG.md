@@ -109,6 +109,24 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R653: SPARK_PROVIDER was never read, and the page hid the server's Spark values
+
+**Why this round.** Found while R652 built, listing which **Admin → Developer runtime** fields no guide names (47 of them) and reading where each value comes from. The Spark engine's settings resolve in `sparkClusterSettings`, apart from the others, and the page never asked it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| `SPARK_PROVIDER` was never read | S2 | The first runtime migration creates the settings row, and `spark_provider` was added to it as `NOT NULL DEFAULT 'static'`, so `row ?? SPARK_PROVIDER ?? 'static'` always stopped at the row. `scripts/setup-k8s.sh` sets `SPARK_PROVIDER=k8s`; those installs ran the shared-endpoint provider with no endpoint, and the engine picker said Spark was unavailable until someone chose Kubernetes on the page |
+| An empty Spark Connect URL over a working one | S3 | On every Compose install the URL box was empty, with *Leave it empty and the engine picker says Spark is unavailable* under it, while `SPARK_CONNECT_URL` ran every Spark pipeline. Typing the address shown in `.env` "fixed" nothing, and clearing the box changed nothing |
+| Built-in sizes over the environment's | S3 | Executors, cores and memory showed 2, 1, 2048 and 2048 while `SPARK_EXECUTORS` and the rest sized every run; once a size was saved there was no Reset back to the variable |
+| The backend note read the form | S4 | *The backend above is docker* under the Kubernetes provider read the saved backend, not `NOTEBOOK_RUNTIME_BACKEND`, which wins over it (R647) |
+
+**What changed.**
+- Migration `20261217000000`: `spark_provider` may be NULL, meaning "not chosen on the page", with no default. A row still at `static` with no Spark Connect URL saved beside it is cleared, since a shared endpoint with no address of its own could only have run on `SPARK_CONNECT_URL`, where `SPARK_PROVIDER` now decides the same way. A row that chose Kubernetes, or saved an endpoint, keeps its choice. The release before already reads NULL as the variable, then `static`.
+- `resolveSparkProvider` names the order once; the four sizes resolve with the other settings (`resolvePlatformResources`), so each says *Saved here*, the variable, or built in, with Reset.
+- The page shows the provider, URL and image the server sets where nothing is saved (`sparkEnvView`; a `token=` in the URL reads `token=…`), and the backend note reads the backend in force.
+- ETL running guide: which setting wins, and what Reset and clearing do. `.env.example` and `docs/ETL_PIPELINES.md` say the same.
+- `sparkSettingsFromEnvironment.test.ts` (12 tests).
+
 ### 2026-12-08 — R652: an A2A node gave up at 60 s whatever its Timeout said
 
 **Why this round.** Found while R651 built, reading the `a2a_remote` node's docs against `/api/a2a` and the canvas executor. The nodes guide lists A2A among the nodes the **Timeout** field applies to, and R633 made the canvas apply it; the proxy in between had its own limit.

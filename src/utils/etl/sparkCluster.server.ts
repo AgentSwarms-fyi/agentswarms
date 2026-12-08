@@ -34,6 +34,7 @@ import { connect } from "node:net";
 import { k8sFetch } from "@/utils/notebookRuntime/k8s.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPARK_IMAGE, SPARK_PACKAGES, SPARK_SQL_EXTENSIONS } from "@/utils/etl/sparkVersions";
+import { resolvePlatformResources } from "@/utils/notebookRuntime/config.server";
 
 export type SparkProvider = "static" | "k8s";
 
@@ -60,10 +61,6 @@ function envInt(name: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
 }
 
-function positive(v: number | null | undefined): number | undefined {
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : undefined;
-}
-
 export type SparkClusterSettings = {
   provider: SparkProvider;
   /** static only: the endpoint every run shares. */
@@ -83,8 +80,57 @@ export type SparkClusterSettings = {
 };
 
 /**
+ * The provider in force: the choice saved in Admin, then SPARK_PROVIDER, then
+ * `static`. Anything but `k8s` reads as `static`.
+ *
+ * FOUND IN R653: the column was NOT NULL DEFAULT 'static' on a row that always
+ * exists, so the variable was never reached — scripts/setup-k8s.sh sets it to
+ * k8s, and those installs ran a shared endpoint they did not have. Migration
+ * 20261217000000 lets the column be NULL, meaning "not chosen on the page".
+ */
+export function resolveSparkProvider(
+  saved: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): SparkProvider {
+  const raw = (saved ?? env.SPARK_PROVIDER ?? "static").trim();
+  return raw === "k8s" ? "k8s" : "static";
+}
+
+/** A Spark Connect address fit to show: a `token=` in it reads as `token=…`. */
+export function maskConnectToken(url: string): string {
+  return url.replace(/([;?&]token=)[^;?&\s]+/gi, "$1…");
+}
+
+/**
+ * What the server's environment decides for the Spark engine where nothing is
+ * saved in Admin, each null where the page's own value is in force or the
+ * variable is unset. The page showed an empty Spark Connect URL, "Leave it empty
+ * and the engine picker says Spark is unavailable" under it, while every
+ * Compose install ran on SPARK_CONNECT_URL (R653).
+ */
+export function sparkEnvView(
+  row: {
+    spark_provider?: string | null;
+    spark_connect_url?: string | null;
+    spark_image?: string | null;
+  } | null,
+  env: NodeJS.ProcessEnv = process.env,
+): { provider: SparkProvider | null; connectUrl: string | null; image: string | null } {
+  const envProvider = env.SPARK_PROVIDER?.trim();
+  const envUrl = env.SPARK_CONNECT_URL?.trim();
+  const envImage = env.SPARK_IMAGE?.trim();
+  return {
+    provider: row?.spark_provider == null && envProvider ? resolveSparkProvider(null, env) : null,
+    connectUrl: !row?.spark_connect_url?.trim() && envUrl ? maskConnectToken(envUrl) : null,
+    image: !row?.spark_image?.trim() && envImage ? envImage : null,
+  };
+}
+
+/**
  * Provider and sizing: the settings row wins, then the environment, then the
  * default — the same order every other compute knob on this platform uses.
+ * The sizes resolve with those knobs (resolvePlatformResources), so the page
+ * that shows where each comes from and the run that uses it agree.
  */
 export async function sparkClusterSettings(): Promise<SparkClusterSettings> {
   const { data } = await supabaseAdmin
@@ -95,17 +141,16 @@ export async function sparkClusterSettings(): Promise<SparkClusterSettings> {
     .eq("id", true)
     .maybeSingle();
 
-  const raw = (data?.spark_provider ?? process.env.SPARK_PROVIDER ?? "static").trim();
-  const provider: SparkProvider = raw === "k8s" ? "k8s" : "static";
+  const sizes = resolvePlatformResources(data);
   return {
-    provider,
+    provider: resolveSparkProvider(data?.spark_provider),
     staticUrl: data?.spark_connect_url?.trim() || process.env.SPARK_CONNECT_URL?.trim() || null,
     token: process.env.SPARK_CONNECT_TOKEN?.trim() || null,
     image: data?.spark_image?.trim() || process.env.SPARK_IMAGE?.trim() || DEFAULT_IMAGE,
-    executors: positive(data?.spark_executors) ?? envInt("SPARK_EXECUTORS") ?? 2,
-    executorCores: positive(data?.spark_executor_cores) ?? envInt("SPARK_EXECUTOR_CORES") ?? 1,
-    executorMemMb: positive(data?.spark_executor_mem_mb) ?? envInt("SPARK_EXECUTOR_MEM_MB") ?? 2048,
-    driverMemMb: positive(data?.spark_driver_mem_mb) ?? envInt("SPARK_DRIVER_MEM_MB") ?? 2048,
+    executors: sizes.sparkExecutors,
+    executorCores: sizes.sparkExecutorCores,
+    executorMemMb: sizes.sparkExecutorMemMb,
+    driverMemMb: sizes.sparkDriverMemMb,
   };
 }
 

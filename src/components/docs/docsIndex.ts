@@ -2690,7 +2690,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "SELECT",
       "SPARK_CONNECT_TOKEN",
       "SPARK_CONNECT_URL",
+      "SPARK_DRIVER_MEM_MB",
+      "SPARK_EXECUTORS",
+      "SPARK_EXECUTOR_CORES",
+      "SPARK_EXECUTOR_MEM_MB",
+      "SPARK_IMAGE",
       "SPARK_PACKAGES=",
+      "SPARK_PROVIDER",
       "_x",
       "_y",
       "chain",
@@ -2699,6 +2705,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "entrypoint(inputs)",
       "hadoop-aws",
       "internal",
+      "k8s",
       "lakehouse-catalog:5432",
       "notebooks",
       "pyspark-client",
@@ -2706,7 +2713,9 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "regexp_extract",
       "sc://host:15002;token=…",
       "sc://spark-connect:15002",
-      "setup.sh"
+      "scripts/setup-k8s.sh",
+      "setup.sh",
+      "static"
     ],
     "headings": [
       {

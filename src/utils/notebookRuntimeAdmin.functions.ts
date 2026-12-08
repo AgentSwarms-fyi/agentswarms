@@ -25,6 +25,7 @@ import {
 import { servingEnvView, type ServingEnvView } from "@/lib/servingEnv";
 import { auditEvent } from "@/utils/audit.server";
 import { settingsAuditChanges } from "@/lib/runtimeSettingsPatch";
+import { sparkEnvView, type SparkProvider } from "@/utils/etl/sparkCluster.server";
 
 export type NbRuntimeError = { ok: false; error: string };
 export type { EnvBackedSetting, SettingSource } from "@/utils/notebookRuntime/config.server";
@@ -154,6 +155,13 @@ export type NbRuntimeState = {
    * read empty, with "Empty = none" under it, while this chain answered (R651).
    */
   gatewayFallbackEnv: string[];
+  /**
+   * What the server's environment decides for the Spark engine where nothing
+   * is saved here: SPARK_PROVIDER, SPARK_CONNECT_URL (a token in it masked)
+   * and SPARK_IMAGE, each null where the page's value is in force or the
+   * variable is unset (R653).
+   */
+  sparkEnv: { provider: SparkProvider | null; connectUrl: string | null; image: string | null };
   /**
    * Where each setting that may come from the page OR the environment takes
    * its value from (R550), the environment variable behind it, and what it
@@ -358,14 +366,19 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
           egress_allowlist: row.egress_allowlist,
           pip_allowed: row.pip_allowed,
           spark_connect_url: row.spark_connect_url ?? "",
-          spark_provider: row.spark_provider === "k8s" ? "k8s" : "static",
+          // NULL (migration 20261217000000) = not chosen here: show the
+          // provider in force, SPARK_PROVIDER's or the built-in (R653).
+          spark_provider:
+            row.spark_provider === "k8s" || row.spark_provider === "static"
+              ? row.spark_provider
+              : (sparkEnvView(row).provider ?? "static"),
           spark_image: row.spark_image ?? "",
           spark_executors: row.spark_executors ?? 2,
           spark_executor_cores: row.spark_executor_cores ?? 1,
           spark_executor_mem_mb: row.spark_executor_mem_mb ?? 2048,
           spark_driver_mem_mb: row.spark_driver_mem_mb ?? 2048,
         }
-      : { ...DEFAULTS };
+      : { ...DEFAULTS, spark_provider: sparkEnvView(null).provider ?? "static" };
 
     // FOUND IN R550: a setting not saved here showed its BUILT-IN default,
     // even when the environment set another value that was in force, and the
@@ -407,6 +420,7 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
       cellTimeoutEnvSeconds: envCellTimeoutSeconds(),
       runtimeEnv: runtimeEnvOverrides(),
       gatewayFallbackEnv: row?.gateway_fallback_models == null ? envGatewayFallbackModels() : [],
+      sparkEnv: sparkEnvView(row),
       sources,
       fallbackSources: settingSources(null),
       envNames,
@@ -519,10 +533,11 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
         spark_connect_url: z.string().trim().max(500).optional(),
         spark_provider: z.enum(["static", "k8s"]).optional(),
         spark_image: z.string().trim().max(300).optional(),
-        spark_executors: z.number().int().min(1).max(1000).optional(),
-        spark_executor_cores: z.number().int().min(1).max(256).optional(),
-        spark_executor_mem_mb: z.number().int().min(512).max(2_000_000).optional(),
-        spark_driver_mem_mb: z.number().int().min(512).max(2_000_000).optional(),
+        // Nullable: Reset puts the environment's or the built-in size back (R653).
+        spark_executors: z.number().int().min(1).max(1000).nullable().optional(),
+        spark_executor_cores: z.number().int().min(1).max(256).nullable().optional(),
+        spark_executor_mem_mb: z.number().int().min(512).max(2_000_000).nullable().optional(),
+        spark_driver_mem_mb: z.number().int().min(512).max(2_000_000).nullable().optional(),
       })
       .parse(input),
   )
