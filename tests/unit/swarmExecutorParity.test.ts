@@ -219,8 +219,10 @@ describe("a node's Timeout holds on both executors", () => {
   });
 
   it("a remote agent's call on the canvas stops at the node's Timeout as well", () => {
+    // R652: the same limit is also sent to the proxy, so it is named once.
+    expect(canvas).toContain("const callLimitMs = nodeCallTimeoutMs(node.data);");
     expect(canvas).toMatch(
-      /signal: AbortSignal\.any\(\[\s*\.\.\.\(signal \? \[signal\] : \[\]\),\s*AbortSignal\.timeout\(nodeCallTimeoutMs\(node\.data\)\),\s*\]\)/,
+      /signal: AbortSignal\.any\(\[\s*\.\.\.\(signal \? \[signal\] : \[\]\),\s*AbortSignal\.timeout\(callLimitMs\),\s*\]\)/,
     );
   });
 

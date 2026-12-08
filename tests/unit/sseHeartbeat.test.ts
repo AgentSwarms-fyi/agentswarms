@@ -124,9 +124,10 @@ describe("every live event stream the app serves is wrapped", () => {
     expect(read("src/routes/api/embed.analyst.ts")).toContain(
       "new Response(withSseHeartbeat(stream), {",
     );
-    expect(read("src/routes/api/a2a.ts")).toContain(
-      "new Response(withSseHeartbeat(upstream.body), {",
-    );
+    // R652: the upstream body passes through a stream that lets the node's
+    // limit go when the answer ends; the heartbeat still wraps what is sent.
+    expect(read("src/routes/api/a2a.ts")).toContain("const body = upstream.body.pipeThrough(");
+    expect(read("src/routes/api/a2a.ts")).toContain("new Response(withSseHeartbeat(body), {");
     expect(read("src/utils/gateway/api.server.ts")).toContain(
       "new Response(withSseHeartbeat(out), {",
     );
