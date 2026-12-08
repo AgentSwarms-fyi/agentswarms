@@ -19,6 +19,7 @@ import { resolveSecretRefs } from "@/utils/secrets.server";
 import { CallerCheckFailed, checkFailed } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { withSseHeartbeat } from "@/utils/sse.server";
+import { nodeCallTimeoutMs } from "@/lib/swarmGraph";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,7 +27,23 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-const REQUEST_TIMEOUT_MS = 60_000;
+/**
+ * How long one invoke may take: the node's Timeout, held to the inspector's
+ * range, or the node default (240 s) when the caller sends none.
+ *
+ * R652: this was a fixed 60 s, under the node's own default of 240 s, so the
+ * Timeout an A2A node offers never applied past a minute, and a streamed
+ * answer was cut at 60 s however much it was still sending: the timer was
+ * cleared on every path but the stream's.
+ */
+export function a2aInvokeLimitMs(timeoutMs: unknown): number {
+  return nodeCallTimeoutMs({ nodeTimeoutMs: typeof timeoutMs === "number" ? timeoutMs : null });
+}
+
+/** What a caller is told when the remote agent outlasts the limit. */
+export function a2aTimeoutMessage(limitMs: number): string {
+  return `The remote agent did not answer within ${Math.round(limitMs / 1000)} s, the node's Timeout.`;
+}
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -170,6 +187,8 @@ interface InvokePayload {
   skillId?: string;
   remoteAuthHeader?: string;
   stream?: boolean;
+  /** The node's Timeout in milliseconds (R652). */
+  timeoutMs?: number;
 }
 
 async function resolveRpcUrl(
@@ -208,7 +227,12 @@ async function resolveRpcUrl(
   }
 }
 
-async function handleInvoke(payload: InvokePayload, userId: string): Promise<Response> {
+async function handleInvoke(
+  payload: InvokePayload,
+  userId: string,
+  /** The caller's request: when it leaves, the remote call is dropped too. */
+  callerSignal?: AbortSignal,
+): Promise<Response> {
   if (!payload.endpoint) return jsonResponse({ error: "endpoint is required" }, 400);
   if (!payload.message || !Array.isArray(payload.message.parts)) {
     return jsonResponse({ error: "message with parts[] is required" }, 400);
@@ -271,7 +295,15 @@ async function handleInvoke(payload: InvokePayload, userId: string): Promise<Res
   }
 
   const ctrl = new AbortController();
-  const timeout = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  const limitMs = a2aInvokeLimitMs(payload.timeoutMs);
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, limitMs);
+  // A caller that leaves (the run stopped) takes the remote call with it; it
+  // used to go on for the full limit with nobody waiting.
+  const signal = callerSignal ? AbortSignal.any([ctrl.signal, callerSignal]) : ctrl.signal;
 
   let upstream: Response;
   try {
@@ -280,10 +312,11 @@ async function handleInvoke(payload: InvokePayload, userId: string): Promise<Res
       method: "POST",
       headers,
       body: JSON.stringify(rpcBody),
-      signal: ctrl.signal,
+      signal,
     });
   } catch (e) {
     clearTimeout(timeout);
+    if (timedOut) return jsonResponse({ error: a2aTimeoutMessage(limitMs) }, 504);
     return jsonResponse(
       { error: `Failed to reach remote agent: ${e instanceof Error ? e.message : String(e)}` },
       502,
@@ -306,7 +339,16 @@ async function handleInvoke(payload: InvokePayload, userId: string): Promise<Res
       clearTimeout(timeout);
       return jsonResponse({ error: "Upstream stream had no body" }, 502);
     }
-    return new Response(withSseHeartbeat(upstream.body), {
+    // The limit covers the whole answer, as it does on the canvas, and is let
+    // go when the answer ends rather than left to fire into a finished call.
+    const body = upstream.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        flush() {
+          clearTimeout(timeout);
+        },
+      }),
+    );
+    return new Response(withSseHeartbeat(body), {
       status: 200,
       headers: {
         "Content-Type": "text/event-stream",
@@ -326,6 +368,8 @@ async function handleInvoke(payload: InvokePayload, userId: string): Promise<Res
     error?: { message?: string; code?: number };
   } | null;
   clearTimeout(timeout);
+  // A body cut off by the limit is not "non-JSON": it is late.
+  if (!j && timedOut) return jsonResponse({ error: a2aTimeoutMessage(limitMs) }, 504);
   if (!j) return jsonResponse({ error: "Upstream returned non-JSON response" }, 502);
   if (j.error) {
     return jsonResponse({ error: j.error.message || `Remote JSON-RPC error ${j.error.code}` }, 502);
@@ -364,7 +408,7 @@ export const Route = createFileRoute("/api/a2a")({
           return handleDiscover(payload as { endpoint?: string });
         }
         if (action === "invoke") {
-          return handleInvoke(payload as InvokePayload, userId);
+          return handleInvoke(payload as InvokePayload, userId, request.signal);
         }
         return jsonResponse({ error: "Unknown action. Use ?action=discover|invoke" }, 400);
       },

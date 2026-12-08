@@ -199,6 +199,11 @@ export interface InvokeOptions {
   /** User's Supabase access token (for our /api/a2a proxy auth). */
   authToken?: string;
   signal?: AbortSignal;
+  /**
+   * The node's Timeout. The proxy waits this long for the remote agent (R652;
+   * it was a fixed 60 s), and a timeout is reported in these words.
+   */
+  timeoutMs?: number;
   onToken?: (chunk: string) => void;
   onStatus?: (state: TaskState, statusText?: string) => void;
 }
@@ -222,6 +227,17 @@ export async function invokeAgent(opts: InvokeOptions): Promise<InvokeResult> {
     skillId: opts.skillId,
     remoteAuthHeader: opts.remoteAuthHeader,
     stream: !!opts.stream,
+    ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+  };
+  /** A failure in words: a timeout names the limit, not "signal timed out". */
+  const failed = (e: unknown): InvokeResult => {
+    if (e instanceof Error && e.name === "TimeoutError" && opts.timeoutMs) {
+      return {
+        ok: false,
+        error: `The remote agent did not answer within ${Math.round(opts.timeoutMs / 1000)} s, the node's Timeout.`,
+      };
+    }
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   };
 
   let resp: Response;
@@ -236,7 +252,7 @@ export async function invokeAgent(opts: InvokeOptions): Promise<InvokeResult> {
       body: JSON.stringify(body),
     });
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return failed(e);
   }
 
   if (!resp.ok) {
@@ -284,7 +300,15 @@ export async function invokeAgent(opts: InvokeOptions): Promise<InvokeResult> {
   let lastTask: Task | undefined;
 
   while (true) {
-    const { done, value } = await reader.read();
+    // A stream cut by the Timeout or a Stop rejects here; it used to escape as
+    // a bare "aborted" (R652).
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      return failed(e);
+    }
+    const { done, value } = chunk;
     if (done) break;
     if (!value) continue;
     buffer += decoder.decode(value, { stream: true });

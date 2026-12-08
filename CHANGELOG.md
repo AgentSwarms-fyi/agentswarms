@@ -1350,6 +1350,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An A2A node waits as long as its Timeout says** (R652). The server proxy
+  between the canvas and the remote agent stopped every call at 60 seconds,
+  under the node's own default of 240: a remote agent slower than a minute
+  failed as "This operation was aborted" whatever the node's Timeout said,
+  and a streamed answer was cut at 60 seconds while it was still arriving.
+  The proxy now waits as long as the node's Timeout, for the whole answer,
+  drops the remote call when the run is stopped, and says "The remote agent
+  did not answer within N s, the node's Timeout" when it runs out.
 - **A gateway call whose model fails after a slow start says so** (R651). With
   `EARLY_HEADERS_AFTER_MS` set (an AWS install with no domain sets 45 s), a
   chat turn not ready in time is answered at once and its failure arrives

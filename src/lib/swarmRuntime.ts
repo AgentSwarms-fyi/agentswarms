@@ -1548,6 +1548,7 @@ export async function runSwarm(
           const authToken = sessionData.session?.access_token;
           const wantsStream =
             !!node.data.a2aStreaming && !!node.data.a2aAgentCard?.capabilities?.streaming;
+          const callLimitMs = nodeCallTimeoutMs(node.data);
           const result = await invokeAgent({
             endpoint,
             message: buildUserMessage(userText),
@@ -1559,8 +1560,10 @@ export async function runSwarm(
             // applied (R633), as well as the run's own stop.
             signal: AbortSignal.any([
               ...(signal ? [signal] : []),
-              AbortSignal.timeout(nodeCallTimeoutMs(node.data)),
+              AbortSignal.timeout(callLimitMs),
             ]),
+            // The proxy waits as long, instead of its own fixed 60 s (R652).
+            timeoutMs: callLimitMs,
             onToken: (chunk) => onEvent({ type: "node_token", nodeId: node.id, token: chunk }),
           });
           if (!result.ok) {

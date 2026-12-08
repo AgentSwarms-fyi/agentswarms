@@ -77,8 +77,11 @@ describe("A2A auth header resolves secret references", () => {
 
   it("userId reaches handleInvoke, which is what scopes the lookup", () => {
     // Without this the resolver could not enforce ownership/IAM at all.
-    expect(route).toMatch(/async function handleInvoke\(payload: InvokePayload, userId: string\)/);
-    expect(route).toMatch(/handleInvoke\(payload as InvokePayload, userId\)/);
+    // R652 added the caller's signal after userId.
+    expect(route).toMatch(
+      /async function handleInvoke\(\s*payload: InvokePayload,\s*userId: string,/,
+    );
+    expect(route).toMatch(/handleInvoke\(payload as InvokePayload, userId, request\.signal\)/);
   });
 });
 

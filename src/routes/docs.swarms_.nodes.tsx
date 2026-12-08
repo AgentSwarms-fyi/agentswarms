@@ -709,6 +709,23 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
           },
         ]}
       />
+      <P>
+        The node waits for the remote agent as long as its <strong>Timeout</strong> says: 240
+        seconds unless you set it, up to 600, a streamed answer included from its first part to its
+        last. Past it the node fails with{" "}
+        <em>The remote agent did not answer within N s, the node&apos;s Timeout.</em> Stopping the
+        run drops the remote call too. <strong>Discover Agent Card</strong> gives each address it
+        tries 10 seconds. Only public addresses are reached: a private or internal one is refused,
+        because the remote answer comes back to your browser.
+      </P>
+      <P>
+        It runs on the canvas only. In a deployed run (the API, a schedule, a workflow step) it
+        fails, because the call goes out under your sign-in, and its{" "}
+        <DocLink to="/docs/swarms/nodes" hash="errors">
+          On failure
+        </DocLink>{" "}
+        setting decides what happens next.
+      </P>
 
       <H3 id="n-output">output</H3>
       <P>

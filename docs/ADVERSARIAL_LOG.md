@@ -109,6 +109,23 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-08 — R652: an A2A node gave up at 60 s whatever its Timeout said
+
+**Why this round.** Found while R651 built, reading the `a2a_remote` node's docs against `/api/a2a` and the canvas executor. The nodes guide lists A2A among the nodes the **Timeout** field applies to, and R633 made the canvas apply it; the proxy in between had its own limit.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A fixed 60 s under the node's 240 s | S3 | `REQUEST_TIMEOUT_MS = 60_000` aborted the remote call. The node's Timeout (default 240 s, up to 600 s) never applied past a minute, and the error read *Failed to reach remote agent: This operation was aborted*, which points at the network |
+| A streamed answer cut at 60 s | S3 | The timer was cleared on every path but the stream's, so a remote agent still sending at 60 s had its stream aborted mid-answer |
+| A stopped run left the call going | S4 | The proxy's fetch did not follow the request's signal, so Stop on the canvas left the remote call running until the limit |
+
+**What changed.**
+- `invokeAgent` sends the node's Timeout (`nodeCallTimeoutMs`, the same value the canvas applies); the proxy waits that long (`a2aInvokeLimitMs`: held to 600 s, 240 s when unsent), for the whole answer when streamed, and lets the timer go when the stream ends.
+- The remote call follows the caller's request: a stopped run drops it.
+- A timeout answers 504 *The remote agent did not answer within N s, the node's Timeout.*, also when the body was cut while being read; the client says the same when its own timer fires first, and a stream cut by the Timeout or a Stop returns that failure instead of throwing.
+- Swarm nodes guide: what the A2A node waits for, Discover's 10 s, public addresses only, and that a deployed run fails at the node under its On failure setting.
+- `a2aInvokeTimeout.test.ts` (7 tests) drives the route's handler with fake timers and a fake remote agent: an answer at 75 s under a 120 s Timeout, a 504 at 30 s, a stream sending for 120 s, and a caller that leaves.
+
 ### 2026-12-08 — R651: a gateway call that failed after the early headers came back empty
 
 **Why this round.** Found reading the AI Gateway guide against `src/utils/gateway/api.server.ts`, field by field: the gateway reads `/api/chat`'s stream with its own parser, and that parser has no case for the `event: error` R481 added.
