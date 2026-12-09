@@ -4991,6 +4991,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "async",
       "at_capacity",
       "entrypoint",
+      "entrypoint_missing",
       "error",
       "inputs",
       "not_permitted",

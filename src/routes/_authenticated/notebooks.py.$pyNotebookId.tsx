@@ -53,6 +53,7 @@ import { useSharedFlight } from "@/lib/singleFlight";
 import { cellRunKey } from "@/lib/cellRunKey";
 import { useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { makeSaveQueue, readGuardedSave } from "@/lib/guardedSave";
+import { notebookCode } from "@/lib/notebookEntrypoint";
 
 export const Route = createFileRoute("/_authenticated/notebooks/py/$pyNotebookId")({
   component: PyNotebookPage,
@@ -688,6 +689,7 @@ function PyNotebookPage() {
         onOpenChange={setPublishOpen}
         notebookId={pyNotebookId}
         token={session?.access_token ?? ""}
+        code={cells ? notebookCode(cells) : undefined}
       />
       <NotebookGitDialog
         open={gitOpen}

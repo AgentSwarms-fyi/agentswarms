@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R675: a published notebook calling a function it lacks
+
+**Why this round.** The notebooks publishing guide, read against `PublishNotebookDialog`, `notebook.run.ts` and `docker/notebook-runtime/batch_runner.py` during the 1.8.0 rebuild of 8080.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A missing entrypoint answered like a working one | S3 | `_run` does `fn = ns.get(ENTRYPOINT)` and returns None when nothing has the name, so `/api/notebook/run` answered 200 with `result: null`. The dialog fills in `entrypoint`; a notebook published without defining it (or with a typo) answered every call that way, with nothing to tell it from a function that returned None |
+| The guide promised the last expression | S4 | "Leave it empty to run the notebook top to bottom and return the last expression instead" (the key table's migration comment says the same). The runner returns None without an entrypoint: the result is null |
+
+**What changed.** `src/lib/notebookEntrypoint.ts`: `notebookCode` (the code cells joined as the runner gets them, now also what `notebook.runtime.source` serves) and `definesName` (a def, async def, class, assignment or import of the name, at any indentation; errs towards defined). `notebook.run.ts` reads the owner's notebook and refuses `422 entrypoint_missing` with what to do, after the limits and before the usage count and any sandbox. The dialog, given the page's cells, warns under the field as the name is typed, and its hint says an empty entrypoint gives an empty result. The guide's field text and status table follow. `notebookEntrypoint.test.ts` (10).
+
+**Not changed.** The runner itself: it is shared with ETL, ML and Spark runs, where code at top level and no `entrypoint` is a pipeline that works today; failing it there would break them. No last-expression result was added for the same reason. Not driven end to end on 8080: that needs a notebook API key, which is the owner's to create.
+
 ### 2026-12-09 — R674: every answer from a user's server read with a size
 
 **Why this round.** R671 found the A2A proxy reading remote bodies whole; the same read was everywhere a user names a server. Taken on by request.

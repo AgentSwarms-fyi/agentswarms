@@ -28,6 +28,7 @@ import {
 } from "@/utils/notebookRuntime/config.server";
 import { sessionCapRefusal } from "@/utils/notebookRuntime/sessionCaps";
 import { hashNotebookApiKey } from "@/utils/notebookApiKeys";
+import { definesName, entrypointMissingMessage, notebookCode } from "@/lib/notebookEntrypoint";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -108,6 +109,35 @@ export const Route = createFileRoute("/api/notebook/run")({
           "api",
         );
         if (capped) return json(capped, 429);
+
+        // R675: a key naming a function the notebook does not define ran the
+        // notebook and answered 200 with `result: null` (the runner finds
+        // nothing by that name and returns None), so a caller could not tell
+        // a missing entrypoint from one that returned nothing. Refused here,
+        // before a sandbox starts, from the code the runner would be given.
+        if (key.entrypoint && key.notebook_id) {
+          const { data: nb } = await supabaseAdmin
+            .from("user_python_notebooks")
+            .select("cells")
+            .eq("id", key.notebook_id)
+            .eq("user_id", key.user_id)
+            .maybeSingle();
+          if (!nb) {
+            return json(
+              {
+                error: "notebook_missing",
+                message: "The notebook this key runs no longer exists.",
+              },
+              404,
+            );
+          }
+          if (!definesName(notebookCode(nb.cells), key.entrypoint)) {
+            return json(
+              { error: "entrypoint_missing", message: entrypointMissingMessage(key.entrypoint) },
+              422,
+            );
+          }
+        }
 
         let body: { inputs?: Record<string, unknown>; async?: boolean } = {};
         try {

@@ -28,6 +28,7 @@ import {
   type NbApiKeyRow,
 } from "@/utils/notebookApiKeys.functions";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { definesName } from "@/lib/notebookEntrypoint";
 
 function CopyRow({ text, mono = true }: { text: string; mono?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -60,11 +61,14 @@ export function PublishNotebookDialog({
   onOpenChange,
   notebookId,
   token,
+  code,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   notebookId: string;
   token: string;
+  /** The notebook's code cells, joined as the runner joins them (R675). */
+  code?: string;
 }) {
   const listFn = useServerFn(nbApiKeysList);
   const createFn = useServerFn(nbApiKeyCreate);
@@ -199,8 +203,16 @@ export function PublishNotebookDialog({
                 className="h-8"
               />
               <p className="text-[10px] text-muted-foreground">
-                Called with the request body. Leave empty to run the notebook top to bottom.
+                Called with the request body; what it returns is the answer. Leave empty to run the
+                notebook top to bottom, with an empty result.
               </p>
+              {/* R675: a call to a function the notebook lacks is refused. */}
+              {code !== undefined && entrypoint.trim() !== "" && !definesName(code, entrypoint) && (
+                <p className="text-[10px] text-warning" role="status">
+                  This notebook defines no function named {entrypoint.trim()}, so a call with this
+                  key would be refused until it does.
+                </p>
+              )}
             </div>
           </div>
           <Button size="sm" onClick={create} disabled={busy} className="gap-1.5">

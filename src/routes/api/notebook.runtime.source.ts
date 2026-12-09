@@ -10,6 +10,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifySessionToken } from "@/utils/notebookRuntime/token.server";
+import { notebookCode } from "@/lib/notebookEntrypoint";
 import type { LakeManifest } from "@/utils/lakehouse/sandboxLake.server";
 
 function json(status: number, body: unknown): Response {
@@ -18,8 +19,6 @@ function json(status: number, body: unknown): Response {
     headers: { "Content-Type": "application/json" },
   });
 }
-
-type Cell = { type?: string; source?: string };
 
 /** Only `{{secret:NAME}}` may become an env value — never a literal. */
 const SECRET_BINDING_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(\{\{\s*secret:[A-Za-z][A-Za-z0-9_]*\s*\}\})$/;
@@ -466,11 +465,8 @@ async function handle(request: Request): Promise<Response> {
     .maybeSingle();
   if (!nb) return json(404, { error: "Notebook not found" });
 
-  const cells = Array.isArray(nb.cells) ? (nb.cells as Cell[]) : [];
-  const code = cells
-    .filter((c) => c && c.type === "code" && typeof c.source === "string")
-    .map((c) => c.source)
-    .join("\n\n");
+  // R675: the same join the published-run check reads (lib/notebookEntrypoint).
+  const code = notebookCode(nb.cells);
 
   return json(200, { code, entrypoint: session.entrypoint ?? null });
 }

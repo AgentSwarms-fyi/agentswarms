@@ -14,7 +14,17 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **A published notebook says when its key calls a function it does not
+  define** (R675). The notebook ran and the call answered 200 with an
+  empty `result`, the same as a function that returned nothing. The
+  Publish dialog fills in `entrypoint`, so a notebook published without
+  defining that function answered every call this way. Such a call is
+  now refused with `422 entrypoint_missing`, before a sandbox starts.
+  The dialog warns as the name is typed. The publishing guide also no
+  longer says an empty entrypoint returns the last expression: the
+  notebook runs, and the result is empty.
 
 ## 1.8.0 — 2026-12-09
 

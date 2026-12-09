@@ -119,7 +119,7 @@ function NotebooksPublishingPage() {
             required: false,
             default: <C>entrypoint</C>,
             limits: "At most 120 characters",
-            body: "The function called with the request body. Leave it empty to run the notebook top to bottom and return the last expression instead.",
+            body: "The function called with the request body; what it returns is the answer's result. Leave it empty to run the notebook top to bottom for what it does: the result is then null. The dialog warns when the notebook defines no function by the name typed, and a call with such a key is refused (422).",
           },
         ]}
       />
@@ -169,6 +169,14 @@ function NotebooksPublishingPage() {
             <>
               The server runtime is off (<C key="a">runtime_disabled</C>), or the notebook&apos;s
               owner has no access to it (<C key="b">not_permitted</C>)
+            </>,
+            "error (the code), message",
+          ],
+          [
+            "422",
+            <>
+              The notebook defines no function by the key&apos;s entrypoint name (
+              <C key="a">entrypoint_missing</C>); nothing is started
             </>,
             "error (the code), message",
           ],
