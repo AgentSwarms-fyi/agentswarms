@@ -121,8 +121,9 @@ describe("integration tests reach user-supplied hosts through the SSRF guard", (
     // Every credential test dials a base_url / endpoint / instance_url the
     // USER typed, from inside the server's network.
     expect(src).toMatch(/export async function guardedFetch/);
+    // R674: and with a size, as every answer from a user's server is read whole.
     expect(src).toMatch(
-      /return safeFetch\(url, \{ \.\.\.init, signal: AbortSignal\.timeout\(timeoutMs\) \}\)/,
+      /return safeFetch\(url, \{\s*\.\.\.init,\s*signal: AbortSignal\.timeout\(timeoutMs\),\s*maxBodyBytes: OUTBOUND_MAX_BODY_BYTES,\s*\}\)/,
     );
   });
 
