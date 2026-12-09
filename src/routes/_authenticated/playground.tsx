@@ -3161,19 +3161,19 @@ function ChatSidebar({
                 {g.chats.map((c) => (
                   <div
                     key={c.id}
-                    className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-md py-1 pl-3 pr-1 text-sm cursor-pointer transition-colors ${
+                    className={`group relative grid min-h-10 grid-cols-[minmax(0,1fr)] items-center rounded-md text-sm transition-colors ${
                       activeConvo === c.id
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted"
                     }`}
-                    onClick={() => onSelect(c.id)}
                   >
                     {editingId === c.id ? (
+                      // The whole row to type in: Rename and Delete are put
+                      // away meanwhile (Enter saves, Escape abandons).
                       <input
                         autoFocus
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
-                        onClick={(e) => e.stopPropagation()}
                         onBlur={commit}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") commit();
@@ -3181,46 +3181,61 @@ function ChatSidebar({
                         }}
                         maxLength={80}
                         aria-label={`Rename ${c.title}`}
-                        className="min-w-0 rounded border border-border bg-background px-1.5 py-0.5 text-sm text-foreground outline-none focus:border-primary"
+                        className="mx-1 min-w-0 rounded border border-border bg-background px-2 py-1 text-sm text-foreground outline-none focus:border-primary"
                       />
                     ) : (
-                      <span className="min-w-0 truncate" title={c.title}>
-                        {c.title}
-                      </span>
+                      // A button, so a chat opens from the keyboard too (the
+                      // row was a div: Tab reached only Rename and Delete).
+                      // It is the full row. The title gives up the corner
+                      // for Rename and Delete only while they show: on a
+                      // touch screen always, elsewhere while the row is
+                      // pointed at or holds the focus. They had kept that
+                      // corner even when hidden, so a title was cut a third
+                      // of the way short.
+                      <button
+                        type="button"
+                        onClick={() => onSelect(c.id)}
+                        aria-current={activeConvo === c.id ? "true" : undefined}
+                        className="flex min-w-0 self-stretch items-center rounded-md py-1 pl-3 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:pr-18 group-focus-within:pr-18 [@media(hover:none)]:pr-18"
+                      >
+                        <span className="min-w-0 truncate" title={c.title}>
+                          {c.title}
+                        </span>
+                      </button>
                     )}
-                    <div className="flex shrink-0 items-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Rename ${c.title}`}
-                        title="Rename chat"
-                        className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-muted hover:text-foreground"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingId(c.id);
-                          setDraft(c.title);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${c.title}`}
-                        title="Delete chat"
-                        // Quiet until the row is pointed at, as Rename is; a touch
-                        // screen has no pointing, so there it always shows.
-                        className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(c.id);
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    {editingId !== c.id && (
+                      // Over the row's right end, taking no room until shown.
+                      // Shown together: one hidden beside the other was a
+                      // blank square a tap could still land on (Rename, on a
+                      // touch screen).
+                      <div className="absolute inset-y-0 right-1 flex items-center transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Rename ${c.title}`}
+                          title="Rename chat"
+                          className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => {
+                            setEditingId(c.id);
+                            setDraft(c.title);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${c.title}`}
+                          title="Delete chat"
+                          className="h-8 w-8 shrink-0 rounded-md p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => onDelete(c.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
