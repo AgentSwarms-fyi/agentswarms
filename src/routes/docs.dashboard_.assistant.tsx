@@ -61,8 +61,8 @@ function DashboardAssistantDoc() {
             finds.
           </>,
           <>
-            For a run or a pause it asks for, the approvals inbox: <strong>Pending approvals</strong>{" "}
-            in the top bar, where your yes makes the change.
+            For a run or a pause it asks for, the approvals inbox:{" "}
+            <strong>Pending approvals</strong> in the top bar, where your yes makes the change.
           </>,
         ]}
       />

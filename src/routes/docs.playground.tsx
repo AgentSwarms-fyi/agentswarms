@@ -400,9 +400,9 @@ function PlaygroundDoc() {
                 />
                 <p className="mt-3">
                   To see only one step across all your questions, pick it under{" "}
-                  <strong>All sources</strong>; every SQL step, say, shows how large the prompt
-                  that writes the query is. Rows written before the steps were named (in an
-                  earlier release) stay <em>BI Agent: Generic</em>.
+                  <strong>All sources</strong>; every SQL step, say, shows how large the prompt that
+                  writes the query is. Rows written before the steps were named (in an earlier
+                  release) stay <em>BI Agent: Generic</em>.
                 </p>
                 <p className="mt-3">
                   About 4,300 tokens in all, three times the agent&apos;s turn. The plan step
