@@ -3209,6 +3209,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/api/slack/command",
       "/ask",
       "/models",
+      "/webhook/",
+      ":parameter",
       "BLOCK_PRIVATE_NETWORK_FETCH",
       "FIRECRAWL_API_KEY",
       "T01AB2CD3EF",

@@ -109,6 +109,35 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-09 — R674: every answer from a user's server read with a size
+
+**Why this round.** R671 found the A2A proxy reading remote bodies whole; the same read was everywhere a user names a server. Taken on by request.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Whole-body reads of user-named servers | S2 | 23 connector modules through `connectorFetch`, the catalog crawler, Glue, S3 and Azure listings, the GitLab exporter, knowledge-base sources (two of them on plain `fetch`), connection tests (`guardedFetch`, `providerTestFetch`) and the MCP probe read with `.json()` / `.text()` / `.arrayBuffer()`: until the server ended the body, all of it in memory. Timers bounded time, not size |
+| The MCP reader's cap bounded nothing | S3 | `readRpcBody` read a JSON body with `res.text()` and compared it with `maxChars` afterwards; most callers gave no cap at all. The endpoint's comment said its 8 MB cap held while reading |
+| The page fetcher's limit came after the read, and so did its timer's end | S3 | `nativeScrape` cleared its timer straight after `safeFetch`, then `arrayBuffer()`'d a page with no declared length, then compared it with its 8 MB limit |
+| A sample trusted the Range | S4 | `sampleObject` / `azureSampleObject` asked for 128 KB and read whatever came, the whole object from a server that ignores Range |
+| The picture fetch for reports | S4 | Checked its 5 MB after reading a body with no declared length whole |
+
+**What changed.** `src/utils/http/bodyCap.ts`: `capResponseBody` passes a body through a counter that errors past the cap (`ResponseTooLargeError`, from `tooLarge.ts`, which imports nothing so the browser-bundled MCP reader can use it), and `readBytesPrefix` takes a body's first bytes. `safeFetch` takes `maxBodyBytes`; `connectorFetch` gives 128 MB unless told otherwise; `guardedFetch` and `providerTestFetch` 16 MB; catalog, storage and GitLab 64 MB; sources and the page fetcher 32 MB and 8 MB; the report picture 5 MB; the HTTP node reads the 200,000 characters it keeps. `readRpcBody` reads JSON as it arrives and holds callers without a cap to 32 MB, throwing past it. The page fetcher's timer runs until the page is read. The Integrations guide's outbound callout states the sizes, checked against the constants. `responseBodyCaps.test.ts` (28).
+
+**Not changed.** Model replies (`providerFetch` outside tests), notebook and file transfers that stream, and calls to fixed provider hosts (the web-search APIs, GitHub's API) are not given a size.
+
+### 2026-12-09 — R673: the n8n tool called an endpoint n8n does not have
+
+**Why this round.** Found in R669; taken on by request once n8n's docs and source had been read for what an outside caller can do.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every run failed | S2 | `runN8nWorkflow` POSTed to `/api/v1/workflows/{id}/execute`. n8n's public API has no such path; its one run endpoint, `POST /workflows/{id}/run`, starts a manual execution from saved run data (`runData` and `destinationNode` required) and takes no input. Every agent's attempt came back as n8n's 404, passed on as the tool's error |
+| The API key went with every request | S4 | The same headers, `X-N8N-API-KEY` included, were used for the run; a webhook has no use for it |
+
+**What changed.** `src/utils/n8nWebhookRun.ts` plans the run from the workflow as `GET /api/v1/workflows/{id}` returns it: the published version's enabled `n8n-nodes-base.webhook` node (one that takes a body preferred), its `httpMethod` (n8n's defaults: GET, or GET and POST with `multipleMethods`), its `path` (no `:` parameters), `authentication` (must be `none`) and `responseMode`. The tool calls `<instance>/webhook/<path>` with no credential of ours: input as the JSON body, or as query parameters to a GET webhook; it waits 15 s, or 60 s for a trigger that answers at the end, and keeps 256 KB of the answer. An inactive workflow, no Webhook trigger, a trigger asking for credentials, route parameters or a method that cannot carry input are each refused in words before any call. n8n's own 404 from an unregistered webhook gets a hint. The list tool reads its answer with a size (16 MB). The tool description, the agent builder's line and the Integrations guide say how a workflow must be set up. `n8nWebhookRun.test.ts` (18).
+
+**Not changed.** A webhook under a custom `N8N_ENDPOINT_WEBHOOK` or a separate `N8N_WEBHOOK_URL` host is not reached (the address is the instance URL plus `/webhook`). Webhooks that ask for credentials are refused rather than given one. The agent builder's per-agent n8n *Webhook URL* and *Auth header* fields are still saved and never read by the server. None of this was run against a real n8n here: the facts come from n8n's docs and source.
+
 ### 2026-12-09 — R672: a server called connected before it was checked
 
 **Why this round.** Found while checking R670 on 8080: a test server added to fail on demand read *Active* through its own failing check.

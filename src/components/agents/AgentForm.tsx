@@ -220,7 +220,7 @@ const BUILT_IN_TOOLS: BuiltInTool[] = [
     id: "n8n_run_workflow",
     name: "n8n workflow",
     description:
-      "Trigger workflows on the user's connected n8n instance. Configure in the Workflows section below.",
+      "Start workflows on your connected n8n instance through their Webhook trigger (the workflow must be active). Limit which ones in the Workflows section below.",
     icon: Workflow,
     category: "automation",
     requiresConfig: true,

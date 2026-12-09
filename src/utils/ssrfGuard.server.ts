@@ -32,6 +32,8 @@ import { lookup } from "node:dns/promises";
 
 import { Agent } from "undici";
 
+import { capResponseBody } from "@/utils/http/bodyCap";
+
 function normalize(host: string): string {
   return host
     .toLowerCase()
@@ -310,6 +312,12 @@ export async function safeFetch(
     allowPrivateHost?: (host: string) => boolean;
     /** Route through HTTPS_PROXY / HTTP_PROXY unless NO_PROXY bypasses the hop. */
     useProxy?: boolean;
+    /**
+     * R674: the most the answer's body may be; past it reading the body
+     * rejects with ResponseTooLargeError. For a caller that reads the body
+     * whole; leave it out where a body is streamed on.
+     */
+    maxBodyBytes?: number;
   } = {},
 ): Promise<Response> {
   const {
@@ -318,6 +326,7 @@ export async function safeFetch(
     allowPrivate,
     allowPrivateHost,
     useProxy,
+    maxBodyBytes,
     headers: initHeaders,
     method: initMethod,
     body: initBody,
@@ -387,7 +396,7 @@ export async function safeFetch(
       redirect: "manual",
     });
     const isRedirect = res.status >= 300 && res.status < 400 && res.headers.has("location");
-    if (!isRedirect) return res;
+    if (!isRedirect) return maxBodyBytes ? capResponseBody(res, maxBodyBytes) : res;
     const next = new URL(res.headers.get("location")!, check.url);
     await res.body?.cancel().catch(() => {});
     ({ method, headers, body } = redirectedRequest(res.status, check.url, next, {
@@ -474,7 +483,7 @@ export function redirectedRequest(
  */
 export function providerFetch(
   rawUrl: string,
-  init: RequestInit & { maxRedirects?: number } = {},
+  init: RequestInit & { maxRedirects?: number; maxBodyBytes?: number } = {},
 ): Promise<Response> {
   return safeFetch(rawUrl, { ...init, allowPrivate: true, useProxy: true });
 }

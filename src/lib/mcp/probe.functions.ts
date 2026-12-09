@@ -46,7 +46,12 @@ async function guardedFetch(
   timeoutMs = MCP_NOTIFY_TIMEOUT_MS,
 ): Promise<Response> {
   const { safeFetch } = await import("@/utils/ssrfGuard.server");
-  return safeFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  // R674: every answer here is read whole or to its JSON-RPC reply.
+  return safeFetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+    maxBodyBytes: 16 * 1024 * 1024,
+  });
 }
 
 export const probeMcpServer = createServerFn({ method: "POST" })

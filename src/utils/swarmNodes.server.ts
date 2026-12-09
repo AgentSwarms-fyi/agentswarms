@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveSecretRefs } from "@/utils/secrets.server";
 import { safeFetch } from "@/utils/ssrfGuard.server";
+import { readTextPrefix } from "@/utils/http/readTextPrefix";
 import type { AgentToolContext } from "@/utils/tools/registry.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 
@@ -72,8 +73,13 @@ export async function runHttpNodeCore(
       body: p.method === "GET" || p.method === "DELETE" ? undefined : body,
       signal: controller,
     });
-    const text = await res.text();
-    return { ok: true, status: res.status, body: text.slice(0, 200_000) };
+    // R674: only what is kept is read; the rest of the body is let go.
+    const read = await readTextPrefix(res, 200_000);
+    if (!read.complete && read.text.length < 200_000) {
+      // Not the cap: the body broke off (the node's timeout, or the line).
+      return { ok: false, error: "The response broke off before it ended." };
+    }
+    return { ok: true, status: res.status, body: read.text };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Request failed" };
   }

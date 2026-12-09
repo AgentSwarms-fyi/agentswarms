@@ -19,6 +19,8 @@ import zlib from "node:zlib";
 
 import Papa from "papaparse";
 
+import { CATALOG_MAX_BODY_BYTES, readBytesPrefix } from "@/utils/http/bodyCap";
+
 export type ObjectStoreConfig = {
   /** Display label only — the wire protocol is identical for all of them. */
   /**
@@ -263,6 +265,8 @@ async function s3Get(
     // A cloud's own storage name resolving privately is PrivateLink or a
     // private DNS zone, allowed even under BLOCK_PRIVATE_NETWORK_FETCH (R422).
     allowPrivateHost: isCloudStorageHost,
+    // R674: listings and errors are read whole; a sample reads only its bytes.
+    maxBodyBytes: CATALOG_MAX_BODY_BYTES,
   });
 }
 
@@ -359,7 +363,9 @@ export async function sampleObject(
   if (!res.ok && res.status !== 206) {
     throw new Error(`Sampling "${key}" failed — ${await readError(res)}`);
   }
-  return Buffer.from(await res.arrayBuffer());
+  // R674: a server may ignore the Range and send the whole object; take the
+  // bytes asked for and let the rest go.
+  return readBytesPrefix(res, bytes);
 }
 
 // ── Schema inference from sampled bytes ──────────────────────────────────

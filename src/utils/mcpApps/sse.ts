@@ -1,7 +1,7 @@
 // Reading a JSON-RPC response off the wire, whether it arrived as JSON or as a
 // Streamable-HTTP SSE frame.
 //
-// This lives in its own module with NO imports because three callers need it
+// This lives in its own module with no imports (but see R674 below) because three callers need it
 // and they cannot all reach the same place: protocol.ts pulls in node:crypto,
 // and src/lib/mcp/probe.functions.ts is bundled into a client route. That
 // mismatch is why a second copy of this parser was hand-written there, and why
@@ -15,6 +15,11 @@
 // pattern could not match, the parser returned null, and EVERY response from a
 // conformant server was silently unreadable. Measured against FastMCP 3.4.5
 // behind uvicorn: a tools/list carrying two tools parsed as null.
+//
+// R674: its one import, http/tooLarge, imports nothing either, so the rule's
+// reason (anything may import this, the browser included) still holds.
+
+import { ResponseTooLargeError } from "@/utils/http/tooLarge";
 
 /** A JSON value, as a body parses to. */
 export type JsonValue =
@@ -210,13 +215,26 @@ export type RpcBody = {
  * after that on a request's stream is addressed to the caller. A stream that
  * ends without one is parsed the old way, so odd servers keep their fallback.
  */
+/** The most of one MCP answer read for a caller that sets no cap of its own (R674). */
+export const MCP_RPC_MAX_CHARS = 32 * 1024 * 1024;
+
 export async function readRpcBody(res: Response, maxChars = Infinity): Promise<RpcBody> {
   const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.includes("text/event-stream") || !res.body) {
-    const text = await res.text();
-    if (text.length > maxChars) return { text: "", message: null, oversized: true };
-    return { text, message: parseJsonOrSse(text, contentType), oversized: false };
+  // R674: a JSON body used to be read whole with res.text() and only then
+  // compared with maxChars, so the cap bounded nothing in memory, and most
+  // callers gave none. Both kinds are now read as they arrive and stopped at
+  // the cap; a caller that gave none is held to MCP_RPC_MAX_CHARS, past
+  // which the read throws ResponseTooLargeError (it would not look at
+  // `oversized`).
+  const limit = Math.min(maxChars, MCP_RPC_MAX_CHARS);
+  const tooBig = (): RpcBody => {
+    if (limit < maxChars) throw new ResponseTooLargeError(limit, "The MCP server's answer");
+    return { text: "", message: null, oversized: true };
+  };
+  if (!res.body) {
+    return { text: "", message: parseJsonOrSse("", contentType), oversized: false };
   }
+  const streaming = contentType.includes("text/event-stream");
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -226,7 +244,8 @@ export async function readRpcBody(res: Response, maxChars = Infinity): Promise<R
       const { value, done } = await reader.read();
       if (done) break;
       text += decoder.decode(value, { stream: true });
-      if (text.length > maxChars) return { text: "", message: null, oversized: true };
+      if (text.length > limit) return tooBig();
+      if (!streaming) continue;
       const { response } = pick(dataPayloads(text, true));
       if (response) return { text, message: response, oversized: false };
     }

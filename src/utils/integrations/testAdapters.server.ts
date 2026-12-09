@@ -56,12 +56,18 @@ export function clean(v: unknown): string {
 // like a local Ollama/vLLM/n8n are allowed by default; see ssrfGuard.server.ts).
 // A bounded timeout stops a slow/hostile upstream from tying up a worker.
 export const OUTBOUND_TIMEOUT_MS = 12_000;
+/** R674: what a connection test reads of an answer (a model list, a workflow list). */
+export const OUTBOUND_MAX_BODY_BYTES = 16 * 1024 * 1024;
 export async function guardedFetch(
   url: string,
   init: RequestInit = {},
   timeoutMs: number = OUTBOUND_TIMEOUT_MS,
 ): Promise<Response> {
-  return safeFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  return safeFetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+    maxBodyBytes: OUTBOUND_MAX_BODY_BYTES,
+  });
 }
 
 /**
@@ -76,7 +82,13 @@ export async function providerTestFetch(
   timeoutMs: number = OUTBOUND_TIMEOUT_MS,
 ): Promise<Response> {
   testedUrls.getStore()?.push(url);
-  return providerFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  return providerFetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+    // R674: a test reads its answer whole (a model list); model calls stream
+    // and are not given a size.
+    maxBodyBytes: OUTBOUND_MAX_BODY_BYTES,
+  });
 }
 
 /** The URLs a provider test called, so its result can say which path it took. */

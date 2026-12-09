@@ -249,7 +249,20 @@ export type ConnectorFetchOptions = {
   rand?: () => number;
   /** Injected in tests so a retry does not really sleep. */
   sleepFn?: (ms: number) => Promise<void>;
+  /**
+   * R674: the most an answer's body may be (CONNECTOR_MAX_BODY_BYTES unless
+   * given). Every connector reads its answers whole; past this the read
+   * rejects with ResponseTooLargeError rather than growing without end.
+   */
+  maxBodyBytes?: number;
 };
+
+/**
+ * What a connector may read in one answer. Generous for a page of API rows
+ * or a warehouse result held to its row limit; finite, so a server that never
+ * stops sending cannot take the process with it.
+ */
+export const CONNECTOR_MAX_BODY_BYTES = 128 * 1024 * 1024;
 
 /**
  * fetch() for third-party connectors: proxy-aware and retrying.
@@ -288,6 +301,7 @@ export async function connectorFetch(
         ...init,
         ...(dispatcher ? ({ dispatcher } as Record<string, unknown>) : {}),
         allowPrivate: true,
+        maxBodyBytes: opts.maxBodyBytes ?? CONNECTOR_MAX_BODY_BYTES,
       });
       if (attempt < attempts - 1 && isRetryableStatus(res.status)) {
         // Prefer the server's own advice over our backoff when it gives any.

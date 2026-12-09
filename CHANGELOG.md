@@ -1359,6 +1359,31 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **What a server you named sends back has a size** (R674).
+  Connectors, catalog crawlers, knowledge-base sources, connection tests,
+  the web page fetcher and the HTTP node all read a server's answer whole,
+  however much it sent. A server that never stopped sending could grow
+  the app's memory until it failed for everyone on the instance. Each
+  read now stops at a size and says so:
+  - 128 MB for an app or warehouse connector;
+  - 64 MB for a catalog, storage listing or Git host;
+  - 32 MB for a web page or source document;
+  - 16 MB for a connection test.
+
+  A sample asked for with a byte range takes only those bytes, even
+  when a server sends everything. The MCP reader's limit now holds
+  while it reads; it used to compare a JSON answer only after reading
+  all of it. The web page fetcher's timer now runs until the page is
+  read; it used to stop before the read.
+
+- **An agent can start an n8n workflow** (R673). The n8n tool asked
+  n8n's API for an endpoint the API does not have, so every run failed
+  with n8n's 404. n8n's API cannot start a workflow with input. The tool
+  now reads the workflow and calls its Webhook trigger, the way anything
+  outside n8n starts one. The workflow must be active, and its Webhook
+  must take POST (or GET), have a fixed path and ask for no credentials.
+  When one cannot be started, the agent is told why. The Integrations
+  guide describes the setup.
 - **A new MCP server is not called connected until it has been checked**
   (R672). It was saved as connected the moment it was added, so during
   its first check, which can take up to two minutes, it read _Active_,

@@ -102,10 +102,19 @@ export async function fetchPicture(url: string): Promise<Response> {
     // Picture and tile servers ask a program to say what it is (R511: a
     // point map's street tiles are fetched by the server for its PDF).
     headers: { "User-Agent": "AgentSwarms scheduled reports" },
+    // R674: the cap holds while reading; the length checks below ran only
+    // after a body with no declared length had been read whole.
+    maxBodyBytes: IMAGE_MAX_BYTES,
   });
   const len = Number(res.headers.get("content-length") ?? 0);
   if (len > IMAGE_MAX_BYTES) throw new Error("picture too large");
-  const buf = new Uint8Array(await res.arrayBuffer());
+  const buf = new Uint8Array(
+    await res.arrayBuffer().catch((e: unknown) => {
+      throw e instanceof Error && e.name === "ResponseTooLargeError"
+        ? new Error("picture too large")
+        : e;
+    }),
+  );
   if (buf.byteLength > IMAGE_MAX_BYTES) throw new Error("picture too large");
   return new Response(buf, { status: res.status, headers: res.headers });
 }

@@ -14,6 +14,7 @@
 import { isAwsRegion } from "@/lib/awsRegion";
 import { signAwsRequest } from "@/utils/aws/sigv4";
 import { safeFetch, SsrfRefusedError } from "@/utils/ssrfGuard.server";
+import { CATALOG_MAX_BODY_BYTES } from "@/utils/http/bodyCap";
 
 import type { HiveCrawl, HiveLineageEdge, HiveUnread } from "./crawl.server";
 import {
@@ -90,6 +91,8 @@ async function glueCall<T>(
         headers,
         body,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        // R674: an answer read whole has a size as well as a time.
+        maxBodyBytes: CATALOG_MAX_BODY_BYTES,
       });
     } catch (e) {
       if (e instanceof SsrfRefusedError) throw new Error(`Glue: ${e.message}`);

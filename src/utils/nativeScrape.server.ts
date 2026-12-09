@@ -195,26 +195,50 @@ export async function nativeScrape(
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
+      // R674: the limit holds while reading. The checks below ran only after
+      // a page with no declared length had been read whole.
+      maxBodyBytes: MAX_BYTES,
     });
-  } finally {
+  } catch (e) {
     clearTimeout(timer);
+    throw e;
   }
 
-  if (!res.ok) throw new Error(`Fetch failed: HTTP ${res.status}`);
+  if (!res.ok) {
+    clearTimeout(timer);
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`Fetch failed: HTTP ${res.status}`);
+  }
 
   const contentType = (res.headers.get("content-type") || "").toLowerCase();
   // Only HTML is handled here. PDFs and Office files have their own extractors
   // elsewhere in the app; sending their bytes through an HTML parser would
   // produce confident nonsense, so refuse instead and let the caller decide.
   if (contentType && !/text\/html|application\/xhtml|text\/plain|^$/.test(contentType)) {
+    clearTimeout(timer);
+    await res.body?.cancel().catch(() => {});
     throw new Error(`Unsupported content type for the built-in fetcher: ${contentType}`);
   }
 
   const declaredLength = Number(res.headers.get("content-length") || 0);
   if (declaredLength && declaredLength > MAX_BYTES) {
+    clearTimeout(timer);
+    await res.body?.cancel().catch(() => {});
     throw new Error(`Page too large (${declaredLength} bytes; limit ${MAX_BYTES})`);
   }
-  const buf = await res.arrayBuffer();
+  // R674: the timer runs until the page is read; it used to stop before the
+  // read, so a page that never ended was waited on for ever.
+  let buf: ArrayBuffer;
+  try {
+    buf = await res.arrayBuffer();
+  } catch (e) {
+    if (e instanceof Error && e.name === "ResponseTooLargeError") {
+      throw new Error(`Page too large (over ${MAX_BYTES} bytes; limit ${MAX_BYTES})`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (buf.byteLength > MAX_BYTES) {
     throw new Error(`Page too large (${buf.byteLength} bytes; limit ${MAX_BYTES})`);
   }

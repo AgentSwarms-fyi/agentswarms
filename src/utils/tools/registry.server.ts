@@ -66,6 +66,17 @@ import {
   type MemoryToolContext,
 } from "@/utils/memory/tools.server";
 import { mcpCallUrl } from "@/lib/mcp/callUrl";
+import { planN8nWebhookRun, workflowFromApi } from "@/utils/n8nWebhookRun";
+import { readTextPrefix } from "@/utils/http/readTextPrefix";
+
+/** n8n's description of one workflow: nodes, parameters, pinned data. */
+const N8N_WORKFLOW_MAX_CHARS = 8 * 1024 * 1024;
+/** n8n's list of up to 50 workflows, each with its nodes. */
+const N8N_LIST_MAX_CHARS = 16 * 1024 * 1024;
+/** What a webhook's answer may bring back into the agent's turn. */
+const N8N_RESULT_MAX_CHARS = 256 * 1024;
+/** How long a trigger that answers at the workflow's end is waited for. */
+const N8N_RESULT_WAIT_MS = 60_000;
 
 export type ToolDef = {
   type: "function";
@@ -1215,7 +1226,10 @@ export const n8nRunWorkflowTool: ToolDef = {
   function: {
     name: "n8n_run_workflow",
     description:
-      "Execute one of the user's connected n8n workflows by ID. Returns the workflow execution result. " +
+      "Start one of the user's n8n workflows by ID, through its Webhook trigger: the workflow must be " +
+      "active in n8n and start with a Webhook node. `input` is sent as the request's JSON body (or as " +
+      "query parameters to a GET webhook). Returns what the webhook answers: by default only that the " +
+      "workflow started; a webhook set to respond when the last node finishes returns that node's data. " +
       "Use when the user asks to trigger an automation, send a notification, sync data, or run a saved workflow.",
     parameters: {
       type: "object",
@@ -1226,7 +1240,8 @@ export const n8nRunWorkflowTool: ToolDef = {
         },
         input: {
           type: "object",
-          description: "JSON object passed as workflow input data.",
+          description:
+            "JSON object sent to the workflow's Webhook trigger, which hands it on as its output.",
           additionalProperties: true,
         },
       },
@@ -1365,9 +1380,15 @@ export async function runListN8nWorkflows(
       headers: cfg.headers,
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok)
-      return JSON.stringify({ error: `n8n ${r.status}: ${(await r.text()).slice(0, 200)}` });
-    const j = (await r.json()) as { data?: { id: string; name: string; active: boolean }[] };
+    // R673: the list carries every workflow's nodes; read it with a size.
+    const body = await readTextPrefix(r, N8N_LIST_MAX_CHARS);
+    if (!r.ok) return JSON.stringify({ error: `n8n ${r.status}: ${body.text.slice(0, 200)}` });
+    if (!body.complete) {
+      return JSON.stringify({
+        error: "n8n's workflow list did not arrive whole (over 16 MB, or cut off).",
+      });
+    }
+    const j = JSON.parse(body.text) as { data?: { id: string; name: string; active: boolean }[] };
     let items = (j.data || []).map((w) => ({ id: w.id, name: w.name, active: w.active }));
     if (allowList && allowList.length > 0) {
       const allow = new Set(allowList.map((s) => s.trim()).filter(Boolean));
@@ -1396,24 +1417,82 @@ export async function runN8nWorkflow(
       });
     }
   }
+  // R673: n8n's API has no endpoint that starts a workflow with input (this
+  // posted to a /execute it does not have, so every run was n8n's 404). Read
+  // the workflow through the API, then call its Webhook trigger, the way n8n
+  // is started from outside. See utils/n8nWebhookRun.
   try {
-    const r = await safeFetch(`${cfg.baseUrl}/api/v1/workflows/${encodeURIComponent(id)}/execute`, {
-      method: "POST",
+    const wfRes = await safeFetch(`${cfg.baseUrl}/api/v1/workflows/${encodeURIComponent(id)}`, {
       headers: cfg.headers,
-      body: JSON.stringify(args.input ?? {}),
       signal: AbortSignal.timeout(15_000),
     });
-    const text = await r.text();
-    if (!r.ok) return JSON.stringify({ error: `n8n ${r.status}: ${text.slice(0, 400)}` });
-    let parsed: unknown = text;
+    const wfBody = await readTextPrefix(wfRes, N8N_WORKFLOW_MAX_CHARS);
+    if (!wfRes.ok) {
+      return JSON.stringify({
+        error: `n8n ${wfRes.status} reading workflow '${id}': ${wfBody.text.slice(0, 400)}`,
+      });
+    }
+    if (!wfBody.complete) {
+      return JSON.stringify({
+        error: `n8n's description of workflow '${id}' did not arrive whole (over 8 MB, or cut off).`,
+      });
+    }
+    let wfJson: unknown = null;
     try {
-      parsed = JSON.parse(text);
+      wfJson = JSON.parse(wfBody.text);
+    } catch {
+      /* answered below */
+    }
+    const wf = workflowFromApi(wfJson);
+    if (!wf) return JSON.stringify({ error: `n8n did not describe workflow '${id}' as JSON.` });
+
+    const plan = planN8nWebhookRun(cfg.baseUrl, wf, args.input ?? {});
+    if (!plan.ok) return JSON.stringify({ error: plan.error });
+    // The API key is for n8n's API: a webhook gets no credential of ours.
+    const r = await safeFetch(plan.url, {
+      method: plan.method,
+      headers: {
+        Accept: "application/json",
+        ...(plan.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: plan.body,
+      // A trigger set to answer when the workflow ends holds the call open.
+      signal: AbortSignal.timeout(plan.waitsForResult ? N8N_RESULT_WAIT_MS : 15_000),
+    });
+    const body = await readTextPrefix(r, N8N_RESULT_MAX_CHARS);
+    if (!r.ok) {
+      const hint =
+        r.status === 404
+          ? " n8n has no live webhook there: check that the workflow is published, and that this instance serves production webhooks under /webhook on its own address."
+          : "";
+      return JSON.stringify({
+        error: `n8n ${r.status} from the webhook of '${plan.workflowName}': ${body.text.slice(0, 400)}${hint}`,
+      });
+    }
+    let parsed: unknown = body.text;
+    try {
+      parsed = JSON.parse(body.text);
     } catch {
       /* keep as text */
     }
-    return JSON.stringify({ ok: true, result: parsed });
+    return JSON.stringify({
+      ok: true,
+      workflow: plan.workflowName,
+      started_via: `${plan.method} to its Webhook trigger "${plan.nodeName}"`,
+      response: parsed,
+      ...(body.complete ? {} : { truncated: true }),
+      ...(plan.waitsForResult
+        ? {}
+        : {
+            note: "The webhook answers as soon as the workflow starts, so this is not the workflow's result.",
+          }),
+    });
   } catch (e) {
-    return JSON.stringify({ error: (e as Error).message });
+    const err = e as Error;
+    if (err.name === "TimeoutError") {
+      return JSON.stringify({ error: "n8n did not answer in time." });
+    }
+    return JSON.stringify({ error: err.message });
   }
 }
 

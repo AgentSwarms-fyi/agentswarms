@@ -21,6 +21,7 @@
 // that quietly returns [] turns "credentials revoked" into "source is fine,
 // zero documents", which deletes every synced document as remotely-removed.
 
+import { capResponseBody, SOURCE_MAX_BODY_BYTES } from "@/utils/http/bodyCap";
 import {
   fetchConfluencePage,
   listConfluencePages,
@@ -114,7 +115,11 @@ async function httpJson<T>(
   init: RequestInit & { headers?: Record<string, string> },
   provider: string,
 ): Promise<T> {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  // R674: read whole, so held to a size as well as a time.
+  const res = capResponseBody(
+    await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+    SOURCE_MAX_BODY_BYTES,
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`${provider} ${res.status}: ${body.slice(0, 300)}`);
@@ -127,7 +132,10 @@ async function httpText(
   init: RequestInit & { headers?: Record<string, string> },
   provider: string,
 ): Promise<string> {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  const res = capResponseBody(
+    await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+    SOURCE_MAX_BODY_BYTES,
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`${provider} ${res.status}: ${body.slice(0, 300)}`);
@@ -837,6 +845,8 @@ async function webGet(url: string): Promise<{ status: number; text: string; etag
   const res = await safeFetch(url, {
     signal: AbortSignal.timeout(WEB_FETCH_TIMEOUT_MS),
     headers: { "User-Agent": WEB_USER_AGENT, Accept: "text/html,application/xml;q=0.9,*/*;q=0.5" },
+    // R674: a crawled page is read whole; it has a size as well as a time.
+    maxBodyBytes: SOURCE_MAX_BODY_BYTES,
   });
   const type = (res.headers.get("content-type") || "").toLowerCase();
   const etag = res.headers.get("etag") || res.headers.get("last-modified") || "";

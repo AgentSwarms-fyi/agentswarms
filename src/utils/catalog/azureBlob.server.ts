@@ -21,6 +21,7 @@
 import { createHmac } from "node:crypto";
 import { safeFetch } from "@/utils/ssrfGuard.server";
 import { isCloudStorageHost } from "./storageNetwork";
+import { CATALOG_MAX_BODY_BYTES, readBytesPrefix } from "@/utils/http/bodyCap";
 // Called at request time only, so the cycle with objectStore.server (which
 // dispatches to this module) never runs during loading.
 import { assertStoragePath } from "./objectStore.server";
@@ -169,6 +170,8 @@ async function azureGet(
     headers,
     signal: AbortSignal.timeout(30_000),
     allowPrivateHost: isCloudStorageHost,
+    // R674: listings and errors are read whole; a sample reads only its bytes.
+    maxBodyBytes: CATALOG_MAX_BODY_BYTES,
   });
 }
 
@@ -248,5 +251,7 @@ export async function azureSampleObject(
   if (!res.ok && res.status !== 206) {
     throw new Error(`Sampling "${key}" failed — ${await readAzureError(res)}`);
   }
-  return Buffer.from(await res.arrayBuffer());
+  // R674: a server may ignore the Range and send the whole blob; take the
+  // bytes asked for and let the rest go.
+  return readBytesPrefix(res, bytes);
 }

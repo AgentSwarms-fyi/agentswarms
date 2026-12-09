@@ -421,6 +421,37 @@ function IntegrationsDoc() {
         extends to the other automation platforms configurable per-agent in the Agent Builder
         (Activepieces, Node-RED, Windmill, Temporal, Airflow, Zapier, Make, or a plain webhook).
       </P>
+      <P>
+        n8n&apos;s API has no call that starts a workflow with input, so an agent starts one the way
+        anything outside n8n does: through its Webhook trigger. The tool reads the workflow through
+        the API, takes the Webhook node of its published version, and calls that node&apos;s
+        production address, <C>/webhook/</C> and its <strong>Path</strong> on your instance URL. For
+        a workflow to be started this way:
+      </P>
+      <UL>
+        <li>It is active (published) in n8n.</li>
+        <li>
+          Its trigger is a <strong>Webhook</strong> node with an <strong>HTTP Method</strong> of
+          POST (the agent&apos;s input is the JSON body), PUT or PATCH. A GET webhook gets the input
+          as query parameters.
+        </li>
+        <li>
+          Its <strong>Path</strong> is fixed, with no <C>:parameter</C> in it.
+        </li>
+        <li>
+          Its <strong>Authentication</strong> is <em>None</em>. The API key is for n8n&apos;s API
+          and is never sent to a webhook, so a webhook that asks for credentials is refused before
+          it is called. The path is then the webhook&apos;s only key: keep n8n&apos;s random one.
+        </li>
+      </UL>
+      <P>
+        With the node&apos;s <strong>Respond</strong> set to <em>Immediately</em> (n8n&apos;s
+        default), the agent hears only that the workflow started. Set to{" "}
+        <em>When Last Node Finishes</em> or <em>Using &apos;Respond to Webhook&apos; Node</em>, it
+        waits up to 60 seconds for that answer, of which it keeps the first 256 KB. When a workflow
+        cannot be started, the agent is told why, such as that the workflow is not active or has no
+        Webhook trigger.
+      </P>
 
       <H2 id="mlflow">MLflow tracking servers</H2>
       <P>
@@ -573,7 +604,11 @@ function IntegrationsDoc() {
         included, is always refused, at every redirect. Private and loopback addresses are allowed,
         because a database on your own network is the normal case, unless the operator sets{" "}
         <C>BLOCK_PRIVATE_NETWORK_FETCH</C>. Such a database must be reachable from wherever the app
-        runs — see <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink>.
+        runs — see <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink>. An answer read
+        whole from a server you named also has a size: 128 MB for an app or warehouse connector, 64
+        MB for a catalog, storage listing or Git host, 32 MB for a web page or source document, and
+        16 MB for a connection test. A larger answer fails with{" "}
+        <em>The server&apos;s answer is larger than …, so it was not read.</em>
       </Callout>
 
       <NextPrev current="/docs/integrations" />

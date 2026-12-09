@@ -55,6 +55,7 @@ import { crawlGlue, glueHosts, type GlueConfig } from "./hive/glue.server";
 import type { HiveMetastoreConfig } from "./hive/metastore.server";
 import { owningRoot, splitPartitionDir, tableFormatRoots, type TableFormat } from "./lakeLayout";
 import { readTableFormat } from "./tableFormats.server";
+import { CATALOG_MAX_BODY_BYTES } from "@/utils/http/bodyCap";
 
 /**
  * DuckDB's type names, reduced to the catalog's vocabulary.
@@ -1382,6 +1383,8 @@ async function icebergGet<T>(base: string, path: string, token?: string): Promis
         ? { Accept: "application/json", Authorization: `Bearer ${token}` }
         : { Accept: "application/json" },
       signal: AbortSignal.timeout(ICEBERG_TIMEOUT_MS),
+      // R674: an answer read whole has a size as well as a time.
+      maxBodyBytes: CATALOG_MAX_BODY_BYTES,
     });
   } catch (e) {
     if (e instanceof SsrfRefusedError) throw new Error(`Iceberg: ${e.message}`);

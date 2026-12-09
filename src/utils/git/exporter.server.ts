@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
 import { isBlockedAlways, safeFetch } from "@/utils/ssrfGuard.server";
+import { CATALOG_MAX_BODY_BYTES } from "@/utils/http/bodyCap";
 import { notebookFilePath, notebookToScript, type NotebookCell } from "@/utils/git/notebookSource";
 
 export type GitProvider = "github" | "gitlab";
@@ -42,7 +43,13 @@ function gitlabBase(cfg: GitExportConfig): string {
  * so only the always-blocked tier applies (R387).
  */
 function gitlabFetch(url: string, init: RequestInit): Promise<Response> {
-  return safeFetch(url, { signal: AbortSignal.timeout(30_000), ...init, allowPrivate: true });
+  return safeFetch(url, {
+    signal: AbortSignal.timeout(30_000),
+    ...init,
+    allowPrivate: true,
+    // R674: every answer here is read whole; it has a size as well as a time.
+    maxBodyBytes: CATALOG_MAX_BODY_BYTES,
+  });
 }
 
 function gitlabProjectId(cfg: GitExportConfig): string {
