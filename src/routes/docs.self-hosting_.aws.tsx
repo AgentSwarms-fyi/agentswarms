@@ -109,7 +109,7 @@ function SelfHostingAwsPage() {
         <li>
           For <C>eks</C>: nothing more. Terraform installs the charts itself.
         </li>
-        <li>A published release, such as 1.7.0.</li>
+        <li>A published release, such as 1.8.0.</li>
         <li>
           A region with Graviton instances. <C>region</C> defaults to <C>us-east-1</C>, and every
           size runs on ARM64 (<C>t4g</C> for <C>dev</C>, <C>r7g</C> and <C>m7g</C> above it), which
@@ -129,7 +129,7 @@ function SelfHostingAwsPage() {
       <H2 id="deploy">Deploy</H2>
       <Code lang="bash">{`cd deploy/aws/terraform/ecs        # or vm, or eks
 terraform init
-terraform apply -var release=1.7.0 -var admin_email=you@example.com -var size=dev -var deletion_protection=false`}</Code>
+terraform apply -var release=1.8.0 -var admin_email=you@example.com -var size=dev -var deletion_protection=false`}</Code>
       <P>
         <C>size</C> picks a tier from <C>deploy/aws/spec/sizes.json</C>. Every value in a tier can
         be overridden. For a team of a few, <DocLink to="#tiny">one machine</DocLink> costs less
@@ -269,7 +269,7 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
       <H3 id="tiny-before">Before you begin</H3>
       <UL>
         <li>An AWS account and a role with administrator rights, and Terraform 1.6 or later.</li>
-        <li>A published release, such as 1.7.0, and an e-mail address for the first admin.</li>
+        <li>A published release, such as 1.8.0, and an e-mail address for the first admin.</li>
         <li>
           Optional: a domain. Without one, CloudFront&apos;s <C>*.cloudfront.net</C> name serves it.
         </li>
@@ -281,7 +281,7 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
       <H3 id="tiny-deploy">Deploy it</H3>
       <Code lang="bash">{`cd deploy/aws/terraform/tiny
 terraform init
-terraform apply -var release=1.7.0 -var admin_email=you@example.com`}</Code>
+terraform apply -var release=1.8.0 -var admin_email=you@example.com`}</Code>
       <Steps
         items={[
           {
@@ -297,7 +297,7 @@ terraform apply -var release=1.7.0 -var admin_email=you@example.com`}</Code>
                 service. About 15 minutes more. To watch it, open a shell with{" "}
                 <C>terraform output -raw connect</C> and run{" "}
                 <C>sudo tail -f /var/log/agentswarms-boot.log</C>. The last line is{" "}
-                <em>AgentSwarms 1.7.0 is running at</em> and the address.
+                <em>AgentSwarms 1.8.0 is running at</em> and the address.
               </>
             ),
           },
@@ -361,7 +361,7 @@ terraform apply -var release=1.7.0 -var admin_email=you@example.com`}</Code>
         one. It can be in any zone of the region:
       </P>
       <Code lang="bash">{`aws ec2 describe-snapshots --owner-ids self   --filters Name=tag:agentswarms:stack,Values=agentswarms   --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output table
-terraform apply -var release=1.7.0 -var admin_email=you@example.com   -var name=agentswarms-restored -var data_snapshot_id=snap-0123456789abcdef0`}</Code>
+terraform apply -var release=1.8.0 -var admin_email=you@example.com   -var name=agentswarms-restored -var data_snapshot_id=snap-0123456789abcdef0`}</Code>
       <P>
         The new machine finds the install on the disk and starts it at its own address. The admin
         password is the one the old install had. Point your domain at the new address, then destroy

@@ -2,7 +2,7 @@
 # variables.tf with what it does; these are the ones worth deciding.
 
 region      = "us-east-1"
-release     = "1.7.0"
+release     = "1.8.0"
 size        = "dev" # dev, small, medium, large: deploy/aws/spec/sizes.json
 admin_email = "you@example.com"
 

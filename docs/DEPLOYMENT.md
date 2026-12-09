@@ -484,7 +484,7 @@ SERVING=kserve ADMIN_EMAIL=you@corp.com ADMIN_PASSWORD='...' bash scripts/setup-
 
 ### D1a. Going to a cloud cluster: a release, or push the images first
 
-**A release needs nothing pushed.** `AGENTSWARMS_VERSION=1.7.0 bash
+**A release needs nothing pushed.** `AGENTSWARMS_VERSION=1.8.0 bash
 scripts/setup-k8s.sh` deploys that release's published, signed images from
 `ghcr.io/agentswarms-fyi` (or `AGENTSWARMS_REGISTRY`, your mirror), which any
 cluster can pull. Nothing is built (R470).
@@ -3094,10 +3094,10 @@ the backup is the way back from a migration that goes wrong.
 the installer:
 
 ```bash
-git fetch --tags && git checkout v1.7.0
+git fetch --tags && git checkout v1.8.0
 ```
 
-Then `AGENTSWARMS_VERSION="1.7.0"` in `.env`, and `bash scripts/setup.sh`
+Then `AGENTSWARMS_VERSION="1.8.0"` in `.env`, and `bash scripts/setup.sh`
 (or `setup.ps1`). With a version set, the installer pulls that release's
 signed images and starts them; it never builds. A version that cannot be
 pulled stops it, rather than building this checkout under the release's name.

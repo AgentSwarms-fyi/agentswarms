@@ -33,14 +33,14 @@ Supabase's services (GoTrue, PostgREST, storage-api) run beside the app. Realtim
   sandbox has no route to the internet, so it cannot pull from ghcr.io. Or copy
   it yourself and pass `sandbox_image_override`.
 - For `eks`: nothing more. Terraform installs the charts itself.
-- A published release, e.g. `1.7.0` (see [Releasing](../RELEASING.md)).
+- A published release, e.g. `1.8.0` (see [Releasing](../RELEASING.md)).
 
 ## Deploy
 
 ```bash
 cd deploy/aws/terraform/ecs        # or vm, or eks
 terraform init
-terraform apply -var release=1.7.0 -var admin_email=you@example.com -var size=dev -var deletion_protection=false
+terraform apply -var release=1.8.0 -var admin_email=you@example.com -var size=dev -var deletion_protection=false
 ```
 
 `size` picks a tier from [`deploy/aws/spec/sizes.json`](../../deploy/aws/spec/sizes.json):
@@ -137,7 +137,7 @@ and it is not highly available.
 ```bash
 cd deploy/aws/terraform/tiny
 terraform init
-terraform apply -var release=1.7.0 -var admin_email=you@example.com
+terraform apply -var release=1.8.0 -var admin_email=you@example.com
 terraform output url
 terraform output -raw admin_password_command | sh     # once the install has finished
 ```
@@ -192,7 +192,7 @@ region, under a new `name` (or after destroying the old stack):
 aws ec2 describe-snapshots --owner-ids self \
   --filters Name=tag:agentswarms:stack,Values=agentswarms \
   --query 'Snapshots[].[SnapshotId,StartTime,Description]' --output table
-terraform apply -var release=1.7.0 -var admin_email=you@example.com \
+terraform apply -var release=1.8.0 -var admin_email=you@example.com \
   -var name=agentswarms-restored -var data_snapshot_id=snap-0123456789abcdef0
 ```
 

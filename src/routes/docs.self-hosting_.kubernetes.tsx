@@ -127,7 +127,7 @@ kubectl -n agentswarms port-forward svc/agentswarms 8080:80`}</Code>
         images from <C>ghcr.io/agentswarms-fyi</C> (or <C>AGENTSWARMS_REGISTRY</C>, your mirror).
         Nothing is built, and any cluster can pull them:
       </P>
-      <Code lang="bash">{`AGENTSWARMS_VERSION=1.7.0 ADMIN_EMAIL=you@corp.com ADMIN_PASSWORD='...' bash scripts/setup-k8s.sh`}</Code>
+      <Code lang="bash">{`AGENTSWARMS_VERSION=1.8.0 ADMIN_EMAIL=you@corp.com ADMIN_PASSWORD='...' bash scripts/setup-k8s.sh`}</Code>
       <P>
         Without a version the images are the ones this repo builds locally. A local cluster — Docker
         Desktop, kind, minikube, k3d — shares the machine&rsquo;s image store and runs them as they

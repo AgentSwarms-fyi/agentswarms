@@ -14,6 +14,26 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.8.0 — 2026-12-09
+
+AgentSwarms 1.8.0 makes the platform easier to find your way around, and fills out machine
+learning and BI. The menu is grouped by job, search finds your own work, and new pages
+gather what you made (My work), everything that ran (Runs), every query and what it cost
+(Query history), and what you deleted (Trash, with restore). An assistant sits beside every
+page; it answers about one of your things and asks before it runs one. The handbook is
+rewritten as task pages with screenshots, tutorials done in the app, and a reference for
+every setting. Machine learning gains MLflow tracking, export and import, warm endpoints on
+KServe, pipelines on Kubeflow from your own repository, GPU training, drift on live traffic
+over time, forecasts with known-ahead drivers, and models proposed in chat and trained on
+your yes. BI gains reports with parameters, sent on a schedule; dashboards that refresh
+every few minutes; more visuals the AI can choose; charts that combine each measure its own
+way; and dashboards, reports and analyst answers that read the lake at one moment. Personal
+data is found from what a column holds, and kept out of the catalog, shares and quality
+findings. On AWS, a one-machine size and a smaller highly available one. Agents start n8n workflows through their webhook, and every answer read from a server you named has a size limit. Read Upgrading
+before you move: 32 migrations to apply in order, and a few changes in behaviour.
+
 ### Upgrading
 
 - **An AWS install at `size=dev` changes on its next apply** (R622). `dev`
