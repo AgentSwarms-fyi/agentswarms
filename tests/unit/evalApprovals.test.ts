@@ -47,7 +47,9 @@ describe("a case always stops at an approval step", () => {
 
 describe("the New eval run dialog", () => {
   it("has no approval switch, and says what happens instead", () => {
-    expect(page).not.toMatch(/aria-label="Auto-reject approval nodes"|>Auto-reject approval nodes</);
+    expect(page).not.toMatch(
+      /aria-label="Auto-reject approval nodes"|>Auto-reject approval nodes</,
+    );
     expect(page).not.toMatch(/rejectApprovals|<Switch/);
     expect(flat(page)).toContain(
       "A case that reaches an approval step ends as an error: a batch has nobody to approve it.",

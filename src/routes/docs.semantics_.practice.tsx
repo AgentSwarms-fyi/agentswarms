@@ -56,7 +56,8 @@ function SemanticsPracticePage() {
           </>,
           <>
             To share it, a super admin: grants are written under <strong>Admin → IAM</strong>, and
-            the <C>{"{{user.<key>}}"}</C> values on that page&apos;s <strong>Attributes</strong> tab.
+            the <C>{"{{user.<key>}}"}</C> values on that page&apos;s <strong>Attributes</strong>{" "}
+            tab.
           </>,
           <>
             To certify it, its source reachable: <strong>Certify</strong> re-runs every check

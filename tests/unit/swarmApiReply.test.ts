@@ -117,7 +117,9 @@ describe("the endpoint", () => {
   it("sends the callback under the event for how the run ended", () => {
     expect(route).toMatch(/deliverRunCallback\(\{[^}]*\bevent,/s);
     expect(webhook).toContain('"X-AgentSwarms-Event": opts.event ?? "swarm.run.completed"');
-    expect(webhook).not.toContain("a second callback follows when someone decides and the run completes");
+    expect(webhook).not.toContain(
+      "a second callback follows when someone decides and the run completes",
+    );
   });
 });
 

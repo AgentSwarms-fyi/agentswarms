@@ -66,9 +66,9 @@ function SemanticsExamplePage() {
             <strong>Query</strong> and <strong>History &amp; usage</strong>.
           </>,
           <>
-            For step 6, <strong>AI Analyst</strong> (also under Analysis) with a reasoning model
-            you can use. For step 7, a super admin to share the model under{" "}
-            <strong>Admin → IAM</strong>.
+            For step 6, <strong>AI Analyst</strong> (also under Analysis) with a reasoning model you
+            can use. For step 7, a super admin to share the model under <strong>Admin → IAM</strong>
+            .
           </>,
         ]}
       />
@@ -155,8 +155,9 @@ metric  order_count
       </P>
       <P>
         Then ask <strong>AI Analyst</strong> something the model covers and open the step. A step
-        the model compiled carries a badge with a shield and the model&apos;s name, and its SQL holds
-        the filters and the join. A step without the badge fell back to SQL the analyst wrote (
+        the model compiled carries a badge with a shield and the model&apos;s name, and its SQL
+        holds the filters and the join. A step without the badge fell back to SQL the analyst wrote
+        (
         <DocLink to="/docs/bi/analyst" hash="analyst-governed">
           Governed steps
         </DocLink>
@@ -167,10 +168,10 @@ metric  order_count
       <P>
         Once someone who owns the numbers has checked them, set the status in the model&apos;s
         header (it appears once the model is saved) from <strong>Draft</strong> to{" "}
-        <strong>Certify</strong>. That re-runs every validation check against the live
-        source and refuses if one fails; editing the definition later drops it back to draft. Then
-        share it under <strong>Admin → IAM</strong>, with a row filter if different readers should
-        see different slices. For a semantic model the filter names a dimension, so one grant on{" "}
+        <strong>Certify</strong>. That re-runs every validation check against the live source and
+        refuses if one fails; editing the definition later drops it back to draft. Then share it
+        under <strong>Admin → IAM</strong>, with a row filter if different readers should see
+        different slices. For a semantic model the filter names a dimension, so one grant on{" "}
         <C>region</C> filtered by <C>{"{{user.region}}"}</C> scopes every member of a group to their
         own region. See{" "}
         <DocLink to="/docs/iam" hash="attributes">
