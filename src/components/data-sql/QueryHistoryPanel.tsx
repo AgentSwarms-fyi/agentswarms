@@ -100,7 +100,7 @@ export function QueryHistoryPanel({
                   </span>
                 ) : (
                   <span className="tabular-nums">
-                    {(e.row_count ?? 0).toLocaleString()} rows
+                    {(e.row_count ?? 0).toLocaleString()} {e.row_count === 1 ? "row" : "rows"}
                     {e.duration_ms != null && ` · ${e.duration_ms}ms`}
                   </span>
                 )}

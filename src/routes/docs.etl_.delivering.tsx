@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   UL,
 } from "@/components/docs/DocsShell";
@@ -78,11 +79,19 @@ function EtlDeliveringPage() {
         Add a target node, choose <strong>SaaS tool (HubSpot, Salesforce)</strong>, and fill in its
         panel:
       </P>
+
+      <Shot
+        src="/docs-shots/etl/saas-target.png"
+        alt="A SaaS tool target in the pipeline inspector: Connection sftest · Salesforce, Object not yet picked, Rows per request 200, an empty External ID field, and the notes on upserting and on 200-record batches."
+        width={324}
+        height={586}
+        caption="A SaaS target with a Salesforce connection picked. Rows per request starts at Salesforce's cap of 200; the External ID field is the column that identifies a record."
+      />
       <FieldList
         items={[
           {
             name: "Connection",
-            body: "Your connected tools that can be written to, listed as name · HubSpot or name · Salesforce. When none can, the panel says so: HubSpot and Salesforce are the writable ones, the rest are read-only sources.",
+            body: "Your connected tools that can be written to, listed as name · HubSpot or name · Salesforce. With none connected, the panel says to connect one under Integrations → Apps; when none of yours can be written to, it says HubSpot and Salesforce are the writable ones and the rest are read-only sources.",
             required: true,
           },
           {

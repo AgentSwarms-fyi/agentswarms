@@ -879,10 +879,20 @@ async function scoreRowsSync(args: {
     explain: args.explain,
   });
   if (!started.ok) return started;
-  const deadline = Date.now() + (args.waitMs ?? 90_000);
+  return waitForRowsResult(started.predictionId, args.waitMs ?? 90_000);
+}
+
+/** What a rows run resolves to while someone waits on it. */
+type RowsWait = Awaited<ReturnType<typeof scoreRowsSync>>;
+
+const STILL_SCORING =
+  "Still scoring — the sandbox is taking longer than expected; the result appears under Predictions when it lands.";
+
+async function waitForRowsResult(predictionId: string, waitMs: number): Promise<RowsWait> {
+  const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1500));
-    const row = await refreshPrediction(started.predictionId);
+    const row = await refreshPrediction(predictionId);
     if (!row) break;
     if (row.status === "succeeded") {
       const res = row.result as {
@@ -909,13 +919,30 @@ async function scoreRowsSync(args: {
       return { ok: false, error: row.error ?? "Prediction failed", predictionId: row.id };
     }
   }
-  return {
-    ok: false,
-    pending: true,
-    predictionId: started.predictionId,
-    error:
-      "Still scoring — the sandbox is taking longer than expected; the result appears under Predictions when it lands.",
-  };
+  return { ok: false, pending: true, predictionId, error: STILL_SCORING };
+}
+
+/**
+ * Keep waiting on a rows run that outlived its first wait (R659). The first
+ * prediction after a restart starts a cold sandbox, measured at 2m 35s on
+ * 8080, and Try it used to give up at 90 s with the answer nowhere on screen:
+ * the run's row says "1 row(s)", not what was predicted. Only the person who
+ * started the run can wait on it.
+ */
+export async function awaitRowsPrediction(
+  predictionId: string,
+  userId: string,
+  waitMs = 45_000,
+): Promise<RowsWait> {
+  const { data: row } = await supabaseAdmin
+    .from("ml_predictions")
+    .select("id, user_id, kind")
+    .eq("id", predictionId)
+    .maybeSingle();
+  if (!row || row.user_id !== userId || row.kind !== ROWS_KIND) {
+    return { ok: false, error: "Prediction not found" };
+  }
+  return waitForRowsResult(predictionId, waitMs);
 }
 
 /** What predictRowsSync (and the mlPredictRows server function) resolve to. */

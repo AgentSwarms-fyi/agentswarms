@@ -43,6 +43,7 @@ import {
 import {
   DATE_PRESETS,
   filterOptions,
+  filterReachNote,
   presetRange,
   type BiCrossFilter,
   type BiFilterConfig,
@@ -53,6 +54,38 @@ import {
 } from "@/lib/biDashboards";
 import type { BiParamConfig, BiParamValues } from "@/lib/biParams";
 import { BiParamBarItems } from "@/components/bi/BiParamBar";
+
+type ReachNote = ReturnType<typeof filterReachNote>;
+
+/** How many skipped charts are named before "and N more". */
+const SKIPPED_NAMED = 6;
+
+/**
+ * Which charts on this page a filter narrows, and which it leaves as they are
+ * (R661). A filter narrows only the charts whose data has its column, and a
+ * pick that changed none of the charts in view used to look like a pick that
+ * did nothing.
+ */
+function ReachLine({ note }: { note: ReachNote }) {
+  if (!note) return null;
+  const named = note.skipped.slice(0, SKIPPED_NAMED);
+  const more = note.skipped.length - named.length;
+  return (
+    <div className="mt-1.5 space-y-0.5 border-t border-border/50 pt-1.5 text-[10px] leading-snug text-muted-foreground">
+      <p>{note.line}</p>
+      {named.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4">
+          {named.map((t, i) => (
+            <li key={`${i}-${t}`} className="truncate">
+              {t}
+            </li>
+          ))}
+          {more > 0 && <li>and {more} more</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** Footer shared by every chip: clear, save-default (owners), remove. */
 function ChipFooter({
@@ -129,6 +162,7 @@ export function BiFilterBar({
   onParamValue,
   onParamsChange,
   paramBusy = false,
+  titleOf,
 }: {
   configs: BiFilterConfig[];
   widgets: BiWidget[];
@@ -146,8 +180,12 @@ export function BiFilterBar({
   onParamsChange?: (next: BiParamConfig[]) => void;
   /** Widgets are re-running for a new parameter value. */
   paramBusy?: boolean;
+  /** A chart's title as viewers see it (tokens filled), for the reach note. */
+  titleOf?: (w: BiWidget) => string;
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  // R661: what each filter reaches on this page.
+  const reachOf = (column: string) => filterReachNote(column, widgets, titleOf);
 
   const anyActive =
     cross !== null ||
@@ -183,6 +221,7 @@ export function BiFilterBar({
             cfg={cfg}
             widgets={widgets}
             selected={state[cfg.id]?.values ?? []}
+            reach={reachOf(cfg.column)}
             onChange={(values) => onStateChange({ ...state, [cfg.id]: { values } })}
             editable={editable}
             onSetDefault={(def) => setDefault(cfg.id, def)}
@@ -194,6 +233,7 @@ export function BiFilterBar({
             cfg={cfg}
             min={state[cfg.id]?.min}
             max={state[cfg.id]?.max}
+            reach={reachOf(cfg.column)}
             onChange={(min, max) => onStateChange({ ...state, [cfg.id]: { min, max } })}
             editable={editable}
             onSetDefault={(def) => setDefault(cfg.id, def)}
@@ -205,6 +245,7 @@ export function BiFilterBar({
             cfg={cfg}
             from={state[cfg.id]?.from ?? ""}
             to={state[cfg.id]?.to ?? ""}
+            reach={reachOf(cfg.column)}
             onChange={(from, to) =>
               onStateChange({
                 ...state,
@@ -230,7 +271,17 @@ export function BiFilterBar({
         </span>
       )}
       {cross && (
-        <Badge variant="secondary" className="gap-1 text-[10px]">
+        <Badge
+          variant="secondary"
+          className="gap-1 text-[10px]"
+          title={
+            filterReachNote(
+              cross.column,
+              widgets.filter((w) => w.id !== cross.widgetId),
+              titleOf,
+            )?.line
+          }
+        >
           {cross.column}: {cross.value}
           <button
             type="button"
@@ -282,6 +333,7 @@ function SelectFilterChip({
   cfg,
   widgets,
   selected,
+  reach,
   onChange,
   editable,
   onSetDefault,
@@ -290,6 +342,7 @@ function SelectFilterChip({
   cfg: BiFilterConfig;
   widgets: BiWidget[];
   selected: string[];
+  reach: ReachNote;
   onChange: (values: string[]) => void;
   editable: boolean;
   onSetDefault: (def: BiFilterDefault | null) => void;
@@ -304,6 +357,7 @@ function SelectFilterChip({
           size="sm"
           variant={active ? "secondary" : "outline"}
           className="h-6 gap-1 px-2 text-[10px]"
+          title={reach?.line}
         >
           <ListFilter className="h-2.5 w-2.5" />
           {cfg.label || cfg.column}
@@ -336,6 +390,7 @@ function SelectFilterChip({
             );
           })}
         </div>
+        <ReachLine note={reach} />
         <ChipFooter
           onClear={() => onChange([])}
           editable={editable}
@@ -353,6 +408,7 @@ function NumFilterChip({
   cfg,
   min,
   max,
+  reach,
   onChange,
   editable,
   onSetDefault,
@@ -361,6 +417,7 @@ function NumFilterChip({
   cfg: BiFilterConfig;
   min: number | undefined;
   max: number | undefined;
+  reach: ReachNote;
   onChange: (min: number | undefined, max: number | undefined) => void;
   editable: boolean;
   onSetDefault: (def: BiFilterDefault | null) => void;
@@ -378,6 +435,7 @@ function NumFilterChip({
           size="sm"
           variant={active ? "secondary" : "outline"}
           className="h-6 gap-1 px-2 text-[10px]"
+          title={reach?.line}
         >
           <Hash className="h-2.5 w-2.5" />
           {cfg.label || cfg.column}
@@ -414,6 +472,7 @@ function NumFilterChip({
             />
           </div>
         </div>
+        <ReachLine note={reach} />
         <ChipFooter
           onClear={() => onChange(undefined, undefined)}
           editable={editable}
@@ -431,6 +490,7 @@ function DateFilterChip({
   cfg,
   from,
   to,
+  reach,
   onChange,
   editable,
   onSetDefault,
@@ -439,6 +499,7 @@ function DateFilterChip({
   cfg: BiFilterConfig;
   from: string;
   to: string;
+  reach: ReachNote;
   onChange: (from: string, to: string) => void;
   editable: boolean;
   onSetDefault: (def: BiFilterDefault | null) => void;
@@ -458,6 +519,7 @@ function DateFilterChip({
           size="sm"
           variant={active ? "secondary" : "outline"}
           className="h-6 gap-1 px-2 text-[10px]"
+          title={reach?.line}
         >
           <CalendarDays className="h-2.5 w-2.5" />
           {cfg.label || cfg.column}
@@ -503,6 +565,7 @@ function DateFilterChip({
             className="h-7 text-xs"
           />
         </div>
+        <ReachLine note={reach} />
         <ChipFooter
           onClear={() => onChange("", "")}
           editable={editable}

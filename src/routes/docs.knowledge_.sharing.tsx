@@ -7,6 +7,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -79,9 +80,19 @@ function KnowledgeSharingPage() {
       <P>
         Connected sources add a second, finer layer: <em>within</em> a collection someone can
         already see, which of its synced documents may they retrieve? Each connected source picks
-        one of three scopes, enforced at retrieval — vector and keyword paths alike, before any
-        reranking model sees the text:
+        one of three scopes, under <strong>Who can retrieve these documents</strong> in the dialog{" "}
+        <strong>Connect</strong> opens on the knowledge base (<em>Connect a source</em>), or
+        <em>Edit source</em> for one already connected. The scope is enforced at retrieval — vector
+        and keyword paths alike, before any reranking model sees the text:
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/access-scope.png"
+        alt="The bottom of the Connect a source dialog for Google Drive: Folder ID under What to sync, Sync schedule set to Manual only, and the Who can retrieve these documents list open on Everyone with this KB, Only me and Match source permissions"
+        width={496}
+        height={340}
+        caption="Connecting a Google Drive folder: the scope is picked beside the sync schedule. Everyone with this KB is the default."
+      />
       <Table
         headers={["Scope", "Who retrieves the documents"]}
         rows={[

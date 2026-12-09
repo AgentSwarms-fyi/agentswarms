@@ -12,6 +12,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -133,6 +134,12 @@ function SwarmsNodesPage() {
 
       {/* ── NODE REFERENCE ── */}
       <H2 id="nodes">All eighteen node kinds</H2>
+      <P>
+        Click a node to open its inspector. Under its <strong>Label</strong>,{" "}
+        <strong>Test this node</strong> runs that node alone, as a swarm of one: type an input,
+        press <strong>Run node</strong>, and its output or its error shows in the dialog. Nothing
+        before or after it runs, so a prompt can be tried without running the whole graph.
+      </P>
 
       <H3 id="n-input">input</H3>
       <P>
@@ -238,6 +245,14 @@ function SwarmsNodesPage() {
         <C>ml_predict</C> and <C>ml_train</C>. Any other tool ticked on the node is left out of a
         deployed run without an error, so a node that needs one works on the canvas only.
       </P>
+
+      <Shot
+        src="/docs-shots/swarms/node-inspector.png"
+        alt="The Classifier agent node selected on the canvas, with its inspector open beside it: Label, Test this node, Import from agent library, Provider OpenRouter, Model openai/gpt-4o-mini, Temperature 0.10 and the start of its System prompt"
+        width={800}
+        height={711}
+        caption="An agent node's inspector, on the Customer Support Triage template. In a narrow window it opens over the canvas; Test this node runs the node alone, with an input you give it."
+      />
       <P>
         The inspector&apos;s pickers read your tables, semantic models, ML models, MCP servers and
         connected providers when it opens. A list that could not be read says so rather than
@@ -700,7 +715,7 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
           },
           {
             name: "Auth token (optional, sent as Authorization)",
-            body: "A secret picked by name, filled in by the server at run time.",
+            body: "A secret picked by name, filled in by the server at run time, and sent as Bearer and the value unless the value already starts with Bearer or Basic.",
           },
           {
             name: "Stream responses (SSE)",
@@ -717,6 +732,15 @@ name: is_urgent       type: boolean  "True if they mention a deadline"`}</Code>
         run drops the remote call too. <strong>Discover Agent Card</strong> gives each address it
         tries 10 seconds. Only public addresses are reached: a private or internal one is refused,
         because the remote answer comes back to your browser.
+      </P>
+      <P>
+        Discovery reads <C>/.well-known/agent-card.json</C>, then <C>agent.json</C>, under the
+        address you enter and then at its host&apos;s root; paste a card&apos;s own address and that
+        is tried first. A card larger than 256 KB is refused. Invoked with a card&apos;s address,
+        the node sends its messages to the <C>url</C> the card names. An answer that is not streamed
+        is held whole on the way back and may be up to 16 MB; past that the node fails and says to
+        turn on <strong>Stream responses</strong>, which passes an answer through as it arrives. A
+        refusal from the remote agent shows its status and the first 400 characters of what it said.
       </P>
       <P>
         It runs on the canvas only. In a deployed run (the API, a schedule, a workflow step) it

@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -235,6 +236,13 @@ function EtlRunningPage() {
         for those two. The choice of where clusters come from has no Reset: once saved, it stays
         until it is changed here.
       </P>
+      <Shot
+        src="/docs-shots/operations/spark-engine.png"
+        alt="Admin → Developer runtime → Data platform, Spark engine: Clusters come from set to Kubernetes — one cluster per run, the Spark image apache/spark:4.1.4-python3, Executors per run 2, Cores per executor 1, Executor and Driver memory 2048 MB each with a Reset link, and an orange line saying the backend in force is docker"
+        width={760}
+        height={578}
+        caption="Kubernetes chosen on a Docker Compose install, before saving. Each size says where its value comes from and offers a Reset. The orange line warns that the backend in force is docker, so the engine picker would show Spark as unavailable."
+      />
       <Callout kind="info" title="What keeps a per-run cluster from outliving its run">
         Executors are owned by the driver pod, so deleting the driver removes them. The driver
         carries a deadline past the run&apos;s own timeout, so the kubelet ends it even if the app
@@ -294,6 +302,14 @@ function EtlRunningPage() {
         Open the pipeline and its <strong>Settings</strong> tab; changes are kept when you select{" "}
         <strong>Save</strong>. The Run configuration card holds these:
       </P>
+
+      <Shot
+        src="/docs-shots/etl/settings.png"
+        alt="The Settings tab of the orders_incremental pipeline, Run configuration card: a Description, Engine Sandbox (pandas) — the default, Schedule Manual only, Timeout 30 minutes, Retries on failure None (fail fast), Run after (chaining) none, and an After it succeeds, also card with Build SQL models"
+        width={768}
+        height={512}
+        caption="The tutorial pipeline's Run configuration, on the defaults: the sandbox engine, no schedule, no retries, a 30-minute timeout. Save at the top keeps a change."
+      />
       <FieldList
         items={[
           {

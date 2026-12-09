@@ -109,6 +109,8 @@ import {
   parseDashTheme,
   dashSurfaceClass,
   filterWidgetRows,
+  filtersEmptied,
+  filtersSkipping,
   getDashboard,
   getMyDashboardRowFilters,
   defaultFilterState,
@@ -2004,6 +2006,7 @@ function BiProjectPage() {
                 onParamValue={(name, v) => setParamValues((cur) => ({ ...cur, [name]: v }))}
                 onParamsChange={persistParams}
                 paramBusy={paramBusy}
+                titleOf={(w) => shownTitle(w.title)}
               />
               <div
                 ref={gridWrapRef}
@@ -2045,6 +2048,14 @@ function BiProjectPage() {
                       <BiWidgetCard
                         widget={w}
                         busy={busyIds.has(id)}
+                        unfilteredBy={filtersSkipping(w, filterConfigs, filterState, crossFilter)}
+                        noRowsMatch={filtersEmptied(
+                          securedWidgets.find((x) => x.id === id) ?? w,
+                          w,
+                          filterConfigs,
+                          filterState,
+                          crossFilter,
+                        )}
                         onElementClick={handleElementClick(id)}
                         onDrillChange={(path) =>
                           setDrillPaths((prev) =>

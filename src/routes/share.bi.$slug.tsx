@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BiFilterBar } from "@/components/bi/BiFilterBar";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BiViewContext, type BiViewState } from "@/components/bi/biParamContext";
-import { pageIndexFor, resolveClick } from "@/lib/biInteract";
+import { fillTextTokens, pageIndexFor, resolveClick } from "@/lib/biInteract";
 import { parseParams } from "@/lib/biParams";
 import { DashboardGrid } from "@/components/bi/DashboardGrid";
 import {
@@ -18,6 +18,8 @@ import {
   dashSurfaceStyle,
   defaultFilterState,
   filterWidgetRows,
+  filtersEmptied,
+  filtersSkipping,
   parseDashTheme,
   parseFilters,
   parseLayout,
@@ -263,6 +265,7 @@ function PublicBiDashboardPage() {
           onStateChange={setFilterState}
           cross={cross}
           onClearCross={() => setCross(null)}
+          titleOf={(w) => fillTextTokens(w.title, viewCtx)}
         />
         <BiViewContext.Provider value={viewCtx}>
           <DashboardGrid
@@ -275,7 +278,20 @@ function PublicBiDashboardPage() {
             }
             renderItem={(id) => {
               const w = widgetById.get(id);
-              return w ? <BiWidgetCard widget={w} onElementClick={onWidgetClick(id)} /> : null;
+              return w ? (
+                <BiWidgetCard
+                  widget={w}
+                  unfilteredBy={filtersSkipping(w, filterConfigs, filterState, cross)}
+                  noRowsMatch={filtersEmptied(
+                    widgets.find((x) => x.id === id) ?? w,
+                    w,
+                    filterConfigs,
+                    filterState,
+                    cross,
+                  )}
+                  onElementClick={onWidgetClick(id)}
+                />
+              ) : null;
             }}
           />
         </BiViewContext.Provider>

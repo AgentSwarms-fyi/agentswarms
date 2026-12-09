@@ -14,6 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { chainTargetsOf, describeChain } from "@/lib/etlChain";
 import { placeNode, shouldChain } from "@/lib/etlGraphEdit";
+import { CANVAS_MIN_ZOOM } from "@/lib/swarmLayout";
 import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import { editorName } from "@/lib/editorName";
@@ -1944,51 +1945,62 @@ function CanvasBuilder({
   return (
     <div className="flex h-full min-h-0 gap-3">
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg border">
-        <div className="absolute left-2 top-2 z-10 flex gap-1">
-          <AddMenu
-            kind="source"
-            label="Source"
-            items={SOURCE_TYPES}
-            onPick={(t, l) => addNode("source", t, l)}
-          />
-          <AddMenu
-            kind="transform"
-            label="Transform"
-            items={TRANSFORM_TYPES}
-            onPick={(t, l) => addNode("transform", t, l)}
-          />
-          <AddMenu
-            kind="target"
-            label="Target"
-            items={TARGET_TYPES}
-            onPick={(t, l) => addNode("target", t, l)}
-          />
+        {/* R664: one toolbar that wraps. The add menus and Code / Eject were
+            two absolute groups pinned to opposite corners; once the inspector
+            took half an 800px window they met, and Code sat on top of Target,
+            so no target could be added (seen on 8080). Now Code / Eject drop
+            to a second row instead. The row lets drags through to the canvas
+            between the buttons. */}
+        <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap items-start gap-1">
+          <div className="pointer-events-auto flex gap-1">
+            <AddMenu
+              kind="source"
+              label="Source"
+              items={SOURCE_TYPES}
+              onPick={(t, l) => addNode("source", t, l)}
+            />
+            <AddMenu
+              kind="transform"
+              label="Transform"
+              items={TRANSFORM_TYPES}
+              onPick={(t, l) => addNode("transform", t, l)}
+            />
+            <AddMenu
+              kind="target"
+              label="Target"
+              items={TARGET_TYPES}
+              onPick={(t, l) => addNode("target", t, l)}
+            />
+          </div>
+          <div className="pointer-events-auto ml-auto flex gap-1">
+            <Button
+              size="sm"
+              variant={showCode ? "default" : "outline"}
+              aria-pressed={showCode}
+              onClick={() => setShowCode((v) => !v)}
+            >
+              <Code2 className="mr-1 h-3 w-3" /> Code
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (!compiled.ok) {
+                  toast.error(`Fix the graph first: ${compiled.error}`);
+                  return;
+                }
+                onEject(compiled.code);
+              }}
+            >
+              Eject to code
+            </Button>
+          </div>
         </div>
-        <div className="absolute right-2 top-2 z-10 flex gap-1">
-          <Button
-            size="sm"
-            variant={showCode ? "default" : "outline"}
-            aria-pressed={showCode}
-            onClick={() => setShowCode((v) => !v)}
-          >
-            <Code2 className="mr-1 h-3 w-3" /> Code
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (!compiled.ok) {
-                toast.error(`Fix the graph first: ${compiled.error}`);
-                return;
-              }
-              onEject(compiled.code);
-            }}
-          >
-            Eject to code
-          </Button>
-        </div>
+        {/* R664: starts right of the zoom controls (bottom left, 15px in, 26px
+            wide). From left-2 it sat on top of Fit View, seen on 8080 with a
+            target that had no input yet. */}
         {!compiled.ok && (
-          <div className="absolute bottom-2 left-2 right-2 z-10 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+          <div className="absolute bottom-2 left-12 right-2 z-10 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">
             {compiled.error}
           </div>
         )}
@@ -2006,6 +2018,12 @@ function CanvasBuilder({
           }
           deleteKeyCode={["Backspace", "Delete"]}
           fitView
+          // R667: Fit View stopped at React Flow's default 0.5 and cut the
+          // graph at both edges beside the inspector in a narrow window (seen
+          // on 8080 at 800px: six columns in about 445px). The swarm canvas
+          // had the same fix.
+          minZoom={CANVAS_MIN_ZOOM}
+          fitViewOptions={{ minZoom: CANVAS_MIN_ZOOM }}
           proOptions={{ hideAttribution: true }}
           colorMode={isDark ? "dark" : "light"}
         >
@@ -2133,6 +2151,8 @@ function NodePanel({
   const [saasConnections, setSaasConnections] = useState<
     { id: string; name: string; provider: string }[]
   >([]);
+  // The list came back, so an empty one means none, not "not loaded yet".
+  const [saasLoaded, setSaasLoaded] = useState(false);
   const listConnFn = useServerFn(listWarehouseConnections);
   const listSaasFn = useServerFn(listSaasConnections);
 
@@ -2168,11 +2188,12 @@ function NodePanel({
     }
     if (needsSaas && session?.access_token) {
       listSaasFn({ data: { access_token: session.access_token } })
-        .then((rows) =>
+        .then((rows) => {
           setSaasConnections(
             rows.map((r) => ({ id: r.id, name: r.name, provider: r.provider as string })),
-          ),
-        )
+          );
+          setSaasLoaded(true);
+        })
         .catch(() => {});
     }
     // The token belongs in here: without it a picker that ran before the
@@ -2877,8 +2898,15 @@ function NodePanel({
               </SelectContent>
             </Select>
           </Field>
-          {saasConnections.length > 0 &&
-          saasConnections.every((x) => !isWritableVendor(x.provider)) ? (
+          {/* FOUND IN R660: with no tool connected the list opened empty and
+              nothing said where a connection comes from. */}
+          {saasLoaded && saasConnections.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">
+              No tools connected yet. Connect HubSpot or Salesforce under Integrations → Apps, then
+              pick it here.
+            </p>
+          ) : saasConnections.length > 0 &&
+            saasConnections.every((x) => !isWritableVendor(x.provider)) ? (
             <p className="text-[11px] text-muted-foreground">
               None of your connected tools can be written to. Writable destinations are HubSpot and
               Salesforce; the rest are read-only sources.

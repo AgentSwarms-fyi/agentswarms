@@ -32,6 +32,15 @@ development branch and may be ahead of the latest tag.
   the tables. Agents with nothing ticked keep every table and connection, as
   before. No migration.
 
+- **Apply migration `20261217000000`** (R653) so `SPARK_PROVIDER` in the
+  server's environment decides where Spark runs until Admin → Developer
+  runtime saves a choice. It clears the saved provider only where it was
+  still the `static` default with no Spark Connect URL beside it; a saved
+  Kubernetes choice or endpoint is kept. Until it is applied, the provider
+  stays `static` whatever the variable says, as before, and nothing else
+  changes. The previous release reads a cleared value the same way: the
+  variable, then `static`.
+
 - **Apply migration `20261216000000`** (R576) so a dashboard can refresh
   every 5, 15 or 30 minutes. It widens what the schedule's cadence accepts;
   every existing schedule keeps its value. Until it is applied, choosing a
@@ -1350,6 +1359,194 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The A2A proxy reads a remote agent's replies with a size and a time
+  limit** (R671). It read every reply whole and kept it in memory, and
+  its two agent-card reads and its refusal read stopped their timers
+  before reading. A server named in an A2A node could therefore send a
+  card or an error that never ended, and this instance kept reading and
+  keeping it while the caller stayed connected. Now:
+  - an agent card is refused past 256 KB and gives up at 10 seconds,
+    body included;
+  - a refusal quotes the first 400 characters under the node's Timeout;
+  - an answer that is not streamed may be up to 16 MB, and past that the
+    node says to turn on **Stream responses**.
+
+  The node's guide lists the paths discovery tries and these limits.
+
+- **An MCP server card keeps the reason its last check failed** (R670).
+  A check on a server that has to start can run for nearly two minutes,
+  and when it failed the reason was shown only in a toast that closed
+  after a few seconds, leaving the card at _Error_. The card now reads
+  _Last try: …_ under its status until the next check, and drops it once
+  a check succeeds. Reloading the page clears it.
+- **A failed scheduled sync reaches your Slack, Teams, Discord or webhook
+  channel** (R669). Scheduled syncs of knowledge-base sources, SaaS sources
+  and Data Catalog crawls wrote their alerts to the notification bell only,
+  so a channel connected to hear about failures never heard of these, while
+  every other alert under the bell was posted to it. They now go the same
+  way. The Integrations guide lists what reaches a channel, and describes
+  the webhook field as the secret picker it is and its button, **Send test &
+  save**: a channel that fails the test is saved switched off.
+- **The Integrations guide states the default for private addresses**
+  (R669). It said connector endpoints on private or loopback addresses are
+  refused unless the deployment allows them. They are allowed unless the
+  operator sets `BLOCK_PRIVATE_NETWORK_FETCH`; only link-local addresses,
+  cloud instance metadata included, are always refused. The guide also no
+  longer says apps such as Jira connect only through MCP or n8n: 18 connect
+  natively under Apps.
+- **The Web search tab says whose key it holds** (R668). It said its
+  Firecrawl key powers web search and browsing "for every agent on this
+  instance", and the Integrations guide called it workspace-wide. It is the
+  key of whoever saved it, used for agents running as them; everyone sets
+  their own, and an operator who wants one for everybody sets
+  `FIRECRAWL_API_KEY`. The tab also said browsing is unavailable without a
+  key, while it falls back to the built-in reader. The guide names the
+  field by what it is now, a secret picker, and its button, **Validate &
+  Save**.
+- **Connecting an MCP server shows that it is waiting, and says why it
+  failed** (R667). Found on 8080 right after a rebuild, when the server
+  had to start first:
+  - **Connect** and **Refresh** looked idle for the whole check, up to
+    105 seconds, and a second click started a second check. Now both are
+    greyed out while it runs, the one pressed reads _Connecting…_ or
+    _Refreshing…_, and a line under them says a server that has to start
+    can take a minute or two.
+  - The check waited 12 seconds for the tool list, so a server that had
+    just started and was slow over its first list failed with _The
+    operation was aborted due to timeout_. A Refresh a minute later
+    answered in under 4 seconds. It now waits as long as this instance's
+    endpoint does (65 seconds against the endpoint's 60).
+  - _Probe failed:_ names the request and the wait (_tools/list → no answer
+    within 65s_), and a refusal carries the server's own reason
+    (_initialize → HTTP 503: The MCP server did not finish starting within
+    90s…_).
+  - The card's _last tried_ time moves; it stayed at _0s ago_.
+  - MCP Builder's Deploy tab no longer promises a start of about half a
+    minute to a server with **Extra packages**: they install on every
+    start, and one with two of them did not start within 90 seconds.
+  - On an ETL pipeline, **Fit view** shows the whole pipeline in a narrow
+    window. It stopped at React Flow's default zoom floor and cut a
+    six-column pipeline at both edges beside the step inspector.
+- **MCP endpoint sessions end** (R666). A session an outside client opens
+  on a Builder server's public endpoint was kept forever, unless the client
+  ended it itself, and it was still honoured after the server's container
+  had stopped. Now a session ends after a day unused, or as soon as the
+  container it was opened on has stopped. The next call with its id gets a
+  404, the MCP specification's signal to open a new session. A step of the
+  scheduler, every minute, deletes the sessions that are over. The MCP guide
+  says when a session ends.
+- **MCP servers do what their page and guide say** (R665). Found by
+  reading the MCP guide against the code:
+  - **Disconnect** now stops agents. It changed the card's badge and
+    nothing else: agents could still list and call the server. A call
+    naming a disconnected server is refused and says where to switch it
+    back on.
+  - A Builder server that is not public answers every call with the 404 an
+    unknown address gets, as its page promised. A missing or wrong key used
+    to get a 401, which showed the server existed.
+  - A server whose tool list comes back as an error is marked _error_. It
+    used to read connected with no tools, with the error in a green toast.
+  - An `sse://` address is called as `https://` by agents too, as the
+    connection check already did. Agents refused it, so a server shown as
+    connected failed every call. Only Streamable HTTP is supported, and the
+    Add dialog now says so.
+  - The **Idle timeout** box saves once, when you leave it or press Enter.
+    It saved on every keystroke, so typing 30 over 15 saved 3 first, and
+    it could not be emptied.
+  - The MCP guide is corrected throughout. With no server ticked an agent
+    may call any connected server, and private networks are allowed unless
+    an operator blocks them. The key check uses `initialize`; the old
+    `tools/list` example could not work without a session. The status
+    table gains its missing rows, an agent waits 15 seconds for a tool, and
+    the SDK advice now matches the image.
+- **A pipeline's Target button stays reachable in a narrow window** (R664).
+  With a node selected in an 800px window, the canvas's **Code** button
+  sat on top of **Target**, so no target could be added. **Code** and
+  **Eject to code** now drop to a second row when the canvas is too narrow
+  for both. The amber note under a graph that does not compile no longer
+  covers the canvas's **Fit view** button.
+- **Try it labels each class's bar with the class name** (R663). A
+  classifier's answer named the class as it is, _(unknown)_, while that
+  class's probability bar read _*unknown*_, the name cleaned for its
+  `proba_` column. The bars now read the class names the version was
+  trained on. The ML predictions guide says how a class becomes a column
+  name, for anyone querying a scored table.
+- **The Workbench names the table the Catalog opened** (R662). After
+  **Query in Workbench** on a local table, the badge beside **SQL editor**
+  still named the sample table (saas_sales) while the query read another.
+  That badge is the table a metric saved from the BI agent is filed under,
+  so such a metric went to the wrong table. The badge now names the table
+  the query reads.
+- **A dashboard filter says which charts it narrows** (R661). A filter
+  narrows only the charts whose data has its column, and nothing said so:
+  picking Region = Europe on the Global Health Outcomes sample changed none
+  of the charts on screen, which looked like a filter that did nothing. Now
+  a filter's chip says how many of the page's charts it narrows and names
+  the others (_Narrows 2 of the 5 charts on this page. Not these, which
+  have no Region column: …_), and while something is picked, each chart it
+  skips reads **Not filtered by Region**, with the reason on hover; on a
+  card too narrow for the words it is a small icon, so the chart keeps its
+  title. A click
+  that filters the other charts does the same. A chart the picks leave with
+  no rows now reads _No rows match the filters picked_, where it used to say
+  _No data snapshot — run or refresh this widget_, which sent people to
+  refresh a chart that was fine. In the editor, on shared links and in
+  embeds.
+- **A pipeline's SaaS target says where its connections come from** (R660).
+  With no HubSpot or Salesforce connected, the target's **Connection** list
+  opened empty and nothing said why. It now says to connect one under
+  **Integrations → Apps**.
+- **A model's Try it shows its answer however long the sandbox takes**
+  (R659). Each prediction runs in a fresh sandbox, and the first one after
+  the app restarts starts it cold: 2 minutes 35 seconds on a test install.
+  Try it stopped waiting at 90 seconds, showed "Still scoring" in red as if
+  something had failed, and never showed the answer, which the run's line
+  under **Score a whole table** does not show either. The card now keeps
+  waiting on the same run, says "Still scoring: the sandbox is starting",
+  and shows the answer when it lands. The card's own hint and the docs now
+  say the first prediction after a restart can take a few minutes.
+- **A query the Data Catalog opens in the Workbench is recorded** (R658).
+  **Query in Workbench** in a dataset's drawer opens the Workbench and runs
+  `SELECT * … LIMIT 10`. The first time in a visit, that run left no line in
+  **Recent queries**, no `dataset.query` audit event and no entry in the
+  query log: the Workbench starts the query the moment it opens, before it
+  had read who was signed in, and each of the three quietly skipped a run
+  with no user. They now ask for the signed-in user directly. Recent queries
+  also says "1 row" for one row, not "1 rows".
+- **The Data Catalog's drawer closes when it opens the Workbench** (R657).
+  **Query in Workbench** switched to the Workbench and ran the query, but
+  the drawer stayed open on top of it, covering the editor and the results
+  until you closed it by hand.
+- **The Data Catalog's drawer shows all of its text** (R656). Clicking a
+  dataset in the catalog opens a drawer with what uses it, its checks, its
+  versions and its columns. When a dashboard or flow that uses the dataset
+  had a long description, that one line set the width of everything in the
+  drawer, so every paragraph under it was cut off at the right edge, the
+  label saying what kind of thing uses it was hidden, and so was the
+  columns table's Sample column. The drawer's text now wraps to its width.
+  In the Lakehouse's **Shares** dialog, the share name's label no longer
+  breaks over two lines in a narrow window. A model's **Try it** form
+  started a number on its training median as the arithmetic left it, so a
+  field could open on 429.00880000000006; it now opens on 429.0088. The
+  Semantic Layer's query runner showed a sum the same way (EMEA's sales read
+  1043887.0149999963); its results now read 1043887.015.
+- **The SQL editor keeps its width on a narrow window** (R590). The
+  Workbench (Data Catalog → Workbench) has three columns: the Database
+  explorer, the SQL editor with its results, and the BI agent and SQL chat
+  panel. Both side panels had fixed widths and the editor took what was left,
+  so at 1024×768 with the app menu open it was 96px wide: the source picker
+  read "Loc", the header "SQL ed", and the example query wrapped one word per
+  line until you found "Hide BI agent and SQL chat". A side panel now sits
+  beside the editor only while the editor keeps at least 20rem. When there
+  isn't room, the BI agent panel starts closed and the **BI agent** button
+  opens it over the editor; it closes with its own button or Escape, and a
+  chat in it carries on where it was. The explorer can now be folded to a
+  slim rail at any width, which also makes room for the BI agent beside the
+  editor on a 1024px window with the app menu folded. On a window too narrow
+  even for the explorer, it starts folded and opens over the editor too.
+  What you chose on a wide window is kept: a panel closed because the window
+  was narrow is not saved as closed. At 1280px and wider the Workbench is
+  laid out exactly as before.
 - **Workflows and the Lakehouse keep their main tool in a narrow window**
   (R655). Below 1024px the Workflows page stacked its three columns inside
   a fixed-height page and the graph took the shortfall: 0px tall at an

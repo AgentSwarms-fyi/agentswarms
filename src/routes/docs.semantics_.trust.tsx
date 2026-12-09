@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/semantics_/trust")({
@@ -85,6 +86,14 @@ function SemanticsTrustPage() {
         <C>COUNT(*)</C> vs <C>COUNT(DISTINCT key)</C>), and with a key declared the join measurement
         also catches fan-out an <C>INNER</C> join's dropped rows would hide from a bare row count.
       </P>
+
+      <Shot
+        src="/docs-shots/semantics/validated.png"
+        alt="The SaaS Sales model after Validate: a green Validated badge beside the Draft status in the model's header, over the Fields tab's dimensions with their SQL expressions and types"
+        width={752}
+        height={420}
+        caption="The SaaS Sales sample after Validate. The message that came with it read: All 23 checks pass — fields run, joins and grain measure as declared. Sampled values for 2 dimension(s) — save to persist them for agents. A failed check is listed under the header instead."
+      />
       <P>
         <strong>Assertions</strong> pin the numbers a model must keep producing: a metric, a set of
         absolute filters, and the expected value (with an optional tolerance). Every Validate

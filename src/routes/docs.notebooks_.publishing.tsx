@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -252,6 +253,14 @@ hits = await agentswarms.kb_search("incidents", top_k=5)`}</Code>
         of the repository (the notebooks folder at first, or any folder you name). Both kinds of
         file are read:
       </P>
+
+      <Shot
+        src="/docs-shots/notebooks/import-from-repo.png"
+        alt="The Import from repo dialog: a note that notebooks are read as .py files with # %% cells or as Jupyter .ipynb and stay linked to their file, a Folder box holding agentswarms/notebooks with a Look button, and a red line saying Connect a Git repository first, under Integrations → Git repository"
+        width={512}
+        height={314}
+        caption="Import from repo on an install with no repository connected: the dialog says where to connect one. With a repository, Look lists the notebooks in the folder."
+      />
       <UL>
         <li>
           A <C>.py</C> with <C>{`# %%`}</C> cells, as written here or by other editors (cell titles

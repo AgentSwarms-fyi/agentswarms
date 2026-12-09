@@ -676,15 +676,22 @@ describe("a notification", () => {
   });
 
   it("every writer goes through the one way in", () => {
+    // notifyUser seals through storeNotification, then posts to the owner's
+    // channels; these three wrote the bell only until R669.
     for (const f of [
       "src/utils/catalog/schedule.server.ts",
       "src/utils/kb/schedule.server.ts",
       "src/utils/saas/schedule.server.ts",
     ]) {
       const src = readFileSync(path.resolve(f), "utf8");
-      expect(src, f).toContain("await storeNotification(");
+      expect(src, f).toContain("await notifyUser(");
+      expect(src, f).not.toContain("await storeNotification(");
       expect(src, f).not.toContain('from("notifications")');
     }
+    const notify = readFileSync(path.resolve("src/utils/notify.server.ts"), "utf8");
+    expect(notify).toMatch(
+      /export async function notifyUser\([^)]*\): Promise<void> \{\s*await storeNotification\(userId, n\);\s*await mirrorToChannels\(userId, n\);/,
+    );
   });
 });
 

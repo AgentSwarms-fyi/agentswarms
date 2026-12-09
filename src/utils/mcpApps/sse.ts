@@ -252,3 +252,38 @@ export function rpcFailure(step: string, e: unknown, waitedMs: number): string {
   }
   return `${step} → ${e instanceof Error ? e.message : String(e)}`;
 }
+
+/**
+ * The reason in a JSON error body: `{message}`, `{error: {message}}` or
+ * `{error: "…"}`. Null for anything else, such as another server's HTML page.
+ */
+export function rpcBodyReason(bodyText: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bodyText);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const o = parsed as { message?: unknown; error?: unknown };
+  const nested =
+    o.error && typeof o.error === "object" ? (o.error as { message?: unknown }).message : undefined;
+  const reason = [o.message, nested, o.error].find(
+    (v): v is string => typeof v === "string" && v.trim() !== "",
+  );
+  if (!reason) return null;
+  const flat = reason.replace(/\s+/g, " ").trim();
+  return flat.length > 240 ? `${flat.slice(0, 239)}…` : flat;
+}
+
+/**
+ * A refused request, with the reason its body gives (R667).
+ *
+ * FOUND ON 8080. A server that did not start in time made Connect say
+ * "initialize → HTTP 503" and nothing more, while this instance's endpoint
+ * sends why in the body: "The MCP server did not finish starting within 90s…".
+ */
+export function rpcHttpFailure(step: string, status: number, bodyText: string): string {
+  const reason = rpcBodyReason(bodyText);
+  return reason ? `${step} → HTTP ${status}: ${reason}` : `${step} → HTTP ${status}`;
+}

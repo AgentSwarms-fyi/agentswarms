@@ -56,6 +56,7 @@ import { useRecordOpened } from "@/hooks/use-object-marks";
 import { saveFailureText, useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { fingerprintOf } from "@/lib/definitionFingerprint";
 import { mcpSourceDefinition } from "@/lib/mcpSource";
+import { hasExtraPackages } from "@/lib/mcp/requirements";
 import { cn } from "@/lib/utils";
 import { generateMcpServer } from "@/lib/mcpCodegen";
 import { isUnrestrictedKey, toolScopeLabel } from "@/lib/mcpKeyScope";
@@ -714,6 +715,23 @@ function DeployTab({
 
   const bindings = app.secret_refs ?? [];
 
+  // R665: the box was bound to the stored value and saved on every keystroke,
+  // so typing 30 over 15 saved 3 and then 30, and it could not be emptied to
+  // type a new number. It now holds what is typed and saves once, on leaving
+  // the box or Enter; an out-of-range number goes back to the saved one.
+  const [ttlDraft, setTtlDraft] = useState<string | null>(null);
+  const commitTtl = () => {
+    if (ttlDraft === null) return;
+    const n = Number(ttlDraft);
+    setTtlDraft(null);
+    if (!Number.isInteger(n) || n < 1 || n > 1440) {
+      if (ttlDraft.trim() !== "")
+        toast.error("Idle timeout is a whole number of minutes, 1 to 1,440.");
+      return;
+    }
+    if (n !== app.idle_ttl_minutes) void onPatch({ idle_ttl_minutes: n });
+  };
+
   return (
     <div className="space-y-5">
       {app.status === "error" && app.deploy_error && (
@@ -735,7 +753,13 @@ function DeployTab({
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Off by default: the server starts on the first call, which waits around half a minute for
-          it, and stops again after {app.idle_ttl_minutes} minutes idle. Turn this on for
+          it
+          {/* R667: the packages install on every start. On 8080 a server with two
+              of them did not start within the endpoint's 90 s. */}
+          {hasExtraPackages(requirements)
+            ? " (longer, as the extra packages below install on every start)"
+            : ""}
+          , and stops again after {app.idle_ttl_minutes} minutes idle. Turn this on for
           latency-sensitive servers — it holds a container permanently.
         </p>
         <div className="flex items-center gap-2">
@@ -747,11 +771,14 @@ function DeployTab({
             type="number"
             min={1}
             max={1440}
-            value={app.idle_ttl_minutes}
+            step={1}
+            value={ttlDraft ?? String(app.idle_ttl_minutes)}
             disabled={app.keep_warm}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isFinite(n) && n >= 1 && n <= 1440) void onPatch({ idle_ttl_minutes: n });
+            onChange={(e) => setTtlDraft(e.target.value)}
+            onBlur={commitTtl}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitTtl();
+              if (e.key === "Escape") setTtlDraft(null);
             }}
             className="h-7 w-20 text-xs"
           />

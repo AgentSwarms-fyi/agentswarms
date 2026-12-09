@@ -2,7 +2,7 @@
 // try a single row from a form the feature schema generates, and the history
 // of runs with their logs. Forecast models show their training forecast.
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Play, ScrollText, Sparkles, Table2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import {
+  mlAwaitRowsPrediction,
   mlCancelPrediction,
   mlListPredictions,
   mlListSources,
@@ -30,6 +31,8 @@ import {
 import type { MlModelRow, MlVersionRow } from "@/utils/ml/access.server";
 import type { MlPredictionRow, MlRowsPredictResult } from "@/utils/ml/predict.server";
 import { ML_JOB_LIVE, type MlFeatureSchemaEntry, type MlForecastPoint } from "@/utils/ml/types";
+import { tryItStartValue } from "@/lib/mlTryIt";
+import { probaBars, trainedClasses } from "@/lib/mlClassLabels";
 import { JobStatusChip } from "@/components/ml/mlUi";
 import { fmtDuration, fmtInt, relTime } from "@/components/ml/mlFormat";
 import { ML_DRIFT_MODERATE, type MlContribution, type MlDrift } from "@/utils/ml/types";
@@ -338,25 +341,23 @@ function TryIt({
   onDone: () => void;
 }) {
   const predictFn = useServerFn(mlPredictRows);
+  const awaitFn = useServerFn(mlAwaitRowsPrediction);
   const schema = (version.feature_schema ?? []) as MlFeatureSchemaEntry[];
   const features = schema.filter((e) => e.role === "feature");
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      features.map((f) => [
-        f.name,
-        f.dtype === "numeric"
-          ? String(f.median ?? f.min ?? 0)
-          : f.dtype === "categorical"
-            ? (f.categories?.[0] ?? "")
-            : f.dtype === "boolean"
-              ? "true"
-              : f.dtype === "datetime"
-                ? new Date().toISOString().slice(0, 10)
-                : "",
-      ]),
-    ),
-  );
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return Object.fromEntries(features.map((f) => [f.name, tryItStartValue(f, today)]));
+  });
   const [busy, setBusy] = useState(false);
+  // The first wait ran out and the card is still waiting on the same run.
+  const [slow, setSlow] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [result, setResult] = useState<TryResult | null>(null);
   // Off by default: it costs a prediction per feature and skips the warm
   // endpoint, so it is a thing you ask for about a row you have to justify.
@@ -364,6 +365,7 @@ function TryIt({
 
   const run = async () => {
     setBusy(true);
+    setSlow(false);
     setResult(null);
     try {
       const row: Record<string, unknown> = {};
@@ -378,7 +380,7 @@ function TryIt({
               ? v === "true"
               : v;
       }
-      const r = await predictFn({
+      let r = await predictFn({
         data: {
           access_token: token,
           model_id: model.id,
@@ -387,22 +389,43 @@ function TryIt({
           explain,
         },
       });
+      // FOUND IN R659: the first prediction after a restart starts a cold
+      // sandbox (2m 35s on 8080). The card gave up at 90 s with a red "Still
+      // scoring" and never showed the answer, which the run's row in the list
+      // below does not show either. It waits on the same run instead.
+      const giveUpAt = Date.now() + 10 * 60_000;
+      while (!r.ok && r.pending && r.predictionId && Date.now() < giveUpAt) {
+        if (!mounted.current) return;
+        setSlow(true);
+        onDone();
+        r = await awaitFn({ data: { access_token: token, prediction_id: r.predictionId } });
+      }
+      if (!mounted.current) return;
       setResult(r);
       if (!r.ok) toast.error(r.error);
       onDone();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
-      setBusy(false);
+      if (mounted.current) {
+        setBusy(false);
+        setSlow(false);
+      }
     }
   };
 
   const pred = result?.ok ? result.rows[0] : null;
   const idx = result?.ok ? Object.fromEntries(result.columns.map((c, i) => [c, i])) : {};
+  // R663: each bar named by its class, not by its column's cleaned-up name.
   const probas = result?.ok
-    ? result.columns
-        .filter((c) => c.startsWith("proba_"))
-        .map((c) => ({ label: c.slice(6), p: Number(pred?.[idx[c]] ?? 0) }))
+    ? probaBars(
+        result.columns,
+        pred,
+        trainedClasses(version.metrics),
+        idx.prediction !== undefined && pred?.[idx.prediction] != null
+          ? String(pred[idx.prediction])
+          : null,
+      )
     : [];
 
   return (
@@ -412,7 +435,8 @@ function TryIt({
           <Sparkles className="h-4 w-4 text-primary" /> Try it
         </p>
         <p className="text-xs text-muted-foreground">
-          One row through v{version.version}. Runs in a sandbox, so allow half a minute.
+          One row through v{version.version}. Runs in a sandbox: about half a minute, and a few
+          minutes for the first prediction after a restart.
         </p>
         <div className="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
           {features.map((f) => (
@@ -478,7 +502,11 @@ function TryIt({
             </label>
           ) : null}
           {busy ? (
-            <span className="text-xs text-muted-foreground">Scoring in a sandbox…</span>
+            <span className="text-xs text-muted-foreground">
+              {slow
+                ? "Still scoring: the sandbox is starting. The answer shows here when it lands."
+                : "Scoring in a sandbox…"}
+            </span>
           ) : null}
         </div>
         {result?.ok && pred ? (

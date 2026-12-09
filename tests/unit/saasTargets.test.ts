@@ -264,6 +264,18 @@ describe("the wiring", () => {
     expect(rd("src/utils/etl/nodeDefaults.ts")).toContain('{ type: "saas", label:');
   });
 
+  // R660: with no tool connected, the Connection list opened empty and
+  // nothing said where a connection comes from.
+  it("says where to connect a tool when none is connected", () => {
+    const page = rd("src/routes/_authenticated/etl.tsx").replace(/\s+/g, " ");
+    expect(page).toContain("{saasLoaded && saasConnections.length === 0 ? (");
+    expect(page).toContain(
+      "No tools connected yet. Connect HubSpot or Salesforce under Integrations → Apps, then pick it here.",
+    );
+    // Only once the list has come back, so it never flashes while loading.
+    expect(page).toContain("); setSaasLoaded(true); })");
+  });
+
   it("documents the two implementations of one contract", () => {
     // The TypeScript reader cannot run in the sandbox and the Python one
     // cannot run in a unit test, so both exist — and both branch on the same

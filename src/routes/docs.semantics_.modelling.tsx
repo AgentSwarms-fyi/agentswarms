@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -264,6 +265,14 @@ function SemanticsModellingPage() {
         surface, not a user input.
       </Callout>
 
+      <Shot
+        src="/docs-shots/semantics/dimensions.png"
+        alt="The SaaS Sales model's Fields tab: 13 dimensions, each with a field name, a SQL expression with an Insert button and a type — order_id, order_date as a TRY_CAST of the order date with type time, contact_name, country, city, region, subregion and customer as categorical — and the Metrics card below with 10 metrics"
+        width={752}
+        height={624}
+        caption="Fields, on the SaaS Sales sample model. Each dimension is a name, the SQL that computes it and its type; order_date turns the text column into a time. Metrics follow in a card of their own."
+      />
+
       <H2 id="source">Where a model&apos;s table comes from</H2>
       <P>
         A semantic model never creates data. It binds a table that already exists and says what its
@@ -336,6 +345,13 @@ FROM   orders o
 WHERE  o.status = 'settled'
   AND  o.is_refund = false
 GROUP BY 1, 2`}</Code>
+      <Shot
+        src="/docs-shots/semantics/query-runner.png"
+        alt="The Query tab of the SaaS Sales model: total_sales and avg_profit picked under Metrics, region under Dimensions, the compiled SELECT, and three rows, EMEA 1043887.015, AMER 837850.6045 and APJ 415464.2408, with Add to dashboard"
+        width={752}
+        height={512}
+        caption="The query runner on the SaaS Sales sample: two metrics by region. The compiled SQL sits over the result, and Add to dashboard sends it on as a governed widget."
+      />
 
       <H3 id="joins">Joins — spanning a star schema</H3>
       <P>

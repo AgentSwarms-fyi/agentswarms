@@ -46,6 +46,8 @@ import {
   BookOpen,
   BarChart3,
   Plus,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Server,
@@ -123,7 +125,13 @@ import { BiModelSelect } from "@/components/bi/BiModelSelect";
 import { useBiModelPref } from "@/components/bi/biModelPref";
 import type { BiWidgetSource } from "@/lib/biDashboards";
 import { SuggestedQuestions } from "@/components/data-sql/SuggestedQuestions";
-import { readAgentPanelOpen, writeAgentPanelOpen } from "@/lib/workbenchPanel";
+import {
+  readAgentPanelOpen,
+  readExplorerOpen,
+  workbenchFit,
+  writeAgentPanelOpen,
+  writeExplorerOpen,
+} from "@/lib/workbenchPanel";
 import { SemanticLayerEditor } from "@/components/data-sql/SemanticLayerEditor";
 import { CatalogView } from "@/components/catalog/CatalogView";
 import { extractTableRefs } from "@/lib/dataCatalog";
@@ -152,7 +160,14 @@ export const Route = createFileRoute("/_authenticated/data-sql")({
 });
 
 // Seed passed from the Catalog's "Query data" into the IDE below.
-type WorkbenchSeed = { sql: string; dataSource: string; autorun?: boolean; nonce: number };
+type WorkbenchSeed = {
+  sql: string;
+  dataSource: string;
+  autorun?: boolean;
+  /** The local table a Catalog query reads: the editor's badge names it (R662). */
+  table?: string;
+  nonce: number;
+};
 
 /** SQL another page hands the workbench to open, unrun (Query history, R531). */
 export type WorkbenchDraft = { sql: string; source: string };
@@ -386,6 +401,13 @@ const SQL_FUNCS = new Set([
 const IS_MAC =
   typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
 
+// A side panel that does not fit beside the editor opens over it (workbenchFit).
+// It keeps its own width, never more than leaves a strip of the editor showing
+// so the page underneath still reads as there, and lifts off it with a shadow:
+// a hairline alone does not say that something is on top.
+const FLOATING_PANEL =
+  "absolute inset-y-0 z-30 max-w-[calc(100%-3rem)] shadow-xl shadow-slate-900/10 dark:shadow-black/40";
+
 function highlightSql(src: string): string {
   // Escape HTML first
   const esc = src.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -472,13 +494,94 @@ function DataSqlPage({
   // panel showing with the toggle saying it was hidden. It stays mounted while
   // hidden, so a chat in progress, its scroll and a half-typed question survive.
   const [agentPanelOpen, setAgentPanelOpen] = useState(true);
+  const [explorerOpen, setExplorerOpen] = useState(true);
   useLayoutEffect(() => {
     setAgentPanelOpen(readAgentPanelOpen());
+    setExplorerOpen(readExplorerOpen());
   }, []);
+
+  // NARROW WINDOWS. Both side panels have fixed widths, and the editor between
+  // them took what was left: 96px at 1024px with the app menu open. So the
+  // Workbench measures itself, and a side panel that would leave the editor under
+  // 20rem is closed until it is asked for, then floats over the editor instead of
+  // squeezing it (workbenchFit). The choices above stay the desktop's: closing a
+  // floating panel writes nothing, and a wide window shows what was chosen there.
+  const workbenchRef = useRef<HTMLDivElement>(null);
+  const [workbenchWidth, setWorkbenchWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = workbenchRef.current;
+    if (!el) return;
+    // A hidden pane (the Catalog showing) measures 0: keep the last real width.
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setWorkbenchWidth(Math.round(w));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fit = workbenchFit(workbenchWidth, explorerOpen);
+  // Whether each panel floats open. Only one floats at a time, and both start
+  // closed whenever the window gets narrow again.
+  const [agentFloatOpen, setAgentFloatOpen] = useState(false);
+  const [explorerFloatOpen, setExplorerFloatOpen] = useState(false);
+  useEffect(() => {
+    if (fit.agentBeside) setAgentFloatOpen(false);
+  }, [fit.agentBeside]);
+  useEffect(() => {
+    if (fit.explorerBeside) setExplorerFloatOpen(false);
+  }, [fit.explorerBeside]);
+  const agentShown = fit.agentBeside ? agentPanelOpen : agentFloatOpen;
+  const agentFloating = !fit.agentBeside && agentFloatOpen;
+  const explorerFloating = !fit.explorerBeside && explorerFloatOpen;
+  const explorerShown = fit.explorerBeside ? explorerOpen : explorerFloatOpen;
+  const agentToggleRef = useRef<HTMLButtonElement>(null);
+  const explorerToggleRef = useRef<HTMLButtonElement>(null);
+  const agentPanelRef = useRef<HTMLElement>(null);
+  const explorerPanelRef = useRef<HTMLElement>(null);
+
   const toggleAgentPanel = () => {
+    if (!fit.agentBeside) {
+      setExplorerFloatOpen(false);
+      setAgentFloatOpen(!agentFloatOpen);
+      return;
+    }
     const next = !agentPanelOpen;
     setAgentPanelOpen(next);
     writeAgentPanelOpen(next);
+  };
+  const toggleExplorer = () => {
+    if (!fit.explorerBeside) {
+      setAgentFloatOpen(false);
+      setExplorerFloatOpen(!explorerFloatOpen);
+      return;
+    }
+    const next = !explorerOpen;
+    setExplorerOpen(next);
+    writeExplorerOpen(next);
+  };
+  // A floating panel takes the keyboard when it opens, so Escape closes it from
+  // where focus is; closing hands focus back to the button that opened it.
+  useEffect(() => {
+    if (agentFloating) agentPanelRef.current?.focus({ preventScroll: true });
+  }, [agentFloating]);
+  useEffect(() => {
+    if (explorerFloating) explorerPanelRef.current?.focus({ preventScroll: true });
+  }, [explorerFloating]);
+  const closeFloatOnEscape = (e: React.KeyboardEvent<HTMLElement>, which: "agent" | "explorer") => {
+    if (e.key !== "Escape") return;
+    // A select or menu inside the panel renders in a portal elsewhere in the
+    // page, and its Escape still bubbles here through React: that one is its own.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    if (which === "agent" && agentFloating) {
+      setAgentFloatOpen(false);
+      agentToggleRef.current?.focus();
+    } else if (which === "explorer" && explorerFloating) {
+      setExplorerFloatOpen(false);
+      explorerToggleRef.current?.focus();
+    }
   };
   const [biTurns, setBiTurns] = useState<BiTurn[]>([]);
   const [biInput, setBiInput] = useState("");
@@ -689,6 +792,11 @@ function DataSqlPage({
     if (!seed) return;
     setDataSource(seed.dataSource);
     replaceSql(seed.sql);
+    // FOUND IN R662: the badge beside SQL editor names the table the editor
+    // is about, and Save as metric files a metric under it. A query the
+    // Catalog opened left it on whatever was there (the sample, on a first
+    // visit), so a metric saved from that query went to the wrong table.
+    if (seed.dataSource === "local" && seed.table) setActiveTable(seed.table);
     if (seed.dataSource !== "local" && !bucketIdOf(seed.dataSource)) {
       void loadWarehouseSchema(seed.dataSource);
     }
@@ -776,8 +884,14 @@ function DataSqlPage({
         let tables = await listDatasets();
         setDatasets(tables);
         setTablesError(null);
+        // A table the Catalog's query already named (R662) is kept: this
+        // load finishes after the seeded query, and picking the sample here
+        // put saas_sales on the badge over a query reading gp_schedule.
         if (tables.length > 0) {
-          setActiveTable(tables.find((t) => t.name === SAMPLE_TABLE_NAME)?.name ?? tables[0].name);
+          setActiveTable(
+            (cur) =>
+              cur ?? tables.find((t) => t.name === SAMPLE_TABLE_NAME)?.name ?? tables[0].name,
+          );
         }
         setLoadingTables(false);
 
@@ -788,7 +902,7 @@ function DataSqlPage({
             toast.success("Loaded sample datasets");
             tables = await listDatasets();
             setDatasets(tables);
-            setActiveTable(SAMPLE_TABLE_NAME);
+            setActiveTable((cur) => cur ?? SAMPLE_TABLE_NAME);
           }
         } else {
           // User already has tables — make sure every sample exists for shared use.
@@ -831,20 +945,30 @@ function DataSqlPage({
     }
   }
 
+  // FOUND IN R658: useAuth() starts empty on every mount, and the Catalog's
+  // first "Query in Workbench" mounts this page and runs its query in the same
+  // instant. That run left no Recent queries row, no audit event and no
+  // query-log entry. supabase-js waits for its own stored session, so ask it
+  // when the hook has not caught up.
+  async function signedInUserId(): Promise<string | null> {
+    if (user?.id) return user.id;
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user.id ?? null;
+  }
+
   // Audit trail: local queries never touch the server, so the browser
   // records them itself (RLS only allows inserting your own events).
   function auditLocalQuery(sqlText: string) {
-    if (!user?.id) return;
-    void supabase
-      .from("audit_events")
-      .insert({
-        user_id: user.id,
+    void signedInUserId().then(async (userId) => {
+      if (!userId) return;
+      await supabase.from("audit_events").insert({
+        user_id: userId,
         action: "dataset.query",
         resource_type: "dataset",
         resource_name: extractTableRefs(sqlText).join(", ").slice(0, 200) || null,
         detail: { sql: sqlText.slice(0, 200) },
-      })
-      .then(() => {});
+      });
+    });
   }
 
   /** Save the run to the user's history — successes and failures alike, since
@@ -855,9 +979,19 @@ function DataSqlPage({
     /** The source it ran on, when the state has not caught up (a seeded run). */
     source: string = dataSource,
   ) {
-    if (!user?.id) return;
+    void signedInUserId().then((userId) => {
+      if (userId) saveRun(userId, sqlText, outcome, source);
+    });
+  }
+
+  function saveRun(
+    userId: string,
+    sqlText: string,
+    outcome: { rowCount?: number | null; durationMs?: number | null; error?: string | null },
+    source: string,
+  ) {
     const bucket = bucketIdOf(source);
-    void recordQuery(user.id, {
+    void recordQuery(userId, {
       source: source === "local" ? "local" : "warehouse",
       // An object-store source is not a warehouse connection, and its id
       // ("storage:<id>") does not fit this column, a uuid: the insert failed
@@ -1134,9 +1268,10 @@ function DataSqlPage({
 
   // A model call, so not while the panel that shows the chips is hidden: someone
   // who hid it should not pay for questions they cannot see. Opening it loads them.
+  // On a narrow window the panel starts closed, so this waits for it there too.
   useEffect(() => {
     if (
-      agentPanelOpen &&
+      agentShown &&
       suggestionDatasets.length > 0 &&
       suggestions.length === 0 &&
       !suggestionsLoading
@@ -1144,7 +1279,7 @@ function DataSqlPage({
       void refreshSuggestions();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agentPanelOpen, suggestionDatasets.length, suggestions.length]);
+  }, [agentShown, suggestionDatasets.length, suggestions.length]);
 
   async function handleBiSend(question?: string) {
     const q = (question ?? biInput).trim();
@@ -1239,9 +1374,40 @@ function DataSqlPage({
   const lineCount = Math.max(sql.split("\n").length, 1);
 
   return (
-    <div className="flex h-full w-full max-w-full overflow-hidden bg-slate-50 text-slate-900 dark:bg-background dark:text-foreground">
+    <div
+      ref={workbenchRef}
+      className="relative flex h-full w-full max-w-full overflow-hidden bg-slate-50 text-slate-900 dark:bg-background dark:text-foreground"
+    >
+      {/* ── Left: the explorer folded to a rail ─────────────────── */}
+      {!(fit.explorerBeside && explorerOpen) && (
+        <div className="flex w-10 shrink-0 flex-col items-center border-r border-slate-200 bg-white py-2 dark:border-border dark:bg-card">
+          <Button
+            ref={explorerToggleRef}
+            size="icon"
+            variant="ghost"
+            onClick={toggleExplorer}
+            aria-expanded={explorerShown}
+            aria-controls="workbench-explorer"
+            aria-label="Show database explorer"
+            title="Show database explorer"
+            className="h-7 w-7 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
+          >
+            <PanelLeftOpen className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
+
       {/* ── Left: Database Explorer ─────────────────────────────── */}
-      <aside className="w-64 shrink-0 border-r border-slate-200 bg-white dark:border-border dark:bg-card flex flex-col">
+      <aside
+        id="workbench-explorer"
+        ref={explorerPanelRef}
+        tabIndex={explorerFloating ? -1 : undefined}
+        aria-label="Database explorer"
+        onKeyDown={(e) => closeFloatOnEscape(e, "explorer")}
+        className={`w-64 shrink-0 border-r border-slate-200 bg-white outline-none dark:border-border dark:bg-card flex-col ${
+          explorerShown ? "flex" : "hidden"
+        } ${explorerFloating ? FLOATING_PANEL + " left-0" : ""}`}
+      >
         <div className="px-3 py-3 border-b border-slate-200 dark:border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-teal-600 dark:text-teal-400" />
@@ -1249,15 +1415,31 @@ function DataSqlPage({
               Database explorer
             </span>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-6 w-6 text-slate-500 hover:text-slate-900 dark:text-muted-foreground dark:hover:text-foreground"
-            onClick={refreshTables}
-            title="Refresh"
-          >
-            <RefreshCw className={`h-3 w-3 ${loadingTables ? "animate-spin" : ""}`} />
-          </Button>
+          <div className="flex items-center gap-0.5">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-slate-500 hover:text-slate-900 dark:text-muted-foreground dark:hover:text-foreground"
+              onClick={refreshTables}
+              title="Refresh"
+            >
+              <RefreshCw className={`h-3 w-3 ${loadingTables ? "animate-spin" : ""}`} />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-slate-500 hover:text-slate-900 dark:text-muted-foreground dark:hover:text-foreground"
+              onClick={() => {
+                toggleExplorer();
+                // The rail's button is where the explorer comes back from.
+                requestAnimationFrame(() => explorerToggleRef.current?.focus());
+              }}
+              aria-label="Hide database explorer"
+              title="Hide database explorer"
+            >
+              <PanelLeftClose className="h-3 w-3" />
+            </Button>
+          </div>
         </div>
 
         <ScrollArea className="flex-1">
@@ -1394,7 +1576,7 @@ function DataSqlPage({
                       ))}
                       {d.row_count !== null && (
                         <p className="text-[9px] text-slate-400 dark:text-muted-foreground mt-1">
-                          {d.row_count.toLocaleString()} rows
+                          {d.row_count.toLocaleString()} {d.row_count === 1 ? "row" : "rows"}
                         </p>
                       )}
                     </div>
@@ -1550,15 +1732,16 @@ function DataSqlPage({
                 size="sm"
                 variant="ghost"
                 onClick={toggleAgentPanel}
-                aria-expanded={agentPanelOpen}
+                aria-expanded={agentShown}
                 aria-controls="workbench-agent-panel"
                 aria-label={
-                  agentPanelOpen ? "Hide BI agent and SQL chat" : "Show BI agent and SQL chat"
+                  agentShown ? "Hide BI agent and SQL chat" : "Show BI agent and SQL chat"
                 }
-                title={agentPanelOpen ? "Hide BI agent and SQL chat" : "Show BI agent and SQL chat"}
+                title={agentShown ? "Hide BI agent and SQL chat" : "Show BI agent and SQL chat"}
+                ref={agentToggleRef}
                 className="ml-auto h-7 shrink-0 px-1.5 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-foreground dark:hover:text-foreground dark:hover:bg-accent"
               >
-                {agentPanelOpen ? (
+                {agentShown ? (
                   <PanelRightClose className="h-3.5 w-3.5" />
                 ) : (
                   <>
@@ -1750,7 +1933,7 @@ function DataSqlPage({
                   <kbd className="mx-1 rounded border border-border bg-accent px-1.5 py-0.5 text-foreground shadow-sm">
                     Run query
                   </kbd>
-                  {agentPanelOpen ? " or ask the BI agent →" : ""}
+                  {agentShown ? " or ask the BI agent →" : ""}
                 </div>
               </div>
             ) : result.row_count === 0 ? (
@@ -1797,9 +1980,13 @@ function DataSqlPage({
       {/* ── Right: Agent panel (BI + SQL chat tabs) ─────────────── */}
       <aside
         id="workbench-agent-panel"
-        className={`w-[26rem] shrink-0 border-l border-slate-200 bg-white dark:border-border dark:bg-card flex-col ${
-          agentPanelOpen ? "flex" : "hidden"
-        }`}
+        ref={agentPanelRef}
+        tabIndex={agentFloating ? -1 : undefined}
+        aria-label="BI agent and SQL chat"
+        onKeyDown={(e) => closeFloatOnEscape(e, "agent")}
+        className={`w-[26rem] shrink-0 border-l border-slate-200 bg-white outline-none dark:border-border dark:bg-card flex-col ${
+          agentShown ? "flex" : "hidden"
+        } ${agentFloating ? FLOATING_PANEL + " right-0" : ""}`}
       >
         <Tabs
           value={rightTab}
@@ -1807,14 +1994,32 @@ function DataSqlPage({
           className="flex-1 flex flex-col min-h-0"
         >
           <div className="px-3 py-2 border-b border-slate-200 dark:border-border">
-            <TabsList className="grid w-full grid-cols-2 h-8">
-              <TabsTrigger value="bi" className="text-xs gap-1.5">
-                <Sparkles className="h-3 w-3" /> BI agent
-              </TabsTrigger>
-              <TabsTrigger value="sql" className="text-xs gap-1.5">
-                <Bot className="h-3 w-3" /> SQL chat
-              </TabsTrigger>
-            </TabsList>
+            <div className="flex items-center gap-1.5">
+              <TabsList className="grid w-full grid-cols-2 h-8">
+                <TabsTrigger value="bi" className="text-xs gap-1.5">
+                  <Sparkles className="h-3 w-3" /> BI agent
+                </TabsTrigger>
+                <TabsTrigger value="sql" className="text-xs gap-1.5">
+                  <Bot className="h-3 w-3" /> SQL chat
+                </TabsTrigger>
+              </TabsList>
+              {/* Floating, the panel covers the editor's own toggle, so it carries one. */}
+              {agentFloating && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => {
+                    setAgentFloatOpen(false);
+                    agentToggleRef.current?.focus();
+                  }}
+                  aria-label="Hide BI agent and SQL chat"
+                  title="Hide BI agent and SQL chat"
+                  className="h-8 w-8 shrink-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
+                >
+                  <PanelRightClose className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
             <p className="text-[9px] text-slate-400 dark:text-muted-foreground mt-1.5 px-1 leading-snug">
               {rightTab === "bi"
                 ? "Plan → SQL → chart → narrative, from the semantic layer"

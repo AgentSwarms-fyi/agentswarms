@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -96,6 +97,14 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         documents — so if the sentence answering a question is split across two chunks, neither
         answers it well. Chunks overlap slightly to soften this.
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/documents.png"
+        alt="The Billing policies knowledge base: Re-index, Add source, Connect and Add document buttons, the Documents, Sources and Graph tabs, a full bar reading Indexed 1/1 documents, and the document Refund policy 2026 tagged Manual, Indexed · 1 chunk and text-embedding-3-small"
+        width={768}
+        height={226}
+        caption="The knowledge base from the first-knowledge-base tutorial after ingest. Each document says how it arrived, how many chunks it was split into and which embedding model it was embedded with."
+      />
       <Callout kind="why">
         Embeddings match on <em>meaning</em>, not keywords: "how long do I have to send it back"
         finds a paragraph about the "30-day return window" with no shared words. The flip side is
@@ -283,6 +292,14 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         passage. <strong>RAG settings &rarr; Chunking &rarr; Chunking mode</strong> decides how that
         tension is resolved for a document.
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/chunking.png"
+        alt="RAG pipeline settings, Chunking tab: Chunking mode Flat — one size for both, Chunking strategy Recursive character, Chunk size 512 tokens, Chunk overlap 50 tokens, and a note that these settings apply to documents added from now on"
+        width={576}
+        height={494}
+        caption="RAG settings → Chunking, on the defaults. The note at the foot matters: changing the mode does not rewrite documents already embedded."
+      />
       <Table
         headers={["Mode", "What is embedded", "What the model reads", "Use it when"]}
         rows={[

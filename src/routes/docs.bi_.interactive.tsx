@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -87,7 +88,7 @@ function BiInteractivePage() {
         items={[
           {
             name: "Global filters",
-            body: "Dashboard-level controls — value pickers, numeric ranges and relative-date presets (last 7 days, this quarter). Save defaults so the dashboard opens on the right view.",
+            body: "Dashboard-level controls — value pickers, numeric ranges and relative-date presets (last 7 days, this quarter). Save defaults so the dashboard opens on the right view. A filter narrows only the charts whose data has its column, and says which: see Which charts a filter narrows below.",
           },
           {
             name: "Parameters",
@@ -103,7 +104,7 @@ function BiInteractivePage() {
           },
           {
             name: "Cross-filtering",
-            body: 'Click a bar and every other widget filters to it. The fastest way to answer "what\'s driving that spike" without building anything.',
+            body: 'Click a bar and every other chart that has the same column filters to it. The fastest way to answer "what\'s driving that spike" without building anything.',
           },
           {
             name: "Drill hierarchies",
@@ -119,6 +120,57 @@ function BiInteractivePage() {
           },
         ]}
       />
+
+      <Shot
+        src="/docs-shots/bi/filtered.png"
+        alt="Two widgets of the Global Health Outcomes sample with its Country filter set to Brazil and China: the life expectancy line chart now draws only those two countries, and the spending against longevity scatter shows two points"
+        width={762}
+        height={402}
+        caption="The Country filter set to Brazil and China. Both widgets still have a country column, so both narrow. A widget whose result has no country column, such as a total, is left as it was."
+      />
+
+      <H3 id="filter-reach">Which charts a filter narrows</H3>
+      <P>
+        A filter narrows the charts whose data has a column of its name, and leaves the others as
+        they are: a Region filter cannot narrow a chart of spending by country, because that
+        chart&apos;s rows have no region. Text, images and Controls hold no rows and are not
+        counted. The dashboard says which charts are which, in the editor, on a shared link and in
+        an embed:
+      </P>
+
+      <Shot
+        src="/docs-shots/bi/filter-reach.png"
+        alt="The Global Health Outcomes sample with Region set to Europe. The filter's popover says it narrows 3 of the 11 charts and lists the others; the KPI tiles show a small filter icon and the Life expectancy chart reads Not filtered by Region."
+        width={792}
+        height={572}
+        caption="Region = Europe on the Global Health Outcomes sample: the filter lists the charts it skips, and each of them says so, as an icon on a narrow tile and in words on a wider chart."
+      />
+      <UL>
+        <li>
+          <strong>On the filter.</strong> Open its chip: under the values, a line says how many of
+          the charts on this page it narrows and names the ones it does not, for example{" "}
+          <em>Narrows 2 of the 5 charts on this page. Not these, which have no Region column:</em>{" "}
+          followed by their titles. Hovering over the chip says the same.
+        </li>
+        <li>
+          <strong>On each chart it skips.</strong> While something is picked in the filter, the
+          chart&apos;s header reads <em>Not filtered by Region</em>, and hovering over it gives the
+          reason. A click in one chart that filters the others does the same on a chart without that
+          column. A chart skipped by more than one filter reads <em>Not filtered by 2 filters</em>.
+          On a chart too narrow for the words, such as a KPI tile, the note is a small filter icon
+          with a cross; hover over it for the same text.
+        </li>
+        <li>
+          <strong>On a chart it empties.</strong> When the picks leave a chart no rows, it reads{" "}
+          <em>No rows match the filters picked</em>. Clear a filter or pick more values.
+        </li>
+      </UL>
+      <P>
+        To make a filter reach a chart, give the chart&apos;s query that column: add it to the{" "}
+        <C>SELECT</C> and the <C>GROUP BY</C>, or as a field in the builder, and refresh the widget.
+        A snapshot matches the column name exactly; a live widget (direct query) matches it in any
+        case, as the warehouse does.
+      </P>
 
       <H2 id="parameters">Parameters: values people pick that the query reads</H2>
       <P>

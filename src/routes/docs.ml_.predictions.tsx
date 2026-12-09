@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -69,8 +70,9 @@ function MlPredictionsPage() {
             mounted schema cannot).
           </>,
           <>
-            Time: a prediction is scored in a sandbox, so allow about half a minute. A model with a
-            warm endpoint answers Try it at once, unless you ask for an explanation (see{" "}
+            Time: a prediction is scored in a sandbox, so allow about half a minute, and a few
+            minutes for the first one after the app restarts, while the sandbox starts cold. A model
+            with a warm endpoint answers Try it at once, unless you ask for an explanation (see{" "}
             <DocLink to="/docs/ml/serving">Serving</DocLink>); a batch run always takes the sandbox.
           </>,
         ]}
@@ -90,7 +92,7 @@ function MlPredictionsPage() {
           },
           {
             title: "Predict",
-            body: "Tick Explain this answer first if you need to know why (it is not offered for a recommender). The answer appears under the form within about half a minute.",
+            body: "Tick Explain this answer first if you need to know why (it is not offered for a recommender). The answer appears under the form, usually within about half a minute. When the sandbox takes longer, the card says Still scoring: the sandbox is starting, and keeps waiting on the same run; leave the page and the run still finishes, in the list of runs under Score a whole table.",
           },
         ]}
       />
@@ -116,6 +118,14 @@ function MlPredictionsPage() {
         its Predictions tab shows <strong>Forecast, as trained</strong>, the periods it projected
         when it trained, and moves forward only when you train a new version.
       </P>
+
+      <Shot
+        src="/docs-shots/ml/try-it.png"
+        alt="The Try it card of the revenue_facts plan classifier: net_usd 429.0088, payment_rows 1, customer (unknown), region APAC, and the answer Predicted plan: (unknown), 77.7% confidence, with bars for (unknown), enterprise, free and pro"
+        width={752}
+        height={518}
+        caption="One row through version 7: (unknown) at 77.7% confidence, then each class's probability, under the class names the version was trained on. The line under it names the algorithm, the time (107.5 s here, the first prediction after a restart) and the audited run."
+      />
 
       <H3 id="batch">Batch prediction</H3>
       <P>
@@ -166,7 +176,7 @@ function MlPredictionsPage() {
         rows={[
           [
             "Classification",
-            "prediction, probability (of the answer given), one proba_<class> column per class when there are 20 or fewer, and threshold_applied when the version has a decision threshold",
+            "prediction, probability (of the answer given), one proba_<class> column per class when there are 20 or fewer, and threshold_applied when the version has a decision threshold. In a column name the class is cleaned to letters, digits and _, each run of anything else becoming one _ and the whole cut to 40 characters: the class (unknown) is proba__unknown_. Try it labels its bars with the class names themselves.",
           ],
           ["Regression", "prediction"],
           ["Anomaly", "prediction (1 = anomaly) and anomaly_score"],

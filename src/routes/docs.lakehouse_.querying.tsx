@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
 } from "@/components/docs/DocsShell";
 
@@ -79,6 +80,14 @@ function LakehouseQueryingPage() {
         refused with a message saying why. Crawl the source in the Data Catalog first; that is where
         the dataset list comes from.
       </P>
+
+      <Shot
+        src="/docs-shots/lakehouse/mount.png"
+        alt="The Mount a data lake dialog: a Storage source picker reading Choose a crawled source, Mount as schema with raw_lake, and a Mount button"
+        width={448}
+        height={332}
+        caption="Mount data lake. The source list holds the object-storage sources crawled in the Data Catalog; each of their datasets becomes a read-only view in the schema you name."
+      />
       <Steps
         items={[
           {

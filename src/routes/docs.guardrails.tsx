@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -129,6 +130,14 @@ function GuardrailsPage() {
             "Masks a short list of profane words in the answer with asterisks. Independent of the safety level and of Enable output filtering. Turn on for brand-facing surfaces.",
           ],
         ]}
+      />
+
+      <Shot
+        src="/docs-shots/guardrails/pii-block.png"
+        alt="The Content safety card of the Sales helper agent's Guardrails tab: Safety level Off, Personal data (PII) set to Block the turn, Applies to Prompts and answers, the Detect checkboxes for email addresses, bank accounts, payment card numbers, IP addresses, API keys and tokens, national IDs, phone numbers and dates of birth, none ticked, and Block profanity off"
+        width={616}
+        height={492}
+        caption="The Sales helper agent from the Agent Chat tutorial: personal data blocks the turn, in prompts and answers. With no detector ticked, the recommended set applies."
       />
 
       <H3 id="input">Input filtering</H3>

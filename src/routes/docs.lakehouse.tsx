@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
   UL,
@@ -175,7 +176,7 @@ function LakehouseDocsPage() {
         items={[
           {
             title: "Create a schema",
-            body: "Schemas are the unit of ownership and sharing. New schema in the sidebar; share it from Admin → IAM.",
+            body: "Schemas are the unit of ownership and sharing. New schema at the top of the page; share it from Admin → IAM.",
           },
           {
             title: "Add tables",
@@ -192,11 +193,27 @@ function LakehouseDocsPage() {
         ]}
       />
 
+      <Shot
+        src="/docs-shots/lakehouse/table-tab.png"
+        alt="The bikeshare.bike_stations table tab: 480 rows, the Security, Partition, Layout, Query, Insert row and Drop buttons, its six columns with their types, an empty snapshot list and the first rows of the table"
+        width={800}
+        height={560}
+        caption="A table opened from the Object explorer gets its own tab: its columns and types, the snapshots that changed it, and a live preview of its rows."
+      />
+
       <P>
         In a window narrower than 1024 pixels the Object explorer is folded away to leave the editor
         room. Press <strong>Tables</strong>, beside the Query tab, to open it over the editor;
         opening a table, or <strong>Close</strong>, folds it away again.
       </P>
+
+      <Shot
+        src="/docs-shots/lakehouse/explorer-narrow.png"
+        alt="The Lakehouse in an 800-pixel window: the Object explorer open over the query editor, with the bikeshare schema expanded to its two tables and a Close button at the top"
+        width={800}
+        height={694}
+        caption="In a narrow window, Tables opens the Object explorer over the editor. Each table shows its row count and size, and the foot counts the schemas and tables you can see."
+      />
 
       <H2 id="first-table">Tutorial: your first table in ten minutes</H2>
       <P>

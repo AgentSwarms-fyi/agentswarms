@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/semantics_/example")({
@@ -153,6 +154,14 @@ metric  order_count
         opens them. They should read like a menu a human could use: clear labels, and synonyms for
         the words your team actually says (<em>"turnover"</em>, <em>"sales"</em>).
       </P>
+
+      <Shot
+        src="/docs-shots/semantics/agent-details.png"
+        alt="The region dimension of the SaaS Sales model with its agent details open under the row: a Label box reading Region, an empty Synonyms box, an empty description box, and Sampled values (measured by Validate): AMER, APJ, EMEA"
+        width={752}
+        height={215}
+        caption="The pencil on the region row opens what an agent reads about it: the label, synonyms, a description, and the values Validate sampled (AMER, APJ, EMEA here). Synonyms and the description start empty; fill them in the words your team uses."
+      />
       <P>
         Then ask <strong>AI Analyst</strong> something the model covers and open the step. A step
         the model compiled carries a badge with a shield and the model&apos;s name, and its SQL

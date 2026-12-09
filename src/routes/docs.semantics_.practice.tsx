@@ -8,6 +8,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   UL,
 } from "@/components/docs/DocsShell";
 
@@ -132,6 +133,14 @@ function SemanticsPracticePage() {
         depends on the model: metric-backed widgets, agents and swarm nodes that allow-list it, and
         who it is shared with. Deleting a model warns with that list first.
       </P>
+
+      <Shot
+        src="/docs-shots/semantics/certify.png"
+        alt="The SaaS Sales model's header: a green Validated badge, the status menu open on Draft with Certify and Deprecate below it, a Validate button and Save model"
+        width={752}
+        height={168}
+        caption="The status menu beside Validate. Choosing Certify runs the validation again before it stamps the model; Validated here is the result of the last Validate."
+      />
 
       <NextPrev current="/docs/semantics/practice" />
     </>

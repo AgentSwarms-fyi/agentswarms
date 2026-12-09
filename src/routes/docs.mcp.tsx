@@ -73,8 +73,9 @@ function McpPage() {
       <Prereqs
         items={[
           <>
-            An MCP server that speaks Streamable HTTP or SSE at a URL the app can reach. A stdio
-            server, which runs on a laptop, cannot be called; wrap it, or build one here (see{" "}
+            An MCP server that speaks Streamable HTTP at a URL the app can reach. A server that only
+            speaks the older SSE transport, and a stdio server, which runs on a laptop, cannot be
+            called; wrap it, or build one here (see{" "}
             <a href="#build">Building your own MCP server</a>).
           </>,
           <>
@@ -97,10 +98,12 @@ function McpPage() {
             body: (
               <>
                 <strong>Add MCP server</strong>, then the server&apos;s Streamable HTTP URL (
-                <C>https://…</C>) or its SSE URL (<C>sse://…</C>). It must be reachable from
-                wherever the app runs: a server on a private network won&apos;t be reachable from a
-                hosted instance, and a stdio server, which runs on a laptop, can&apos;t be called at
-                all.
+                <C>https://…</C>, or <C>http://…</C> on a network you trust). It must be reachable
+                from wherever the app runs: a server on a private network won&apos;t be reachable
+                from a hosted instance, and a stdio server, which runs on a laptop, can&apos;t be
+                called at all. An address written <C>sse://…</C> is called as <C>https://…</C>, over
+                Streamable HTTP: a server that only speaks the older SSE transport, an event stream
+                plus a separate messages address, does not connect.
               </>
             ),
           },
@@ -116,15 +119,30 @@ function McpPage() {
             ),
           },
           {
-            title: "Test the connection",
-            body: "The page lists the tools the server advertises. An empty list means it connected but exposes nothing — usually an auth scope problem.",
+            title: "Check what it found",
+            body: (
+              <>
+                <strong>Connect server</strong> tries the server straight away: it starts a session
+                and asks for its tools. While it waits, the card&apos;s button reads{" "}
+                <em>Connecting…</em>; a server that has to start first can take a minute or two.{" "}
+                <em>Discovered N tools</em> means it answered, and the card lists them;{" "}
+                <em>Probe failed: …</em> names the request that failed and what the server said,
+                such as <em>initialize → HTTP 401</em> or <em>tools/list → no answer within 65s</em>
+                . The card then reads <em>Error</em>, with the same reason under it as{" "}
+                <em>Last try: …</em> until you try again. Zero tools after a successful connect
+                usually means the token&apos;s scope shows none. <strong>Refresh</strong> on the
+                card asks again, after the server changes.
+              </>
+            ),
           },
           {
             title: "Allow-list it on an agent",
             body: (
               <>
-                In the Agent Builder, enable <C>mcp_call_tool</C> and choose which servers this
-                agent may reach. An agent with no allow-list entry cannot call any server.
+                In the Agent Builder, turn on <strong>MCP tool</strong> and tick the servers this
+                agent may call. With none ticked it may call any of your connected servers (the form
+                says <em>No selection — any connected server is allowed.</em>), so tick the ones it
+                needs.
               </>
             ),
           },
@@ -143,9 +161,11 @@ function McpPage() {
             body: (
               <>
                 How agents refer to it: this exact text goes in <C>server_name</C> on a call and in
-                an agent&apos;s allow-list.
+                an agent&apos;s allow-list. Two of your servers cannot share a name: the dialog
+                answers <em>You already have a server named …</em>
               </>
             ),
+            limits: "Up to 120 characters.",
             example: "Production PostgreSQL",
           },
           {
@@ -157,16 +177,18 @@ function McpPage() {
           {
             name: "MCP endpoint URL",
             required: true,
-            body: "A Streamable HTTP or SSE endpoint, reachable from where the app runs.",
-            example: (
+            body: (
               <>
-                <C>https://mcp.example.com/mcp</C> or <C>sse://mcp.example.com/sse</C>
+                A Streamable HTTP endpoint, reachable from where the app runs. <C>sse://</C> is read
+                as <C>https://</C>.
               </>
             ),
+            example: <C>https://mcp.example.com/mcp</C>,
           },
           {
             name: "Description",
-            body: "For people browsing the list.",
+            body: "For people browsing the list. Left empty, it reads Custom MCP server.",
+            limits: "Up to 2,000 characters.",
           },
           {
             name: "Auth type",
@@ -182,14 +204,37 @@ function McpPage() {
         ]}
       />
       <P>
-        Once connected, each server in the list shows whether it is connected, how many tools it
-        advertises, and when it last answered. Zero tools after a successful connect is the signal
-        described under Troubleshooting below.
+        Each server&apos;s card shows whether it is connected, how many tools it advertises, and
+        when it was last tried. Its buttons:
+      </P>
+      <UL>
+        <li>
+          <strong>Disconnect</strong> switches the server off for agents: it is no longer listed to
+          them, and a call naming it is refused with{" "}
+          <em>MCP server &apos;…&apos; is disconnected, so agents may not call it.</em> The server
+          itself is untouched. <strong>Connect</strong> tries it again and switches it back on.
+        </li>
+        <li>
+          <strong>Refresh</strong> asks the server for its tools again.
+        </li>
+        <li>
+          While either one waits, both are greyed out and the one you pressed reads{" "}
+          <em>Connecting…</em> or <em>Refreshing…</em>.
+        </li>
+        <li>
+          After a failed try, the card says why under its status (<em>Last try: …</em>) until the
+          next try succeeds. Reloading the page clears it; <strong>Refresh</strong> shows it again.
+        </li>
+        <li>The bin, shown on hover, removes the connection after asking.</li>
+      </UL>
+      <P>
+        A connected server cannot be edited. To change its address, token or name, remove it and add
+        it again.
       </P>
       <Callout kind="warn" title="The server Name is an identifier, not a label">
         An agent allow-lists servers by name, and <C>mcp_call_tool</C> takes <C>server_name</C>.
-        Renaming a server after agents reference it breaks those references silently — the agent
-        simply finds no server and reports it cannot do the thing.
+        Re-adding a server under another name breaks the agents that name the old one: the agent
+        finds no server and reports it cannot do the thing.
       </Callout>
 
       <H2 id="how-agents-use">How an agent uses it</H2>
@@ -210,13 +255,16 @@ function McpPage() {
       <H2 id="security">Security</H2>
       <UL>
         <li>
-          <strong>Allow-lists are per agent.</strong> Connecting a server workspace-wide does not
-          expose it to every agent; each one must be granted it explicitly.
+          <strong>Allow-lists are per agent.</strong> An agent with <strong>MCP tool</strong> on and
+          no server ticked may call any of its owner&apos;s connected servers. Tick the servers an
+          agent needs, and it can reach those alone.
         </li>
         <li>
-          <strong>Outbound requests are guarded.</strong> Endpoints resolving to private or
-          link-local addresses — including cloud metadata services — are refused, so a malicious or
-          mistyped endpoint can't be used to reach inside your network.
+          <strong>Outbound requests are guarded.</strong> Endpoints resolving to link-local
+          addresses, cloud metadata services included, are always refused, also after a redirect.
+          Private networks (localhost, 10.x, 192.168.x and the like) are allowed, since a
+          self-hosted server usually lives on one; an operator sets{" "}
+          <C>BLOCK_PRIVATE_NETWORK_FETCH</C> to refuse them too.
         </li>
         <li>
           <strong>Tokens are encrypted at rest</strong> and never returned to the browser after
@@ -259,8 +307,9 @@ function McpPage() {
       <Prereqs
         items={[
           <>
-            Access to the server runtime, which MCP servers run on. An administrator grants it; if
-            you lack it, Deploy says{" "}
+            Access to the server runtime, which MCP servers run on. It must be turned on under{" "}
+            <strong>Admin → Developer runtime</strong>, and if the administrator requires a grant
+            there, you need one. Without either, Deploy says{" "}
             <em>Your administrator has not granted you access to the server runtime</em>.
           </>,
           <>
@@ -422,8 +471,9 @@ function McpPage() {
                   <strong>Idle timeout</strong> on the Deploy tab). A stopped server is still one
                   your agents can call. To take it away from them, turn off{" "}
                   <strong>Your agents</strong> on the Access tab, which works whether the server is
-                  running or not. For calls that cannot wait, turn on <strong>Keep warm</strong>,
-                  which holds a container permanently.
+                  running or not. For calls that cannot wait, turn on <strong>Keep warm</strong>:
+                  once started, the server is never stopped for being idle, and is restarted if it
+                  crashes.
                 </p>
               </>
             ),
@@ -463,7 +513,8 @@ function McpPage() {
         The <strong>AI</strong> tab on the right rail turns a description into the server's Python.
         Describe the tools you want —{" "}
         <em>"tools to look up an order by id and to refund it, using our internal orders API"</em> —
-        and it writes them, including the <C>requirements.txt</C> entries they need.
+        and it writes them, and puts any packages they need in <strong>Extra packages</strong> on
+        the Deploy tab. The model menu under the description picks the model that writes it.
       </P>
       <Table
         headers={["Button", "What it does"]}
@@ -479,11 +530,12 @@ function McpPage() {
         ]}
       />
       <Callout kind="warn" title="Generated code replaces the editor">
-        Both buttons overwrite the editor contents — there is no merge and no undo beyond your
-        browser's. On a server you have already deployed and grown attached to, copy the source
-        somewhere first. What comes back is ordinary Python that you still have to read: it runs in
-        the same sandbox under the same limits as anything you typed yourself, so the containment
-        described below applies either way, but nothing checks that it does what you asked.
+        Both buttons overwrite the editor contents, with no merge, and the editor saves itself a
+        moment later. The way back is <strong>Versions</strong> on the Deploy tab (below): a
+        snapshot is taken on every successful deploy, so code that never deployed has none. What
+        comes back is ordinary Python that you still have to read: it runs in the same sandbox under
+        the same limits as anything you typed yourself, so the containment described below applies
+        either way, but nothing checks that it does what you asked.
       </Callout>
 
       <H3 id="build-contract">What the runner expects</H3>
@@ -521,15 +573,14 @@ def word_count(text: str) -> dict:
           required string argument called <C>name</C> purely because of its signature.
         </li>
         <li>
-          <strong>Write the decorator with parentheses.</strong> <C>@mcp.tool()</C> works on every
-          FastMCP version; bare <C>@mcp.tool</C> needs 2.11 or newer and fails to load on older
-          images.
+          <strong>Write the decorator with parentheses.</strong> <C>@mcp.tool()</C> works with every
+          version of either SDK, so code copied from an older example loads too.
         </li>
         <li>
-          <strong>Either SDK works.</strong> The image ships both <C>fastmcp</C> (the standalone 2.x
-          package most examples use) and <C>mcp</C>, the official SDK — whose{" "}
-          <C>mcp.server.fastmcp.FastMCP</C> is a different class with the same name. The runner
-          duck-types across them, so <C>from mcp.server.fastmcp import FastMCP</C> is equally valid.
+          <strong>Use the standalone SDK.</strong> The image ships <C>fastmcp</C> (4.1.2 or newer),
+          the package the templates and most examples use, and also <C>mcp</C>, the official SDK.
+          The runner serves a server made with either, but the official SDK has renamed its class
+          between versions, so <C>from fastmcp import FastMCP</C> is the import that keeps working.
         </li>
         <li>
           <strong>Extra packages</strong> go in the Deploy tab, one per line, and are installed at
@@ -543,8 +594,12 @@ def word_count(text: str) -> dict:
       <P>
         Bind secrets on the Deploy tab as <C>ENV_NAME={"{{secret:NAME}}"}</C> and read them with{" "}
         <C>os.environ</C>. They are resolved only when the container starts and arrive over an
-        authenticated call, so they never appear in the stored configuration, the database, or the
-        logs. The <strong>Wrap an HTTP API</strong> template is the shape:
+        authenticated call, so the stored configuration names a secret and never holds its value.
+        Only your own secrets can be bound: one shared with you is marked{" "}
+        <em>not one of your secrets: skipped at start</em>, and a secret that no longer exists
+        leaves its variable unset. The runner takes bound values out of its own log lines and of a
+        startup traceback; what your code prints is shown as printed, so do not print a secret. The{" "}
+        <strong>Wrap an HTTP API</strong> template is the shape:
       </P>
       <Code lang="python">{`import os
 
@@ -573,9 +628,9 @@ def get_customer(customer_id: str) -> dict:
         Store the token once in <DocLink to="/docs/secrets">Secrets</DocLink> as{" "}
         <C>INTERNAL_API_TOKEN</C>, then, under <strong>Secrets</strong> on the Deploy tab, type{" "}
         <C>API_TOKEN</C> as the variable name, pick the secret and press <strong>Bind</strong>: the
-        binding reads <C>API_TOKEN={"{{secret:INTERNAL_API_TOKEN}}"}</C>. Rotating the token later
-        is one edit in Secrets and a redeploy here. A binding is always a secret, never a plain
-        value, which would sit in the database in the clear; so the base URL is set in the code (the
+        list shows <C>API_TOKEN</C> bound to <C>INTERNAL_API_TOKEN</C>. Rotating the token later is
+        one edit in Secrets and a redeploy here. A binding is always a secret, never a plain value,
+        which would sit in the database in the clear; so the base URL is set in the code (the
         default above), or stored as a secret of its own and bound as <C>API_BASE_URL</C> the same
         way.
       </P>
@@ -590,20 +645,21 @@ def get_customer(customer_id: str) -> dict:
       <P>
         By default a server scales to zero: no container exists until the first call, which waits
         around half a minute for it to start (the endpoint allows up to 90 seconds before it answers
-        503), and it stops again after its idle timeout. Turn on <strong>Keep warm</strong> for
-        latency-sensitive servers — it holds a container permanently, which is why it is off by
-        default.
+        503), and it stops again after its idle timeout. <strong>Extra packages</strong> install on
+        every start, so a server with some takes longer, and the Deploy tab says so. Turn on{" "}
+        <strong>Keep warm</strong> for latency-sensitive servers: once started it holds a container
+        until you stop it, which is why it is off by default.
       </P>
       <FieldList
         items={[
           {
             name: "Keep warm",
-            body: "Holds the server's container running between calls, so no call waits for a start.",
+            body: "Once the server has started, it is never stopped for being idle, and it is restarted if it crashes, so later calls do not wait for a start. A stopped server still starts on its next call.",
             default: "Off",
           },
           {
             name: "Idle timeout",
-            body: "Minutes without a call after which a server that is not kept warm is stopped. The box is greyed out while Keep warm is on.",
+            body: "Minutes without a call after which a server that is not kept warm is stopped. Type a number and leave the box, or press Enter, to save it. The box is greyed out while Keep warm is on.",
             default: "15",
             limits: "1 to 1,440 minutes",
           },
@@ -625,7 +681,11 @@ def get_customer(customer_id: str) -> dict:
               <>
                 Toggle it on under Access and the server is registered in your connected-servers
                 list. Agents and swarms here can call it through the same <C>mcp_call_tool</C> path
-                as any other server. Nothing is exposed to the internet. If your instance sets{" "}
+                as any other server. Nothing is exposed to the internet. The switch turns on only
+                while the server is <em>Running</em> after a successful deploy; once on, it stays on
+                through idle stops. The connected-servers entry keeps the name and tool list it had
+                when you turned the switch on, so after renaming the server or changing its tools,
+                turn the switch off and on again. If your instance sets{" "}
                 <C>BLOCK_PRIVATE_NETWORK_FETCH</C>, registration refuses until <C>PUBLIC_APP_URL</C>{" "}
                 names an address the app can call itself on — the alternative would be a
                 registration that looks fine and fails on every agent call.
@@ -684,13 +744,19 @@ def get_customer(customer_id: str) -> dict:
 }`}</Code>
       <P>
         The slug carries a random suffix, so copy it from the server's page rather than assuming it
-        matches the name. To check a key without a client at all:
+        matches the name. To check a key without a client at all, open a session:
       </P>
-      <Code lang="bash">{`curl -sS https://your-instance.example.com/api/mcp/s/my-server-a1b2c3 \\
+      <Code lang="bash">{`curl -sS -i https://your-instance.example.com/api/mcp/s/my-server-a1b2c3 \\
   -H 'Authorization: Bearer mcps_xxxxxxxxxxxxxxxxxxxxxxxx' \\
   -H 'Content-Type: application/json' \\
   -H 'Accept: application/json, text/event-stream' \\
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`}</Code>
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'`}</Code>
+      <P>
+        A <C>200</C> with an <C>Mcp-Session-Id</C> header means the key and the server both work.
+        Any other request needs that header: a <C>tools/list</C> sent on its own, with no session,
+        is passed to your server, which refuses it with <C>400</C>, as a FastMCP server does by
+        default.
+      </P>
       <Table
         headers={["Detail", "Value"]}
         rows={[
@@ -716,21 +782,30 @@ def get_customer(customer_id: str) -> dict:
               <C key="c">DELETE</C> to the same URL
             </>,
           ],
+          [
+            "When a session ends on its own",
+            <>
+              After a day unused, or once the server&apos;s container has stopped (an idle stop, a
+              crash, a new deploy). The next call with its id gets <C key="d">404</C>{" "}
+              <C key="e">-32001</C>; send <C key="f">initialize</C> again for a new one. Clients
+              that follow the MCP specification do this by themselves.
+            </>,
+          ],
           ["Key format", "mcps_ + 32 characters, shown once at creation"],
         ]}
       />
       <Callout kind="info" title="A 404 is the answer to several different questions">
-        An unknown slug, a server that is not exposed publicly, and a session id that has expired
-        all return <C>404</C>. That is deliberate — probing should not be able to tell a private
-        server from one that does not exist — so when a client that used to work starts getting{" "}
-        <C>404</C>, check whether the key was revoked or public access was turned off before
-        suspecting the URL.
+        An unknown slug, any call to a server that is not exposed publicly (with no key, a wrong key
+        or a good one), and a session id that has expired all return <C>404</C>. That is deliberate:
+        probing cannot tell a private server from one that does not exist. So when a client that
+        used to work starts getting <C>404</C>, check whether public access was turned off, or start
+        a new session, before suspecting the URL. A revoked key on a public server gets <C>401</C>.
       </Callout>
 
       <H3 id="build-answers">What the endpoint answers</H3>
       <P>
         A refused call answers before it reaches your code. JSON-RPC errors carry the code in the
-        body; the others answer <C>{"{ error, message }"}</C>.
+        body; the others answer <C>{"{ error }"}</C>, most with a <C>message</C> as well.
       </P>
       <Table
         headers={["Status", "When", "What it says"]}
@@ -749,7 +824,7 @@ def get_customer(customer_id: str) -> dict:
           ],
           [
             "401",
-            "No key, a key in the wrong shape, a revoked key or another server's key",
+            "On a public server: no key, a key in the wrong shape, a revoked key or another server's key",
             <>
               <em key="a">Missing or malformed API key</em> or{" "}
               <em key="b">Invalid or disabled API key</em>
@@ -757,15 +832,16 @@ def get_customer(customer_id: str) -> dict:
           ],
           [
             "403",
-            "A browser origin not on Browser origins, or a tool the key may not call",
+            "A browser origin not on Browser origins, a tool the key may not call, or a server whose owner no longer has the server runtime",
             <>
-              <C key="a">origin_not_allowed</C>, or{" "}
-              <em key="b">Tool &quot;…&quot; is not permitted for this API key</em>
+              <C key="a">origin_not_allowed</C>,{" "}
+              <em key="b">Tool &quot;…&quot; is not permitted for this API key</em>, or{" "}
+              <C key="c">not_permitted</C>
             </>,
           ],
           [
             "404",
-            "An unknown slug, a server not exposed publicly, or a session that has ended",
+            "An unknown slug, any call to a server not exposed publicly, or a session that has ended",
             <>
               <em key="a">Not found</em>, or <C key="b">-32001 Unknown or expired session</C>
             </>,
@@ -781,6 +857,14 @@ def get_customer(customer_id: str) -> dict:
           ],
           ["413", "A request body over 1 MB", <C key="a">payload_too_large</C>],
           [
+            "502",
+            "The server was taken as running but did not answer, or a key limited to some tools got a tool list that could not be read",
+            <>
+              <C key="a">upstream_unreachable</C> (the next call starts it again), or{" "}
+              <C key="b">-32603</C>: a narrowed key is told nothing rather than everything
+            </>,
+          ],
+          [
             "429",
             "Over 120 calls a minute on one key, 8 calls already in progress on this server, or the owner already running 3 servers",
             <>
@@ -790,19 +874,21 @@ def get_customer(customer_id: str) -> dict:
           ],
           [
             "503",
-            "The runtime is off, the server did not start within 90 seconds or stopped as it started, or the instance runs 20 servers",
+            "The runtime is off, another copy of the app is starting the server, the server did not start within 90 seconds or stopped as it started, or the instance runs 20 servers",
             <>
-              <C key="a">runtime_disabled</C>, <C key="b">starting</C>, <C key="c">start_failed</C>{" "}
-              (with the reason) or <C key="d">at_capacity</C>, with <C key="e">Retry-After: 10</C>
+              <C key="a">runtime_disabled</C>, <C key="b">starting</C> (retry in a few seconds),{" "}
+              <C key="f">start_timeout</C>, <C key="c">start_failed</C> (with the reason) or{" "}
+              <C key="d">at_capacity</C>, with <C key="e">Retry-After: 10</C>
             </>,
           ],
         ]}
       />
       <P>
         The per-key rate is <C>MCP_RATE_LIMIT_PER_MIN</C> and the calls in progress per server{" "}
-        <C>MCP_MAX_CONCURRENT_PER_SERVER</C>. Refusals of a known server (a bad key, an origin, an
-        address) are written to its owner&apos;s audit log, so a leaked key shows up there; an
-        unknown slug is not logged.
+        <C>MCP_MAX_CONCURRENT_PER_SERVER</C>; every request counts toward both, <C>initialize</C>{" "}
+        and notifications included, and the calls in progress are counted by each copy of the app on
+        its own. Refusals of a known server (a bad key, an origin, an address) are written to its
+        owner&apos;s audit log, so a leaked key shows up there; an unknown slug is not logged.
       </P>
 
       <H3 id="build-security">How a built server is contained</H3>
@@ -857,7 +943,7 @@ def get_customer(customer_id: str) -> dict:
         items={[
           {
             name: "Deploy fails immediately",
-            body: "Read Logs on the Deploy tab, above Versions (press Refresh): the container's stdout and stderr, with bound secret values scrubbed. A missing package and a syntax error both surface there.",
+            body: "Read Logs on the Deploy tab, above Versions (press Refresh): the container's stdout and stderr, with bound secret values taken out of the runner's own lines and of a startup traceback. A missing package and a syntax error both surface there.",
           },
           {
             name: "Changed elsewhere, not saved",
@@ -890,16 +976,24 @@ def get_customer(customer_id: str) -> dict:
             body: "Authenticated as a principal with no tool scope, or the server exposes tools only after an initialisation step it didn't complete.",
           },
           {
+            name: "Probe failed: initialize → HTTP 503: The MCP server did not finish starting within 90s…",
+            body: "An MCP Builder server that had stopped for being idle was still starting when this instance's endpoint gave up on it. Extra packages install on every start and are a common reason. Press Connect again; if it keeps happening, read Logs on its Deploy tab, or turn on Keep warm.",
+          },
+          {
+            name: "Probe failed: tools/list → no answer within 65s",
+            body: "The server took the session but did not list its tools in time. Connect and Refresh wait as long as this instance's endpoint does for one answer, so the server itself is slow or stuck while it builds its tool list. Its own logs show what it was doing (for an MCP Builder server, Logs on the Deploy tab).",
+          },
+          {
             name: "Agent never calls it",
             body: "Not allow-listed on that agent, or the tool descriptions are too vague for the model to match against the question. Descriptions come from the server — improve them there.",
           },
           {
             name: "Refused endpoint",
-            body: "The URL resolves to a private address. Expose it on a reachable host, or run the app where it can see it.",
+            body: "The URL resolves to a link-local or cloud-metadata address, which is always refused, or to a private network while the operator has set BLOCK_PRIVATE_NETWORK_FETCH. Expose the server on a reachable host, or run the app where it can see it.",
           },
           {
             name: "Times out",
-            body: "Long-running remote tools exceed the call budget. Make the remote tool return quickly and poll, rather than blocking.",
+            body: "An agent waits 15 seconds for a tool call to answer (starting a session may take longer, for a server that is waking up). The Tools tab in MCP Builder and the public endpoint wait 60, so a tool that answers there in 20 seconds still times out for an agent. Make a slow tool return quickly and let the agent ask again, rather than blocking.",
           },
         ]}
       />

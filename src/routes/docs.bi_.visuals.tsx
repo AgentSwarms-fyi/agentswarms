@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -81,9 +82,18 @@ function BiVisualsPage() {
 
       <H2 id="charts">Chart types — all 38, with required fields</H2>
       <P>
-        Each chart declares which fields it needs. The builder only offers types your selected
-        columns can satisfy, so a chart missing a required field cannot be created.
+        Each chart declares which fields it needs. The builder offers every type; hover one to see
+        what it needs and how to use it. A chart whose columns are not chosen yet cannot be added:{" "}
+        <strong>Add to dashboard</strong> stays off, and the line under it says what is missing.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/chart-types.png"
+        alt="The Build a chart panel beside a dashboard: the Visualisation grid with Column selected, then Bar, Stacked column, Stacked bar, Bar race, Line, Area, Combo, Scatter, Pie, Nightingale, Radar, Rank over time, Start → finish, Radial bars, Point map, Pins on a road and Controls; Add to dashboard is off with Pick a table, then click the fields to group by and add up under it"
+        width={418}
+        height={586}
+        caption="+ Chart opens this panel beside the dashboard. Every type is offered; Add to dashboard stays off until a table and fields are picked, and the line under it says what comes next."
+      />
 
       <H3 id="ch-basic">Comparison and trend</H3>
       <Table

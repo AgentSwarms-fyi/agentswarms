@@ -172,7 +172,13 @@ export function CatalogView({
   intent,
 }: {
   /** Open an asset in the Workbench tab with a seeded query (auto-executed). */
-  onQueryAsset?: (seed: { sql: string; dataSource: string; autorun?: boolean }) => void;
+  onQueryAsset?: (seed: {
+    sql: string;
+    dataSource: string;
+    autorun?: boolean;
+    /** The local table the query reads, for the Workbench's table badge. */
+    table?: string;
+  }) => void;
   /**
    * Whether this pane is the one on screen. The parent keeps both panes mounted
    * and toggles `hidden`, so without this the catalog would show whatever it
@@ -747,6 +753,7 @@ export function CatalogView({
         sql: `SELECT * FROM "${a.name}" LIMIT 10`,
         dataSource: "local",
         autorun: true,
+        table: a.name,
       });
       return;
     }
@@ -1498,7 +1505,14 @@ export function CatalogView({
           if (target) setSelected(target);
         }}
         queryable={selected ? queryable(selected) && Boolean(onQueryAsset) : false}
-        onQuery={() => selected && openInWorkbench(selected)}
+        onQuery={() => {
+          // FOUND IN R657: the page keeps the Catalog mounted (hidden) while
+          // the Workbench shows, and the drawer is an overlay, so it stayed
+          // open on top of the Workbench it had just opened.
+          if (!selected) return;
+          openInWorkbench(selected);
+          setSelected(null);
+        }}
         onClose={() => setSelected(null)}
         onSaved={(patch) => {
           setAssets((prev) => prev.map((x) => (x.id === selected?.id ? { ...x, ...patch } : x)));
@@ -1744,7 +1758,10 @@ function AssetSheet({
           ))}
         </div>
 
-        <ScrollArea className="min-h-0 flex-1 py-3">
+        {/* FOUND IN R656: Radix wraps the viewport's content in a display:table
+            box, so one long nowrap line (a lineage row's detail) widened the
+            whole drawer and clipped every paragraph at the right edge. */}
+        <ScrollArea className="min-h-0 flex-1 py-3 [&>[data-radix-scroll-area-viewport]>div]:!block">
           <div className="space-y-4 pr-3">
             {(lineage.usedBy.length > 0 || lineage.derivedFrom.length > 0) && (
               <div>

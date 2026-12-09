@@ -20,6 +20,7 @@ import { CallerCheckFailed, checkFailed } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { withSseHeartbeat } from "@/utils/sse.server";
 import { nodeCallTimeoutMs } from "@/lib/swarmGraph";
+import { readTextPrefix } from "@/utils/http/readTextPrefix";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,6 +44,48 @@ export function a2aInvokeLimitMs(timeoutMs: unknown): number {
 /** What a caller is told when the remote agent outlasts the limit. */
 export function a2aTimeoutMessage(limitMs: number): string {
   return `The remote agent did not answer within ${Math.round(limitMs / 1000)} s, the node's Timeout.`;
+}
+
+// R671 FOUND reading this proxy against the a2a_remote guide: every body a
+// remote server sent was read with .text() or .json(), whole and in memory.
+// The two agent-card reads and the error read also cleared their timer
+// FIRST, so nothing bounded them at all: a server the caller names could send
+// a card or an error that never ends, and this process kept reading and
+// keeping it for as long as the caller stayed. Each read now has a size, and
+// its timer runs until the read is done.
+/** An agent card is a few kilobytes; nothing past this is one. */
+export const A2A_CARD_MAX_CHARS = 256 * 1024;
+/** A remote agent's whole answer, held here to pass back in one piece. */
+export const A2A_RESULT_MAX_CHARS = 16 * 1024 * 1024;
+/** What a refusal's message quotes of the remote's body. */
+const A2A_ERROR_QUOTE_CHARS = 400;
+
+/**
+ * Read an agent card under the timer already running on `signal`: the parsed
+ * JSON, or why there is none.
+ */
+async function readCard(
+  r: Response,
+  at: string,
+  signal: AbortSignal,
+): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> {
+  const { text, complete } = await readTextPrefix(r, A2A_CARD_MAX_CHARS);
+  if (!complete) {
+    if (signal.aborted)
+      return { ok: false, error: `Agent card at ${at} did not arrive within 10 s` };
+    if (text.length >= A2A_CARD_MAX_CHARS) {
+      return {
+        ok: false,
+        error: `Response from ${at} is larger than an Agent Card can be (256 KB)`,
+      };
+    }
+    return { ok: false, error: `Agent card at ${at} broke off before it ended` };
+  }
+  try {
+    return { ok: true, json: JSON.parse(text) };
+  } catch {
+    return { ok: true, json: null };
+  }
 }
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
@@ -161,12 +204,20 @@ async function handleDiscover(payload: { endpoint?: string }): Promise<Response>
         headers: { Accept: "application/json" },
         signal: ctrl.signal,
       });
-      clearTimeout(t);
       if (!r.ok) {
+        clearTimeout(t);
+        r.body?.cancel().catch(() => {});
         lastError = `Agent card fetch failed at ${candidate} (${r.status})`;
         continue;
       }
-      const json = await r.json().catch(() => null);
+      // R671: the 10 s and a size cover the body too.
+      const card = await readCard(r, candidate, ctrl.signal);
+      clearTimeout(t);
+      if (!card.ok) {
+        lastError = card.error;
+        continue;
+      }
+      const json = card.json;
       if (!looksLikeAgentCard(json)) {
         lastError = `Response from ${candidate} is not a valid Agent Card (missing required fields)`;
         continue;
@@ -210,9 +261,16 @@ async function resolveRpcUrl(
       headers: { Accept: "application/json" },
       signal: ctrl.signal,
     });
+    if (!r.ok) {
+      clearTimeout(t);
+      r.body?.cancel().catch(() => {});
+      return { ok: false, error: `Could not re-fetch agent card (${r.status})` };
+    }
+    // R671: the 10 s and a size cover the body too.
+    const read = await readCard(r, v.url.href, ctrl.signal);
     clearTimeout(t);
-    if (!r.ok) return { ok: false, error: `Could not re-fetch agent card (${r.status})` };
-    const card = (await r.json().catch(() => null)) as AgentCard | null;
+    if (!read.ok) return read;
+    const card = read.json as AgentCard | null;
     if (!card?.url || typeof card.url !== "string") {
       return { ok: false, error: "Agent card is missing a 'url' field for the RPC endpoint" };
     }
@@ -324,10 +382,11 @@ async function handleInvoke(
   }
 
   if (!upstream.ok) {
+    // R671: only what the message quotes, read while the limit still runs.
+    const { text: txt } = await readTextPrefix(upstream, A2A_ERROR_QUOTE_CHARS);
     clearTimeout(timeout);
-    const txt = await upstream.text().catch(() => "");
     return jsonResponse(
-      { error: `Remote agent returned ${upstream.status}: ${txt.slice(0, 400)}` },
+      { error: `Remote agent returned ${upstream.status}${txt ? `: ${txt}` : ""}` },
       502,
     );
   }
@@ -363,14 +422,35 @@ async function handleInvoke(
   // spec allows the result to be either a Task object OR a direct Message
   // object (some agents like the Hello World sample reply with a Message).
   // We pass it through and let the client decode either shape.
-  const j = (await upstream.json().catch(() => null)) as {
-    result?: Task | A2AMessage;
-    error?: { message?: string; code?: number };
-  } | null;
+  // R671: read with a size, as a stream is never held here whole.
+  const body = await readTextPrefix(upstream, A2A_RESULT_MAX_CHARS);
   clearTimeout(timeout);
   // A body cut off by the limit is not "non-JSON": it is late.
-  if (!j && timedOut) return jsonResponse({ error: a2aTimeoutMessage(limitMs) }, 504);
-  if (!j) return jsonResponse({ error: "Upstream returned non-JSON response" }, 502);
+  if (!body.complete && timedOut) return jsonResponse({ error: a2aTimeoutMessage(limitMs) }, 504);
+  if (!body.complete && body.text.length >= A2A_RESULT_MAX_CHARS) {
+    return jsonResponse(
+      {
+        error:
+          "The remote agent's answer is larger than 16 MB. If its card says it streams, turn on Stream responses.",
+      },
+      502,
+    );
+  }
+  if (!body.complete) {
+    return jsonResponse({ error: "The remote agent's answer broke off before it ended" }, 502);
+  }
+  let j: {
+    result?: Task | A2AMessage;
+    error?: { message?: string; code?: number };
+  } | null = null;
+  try {
+    j = JSON.parse(body.text);
+  } catch {
+    j = null;
+  }
+  if (!j || typeof j !== "object") {
+    return jsonResponse({ error: "Upstream returned non-JSON response" }, 502);
+  }
   if (j.error) {
     return jsonResponse({ error: j.error.message || `Remote JSON-RPC error ${j.error.code}` }, 502);
   }

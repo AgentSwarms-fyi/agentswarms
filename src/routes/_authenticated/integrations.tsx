@@ -758,9 +758,12 @@ function IntegrationsPage() {
                   </div>
                   <CardTitle>Firecrawl (web search &amp; browsing)</CardTitle>
                 </div>
+                {/* R668: the key is the saver's own integration row (RLS
+                    auth.uid() = user_id; registry.server.ts reads it for the
+                    run's user). This said "every agent on this instance". */}
                 <CardDescription>
-                  Powers the agent <code>web_search</code> and <code>web_browse</code> tools for
-                  every agent on this instance. Get a key at{" "}
+                  Powers the <code>web_search</code> and <code>web_browse</code> tools for agents
+                  running as you. Everyone on this instance sets their own. Get a key at{" "}
                   <a
                     href="https://firecrawl.dev"
                     target="_blank"
@@ -774,10 +777,10 @@ function IntegrationsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-md border border-border/60 bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                  Without a key, <code>web_search</code> still works but falls back to DuckDuckGo
-                  (limited results) and <code>web_browse</code> is unavailable. A key set here is
-                  the workspace default; the <code>FIRECRAWL_API_KEY</code> env var, or a per-agent
-                  key in the agent editor, override it.
+                  Without a key, <code>web_search</code> falls back to DuckDuckGo&apos;s instant
+                  answers (no ranked results) and <code>web_browse</code> to a built-in reader that
+                  cannot run JavaScript. A per-agent key in the agent editor, then the{" "}
+                  <code>FIRECRAWL_API_KEY</code> env var, come before this one.
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="firecrawl-api-key">Firecrawl API key</Label>

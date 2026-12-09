@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/swarms_/patterns")({
@@ -159,6 +160,14 @@ input ──▶ split ┼──▶ legal analysis ─────┼──▶ me
         or publishes something. Gate on the <em>risk</em>, not on every run, or approvals become
         noise that people click through without reading.
       </P>
+
+      <Shot
+        src="/docs-shots/swarms/triage.png"
+        alt="The Customer Support Triage swarm on the canvas: an Input node feeding a Classifier agent and a Responder agent, then a QA Reviewer agent, a Human approval node marked risk medium, and an Output node Sent to customer"
+        width={800}
+        height={344}
+        caption="The Customer Support Triage swarm ends in a human gate: a classifier reads the message, a responder drafts the reply, a QA reviewer checks it, and a person approves before anything reaches the customer."
+      />
       <P>
         <strong>Watch for</strong> approvals that never get answered. A parked run holds its state
         and waits, which is correct, but nobody is watching by default — decide who is notified and

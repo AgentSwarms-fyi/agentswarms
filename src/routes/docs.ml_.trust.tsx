@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -116,6 +117,14 @@ function MlTrustPage() {
           the AI Analyst and the Playground, as a headline and a PSI without the features.
         </li>
       </UL>
+      <Shot
+        src="/docs-shots/ml/drift-over-time.png"
+        alt="The Drift over time card of the revenue_facts plan classifier: 14 batch runs in the last 90 days, the highest PSI 17.08 on 2026-11-27, dots on a logarithmic PSI axis from 0.01 to 100 against a dashed alert line at 0.25, and a legend for batch runs and live traffic"
+        width={746}
+        height={362}
+        caption="Drift over time on a test model. Each dot is a batch run's PSI, on a log scale so that 0.1 and 17 fit on one chart; the dashed line is the alert threshold. No live traffic reached this model in the window, so there is no line."
+      />
+
       <H3 id="missing-inputs">Missing inputs</H3>
       <P>
         Drift measures the values that arrived, so a feed that stops sending a field reads as stable

@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -192,6 +193,14 @@ function SwarmsRunningPage() {
           },
         ]}
       />
+      <Shot
+        src="/docs-shots/swarms/deploy.png"
+        alt="The Deploy dialog for Customer Support Triage: Not deployed with a Publish button, an amber note that the swarm has one human-approval step and what Reject approvals does with it, the API keys and Schedules tabs, a Create an API key form with Name, Expires 90 days and Reject approvals on, and an example curl request"
+        width={672}
+        height={680}
+        caption="Deploy, on a swarm with an approval step. The amber note explains Reject approvals before you make a key; nothing is deployed until Publish."
+      />
+
       <H3 id="deploy-key-fields">API key fields</H3>
       <FieldList
         items={[

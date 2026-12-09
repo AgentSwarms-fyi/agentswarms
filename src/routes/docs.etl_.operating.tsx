@@ -8,6 +8,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -96,6 +97,14 @@ function EtlOperatingPage() {
         yet it reads &ldquo;No runs yet&rdquo;: <strong>Run now</strong> starts one, and a schedule
         or the trigger endpoint starts the rest.
       </P>
+
+      <Shot
+        src="/docs-shots/etl/runs-tab.png"
+        alt="The Runs tab of the orders_incremental pipeline: six runs, all Succeeded and Manual, newest first, each with its start time, duration and rows — 0, 0, 1, 0, 0 and, the first, 308 rows — and a Logs button on each"
+        width={768}
+        height={404}
+        caption="The pipeline from the ETL tutorial. The first run loaded 308 rows; later runs found only what was new, often nothing. Logs opens one run's log."
+      />
       <Table
         headers={["On the row", "What it says"]}
         rows={[

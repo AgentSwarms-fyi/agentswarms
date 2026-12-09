@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -102,6 +103,14 @@ function Page() {
             body: "Every answer now comes from the cache, so the second run costs nothing.",
           },
         ]}
+      />
+
+      <Shot
+        src="/docs-shots/ai-sql/functions.png"
+        alt="The AI functions in SQL panel beside the Lakehouse editor: ai_complete, ai_classify, ai_extract and ai_sentiment, each with its signature, what it returns, one line on what it does and a runnable example"
+        width={512}
+        height={422}
+        caption="AI functions, beside the Lakehouse editor. Each entry gives the signature, what comes back and an example; picking one puts the example in the editor."
       />
 
       <H2 id="functions">The functions</H2>

@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -81,6 +82,14 @@ function OntologyModellingPage() {
         An object type is a kind of thing the business names, counts or acts on, with its own
         identity. Good candidates are the nouns in the questions people already ask.
       </P>
+
+      <Shot
+        src="/docs-shots/ontology/type-editor.png"
+        alt="The What it is card of the Order object type in the Model tab: Name Order, Label, Description A customer's purchase: one checkout, one or more lines, Also called purchase, sale, transaction, Domain Sales, Status certified, A kind of Nothing (a type of its own), an icon and colour picker, and Implements Party"
+        width={746}
+        height={556}
+        caption="The Order type in the sample, in Model. The description says what one object is, and Also called lists the words people use for it; Ask and agents read both, so a question about purchases can be matched to Order."
+      />
       <UL>
         <li>
           <strong>One row is one object.</strong> Bind the type to the table whose rows are the

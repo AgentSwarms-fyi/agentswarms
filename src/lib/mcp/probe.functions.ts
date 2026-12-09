@@ -12,8 +12,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // route. The copy carried the same CRLF bug, found only once it was measured
 // against a real server. The shared implementation has no imports of its own
 // precisely so this file can share it.
-import { MCP_CONNECT_BUDGET_MS } from "@/utils/mcpApps/budgets";
-import { readRpcBody, toolsFromListResult, type McpTool } from "@/utils/mcpApps/sse";
+import { MCP_CONNECT_BUDGET_MS, MCP_PROBE_STEP_MS } from "@/utils/mcpApps/budgets";
+import {
+  readRpcBody,
+  rpcFailure,
+  rpcHttpFailure,
+  toolsFromListResult,
+  type McpTool,
+} from "@/utils/mcpApps/sse";
+import { mcpCallUrl } from "./callUrl";
 
 type ProbeTool = McpTool;
 type ProbeResult = {
@@ -25,7 +32,8 @@ type ProbeResult = {
 };
 
 const PROTOCOL_VERSION = "2025-06-18";
-const MCP_PROBE_TIMEOUT_MS = 12_000;
+/** The best-effort `notifications/initialized`, whose answer is not read. */
+const MCP_NOTIFY_TIMEOUT_MS = 12_000;
 
 // The MCP endpoint is user-supplied and fetched from inside the server's
 // network, so it goes through the SSRF guard (with a bounded timeout). The guard
@@ -35,7 +43,7 @@ const MCP_PROBE_TIMEOUT_MS = 12_000;
 async function guardedFetch(
   url: string,
   init: RequestInit,
-  timeoutMs = MCP_PROBE_TIMEOUT_MS,
+  timeoutMs = MCP_NOTIFY_TIMEOUT_MS,
 ): Promise<Response> {
   const { safeFetch } = await import("@/utils/ssrfGuard.server");
   return safeFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
@@ -56,10 +64,9 @@ export const probeMcpServer = createServerFn({ method: "POST" })
     }
 
     const endpoint = String(row.endpoint || "");
-    const isHttp = /^https?:\/\//i.test(endpoint);
-    const isSse = /^sse:\/\//i.test(endpoint);
-
-    const probeUrl = isHttp ? endpoint : isSse ? endpoint.replace(/^sse:\/\//i, "https://") : null;
+    // The same rule agents call by (R665), so the probe never passes an
+    // address an agent then refuses.
+    const probeUrl = mcpCallUrl(endpoint);
 
     if (!probeUrl) {
       // stdio:// (and other non-HTTP transports) run a local process and are
@@ -125,6 +132,10 @@ export const probeMcpServer = createServerFn({ method: "POST" })
 
     // The session this probe opens, ended in `finally` (R360).
     let sessionId: string | null = null;
+    // R667: which request a failure belongs to, and how long it had, so the
+    // message can say so ("tools/list → no answer within 65s").
+    let step: "initialize" | "tools/list" = "initialize";
+    let stepBudget = MCP_CONNECT_BUDGET_MS;
     try {
       // 1) initialize
       // initialize is what finds a scaled-to-zero server asleep, so it gets a
@@ -146,6 +157,10 @@ export const probeMcpServer = createServerFn({ method: "POST" })
       );
 
       if (!initRes.ok) {
+        // The reason, when the body gives one in JSON (R667): this instance's
+        // endpoint says why it answered 503.
+        // Up to the answer, never to the end of a stream (R98).
+        const refusal = (await readRpcBody(initRes, 16_384).catch(() => null))?.text ?? "";
         await supabase
           .from("mcp_servers")
           .update({ status: "error", last_ping: new Date().toISOString() })
@@ -155,7 +170,7 @@ export const probeMcpServer = createServerFn({ method: "POST" })
           toolsCount: row.tools_count ?? 0,
           tools: [],
           status: "error",
-          message: `initialize → HTTP ${initRes.status}`,
+          message: rpcHttpFailure("initialize", initRes.status, refusal),
         };
       }
 
@@ -170,29 +185,41 @@ export const probeMcpServer = createServerFn({ method: "POST" })
         sessionId,
       ).catch(() => null);
 
-      // 3) tools/list
+      // 3) tools/list, with the endpoint's patience (R667): a server that has
+      // just started can take longer than 12 s over its first list.
+      step = "tools/list";
+      stepBudget = MCP_PROBE_STEP_MS;
       const listRes = await post(
         { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
         sessionId,
+        MCP_PROBE_STEP_MS,
       );
 
       let toolsCount = 0;
       let tools: ProbeTool[] = [];
       let listMsg: string | undefined;
+      // R665: an answer that is not a tool list is a failed probe. A JSON-RPC
+      // error under HTTP 200 used to mark the server connected with 0 tools
+      // and show the error text in a green "success" toast.
+      let listed = false;
       if (listRes.ok) {
         const parsed = (await readRpcBody(listRes)).message;
         const arr = parsed?.result?.tools;
         if (Array.isArray(arr)) {
+          listed = true;
           toolsCount = arr.length;
           tools = toolsFromListResult(parsed);
         } else if (parsed?.error?.message) {
           listMsg = `tools/list → ${parsed.error.message}`;
+        } else {
+          listMsg = "tools/list → the answer held no tool list";
         }
       } else {
-        listMsg = `tools/list → HTTP ${listRes.status}`;
+        const refusal = (await readRpcBody(listRes, 16_384).catch(() => null))?.text ?? "";
+        listMsg = rpcHttpFailure("tools/list", listRes.status, refusal);
       }
 
-      const status = listRes.ok ? "connected" : "error";
+      const status = listed ? "connected" : "error";
       await supabase
         .from("mcp_servers")
         .update({
@@ -204,7 +231,7 @@ export const probeMcpServer = createServerFn({ method: "POST" })
         .eq("id", row.id);
 
       return {
-        ok: listRes.ok,
+        ok: listed,
         toolsCount,
         tools,
         status,
@@ -220,7 +247,9 @@ export const probeMcpServer = createServerFn({ method: "POST" })
         toolsCount: row.tools_count ?? 0,
         tools: [],
         status: "error",
-        message: err instanceof Error ? err.message : "Probe failed",
+        // R667: "The operation was aborted due to timeout" named neither the
+        // request nor the wait.
+        message: rpcFailure(step, err, stepBudget),
       };
     } finally {
       // End the session it opened (R360). Ending one is a SHOULD in the spec,

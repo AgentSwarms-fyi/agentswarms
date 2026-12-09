@@ -246,8 +246,10 @@ export function SharesDialog({
           <div className="space-y-2 rounded-md border border-border/60 p-3">
             <p className="text-sm font-medium">New share</p>
             <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-40 flex-1 space-y-1">
-                <Label className="text-xs">Name (in the recipient&apos;s URL)</Label>
+              <div className="min-w-52 flex-1 space-y-1">
+                <Label className="whitespace-nowrap text-xs">
+                  Name (in the recipient&apos;s URL)
+                </Label>
                 <Input
                   value={newName}
                   placeholder="finance-q3"

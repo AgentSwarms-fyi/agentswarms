@@ -1016,16 +1016,14 @@ describe("the MCP page's code examples are the ones that actually deploy", () =>
     // purpose — bare needs 2.11+, and a reader copying the docs onto an older
     // image gets a server that will not load.
     expect(templates, "the templates changed form").toContain("@mcp.tool()");
-    // The sentence that TELLS you what to write, not merely a mention: the page
-    // also names the bare form once, to warn that it needs 2.11+.
+    // The sentence that TELLS you what to write, not merely a mention. R665:
+    // the page no longer names the bare form at all; its "needs 2.11" warning
+    // was stale once the image shipped fastmcp 4.x.
     expect(mcp, "the contract sentence recommends the version-fragile form").toContain(
       "with <C>@mcp.tool()</C> functions",
     );
     const bare = [...mcp.matchAll(/@mcp\.tool(?!\()/g)];
-    expect(
-      bare,
-      `bare @mcp.tool appears ${bare.length}x — only the warning may use it`,
-    ).toHaveLength(1);
+    expect(bare, `bare @mcp.tool appears ${bare.length}x`).toHaveLength(0);
   });
 
   it("quotes the starter template rather than an invented server", () => {

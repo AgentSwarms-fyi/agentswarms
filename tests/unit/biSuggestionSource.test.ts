@@ -53,7 +53,9 @@ describe("suggestions and answers read the same tables", () => {
   });
 
   it("and refetches whenever the list it should describe changes", () => {
-    expect(PAGE).toMatch(/\[agentPanelOpen, suggestionDatasets\.length, suggestions\.length\]/);
+    // R590: keyed on whether the panel shows, which on a narrow window is not
+    // the stored choice (agentPanelOpen) but whether it was opened over the editor.
+    expect(PAGE).toMatch(/\[agentShown, suggestionDatasets\.length, suggestions\.length\]/);
     expect(PAGE, "the refetch still keys off the local dataset count").not.toMatch(
       /\}, \[datasets\.length\]\);/,
     );

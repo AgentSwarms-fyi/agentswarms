@@ -8,7 +8,11 @@
 // why the failure path gets the attention.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { storeNotification } from "@/utils/notify.server";
+// R669: notifyUser, not storeNotification. These three wrote the in-app row
+// only (since before R450, which kept that), so a failed scheduled sync never
+// reached the Slack, Teams, Discord or webhook channel its owner connected,
+// while every other alert under the bell did.
+import { notifyUser } from "@/utils/notify.server";
 import { openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveSaasConfig } from "./credentials.server";
 import { nextSyncAt, runConnectionSync } from "./sync.server";
@@ -64,7 +68,7 @@ async function claim(row: DueRow, nowIso: string): Promise<boolean> {
 }
 
 async function notify(row: DueRow, title: string, body: string): Promise<void> {
-  await storeNotification(row.user_id, {
+  await notifyUser(row.user_id, {
     kind: "error",
     title: title.slice(0, 200),
     body: body.slice(0, 500),

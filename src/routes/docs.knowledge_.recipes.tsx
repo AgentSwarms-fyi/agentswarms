@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/knowledge_/recipes")({
@@ -80,6 +81,14 @@ function KnowledgeRecipesPage() {
         up constantly, with the whole configuration for each and the reasoning behind it. Start from
         the closest one and adjust.
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/retrieval.png"
+        alt="RAG pipeline settings, Retrieval tab: Search mode Hybrid — vector + keyword, a Weighting slider at 70% semantic / 30% keyword, Vector index Instance default — qdrant, and a Save retrieval settings button"
+        width={576}
+        height={614}
+        caption="RAG settings → Retrieval, where most recipes are set: the search mode, how the two searches are weighed against each other, and where the vectors are searched. Nothing here re-embeds a document."
+      />
 
       <H3 id="recipe-policy">Policies, contracts, handbooks</H3>
       <P>

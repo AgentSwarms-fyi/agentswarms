@@ -84,3 +84,80 @@ describe("the Workflows page in a narrow window", () => {
     );
   });
 });
+
+// R656, found in the same screenshot pass: Radix ScrollArea wraps its
+// content in a `display: table` box that grows to the widest nowrap line. In
+// the Data Catalog's drawer one lineage row ("Grand Prix Results · Sample —
+// Podium, …", truncate) made that box 661px inside a 463px viewport, so every
+// paragraph under it was clipped at the right edge.
+describe("the Data Catalog drawer", () => {
+  const CATALOG = flat("src/components/catalog/CatalogView.tsx");
+
+  it("keeps its scrolling content to the drawer's width", () => {
+    expect(CATALOG).toContain(
+      '<ScrollArea className="min-h-0 flex-1 py-3 [&>[data-radix-scroll-area-viewport]>div]:!block">',
+    );
+  });
+
+  it("still truncates a long lineage row instead of widening the drawer", () => {
+    expect(CATALOG).toContain('<span className="min-w-0 flex-1 truncate">');
+  });
+
+  // R657: the page keeps the Catalog mounted (hidden) under the Workbench,
+  // and the drawer is an overlay, so "Query in Workbench" left it covering
+  // the Workbench it had just opened.
+  it("closes when it opens the asset in the Workbench", () => {
+    expect(CATALOG).toMatch(
+      /onQuery=\{\(\) => \{[^}]*if \(!selected\) return; openInWorkbench\(selected\); setSelected\(null\); \}\}/,
+    );
+    const PAGE_SQL = flat("src/routes/_authenticated/data-sql.tsx");
+    expect(PAGE_SQL).toContain('<div className={view === "catalog" ? "h-full" : "hidden"}>');
+  });
+});
+
+describe("the Lakehouse Shares dialog", () => {
+  const SHARES = flat("src/components/lakehouse/SharesDialog.tsx");
+
+  it("keeps the share name's label on one line", () => {
+    expect(SHARES).toContain(
+      '<div className="min-w-52 flex-1 space-y-1"> <Label className="whitespace-nowrap text-xs"> Name (in the recipient&apos;s URL) </Label>',
+    );
+  });
+});
+
+// R664: the ETL canvas toolbar was two absolute groups pinned to opposite
+// corners. With a node selected in an 800px window the inspector took half
+// the width, the groups met, and Code sat on top of Target: no target could
+// be added (seen on 8080).
+describe("the ETL canvas toolbar in a narrow window", () => {
+  const ETL = flat("src/routes/_authenticated/etl.tsx");
+
+  it("is one row that wraps, with Code / Eject pushed right", () => {
+    expect(ETL).toContain(
+      '<div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap items-start gap-1"> <div className="pointer-events-auto flex gap-1"> <AddMenu kind="source"',
+    );
+    expect(ETL).toContain(
+      '<div className="pointer-events-auto ml-auto flex gap-1"> <Button size="sm" variant={showCode ? "default" : "outline"}',
+    );
+    expect(ETL).not.toContain('className="absolute right-2 top-2 z-10 flex gap-1"');
+  });
+
+  it("keeps the graph's warning clear of the zoom controls", () => {
+    // The amber "needs exactly one input" bar ran from left-2 and covered Fit
+    // View; the controls sit 15px in and are 26px wide.
+    expect(ETL).toContain(
+      '<div className="absolute bottom-2 left-12 right-2 z-10 rounded-md border',
+    );
+    expect(ETL).not.toContain('"absolute bottom-2 left-2 right-2 z-10 rounded-md border');
+  });
+
+  it("lets Fit View zoom out far enough to show the whole pipeline (R667)", () => {
+    // At 800px, with a node's inspector open, the canvas is about 445px wide;
+    // React Flow's default floor of 0.5 stopped Fit View short and cut a
+    // six-column pipeline at both edges.
+    expect(ETL).toMatch(
+      /fitView \/\/[^]*?minZoom=\{CANVAS_MIN_ZOOM\} fitViewOptions=\{\{ minZoom: CANVAS_MIN_ZOOM \}\}/,
+    );
+    expect(ETL).toContain('import { CANVAS_MIN_ZOOM } from "@/lib/swarmLayout";');
+  });
+});

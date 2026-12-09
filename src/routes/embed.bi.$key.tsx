@@ -13,7 +13,7 @@ import { BiFilterBar } from "@/components/bi/BiFilterBar";
 import { BiStoppedUpdating } from "@/components/bi/BiDataFreshness";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BiViewContext, type BiViewState } from "@/components/bi/biParamContext";
-import { pageIndexFor, resolveClick } from "@/lib/biInteract";
+import { fillTextTokens, pageIndexFor, resolveClick } from "@/lib/biInteract";
 import { parseParams } from "@/lib/biParams";
 import { DashboardGrid } from "@/components/bi/DashboardGrid";
 import {
@@ -21,6 +21,8 @@ import {
   dashSurfaceStyle,
   defaultFilterState,
   filterWidgetRows,
+  filtersEmptied,
+  filtersSkipping,
   parseDashTheme,
   parseFilters,
   parseLayout,
@@ -244,6 +246,7 @@ function EmbedBiPage() {
           onStateChange={setFilterState}
           cross={cross}
           onClearCross={() => setCross(null)}
+          titleOf={(w) => fillTextTokens(w.title, viewCtx)}
         />
         <BiViewContext.Provider value={viewCtx}>
           <DashboardGrid
@@ -256,7 +259,20 @@ function EmbedBiPage() {
             }
             renderItem={(id) => {
               const w = widgetById.get(id);
-              return w ? <BiWidgetCard widget={w} onElementClick={onWidgetClick(id)} /> : null;
+              return w ? (
+                <BiWidgetCard
+                  widget={w}
+                  unfilteredBy={filtersSkipping(w, filterConfigs, filterState, cross)}
+                  noRowsMatch={filtersEmptied(
+                    widgets.find((x) => x.id === id) ?? w,
+                    w,
+                    filterConfigs,
+                    filterState,
+                    cross,
+                  )}
+                  onElementClick={onWidgetClick(id)}
+                />
+              ) : null;
             }}
           />
         </BiViewContext.Provider>

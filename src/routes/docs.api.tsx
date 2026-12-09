@@ -9,8 +9,9 @@ import {
   H3,
   NextPrev,
   P,
-  Steps,
   Prereqs,
+  Shot,
+  Steps,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -134,6 +135,14 @@ function ApiPage() {
         </DocLink>
         .
       </P>
+
+      <Shot
+        src="/docs-shots/swarms/api-key.png"
+        alt="The API keys tab of a swarm's Deploy dialog: Create an API key with Name, Expires 90 days, Reject approvals switched on and a Create button, then an Example request card with a curl command to /api/swarm/run and a Copy curl button"
+        width={622}
+        height={298}
+        caption="The API keys tab of Deploy. The example request is filled in for this install; the key itself replaces sk_swarm_… and is shown once, when you press Create."
+      />
       <P>Each request is checked in this order, and the first check that fails answers:</P>
       <Table
         headers={["Check", "Fails with", "Notes"]}

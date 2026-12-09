@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -90,6 +91,14 @@ function KnowledgeSourcesPage() {
         <em>Re-index</em> embeds it. An uploaded text file is listed as a file, not as a manual
         paste.
       </P>
+
+      <Shot
+        src="/docs-shots/knowledge/add-source.png"
+        alt="The Add source dialog on its File tab, with URL, GitHub and Manual tabs beside it, a drop zone accepting PDF, DOCX, TXT, MD, CSV, JSON, HTML, PNG and JPG up to 50 MB each, an Add source button, and a link to connect Google Drive, Notion, SharePoint or Dropbox instead"
+        width={576}
+        height={410}
+        caption="Add source, on a knowledge base. Four tabs for one-off ingestion; the link at the foot goes to Connect, for a service synced on a schedule."
+      />
 
       <P>
         Open the knowledge base and press <strong>Add source</strong>. The dialog has four tabs,{" "}

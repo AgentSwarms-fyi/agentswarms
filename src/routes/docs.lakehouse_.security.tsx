@@ -9,6 +9,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/security")({
@@ -113,6 +114,14 @@ function LakehouseSecurityPage() {
         — masks union, filters AND, a blank beats a scramble — so a table with no policy of its own
         but a tagged column gets one. The owner is never filtered.
       </P>
+
+      <Shot
+        src="/docs-shots/lakehouse/tag-policies.png"
+        alt="The Policies by tag dialog: No rules yet, and a new rule with Tag pii, Applies to Columns with the tag — mask, How Blank — empties the value, any type, and a Save rule button"
+        width={512}
+        height={366}
+        caption="Tag policies, on the Lakehouse page. One rule per tag: here every column tagged pii would be blanked for the people a schema is shared with. You are never filtered."
+      />
 
       <H2 id="governance">Governance and access</H2>
       <P>

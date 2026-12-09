@@ -50,6 +50,7 @@ import {
 } from "./ml/promote.server";
 import {
   ML_ROWS_PREDICT_CAP,
+  awaitRowsPrediction,
   cancelPrediction,
   predictRowsSync,
   refreshPrediction,
@@ -839,6 +840,19 @@ export const mlPredictRows = createServerFn({ method: "POST" })
       via: "ui",
       explain: data.explain,
     });
+  });
+
+/**
+ * Try it's run outlived mlPredictRows' wait (a cold sandbox after a restart):
+ * wait on it some more, and answer in the same shape (R659).
+ */
+export const mlAwaitRowsPrediction = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), prediction_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }): Promise<MlRowsPredictResult> => {
+    const userId = await resolveCaller(data.access_token);
+    return awaitRowsPrediction(data.prediction_id, userId);
   });
 
 export const mlListPredictions = createServerFn({ method: "POST" })

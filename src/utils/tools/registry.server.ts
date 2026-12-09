@@ -65,6 +65,7 @@ import {
   runMemoryGet,
   type MemoryToolContext,
 } from "@/utils/memory/tools.server";
+import { mcpCallUrl } from "@/lib/mcp/callUrl";
 
 export type ToolDef = {
   type: "function";
@@ -1509,6 +1510,17 @@ async function loadMcpServer(
         `servers.`,
     };
   }
+  // R665: Disconnect set this status and nothing read it, so a server its
+  // owner had switched off stayed callable by every agent that had MCP tools
+  // (they are offered while ANY server is connected). An "error" status is a
+  // probe that failed, possibly a passing outage, and is not refused.
+  if (data[0].status === "disconnected") {
+    return {
+      error:
+        `MCP server '${name}' is disconnected, so agents may not call it. Connect it again under ` +
+        `Integrations → MCP Servers.`,
+    };
+  }
   return { server: data[0] };
 }
 
@@ -1562,7 +1574,8 @@ export async function runListMcpServers(
     ctx,
     ctx.sb.from("mcp_servers").select("name, endpoint, status, tools_count"),
   );
-  let servers = data ?? [];
+  // R665: a disconnected server is not offered; loadMcpServer refuses it.
+  let servers = (data ?? []).filter((s) => s.status !== "disconnected");
   if (allowList && allowList.length > 0) {
     const allow = new Set(allowList.map((s) => s.trim()).filter(Boolean));
     servers = servers.filter((s) => allow.has(s.name));
@@ -1586,8 +1599,9 @@ export async function runMcpListTools(
   const found = await loadMcpServer(ctx, args.server_name);
   if ("error" in found) return JSON.stringify({ error: found.error });
   const srv = found.server;
-  // Only HTTP/SSE endpoints can be called from this Worker; stdio:// is not callable.
-  if (!/^https?:\/\//i.test(srv.endpoint)) {
+  // stdio:// and the like run on someone's machine: not callable from here.
+  const url = mcpCallUrl(srv.endpoint);
+  if (!url) {
     return JSON.stringify({
       error: `Endpoint ${srv.endpoint} is not callable from a server runtime. Only http(s):// MCP endpoints work here.`,
     });
@@ -1598,7 +1612,7 @@ export async function runMcpListTools(
   } catch (e) {
     return JSON.stringify({ error: `MCP server '${args.server_name}': ${(e as Error).message}` });
   }
-  const r = await mcpRequest(srv.endpoint, srv.auth_type, token, {
+  const r = await mcpRequest(url, srv.auth_type, token, {
     jsonrpc: "2.0",
     id: 1,
     method: "tools/list",
@@ -1624,7 +1638,8 @@ export async function runMcpCallTool(
   const found = await loadMcpServer(ctx, args.server_name);
   if ("error" in found) return JSON.stringify({ error: found.error });
   const srv = found.server;
-  if (!/^https?:\/\//i.test(srv.endpoint)) {
+  const url = mcpCallUrl(srv.endpoint);
+  if (!url) {
     return JSON.stringify({
       error: `Endpoint ${srv.endpoint} is not callable from a server runtime.`,
     });
@@ -1635,7 +1650,7 @@ export async function runMcpCallTool(
   } catch (e) {
     return JSON.stringify({ error: `MCP server '${args.server_name}': ${(e as Error).message}` });
   }
-  const r = await mcpRequest(srv.endpoint, srv.auth_type, token, {
+  const r = await mcpRequest(url, srv.auth_type, token, {
     jsonrpc: "2.0",
     id: Date.now(),
     method: "tools/call",
@@ -2119,7 +2134,7 @@ export async function resolveAgentTools(
       ctx,
       ctx.sb.from("mcp_servers").select("endpoint, name").eq("status", "connected"),
     );
-    const httpMcps = (mcps ?? []).filter((m) => /^https?:\/\//i.test(m.endpoint));
+    const httpMcps = (mcps ?? []).filter((m) => mcpCallUrl(m.endpoint) !== null);
     if (httpMcps.length > 0) {
       const allowList = cfg.mcp_server_names?.filter((s) => s && s.trim()) ?? [];
       const callDesc =

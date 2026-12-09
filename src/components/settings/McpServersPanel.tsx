@@ -5,6 +5,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useRefreshOnView } from "@/hooks/use-live-rows";
+import { useNow } from "@/hooks/use-data-poll";
 import { usePageIntent } from "@/hooks/use-page-intent";
 import { listClaim } from "@/lib/listClaim";
 import { countLabels } from "@/lib/countClaim";
@@ -90,9 +91,13 @@ const TYPE_ICON: Record<McpServerType, LucideIcon> = {
   custom: Boxes,
 };
 
-function timeAgo(iso: string | null) {
+/** Which button a probe came from, so only that one says it is working. */
+type ProbeAction = "connect" | "refresh";
+
+/** `now` moves (useNow), so "0s ago" does not stay "0s ago" (R667). */
+function timeAgo(iso: string | null, now: number) {
   if (!iso) return "never";
-  const diff = Date.now() - new Date(iso).getTime();
+  const diff = Math.max(0, now - new Date(iso).getTime());
   const s = Math.floor(diff / 1000);
   if (s < 60) return `${s}s ago`;
   const m = Math.floor(s / 60);
@@ -117,6 +122,7 @@ export function McpServersPanel({
   intent?: PageIntent;
 }) {
   const { user } = useAuth();
+  const now = useNow(15_000);
   const [servers, setServers] = useState<McpServer[]>([]);
   const [loading, setLoading] = useState(true);
   // Why the list could not be read, or null. Both badges below are counts
@@ -184,9 +190,29 @@ export function McpServersPanel({
     },
   });
 
-  const probeServer = async (id: string, opts?: { silent?: boolean }) => {
+  // R667: the probe each card is waiting on, and which button started it. A
+  // probe waits up to 105 s for a server that has to start, and the card
+  // looked idle all that time: no spinner, buttons still live, so a second
+  // click started a second probe.
+  const [probing, setProbing] = useState<ReadonlyMap<string, ProbeAction>>(new Map());
+  // R670 FOUND (8080, 800px): a cold Refresh waited 112 s, then said why it
+  // failed in a toast that was gone four seconds later; the card was left
+  // with a bare "● Error". The last failed try's reason now stays on the card
+  // until the next try (the table keeps no error text, so a reload loses it).
+  const [lastFailure, setLastFailure] = useState<ReadonlyMap<string, string>>(new Map());
+  const noteFailure = (id: string, message: string | null) =>
+    setLastFailure((f) => {
+      const next = new Map(f);
+      if (message) next.set(id, message);
+      else next.delete(id);
+      return next;
+    });
+
+  const probeServer = async (id: string, opts?: { silent?: boolean; action?: ProbeAction }) => {
+    setProbing((p) => new Map(p).set(id, opts?.action ?? "refresh"));
     try {
       const result = await probeMcpServer({ data: { id } });
+      noteFailure(id, result.ok ? null : (result.message ?? "The check failed without a reason."));
       if (!opts?.silent) {
         if (result.ok) {
           toast.success(
@@ -199,7 +225,17 @@ export function McpServersPanel({
         }
       }
     } catch (e) {
+      noteFailure(
+        id,
+        `The check could not run${e instanceof Error && e.message ? `: ${e.message}` : "."}`,
+      );
       if (!opts?.silent) toast.error("Failed to probe MCP server");
+    } finally {
+      setProbing((p) => {
+        const next = new Map(p);
+        next.delete(id);
+        return next;
+      });
     }
     await load();
   };
@@ -207,7 +243,7 @@ export function McpServersPanel({
   const toggleStatus = async (server: McpServer) => {
     if (server.status !== "connected") {
       // Re-connect → probe.
-      await probeServer(server.id);
+      await probeServer(server.id, { action: "connect" });
       return;
     }
     const { error } = await supabase
@@ -263,7 +299,7 @@ export function McpServersPanel({
       toast.success(`Added MCP server: ${server.name}`);
       await load();
       // Best-effort probe so tools_count reflects what the server actually exposes.
-      await probeServer(res.id, { silent: false });
+      await probeServer(res.id, { silent: false, action: "connect" });
     }
   };
 
@@ -341,6 +377,8 @@ export function McpServersPanel({
             const Icon = TYPE_ICON[server.type] ?? Boxes;
             const isConnected = server.status === "connected";
             const isError = server.status === "error";
+            const busy = probing.get(server.id);
+            const failure = busy || isConnected ? undefined : lastFailure.get(server.id);
             return (
               <Card
                 key={server.id}
@@ -407,9 +445,13 @@ export function McpServersPanel({
                       )}
                     </span>
                     <span>
-                      {server.tools_count} tools · {timeAgo(server.last_ping)}
+                      {server.tools_count} tools · {timeAgo(server.last_ping, now)}
                     </span>
                   </div>
+
+                  {failure && (
+                    <p className="text-[11px] text-red-400 break-words">Last try: {failure}</p>
+                  )}
 
                   {Array.isArray(server.tools) && server.tools.length > 0 && (
                     <div className="rounded-md border border-border/50 bg-background/40 p-2 space-y-1 max-h-64 overflow-y-auto">
@@ -425,29 +467,41 @@ export function McpServersPanel({
                   )}
 
                   <div className="flex gap-1.5 pt-1">
+                    {/* R667: both stay off while a probe runs; the one that
+                        started it says what it is doing. */}
                     <Button
                       variant="outline"
                       size="sm"
                       className="flex-1 h-7 text-xs"
+                      disabled={Boolean(busy)}
+                      aria-busy={busy === "connect"}
                       onClick={() => toggleStatus(server)}
                     >
                       {isConnected ? (
                         <WifiOff className="h-3 w-3 mr-1" />
                       ) : (
-                        <RefreshCw className="h-3 w-3 mr-1" />
+                        <RefreshCw
+                          className={cn("h-3 w-3 mr-1", busy === "connect" && "animate-spin")}
+                        />
                       )}
-                      {isConnected ? "Disconnect" : "Connect"}
+                      {isConnected ? "Disconnect" : busy === "connect" ? "Connecting…" : "Connect"}
                     </Button>
                     <Button
-                      aria-label={`Refresh ${server.name}`}
+                      aria-label={
+                        busy === "refresh" ? `Refreshing ${server.name}` : `Refresh ${server.name}`
+                      }
                       variant="outline"
                       size="sm"
                       className="h-7 text-xs"
-                      onClick={() => probeServer(server.id)}
+                      disabled={Boolean(busy)}
+                      aria-busy={busy === "refresh"}
+                      onClick={() => probeServer(server.id, { action: "refresh" })}
                       title="Refresh tool definitions from the MCP server"
                     >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      Refresh
+                      <RefreshCw
+                        className={cn("h-3 w-3 mr-1", busy === "refresh" && "animate-spin")}
+                      />
+                      {busy === "refresh" ? "Refreshing…" : "Refresh"}
                     </Button>
                     <Button
                       variant="ghost"
@@ -460,6 +514,11 @@ export function McpServersPanel({
                       <Trash2 className="h-3 w-3" />
                     </Button>
                   </div>
+                  {busy && (
+                    <p role="status" className="text-[11px] leading-snug text-muted-foreground">
+                      Waiting for the server. One that has to start first can take a minute or two.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -514,7 +573,7 @@ function AddServerDialog({
       <DialogHeader>
         <DialogTitle>Add MCP server</DialogTitle>
         <DialogDescription className="text-xs">
-          Connect a Model Context Protocol server to expose its tools and resources to your agents.
+          Connect a Model Context Protocol server to give its tools to your agents.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={handleSubmit} className="space-y-3">
@@ -549,13 +608,14 @@ function AddServerDialog({
             aria-label="MCP endpoint URL *"
             value={endpoint}
             onChange={(e) => setEndpoint(e.target.value)}
-            placeholder="https://mcp.example.com/mcp  or  sse://mcp.example.com/sse"
+            placeholder="https://mcp.example.com/mcp"
             className="font-mono text-xs"
             required
           />
           <p className="text-[10px] text-muted-foreground">
-            Must be reachable from the server — an HTTP(S) Streamable or SSE endpoint. stdio servers
-            run locally and can&apos;t be called from here.
+            Must be reachable from the server, and speak Streamable HTTP (an sse:// address is
+            called as https://). Servers that only speak the older SSE transport, and stdio servers,
+            which run locally, can&apos;t be called from here.
           </p>
         </div>
         <div className="space-y-1.5">

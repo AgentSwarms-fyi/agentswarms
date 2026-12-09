@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -151,6 +152,14 @@ function BiSharingPage() {
         make it; there is no Save button. The first refresh is the first time the schedule names,
         and changing the time moves it.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/schedule-alerts.png"
+        alt="The Schedule & alerts dialog: Scheduled refresh switched off, with a note to use Export then Email on a schedule to send a PDF, and Data alerts with Widget, first, Column, latest values, greater than and Threshold boxes and an Add alert button"
+        width={512}
+        height={482}
+        caption="Schedule, in the dashboard toolbar. Scheduled refresh is off here; Data alerts are checked after each scheduled refresh. Everything saves as you change it."
+      />
       <FieldList
         items={[
           {

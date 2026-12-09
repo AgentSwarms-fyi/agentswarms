@@ -10,6 +10,7 @@ import {
   H4,
   NextPrev,
   P,
+  Shot,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -1056,6 +1057,14 @@ SITE_URL="https://your-domain.com"`}</Code>
         </DocLink>{" "}
         covers them. The other three are below, every field on them.
       </P>
+
+      <Shot
+        src="/docs-shots/operations/default-model.png"
+        alt="Admin → Developer runtime, AI services tab: the six tabs, then the Default model card with In force: openrouter/openai/gpt-4o-mini, what the default model is used for, a provider/model box, a picker, Save and Use built-in, and a note that OPENROUTER_DEFAULT_MODEL is no longer read from the environment"
+        width={752}
+        height={500}
+        caption="The AI services tab. The badge says which model is in force; the line under the box names a variable this setting replaced, so it can be removed from .env."
+      />
       <P>
         <strong>Which value wins.</strong> On these three tabs a value saved on the page wins. Until
         one is, the variable decides, then the built-in default. A line under each number says which

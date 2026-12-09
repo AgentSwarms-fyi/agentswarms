@@ -1,4 +1,4 @@
-// The chart-type picker: 26 icons, one selected.
+// The chart-type picker: every type in VIZ_TYPES (38), one selected.
 //
 // Extracted from BiBuilderPane because it is the clearest case in that file —
 // 40-odd lines of JSX and a lookup table that depend on exactly TWO things,

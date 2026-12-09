@@ -12,6 +12,7 @@ import {
   Note,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -248,6 +249,13 @@ function NotebooksRunningPage() {
         Three of its settings can also be set in the server&apos;s environment, and there the
         variable wins over the field. A line under the field says so, with the value in force.
       </P>
+      <Shot
+        src="/docs-shots/notebooks/runtime-tab.png"
+        alt="Admin → Developer runtime, Runtime tab: Enable server runtime switched on, Backend set to Docker, and under Kernel image an orange line saying the server sets ghcr.io/agentswarms-fyi/notebook-runtime:local through NOTEBOOK_RUNTIME_IMAGE; Backend readiness with a Run preflight button"
+        width={784}
+        height={540}
+        caption="The Runtime tab on a Docker Compose install. The box still shows the saved image, and the orange line under it gives the one kernels start from, because NOTEBOOK_RUNTIME_IMAGE is set. Run preflight checks the chosen backend can start a kernel."
+      />
       <FieldList
         items={[
           {

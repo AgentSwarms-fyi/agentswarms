@@ -235,8 +235,10 @@ function IntegrationsDoc() {
 
       <H2 id="websearch">Web search &amp; browsing</H2>
       <P>
-        The <strong>Web search</strong> tab holds one workspace-wide Firecrawl key, which powers the{" "}
-        <C>web_search</C> and <C>web_browse</C> tools for every agent that has them enabled.
+        The <strong>Web search</strong> tab holds your Firecrawl key, which powers the{" "}
+        <C>web_search</C> and <C>web_browse</C> tools for agents running as you. It is yours alone:
+        everyone on the instance sets their own, and an operator who wants one key for everybody
+        sets <C>FIRECRAWL_API_KEY</C> instead.
       </P>
       <Callout kind="info" title="It works with no key at all">
         <C>web_browse</C> falls back to a <strong>built-in fetcher</strong>: it requests the page,
@@ -258,14 +260,16 @@ function IntegrationsDoc() {
         headers={["Source", "Scope", "Wins over"]}
         rows={[
           [<>A per-agent key in the agent editor</>, "That one agent", "Everything below"],
-          [<C key="e">FIRECRAWL_API_KEY</C>, "The deployment", "The workspace default"],
-          ["This tab", "Workspace default", "Nothing — it is the fallback"],
+          [<C key="e">FIRECRAWL_API_KEY</C>, "Everyone on the instance", "This tab"],
+          ["This tab", "Agents running as you", "Nothing — it is the fallback"],
         ]}
       />
       <P>
-        Keys are stored encrypted and never shown again; leaving the field blank keeps the saved key
-        rather than clearing it. Saving validates the key first, so a wrong paste fails here instead
-        of silently degrading every agent's search to DuckDuckGo.
+        The <strong>Firecrawl API key</strong> field picks a secret that holds your <C>fc-…</C> key
+        (the picker can create one); its value stays encrypted in Secrets, is sent only to
+        Firecrawl, and is never shown. <strong>Validate &amp; Save</strong> tests a newly picked key
+        against Firecrawl first, so a wrong one fails here instead of silently degrading your
+        agents&apos; search to DuckDuckGo. Saving with no new pick keeps the key already saved.
       </P>
       <P>
         Agents can also use Brave, SerpAPI, Tavily or ScrapingBee instead — those are chosen
@@ -353,12 +357,21 @@ function IntegrationsDoc() {
 
       <H2 id="notifications">Notification channels</H2>
       <P>
-        The <em>Notifications</em> tab connects Slack, Microsoft Teams, Discord, or any custom
-        webhook. Connected channels receive system alerts (failing credential health checks,
-        scheduled-refresh errors, BI data alerts) alongside the in-app notification bell, and power
-        the <code>send_notification</code> agent tool (enable it per agent under Agent Builder →
-        Tools → Automation). Saving posts a visible test message first; webhook URLs are capability
-        URLs, so they are encrypted at rest and never shown again.
+        The <em>Notifications</em> tab connects Slack, Microsoft Teams, Discord or a custom webhook
+        to you. Each card&apos;s <strong>Webhook URL</strong> field picks a secret that holds the
+        URL; the URL is a capability (anyone holding it can post), so it stays encrypted in Secrets
+        and is never shown. <strong>Send test &amp; save</strong> posts a visible test message with
+        the same payload real alerts use: a channel that answers is switched on, and one that fails
+        is saved switched off, with the reason on the card.
+      </P>
+      <P>
+        Every alert that reaches your notification bell is also posted to each channel you have
+        switched on: failing credential health checks, scheduled refresh and sync failures
+        (dashboards, knowledge-base sources, SaaS sources, Data Catalog crawls), BI data alerts,
+        data monitor incidents, and pipeline and model runs. A channel that is down never fails the
+        job that raised the alert; the bell keeps its copy. Connected channels also power the{" "}
+        <code>send_notification</code> agent tool, switched on per agent under Agent Builder → Tools
+        → Automation.
       </P>
 
       <H2 id="teams">Answering in Microsoft Teams</H2>
@@ -398,10 +411,15 @@ function IntegrationsDoc() {
 
       <H2 id="n8n">n8n workflows</H2>
       <P>
-        The <em>n8n workflows</em> tab connects an n8n instance by webhook URL and token, letting
-        agents trigger your automations as a tool. The same pattern extends to the other automation
-        platforms configurable per-agent in the Agent Builder (Activepieces, Node-RED, Windmill,
-        Temporal, Airflow, Zapier, Make, or a plain webhook).
+        The <em>n8n workflows</em> tab connects your n8n instance: its{" "}
+        <strong>n8n instance URL</strong>, and an <strong>Authentication type</strong> of{" "}
+        <em>Header auth token</em> (an n8n API key from Settings → API, sent as <C>X-N8N-API-KEY</C>
+        ), <em>Basic auth</em> (a secret whose value is <C>user:password</C>) or{" "}
+        <em>No authentication</em>. The key is picked from Secrets and sent only to that URL.{" "}
+        <strong>Validate &amp; Save</strong> reads your workflow list from n8n first. Agents with
+        the n8n tools list your workflows, limited to the ids allowed on the agent. The same pattern
+        extends to the other automation platforms configurable per-agent in the Agent Builder
+        (Activepieces, Node-RED, Windmill, Temporal, Airflow, Zapier, Make, or a plain webhook).
       </P>
 
       <H2 id="mlflow">MLflow tracking servers</H2>
@@ -510,11 +528,11 @@ function IntegrationsDoc() {
       />
 
       <Note>
-        SaaS tools (Google Drive, Jira, GitHub, CRMs…) connect through{" "}
-        <DocLink to="/docs/mcp">MCP servers</DocLink> or n8n workflows — that is the deliberate
-        strategy, not a gap in the catalog. Native per-provider OAuth connectors would require every
-        operator to register their own OAuth apps with each vendor, so they are not shipped in the
-        self-hosted build.
+        Apps (Jira, GitHub, HubSpot, Salesforce and the rest of the Apps tab) connect with a token,
+        key or service account that the app itself issues, not with an OAuth sign-in: OAuth would
+        need every operator to register an OAuth app with each vendor and expose a public redirect
+        URL. A tool that is not in the Apps list connects through the generic REST API app, an{" "}
+        <DocLink to="/docs/mcp">MCP server</DocLink> or an n8n workflow.
       </Note>
 
       <H2 id="credentials">Credential handling</H2>
@@ -524,8 +542,9 @@ function IntegrationsDoc() {
           saving.
         </li>
         <li>
-          Prefer a <DocLink to="/docs/secrets">Secrets</DocLink> reference over pasting a value, so
-          rotation is one edit rather than a hunt through every connection.
+          Credential fields pick a secret from <DocLink to="/docs/secrets">Secrets</DocLink> rather
+          than taking a pasted value, so rotating a key is one edit rather than a hunt through every
+          connection.
         </li>
         <li>
           Testing a connection (<strong>Save &amp; test</strong>, or <strong>Test</strong> on its
@@ -535,9 +554,9 @@ function IntegrationsDoc() {
         <li>
           <strong>Scheduled health checks</strong> re-run the same live tests every 6 hours (set{" "}
           <code>INTEGRATION_HEALTH_HOURS</code> to change, <code>0</code> to disable). A key revoked
-          upstream shows as a &ldquo;failing health checks&rdquo; badge, sends an in-app
-          notification, and lands in the audit trail — before an agent run trips over it. Health
-          results never auto-disable a connection.
+          upstream shows as a &ldquo;failing health checks&rdquo; badge, notifies you under the bell
+          and on your notification channels, and lands in the audit trail — before an agent run
+          trips over it. Health results never auto-disable a connection.
         </li>
         <li>
           Connecting, changing, or deleting any credential is recorded in the{" "}
@@ -550,10 +569,11 @@ function IntegrationsDoc() {
         </li>
       </UL>
       <Callout kind="warn" title="Outbound requests are guarded">
-        Connector endpoints resolving to private, loopback or link-local addresses are refused
-        unless the deployment explicitly allows them. A database on a private network must be
-        reachable from wherever the app runs — see{" "}
-        <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink>.
+        A connector endpoint that resolves to a link-local address, cloud instance metadata
+        included, is always refused, at every redirect. Private and loopback addresses are allowed,
+        because a database on your own network is the normal case, unless the operator sets{" "}
+        <C>BLOCK_PRIVATE_NETWORK_FETCH</C>. Such a database must be reachable from wherever the app
+        runs — see <DocLink to="/docs/self-hosting">Install &amp; deploy</DocLink>.
       </Callout>
 
       <NextPrev current="/docs/integrations" />

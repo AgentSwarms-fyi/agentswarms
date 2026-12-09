@@ -30,3 +30,24 @@ export const MCP_COLD_START_MS = 90_000;
  * it comes.
  */
 export const MCP_CONNECT_BUDGET_MS = MCP_COLD_START_MS + 15_000;
+
+/**
+ * How long this instance's MCP endpoint waits for a running server to answer
+ * one request.
+ */
+export const MCP_UPSTREAM_MS = 60_000;
+
+/**
+ * How long Test connection, Connect and Refresh wait for each request after
+ * `initialize`.
+ *
+ * FOUND IN R667. The probe gave them 12 s. On 8080, right after a cold start,
+ * Connect failed with "The operation was aborted due to timeout" about 35 s
+ * after the click: the server had answered initialize, and its first
+ * tools/list took longer than 12 s, while a Refresh a minute later answered
+ * in under 4 s. The endpoint itself waits MCP_UPSTREAM_MS for that answer,
+ * so the probe gave up on an answer that was still coming. Same rule as
+ * MCP_CONNECT_BUDGET_MS: the client outlasts the server's own budget, so the
+ * endpoint's answer arrives, whatever it is.
+ */
+export const MCP_PROBE_STEP_MS = MCP_UPSTREAM_MS + 5_000;

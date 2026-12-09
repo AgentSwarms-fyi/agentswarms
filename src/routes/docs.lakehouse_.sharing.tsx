@@ -8,6 +8,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -112,6 +113,14 @@ function LakehouseSharingPage() {
         filter and masked columns on top of the table&apos;s own policy), mint a recipient token and
         give them the profile it shows once.
       </P>
+
+      <Shot
+        src="/docs-shots/lakehouse/shares.png"
+        alt="The Shares dialog: a short explanation of Delta Sharing, a New share form with Name (in the recipient's URL), Description and Create share, and No shares yet"
+        width={672}
+        height={324}
+        caption="Lakehouse → Shares. The name becomes part of the recipient's URL; tables, row filters, masked columns and recipient tokens are added to the share once it exists."
+      />
       <Steps
         items={[
           {

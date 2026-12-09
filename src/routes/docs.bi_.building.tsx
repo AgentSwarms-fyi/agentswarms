@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -172,6 +173,14 @@ function BiBuildingPage() {
         the columns the query actually returned, so a plan the data cannot carry falls back to the
         chart the model picked rather than an empty frame.
       </P>
+
+      <Shot
+        src="/docs-shots/bi/generate.png"
+        alt="The Generate dashboard with AI dialog: Source set to Table, Local & prepared datasets, the table world_health_indicators, a Focus of life expectancy against health spending, by region, the AI model pickers and an Analyze & suggest widgets button"
+        width={512}
+        height={478}
+        caption="Generate entire dashboard on the Global Health Outcomes sample. The focus is optional; Analyze & suggest widgets returns visuals to choose from, and nothing is added until you pick them."
+      />
 
       <H3 id="generate-every-visual">Which visuals the AI can choose</H3>
       <P>

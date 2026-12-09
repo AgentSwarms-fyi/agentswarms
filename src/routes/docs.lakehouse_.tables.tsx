@@ -8,6 +8,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/tables")({
@@ -79,6 +80,14 @@ function LakehouseTablesPage() {
         table under someone else&apos;s security policy shows no change feed to its readers: the
         feed returns rows as they were, which the policy cannot filter. Its owner sees it whole.
       </P>
+
+      <Shot
+        src="/docs-shots/lakehouse/snapshots.png"
+        alt="The tutorial.orders table tab: four columns, the snapshots of this table newest first (v1016 deleted, flushed; v1015 inserted, deleted; and older), each with its time and a rows link, and the four current rows"
+        width={800}
+        height={384}
+        caption="tutorial.orders after the Lakehouse tutorial. Each snapshot says what it did; click one to query the table as it was then, or rows to see what it changed."
+      />
 
       <H2 id="matviews">Materialized views</H2>
       <P>

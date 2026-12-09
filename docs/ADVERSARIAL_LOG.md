@@ -109,6 +109,205 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-09 — R671: an A2A reply with no end
+
+**Why this round.** The a2a_remote node's guide, read against `src/routes/api/a2a.ts` during the R670 build.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Three reads with no bound at all | S2 | Discovery and the card re-fetch in `resolveRpcUrl` called `clearTimeout(t)` right after `safeFetch` and then `r.json()`; the refusal path called `clearTimeout(timeout)` and then `upstream.text()`, to quote 400 characters of it. The address is the caller's own, so a server they run could answer with a card or a 500 that never ends: the proxy kept reading and keeping the whole body, with no timer, for as long as the caller held the request open. One signed-in user could grow the process's memory until it fell over for everyone on the instance |
+| The answer had a time but no size | S3 | A non-streamed answer was read with `upstream.json()` under the node's Timeout (up to 600 s) and no size, so a fast server could send gigabytes inside it |
+| The guide left out what discovery tries and that the token gets a scheme | S4 | Discovery tries `agent-card.json` then `agent.json` under the address and at the host root, an exact card address first; an invoke given a card's address posts to the card's `url`; the Authorization value gets `Bearer` unless it starts with Bearer or Basic (the inspector says so; the guide did not) |
+
+**What changed.** `src/utils/http/readTextPrefix.ts` reads a body to a cap, cancels it, and returns what arrived if it breaks off. In the proxy every remote read goes through it while its timer still runs: a card is refused past 256 KB and at 10 s; a refusal reads 400 characters; an answer may be 16 MB, past which the node is told to stream. A refusal with an empty body no longer ends in a colon. The guide gains a paragraph with these limits and the token's scheme. `a2aBodyLimits.test.ts` (13) drives endless and stalled bodies through the route, and checks that each timer is cleared after its read.
+
+**Not changed.** About 33 other server files read the body of a server a user named (connectors, crawlers, sources, channels) with `.text()` or `.json()`, most under a timer but none with a size. `readRpcBody`'s JSON branch reads whole before checking its cap. Filed as its own task: one cap in the shared fetch helpers rather than 33 edits.
+
+### 2026-12-09 — R670: why the check failed, after the toast closed
+
+**Why this round.** Found while checking R667 on 8080 after its build: a cold **Refresh** on R99 hello, with a model-training job running.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The reason went with the toast | S4 | R667's busy state held for the whole wait. The endpoint answered 503 after 112 s (its log line: the sandbox container existed only about 50 s after the click), and *Probe failed: initialize → HTTP 503: …* was shown in a toast that closed before the screen was next read. The card was left with *● Error* and the tools of the last good check. `mcp_servers` keeps no error text, so nothing on the page could say why |
+
+**What changed.** `McpServersPanel` keeps the last failed try's reason per server, noted before the toast's silent check (a background check's reason stays too), dropped when a check succeeds, and shown under the status as *Last try: …*, not while a check runs or once connected. A check that threw says so with the error's own words. A reload loses it; adding a column for it was left out of a release-eve round. The MCP guide says so in both places that describe the card. `mcpProbeWaits.test.ts` (15).
+
+**Not changed.** The cold start overran the endpoint's 90 s on a busy host: 50 s before the container existed and 40 s from created to running. The second Refresh, image warm, connected in about 70 s.
+
+### 2026-12-09 — R669: scheduled-sync alerts never reached a channel
+
+**Why this round.** The Integrations guide's Notification channels section, read against `integrations.tsx` and `notify.server.ts` during the R667 build.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Three schedulers wrote the bell only | S3 | `notifyUser` writes the sealed in-app row, then posts to the owner's active channels. `kb/schedule.server.ts`, `saas/schedule.server.ts` and `catalog/schedule.server.ts` called `storeNotification`, the first half alone: a failed knowledge-base sync, SaaS sync or catalog crawl (and a crawl's change summary) never reached Slack, Teams, Discord or a webhook. They wrote `notifications` directly before R450, which swapped in `storeNotification` and kept the behaviour; nothing says it was chosen. The guide and the tab promise channels "scheduled-refresh errors" |
+| The guide described the old field | S4 | "webhook URLs … encrypted at rest and never shown again": since R493 the field picks a secret, the button is **Send test & save**, and a channel that fails its test is saved switched off, which the guide did not say |
+| The guide promised a stricter default than the guard | S3 | *Outbound requests are guarded* said endpoints on private, loopback or link-local addresses are refused unless the deployment allows them. `ssrfGuard.server.ts` refuses link-local and metadata addresses always and private and loopback ones only under `BLOCK_PRIVATE_NETWORK_FETCH` (allowed by default, so a LAN database works). An operator reading the guide would believe an internal network closed that is open; the callout now states the default and the switch |
+| The n8n section described another form, and the run tool calls an endpoint n8n does not have | S3 | The guide said n8n connects "by webhook URL and token"; the tab takes an instance URL and an authentication type (API key header, Basic, none) and validates with `GET /api/v1/workflows`. Reading the tool behind it: `runN8nWorkflow` POSTs to `/api/v1/workflows/{id}/execute`, which n8n's public API does not define (its only run endpoint, `POST /workflows/{id}/run`, re-runs saved run data and needs `runData` and `destinationNode`). The guide's fields are corrected; the tool is filed as its own task, since fixing it means choosing how an agent starts a workflow (the Webhook trigger) and it cannot be run against n8n here |
+
+**What changed.** The three schedulers call `notifyUser`; `inboxSealing.test.ts` now pins that (and that `notifyUser` stores before it mirrors). The guide's section is two paragraphs: the field and the test, then what arrives, by the code that sends it. `notificationChannelsGuide.test.ts` (4) checks each kind of alert the guide names against a file that raises it with `notifyUser`, and the outbound-requests note against the guard.
+
+The same read found the guide's note under *What can be connected* saying SaaS tools such as Jira connect only through MCP or n8n and that native connectors are not shipped, under a screenshot of the Apps tab with Jira, HubSpot and Salesforce: 18 native app connectors exist, each on a token, key or service account rather than OAuth. The note now says that, and names the REST API app, MCP and n8n for anything else.
+
+### 2026-12-09 — R668: whose Firecrawl key the Web search tab saves
+
+**Why this round.** The Integrations guide's Web search section, read against `integrations.tsx` and `registry.server.ts` during the R667 build.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The tab and the guide promised a key for everyone | S4 | The tab saves an `integrations` row for the signed-in user; the only policy on that table is `auth.uid() = user_id`, and `loadFirecrawlIntegrationKey` reads it with `ownedBy` for the run's user. Team grants cover LLM keys and credentials only. Another person's agents never see the key, while the tab said "every agent on this instance" and the guide "one workspace-wide Firecrawl key" |
+| Browsing said to stop without a key | S4 | The tab said `web_browse` "is unavailable" without one; `runWebBrowse` falls back to `nativeBrowse`, as the guide already said |
+| The guide described a field that is gone | S4 | "Keys are stored encrypted and never shown again; leaving the field blank keeps the saved key": since R493 the field is a secret picker, and the button reads **Validate & Save** |
+
+**What changed.** The tab's description and its muted note; the guide's opening line, the scope column of its precedence table, and the field paragraph. `webSearchKeyScope.test.ts` (3) pins the resolution order, the row's owner and both texts.
+
+### 2026-12-09 — R667: Connect on a server that has to start
+
+**Why this round.** Found while checking R665 on 8080 right after a rebuild: Disconnect, then Connect, on the Builder server R99 hello.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The check gave up on an answer that was coming | S3 | `probeMcpServer` gave `tools/list` 12 s. The second Connect failed about 35 s after the click with *The operation was aborted due to timeout*: the container was serving 15 s in, so initialize (105 s budget) had answered, and the only 12 s waits left were the ignored notification and the list. A Refresh a minute later answered in under 4 s. The endpoint itself waits 60 s for that answer (`UPSTREAM_TIMEOUT_MS`), and it keeps "seen serving" per worker process, so a list on the other worker re-checks the sandbox first |
+| The card looked idle for up to 105 s | S3 | No busy state on Connect or Refresh. The first Connect, on a server whose two extra packages install on every start, ran the endpoint's full 90 s start, then its teardown; the buttons stayed live throughout and a second click would have started a second check |
+| The failure named nothing | S4 | The toast showed the abort's own text, which gives neither the request nor the wait (sse.ts already had `rpcFailure` for exactly this; the probe never used it), and a refused initialize said *HTTP 503* without the reason the endpoint sends in the body |
+| *0s ago* stayed *0s ago* | S4 | `timeAgo` read `Date.now()` at render, and nothing re-rendered the card |
+| A promise the Deploy tab could not keep | S4 | "waits around half a minute" for every server, though `mcp_runner.install_requirements` pip-installs the Extra packages on every start |
+| ETL Fit View cut the pipeline | S4 | At 800px with a step open, the canvas is about 445px; React Flow's default `minZoom` 0.5 stopped Fit View short of a six-column pipeline, cut at both edges. The swarm canvas had the same finding and the same fix (`CANVAS_MIN_ZOOM`) |
+
+**What changed.**
+- `mcpApps/budgets.ts`: `MCP_UPSTREAM_MS` (60 s), now the endpoint's `UPSTREAM_TIMEOUT_MS`, and `MCP_PROBE_STEP_MS` (65 s), the probe's wait for `tools/list`. The ignored `notifications/initialized` keeps 12 s.
+- The probe tracks its step and budget: a thrown error reads through `rpcFailure`; an HTTP refusal through the new `rpcHttpFailure`, which quotes `message`, `error.message` or `error` from a JSON body (240 characters, one line) and nothing from anything else. Bodies are read with `readRpcBody`, never `.text()` (R98).
+- `McpServersPanel`: a per-server map of the probe running and the button that started it; both buttons disabled, the pressed one spins and says so, a status line under them; cleared in `finally`. `timeAgo` takes `useNow(15_000)`.
+- `lib/mcp/requirements.ts` reads Extra packages as the runner does; the Keep warm hint says a start takes longer when there are some.
+- `etl.tsx`: `minZoom` and `fitViewOptions.minZoom` at `CANVAS_MIN_ZOOM`.
+- MCP guide: the card's busy state, the step-named failures, two troubleshooting rows, Extra packages on every start. `mcpProbeWaits.test.ts` (12); `narrowWindowPages.test.ts` pins the Fit View floor.
+
+**Not changed.** Why the first `tools/list` on a fresh server was slow is not measured: the timing rules out initialize, not the sandbox's own first list against a second worker's re-check. With the step named in the message, the next cold Connect says which.
+
+### 2026-12-09 — R666: MCP endpoint sessions end
+
+**Why this round.** Found in R665's read of the MCP guide, filed, and taken up on request.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Endpoint sessions were never removed | S3 | `createSession` inserts a row in `mcp_app_sessions` on every `initialize` an outside client sends; only the client's own `DELETE` removed one. The migration indexed `last_seen_at` for "the reaper", which did not exist, so the table grew with every session ever opened |
+| A session outlived its container | S3 | The upstream half of a session lives in the memory of the container it was opened on. `loadSession` honoured a row however old, and after an idle stop, a crash or a redeploy the stale upstream id was forwarded to a new container that never issued it, which answered whatever its server says about an unknown id instead of the specification's 404 |
+
+**What changed.**
+- `mcpApps/sessionExpiry.ts`: a session is over after `MCP_SESSION_IDLE_MS`, the Builder's longest Idle timeout (1,440 minutes), or when it was opened on a container other than the one now running. A `last_seen_at` that cannot be read counts as over.
+- `api/mcp.s.$slug.ts`: `loadSession` refuses an idle session; a POST whose session was opened on another container gets 404 `-32001` before anything is forwarded, and the row is deleted.
+- `mcpApps/sessionReap.server.ts`, the `mcp-session-reap` step of the scheduler pass: deletes sessions idle past the cutoff, those whose container row is gone, and those on MCP containers that stopped within the window (at most 200 containers a pass; older stops are covered by the idle rule, since a session is only used while its container runs). A failed read deletes nothing on its ground and is reported by the pass. The pass result gains `mcp_sessions_reaped`.
+- The MCP guide's endpoint table says when a session ends on its own. `mcpSessionReap.test.ts` (9), the reaper driven against a recording fake.
+
+### 2026-12-09 — R665: the MCP guide against the code
+
+**Why this round.** The next guide in the field-by-field pass. Every claim in `docs.mcp.tsx` was read against `mcp-builder*.tsx`, `McpServersPanel`, `registry.server.ts`, `probe.functions.ts`, `api/mcp.s.$slug.ts`, `mcpApps/service.server.ts`, `ssrfGuard.server.ts` and the runtime image; each finding below was confirmed in the code before it was fixed.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Disconnect did not stop agents | S2 | `toggleStatus` set `status: "disconnected"`; `loadMcpServer` selected `status` and never read it, and `list_mcp_servers` listed the server. Agents get the MCP tools while any server is connected, and could then call the one their owner had switched off |
+| A private Builder server could be told from no server | S3 | `authenticate()` answered a missing or malformed key 401 and a bad or revoked key 401 before reaching the `!app.is_public` check, so only a valid key got the promised 404. The route's own comment and the Builder page both said probing could not tell |
+| A failed tool list read as connected | S3 | The probe took HTTP 200 as success: a JSON-RPC error under 200 marked the server connected with 0 tools, and the error text arrived in `toast.success` |
+| `sse://` connected on the page and failed every agent call | S3 | The probe and `mcpBearerToken` read `sse://` as `https://`; the agent call paths and the tool offer accepted `https?://` only |
+| The Idle timeout box saved per keystroke | S4 | Bound to the stored value with `onPatch` on every change: 30 over 15 saved 3 then 30, and the box could not be emptied |
+| The guide contradicted the product | S3 | An empty allow-list was said to allow nothing (it allows every connected server; the guide's own tutorial quoted that); private addresses said refused (allowed unless `BLOCK_PRIVATE_NETWORK_FETCH`); SSE transport promised; the key-check `curl` sent `tools/list` with no session, which a FastMCP server refuses with 400; `fastmcp` called 2.x (the image pins `>=4.1.2`); 503 `starting` given for a start timeout (`start_timeout`); 403 `not_permitted` and 502 `upstream_unreachable` missing; secrets said never to reach the logs (only the runner's lines and a startup traceback are redacted); no agent timeout given (15 s, against 60 s in the Tools tab and the endpoint) |
+
+**What changed.**
+- `lib/mcp/callUrl.ts` `mcpCallUrl`: the one address rule, used by the probe, the tool offer and both agent call paths.
+- `loadMcpServer` refuses a disconnected server by name; `runListMcpServers` leaves it out. An `error` status (a failed probe, possibly a passing outage) is not refused.
+- `authenticate()`: `hidden = !app.is_public`, and every refusal before the internal-key check returns the unknown-slug 404 when hidden. Refusals are still audited.
+- Probe: `listed` decides `ok` and the status; an answer with no tool list is a failure with its reason.
+- Idle timeout: a draft, committed on blur or Enter, refused out of range with a toast, Escape reverts.
+- `McpServersPanel` endpoint help and placeholder say Streamable HTTP; "tools and resources" is "tools" (resources were never read).
+- Guide: the corrections above, plus the card's Disconnect/Refresh/remove, the Add dialog's limits and duplicate-name refusal, Versions as the way back from generated code, when **Your agents** can turn on and that its entry keeps the name and tools it had.
+- Tests: `mcpGuidePromises.test.ts` (11). `inAppDocsAccuracy` no longer expects the bare-decorator warning, which was removed as stale.
+- Found here and fixed the same day as R666 (above): `mcp_app_sessions` rows were never reaped.
+
+### 2026-12-09 — R664, and R661 on screen: the ETL canvas toolbar, a filter note that hid titles
+
+**Why this round.** Both seen on 8080 at an 800px window while checking R660 and R661 after their build.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| No target could be added to a pipeline in a narrow window (R664) | S3 | The canvas toolbar was two absolute groups pinned to opposite corners (`left-2` add menus, `right-2` Code / Eject to code). With a node selected the inspector took half of an 800px window, the canvas was 435px, and **Code** sat on top of **Target**: a click on Target hit Code |
+| The graph's warning covered Fit view (R664) | S4 | The amber bar under a graph that does not compile ran from `left-2` and sat over the canvas's zoom controls (15px in, 26px wide): seen with a SaaS target that had no input yet |
+| R661's *Not filtered by Region* note hid the chart's title on a narrow card | S4 | The note was `shrink-0` and the title `min-w-0 flex-1`, so on the Global Health Outcomes sample's four KPI tiles (178px headers) the titles were 0px wide: four tiles named by nothing but the note. Measured in the DOM; *Longevity leaders · 2022* kept 13px |
+
+**What changed.**
+- R664: one toolbar row (`inset-x-2`, `flex-wrap`) holding both groups, Code / Eject with `ml-auto`, so they drop to a second row instead of overlapping. The row is `pointer-events-none` and the groups `pointer-events-auto`, so dragging the canvas between the buttons still works. Pinned in `narrowWindowPages.test.ts`. The warning bar starts at `left-12`, right of the zoom controls (pinned too).
+- R661 follow-up: the card header is a size container (`@container/head`). Below 24rem the note is a filter icon alone, with the words in an `sr-only` span for screen readers and the reason in the tooltip; at 24rem and up the words show. Two spans rather than `sr-only` / `not-sr-only`, since v4's `not-sr-only` leaves the clip-path (see the skip link in `docs.tsx`). With the title hidden there is no container and the words always show. Pinned in `biFilterReach.test.ts` (+1).
+- Checked and correct on 8080: Region = Africa then Country = Germany. The map, which has a Country column and no Region one, showed Germany and read *Not filtered by Region*; *Longevity leaders*, which has both, read *No rows match the filters picked.* The Region chip said *Narrows 3 of the 11 charts on this page* and named the others.
+
+### 2026-12-09 — R662 and R663: the Workbench's table badge, and Try it's class bars
+
+**Why this round.** Both seen on 8080 while checking R657 to R659, flagged as follow-ups, and taken up on request.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A metric saved after Query in Workbench could be filed under the wrong table (R662) | S3 | The badge beside SQL editor (`activeTable`) is the table **Save as metric** files a metric under (`tableId: activeDataset?.id`). The Catalog's seed never named its table, and the first load of the table list, which finishes after the seeded query starts, put the sample (saas_sales) on the badge. Seen on 8080: a query reading gp_schedule under a saas_sales badge |
+| Try it labelled a class's bar with its column name (R663) | S4 | The answer read *(unknown)* and its bar *_unknown_*: bars were labelled with the `proba_` column suffix, which the scorer cleans (`[^0-9A-Za-z_]+` to `_`, cut at 40) |
+
+**What changed.**
+- R662: the Catalog's local seed carries `table`, the seeded effect sets the active table from it, and the first load only fills the badge when nothing has (`setActiveTable((cur) => cur ?? …)`). Pinned in `workbenchSeededRun.test.ts` (+3). The Workbench guide says Query in Workbench names the table, and that a saved metric is filed under it.
+- R663: `lib/mlClassLabels.ts` maps each `proba_` column back to a class the version was trained on (its confusion matrix's labels) or the predicted class; a column two classes share is named after the later one, whose probability the scorer kept. `mlClassLabels.test.ts` (10, including a pin on the scorer's own regex). The predictions guide says how a class becomes a column name.
+
+### 2026-12-09 — R661: a dashboard filter says which charts it narrows
+
+**Why this round.** Found in R656's screenshot pass and taken up on request: picking Region = Europe on the Global Health Outcomes sample changed none of the charts on screen. The rule itself is sound (a filter narrows the charts whose data has its column; `filterWidgetRows` and the direct-query builder both skip the rest), but nothing on the page said it was applied.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A filter's reach was invisible | S3 | A pick that narrowed no chart on the page looked exactly like a filter that did nothing; one that narrowed some charts left the reader to guess which figures were filtered. Same for a click filter. In the editor, shared links and embeds |
+| A chart a filter emptied said to refresh it | S4 | `BiWidgetCard` showed *No data snapshot — run or refresh this widget to load data.* for any chart with no rows, including one whose rows the picks had all removed |
+| A test pin went stale with the R590 port | S4 | `biSuggestionSource.test.ts` pinned `[agentPanelOpen, …]`, which R590 renamed `agentShown`. Found running the BI tests for R661; it would have failed CI |
+
+**What changed.**
+- `lib/biDashboards.ts`: `filterReachesWidget` (the same test as each path: exact on a snapshot, any case on a live Direct query widget), `filterReach`, `filtersSkipping`, `filtersEmptied`, `filterSelectionActive`, and the wording in `filterReachNote` and `unfilteredNote`. Only charts that draw rows count: text, images, Controls, ontology views and charts with no snapshot are neither narrowed nor skipped.
+- `BiFilterBar`: each chip's popover ends with the reach line and the skipped charts' titles (tokens filled), and the chip's tooltip carries the line; the click-filter badge's tooltip too.
+- `BiWidgetCard`: a quiet *Not filtered by Region* chip (*by 2 filters* for more), reason on hover, shown with the title hidden too; *No rows match the filters picked.* for a chart the picks emptied. Wired on `bi_.$dashboardId`, `share.bi.$slug`, `embed.bi.$key`.
+- Docs: BI → Interactive gained *Which charts a filter narrows*. `biFilterReach.test.ts` (19, including that the note agrees with what `filterWidgetRows` does).
+
+### 2026-12-09 — R657–R660: the Workbench and Try it, driven after the R656 rebuild
+
+**Why this round.** Found while driving the R590 and R656 fixes on the rebuilt 8080 and taking the last docs shots, by doing each task the way the docs describe it.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A run the Catalog started left no trace | S3 | **Query in Workbench** mounts the Workbench and runs its query in the same instant. `useAuth()` keeps its own state, empty on every mount, so `remember()` (Recent queries and the server's query log) and `auditLocalQuery()` (the `dataset.query` audit event) all returned early on `if (!user?.id) return;`. Measured on 8080: the seeded `SELECT * FROM "gp_race_results" LIMIT 10` ran (10 rows, 30ms) and was nowhere in Recent queries, while a query run by hand a minute later was. R531 had already fixed this path once, for the case where the Workbench was already open |
+| Try it gave up on a run that then succeeded | S3 | The first prediction after the rebuild started a cold sandbox: 2m 35s. `predictRowsSync` waits 90 s, then the card showed "Still scoring" in the red error box and a red toast. The run succeeded a minute later, and its answer was shown nowhere: the run's line under Score a whole table reads "1 row(s)". The card's hint said "allow half a minute" |
+| The Catalog's drawer stayed over the Workbench | S4 | The page keeps the Catalog mounted (hidden) under the Workbench and the drawer is a portal overlay, so after **Query in Workbench** it covered the editor and the results it had just produced |
+| Recent queries said "1 rows" | S4 | And the explorer's dataset row count, the same way |
+| A pipeline's SaaS target opened an empty Connection list with no word on why (R660) | S4 | Found reading `etl.tsx` against the Delivering guide during the build. The hint shown when no connected tool is writable needed at least one connected tool; with none, nothing showed. It now says to connect HubSpot or Salesforce under Integrations → Apps, once the list has loaded. Pinned in `saasTargets.test.ts` |
+
+**What changed.**
+- `data-sql.tsx`: `signedInUserId()` reads the hook's user, or `supabase.auth.getSession()` when the hook has not caught up; `remember()` and `auditLocalQuery()` go through it. `workbenchSeededRun.test.ts` (5).
+- `predict.server.ts`: the wait loop is `waitForRowsResult()`, shared by `predictRowsSync` and the new `awaitRowsPrediction()`, which answers only the user who started a rows run ("Prediction not found" otherwise, without waiting). `mlAwaitRowsPrediction` server function. Try it keeps calling it while the run is pending (up to 10 minutes, and not after the card unmounts), with a muted "Still scoring: the sandbox is starting." `mlTryItWaits.test.ts` (8, the wait run for real against an in-memory table).
+- `CatalogView.tsx`: **Query in Workbench** closes the drawer. Pinned in `narrowWindowPages.test.ts`.
+- Docs: the Workbench (two shots: a query and its results; the BI agent floating at 800px), Lakehouse sharing (the Shares dialog), the semantic query runner, and Try it's timing on a cold sandbox.
+
+**Checked and left alone.** With the explorer folded at 800px, the BI agent docks beside a 344px editor again after being closed while floating: the stored choice was still "open", and R590 shows a panel that fits as the person last left it. As designed.
+
+### 2026-12-09 — R656: text cut off, a label broken in two, and numbers carrying their arithmetic
+
+**Why this round.** Found during the same screenshot pass as R655, on the pages being captured for the handbook. Each was visible in the picture before it was visible in the code.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The Data Catalog's drawer clipped every paragraph | S3 | The drawer's scroll area is a Radix `ScrollArea`, whose viewport wraps its content in a `display: table` box. That box grows to the widest line that will not wrap, and a lineage row (a dashboard's name and its widgets' titles, `truncate`) is such a line: measured on 8080, 661px of content in a 463px viewport. Quality checks, version history and the columns table's Sample column were cut off at the right edge, and the row's kind label (DASHBOARD) was hidden. At any window width: the drawer is `max-w-lg` everywhere |
+| The Shares dialog's name label broke over two lines | S4 | "Name (in the recipient's URL)" in a `min-w-40` box, at an 800px window |
+| A model's Try it form opened on 429.00880000000006 | S4 | Numeric fields started on `String(median)`, and a median computed in floating point carries that noise |
+| The Semantic Layer's query runner showed 1043887.0149999963 | S4 | Result cells were `String(value)`; a SUM of decimals does the same |
+
+**What changed.**
+- The drawer's scroll area turns the viewport's wrapper into a block (`[&>[data-radix-scroll-area-viewport]>div]:!block`, as the catalog's own list already did at `CatalogView.tsx:794`). Checked on 8080 by applying the same style to the open drawer: 661.5px → 463px, every paragraph wraps, DASHBOARD and Sample show.
+- Shares: the name's box is `min-w-52` and its label `whitespace-nowrap`.
+- `lib/tidyNumber.ts`: `tidyNumber` (12 significant digits) and `cellText`. Try it starts each field through `tryItStartValue` (`lib/mlTryIt.ts`); the runner's cells go through `cellText`.
+- `narrowWindowPages.test.ts` (+3), `mlTryItStart.test.ts` (6).
+- Not fixed here: a dashboard filter skips, without saying so, every widget whose rows lack its column. Picking Region = Europe on the Global Health Outcomes sample changed none of the widgets on screen. Fixed the same day as R661 (above).
+
+Also landed with it: **R590**, the Workbench's narrow-window layout (side panels float when the editor would drop under 20rem), verified on 8080 on 2026-12-04 and left uncommitted in another worktree since.
+
 ### 2026-12-09 — R655: two pages lost their main tool in a narrow window
 
 **Why this round.** Found while taking the docs screenshots at an 800px window (the docs' capture size), page by page. Two full-height pages had nothing where their main tool should be.

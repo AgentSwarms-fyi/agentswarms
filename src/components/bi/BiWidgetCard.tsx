@@ -5,6 +5,7 @@
 import { useContext, useMemo, useState } from "react";
 import {
   BarChart3,
+  FilterX,
   Image as ImageIcon,
   Lightbulb,
   Loader2,
@@ -16,7 +17,14 @@ import {
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import type { DrillEntry } from "@/lib/biChartMath";
-import { hexColor, widgetAccentColor, type BiImage, type BiWidget } from "@/lib/biDashboards";
+import {
+  hexColor,
+  unfilteredNote,
+  widgetAccentColor,
+  type BiFilterSkip,
+  type BiImage,
+  type BiWidget,
+} from "@/lib/biDashboards";
 import { BiTextBlock } from "@/components/bi/BiTextBlock";
 import { BiViewContext } from "@/components/bi/biParamContext";
 import { PAGE_LINK_PREFIX, fillTextTokens, type TextTokenState } from "@/lib/biInteract";
@@ -70,6 +78,8 @@ export function BiWidgetCard({
   onDrillChange,
   selectedValue,
   busy,
+  unfilteredBy,
+  noRowsMatch,
 }: {
   widget: BiWidget;
   /** Extra header controls (edit/remove menu) injected by the editor. */
@@ -84,6 +94,10 @@ export function BiWidgetCard({
   /** A query for what this widget should now show is running (R503): what is
    *  drawn is from before it, so it is dimmed and says so. */
   busy?: boolean;
+  /** Filters picked now that leave this chart as it is (R661). */
+  unfilteredBy?: BiFilterSkip[];
+  /** The chart has data, and the filters picked now leave none of it (R661). */
+  noRowsMatch?: boolean;
 }) {
   const isText = widget.kind === "text";
   const isImage = widget.kind === "image";
@@ -138,6 +152,7 @@ export function BiWidgetCard({
   // scoped CSS variable; card styles suit plain, tinted or image-backed
   // dashboards.
   const accent = widgetAccentColor(widget.theme?.accent);
+  const unfiltered = unfilteredNote(unfilteredBy ?? []);
   const cardStyle = widget.theme?.card ?? "default";
   // No title bar (R500): the content takes the whole card and the widget's
   // menu floats over its corner on hover, so it can still be edited.
@@ -165,6 +180,7 @@ export function BiWidgetCard({
       <div
         className={cn(
           "flex shrink-0 items-center gap-2 px-3.5 pt-1",
+          !hideTitle && "@container/head",
           hideTitle
             ? "absolute right-0 top-0 z-10 h-9"
             : titleSize === "xl"
@@ -222,6 +238,31 @@ export function BiWidgetCard({
             }
           >
             Partial
+          </span>
+        )}
+        {/* R661: a filter narrows only the charts whose data has its column.
+            A chart it skips says so while the filter is picked, so a pick that
+            changes nothing here is not read as a pick that changed nothing
+            anywhere. Information, not a fault: quiet, and shown with the
+            title hidden too.
+
+            On a narrow card the words gave way to nothing and the TITLE did:
+            four KPI tiles at 800px showed the note and no name (seen on 8080).
+            Below 24rem of header the note is its icon alone, with the words
+            kept for screen readers and the reason in the tooltip. Two spans,
+            not sr-only/not-sr-only: v4's not-sr-only leaves the clip-path. */}
+        {unfiltered && (
+          <span
+            className="flex shrink-0 cursor-help items-center gap-1 rounded-full border border-border/70 px-1.5 py-0.5 text-[9px] text-muted-foreground"
+            title={unfiltered.why}
+          >
+            <FilterX className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+            <span
+              className={cn("max-w-[12rem] truncate", !hideTitle && "hidden @[24rem]/head:inline")}
+            >
+              {unfiltered.chip}
+            </span>
+            {!hideTitle && <span className="sr-only @[24rem]/head:hidden">{unfiltered.chip}</span>}
           </span>
         )}
         {/* When the data was last computed. Every widget already recorded
@@ -283,7 +324,12 @@ export function BiWidgetCard({
           </div>
         ) : rows.length === 0 ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-            No data snapshot — run or refresh this widget to load data.
+            {/* FOUND IN R661: a filter that left a chart no rows was told
+                apart from a chart that never had any by nothing, and the
+                card sent the reader to refresh a widget that was fine. */}
+            {noRowsMatch
+              ? "No rows match the filters picked."
+              : "No data snapshot — run or refresh this widget to load data."}
           </div>
         ) : chart.type === "table" ? (
           <WidgetDataTable

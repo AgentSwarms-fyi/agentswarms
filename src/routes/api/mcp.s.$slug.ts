@@ -39,12 +39,15 @@ import { ensureRunning, runningEndpoint, type McpAppRow } from "@/utils/mcpApps/
 import { forgetServing } from "@/utils/mcpApps/warmPath";
 import { MCP_SERVICE_PATH } from "@/utils/notebookRuntime/orchestrator";
 import { sandboxAuthHeaders } from "@/utils/notebookRuntime/sandboxAuth.server";
+import { mcpSessionIdle, mcpSessionOnRunningContainer } from "@/utils/mcpApps/sessionExpiry";
+import { MCP_UPSTREAM_MS } from "@/utils/mcpApps/budgets";
 
 /** Largest request body we will read. MCP arguments are small; this is a guard. */
 const MAX_BODY_BYTES = 1024 * 1024;
 /** Largest upstream response we will relay back. */
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
-const UPSTREAM_TIMEOUT_MS = 60_000;
+// Shared with the probe, which must wait at least this long (R667).
+const UPSTREAM_TIMEOUT_MS = MCP_UPSTREAM_MS;
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -172,7 +175,16 @@ async function authenticate(
   ]);
   if (!app) return { ok: false, response: json({ error: "Not found" }, 404) };
 
+  // R665: a server that is not public answers every refusal with the 404 an
+  // unknown slug gets. It used to answer a missing or bad key with 401 first,
+  // so anyone could tell a private server from no server, while this comment
+  // and the Builder page both promised they could not. Refusals are still
+  // recorded for the owner.
+  const hidden = !app.is_public;
+  const notFound = { ok: false as const, response: json({ error: "Not found" }, 404) };
+
   if (!wellFormed) {
+    if (hidden) return notFound;
     return {
       ok: false,
       response: json({ error: "Missing or malformed API key" }, 401, {
@@ -185,18 +197,18 @@ async function authenticate(
   // open every other server on the instance.
   if (!key || key.app_id !== app.id || !key.is_active || key.revoked_at) {
     denied(app, request, "invalid_key");
+    if (hidden) return notFound;
     return { ok: false, response: json({ error: "Invalid or disabled API key" }, 401) };
   }
   if (key.expires_at && new Date(key.expires_at).getTime() < Date.now()) {
     denied(app, request, "expired_key");
+    if (hidden) return notFound;
     return { ok: false, response: json({ error: "API key has expired" }, 401) };
   }
   // Not exposed publicly: only the managed internal key (used by this
   // instance's own agents) gets in, and the refusal is indistinguishable from
   // "no such server".
-  if (!app.is_public && !key.is_internal) {
-    return { ok: false, response: json({ error: "Not found" }, 404) };
-  }
+  if (hidden && !key.is_internal) return notFound;
 
   const ips = key.ip_allowlist ?? [];
   if (ips.length > 0 && !ips.includes(clientIp(request))) {
@@ -379,6 +391,19 @@ async function handlePost(request: Request): Promise<Response> {
     if (presented && !mapping) {
       return json(rpcError(body?.id, -32001, "Unknown or expired session"), 404, cors);
     }
+    // R666: the upstream half of a session lives in the container it was
+    // opened on. Once that container is gone (stopped when idle, replaced
+    // after a crash) the server has forgotten it, and forwarding the stale id
+    // got whatever the server says about an id it never issued. Say what the
+    // specification says instead, so the client starts a new session.
+    if (mapping && !mcpSessionOnRunningContainer(mapping.runtime_session_id, started.session.id)) {
+      void supabaseAdmin
+        .from("mcp_app_sessions")
+        .delete()
+        .eq("id", mapping.id)
+        .then(() => {});
+      return json(rpcError(body?.id, -32001, "Unknown or expired session"), 404, cors);
+    }
 
     const upstream = await forward(
       started.endpoint,
@@ -516,17 +541,28 @@ async function loadSession(
   id: string,
   appId: string,
   keyId: string,
-): Promise<{ id: string; upstream_session_id: string | null } | null> {
+): Promise<{
+  id: string;
+  upstream_session_id: string | null;
+  runtime_session_id: string | null;
+} | null> {
   // Malformed ids would otherwise raise a uuid cast error rather than 404.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const { data } = await supabaseAdmin
     .from("mcp_app_sessions")
-    .select("id, upstream_session_id")
+    .select("id, upstream_session_id, runtime_session_id, last_seen_at")
     .eq("id", id)
     .eq("app_id", appId)
     .eq("key_id", keyId)
     .maybeSingle();
-  return data ?? null;
+  // R666: a session unused for a day is over (see sessionExpiry.ts). The
+  // scheduler's mcp-session-reap step deletes the row.
+  if (!data || mcpSessionIdle(data.last_seen_at)) return null;
+  return {
+    id: data.id,
+    upstream_session_id: data.upstream_session_id,
+    runtime_session_id: data.runtime_session_id,
+  };
 }
 
 function touchSession(id: string): void {

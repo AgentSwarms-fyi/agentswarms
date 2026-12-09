@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -204,6 +205,14 @@ function DataCatalogPage() {
         otherwise a day), whether its checks pass, where its rows come from, and how many things of
         yours are built on it. There is no score: the facts are short enough to read.
       </P>
+
+      <Shot
+        src="/docs-shots/data/asset-drawer.png"
+        alt="The catalog drawer for gp_race_results: a PII badge, Open its page, source Local tables and type table · sample, a dashboard that uses it, quality checks not run, no previous versions, and its 29 columns with their types"
+        width={512}
+        height={800}
+        caption="Clicking a row in the catalog opens this drawer, the quick look: what uses the dataset, its checks, its versions and its columns. Open its page goes to the full page described here."
+      />
       <Table
         headers={["Tab", "What it shows", "Who sees it"]}
         rows={[

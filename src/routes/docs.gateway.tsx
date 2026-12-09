@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Table,
   UL,
 } from "@/components/docs/DocsShell";
@@ -67,6 +68,14 @@ function GatewayDocsPage() {
         made, the list changes only its <strong>Cache</strong> switch: to change what a key reaches
         or its limits, create a new one, move the caller to it, and revoke the old.
       </P>
+
+      <Shot
+        src="/docs-shots/gateway/api-access.png"
+        alt="The API access card under Integrations → LLM gateway: an OpenAI-compatible endpoint explained in one paragraph, the Base URL http://localhost:8080/api/v1 with a Copy button and a note that model is agent:<name or id> or <provider>/<model>, and a Keys heading with a Create key button"
+        width={746}
+        height={266}
+        caption="API access, under Integrations → LLM gateway. The base URL is this install's own; Create key mints a gw_ key, shown once."
+      />
       <H3 id="gateway-prereqs">Before you begin</H3>
       <Prereqs
         items={[

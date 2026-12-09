@@ -12,6 +12,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -162,6 +163,14 @@ customers┘                          status=       margin =
       />
 
       <H2 id="steps">The ten steps</H2>
+
+      <Shot
+        src="/docs-shots/data-prep/steps.png"
+        alt="The Shape card of the Attrition by month sample flow, Steps tab: step 1 Filter rows keeping Status equals Exited, step 2 Summarize by Exit Month and Department with the measures Count rows as Exits and Average of Tenure Months"
+        width={752}
+        height={554}
+        caption="The Attrition by month sample flow, Steps tab. Filter rows runs first, then Summarize groups what is left. The arrows reorder a step, the eye previews the data as of that step, and the bin removes it."
+      />
       <P>Steps apply in order. Any one can be removed, and the preview updates as you go.</P>
       <Table
         headers={["Step", "What it does", "Configure"]}

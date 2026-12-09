@@ -22,8 +22,7 @@ function McpPage() {
           title="MCP Servers"
           description={
             <>
-              Connect MCP servers so your agents can use their tools and resources. To write your
-              own, use{" "}
+              Connect MCP servers so your agents can use their tools. To write your own, use{" "}
               <Link to="/mcp-builder" className="text-primary hover:underline">
                 MCP Builder
               </Link>

@@ -114,6 +114,7 @@ import { semanticFragmentTokens } from "@/lib/semanticFieldTokens";
 import type { Json } from "@/integrations/supabase/types";
 import { listWarehouseConnections, saveWarehouseConnection } from "@/utils/warehouse.functions";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { cellText } from "@/lib/tidyNumber";
 
 /**
  * Arriving from a lakehouse table with "Define metrics on this".
@@ -3652,7 +3653,7 @@ function SemanticsPage() {
                                 <TableRow key={i} className="even:bg-muted/20">
                                   {result.columns.map((c) => (
                                     <TableCell key={c} className="font-mono text-xs">
-                                      {String(r[c] ?? "")}
+                                      {cellText(r[c])}
                                     </TableCell>
                                   ))}
                                 </TableRow>

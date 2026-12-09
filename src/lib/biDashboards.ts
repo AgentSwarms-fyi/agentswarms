@@ -528,6 +528,168 @@ export function filterWidgetRows(
   return rows;
 }
 
+// ── Which charts a filter leaves as they are ─────────────────────────────
+//
+// FOUND IN R661. A filter narrows only the charts whose data has its column,
+// which is the rule above, and nothing said so: picking Region = Europe on the
+// Global Health Outcomes sample changed none of the charts on screen, and the
+// page looked exactly as if the pick had done nothing. These say which charts
+// a filter reaches, so the chip and each skipped card can say it.
+
+/** Whether something is picked in this filter now. */
+export function filterSelectionActive(
+  cfg: BiFilterConfig,
+  st: BiFilterState[string] | undefined,
+): boolean {
+  if (!st) return false;
+  if (cfg.kind === "select") return (st.values?.length ?? 0) > 0;
+  if (cfg.kind === "numrange") return st.min !== undefined || st.max !== undefined;
+  return Boolean(st.from || st.to);
+}
+
+/**
+ * A widget that draws rows a filter could narrow: a chart with data. Text,
+ * images, Controls and ontology views hold no rows, and a chart with no
+ * snapshot draws nothing, so none of them is "not filtered".
+ */
+function drawsRows(w: BiWidget): boolean {
+  if (w.kind !== "chart") return false;
+  const type = w.chart?.type;
+  if (type === "ontology" || type === "controls") return false;
+  return (w.rows?.length ?? 0) > 0;
+}
+
+/**
+ * Whether a filter on `column` narrows this widget. The same test the two
+ * paths make: filterWidgetRows matches the name exactly on a snapshot, and a
+ * live Direct query widget is filtered by the server, which matches it in
+ * any case (lib/biDirectQuery.ts).
+ */
+export function filterReachesWidget(widget: BiWidget, column: string): boolean {
+  const cols = widget.columns ?? [];
+  if (widget.query_mode === "direct" && widget.source?.kind === "warehouse" && widget.sql) {
+    const want = column.toLowerCase();
+    return cols.some((c) => c.toLowerCase() === want);
+  }
+  return cols.includes(column);
+}
+
+/** The charts on a page a filter on `column` narrows, and those it skips. */
+export function filterReach(
+  column: string,
+  widgets: BiWidget[],
+): { narrows: BiWidget[]; skips: BiWidget[] } {
+  const narrows: BiWidget[] = [];
+  const skips: BiWidget[] = [];
+  for (const w of widgets) {
+    if (!drawsRows(w)) continue;
+    (filterReachesWidget(w, column) ? narrows : skips).push(w);
+  }
+  return { narrows, skips };
+}
+
+/** A filter picked now that leaves one chart as it is. */
+export type BiFilterSkip = {
+  /** What the filter is called on the bar. */
+  label: string;
+  /** The column the chart's data lacks. */
+  column: string;
+  /** For a click in another chart: what was clicked. */
+  clicked?: string;
+};
+
+/**
+ * The filters picked now, and the click filter, that leave this chart as it
+ * is because its data has no column of theirs. Empty for a chart they all
+ * narrow, and for anything that draws no rows.
+ */
+export function filtersSkipping(
+  widget: BiWidget,
+  configs: BiFilterConfig[],
+  state: BiFilterState,
+  cross: BiCrossFilter,
+): BiFilterSkip[] {
+  if (!drawsRows(widget)) return [];
+  const out: BiFilterSkip[] = [];
+  for (const cfg of configs) {
+    if (!filterSelectionActive(cfg, state[cfg.id])) continue;
+    if (filterReachesWidget(widget, cfg.column)) continue;
+    out.push({ label: cfg.label || cfg.column, column: cfg.column });
+  }
+  // The chart that was clicked is the filter's source, not a chart it skips.
+  if (cross && cross.widgetId !== widget.id && !filterReachesWidget(widget, cross.column)) {
+    out.push({ label: cross.column, column: cross.column, clicked: cross.value });
+  }
+  return out;
+}
+
+/**
+ * Whether the filters picked now left a chart with no rows, where it had some:
+ * `before` is the chart as loaded, `after` as drawn. Only a picked filter that
+ * reaches the chart counts, so a live query that came back empty on its own
+ * is not blamed on a filter.
+ */
+export function filtersEmptied(
+  before: BiWidget,
+  after: BiWidget | undefined,
+  configs: BiFilterConfig[],
+  state: BiFilterState,
+  cross: BiCrossFilter,
+): boolean {
+  if (!drawsRows(before) || (after?.rows?.length ?? 0) > 0) return false;
+  const drawn = after ?? before;
+  return (
+    configs.some(
+      (cfg) => filterSelectionActive(cfg, state[cfg.id]) && filterReachesWidget(drawn, cfg.column),
+    ) ||
+    (cross !== null && cross.widgetId !== before.id && filterReachesWidget(drawn, cross.column))
+  );
+}
+
+/**
+ * What a skipped chart's "Not filtered" chip says, and its tooltip: one
+ * filter is named on the chip, more are counted; the tooltip says why for each.
+ */
+export function unfilteredNote(skips: BiFilterSkip[]): { chip: string; why: string } | null {
+  if (skips.length === 0) return null;
+  const names = [...new Set(skips.map((s) => s.label))];
+  const chip =
+    names.length === 1 ? `Not filtered by ${names[0]}` : `Not filtered by ${names.length} filters`;
+  const why = skips
+    .map((s) =>
+      s.clicked !== undefined
+        ? `Clicking ${s.clicked} in another chart does not narrow this one: its data has no ${s.column} column.`
+        : `The ${s.label} filter does not narrow this chart: its data has no ${s.column} column.`,
+    )
+    .join("\n");
+  return { chip, why };
+}
+
+/**
+ * What a filter's chip says about its reach on this page: how many of the
+ * charts it narrows, and which it leaves as they are. Null when the page has
+ * no chart with data.
+ */
+export function filterReachNote(
+  column: string,
+  widgets: BiWidget[],
+  titleOf: (w: BiWidget) => string = (w) => w.title,
+): { line: string; skipped: string[] } | null {
+  const { narrows, skips } = filterReach(column, widgets);
+  const total = narrows.length + skips.length;
+  if (total === 0) return null;
+  const charts = total === 1 ? "chart" : "charts";
+  const line =
+    skips.length === 0
+      ? `Narrows every ${total === 1 ? "chart" : `one of the ${total} charts`} on this page.`
+      : narrows.length === 0
+        ? `Narrows none of the ${total} ${charts} on this page: none has a ${column} column.`
+        : `Narrows ${narrows.length} of the ${total} ${charts} on this page. Not these, which have no ${column} column:`;
+  // Named only when some are narrowed: "none of the 5" needs no list of five.
+  const skipped = narrows.length === 0 ? [] : skips.map((w) => titleOf(w) || "Untitled chart");
+  return { line, skipped };
+}
+
 // ── Row-level security (grant row filters) ───────────────────────────────
 
 /** A mandatory row scope attached to a dashboard share grant. */

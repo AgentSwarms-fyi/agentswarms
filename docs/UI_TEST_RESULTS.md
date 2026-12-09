@@ -15,6 +15,92 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-09 — R667 and R668 on screen at 800px: a cold Refresh, MCP Builder's start hint, Fit view, the Web search tab
+
+Driven on the 8080 stack built from this worktree with R667, R668 and R669, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. The build restarted WSL, so R99 hello's sandbox was gone again, and a model-training job (k-means, 465 s) was running when the first Refresh went in. Nothing was saved.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Refresh, cold | MCP Servers → R99 hello → **Refresh** | Within a second: **Refreshing…** with a spinning icon, both buttons greyed out, and *Waiting for the server. One that has to start first can take a minute or two.* (R667) |
+| The same, to its end | Waited | The sandbox container was created about 50 s after the click; the endpoint answered 503 after 112 s (its log line); the card read *Error*, *0 connected*. The reason was only in the toast, gone before the screen was next read |
+| Refresh, again | **Refresh**, the image warm | 40 s from container created to running; about 70 s after the click, *Active*, *2 tools*, *1 connected* |
+| Last-tried time | The card a minute later, no reload | *2 tools · 0s ago* became *2 tools · 1m ago* (R667) |
+| Start hint | MCP Builder → R99 hello → Deploy | No extra packages: *…waits around half a minute for it…* and nothing more. Typing *requests* in **Extra packages** (not saved) adds *(longer, as the extra packages below install on every start)*; cleared again (R667) |
+| ETL Fit view | spark_live → select *Filter rows* → **Fit view** | All three steps fit beside the open step panel; before it, the third sat under the panel (R667) |
+| Workflows Fit view | R576 live readings feed → select *SQL statement* → **Fit view** | Both steps in view, at zoom 2 |
+| Web search tab | Integrations → **Web search** | *Powers the web_search and web_browse tools for agents running as you. Everyone on this instance sets their own.* The note names DuckDuckGo's instant answers, the built-in reader that cannot run JavaScript, and the per-agent key and instance variable that come first (R668) |
+
+**Found on screen.**
+- After a failed try the card kept only *● Error*: the reason was in a toast that closes in seconds, after a wait of nearly two minutes. Fixed in R670 (the card keeps *Last try: …* until the next try), to be checked on the next build.
+- On this machine, with the host busy, a cold start still runs past the endpoint's 90 s: 50 s before the container exists and 40 s for it to start. Not changed here.
+- Every page load logs *An unknown error occurred when fetching the script.* The Browser pane does not register service workers: */sw.js* serves 200 and no registration exists. The app swallows the failure; it is the pane's, not the app's.
+
+## 2026-12-09 — R665 and R666 on screen at 800px: Disconnect, Connect on a cold server, the Idle timeout box
+
+Driven on the 8080 stack built from this worktree with R665, R666 and the ETL warning-bar move, signed in as the owner, in the Browser pane at an 800×800 viewport. The build restarted WSL, so the first MCP call found every sandbox gone.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Disconnect | MCP Servers → R99 hello → **Disconnect** | *Server disconnected*; the card reads *Disconnected*; the header counts *0 connected*, *0 tools available* (R665) |
+| Connect, cold | **Connect** | No spinner and no change for 105 s; the sandbox row was created at 13:23:47 and torn down at 13:26:28; the card then read *Error*. The server installs two extra packages (stripe, boto3) on every start |
+| Connect, again | **Connect**, the image now warm | The container served 15 s in; about 35 s after the click, *Probe failed: The operation was aborted due to timeout* |
+| Refresh | **Refresh**, a minute later | Under 4 s: *Discovered 2 tools*, *Active*, *1 connected*, *2 tools available* |
+| Idle timeout | MCP Builder → R99 hello → Deploy → **Idle timeout** 0, then Tab | *Idle timeout is a whole number of minutes, 1 to 1,440.*; the box back at 15 (R665) |
+| Idle timeout | 20, then Enter | Saved: the Keep warm line reads *after 20 minutes idle*; set back to 15 the same way |
+| ETL warning bar | Testtest → **Target** → *Object storage* (unsaved) | *Target "Object storage" needs exactly one input* starts right of the zoom controls; **Fit view** clickable (R664). The target was removed and the edit discarded |
+
+**Found on screen.** All fixed in R667, to be checked on the next build.
+- Connect and Refresh look idle while the check runs, up to 105 s for a server that has to start.
+- The check waits 12 s for the tool list after a cold start; the failure message names neither the step nor the wait, and a refused initialize drops the endpoint's reason.
+- The card's *0s ago* never moves.
+- The Deploy tab promises about half a minute to start, for a server whose packages install on every start.
+- **Fit view** on the ETL canvas, with a step open, cut the six-column Testtest pipeline at both edges: React Flow's default zoom floor.
+
+## 2026-12-09 — R660 to R664 on screen at 800px: filters that say what they skip, the Workbench badge, the ETL toolbar, Try it's bars
+
+Driven on the 8080 stack in two builds from this worktree (R660 and R661 in the first; R662 to R664 and the narrow-card change in the second), signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. Nothing was saved except what running a query or a prediction records. The ETL pipeline *Testtest* had a SaaS target added and was left without saving; dashboard filters were picked and cleared.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Filter reach | Global Health Outcomes sample → **Region** chip | *Narrows 3 of the 11 charts on this page. Not these, which have no Region column:* and six titles, *and 2 more* (R661) |
+| Skipped charts | Region = Africa | Eight charts read *Not filtered by Region*, reason on hover (R661) |
+| Two filters | Region = Africa, then Country = Germany | The map (Country, no Region) showed Germany and read *Not filtered by Region*; *Longevity leaders · 2022* (both columns) read *No rows match the filters picked.* (R661) |
+| SaaS target | ETL → Testtest → **Target** → *SaaS tool (HubSpot, Salesforce)* | **Connection** lists *sftest · Salesforce*; with a tool connected the "No tools connected yet" line correctly stays hidden. The empty case is covered by its unit test only (R660) |
+| Narrow cards | Region = Europe, after the second build | The KPI tiles show a filter icon and keep their titles (*He…*, *Inf…* at 178px); *Life expectancy · 2000-2022* (433px header) shows the words |
+| Workbench badge | Fresh load → Data Catalog → gp_schedule → **Query in Workbench** | Badge *gp_schedule*, explorer on gp_schedule, 10 rows in 21ms; Recent queries *10 rows · 21ms · local · just now* (R662, R658) |
+| Try it bars | revenue_facts plan classifier → Predictions → **Predict**, first after the rebuild | *(unknown)*, 77.7% confidence; the bars read *(unknown)* 77.7%, *enterprise* 19.1%, *free* 2.3%, *pro* 0.9%; *logistic_regression · 107.5s* (R663) |
+| ETL toolbar | Testtest, Quarantine selected, then a real click on **Target** | The menu opens; **Code** and **Eject to code** sit on a second row (R664) |
+
+**Found on screen.**
+- With a node selected, **Code** covered **Target** on the ETL canvas, so no target could be added (R664; checked first by moving the two groups into one wrapping row in the page, then in the second build).
+- R661's note took the whole header on the four KPI tiles: 0px titles, measured in the DOM. Fixed the same day with the icon-only note below 24rem.
+- The amber *needs exactly one input* note under the ETL graph covered the **Fit view** button (bar left 46px, button right edge 58px). Moved to start at 3rem; 65px against 58 checked in the page, in the next build.
+- Once, right after the cold Try it, the ETL list stayed on its loading placeholders for over 30 seconds with one server call unanswered while the app was idle; a reload loaded it at once, and it did not happen again.
+
+## 2026-12-09 — R590 and R653 to R659 on screen at 800px: the Workbench, the catalog drawer, numbers, Try it
+
+Driven on the 8080 stack in two builds from this worktree (R590 and R656 in the first, R657 to R659 in the second), signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. Nothing was saved except what running a query or a prediction records: Workbench queries (history rows), and three Try it predictions on the fixture model *revenue_facts plan classifier*. A Connect a source dialog and a Shares dialog were opened and closed without saving; the Semantic Layer's SaaS Sales model was validated twice and not saved.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Workflows narrow | Workflows, a workflow open at 800px | The graph has its height under the toolbar, beside the step panel (R655) |
+| Lakehouse narrow | Lakehouse at 800px | **Tables** opens the object explorer over the working pane; at 1024px and up it is the rail again (R655) |
+| Spark settings | Admin → Developer runtime, Spark | The Spark Connect URL, provider and image fields say what the server sets, where it sets them, instead of an empty box that claimed Spark was unavailable (R653) |
+| Catalog drawer | Data Catalog → gp_race_results | The lineage row ends in an ellipsis; quality checks, version history and the columns table wrap inside the drawer (R656) |
+| Shares | Lakehouse → **Shares** | *Name (in the recipient's URL)* on one line (R656) |
+| Try it start | ML Models → revenue_facts plan classifier → Predictions | net_usd opens on 429.0088 (R656) |
+| Semantic runner | Semantic Layer → SaaS Sales model → Query, total_sales and avg_profit by region | EMEA 1043887.015, AMER 837850.6045, APJ 415464.2408; avg_profit 34.9504728609 (R656) |
+| Workbench width | Data Catalog → Workbench at 800px | The editor keeps its width; **BI agent** opens the panel over the editor; the explorer folds to a rail (R590) |
+| Explorer folded | Fold the explorer at 800px | The BI agent docks beside a 344px editor, as its stored choice was *open*: as designed (R590) |
+| Query in Workbench | Fresh load of Data Catalog → gp_schedule → **Query in Workbench** | The drawer closed and the Workbench showed `SELECT * FROM "gp_schedule" LIMIT 10`, 10 rows, 47ms (R657). Recent queries listed it, *10 rows · 47ms · local · just now*, on the Workbench's first mount (R658) |
+| Try it, cold | Predict right after the second rebuild | *Scoring in a sandbox…*, then, after the first wait, *Still scoring: the sandbox is starting. The answer shows here when it lands.* in muted text, no red box and no toast. The answer then landed on the card: *(unknown)*, 77.7% confidence, *logistic_regression · 116.2s* (R659) |
+| Try it, warm | Customer 022, EMEA, net_usd 1500 | *free*, 87.2% confidence, 41.3 s |
+
+**Found on screen.**
+- Before the fixes: the drawer stayed over the Workbench (R657), the Catalog's run was missing from Recent queries (R658), and Try it gave up at 90 s while the run went on to succeed in 2m 35s (R659). Recent queries said *1 rows*.
+- After **Query in Workbench**, the badge beside **SQL editor** still named the table last clicked in the explorer (saas_sales) while the query read gp_schedule. Fixed as R662; on screen in the entry above.
+- Try it named the predicted class *(unknown)* while its probability bar read *_unknown_*, the cleaned-up column name. Fixed as R663; on screen in the entry above.
+
 ## 2026-12-08 — R651 on screen: the gateway guide's tables, the fallback chain's hint, the key form
 
 Driven on the 8080 stack rebuilt with R651 in (e0f7b3a7), signed in as the owner, in the Browser pane. Nothing was saved and no key was made. The R651 failure itself (a model failing after the early headers went out) cannot be reached on this stack without a new gateway key, so it rests on `tests/unit/gatewayEventError.test.ts`. R652 (the A2A node's Timeout) was not in this build and needs a public A2A agent; it rests on `tests/unit/a2aInvokeTimeout.test.ts`.

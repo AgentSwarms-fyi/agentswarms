@@ -10,7 +10,11 @@
 // failure cannot tight-loop — the next attempt is a whole interval away.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { storeNotification } from "@/utils/notify.server";
+// R669: notifyUser, not storeNotification. These three wrote the in-app row
+// only (since before R450, which kept that), so a failed scheduled sync never
+// reached the Slack, Teams, Discord or webhook channel its owner connected,
+// while every other alert under the bell did.
+import { notifyUser } from "@/utils/notify.server";
 import { nextSyncAt, syncKbSource } from "./sync.server";
 
 const MIN_PROCESS_INTERVAL_MS = 60_000;
@@ -51,7 +55,7 @@ async function claim(row: DueRow, nowIso: string): Promise<boolean> {
 
 async function notify(row: DueRow, title: string, body: string): Promise<void> {
   if (!row.user_id) return;
-  await storeNotification(row.user_id, {
+  await notifyUser(row.user_id, {
     kind: "error",
     title: title.slice(0, 200),
     body: body.slice(0, 500),

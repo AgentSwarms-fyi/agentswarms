@@ -69,21 +69,23 @@ describe("the page", () => {
   });
 
   it("keeps the panel mounted, so a chat survives being hidden", () => {
-    expect(panelClass.slice(0, 220)).toContain('agentPanelOpen ? "flex" : "hidden"');
-    expect(src).not.toMatch(/\{agentPanelOpen && \(?\s*<aside/);
+    // `agentShown` is the stored choice on a wide window, and whether it was
+    // opened to float on a narrow one (workbenchNarrowWindow.test.ts).
+    expect(panelClass.slice(0, 520)).toContain('agentShown ? "flex" : "hidden"');
+    expect(src).not.toMatch(/\{(agentPanelOpen|agentShown) && \(?\s*<aside/);
   });
 
   it("does not fight its own display class", () => {
     // `flex flex-col` beside a conditional `hidden` is two displays, and which one
     // wins would depend on the order of the generated CSS.
-    const cls = panelClass.slice(0, panelClass.indexOf("agentPanelOpen"));
+    const cls = panelClass.slice(0, panelClass.indexOf("agentShown"));
     expect(cls).toContain("flex-col");
     expect(cls).not.toMatch(/[\s`]flex\s/);
   });
 
   it("names what it does, and says whether the panel is open", () => {
     const button = src.slice(src.indexOf("onClick={toggleAgentPanel}"));
-    expect(button.slice(0, 420)).toContain("aria-expanded={agentPanelOpen}");
+    expect(button.slice(0, 420)).toContain("aria-expanded={agentShown}");
     expect(button.slice(0, 420)).toContain('aria-controls="workbench-agent-panel"');
     expect(button.slice(0, 420)).toContain('"Hide BI agent and SQL chat"');
     expect(button.slice(0, 420)).toContain('"Show BI agent and SQL chat"');
@@ -103,16 +105,16 @@ describe("the page", () => {
   });
 
   it("does not point at a panel that is hidden", () => {
-    expect(src).toContain('{agentPanelOpen ? " or ask the BI agent →" : ""}');
+    expect(src).toContain('{agentShown ? " or ask the BI agent →" : ""}');
     expect(src).not.toMatch(/^\s*or ask the BI agent →$/m);
   });
 
   it("does not ask a model for suggestions nobody can see", () => {
     const effect = src.slice(src.indexOf("A model call, so not while the panel"));
-    expect(effect.slice(0, 260)).toMatch(/agentPanelOpen &&\s*suggestionDatasets\.length > 0/);
+    expect(effect.slice(0, 420)).toMatch(/agentShown &&\s*suggestionDatasets\.length > 0/);
   });
 
   it("loads them when the panel is opened", () => {
-    expect(src).toContain("}, [agentPanelOpen, suggestionDatasets.length, suggestions.length]);");
+    expect(src).toContain("}, [agentShown, suggestionDatasets.length, suggestions.length]);");
   });
 });

@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -498,6 +499,14 @@ function WorkflowsDocs() {
         orders. It keeps every step that succeeded, the Notify step among them, so that run sends no
         second message; the run&apos;s own notification still arrives if it fails.
       </P>
+
+      <Shot
+        src="/docs-shots/workflows/churn-nightly.png"
+        alt="The churn model nightly workflow: six steps in two rows joined by dashed arrows"
+        width={784}
+        height={390}
+        caption="The worked example in the editor. Load orders, Build the models, Check the data, Retrain and Promote if better run in a line; Tell the team has two arrows in, from the check and from the promote step, so it waits for both."
+      />
 
       <H2 id="trigger-rules">Trigger rules</H2>
       <P>

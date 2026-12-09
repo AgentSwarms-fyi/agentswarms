@@ -1697,6 +1697,8 @@ export type CronPassResult = {
   workflow_steps: number;
   swarm_schedules: number;
   kernels_reaped: number;
+  /** MCP endpoint sessions deleted as over (R666). */
+  mcp_sessions_reaped: number;
   /** Prediction runs measured against real outcomes this pass. */
   ml_evaluations: number;
 };
@@ -1738,6 +1740,7 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
     workflow_steps: 0,
     swarm_schedules: 0,
     kernels_reaped: 0,
+    mcp_sessions_reaped: 0,
     ml_evaluations: 0,
     errors: [],
   };
@@ -2055,6 +2058,14 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
       () => import("@/utils/notebookRuntime/service.server").then((m) => m.reapSessions()),
       0,
     );
+    // R666: MCP endpoint sessions that are over (a day unused, or opened on
+    // a server container that has stopped). Nothing removed them before, but
+    // a client's own DELETE.
+    const mcp_sessions_reaped = await step(
+      "mcp-session-reap",
+      () => import("@/utils/mcpApps/sessionReap.server").then((m) => m.reapMcpEndpointSessions()),
+      0,
+    );
     finish();
     const result: CronPassResult = {
       ran: true,
@@ -2071,6 +2082,7 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
       report_deliveries,
       swarm_schedules,
       kernels_reaped,
+      mcp_sessions_reaped,
       ml_evaluations,
       errors,
     };

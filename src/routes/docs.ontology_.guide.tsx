@@ -10,6 +10,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -229,11 +230,27 @@ order_lines  order_id, product_id, ...   →   OrderLine ── order ──▶ 
         ]}
       />
 
+      <Shot
+        src="/docs-shots/ontology/overview-graph.png"
+        alt="The Northwind Outfitters 2 sample ontology's Overview tab: Saved, Valid, Publish and v3 published at the top, the tabs Overview to Actions, its description, and a model diagram of Order, Customer, Order line, Product, Supplier, VIP customer and Shipment, each with its lakehouse table, key and property count, joined by links such as placed by N:1, contains N:N and ships 1:1"
+        width={800}
+        height={694}
+        caption="The sample's Overview after the steps above: each object type sits on its lakehouse table, and the lines are the links, named with their cardinality. CERTIFIED marks the types whose definitions have been signed off."
+      />
+
       <H2 id="graph">Reading the graph</H2>
       <P>
         The Graph tab draws one object&apos;s neighbourhood. It answers &ldquo;what is this
         connected to?&rdquo; and &ldquo;how are these two connected?&rdquo;.
       </P>
+
+      <Shot
+        src="/docs-shots/ontology/graph-tab.png"
+        alt="The Graph tab started from the customer Ava Byrne, one step out: three orders, Order 1271, Order 1344 and Order 1493, each linked to her by placed by, a legend of Customer 1 and Orders 3, and a panel below with Expand again, 2 steps and Open, listing the relationships shown"
+        width={760}
+        height={750}
+        caption="The Graph tab, started from one customer of the sample, one step out. The panel under it lists what each link reached; Expand again grows the graph from the object you clicked."
+      />
       <UL>
         <li>
           <strong>Start</strong> from any object and choose <strong>Steps out</strong>: 1 (its

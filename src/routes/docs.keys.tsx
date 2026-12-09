@@ -12,6 +12,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -476,6 +477,14 @@ npm run backup`}</Code>
             ),
           },
         ]}
+      />
+
+      <Shot
+        src="/docs-shots/keys/re-encrypt.png"
+        alt="The encryption card in Admin → IAM → Settings: 23 encrypted values, 23 on the current key, a Re-encrypt to current key button, Refresh, and a note that the sweep is safe to run at any time"
+        width={640}
+        height={150}
+        caption="The card the last two steps read. Here every value is on the current key, so the old secret can go; while a rotation is under way the second count is lower than the first."
       />
 
       <H3 id="tutorial-kms">Move the deployment key into a KMS</H3>

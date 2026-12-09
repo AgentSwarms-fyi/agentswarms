@@ -11,6 +11,7 @@ import {
   Note,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
   UL,
@@ -77,6 +78,14 @@ function DataWorkbenchPage() {
         <strong>Data engineering → Data Catalog</strong>: tables down the left, the editor and
         results in the middle, the BI agent on the right.
       </P>
+
+      <Shot
+        src="/docs-shots/data/workbench.png"
+        alt="The Workbench at 800px: the Database explorer with saas_sales open, a sales-by-region query in the editor, and its three rows under Results"
+        width={800}
+        height={548}
+        caption="A local query on the saas_sales sample: 3 rows in 10ms. The explorer lists your tables and their columns; Recent queries keeps what you ran."
+      />
       <Steps
         items={[
           {
@@ -95,7 +104,9 @@ function DataWorkbenchPage() {
             body: (
               <>
                 A read-only <C>SELECT</C>. Clicking a local table makes it the one the editor names
-                (its badge sits beside <strong>SQL editor</strong>); clicking a warehouse table
+                (its badge sits beside <strong>SQL editor</strong>), and so does{" "}
+                <strong>Query in Workbench</strong> on a local table in the Data Catalog; a metric
+                you save from the BI agent is filed under that table. Clicking a warehouse table
                 writes <C>SELECT * FROM</C> it with a <C>LIMIT 50</C>. <strong>Format</strong> lays
                 the query out one clause per line.
               </>
@@ -154,6 +165,39 @@ ORDER  BY 1;`}</Code>
         <li>
           <strong>Recent queries</strong> under the table list keep what you ran, refused ones
           included. Clicking one puts it back in the editor with its source chosen.
+        </li>
+      </UL>
+
+      <H3 id="workbench-layout">On a smaller screen</H3>
+      <P>
+        The Workbench has three columns: the <strong>Database explorer</strong> on the left, the SQL
+        editor with its results in the middle, and the <strong>BI agent</strong> and{" "}
+        <strong>SQL chat</strong> panel on the right. A side panel sits beside the editor only while
+        the editor keeps enough room to write in (20rem). At 1280px wide with the app menu open, all
+        three fit.
+      </P>
+
+      <Shot
+        src="/docs-shots/data/workbench-agent-floating.png"
+        alt="The BI agent panel open over the SQL editor on an 800px window, with suggested questions and an empty conversation"
+        width={544}
+        height={752}
+        caption="At 800px the panel opens over the editor instead of squeezing it. Its own button, top right, or Escape closes it."
+      />
+      <UL>
+        <li>
+          <strong>On a narrower window</strong>, such as 1024px, the BI agent panel starts closed.
+          Press <strong>BI agent</strong> in the editor&rsquo;s header and it opens over the editor;
+          close it with its own button or Escape. A chat in progress is kept while it is closed.
+        </li>
+        <li>
+          <strong>Fold the explorer</strong> with the button beside its Refresh, and it becomes a
+          slim rail; the rail&rsquo;s button brings it back. Folding it can make room for the BI
+          agent beside the editor, for example on a 1024px window with the app menu folded too.
+        </li>
+        <li>
+          <strong>Your choices are kept per browser.</strong> A panel closed because the window was
+          narrow is not saved as closed, so widening the window brings back the layout you chose.
         </li>
       </UL>
 
