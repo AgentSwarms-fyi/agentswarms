@@ -61,9 +61,17 @@ export const saveMcpServer = createServerFn({ method: "POST" })
           auth_type: data.auth_type,
           auth_token: null,
           auth_token_enc: enc,
-          status: "connected",
+          // R672 FOUND (8080, 800px): a new server was saved as connected and
+          // checked a moment ago, before anything had checked it. For the
+          // whole first check (up to two minutes on one that has to start)
+          // its card read Active and "0s ago", the header counted it, its
+          // button read a greyed Disconnect where the guide promises
+          // Connecting…, and agents could call it. Disconnected is the one
+          // status agents are refused (R665). The panel checks it straight
+          // after this insert, and that check sets the status it earns.
+          status: "disconnected",
           tools_count: 0,
-          last_ping: new Date().toISOString(),
+          last_ping: null,
         })
         .select("id")
         .maybeSingle();

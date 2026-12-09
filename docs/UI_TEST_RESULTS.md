@@ -15,6 +15,19 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-09 — R670 on screen at 800px: a failed check keeps its reason
+
+Driven on the 8080 stack built from this worktree with R670 (before R671, which is server-only and covered by its tests), signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. A test server was added for a failure on demand and removed at the end.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Add a failing server | **Add MCP server** → *R670 test (missing)*, endpoint this instance's `/api/mcp/s/r670-missing`, Auth None → **Connect server** | *Added MCP server: R670 test (missing)*; while the check ran, the card read *Active* and *0 tools · 0s ago*, the header *2 connected*, and the first button a greyed **Disconnect**, with the waiting line under it |
+| The check's end | Waited | *Error*, and under it *Last try: initialize → HTTP 404: Not found*; it stayed after the toast closed (R670) |
+| Refresh | **Refresh** on the test card | While it ran, only *Waiting for the server…*; after, *Last try: initialize → HTTP 404: Not found* again (R670) |
+| Remove | The bin → **Remove server** | *MCP server removed*; the page back to R99 hello, *1 connected* |
+
+**Found on screen.** A server just added was saved as connected and checked a moment ago, before anything had checked it: *Active*, counted in the header, callable by agents, and a greyed **Disconnect** where the guide says *Connecting…*. Fixed in R672 (saved as disconnected until its first check answers), to be checked on the next build.
+
 ## 2026-12-09 — R667 and R668 on screen at 800px: a cold Refresh, MCP Builder's start hint, Fit view, the Web search tab
 
 Driven on the 8080 stack built from this worktree with R667, R668 and R669, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. The build restarted WSL, so R99 hello's sandbox was gone again, and a model-training job (k-means, 465 s) was running when the first Refresh went in. Nothing was saved.

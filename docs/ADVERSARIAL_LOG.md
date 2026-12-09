@@ -109,6 +109,17 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-09 — R672: a server called connected before it was checked
+
+**Why this round.** Found while checking R670 on 8080: a test server added to fail on demand read *Active* through its own failing check.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The insert claimed a check that had not happened | S3 | `addMcpServer` saved `status: "connected"` and `last_ping: now`. Until the panel's first check answered (seconds, or up to two minutes for a server that has to start) the card read *Active* and *0s ago*, the header counted it, and agents could call it: `loadMcpServer` refuses only `disconnected`. If that check never ran (the tab closed, the call failed), the row stayed *connected* with no tools |
+| The guide's *Connecting…* never showed for a new server | S4 | The first button reads *Disconnect* for a connected server, so during the first check it read a greyed **Disconnect**; the guide says it reads *Connecting…* |
+
+**What changed.** A new server is saved `disconnected` with no last check, so the card reads *Disconnected*, the button *Connecting…* and the time *never* until the check sets the status it earns. The MCP guide says so, and that agents cannot call it meanwhile. `mcpProbeWaits.test.ts` (17).
+
 ### 2026-12-09 — R671: an A2A reply with no end
 
 **Why this round.** The a2a_remote node's guide, read against `src/routes/api/a2a.ts` during the R670 build.

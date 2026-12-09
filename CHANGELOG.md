@@ -1359,6 +1359,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A new MCP server is not called connected until it has been checked**
+  (R672). It was saved as connected the moment it was added, so during
+  its first check, which can take up to two minutes, it read _Active_,
+  was counted in the header and could be called by agents. Its button
+  meanwhile read a greyed **Disconnect**, where the guide says
+  _Connecting…_. It now reads _Disconnected_ and _Connecting…_ until
+  the check answers.
 - **The A2A proxy reads a remote agent's replies with a size and a time
   limit** (R671). It read every reply whole and kept it in memory, and
   its two agent-card reads and its refusal read stopped their timers

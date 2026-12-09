@@ -123,8 +123,9 @@ function McpPage() {
             body: (
               <>
                 <strong>Connect server</strong> tries the server straight away: it starts a session
-                and asks for its tools. While it waits, the card&apos;s button reads{" "}
-                <em>Connecting…</em>; a server that has to start first can take a minute or two.{" "}
+                and asks for its tools. While it waits, the new card reads <em>Disconnected</em> and
+                its button <em>Connecting…</em>; a server that has to start first can take a minute
+                or two. Agents cannot call it while that first check runs.{" "}
                 <em>Discovered N tools</em> means it answered, and the card lists them;{" "}
                 <em>Probe failed: …</em> names the request that failed and what the server said,
                 such as <em>initialize → HTTP 401</em> or <em>tools/list → no answer within 65s</em>

@@ -164,6 +164,33 @@ describe("the server card after a failed try", () => {
   });
 });
 
+// R672: found on 8080 checking R670. A server just added read Active, was
+// counted as connected and offered to agents before anything had checked it,
+// and its button read a greyed Disconnect where the guide says Connecting….
+describe("a server just added", () => {
+  const SERVERS = flat("src/lib/mcp/servers.functions.ts");
+  const insert = SERVERS.slice(SERVERS.indexOf('.from("mcp_servers") .insert({'));
+
+  it("is saved unchecked, so its first check decides what it is", () => {
+    expect(insert).toMatch(/status: "disconnected", tools_count: 0, last_ping: null,/);
+    expect(insert).not.toMatch(/status: "connected"/);
+    // The panel checks it straight after, as a Connect.
+    expect(PANEL).toContain('await probeServer(res.id, { silent: false, action: "connect" });');
+    // Agents are told only of connected servers, and refused a disconnected one.
+    const registry = flat("src/utils/tools/registry.server.ts");
+    expect(registry).toContain('.select("endpoint, name").eq("status", "connected")');
+    expect(registry).toContain('if (data[0].status === "disconnected") {');
+  });
+
+  it("reads Connecting… while that check runs, as the guide says", () => {
+    // Not connected, so the first button is Connect, and busy it says so.
+    expect(PANEL).toContain('busy === "connect" ? "Connecting…" : "Connect"');
+    const docs = flat("src/routes/docs.mcp.tsx");
+    expect(docs).toContain("the new card reads <em>Disconnected</em>");
+    expect(docs).toContain("Agents cannot call it while that first check runs.");
+  });
+});
+
 describe("MCP Builder's start-time promise", () => {
   it("counts packages the way the sandbox installs them", () => {
     expect(extraPackages("stripe\nboto3==1.34.0")).toEqual(["stripe", "boto3==1.34.0"]);
