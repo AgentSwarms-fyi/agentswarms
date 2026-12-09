@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { profileSaved } from "@/hooks/use-profile";
 import {
   Dialog,
   DialogContent,
@@ -99,6 +100,8 @@ export function OnboardingDialog() {
         .from("profiles")
         .upsert(payload as never, { onConflict: "user_id" });
       if (error) throw error;
+      // The account menu shows the new name now, not the email's first part.
+      profileSaved(user.id, { display_name: display });
       toast.success("Your profile is set up.");
       setOpen(false);
     } catch (err) {

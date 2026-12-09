@@ -85,21 +85,3 @@ export function keyChatPane(pane: ChatPane, key: string): ChatPane | null {
       return null;
   }
 }
-
-/** How many colours the rail's chat icons come in. */
-export const CHAT_TONE_COUNT = 12;
-
-/**
- * A chat's colour on the rail, from its id: the same chat keeps its colour
- * as the list reorders, and neighbours mostly differ. Every chat has the same
- * icon, so the colour is what tells them apart at a glance.
- */
-export function chatTone(id: string): number {
-  // FNV-1a, 32-bit.
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0) % CHAT_TONE_COUNT;
-}

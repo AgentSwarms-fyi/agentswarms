@@ -19,9 +19,7 @@ import {
   Gauge,
   GraduationCap,
   KeyRound,
-  LayoutDashboard,
   LineChart,
-  LogOut,
   Menu,
   Layers,
   Network,
@@ -55,7 +53,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -369,9 +366,8 @@ function ExportMock() {
 }
 
 function LandingPage() {
-  const { isAuthenticated, loading, user, signOut } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const showAuthed = isAuthenticated && !loading;
-  const userInitial = user?.email?.[0]?.toUpperCase() ?? "U";
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       {/* Nav */}
@@ -473,50 +469,17 @@ function LandingPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            {/* Signed in, the way in is the dashboard: your account (picture,
+                name, settings, sign out) is inside the app, at the bottom of
+                its sidebar. The avatar here showed the email's first letter
+                while the app showed the name's. On a phone, the menu above has
+                "Open dashboard". */}
             {showAuthed ? (
-              <>
-                <Link to="/dashboard" className="hidden sm:inline">
-                  <Button size="sm" className="gap-1.5">
-                    Open dashboard <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label="Account menu"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/60 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:bg-card"
-                    >
-                      {userInitial}
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel className="truncate">
-                      {user?.email ?? "Signed in"}
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link to="/dashboard" className="flex items-center gap-2">
-                        <LayoutDashboard className="h-4 w-4" /> Dashboard
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/account" className="flex items-center gap-2">
-                        <Settings className="h-4 w-4" /> Account settings
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => {
-                        void signOut();
-                      }}
-                      className="text-destructive focus:text-destructive"
-                    >
-                      <LogOut className="mr-2 h-4 w-4" /> Sign out
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
+              <Link to="/dashboard" className="hidden sm:inline">
+                <Button size="sm" className="gap-1.5">
+                  Open dashboard <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
             ) : (
               <>
                 <Link to="/login" className="hidden sm:inline">

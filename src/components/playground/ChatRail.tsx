@@ -1,7 +1,7 @@
 // The Agent Chat list folded to a rail of icons (desktop). Every chat has the
-// same icon; its colour, from its id, tells it apart from its neighbours, and
-// pointing at it names it. The open chat has a bar on the rail's edge. The
-// date groups are kept, with a short line between them.
+// same icon in the same black-and-white tile (chatRailTones.ts), and pointing
+// at it names it. The open chat is the reverse, with a bar on the rail's edge.
+// The date groups are kept, with a short line between them.
 import { MessageSquare, Plus, Search, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 
@@ -35,7 +35,7 @@ function RailAction({
           className={cn(
             tileBase,
             primary
-              ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+              ? "border-foreground/40 bg-background text-foreground hover:bg-muted"
               : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >

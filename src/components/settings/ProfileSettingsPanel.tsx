@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { profileSaved } from "@/hooks/use-profile";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,6 +136,9 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
       const sentForm = profileForm(profile);
       setProfile((p) => (p && profileForm(p) === sentForm ? stored : p));
       setSavedAs(profileForm(stored));
+      // Every avatar showing you (the app's account menu, the home page's)
+      // takes the new name and picture now, in this tab and your others.
+      profileSaved(user.id, { display_name: display, avatar_url: profile.avatar_url ?? null });
       toast.success("Profile updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save profile");
@@ -171,6 +175,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
       if (updErr) throw updErr;
 
       setProfile((p) => (p ? { ...p, avatar_url: publicUrl } : p));
+      profileSaved(user.id, { avatar_url: publicUrl });
       toast.success("Profile picture updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
@@ -189,6 +194,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
         .upsert({ user_id: user.id, avatar_url: null } as never, { onConflict: "user_id" });
       if (error) throw error;
       setProfile((p) => (p ? { ...p, avatar_url: null } : p));
+      profileSaved(user.id, { avatar_url: null });
       toast.success("Profile picture removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to remove");

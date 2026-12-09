@@ -2,7 +2,6 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ApprovalInbox } from "@/components/ApprovalInbox";
 import { NotificationBell } from "@/components/NotificationBell";
-import { UserMenu } from "@/components/UserMenu";
 import { OnboardingDialog } from "@/components/OnboardingDialog";
 import { MobileLabNotice } from "@/components/MobileLabNotice";
 import { GlobalCreateMenu } from "@/components/GlobalCreateMenu";
@@ -11,7 +10,7 @@ import { useCommandPalette } from "@/hooks/use-command-palette";
 import { ShortcutsHelpDialog } from "@/components/ShortcutsHelpDialog";
 import { useGlobalShortcuts } from "@/hooks/use-global-shortcuts";
 import { Button } from "@/components/ui/button";
-import { Search, Keyboard } from "lucide-react";
+import { Search } from "lucide-react";
 import { Outlet } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useSessionRestore } from "@/hooks/use-session-restore";
@@ -67,7 +66,7 @@ export function AppLayout() {
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
-        <AppSidebar />
+        <AppSidebar onShowShortcuts={() => shortcuts.setHelpOpen(true)} />
         <div
           ref={colRef}
           className="flex flex-1 flex-col min-w-0"
@@ -91,8 +90,9 @@ export function AppLayout() {
             <SidebarTrigger />
             {/* Search sits in the middle of the bar and is shaped like the
                 field it opens: it is the one control every page shares, so it
-                gets the room, and the affordance teaches the shortcut. */}
-            <div className="flex min-w-0 flex-1 justify-center">
+                gets the room, and the affordance teaches the shortcut. New sits
+                beside it: find something, or make something. */}
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => palette.setOpen(true)}
@@ -105,8 +105,6 @@ export function AppLayout() {
                   {isMac ? "⌘" : "Ctrl"} K
                 </kbd>
               </button>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
               {/* Below `sm` the field is hidden; an icon keeps search reachable. */}
               <Button
                 type="button"
@@ -119,21 +117,13 @@ export function AppLayout() {
                 <Search className="h-4 w-4" />
               </Button>
               <GlobalCreateMenu />
+            </div>
+            {/* Your account is at the bottom of the sidebar now, and the
+                keyboard shortcuts are in its menu ("?" still opens them). */}
+            <div className="flex shrink-0 items-center gap-2">
               <AssistantToggle state={assistant} isMac={isMac} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                title="Keyboard shortcuts (?)"
-                className="h-8 w-8"
-                onClick={() => shortcuts.setHelpOpen(true)}
-              >
-                <Keyboard className="h-4 w-4" />
-              </Button>
               <ApprovalInbox />
               <NotificationBell />
-              <UserMenu />
             </div>
           </header>
           {/* The page, and the assistant beside it when it is open: the page

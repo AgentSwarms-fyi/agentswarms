@@ -1,11 +1,11 @@
 // Agent Chat's list on a desktop: dragged wider or narrower by its edge, and
-// folded to a rail of chat icons (one icon for every chat, in a colour of its
-// own) by the same edge. Before, it was a fixed 256 px and could not be folded.
+// folded to a rail of chat icons (one black-and-white tile for every chat) by
+// the same edge. Before, it was a fixed 256 px and could not be folded.
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { RAIL_TONES, railTone } from "@/components/playground/chatRailTones";
+import { railTone } from "@/components/playground/chatRailTones";
 import {
   CHAT_RAIL_WIDTH,
   CHAT_SIDEBAR_DEFAULT,
@@ -13,9 +13,7 @@ import {
   CHAT_SIDEBAR_KEY_STEP,
   CHAT_SIDEBAR_MAX,
   CHAT_SIDEBAR_MIN,
-  CHAT_TONE_COUNT,
   DEFAULT_CHAT_PANE,
-  chatTone,
   clampChatSidebar,
   dragChatPane,
   keyChatPane,
@@ -117,36 +115,35 @@ describe("the edge from the keyboard", () => {
   });
 });
 
-describe("the rail's colours", () => {
-  const ids = Array.from(
-    { length: 200 },
-    (_, i) => `${i.toString(16).padStart(8, "0")}-1111-4111-8111-111111111111`,
-  );
-
-  it("a chat keeps its colour, and the colours are spread over the chats", () => {
-    expect(chatTone(ids[0]!)).toBe(chatTone(ids[0]!));
-    const seen = new Set(ids.map(chatTone));
-    expect([...seen].every((t) => t >= 0 && t < CHAT_TONE_COUNT)).toBe(true);
-    expect(seen.size).toBe(CHAT_TONE_COUNT);
-    // No colour takes more than a quarter of 200 chats.
-    const counts = new Map<number, number>();
-    for (const id of ids) counts.set(chatTone(id), (counts.get(chatTone(id)) ?? 0) + 1);
-    expect(Math.max(...counts.values())).toBeLessThan(50);
+describe("the rail's tiles, black and white", () => {
+  it("every chat has the same tile, and the open one is the reverse", () => {
+    const a = railTone({ unreadable: null });
+    expect(railTone({})).toBe(a);
+    expect(a.tile).toContain("bg-muted/60");
+    expect(a.on).toContain("bg-foreground text-background");
+    expect(a.bar).toBe("bg-foreground");
   });
 
-  it("there is one tone for every colour, each its own", () => {
-    expect(RAIL_TONES).toHaveLength(CHAT_TONE_COUNT);
-    expect(new Set(RAIL_TONES.map((t) => t.bar)).size).toBe(CHAT_TONE_COUNT);
-    for (const t of RAIL_TONES) {
-      const colour = /bg-([a-z]+)-500/.exec(t.bar)![1];
-      expect(t.tile).toContain(`text-${colour}-`);
-      expect(t.on).toContain(`border-${colour}-500/80`);
+  it("a chat whose title cannot be read has a dashed outline", () => {
+    const u = railTone({ unreadable: "key erased" });
+    expect(u.tile).toContain("border-dashed");
+    expect(u.bar).toBe("bg-muted-foreground");
+  });
+
+  it("no colour, and no accent: the twelve colours are gone", () => {
+    for (const f of [
+      "src/components/playground/chatRailTones.ts",
+      "src/components/playground/ChatRail.tsx",
+    ]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).not.toMatch(
+        /\b(?:bg|text|border|ring)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/,
+      );
+      expect(src, f).not.toMatch(/\b(?:bg|text|border|ring)-primary\b/);
     }
-  });
-
-  it("a chat whose title cannot be read is grey", () => {
-    expect(railTone({ id: ids[0]!, unreadable: "key erased" }).bar).toBe("bg-muted-foreground");
-    expect(railTone({ id: ids[0]!, unreadable: null })).toBe(RAIL_TONES[chatTone(ids[0]!)]);
+    expect(readFileSync("src/lib/chatSidebarPane.ts", "utf8")).not.toMatch(
+      /chatTone|CHAT_TONE_COUNT/,
+    );
   });
 });
 
