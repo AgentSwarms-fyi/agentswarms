@@ -1,15 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Zap, ArrowLeft, Building2, Check } from "lucide-react";
+import { Zap, ArrowLeft, Building2, Check, Loader2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { toast } from "sonner";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import { publicConfig } from "@/lib/publicConfig";
+import { loginGate } from "@/lib/loginGate";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -39,6 +41,21 @@ type Mode = "signin" | "signup" | "forgot";
 // first session we see for a given user (idempotent via user_metadata).
 
 function LoginPage() {
+  // Signed in already, or a moment ago in another tab: this page is not for
+  // you, so go to the dashboard. `replace`, so Back does not return here only
+  // to be sent on again (src/lib/loginGate.ts).
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const gate = loginGate({ loading: authLoading, signedIn: isAuthenticated });
+  const navigate = useNavigate();
+  // Set once the page is on its way to the dashboard: by this effect, or by
+  // the password sign-in below, which loads it fresh.
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (gate !== "leave" || leaving.current) return;
+    leaving.current = true;
+    void navigate({ to: "/dashboard", replace: true });
+  }, [gate, navigate]);
+
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -92,8 +109,10 @@ function LoginPage() {
   // is enforced: /login?native=1
   const nativeOverride =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).has("native");
-  const showNative = !ssoConfig?.enforced || nativeOverride;
-  const showSso = ssoConfig?.enabled ?? false;
+  // No way in is offered until the session is known to be absent.
+  const formShown = gate === "form";
+  const showNative = formShown && (!ssoConfig?.enforced || nativeOverride);
+  const showSso = formShown && (ssoConfig?.enabled ?? false);
 
   const handleSsoSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,19 +165,26 @@ function LoginPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: `${window.location.origin}/dashboard` },
         });
         if (error) throw error;
+        // An instance that confirms emails itself (GOTRUE_MAILER_AUTOCONFIRM)
+        // signs the new account in at once: no email is coming, and the
+        // signed-in redirect above takes them in.
+        if (data.session) return;
         toast.success("Check your email to confirm your account.", {
           description: "Click the link in the email and you'll be signed in automatically.",
         });
       } else if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        window.location.href = "/dashboard";
+        leaving.current = true;
+        // In place of this page, like the redirect above: Back returns to where
+        // the user was before signing in, not to a sign-in form.
+        window.location.replace("/dashboard");
       } else {
         // Forgot password
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -184,11 +210,13 @@ function LoginPage() {
   };
 
   const headerCopy =
-    mode === "signup"
-      ? "Create your account"
-      : mode === "forgot"
-        ? "Reset your password"
-        : "Sign in to your account";
+    gate === "leave"
+      ? "You're already signed in"
+      : mode === "signup"
+        ? "Create your account"
+        : mode === "forgot"
+          ? "Reset your password"
+          : "Sign in to your account";
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -267,14 +295,26 @@ function LoginPage() {
               </CardTitle>
               <CardDescription className="lg:hidden">{headerCopy}</CardDescription>
               <CardDescription className="hidden lg:block">
-                {mode === "signup"
-                  ? "Free to start — agents and sample data are seeded on first sign-in."
-                  : mode === "forgot"
-                    ? "We'll email you a link to choose a new password."
-                    : "Welcome back."}
+                {gate === "leave"
+                  ? "Welcome back."
+                  : mode === "signup"
+                    ? "Free to start — agents and sample data are seeded on first sign-in."
+                    : mode === "forgot"
+                      ? "We'll email you a link to choose a new password."
+                      : "Welcome back."}
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {!formShown && (
+                <p
+                  role="status"
+                  className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground lg:justify-start"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  {gate === "leave" ? "Opening your dashboard…" : "Checking your session…"}
+                </p>
+              )}
+
               {showSso && (
                 <div className="mb-2">
                   {ssoOpen ? (
@@ -322,7 +362,7 @@ function LoginPage() {
                 </div>
               )}
 
-              {!showNative && !showSso && ssoConfig !== null && (
+              {formShown && !showNative && !showSso && ssoConfig !== null && (
                 <p className="text-center text-sm text-muted-foreground">
                   Sign-in is managed by your administrator.
                 </p>
