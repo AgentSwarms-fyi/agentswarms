@@ -37,6 +37,7 @@ import { notInstalledMessage } from "@/lib/ontology/install";
 import { describeOntologyPolicy } from "@/lib/ontology/policy";
 import { SAMPLE_NAME, SAMPLE_SCHEMA_BASE, sampleSpec, sampleSql } from "@/lib/ontology/sample";
 import { emptySpec, ontologySpecSchema, type OntologySpec } from "@/lib/ontology/spec";
+import { specIssueInWords } from "@/lib/ontology/specIssue";
 import { modelCompleteness, validateSpec, type Issue } from "@/lib/ontology/validate";
 
 const token = z.string().min(1);
@@ -206,7 +207,10 @@ export const ontologyCreate = createServerFn({ method: "POST" })
       const parsed = ontologySpecSchema.safeParse(data.spec);
       if (!parsed.success) {
         const i = parsed.error.issues[0];
-        return { ok: false, error: `The model is not valid: ${i?.path.join(".")} ${i?.message}` };
+        return {
+          ok: false,
+          error: `The model is not valid. ${i ? specIssueInWords(data.spec, i) : ""}`.trim(),
+        };
       }
       spec = {
         ...parsed.data,
@@ -497,7 +501,7 @@ export const ontologySave = createServerFn({ method: "POST" })
       const parsed = ontologySpecSchema.safeParse(data.spec);
       if (!parsed.success) {
         const i = parsed.error.issues[0];
-        return { ok: false, error: `Not saved: ${i?.path.join(".") || "model"} — ${i?.message}` };
+        return { ok: false, error: `Not saved. ${i ? specIssueInWords(data.spec, i) : ""}`.trim() };
       }
       const tooBig = await sizeProblem(parsed.data);
       if (tooBig) return { ok: false, error: tooBig };
@@ -957,11 +961,13 @@ export const ontologyPropose = createServerFn({ method: "POST" })
     const access = await loadOntology(caller.userId, data.id, "read");
     if (isFail(access)) return access;
     const parsed = ontologySpecSchema.safeParse(data.spec);
-    if (!parsed.success)
+    if (!parsed.success) {
+      const i = parsed.error.issues[0];
       return {
         ok: false,
-        error: `The proposed model is not valid: ${parsed.error.issues[0]?.message}`,
+        error: `The proposed model is not valid. ${i ? specIssueInWords(data.spec, i) : ""}`.trim(),
       };
+    }
     const tooBig = await sizeProblem(parsed.data);
     if (tooBig) return { ok: false, error: tooBig };
     const { data: row, error } = await supabaseAdmin

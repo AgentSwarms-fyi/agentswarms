@@ -57,6 +57,7 @@ import {
   allProperties,
   findObjectType,
   MEMBER_NAME,
+  SPEC_MAX,
   titleOf,
   type ActionType,
 } from "@/lib/ontology/spec";
@@ -447,6 +448,7 @@ function ActionTypeDialog(props: {
               aria-label="Label"
               value={a.label ?? ""}
               onChange={(e) => set({ label: e.target.value || undefined })}
+              maxLength={SPEC_MAX.label}
               placeholder="Update order status"
             />
           </Field>
@@ -535,6 +537,7 @@ function ActionTypeDialog(props: {
               aria-label="Only when"
               value={a.criteria ?? ""}
               onChange={(e) => set({ criteria: e.target.value || undefined })}
+              maxLength={SPEC_MAX.expression}
               className="font-mono text-xs"
               placeholder="status <> 'cancelled'"
             />
@@ -544,6 +547,7 @@ function ActionTypeDialog(props: {
               aria-label="Description"
               value={a.description ?? ""}
               onChange={(e) => set({ description: e.target.value || undefined })}
+              maxLength={SPEC_MAX.actionDescription}
               rows={2}
             />
           </Field>

@@ -50,7 +50,10 @@ import {
   BASE_TYPES,
   baseTypeFromSql,
   CONCEPT_NAME,
+  CONCEPT_NAME_RULE,
   MEMBER_NAME,
+  MEMBER_NAME_RULE,
+  SPEC_MAX,
   memberNameFrom,
   METRIC_FORMATS,
   SENSITIVITIES,
@@ -90,7 +93,7 @@ export function TypeEditor({
     const n = nameDraft.trim();
     if (n === t.name) return;
     if (!CONCEPT_NAME.test(n)) {
-      toast.error("A type name is PascalCase: a capital letter, then letters and digits");
+      toast.error(`A type's name is ${CONCEPT_NAME_RULE}.`);
       setNameDraft(t.name);
       return;
     }
@@ -137,6 +140,7 @@ export function TypeEditor({
               value={t.label ?? ""}
               onChange={(e) => update({ label: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.label}
               placeholder={t.name}
             />
           </Field>
@@ -150,6 +154,7 @@ export function TypeEditor({
               value={t.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.description}
               rows={2}
             />
           </Field>
@@ -176,6 +181,7 @@ export function TypeEditor({
               value={t.domain ?? ""}
               onChange={(e) => update({ domain: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.domain}
               placeholder="Sales"
             />
           </Field>
@@ -309,6 +315,7 @@ export function TypeEditor({
           value={t.aiInstructions ?? ""}
           onChange={(e) => update({ aiInstructions: e.target.value || undefined })}
           disabled={ro}
+          maxLength={SPEC_MAX.description}
           rows={3}
           placeholder="Revenue means the certified revenue metric; exclude test orders unless asked."
         />
@@ -450,6 +457,7 @@ function BindingSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                   })
                 }
                 disabled={ro || !t.source}
+                maxLength={SPEC_MAX.expression}
                 className="font-mono text-xs"
                 placeholder="segment = 'Enterprise'"
               />
@@ -564,9 +572,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
     });
     if (to === from) return;
     if (!MEMBER_NAME.test(to)) {
-      toast.error(
-        "A property name is snake_case: a lowercase letter, then lowercase letters, digits and _",
-      );
+      toast.error(`A property's name is ${MEMBER_NAME_RULE}.`);
       return;
     }
     if (allProperties(o.spec, t).some((p) => p.name === to)) {
@@ -634,14 +640,18 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                     <button
                       type="button"
                       disabled={ro}
-                      onClick={() =>
+                      onClick={() => {
+                        if (!isKey && t.primaryKey.length >= SPEC_MAX.keyParts) {
+                          toast.error(`A key is at most ${SPEC_MAX.keyParts} properties.`);
+                          return;
+                        }
                         update((x) => ({
                           ...x,
                           primaryKey: isKey
                             ? x.primaryKey.filter((k) => k !== p.name)
                             : [...x.primaryKey, p.name],
-                        }))
-                      }
+                        }));
+                      }}
                       className={cn(
                         "rounded p-1",
                         isKey
@@ -710,6 +720,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                             "h-8 font-mono text-xs",
                             exprCheck && !exprCheck.ok && "border-destructive",
                           )}
+                          maxLength={SPEC_MAX.expression}
                           placeholder="quantity * unit_price"
                           aria-label={`Derived expression (row ${pi + 1})`}
                         />
@@ -818,6 +829,7 @@ function PropertiesSection({ t, update, ro }: { t: ObjectType; update: Updater; 
                         patchProp(p.name, { description: e.target.value || undefined })
                       }
                       disabled={ro}
+                      maxLength={SPEC_MAX.description}
                       className="h-8 text-xs"
                       aria-label={`Description (row ${pi + 1})`}
                     />
@@ -925,6 +937,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                   value={m.label ?? ""}
                   onChange={(e) => patch(m.name, { label: e.target.value || undefined })}
                   disabled={ro}
+                  maxLength={SPEC_MAX.label}
                   className="h-8 text-xs"
                   placeholder="Label"
                   aria-label={`Metric label (row ${mi + 1})`}
@@ -934,6 +947,7 @@ function MetricsSection({ t, update, ro }: { t: ObjectType; update: Updater; ro:
                     value={m.expression}
                     onChange={(e) => patch(m.name, { expression: e.target.value })}
                     disabled={ro}
+                    maxLength={SPEC_MAX.expression}
                     className={cn("h-8 font-mono text-xs", !c.ok && "border-destructive")}
                     aria-label={`Metric expression (row ${mi + 1})`}
                   />

@@ -7,7 +7,13 @@
 // every reference along (or, for a removal, take the things that only made
 // sense with it: a link to a removed type goes too).
 import { compileExpr, tokenize } from "@/lib/ontology/expr";
-import { emptySpec, type LinkType, type ObjectType, type OntologySpec } from "@/lib/ontology/spec";
+import {
+  emptySpec,
+  type LinkType,
+  type ObjectType,
+  type OntologyRule,
+  type OntologySpec,
+} from "@/lib/ontology/spec";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -180,4 +186,50 @@ export function newObjectType(spec: OntologySpec, name?: string): ObjectType {
 /** A copy of the spec with nothing but its name: used to start a proposal from scratch. */
 export function blankLike(spec: OntologySpec): OntologySpec {
   return emptySpec(spec.name, spec.description);
+}
+
+/**
+ * A rule with only the fields its kind reads (R685). The rule dialog opens on
+ * "Condition must hold" with an empty condition and keeps every field as the
+ * kind changes, so a new "Must be filled in" rule was saved with
+ * `predicate: ""`, which the schema refuses: from then on every save of the
+ * model failed until the rule was removed. Empty text and empty lists are
+ * dropped too.
+ */
+export function ruleForKind(r: OntologyRule): OntologyRule {
+  const base: OntologyRule = {
+    id: r.id,
+    name: r.name.trim(),
+    statement: r.statement.trim(),
+    objectType: r.objectType,
+    kind: r.kind,
+    severity: r.severity,
+    enabled: r.enabled,
+  };
+  const text = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined);
+  const withProperty = r.property ? { property: r.property } : {};
+  switch (r.kind) {
+    case "required":
+    case "unique":
+      return { ...base, ...withProperty };
+    case "pattern": {
+      const pattern = text(r.pattern);
+      return { ...base, ...withProperty, ...(pattern ? { pattern } : {}) };
+    }
+    case "range":
+      return {
+        ...base,
+        ...withProperty,
+        ...(r.min !== undefined ? { min: r.min } : {}),
+        ...(r.max !== undefined ? { max: r.max } : {}),
+      };
+    case "allowed_values":
+      return { ...base, ...withProperty, ...(r.values?.length ? { values: r.values } : {}) };
+    case "referential":
+      return { ...base, ...(r.link ? { link: r.link } : {}) };
+    case "predicate": {
+      const predicate = text(r.predicate);
+      return { ...base, ...(predicate ? { predicate } : {}) };
+    }
+  }
 }

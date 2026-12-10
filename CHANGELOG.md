@@ -16,6 +16,24 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The ontology editor checks what its save checks, and a refused save
+  says which field** (R685). A link's *Name, read from the To side* and an
+  interface's property names were saved as typed, while the save takes
+  only snake_case: typing `Customer orders` failed every autosave with
+  `Not saved: linkTypes.0.inverseName — snake_case, starting with a
+  lowercase letter`. Both are now checked when you leave the field, like
+  the other names, and the message offers a name that fits. Text fields
+  stop at the lengths the model keeps (a label 120 characters, a
+  description 4,000), a key at eight properties. A draft that still
+  breaks a rule, such as an expression emptied to be retyped, is checked
+  in the browser and named in words (*Not saved. The metric
+  Customer.customer_count: Expression is empty*) in one toast, not one
+  per pause. The same words reach the Problems list, a copy, a proposal
+  and an import. Clicking **Not saved** tries the save again: it used to
+  reload the model and drop every unsaved edit. A new rule of any kind but
+  *Condition must hold* was saved with the empty condition the dialog
+  opens with, and from then on the model would not save at all; a rule now
+  keeps only the fields its kind reads.
 - **A knowledge base keeps its chunk settings, and every document follows
   them** (R684). The Chunking tab's values were never saved: they went
   back to their defaults on every reload and reached only documents pasted

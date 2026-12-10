@@ -10,6 +10,7 @@
 // Each issue carries a `path` the editor uses to put the message next to the
 // field: `objectTypes.Order.properties.amount`, `linkTypes.Order.placed_by`.
 import { checkExpr, CORE_KEYWORDS } from "@/lib/ontology/expr";
+import { specIssueInWords } from "@/lib/ontology/specIssue";
 import {
   allProperties,
   BASE_TYPES,
@@ -38,7 +39,7 @@ export function parseAndValidate(
     const issues: Issue[] = parsed.error.issues.slice(0, 50).map((i) => ({
       level: "error",
       path: i.path.join("."),
-      message: i.message,
+      message: specIssueInWords(raw, i),
     }));
     return { spec: null, result: { ok: false, issues } };
   }

@@ -109,6 +109,23 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R685: an ontology draft that its own save refused
+
+**Why this round.** A field-by-field pass of the Ontology modelling guide against the Model tab's editors (`TypeEditor.tsx`, `ModelEditors.tsx`, `RulesTab.tsx`, `ActionsTab.tsx`) and the schema the save parses (`lib/ontology/spec.ts`). On 8080 at 800px, *Northwind Outfitters 2* → **Model** → the link Order.placed_by → *Name, read from the To side* typed as `Customer orders`: the toast read *Not saved: linkTypes.0.inverseName — snake_case, starting with a lowercase letter*, the field kept the value and the draft stayed unsaved. Put back to `orders`, it saved.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A new rule stopped the model saving | S2 | The rule dialog opens on *Condition must hold* with `predicate: ""` and keeps every field when the kind changes. Rules → **Rule** → *Must be filled in* → *country* → **Save rule** on 8080: *Not saved: rules.4.predicate — Too small: expected string to have >=1 characters*, while the header said *Valid*. Every later edit to the model failed the same way until the rule was removed (it was) |
+| Two names saved as typed | S2 | The link's To-side name and an interface's property names went into the draft on every keystroke, unchecked, while the save takes only snake_case. A capital, a space or a name cleared to retype it failed each autosave; the From-side name, type, property and value type names next to them were checked on leaving the field |
+| Refusals named a JSON path | S1 | Save, copy, propose, import and the Problems list said `linkTypes.0.inverseName`, `objectTypes.3.label`: an index and a key, not the link or the field's label |
+| Text the schema caps had no cap in the editor | S1 | Labels (120), descriptions (4,000), Domain (80), Told to AI, expressions (2,000), a link's sentence (300), a rule's name and words, a value type's pattern and unit: typing past the cap failed every save until it was shortened. A key took a ninth property the same way |
+| A click on Not saved dropped every edit | S1 | The indicator's click reloaded the model from the server, for a failed save as for a conflict, without saying so |
+| One toast per pause | S1 | While a draft was invalid, each autosave a moment after typing raised its own toast |
+
+**What changed.** `SPEC_MAX` in `spec.ts` holds the caps the schema uses, and the editors set the same numbers as `maxLength`; `CONCEPT_NAME_RULE` and `MEMBER_NAME_RULE` are the schema's messages and the editors' toasts. `lib/ontology/specIssue.ts` turns a schema issue into a sentence that names the type, property, metric, link, rule or action and the field by its label; the three server functions, `parseAndValidate` and the Ossie import use it. The link's To-side name keeps a draft and is checked on blur (`commitInverse`), interface property names through `MemberNameInput`, both with a suggested spelling (`memberNameFrom`). `ruleForKind` (in `lib/ontology/edit.ts`) is what **Save rule** stores: the fields the rule's kind reads, empty text and lists dropped. The page checks the draft with the schema before sending it, says what is wrong in one toast that updates, and sends nothing until it is fixed. **Not saved** saves again; only a conflict reloads, and its title says what that drops. The modelling guide gained the type's and the link's field lists. `ontologySpecIssue.test.ts` (24).
+
+**Not changed.** A draft that already holds such a rule is not repaired on load; the save now names it (*The rule “…”: Condition every object meets is empty*), and editing it in the dialog or removing it lets the model save. *Also called* takes any words; a word over 100 characters is refused in words at save. Renaming an interface property does not rename it on the types that implement it; the Problems list names those types.
+
 ### 2026-12-10 — R684: the Chunking tab was never saved
 
 **Why this round.** A field-by-field pass of the knowledge indexing guide against the RAG settings dialog (`knowledge.tsx`), the splitter (`lib/kbChunking.ts`, `lib/kbRag.ts`) and every ingest path.

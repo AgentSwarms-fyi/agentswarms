@@ -4,6 +4,7 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -114,6 +115,102 @@ function OntologyModellingPage() {
         </li>
       </UL>
 
+      <H3 id="type-fields">The type&apos;s fields</H3>
+      <P>
+        <strong>Model</strong> → a type in the list opens its editor. The owner edits the draft;
+        anyone else reads the same cards, or edits a copy with <strong>Propose a change</strong>.
+        The draft saves itself a moment after each change, and a name is checked when you leave its
+        field.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits:
+              "PascalCase: a capital letter, then letters and digits, up to 64 characters; no other type, value type or interface may have it",
+            example: "Order, OrderLine",
+            body: "How links, rules, actions and exports refer to the type. A rename carries through to the links, rules, actions and subtypes that name it.",
+          },
+          {
+            name: "Label",
+            default: "The name",
+            limits: "Up to 120 characters",
+            body: "What people see in the graph, the object view and answers.",
+          },
+          {
+            name: "Description",
+            limits: "Up to 4,000 characters",
+            body: "What one object is, in a sentence. Ask and agents read it to match a question to the type.",
+          },
+          {
+            name: "Also called",
+            limits: "Comma-separated; up to 50 words of up to 100 characters each",
+            example: "purchase, sale, transaction",
+            body: "The words people use for it, so a question about purchases finds Order.",
+          },
+          {
+            name: "Domain",
+            limits: "Up to 80 characters",
+            example: "Sales",
+            body: "Groups the type in the Model list; a type with none is under No domain.",
+          },
+          {
+            name: "Status",
+            default: "draft",
+            body: "draft, certified or deprecated. Certified types are marked wherever they appear.",
+          },
+          {
+            name: "A kind of",
+            default: "Nothing (a type of its own)",
+            body: "Another type whose properties and links this one inherits: VIP customer is a kind of Customer.",
+          },
+          {
+            name: "Icon and colour",
+            body: "How the type is drawn in the graph and on the canvas: 18 icons, 8 colours.",
+          },
+          {
+            name: "Implements",
+            body: "Shown when the model has interfaces: click one to say this type has its properties.",
+          },
+          {
+            name: "Table",
+            default: "Not bound (an abstract type)",
+            body: (
+              <>
+                Under <strong>Where its objects come from</strong>: the lakehouse table whose rows
+                are the objects. <strong>Preview rows</strong> shows the first rows and the count;{" "}
+                <strong>Add a property per unmapped column</strong> adds the rest of its columns,
+                and makes an <C>id</C> or <C>…_id</C> column the key when there is none.
+              </>
+            ),
+          },
+          {
+            name: "Only rows where",
+            limits: "Up to 2,000 characters; one row's columns only",
+            example: "segment = 'Enterprise'",
+            body: "Makes the type a subtype of the same table. Checked as you type.",
+          },
+          {
+            name: "Told to AI",
+            limits: "Up to 4,000 characters",
+            example:
+              "Revenue means the certified revenue metric; exclude test orders unless asked.",
+            body: "How an assistant should treat the type: defaults, exclusions, the metric to prefer.",
+          },
+        ]}
+      />
+      <P>
+        Each row of <strong>Properties</strong> has a <strong>Key</strong> toggle (at most eight
+        properties make up the key), a <strong>Title</strong> star (the one property shown as the
+        object&apos;s name), a snake_case <strong>Name</strong>, a <strong>Type</strong> (a base
+        type or one of the model&apos;s value types), a <strong>Column</strong> or, after{" "}
+        <em>Derive it with an expression</em>, an expression of up to 2,000 characters,{" "}
+        <strong>Required</strong>, <strong>Sensitivity</strong> and a <strong>Description</strong>.
+        Of the four sensitivities only <em>restricted</em> changes what people see;{" "}
+        <em>internal</em> and <em>confidential</em> label the property for whoever reads the model.
+      </P>
+
       <H2 id="properties">Properties: what is known about each object</H2>
       <P>
         A property is a column, or a value derived from the row&apos;s own columns with an
@@ -198,6 +295,63 @@ function OntologyModellingPage() {
         what Search around offers, and what AI reads.
       </P>
 
+      <H3 id="link-fields">The link&apos;s fields</H3>
+      <FieldList
+        items={[
+          {
+            name: "From, To",
+            required: true,
+            body: "The two types. The link is read from From: an Order is placed by a Customer.",
+          },
+          {
+            name: "Name, read from the From side",
+            required: true,
+            limits:
+              "snake_case: a lowercase letter, then lowercase letters, digits and _, up to 64 characters",
+            example: "placed_by",
+            body: "Checked when you leave the field; a name that does not fit is put back, and the message offers one that does.",
+          },
+          {
+            name: "Label",
+            limits: "Up to 120 characters",
+            example: "placed by",
+            body: "The words shown on the link in the graph.",
+          },
+          {
+            name: "Name, read from the To side",
+            limits: "As the From-side name; may be left empty",
+            example: "orders",
+            body: "How the other end reads it: a Customer's orders. Checked when you leave the field, like the From-side name.",
+          },
+          {
+            name: "How many",
+            body: "Many to one, One to one, One to many, or Many to many (which needs a join table).",
+          },
+          {
+            name: "As a sentence",
+            limits: "Up to 300 characters",
+            example: "{Order} is placed by {Customer}",
+            body: "The link in words, with types in braces; the hint under it shows how it reads.",
+          },
+          {
+            name: "Description",
+            limits: "Up to 4,000 characters",
+          },
+          {
+            name: "How objects are matched",
+            required: true,
+            body: "Through a key (a property on each side, up to eight pairs) or through a join table (its columns for each side).",
+          },
+        ]}
+      />
+      <Callout kind="info" title="When the draft will not save">
+        Text fields stop at their limits, and names are checked when you leave them, so a draft
+        rarely holds what its save refuses. When it does (an expression emptied to be retyped, a
+        model imported from elsewhere), the save says which field, in words, and sends nothing until
+        it is fixed: <em>Not saved. The metric Customer.customer_count: Expression is empty</em>.
+        Click <strong>Not saved</strong> to try again; nothing you typed is dropped.
+      </Callout>
+
       <H2 id="metrics">Metrics: what is measured</H2>
       <P>A metric is an aggregate over its type&apos;s properties, on the type it measures:</P>
       <Table
@@ -271,6 +425,68 @@ function OntologyModellingPage() {
         happens next: critical for what breaks reports, warning for what someone should look at,
         info for what is merely odd.
       </P>
+
+      <H3 id="rule-fields">The rule&apos;s fields</H3>
+      <P>
+        <strong>Rules</strong> → <strong>Rule</strong> opens the dialog; the pencil on a rule edits
+        it. <strong>Save rule</strong> stays off until the kind has what it needs, and the rule is
+        stored with only the fields its kind reads.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits: "Up to 200 characters",
+            example: "Order totals are not negative",
+          },
+          {
+            name: "In words",
+            required: true,
+            limits: "Up to 1,000 characters",
+            body: "What people read, and what agents are told.",
+          },
+          {
+            name: "About",
+            default: "The first type bound to a table",
+            body: "The type whose objects are checked. Only types bound to a table are offered.",
+          },
+          {
+            name: "Kind",
+            default: "Condition must hold",
+            body: "Must be filled in, Must be unique, Must match a pattern, Must be within a range, Must be one of, Link must point at something, or Condition must hold.",
+          },
+          {
+            name: "Property, Link",
+            body: "The property the first five kinds check, or the link (through a key) the sixth follows.",
+          },
+          {
+            name: "Condition every object meets",
+            limits: "Up to 2,000 characters; the type's properties only",
+            example: "total_amount >= 0",
+            body: "For Condition must hold. Checked as you type; the hint lists the properties it may use.",
+          },
+          {
+            name: "Pattern (regular expression)",
+            limits: "Up to 500 characters",
+            body: "For Must match a pattern: every value matches it in full.",
+          },
+          {
+            name: "At least, At most",
+            body: "For Must be within a range; either may be left empty.",
+          },
+          {
+            name: "Allowed values",
+            limits: "One per line; up to 200 characters each",
+            body: "For Must be one of.",
+          },
+          {
+            name: "Severity",
+            default: "warning",
+            body: "info, warning or critical.",
+          },
+        ]}
+      />
 
       <H2 id="actions">Actions: how data changes</H2>
       <P>

@@ -85,9 +85,13 @@ import {
 import { ontologyRunEval } from "@/utils/ontologyAi.functions";
 import type { EvalSummary } from "@/utils/ontology/evals.server";
 import type { SpecDiff } from "@/lib/ontology/diff";
-import type { OntologySpec } from "@/lib/ontology/spec";
+import { ontologySpecSchema, type OntologySpec } from "@/lib/ontology/spec";
+import { specIssueInWords } from "@/lib/ontology/specIssue";
 import { validateSpec } from "@/lib/ontology/validate";
 import { cn } from "@/lib/utils";
+
+/** One toast for the draft's save, replaced rather than stacked. */
+const SAVE_TOAST = "ontology-save";
 
 export const Route = createFileRoute("/_authenticated/ontology_/$ontologyId")({
   head: () => ({ meta: [{ title: "Enterprise Ontology — AgentSwarms" }] }),
@@ -159,6 +163,19 @@ function OntologyWorkspace() {
     const next = pending.current;
     if (!next) return;
     pending.current = null;
+    // R685: check here what the save checks, so a field left half-typed (an
+    // emptied expression, a name with a space) says what is wrong in words,
+    // once, and nothing is sent until it is fixed. The next edit tries again.
+    const checked = ontologySpecSchema.safeParse(next);
+    if (!checked.success) {
+      setSaveState("error");
+      const issue = checked.error.issues[0];
+      toast.error(`Not saved. ${issue ? specIssueInWords(next, issue) : ""}`.trim(), {
+        id: SAVE_TOAST,
+      });
+      return;
+    }
+    toast.dismiss(SAVE_TOAST);
     setSaveState("saving");
     try {
       const res = await saveFn({
@@ -185,14 +202,14 @@ function OntologyWorkspace() {
         setSaveState(pending.current ? "dirty" : "saved");
       } else if ("conflict" in res) {
         setSaveState("conflict");
-        toast.error(res.error);
+        toast.error(res.error, { id: SAVE_TOAST });
       } else {
         setSaveState("error");
-        toast.error(res.error);
+        toast.error(res.error, { id: SAVE_TOAST });
       }
     } catch (e) {
       setSaveState("error");
-      toast.error(`Not saved: ${(e as Error).message}`);
+      toast.error(`Not saved: ${(e as Error).message}`, { id: SAVE_TOAST });
     }
   }, [saveFn, ontologyId, tokenRef]);
 
@@ -311,7 +328,16 @@ function OntologyWorkspace() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {isOwner && <SaveIndicator state={saveState} onRetry={() => void reload()} />}
+              {isOwner && (
+                <SaveIndicator
+                  state={saveState}
+                  onReload={() => void reload()}
+                  onSaveAgain={() => {
+                    pending.current = spec;
+                    void flush();
+                  }}
+                />
+              )}
               {isOwner && (
                 <span
                   className={cn(
@@ -515,7 +541,15 @@ function OntologyTitle(props: {
   );
 }
 
-function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+function SaveIndicator({
+  state,
+  onReload,
+  onSaveAgain,
+}: {
+  state: SaveState;
+  onReload: () => void;
+  onSaveAgain: () => void;
+}) {
   const map: Record<SaveState, { icon: typeof Cloud; text: string; cls: string }> = {
     saved: { icon: Cloud, text: "Saved", cls: "text-muted-foreground" },
     dirty: { icon: Cloud, text: "Unsaved changes", cls: "text-muted-foreground" },
@@ -524,10 +558,23 @@ function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => vo
     error: { icon: CloudOff, text: "Not saved", cls: "text-destructive" },
   };
   const m = map[state];
+  // R685: a failed save used to reload on click, dropping every unsaved
+  // edit without a word. A failed save is tried again; only a conflict
+  // loads the newer version, and its title says what that drops.
+  const action =
+    state === "error"
+      ? { run: onSaveAgain, title: "Try the save again" }
+      : state === "conflict"
+        ? {
+            run: onReload,
+            title: "Load the newer version. Changes not saved here are dropped.",
+          }
+        : null;
   return (
     <button
       type="button"
-      onClick={state === "error" || state === "conflict" ? onRetry : undefined}
+      onClick={action?.run}
+      title={action?.title}
       className={cn("inline-flex items-center gap-1 text-xs", m.cls)}
       aria-live="polite"
     >

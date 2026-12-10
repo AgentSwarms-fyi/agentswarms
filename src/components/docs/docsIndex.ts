@@ -5341,13 +5341,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "contains",
       "customer_id",
       "direct_reports",
+      "id",
       "manager_id",
       "order_id",
       "order_lines",
       "orders",
       "placed_by",
       "product",
-      "reports_to"
+      "reports_to",
+      "…_id"
     ],
     "headings": [
       {
@@ -5359,6 +5361,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "types",
         "text": "Object types: the nouns",
         "level": 2
+      },
+      {
+        "id": "type-fields",
+        "text": "The type's fields",
+        "level": 3
       },
       {
         "id": "properties",
@@ -5376,6 +5383,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "link-fields",
+        "text": "The link's fields",
+        "level": 3
+      },
+      {
         "id": "metrics",
         "text": "Metrics: what is measured",
         "level": 2
@@ -5389,6 +5401,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "rules",
         "text": "Rules: what must hold true",
         "level": 2
+      },
+      {
+        "id": "rule-fields",
+        "text": "The rule's fields",
+        "level": 3
       },
       {
         "id": "actions",

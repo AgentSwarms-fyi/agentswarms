@@ -89,6 +89,7 @@ import {
   type OntologySpec,
   type ValueType,
 } from "@/lib/ontology/spec";
+import { specIssueInWords } from "@/lib/ontology/specIssue";
 import { validateSpec } from "@/lib/ontology/validate";
 
 /** The `vendor_name` this app's extensions are written under. */
@@ -973,7 +974,7 @@ export function importOssie(texts: string[]): OssieImport {
   const parsed = ontologySpecSchema.safeParse(spec);
   if (!parsed.success) {
     for (const i of parsed.error.issues.slice(0, 5))
-      ctx.warn(`The imported model is not valid at ${i.path.join(".")}: ${i.message}`);
+      ctx.warn(`The imported model is not valid. ${specIssueInWords(spec, i)}`);
   }
   return { spec: parsed.success ? parsed.data : spec, warnings: ctx.finish() };
 }

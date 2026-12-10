@@ -57,11 +57,13 @@ import {
 } from "@/utils/ontologyData.functions";
 import { impliedRules } from "@/lib/ontology/compile";
 import { checkExpr } from "@/lib/ontology/expr";
+import { ruleForKind } from "@/lib/ontology/edit";
 import {
   allProperties,
   findObjectType,
   RULE_KINDS,
   SEVERITIES,
+  SPEC_MAX,
   type OntologyRule,
   type RuleKind,
 } from "@/lib/ontology/spec";
@@ -482,6 +484,7 @@ function RuleDialog(props: {
               aria-label="Name"
               value={r.name}
               onChange={(e) => set({ name: e.target.value })}
+              maxLength={SPEC_MAX.ruleName}
               placeholder="Order totals are not negative"
             />
           </Field>
@@ -494,6 +497,7 @@ function RuleDialog(props: {
               aria-label="In words"
               value={r.statement}
               onChange={(e) => set({ statement: e.target.value })}
+              maxLength={SPEC_MAX.statement}
               rows={2}
               placeholder="An order's total is zero or more."
             />
@@ -572,6 +576,7 @@ function RuleDialog(props: {
                 aria-label="Condition every object meets"
                 value={r.predicate ?? ""}
                 onChange={(e) => set({ predicate: e.target.value })}
+                maxLength={SPEC_MAX.expression}
                 className="font-mono text-xs"
                 placeholder="total_amount >= 0"
               />
@@ -583,6 +588,7 @@ function RuleDialog(props: {
                 aria-label="Pattern (regular expression)"
                 value={r.pattern ?? ""}
                 onChange={(e) => set({ pattern: e.target.value })}
+                maxLength={SPEC_MAX.pattern}
                 className="font-mono text-xs"
               />
             </Field>
@@ -651,7 +657,7 @@ function RuleDialog(props: {
           <Button variant="ghost" onClick={props.onClose}>
             Cancel
           </Button>
-          <Button onClick={() => props.onSave(r)} disabled={!valid}>
+          <Button onClick={() => props.onSave(ruleForKind(r))} disabled={!valid}>
             Save rule
           </Button>
         </DialogFooter>

@@ -113,6 +113,39 @@ export const TYPE_COLORS = [
 ] as const;
 export type TypeColor = (typeof TYPE_COLORS)[number];
 
+/**
+ * The longest text each kind of field keeps, and the most of each list. The
+ * schema below refuses more; the editors stop typing at the same numbers, so a
+ * draft never holds what its own save will refuse.
+ */
+export const SPEC_MAX = {
+  label: 120,
+  description: 4000,
+  domain: 80,
+  synonym: 100,
+  synonyms: 50,
+  expression: 2000,
+  verbalization: 300,
+  pattern: 500,
+  unit: 40,
+  value: 200,
+  ruleName: 200,
+  statement: 1000,
+  actionDescription: 2000,
+  interfacePropertyDescription: 1000,
+  ontologyName: 200,
+  ontologyDescription: 8000,
+  keyParts: 8,
+  interfaces: 20,
+} as const;
+
+/** What a type, value type or interface name is, in words. */
+export const CONCEPT_NAME_RULE =
+  "PascalCase: a capital letter, then letters and digits, up to 64 characters";
+/** What a property, metric, link or action name is, in words. */
+export const MEMBER_NAME_RULE =
+  "snake_case: a lowercase letter, then lowercase letters, digits and _, up to 64 characters";
+
 export const CONCEPT_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/;
 export const MEMBER_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 export const RULE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -124,37 +157,37 @@ export const TABLE_REF = /^[A-Za-z_][A-Za-z0-9_]{0,62}\.[A-Za-z_][A-Za-z0-9_]{0,
 export const COLUMN_NAME = /^[^"\u0000-\u001f]{1,128}$/;
 
 const text = (max: number) => z.string().max(max);
-const conceptName = z.string().regex(CONCEPT_NAME, "PascalCase, starting with a capital letter");
-const memberName = z.string().regex(MEMBER_NAME, "snake_case, starting with a lowercase letter");
+const conceptName = z.string().regex(CONCEPT_NAME, CONCEPT_NAME_RULE);
+const memberName = z.string().regex(MEMBER_NAME, MEMBER_NAME_RULE);
 const iri = z.string().min(1).max(500);
-const synonyms = z.array(z.string().min(1).max(100)).max(50);
+const synonyms = z.array(z.string().min(1).max(SPEC_MAX.synonym)).max(SPEC_MAX.synonyms);
 
 export const valueTypeSchema = z.object({
   name: conceptName,
   base: z.enum(BASE_TYPES),
-  description: text(4000).optional(),
+  description: text(SPEC_MAX.description).optional(),
   /** Allowed values, compared as strings. */
-  enum: z.array(z.string().max(200)).min(1).max(500).optional(),
+  enum: z.array(z.string().max(SPEC_MAX.value)).min(1).max(500).optional(),
   /** A regular expression every value must match in full. */
-  pattern: z.string().min(1).max(500).optional(),
+  pattern: z.string().min(1).max(SPEC_MAX.pattern).optional(),
   min: z.number().optional(),
   max: z.number().optional(),
   /** Unit of measure, shown next to values: "USD", "minutes", "kg". */
-  unit: z.string().min(1).max(40).optional(),
+  unit: z.string().min(1).max(SPEC_MAX.unit).optional(),
   iri: iri.optional(),
 });
 export type ValueType = z.infer<typeof valueTypeSchema>;
 
 export const propertySchema = z.object({
   name: memberName,
-  label: text(120).optional(),
-  description: text(4000).optional(),
+  label: text(SPEC_MAX.label).optional(),
+  description: text(SPEC_MAX.description).optional(),
   /** A base type, or the name of one of this ontology's value types. */
   type: z.string().min(1).max(64),
   /** The column of the bound table this property reads. */
   column: z.string().regex(COLUMN_NAME).optional(),
   /** Or a derived value: a scalar SQL expression over the table's columns. */
-  expression: z.string().min(1).max(2000).optional(),
+  expression: z.string().min(1).max(SPEC_MAX.expression).optional(),
   required: z.boolean().optional(),
   sensitivity: z.enum(SENSITIVITIES).optional(),
   synonyms: synonyms.optional(),
@@ -164,10 +197,10 @@ export type OntologyProperty = z.infer<typeof propertySchema>;
 
 export const metricSchema = z.object({
   name: memberName,
-  label: text(120).optional(),
-  description: text(4000).optional(),
+  label: text(SPEC_MAX.label).optional(),
+  description: text(SPEC_MAX.description).optional(),
   /** An aggregate over this type's property names: `SUM(amount)`, `COUNT(*)`. */
-  expression: z.string().min(1).max(2000),
+  expression: z.string().min(1).max(SPEC_MAX.expression),
   format: z.enum(METRIC_FORMATS).optional(),
   synonyms: synonyms.optional(),
   certified: z.boolean().optional(),
@@ -176,29 +209,29 @@ export type OntologyMetric = z.infer<typeof metricSchema>;
 
 export const objectTypeSchema = z.object({
   name: conceptName,
-  label: text(120).optional(),
-  pluralLabel: text(120).optional(),
-  description: text(4000).optional(),
+  label: text(SPEC_MAX.label).optional(),
+  pluralLabel: text(SPEC_MAX.label).optional(),
+  description: text(SPEC_MAX.description).optional(),
   synonyms: synonyms.optional(),
   /** Told to the model that answers questions about this type. */
-  aiInstructions: text(4000).optional(),
+  aiInstructions: text(SPEC_MAX.description).optional(),
   icon: z.enum(TYPE_ICONS).optional(),
   color: z.enum(TYPE_COLORS).optional(),
   status: z.enum(TYPE_STATUSES).optional(),
-  domain: z.string().min(1).max(80).optional(),
+  domain: z.string().min(1).max(SPEC_MAX.domain).optional(),
   /** A supertype whose properties this one inherits. */
   extends: conceptName.optional(),
-  interfaces: z.array(conceptName).max(20).optional(),
+  interfaces: z.array(conceptName).max(SPEC_MAX.interfaces).optional(),
   /** Where the objects come from. Null for an abstract type nothing is bound to. */
   source: z
     .object({
       table: z.string().regex(TABLE_REF, "schema.table"),
       /** Only the rows that are this type: a SQL predicate over the table's columns. */
-      filter: z.string().min(1).max(2000).optional(),
+      filter: z.string().min(1).max(SPEC_MAX.expression).optional(),
     })
     .nullable(),
   /** The properties that identify one object. */
-  primaryKey: z.array(memberName).max(8),
+  primaryKey: z.array(memberName).max(SPEC_MAX.keyParts),
   /** The property shown as an object's name. */
   titleProperty: memberName.optional(),
   properties: z.array(propertySchema).max(500),
@@ -235,14 +268,14 @@ export const linkTypeSchema = z.object({
   name: memberName,
   from: conceptName,
   to: conceptName,
-  label: text(120).optional(),
+  label: text(SPEC_MAX.label).optional(),
   /** How the `to` side reads it: a Customer's `orders`. */
   inverseName: memberName.optional(),
-  inverseLabel: text(120).optional(),
+  inverseLabel: text(SPEC_MAX.label).optional(),
   cardinality: z.enum(CARDINALITIES),
-  description: text(4000).optional(),
+  description: text(SPEC_MAX.description).optional(),
   /** A sentence with placeholders: "{Order} is placed by {Customer}". */
-  verbalization: text(300).optional(),
+  verbalization: text(SPEC_MAX.verbalization).optional(),
   join: linkJoinSchema,
   iri: iri.optional(),
 });
@@ -250,13 +283,13 @@ export type LinkType = z.infer<typeof linkTypeSchema>;
 
 export const interfaceSchema = z.object({
   name: conceptName,
-  description: text(4000).optional(),
+  description: text(SPEC_MAX.description).optional(),
   properties: z
     .array(
       z.object({
         name: memberName,
         type: z.string().min(1).max(64),
-        description: text(1000).optional(),
+        description: text(SPEC_MAX.interfacePropertyDescription).optional(),
       }),
     )
     .max(100),
@@ -265,19 +298,19 @@ export type OntologyInterface = z.infer<typeof interfaceSchema>;
 
 export const ruleSchema = z.object({
   id: z.string().regex(RULE_ID),
-  name: text(200).min(1),
+  name: text(SPEC_MAX.ruleName).min(1),
   /** The rule in words: what people read and what agents are told. */
-  statement: text(1000).min(1),
+  statement: text(SPEC_MAX.statement).min(1),
   objectType: conceptName,
   kind: z.enum(RULE_KINDS),
   property: memberName.optional(),
   link: memberName.optional(),
   /** For `predicate`: SQL over property names that must hold for every object. */
-  predicate: z.string().min(1).max(2000).optional(),
-  pattern: z.string().min(1).max(500).optional(),
+  predicate: z.string().min(1).max(SPEC_MAX.expression).optional(),
+  pattern: z.string().min(1).max(SPEC_MAX.pattern).optional(),
   min: z.number().optional(),
   max: z.number().optional(),
-  values: z.array(z.string().max(200)).min(1).max(500).optional(),
+  values: z.array(z.string().max(SPEC_MAX.value)).min(1).max(500).optional(),
   severity: z.enum(SEVERITIES),
   enabled: z.boolean(),
 });
@@ -285,8 +318,8 @@ export type OntologyRule = z.infer<typeof ruleSchema>;
 
 export const actionTypeSchema = z.object({
   name: memberName,
-  label: text(120).optional(),
-  description: text(2000).optional(),
+  label: text(SPEC_MAX.label).optional(),
+  description: text(SPEC_MAX.actionDescription).optional(),
   objectType: conceptName,
   kind: z.enum(ACTION_KINDS),
   /** Each parameter sets one property of the object. */
@@ -295,13 +328,13 @@ export const actionTypeSchema = z.object({
       z.object({
         name: memberName,
         property: memberName,
-        label: text(120).optional(),
+        label: text(SPEC_MAX.label).optional(),
         required: z.boolean().optional(),
       }),
     )
     .max(50),
   /** Submission criteria: SQL over the object's property names that must hold before it runs. */
-  criteria: z.string().min(1).max(2000).optional(),
+  criteria: z.string().min(1).max(SPEC_MAX.expression).optional(),
   requiresApproval: z.boolean(),
   agentMode: z.enum(AGENT_MODES),
 });
@@ -309,8 +342,8 @@ export type ActionType = z.infer<typeof actionTypeSchema>;
 
 export const ontologySpecSchema = z.object({
   specVersion: z.literal(ONTOLOGY_SPEC_VERSION),
-  name: z.string().trim().min(1).max(200),
-  description: text(8000).optional(),
+  name: z.string().trim().min(1).max(SPEC_MAX.ontologyName),
+  description: text(SPEC_MAX.ontologyDescription).optional(),
   iri: iri.optional(),
   prefixes: z
     .record(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/), z.string().max(500))

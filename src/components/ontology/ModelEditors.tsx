@@ -1,7 +1,7 @@
 // Editors for the model's connective tissue: links between types, value
 // types (a type with meaning: an e-mail address, an order status) and
 // interfaces (properties several types share, so "every Party" works).
-import { useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,8 +25,12 @@ import {
   BASE_TYPES,
   CARDINALITIES,
   CONCEPT_NAME,
+  CONCEPT_NAME_RULE,
   findObjectType,
   MEMBER_NAME,
+  MEMBER_NAME_RULE,
+  memberNameFrom,
+  SPEC_MAX,
   type Cardinality,
   type LinkType,
   type OntologyInterface,
@@ -64,6 +68,7 @@ export function LinkEditor({
   const link = o.spec.linkTypes.find((l) => l.from === from && l.name === name);
   const { tables } = useLakehouseTables(o.tokenRef, o.canEdit);
   const [nameDraft, setNameDraft] = useState(name);
+  const [inverseDraft, setInverseDraft] = useState(link?.inverseName ?? "");
   if (!link) return <p className="text-sm text-muted-foreground">That link no longer exists.</p>;
   const fromT = findObjectType(o.spec, link.from);
   const toT = findObjectType(o.spec, link.to);
@@ -86,7 +91,7 @@ export function LinkEditor({
     const n = nameDraft.trim();
     if (n === link.name) return;
     if (!MEMBER_NAME.test(n)) {
-      toast.error("A link name is snake_case");
+      toast.error(`A link's name is ${MEMBER_NAME_RULE}. Try ${memberNameFrom(n)}.`);
       setNameDraft(link.name);
       return;
     }
@@ -100,6 +105,22 @@ export function LinkEditor({
       ),
     }));
     onRenamed(link.from, n);
+  };
+
+  // R685: the To-side name was saved as typed, and a save refuses anything
+  // but snake_case, so "Customer orders" failed every autosave with a JSON
+  // path. Checked on leaving the field, like the From-side name.
+  const commitInverse = () => {
+    const n = inverseDraft.trim();
+    if (n === (link.inverseName ?? "")) return;
+    if (n && !MEMBER_NAME.test(n)) {
+      toast.error(
+        `A link's name from the To side is ${MEMBER_NAME_RULE}. Try ${memberNameFrom(n)}.`,
+      );
+      setInverseDraft(link.inverseName ?? "");
+      return;
+    }
+    update({ inverseName: n || undefined });
   };
 
   const pairs = link.join.fromProperties.map(
@@ -168,14 +189,16 @@ export function LinkEditor({
               value={link.label ?? ""}
               onChange={(e) => update({ label: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.label}
               placeholder="placed by"
             />
           </Field>
           <Field label="Name, read from the To side" hint="A Customer's `orders`">
             <Input
               aria-label="Name, read from the To side"
-              value={link.inverseName ?? ""}
-              onChange={(e) => update({ inverseName: e.target.value || undefined })}
+              value={inverseDraft}
+              onChange={(e) => setInverseDraft(e.target.value)}
+              onBlur={commitInverse}
               disabled={ro}
               className="font-mono"
               placeholder="orders"
@@ -209,6 +232,7 @@ export function LinkEditor({
               value={link.verbalization ?? ""}
               onChange={(e) => update({ verbalization: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.verbalization}
               placeholder={`{${link.from}} is placed by {${link.to}}`}
             />
           </Field>
@@ -218,6 +242,7 @@ export function LinkEditor({
               value={link.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.description}
               rows={2}
             />
           </Field>
@@ -475,7 +500,7 @@ export function ValueTypeEditor({
     const n = nameDraft.trim();
     if (n === v.name) return;
     if (!CONCEPT_NAME.test(n)) {
-      toast.error("A value type name is PascalCase");
+      toast.error(`A value type's name is ${CONCEPT_NAME_RULE}.`);
       setNameDraft(v.name);
       return;
     }
@@ -534,6 +559,7 @@ export function ValueTypeEditor({
               value={v.description ?? ""}
               onChange={(e) => update({ description: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.description}
               rows={2}
             />
           </Field>
@@ -563,6 +589,7 @@ export function ValueTypeEditor({
               value={v.pattern ?? ""}
               onChange={(e) => update({ pattern: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.pattern}
               className="font-mono text-xs"
               placeholder="^[A-Z]{2}$"
             />
@@ -573,6 +600,7 @@ export function ValueTypeEditor({
               value={v.unit ?? ""}
               onChange={(e) => update({ unit: e.target.value || undefined })}
               disabled={ro}
+              maxLength={SPEC_MAX.unit}
               placeholder="USD"
             />
           </Field>
@@ -679,19 +707,20 @@ export function InterfaceEditor({ name }: { name: string }) {
             value={i.description ?? ""}
             onChange={(e) => update({ description: e.target.value || undefined })}
             disabled={ro}
+            maxLength={SPEC_MAX.description}
             rows={2}
           />
         </Field>
         <div className="space-y-2">
           {i.properties.map((p, idx) => (
             <div key={idx} className="flex items-center gap-2">
-              <Input
+              <MemberNameInput
                 value={p.name}
-                onChange={(e) =>
+                taken={i.properties.filter((_, j) => j !== idx).map((q) => q.name)}
+                what="An interface property's name"
+                onCommit={(n) =>
                   update({
-                    properties: i.properties.map((q, j) =>
-                      j === idx ? { ...q, name: e.target.value } : q,
-                    ),
+                    properties: i.properties.map((q, j) => (j === idx ? { ...q, name: n } : q)),
                   })
                 }
                 disabled={ro}
@@ -761,5 +790,44 @@ export function InterfaceEditor({ name }: { name: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A snake_case name kept as a draft while it is typed, and checked when the
+ * field is left (R685): saved on every keystroke, a half-typed or capitalised
+ * name failed each autosave.
+ */
+function MemberNameInput({
+  value,
+  taken,
+  what,
+  onCommit,
+  ...props
+}: {
+  value: string;
+  taken: string[];
+  what: string;
+  onCommit: (name: string) => void;
+} & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "onBlur">) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const n = draft.trim();
+    if (n === value) return;
+    if (!MEMBER_NAME.test(n)) {
+      toast.error(`${what} is ${MEMBER_NAME_RULE}. Try ${memberNameFrom(n)}.`);
+      setDraft(value);
+      return;
+    }
+    if (taken.includes(n)) {
+      toast.error(`${n} is already a name here`);
+      setDraft(value);
+      return;
+    }
+    onCommit(n);
+  };
+  return (
+    <Input {...props} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />
   );
 }
