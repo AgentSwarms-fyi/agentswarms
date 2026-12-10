@@ -29,6 +29,8 @@ import { mergeSharedDatasets, readSharedDatasets } from "@/lib/sharedDatasetList
 import { agentToNodePatch, type DroppedSetting } from "@/lib/agentToSwarmNode";
 import { fetchAgentCard, type AgentCard } from "@/lib/a2aClient";
 import { Input } from "@/components/ui/input";
+import { CommaListInput } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -1206,18 +1208,13 @@ export function NodeInspector({
                                 <Label className="text-[10px] text-muted-foreground block">
                                   Allowed workflow IDs (optional)
                                 </Label>
-                                <Input
+                                <CommaListInput
                                   aria-label="Allowed workflow IDs (optional)"
                                   className="h-8 text-xs font-mono"
                                   placeholder="wf_abc123, wf_xyz789"
-                                  value={(tc.n8n_workflow_ids ?? []).join(", ")}
-                                  onChange={(e) =>
-                                    patchToolConfig({
-                                      n8n_workflow_ids: e.target.value
-                                        .split(",")
-                                        .map((s) => s.trim())
-                                        .filter(Boolean),
-                                    })
+                                  list={tc.n8n_workflow_ids ?? NO_ITEMS}
+                                  onList={(n8n_workflow_ids) =>
+                                    patchToolConfig({ n8n_workflow_ids })
                                   }
                                 />
                                 <p className="text-[10px] text-muted-foreground">
@@ -2905,17 +2902,10 @@ function InputFieldRow({
         className="text-xs"
       />
       {f.type === "select" && (
-        <Input
+        <CommaListInput
           aria-label={f.name ? `Options for ${f.name}` : "Field options"}
-          value={(f.options ?? []).join(", ")}
-          onChange={(e) =>
-            onUpdate({
-              options: e.target.value
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            })
-          }
+          list={f.options ?? NO_ITEMS}
+          onList={(options) => onUpdate({ options })}
           placeholder="Option A, Option B, Option C"
           className="text-xs"
         />

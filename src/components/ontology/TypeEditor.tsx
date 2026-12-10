@@ -33,8 +33,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
-import { CommaListInput } from "@/components/ontology/ListFields";
-import { NO_ITEMS } from "@/lib/ontology/listText";
+import { CommaListInput } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { useOntology } from "@/components/ontology/OntologyContext";
 import {
   TYPE_ICON,

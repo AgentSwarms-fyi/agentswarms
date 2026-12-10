@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { CommaListInput } from "@/components/ListFields";
 import { Label } from "@/components/ui/label";
 import { openFocus } from "./focusAfterMenu";
 import {
@@ -48,6 +49,9 @@ export type RuleDraft =
   | { kind: "top"; bottom?: boolean; percent?: boolean }
   | { kind: "duplicate" }
   | { kind: "formula" };
+
+/** A cell range as the grid names it: "a1:b5" is A1:B5. Stable, so the field does not re-sync each render. */
+const upperRange = (r: string) => r.toUpperCase();
 
 const DRAFT_TITLE = (d: RuleDraft): string => {
   switch (d.kind) {
@@ -466,17 +470,12 @@ export function ManageRulesDialog({
                 data-testid="cond-rule-row"
               >
                 <span className="min-w-0 flex-1 truncate">{describeRule(cf.rule)}</span>
-                <Input
+                <CommaListInput
                   aria-label={`Applies to (rule ${i + 1})`}
                   className="h-8 w-40 font-mono text-xs"
-                  value={cf.ranges.join(", ")}
-                  onChange={(e) => {
-                    const ranges = e.target.value
-                      .split(",")
-                      .map((x) => x.trim().toUpperCase())
-                      .filter(Boolean);
-                    setList(list.map((x, k) => (k === i ? { ...x, ranges } : x)));
-                  }}
+                  list={cf.ranges}
+                  normalize={upperRange}
+                  onList={(ranges) => setList(list.map((x, k) => (k === i ? { ...x, ranges } : x)))}
                 />
                 <Button
                   size="icon"

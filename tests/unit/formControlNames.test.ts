@@ -33,6 +33,10 @@ const CONTROLS = new Set([
   "select",
   // Draws its own text area; its name comes in as an extension (editorName).
   "CodeMirror",
+  // A list typed as text (components/ListFields.tsx, R689): an Input or a
+  // Textarea under another name.
+  "CommaListInput",
+  "LineListTextarea",
 ]);
 // Not controls a person names: hidden, buttons by another name, and file pickers,
 // which open from a named button.
@@ -241,7 +245,7 @@ describe("form controls, app-wide", () => {
         "src/components/ml/FeatureViewsPanel.tsx <Input> As of (its time column)",
         "src/components/ml/FeatureViewsPanel.tsx <Input> Max feature age (days)",
         "src/components/ml/FeatureViewsPanel.tsx <Input> Write to",
-        "src/components/swarms/NodeInspector.tsx <Input> Allowed workflow IDs (optional)",
+        "src/components/swarms/NodeInspector.tsx <CommaListInput> Allowed workflow IDs (optional)",
       ].sort(),
     );
   });

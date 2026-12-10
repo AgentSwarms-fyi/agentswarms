@@ -40,8 +40,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ObjectPanel } from "@/components/ontology/ExploreTab";
-import { LineListTextarea } from "@/components/ontology/ListFields";
-import { NO_ITEMS } from "@/lib/ontology/listText";
+import { LineListTextarea } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { useOntology } from "@/components/ontology/OntologyContext";
 import { Field } from "@/components/ontology/TypeEditor";
 import {

@@ -31,6 +31,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CommaListInput } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
@@ -970,20 +972,14 @@ function SqlModelsPage() {
                               />
                             ) : null}
                             {t.kind === "accepted_values" ? (
-                              <Input
+                              <CommaListInput
                                 aria-label={`Accepted values (test ${i + 1})`}
                                 className="h-8 w-56 text-xs"
                                 placeholder="one, two, three"
-                                value={(t.values ?? []).join(", ")}
-                                onChange={(e) => {
+                                list={t.values ?? NO_ITEMS}
+                                onList={(values) => {
                                   const tests = [...draft.tests];
-                                  tests[i] = {
-                                    ...t,
-                                    values: e.target.value
-                                      .split(",")
-                                      .map((v) => v.trim())
-                                      .filter(Boolean),
-                                  };
+                                  tests[i] = { ...t, values };
                                   setDraft({ ...draft, tests });
                                 }}
                               />

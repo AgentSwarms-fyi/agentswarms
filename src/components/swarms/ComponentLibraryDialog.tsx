@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CommaListInput } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -350,16 +352,9 @@ export function ComponentLibraryDialog({ open, onOpenChange, onChanged }: Props)
                     className="h-7 w-24 text-xs"
                   />
                   {p.type === "select" && (
-                    <Input
-                      value={(p.options ?? []).join(", ")}
-                      onChange={(e) =>
-                        patchParam(i, {
-                          options: e.target.value
-                            .split(",")
-                            .map((x) => x.trim())
-                            .filter(Boolean),
-                        })
-                      }
+                    <CommaListInput
+                      list={p.options ?? NO_ITEMS}
+                      onList={(options) => patchParam(i, { options })}
                       placeholder="a, b, c"
                       aria-label={`Parameter ${i + 1} options`}
                       className="h-7 w-32 text-xs"

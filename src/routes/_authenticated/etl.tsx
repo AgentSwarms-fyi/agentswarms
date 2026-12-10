@@ -123,6 +123,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { CommaListInput } from "@/components/ListFields";
+import { NO_ITEMS } from "@/lib/listText";
 import { supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui/label";
 import {
@@ -1685,19 +1687,12 @@ function QualityRulesEditor({
             />
           )}
           {r.check === "allowed_values" && (
-            <Input
+            <CommaListInput
               aria-label={`Rule ${i + 1} allowed values`}
               placeholder="comma,separated,values"
               className="h-7 font-mono text-xs"
-              value={(r.values ?? []).join(", ")}
-              onChange={(e) =>
-                patch(i, {
-                  values: e.target.value
-                    .split(",")
-                    .map((v) => v.trim())
-                    .filter(Boolean),
-                })
-              }
+              list={r.values ?? NO_ITEMS}
+              onList={(values) => patch(i, { values })}
             />
           )}
           <Button

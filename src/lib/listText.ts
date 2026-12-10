@@ -1,23 +1,33 @@
-// A list the editor takes as text: "client, account", or one value per line.
+// A list a form takes as text: "client, account", or one value per line.
 //
 // R687: each of these fields showed its parsed list joined again, so the text
 // on screen was rebuilt on every keystroke. A comma or a new line typed at the
 // end parsed to an empty item, was dropped, and vanished before the next value
 // could be typed; so did a space at the end of a word, so "credit note" could
 // not be typed from left to right. The text now stays as typed, and the list is
-// what is saved.
+// what is saved. R689 found the same field in five more forms and moved this
+// out of the ontology editor.
 
 export type ListSeparator = "," | "\n";
 
 /** One empty list for every field with nothing saved, so it is the same list each render. */
 export const NO_ITEMS: readonly string[] = Object.freeze([]);
 
-/** The items in `text`: split, trimmed, empty ones dropped, at most `max`. */
-export function parseList(text: string, sep: ListSeparator, max?: number): string[] {
+/**
+ * The items in `text`: split, trimmed, empty ones dropped, each passed through
+ * `normalize` when given (a cell range is upper-cased), at most `max`.
+ */
+export function parseList(
+  text: string,
+  sep: ListSeparator,
+  max?: number,
+  normalize?: (item: string) => string,
+): string[] {
   const items = text
     .split(sep)
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((s) => (normalize ? normalize(s) : s));
   return max === undefined ? items : items.slice(0, max);
 }
 
@@ -40,6 +50,7 @@ export function textForList(
   list: readonly string[],
   sep: ListSeparator,
   max?: number,
+  normalize?: (item: string) => string,
 ): string {
-  return sameList(parseList(typed, sep, max), list) ? typed : listText(list, sep);
+  return sameList(parseList(typed, sep, max, normalize), list) ? typed : listText(list, sep);
 }

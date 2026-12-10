@@ -2,11 +2,11 @@
 // Allowed values, an Allowed values rule) showed the parsed list joined again,
 // so a comma, a new line or a space typed at the end vanished before the next
 // value could be typed. The text now stays as typed while it says the same list.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { listText, parseList, sameList, textForList } from "@/lib/ontology/listText";
+import { listText, parseList, sameList, textForList } from "@/lib/listText";
 import { SPEC_MAX, valueTypeSchema } from "@/lib/ontology/spec";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -88,5 +88,59 @@ describe("the editors use the list fields", () => {
     ]) {
       expect(read(f)).not.toMatch(/value=\{\([^)]*\?\? \[\]\)\.join\(/);
     }
+  });
+});
+
+// R689: the same field in six more places: a swarm component's select options,
+// a swarm form field's options, the n8n tool's allowed workflow IDs, an ETL
+// rule's allowed values, a SQL model's accepted-values test and a sheet's
+// conditional-format Applies to.
+describe("every list typed as text keeps what is typed", () => {
+  /** An input whose value is a list joined again and whose change splits, trims and drops empties. */
+  function rejoinedLists(): string[] {
+    const out: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const full = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(full);
+        else if (e.name.endsWith(".tsx")) {
+          const src = read(full);
+          for (const m of src.matchAll(/value=\{\(?[\w.]+(?: \?\? \[\])?\)?\.join\(/g)) {
+            const next = src.slice(m.index!, m.index! + 700);
+            if (/\.split\(/.test(next) && /\.filter\(Boolean\)/.test(next))
+              out.push(`${full}:${src.slice(0, m.index!).split("\n").length}`);
+          }
+        }
+      }
+    };
+    walk("src/components");
+    walk("src/routes");
+    return out;
+  }
+
+  it("none is left", () => {
+    expect(rejoinedLists()).toEqual([]);
+  });
+
+  it("the six fields use the list field", () => {
+    for (const [f, prop] of [
+      ["src/components/swarms/ComponentLibraryDialog.tsx", "list={p.options ?? NO_ITEMS}"],
+      ["src/components/swarms/NodeInspector.tsx", "list={f.options ?? NO_ITEMS}"],
+      ["src/components/swarms/NodeInspector.tsx", "list={tc.n8n_workflow_ids ?? NO_ITEMS}"],
+      ["src/routes/_authenticated/etl.tsx", "list={r.values ?? NO_ITEMS}"],
+      ["src/routes/_authenticated/sql-models.tsx", "list={t.values ?? NO_ITEMS}"],
+      ["src/components/sheets/CondFormatMenu.tsx", "list={cf.ranges}"],
+    ] as const) {
+      const src = read(f);
+      expect(src, f).toContain("<CommaListInput");
+      expect(src, f).toContain(prop);
+    }
+  });
+
+  it("a range is upper-cased as it is parsed, and what was typed stays", () => {
+    const upper = (s: string) => s.toUpperCase();
+    expect(parseList("a1:b5, c2", ",", undefined, upper)).toEqual(["A1:B5", "C2"]);
+    expect(textForList("a1:b5, ", ["A1:B5"], ",", undefined, upper)).toBe("a1:b5, ");
+    expect(read("src/components/sheets/CondFormatMenu.tsx")).toContain("normalize={upperRange}");
   });
 });

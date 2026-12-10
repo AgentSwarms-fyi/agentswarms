@@ -16,6 +16,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Six more lists can be typed** (R689). The same field as R687 was in a
+  swarm component's select options, a swarm form field's options, the
+  agent node's *Allowed workflow IDs* for the n8n tool, a data pipeline
+  rule's allowed values, a SQL model's *Accepted values* test and a
+  sheet's conditional-format *Applies to*: a comma typed at the end
+  vanished, so the next value ran into the last. They all keep what you
+  type now, and a test fails on any new field built the old way.
 - **An ontology action type is checked before it is saved** (R688). In
   **New action type**, switching *Does* from *Create an object* to
   *Change an object* kept the key among *Sets these properties*, its chip

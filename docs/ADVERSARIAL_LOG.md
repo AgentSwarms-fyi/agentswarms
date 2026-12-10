@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-11 — R689: the same list field in six more places
+
+**Why this round.** R687's follow-up: every input outside the ontology editor whose value is a list joined again and whose change splits, trims and drops empty items, read in place.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Six more lists that lost a typed comma | S2 | `ComponentLibraryDialog` (a parameter's select options), `NodeInspector` (a form field's options, and the n8n tool's *Allowed workflow IDs*), `etl.tsx` (a rule's allowed values), `sql-models.tsx` (an *Accepted values* test) and `CondFormatMenu` (*Applies to*, upper-cased) each showed `(list ?? []).join(", ")` and parsed on change, so a comma typed at the end vanished before the next value |
+
+**What changed.** `listText.ts` moved to `src/lib/` and `ListFields.tsx` to `src/components/`, and `parseList` takes an optional `normalize` (the ranges' upper-casing; a stable module function, so the field does not re-sync each render). The six fields use `CommaListInput`. `ontologyListFields.test.ts` gained an app-wide sweep for the old shape (it found the sixth, the n8n field, after the first five were fixed) and the scanner in `formControlNames.test.ts` reads the two list fields as controls. 11 tests in the file.
+
+**Not changed.** The BI fields builder's filter values keep empty items while typing (`trimStart`, no filter), so they were not affected.
+
 ### 2026-12-11 — R688: the action type dialog saved what Problems refused
 
 **Why this round.** The ontology modelling guide's action section read field by field against `ActionTypeDialog` (`ActionsTab.tsx`) and the checks `validateSpec` makes on a saved action type. On 8080 at 800px, *Northwind Outfitters 2*, **Actions**, the pencil on *Add customer*, then *Does* set to *Change an object*: the *customer_id (key)* chip stayed selected, greyed out, and a click on it was refused; **Save** was on. Closed with Escape, nothing saved.
