@@ -42,6 +42,7 @@ import {
 
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
+import { fittingTableName, LAKEHOUSE_NAME } from "@/lib/lakehousePolicyInput";
 import { usesAiSqlFunctions } from "@/utils/aiSql/core";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
 import { viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
@@ -647,6 +648,27 @@ function unquote(ident: string): string {
   return ident.startsWith('"') ? ident.slice(1, -1) : ident.toLowerCase();
 }
 
+/** `RENAME TO name` after an ALTER TABLE's target. */
+const RENAME_TO = new RegExp(`^\\s*RENAME\\s+TO\\s+(${IDENT})`, "i");
+
+/**
+ * A name a new table or view may take (R679). The engine keeps a name as it
+ * is written, quoted or not, so `CREATE TABLE sales.Orders` makes a table
+ * named Orders, which the classifier above reads as orders. Every page that
+ * opens a table takes a name in this app's own pattern, so a table named
+ * outside it could be queried but never opened, secured or shared: its tab
+ * stayed blank. It is refused here, with the name that would fit.
+ */
+function refuseUnopenableName(verb: string, schema: string, ident: string): void {
+  const name = ident.startsWith('"') ? ident.slice(1, -1) : ident;
+  if (LAKEHOUSE_NAME.test(name)) return;
+  throw new Error(
+    `${verb} ${schema}.${name}: a table's name here is lower-case letters, digits and _, ` +
+      `starting with a letter, up to 63 characters, so every page can open it. ` +
+      `Write ${schema}.${fittingTableName(name)}`,
+  );
+}
+
 /**
  * Classify ONE statement. Throws for anything outside the allowed surface —
  * refusal is the default, allowance is the exception.
@@ -701,12 +723,23 @@ export function classifyStatement(rawSql: string): Classified {
     // schemas, policies, tables Sheets holds. A third part now names the
     // table, and the first must be the lakehouse's own catalog.
     const third = THIRD_PART.exec(rest.slice(qm[0].length));
+    const schemaName = third ? unquote(qm[2]) : unquote(qm[1]);
+    const tableIdent = third ? third[1] : qm[2];
+    if (third && unquote(qm[1]) !== LAKE_CATALOG) {
+      throw new Error(
+        `${shape.verb} names a table in "${unquote(qm[1])}", which is not the lakehouse — write schema.table`,
+      );
+    }
+    // R679: a new table or view, or a new name for one, has to be one every
+    // page can open.
+    if (shape.verb === "CREATE TABLE" || shape.verb === "CREATE VIEW") {
+      refuseUnopenableName(shape.verb, schemaName, tableIdent);
+    } else if (shape.verb === "ALTER TABLE") {
+      const after = rest.slice(qm[0].length + (third ? third[0].length : 0));
+      const renamed = RENAME_TO.exec(after);
+      if (renamed) refuseUnopenableName("RENAME TO", schemaName, renamed[1]);
+    }
     if (third) {
-      if (unquote(qm[1]) !== LAKE_CATALOG) {
-        throw new Error(
-          `${shape.verb} names a table in "${unquote(qm[1])}", which is not the lakehouse — write schema.table`,
-        );
-      }
       return {
         kind: shape.kind,
         writeSchemas: [unquote(qm[2])],

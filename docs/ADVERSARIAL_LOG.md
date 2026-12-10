@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R679: a table named with capitals could be made but never opened
+
+**Why this round.** R678's sweep found the lower-case pattern on schema and table names too, where it is the app's own rule. The question was whether a user could make a table outside it. On 8080 at 800px: `CREATE TABLE tutorial."R679Probe" AS SELECT 1 AS id` ran, the table was listed, and opening it showed the loading placeholder for good with *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The test table is kept for the next build's check.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A table could be named outside the pattern every page takes | S3 | The engine keeps a name as written, quoted or not (measured: `CREATE TABLE s.Orders` lists as `Orders`), and the classifier lower-cased unquoted names, so `CREATE TABLE sales.Orders`, the way many people write SQL and the way a model drafts it, passed every check as `orders` and made `Orders`. Every table function validates its table with `^[a-z][a-z0-9_]{0,62}$`, so the table could be queried and nothing else: no security, no sharing, no partitioning, no layout, no preview |
+| A table that failed to open loaded for good | S3 | The table tab rendered its placeholder while it had no detail, and a failed first read only raised a toast, so any failure (this name, a catalog error, a missing file) looked like a slow load forever |
+
+**What changed.** `classifyStatement` refuses a CREATE TABLE, a CREATE VIEW or an ALTER TABLE … RENAME TO whose new name, as the engine will keep it, is outside the pattern: *CREATE TABLE tutorial.Orders: a table's name here is lower-case letters, digits and _, starting with a letter, up to 63 characters, so every page can open it. Write tutorial.orders*. `fittingTableName` (in `src/lib/lakehousePolicyInput.ts`) gives that name. Renaming such a table is still allowed, since it is how one is brought back. The table tab shows `TableOpenError`: for a name outside the pattern, why, and the rename with **Put it in the editor**; otherwise the error with **Try again**. The Lakehouse guide gained *Naming a table*. `lakehouseTableNames.test.ts` (12), one against the engine.
+
+**Not changed.** Column names stay free (R677, R678). Table functions keep the pattern rather than take any name: dozens of them write the name into SQL and catalog lookups, and the one way such a table can still appear (a tool outside the app writing the catalog) now opens to the rename.
+
 ### 2026-12-10 — R678: a column named with capitals could not be a partition or cluster key
 
 **Why this round.** R677's sweep for the same pattern: every validator in `lakehouse.functions.ts` that named a *column* with `TABLE_NAME`. Driven on 8080 at 800px on the R677 test table, `tutorial.r677_probe` (kept for the next build's check).

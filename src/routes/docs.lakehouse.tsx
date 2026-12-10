@@ -215,6 +215,18 @@ function LakehouseDocsPage() {
         caption="In a narrow window, Tables opens the Object explorer over the editor. Each table shows its row count and size, and the foot counts the schemas and tables you can see."
       />
 
+      <Callout title="Naming a table">
+        A table&apos;s name is lower-case letters, digits and <C>_</C>, starting with a letter, up
+        to 63 characters. The engine keeps a name as it is written, quoted or not, and a
+        table&apos;s pages (security, sharing, partitioning, layout) take only such names, so the
+        editor refuses <C>CREATE TABLE sales.Orders</C> and says the name that fits:{" "}
+        <em>Write sales.orders</em>. The same goes for a view and for <C>RENAME TO</C>. A table
+        named otherwise, by a tool outside the app or before this rule, opens to a card that says so
+        and puts the rename in the editor for you:{" "}
+        <C>ALTER TABLE sales.&quot;Orders&quot; RENAME TO orders</C>. Columns keep any name:{" "}
+        <C>&quot;CustomerID&quot;</C> can be hidden, partitioned or clustered on like any other.
+      </Callout>
+
       <H2 id="first-table">Tutorial: your first table in ten minutes</H2>
       <P>
         A table of four orders, made by hand. Then a question asked in plain language, the plan the

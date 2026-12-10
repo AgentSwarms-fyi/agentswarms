@@ -16,6 +16,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A new table gets a name every page can open** (R679). The engine
+  keeps a table's name as written, so `CREATE TABLE sales.Orders` made a
+  table named `Orders`, which the Object explorer listed and queries
+  could read, but whose tab stayed on its loading placeholder for good:
+  every table page takes only lower-case names. The editor now refuses
+  such a name for a table, a view or a rename, and says the name that
+  fits (`Write sales.orders`). A table already named that way opens to a
+  card that says why and puts the rename in the editor; any other table
+  that fails to open says what failed, with **Try again**.
 - **A table can be partitioned or clustered by a column named with
   capitals** (R678). The Partition and Layout dialogs list every
   column, but Apply partitioning and Rewrite now refused a key such as

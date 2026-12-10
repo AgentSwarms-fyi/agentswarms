@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-10 — R677 and R678 on screen at 800px: a column named with capitals can be hidden, partitioned by and clustered by
+
+Driven on the 8080 stack rebuilt from this worktree with R677 and R678, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, on the test table `tutorial.r677_probe` (columns *id*, *CustomerID*, *Email*) made in the previous pass. Its security was removed and the table dropped at the end. A second test table, `tutorial."R679Probe"`, made while reproducing R679, was kept for that round's check.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Hide CustomerID | The table → **Security** → CustomerID → **Apply security** | *Security applied*, the *secured* badge in the header (R677; the previous pass was refused with the bare pattern) |
+| Read it back | **Security** again | CustomerID marked *hidden*: the name was kept as the table spells it |
+| Remove it | CustomerID off → **Remove security** | The *secured* badge gone |
+| Partition by CustomerID | **Partition** → CustomerID | *PARTITIONED BY (CustomerID)* and the estimate *Today's 1 row(s) would fall in 1 partition(s), about 856 B each.* (R678) |
+| Apply it | **Apply partitioning** | *Partitioned by CustomerID*, the *partitioned by CustomerID* badge |
+| Cluster by CustomerID | **Layout** → CustomerID (*key 1*) → **Rewrite now** | *clustered by CustomerID · rewritten … in 803 ms (1 → 1 files)*, **Forget layout** offered (R678) |
+| Drop the test table | **Drop** → **Drop table** | *Table dropped* |
+
 ## 2026-12-10 — R675 and R676 on screen at 800px: a refused field in words, a key that calls a missing function
 
 Driven on the 8080 stack rebuilt from this worktree with R675 and R676, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. A test share was created and deleted. A test table, `tutorial.r677_probe`, was kept to check R677 on the next build. No API key was created.

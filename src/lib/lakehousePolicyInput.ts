@@ -15,6 +15,21 @@ import { z } from "zod";
 /** A schema or table name this app creates: lower case, a letter first. */
 export const LAKEHOUSE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
+/**
+ * The nearest name in that pattern: lower case, _ for anything else, a letter
+ * first (R679). What a refused CREATE suggests, and what a table named outside
+ * the pattern is offered as its new name.
+ */
+export function fittingTableName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (!base) return "new_table";
+  const lettered = /^[a-z]/.test(base) ? base : `t_${base}`;
+  return lettered.slice(0, 63).replace(/_+$/, "");
+}
+
 export const POLICY_FILTER_MAX = 4000;
 export const POLICY_MASKED_MAX = 64;
 export const COLUMN_NAME_MAX = 255;

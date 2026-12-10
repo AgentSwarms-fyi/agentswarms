@@ -90,6 +90,7 @@ import { downloadCsv } from "@/lib/exportData";
 import { useSingleFlight } from "@/lib/singleFlight";
 import { pollSparkQuery } from "@/lib/sparkPoll";
 import { matviewBadge } from "@/lib/matviewBadge";
+import { fittingTableName, LAKEHOUSE_NAME } from "@/lib/lakehousePolicyInput";
 import { useAuth } from "@/hooks/use-auth";
 import { useRecordOpened } from "@/hooks/use-object-marks";
 import { usePageIntent } from "@/hooks/use-page-intent";
@@ -1071,6 +1072,63 @@ function ResultGrid({ result, fill }: { result: LakehouseResult; fill?: boolean 
 
 // ── Table tab ───────────────────────────────────────────────────────────────
 
+/**
+ * What the table tab shows when the table cannot be opened (R679). A name
+ * outside the lakehouse's pattern (capitals, spaces), which the engine keeps
+ * as written, can be queried but no table page takes it, so the tab offers
+ * the rename that fixes it; any other failure is said as it came.
+ */
+function TableOpenError({
+  schema,
+  table,
+  message,
+  onQueryIt,
+  onRetry,
+}: {
+  schema: string;
+  table: string;
+  message: string;
+  onQueryIt: (sql: string) => void;
+  onRetry: () => void;
+}) {
+  if (!LAKEHOUSE_NAME.test(table)) {
+    const rename = `ALTER TABLE ${schema}."${table.replace(/"/g, '""')}" RENAME TO ${fittingTableName(table)}`;
+    return (
+      <Card>
+        <CardContent className="space-y-3 py-6 text-sm">
+          <p className="font-medium">
+            {schema}.{table} can be queried, but not opened here.
+          </p>
+          <p className="text-muted-foreground">
+            Its name is outside lower-case letters, digits and _, so the table&apos;s own pages
+            (security, sharing, partitioning, layout) do not take it. Its owner can rename it once,
+            and it opens like any other table:
+          </p>
+          <pre className="overflow-x-auto rounded bg-muted px-2 py-1.5 font-mono text-xs">
+            {rename}
+          </pre>
+          <Button size="sm" onClick={() => onQueryIt(rename)}>
+            Put it in the editor
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-6 text-sm">
+        <p className="font-medium">
+          {schema}.{table} could not be opened.
+        </p>
+        <p className="rounded bg-muted px-2 py-1.5 font-mono text-xs break-all">{message}</p>
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function TableTab({
   schema,
   table,
@@ -1132,12 +1190,20 @@ function TableTab({
     }
   }
 
+  // R679: a table that cannot be opened says so. Before, a failed first read
+  // left the tab on its loading placeholder for good.
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     if (!token) return;
     setPreviewNote(null);
+    setOpenError(null);
+    let opened = false;
     void (async () => {
       try {
         setDetail(await detailFn({ data: { access_token: token, schema, table } }));
+        opened = true;
         // Only an owner gets a policy back; for everyone else it stays null
         // and the badge simply never appears.
         setPolicy(await policyFn({ data: { access_token: token, schema, table } }));
@@ -1153,12 +1219,24 @@ function TableTab({
           }),
         );
       } catch (e) {
-        toast.error((e as Error).message);
+        if (opened) toast.error((e as Error).message);
+        else setOpenError((e as Error).message);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schema, table, token]);
+  }, [schema, table, token, attempt]);
 
+  if (!detail && openError !== null) {
+    return (
+      <TableOpenError
+        schema={schema}
+        table={table}
+        message={openError}
+        onQueryIt={onQueryIt}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    );
+  }
   if (!detail) return <Skeleton className="h-64 w-full" />;
 
   return (
