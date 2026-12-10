@@ -336,6 +336,7 @@ function OntologyModellingPage() {
           {
             name: "Description",
             limits: "Up to 4,000 characters",
+            body: "What the relationship means, for people and AI.",
           },
           {
             name: "How objects are matched",
@@ -439,6 +440,7 @@ function OntologyModellingPage() {
             required: true,
             limits: "Up to 200 characters",
             example: "Order totals are not negative",
+            body: "How the rule is listed in Rules and in a run's results.",
           },
           {
             name: "In words",
