@@ -21,7 +21,7 @@ Driven on the 8080 stack rebuilt from this worktree with R681–R683, signed in 
 
 | Step | What was driven | Result |
 | --- | --- | --- |
-| The web search card | Agent Builder → **Edit** *Word helper* → **Tools** | *Search the web in real-time. Built-in Firecrawl, or bring your own key (Brave / SerpAPI / Tavily)* (R681) |
+| The web search card | **Edit** on the *Word helper* card in Agent Builder, then **Tools** | *Search the web in real-time. Built-in Firecrawl, or bring your own key (Brave / SerpAPI / Tavily)* (R681) |
 | Turn it on | **Use Web search** | Provider *Built-in Firecrawl*, and under it: *No key here. A run uses the Firecrawl key this server is set up with, or else the one the person running the agent saved under Integrations → Web search*, then the keyless fallback in one line (R681); **Escape**, nothing saved |
 | First Lakehouse load after the rebuild | Data engineering → **Lakehouse** | The page took about 30 s while the engine attached the saved Iceberg catalogs; one fixture catalog points at a LAN address that does not answer |
 | A CREATE in the editor | **Tables** shows *live_test (1)* → Query → `CREATE TABLE live_test.r683_probe AS SELECT 1 AS n` → **Run** | 1 row in 19 s (the engine's first write); **Tables** shows *live_test (2)* with no **Refresh** (R683) |
