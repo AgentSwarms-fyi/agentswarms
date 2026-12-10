@@ -15,6 +15,40 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-11 — R686 on screen at 800px, and two ontology editor bugs reproduced before their fix
+
+Driven on the 8080 stack rebuilt from this worktree with R686, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. The first page loads after the stack came up hung for about a minute while the server finished starting (a scheduler call logged *fetch failed* once); the database answered from the container a moment later, and every page loaded after that. The ontology steps were drafts closed without saving: *Northwind Outfitters 2* stayed *v3 published*, *Saved*, *Valid*. The approval waiting on the Actions tab was left alone.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The add button stays busy | *Chunking check*, **Add document**, a three-sentence note, **Add 1 document & process** | A second later the button reads *Indexing…* with a spinner and is off (R686) |
+| A second click | The same button again while it reads *Indexing…* | Nothing sent; the dialog closes when indexing ends and *Documents (3)* lists one *Busy check note*, *Indexed · 1 chunk*, beside the two copies from before the fix (R686) |
+| Clean up | **Delete** on *Chunking check*, then **Delete knowledge base** in *Delete “Chunking check”?* | Gone from the list, with its three documents |
+| A rule's Allowed values, before R687 | **Rules**, **Rule**, Kind *Must be one of*; in *Allowed values*: *placed*, Enter, *paid*, Enter, *in transit* | The box reads *placedpaidin transit*: each Enter vanished. Filed as R687; **Cancel** |
+| An action's Does, before R688 | **Actions**, the pencil on *Add customer* (a create), *Does* set to *Change an object* | *customer_id (key)* stays selected and greyed out, and the click on it is refused; **Save** is on. The open menu read *Change An Object*. Filed as R688; Escape |
+
+R687 and R688 are checked on screen after the next build.
+
+## 2026-12-10 — R684 and R685 on screen at 800px: chunk settings that stay saved, and ontology names checked before the save
+
+Driven on the 8080 stack rebuilt from this worktree with R684 and R685, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, after reloading the tab off the previous build. A throwaway knowledge base, *Chunking check*, was made for the R684 steps. On *Northwind Outfitters 2* the test rule was removed again and the To-side name was never changed, so the model is back on *v3 published* with nothing in its draft.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A new knowledge base's chunking | **New knowledge base**, *Chunking check*; with it selected, **RAG settings**, then the **Chunking** tab | Flat, *Paragraph-based*, 256 and 40, *Saved.*: the defaults the splitter uses, which is what a knowledge base with nothing saved gets (R684) |
+| Change and save | *Sentence-based*, chunk size 384, overlap 48 | *Not saved yet.*, and the re-index button reads *Save and re-index “Chunking check” with these settings*; **Save chunking settings** gives the toast *Chunking saved for “Chunking check”* and *Saved.* (R684) |
+| After a reload | Reload the page, select *Chunking check* again, then **RAG settings** and **Chunking** | *Sentence-based*, 384, 48, *Saved.*; the row's `retrieval_settings.chunking` reads `sentence`, 384, 48 (R684) |
+| A value out of range | Overlap 300 | Under the fields: *Chunk overlap: a whole number of tokens from 0 to half the chunk size (192).*; **Save chunking settings** stays off; put back to 48 (R684) |
+| The add form says what it will do | **Add document** | *Will be chunked using Sentence-based (384 tokens) and embedded with OpenAI text-embedding-3-small (1536d) — via OpenRouter* (R684) |
+| A pasted document follows them | A 1,876-character note of twenty sentences, then **Add 1 document & process** | *Indexed · 2 chunks*. In `kb_chunks` the first chunk is 1,526 characters (384 tokens is 1,536) and ends on a full stop; the second starts with the last ~190 characters of the first. On the old 256 default the first chunk could not pass 1,024 (R684) |
+| A second click | Nothing changed on screen for several seconds after **Add 1 document & process**, so it was clicked again | Two copies of the note, both indexed, created 10 s apart. The button had come back while the document was still being indexed: filed as R686 |
+| The Chunking screenshot | **RAG settings**, then **Chunking**, with *Billing policies* selected (nothing saved there) | Retaken as `docs-shots/knowledge/chunking.png`: Paragraph-based, 256, 40, *Saved.*, and *Re-index “Billing policies” with these settings* |
+| A link's To-side name | *Northwind Outfitters 2*, **Model**, the link Order.placed_by; *Name, read from the To side* typed as `Customer orders`, then click away | Toast: *A link's name from the To side is snake_case: a lowercase letter, then lowercase letters, digits and _, up to 64 characters. Try customer_orders.* The field goes back to `orders`; the header stays *Saved*, *Valid* (R685) |
+| A rule of another kind | **Rules**, **Rule**: *Customer email is filled in*, *Every customer has an email address.*, About *Customer*, Kind *Must be filled in*, Property *email*, **Save rule** | *Written rules 5*, header *Saved*, *Valid*, badge *v3 published · draft has changes*. Before R685 this step gave *Not saved: rules.4.predicate*, and nothing saved after it (R685) |
+| Put the model back | **Remove** on *Customer email is filled in* | *Written rules 4*; the badge is *v3 published* again, *Saved*, *Valid* |
+
+The two chunk-check documents stayed in *Chunking check* until R686 was checked on the next build (the entry above); the knowledge base was deleted then.
+
 ## 2026-12-10 — R681 and R683 on screen at 800px: a web tool says where its key comes from, and the table list follows the editor
 
 Driven on the 8080 stack rebuilt from this worktree with R681–R683, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, after reloading the tab off the previous build. One test table, `live_test.r683_probe`, was made and dropped here. The agent form was closed without saving.
