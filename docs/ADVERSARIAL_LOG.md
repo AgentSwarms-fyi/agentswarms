@@ -109,6 +109,33 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-11 — R688: the action type dialog saved what Problems refused
+
+**Why this round.** The ontology modelling guide's action section read field by field against `ActionTypeDialog` (`ActionsTab.tsx`) and the checks `validateSpec` makes on a saved action type. On 8080 at 800px, *Northwind Outfitters 2*, **Actions**, the pencil on *Add customer*, then *Does* set to *Change an object*: the *customer_id (key)* chip stayed selected, greyed out, and a click on it was refused; **Save** was on. Closed with Escape, nothing saved.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A key chip that could not be turned off | S2 | *Does* changed only `kind`. A *Create an object* with its key selected, switched to *Change an object*, kept the key among *Sets these properties*; in a change the key's chip is disabled, so it stayed on and could not be removed. **Save** was allowed, and the model then listed *`customer_id` identifies the object; changing it is not a modify*. Switching to *Delete an object* kept every parameter, hidden |
+| Save allowed what Problems lists | S3 | A name another action has (*Two actions are called …*) and a create without its key (*Creating a Customer needs its key …*) saved; the dialog checked only the name's spelling, and said nothing about why **Save** was off when it was |
+| The menu in title case | S4 | The *Does* items carried `capitalize`, so the open menu read *Change An Object* under a field that reads *Change an object* |
+
+**What changed.** `actionForKind` (in `lib/ontology/edit.ts`) is what changing *Does* does: a change drops the key's properties, a delete all of them, a create marks the key required. `actionTypeProblems` gives the dialog the Problems list's checks in words (*Another action is called update_status.*, *Creating one needs its key: customer_id.*, *A change cannot set the key: turn off customer_id.*), under the field they are about, and **Save** stays off while there is one. A key chip that is on can be turned off, and the menu's items lose `capitalize`. The guide gained the action type's and the value type's field lists. `ontologyActionDialog.test.ts` (9).
+
+**Not changed.** An action type saved before this with a key in a change keeps it until it is edited; the dialog then names it.
+
+### 2026-12-11 — R687: list fields in the ontology editor lost what was typed
+
+**Why this round.** The value type's fields read for the modelling guide (`ValueTypeEditor` in `ModelEditors.tsx`). *Allowed values* showed `(v.enum ?? []).join("\n")`, the list parsed from the text a moment before; the same shape was in a type's *Also called* (commas) and an *Allowed values* rule. On 8080 at 800px, *Northwind Outfitters 2*, **Rules**, **Rule**, Kind *Must be one of*: typing *placed*, Enter, *paid*, Enter, *in transit* left *placedpaidin transit* in the box. Cancelled, nothing saved.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A list could not be typed left to right | S2 | Each keystroke parsed the text into a list (split, trimmed, empties dropped) and the field showed the list joined again. A new line or a comma typed at the end made an empty item, which was dropped, so the separator vanished and the next value ran into the last: *placed* then Enter then *paid* gave *placedpaid*. A space at the end of a word was trimmed the same way, so *credit note* became *creditnote*. Pasting, or typing in the middle of the text, worked, which is how the sample's values got there |
+| Two caps the editor did not know | S3 | The schema holds at most 500 allowed values; the editor kept any number, so a longer list failed every save. *Also called* already cut at 50 silently |
+
+**What changed.** `lib/ontology/listText.ts` (`parseList`, `listText`, `textForList`) and `components/ontology/ListFields.tsx` (`CommaListInput`, `LineListTextarea`): the field keeps the text as typed while it says the same list, reports the parsed list on each change, writes it out tidily on leaving, and shows the saved list when it changed some other way. `SPEC_MAX.values` (500) is the schema's cap and the fields'. `ontologyListFields.test.ts` (8), which types the old and the new field a character at a time.
+
+**Not changed.** The Explore tab's *Filter* box parses its list only when the filter is added, so it was not affected.
+
 ### 2026-12-10 — R686: Add documents took a second click
 
 **Why this round.** Found checking R684 on 8080 at 800px (UI test results, same date). In the throwaway knowledge base *Chunking check*, **Add document** with a pasted 1,876-character note → **Add 1 document & process**: nothing on screen changed for several seconds, so it was clicked again. The toast said *1 document added*, and the list showed two *Chunk check note* documents, both *Indexed · 2 chunks*, created 10 seconds apart.

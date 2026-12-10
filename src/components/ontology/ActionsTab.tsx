@@ -50,6 +50,7 @@ import {
   ontologyActionLog,
   type ActionLogRow,
 } from "@/utils/ontologyActions.functions";
+import { actionForKind, actionTypeProblems } from "@/lib/ontology/edit";
 import { checkExpr } from "@/lib/ontology/expr";
 import {
   ACTION_KINDS,
@@ -422,8 +423,16 @@ function ActionTypeDialog(props: {
     ? checkExpr(a.criteria, "predicate", t ? allProperties(o.spec, t).map((p) => p.name) : [])
     : null;
   const set = (patch: Partial<ActionType>) => setA((x) => ({ ...x, ...patch }));
+  const key = t?.primaryKey ?? [];
+  const problems = actionTypeProblems(
+    a,
+    o.spec.actionTypes.map((x) => x.name).filter((n) => n !== props.action?.name),
+    key,
+  );
   const valid =
     MEMBER_NAME.test(a.name) &&
+    !problems.name &&
+    !problems.parameters &&
     t &&
     (a.kind !== "modify" || a.parameters.length) &&
     (!crit || crit.ok);
@@ -434,11 +443,12 @@ function ActionTypeDialog(props: {
           <DialogTitle>{props.action ? "Edit action type" : "New action type"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Name" hint="snake_case">
+          <Field label="Name" hint="snake_case" error={problems.name}>
             <Input
               aria-label="Name"
               value={a.name}
               onChange={(e) => set({ name: e.target.value })}
+              maxLength={64}
               className="font-mono"
               placeholder="update_status"
             />
@@ -470,13 +480,16 @@ function ActionTypeDialog(props: {
             </Select>
           </Field>
           <Field label="Does">
-            <Select value={a.kind} onValueChange={(v) => set({ kind: v as ActionType["kind"] })}>
+            <Select
+              value={a.kind}
+              onValueChange={(v) => setA((x) => actionForKind(x, v as ActionType["kind"], key))}
+            >
               <SelectTrigger aria-label="Does">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ACTION_KINDS.map((k) => (
-                  <SelectItem key={k} value={k} className="capitalize">
+                  <SelectItem key={k} value={k}>
                     {k === "modify"
                       ? "Change an object"
                       : k === "create"
@@ -488,7 +501,16 @@ function ActionTypeDialog(props: {
             </Select>
           </Field>
           {a.kind !== "delete" && (
-            <Field label="Sets these properties" className="sm:col-span-2">
+            <Field
+              label="Sets these properties"
+              hint={
+                a.kind === "modify"
+                  ? "At least one. The key is what finds the object, so a change cannot set it."
+                  : "Its key, and any others a new one starts with."
+              }
+              error={problems.parameters}
+              className="sm:col-span-2"
+            >
               <div className="flex flex-wrap gap-1.5">
                 {props_.map((p) => {
                   const on = a.parameters.some((x) => x.property === p.name);
@@ -498,7 +520,7 @@ function ActionTypeDialog(props: {
                       aria-pressed={on}
                       key={p.name}
                       type="button"
-                      disabled={a.kind === "modify" && isKey}
+                      disabled={a.kind === "modify" && isKey && !on}
                       onClick={() =>
                         set({
                           parameters: on

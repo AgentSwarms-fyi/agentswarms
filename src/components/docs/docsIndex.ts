@@ -5415,6 +5415,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "value-type-fields",
+        "text": "The value type's fields",
+        "level": 3
+      },
+      {
         "id": "links",
         "text": "Links: how things relate",
         "level": 2
@@ -5448,6 +5453,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "actions",
         "text": "Actions: how data changes",
         "level": 2
+      },
+      {
+        "id": "action-fields",
+        "text": "The action type's fields",
+        "level": 3
       },
       {
         "id": "words",

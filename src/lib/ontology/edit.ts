@@ -8,8 +8,11 @@
 // sense with it: a link to a removed type goes too).
 import { compileExpr, tokenize } from "@/lib/ontology/expr";
 import {
+  type ActionType,
   emptySpec,
   type LinkType,
+  MEMBER_NAME,
+  MEMBER_NAME_RULE,
   type ObjectType,
   type OntologyRule,
   type OntologySpec,
@@ -232,4 +235,49 @@ export function ruleForKind(r: OntologyRule): OntologyRule {
       return { ...base, ...(predicate ? { predicate } : {}) };
     }
   }
+}
+
+/**
+ * An action type moved to another kind (R688). A change cannot set the key, so
+ * the key's properties leave it; a delete sets nothing; a create needs the key,
+ * so the key's properties it sets are required. Keeping them made a dialog
+ * whose key chip stayed on and could not be turned off (a change disables it),
+ * and a model the Problems list refused.
+ */
+export function actionForKind(
+  a: ActionType,
+  kind: ActionType["kind"],
+  primaryKey: readonly string[],
+): ActionType {
+  const isKey = (p: { property: string }) => primaryKey.includes(p.property);
+  if (kind === "delete") return { ...a, kind, parameters: [] };
+  if (kind === "modify") return { ...a, kind, parameters: a.parameters.filter((p) => !isKey(p)) };
+  return {
+    ...a,
+    kind,
+    parameters: a.parameters.map((p) => (isKey(p) ? { ...p, required: true } : p)),
+  };
+}
+
+/**
+ * What the action type dialog says before Save, in words: the checks the
+ * Problems list makes on a saved action type, so Save does not store one it
+ * then lists (R688).
+ */
+export function actionTypeProblems(
+  a: ActionType,
+  others: readonly string[],
+  primaryKey: readonly string[],
+): { name?: string; parameters?: string } {
+  const out: { name?: string; parameters?: string } = {};
+  if (a.name && !MEMBER_NAME.test(a.name)) out.name = `A name is ${MEMBER_NAME_RULE}.`;
+  else if (others.includes(a.name)) out.name = `Another action is called ${a.name}.`;
+  if (a.kind === "create") {
+    const missing = primaryKey.filter((k) => !a.parameters.some((p) => p.property === k));
+    if (missing.length) out.parameters = `Creating one needs its key: ${missing.join(", ")}.`;
+  } else if (a.kind === "modify") {
+    const keys = a.parameters.filter((p) => primaryKey.includes(p.property)).map((p) => p.property);
+    if (keys.length) out.parameters = `A change cannot set the key: turn off ${keys.join(", ")}.`;
+  }
+  return out;
 }

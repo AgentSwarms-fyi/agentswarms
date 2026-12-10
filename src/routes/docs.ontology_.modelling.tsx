@@ -248,6 +248,61 @@ function OntologyModellingPage() {
         name and an e-mail) is implemented by Customer and Supplier, so &ldquo;every party without
         an e-mail&rdquo; has one answer.
       </P>
+      <H3 id="value-type-fields">The value type&apos;s fields</H3>
+      <P>
+        <strong>Model</strong>, then <strong>+</strong> and <strong>Value type</strong>, adds one
+        called <em>NewValueType</em> on <em>string</em> and opens it. A property uses it by choosing
+        its name as the property&apos;s type. The editor lists the properties that do under{" "}
+        <em>Used by</em>.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits:
+              "PascalCase, up to 64 characters; no other type, value type or interface may have it",
+            example: "EmailAddress, OrderStatus",
+            body: "Checked when you leave the field. A rename carries through to every property that uses it.",
+          },
+          {
+            name: "Based on",
+            default: "string",
+            body: "The type underneath: string, integer, decimal, float, boolean, date, datetime or timestamp. A minimum or maximum needs a number type.",
+          },
+          {
+            name: "Description",
+            limits: "Up to 4,000 characters",
+            body: "What a value means, for people and for Ask.",
+          },
+          {
+            name: "Allowed values",
+            limits: "One per line; up to 500 values of up to 200 characters each",
+            example: "placed, paid, shipped, each on its own line",
+            body: "Leave it empty for any value. Each line is one value, compared as text; spaces at either end and empty lines are dropped when it is saved.",
+          },
+          {
+            name: "Pattern",
+            limits: "Up to 500 characters; must be a valid regular expression",
+            example: "^[A-Z]{2}$",
+            body: "A regular expression every value matches in full.",
+          },
+          {
+            name: "Unit",
+            limits: "Up to 40 characters",
+            example: "USD, minutes, kg",
+            body: "Shown next to values.",
+          },
+          {
+            name: "Minimum, Maximum",
+            body: "The smallest and largest value allowed. The minimum cannot be greater than the maximum.",
+          },
+        ]}
+      />
+      <P>
+        <strong>Remove value type</strong> asks first and says how many properties use it; those go
+        back to the base type.
+      </P>
 
       <H2 id="links">Links: how things relate</H2>
       <P>A link has a name read from each end and a cardinality.</P>
@@ -512,6 +567,81 @@ function OntologyModellingPage() {
         Every request is kept with who asked (a person or an agent), who decided, and each value
         before and after.
       </P>
+      <H3 id="action-fields">The action type&apos;s fields</H3>
+      <P>
+        <strong>Actions</strong>, then <strong>Action type</strong>, opens <em>New action type</em>;
+        the pencil on an action type opens it to edit. Only types bound to a table are offered,
+        since an action writes to the table. <strong>Save</strong> stays off until the dialog has
+        nothing to fix, and each field says what is wrong under it.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Name",
+            required: true,
+            limits:
+              "snake_case: a lowercase letter, then lowercase letters, digits and _, up to 64 characters; no other action may have it",
+            example: "update_status",
+            body: "How agents and the API name the action.",
+          },
+          {
+            name: "Label",
+            limits: "Up to 120 characters",
+            example: "Update order status",
+            body: "What people see on the action's button.",
+          },
+          {
+            name: "On",
+            required: true,
+            body: "The object type it acts on. Choosing another clears Sets these properties.",
+          },
+          {
+            name: "Does",
+            default: "Change an object",
+            body: (
+              <>
+                <em>Change an object</em>, <em>Create an object</em> or <em>Delete an object</em>.
+                Switching to a change drops the key from <em>Sets these properties</em>, since the
+                key is what finds the object; switching to a delete drops them all; switching to a
+                create makes the key required.
+              </>
+            ),
+          },
+          {
+            name: "Sets these properties",
+            body: (
+              <>
+                The properties a request fills in; derived properties are not offered. A change
+                needs at least one and cannot set the key (its chip is off). A create needs the key:{" "}
+                <em>Creating one needs its key: customer_id.</em> A delete sets none, so the field
+                is hidden.
+              </>
+            ),
+            limits: "Up to 50",
+          },
+          {
+            name: "Only when",
+            limits: "Up to 2,000 characters",
+            example: <C>{"status <> 'cancelled'"}</C>,
+            body: "A condition on the object as it is now, written like a rule's condition. A request on an object that does not meet it is refused, and the condition is checked again when a request is approved.",
+          },
+          {
+            name: "Description",
+            limits: "Up to 2,000 characters",
+            body: "What the action is for. Agents read it to decide when to use it.",
+          },
+          {
+            name: "A person approves each one",
+            default: "On",
+            body: "A request waits under the Actions tab until the ontology's owner approves or rejects it, and approving applies it as the owner. Off, a person's request runs at once.",
+          },
+          {
+            name: "Agents",
+            default: "Agents may request it; a person approves",
+            body: "Agents may not use it, may request it for a person to approve, or may run it. With A person approves each one on, an agent's request waits as well.",
+          },
+        ]}
+      />
 
       <H2 id="words">Writing for people and AI</H2>
       <P>

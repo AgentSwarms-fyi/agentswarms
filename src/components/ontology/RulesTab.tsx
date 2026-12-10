@@ -40,6 +40,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ObjectPanel } from "@/components/ontology/ExploreTab";
+import { LineListTextarea } from "@/components/ontology/ListFields";
+import { NO_ITEMS } from "@/lib/ontology/listText";
 import { useOntology } from "@/components/ontology/OntologyContext";
 import { Field } from "@/components/ontology/TypeEditor";
 import {
@@ -619,17 +621,11 @@ function RuleDialog(props: {
           )}
           {r.kind === "allowed_values" && (
             <Field label="Allowed values" hint="One per line" className="sm:col-span-2">
-              <Textarea
+              <LineListTextarea
                 aria-label="Allowed values"
-                value={(r.values ?? []).join("\n")}
-                onChange={(e) =>
-                  set({
-                    values: e.target.value
-                      .split("\n")
-                      .map((v) => v.trim())
-                      .filter(Boolean),
-                  })
-                }
+                list={r.values ?? NO_ITEMS}
+                onList={(values) => set({ values })}
+                max={SPEC_MAX.values}
                 rows={3}
                 className="font-mono text-xs"
               />

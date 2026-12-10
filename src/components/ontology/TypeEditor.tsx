@@ -33,6 +33,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+import { CommaListInput } from "@/components/ontology/ListFields";
+import { NO_ITEMS } from "@/lib/ontology/listText";
 import { useOntology } from "@/components/ontology/OntologyContext";
 import {
   TYPE_ICON,
@@ -159,18 +161,11 @@ export function TypeEditor({
             />
           </Field>
           <Field label="Also called" hint="Comma-separated words people use for it">
-            <Input
+            <CommaListInput
               aria-label="Also called"
-              value={(t.synonyms ?? []).join(", ")}
-              onChange={(e) =>
-                update({
-                  synonyms: e.target.value
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .slice(0, 50),
-                })
-              }
+              list={t.synonyms ?? NO_ITEMS}
+              onList={(synonyms) => update({ synonyms })}
+              max={SPEC_MAX.synonyms}
               disabled={ro}
               placeholder="client, account"
             />

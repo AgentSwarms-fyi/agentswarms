@@ -129,6 +129,8 @@ export const SPEC_MAX = {
   pattern: 500,
   unit: 40,
   value: 200,
+  /** Allowed values in a value type or a rule. */
+  values: 500,
   ruleName: 200,
   statement: 1000,
   actionDescription: 2000,
@@ -167,7 +169,7 @@ export const valueTypeSchema = z.object({
   base: z.enum(BASE_TYPES),
   description: text(SPEC_MAX.description).optional(),
   /** Allowed values, compared as strings. */
-  enum: z.array(z.string().max(SPEC_MAX.value)).min(1).max(500).optional(),
+  enum: z.array(z.string().max(SPEC_MAX.value)).min(1).max(SPEC_MAX.values).optional(),
   /** A regular expression every value must match in full. */
   pattern: z.string().min(1).max(SPEC_MAX.pattern).optional(),
   min: z.number().optional(),
@@ -310,7 +312,7 @@ export const ruleSchema = z.object({
   pattern: z.string().min(1).max(SPEC_MAX.pattern).optional(),
   min: z.number().optional(),
   max: z.number().optional(),
-  values: z.array(z.string().max(SPEC_MAX.value)).min(1).max(500).optional(),
+  values: z.array(z.string().max(SPEC_MAX.value)).min(1).max(SPEC_MAX.values).optional(),
   severity: z.enum(SEVERITIES),
   enabled: z.boolean(),
 });

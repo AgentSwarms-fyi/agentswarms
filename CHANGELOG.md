@@ -16,6 +16,23 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An ontology action type is checked before it is saved** (R688). In
+  **New action type**, switching *Does* from *Create an object* to
+  *Change an object* kept the key among *Sets these properties*, its chip
+  on and disabled, so it could not be turned off, and the saved model then
+  listed *changing it is not a modify*. A duplicate name, or a create
+  without its key, saved the same way. Changing *Does* now drops what the
+  new kind cannot set (a create's key becomes required), each field says
+  what is wrong under it, and **Save** stays off until nothing is. The
+  *Does* menu reads *Change an object*, as the field does, not *Change An
+  Object*.
+- **Lists in the ontology editor can be typed** (R687). A type's *Also
+  called*, a value type's *Allowed values* and an *Allowed values* rule
+  rebuilt their text from the saved list on every keystroke, so a comma
+  or a new line typed at the end disappeared before the next value, and
+  so did a space at the end of a word: *credit note* came out as
+  *creditnote*. The fields now keep what you type and save the list it
+  says.
 - **Adding a document no longer adds it twice** (R686). In a knowledge
   base's **Add documents** dialog the button came back as soon as the
   document was saved, while it was still being indexed (about 15 seconds

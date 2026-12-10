@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+import { LineListTextarea } from "@/components/ontology/ListFields";
+import { NO_ITEMS } from "@/lib/ontology/listText";
 import { useOntology } from "@/components/ontology/OntologyContext";
 import { Field, Section } from "@/components/ontology/TypeEditor";
 import { TypeBadge } from "@/components/ontology/theme";
@@ -568,16 +570,11 @@ export function ValueTypeEditor({
             hint="One per line; leave empty for any value"
             className="sm:col-span-2"
           >
-            <Textarea
+            <LineListTextarea
               aria-label="Allowed values"
-              value={(v.enum ?? []).join("\n")}
-              onChange={(e) => {
-                const vals = e.target.value
-                  .split("\n")
-                  .map((x) => x.trim())
-                  .filter(Boolean);
-                update({ enum: vals.length ? vals : undefined });
-              }}
+              list={v.enum ?? NO_ITEMS}
+              onList={(vals) => update({ enum: vals.length ? vals : undefined })}
+              max={SPEC_MAX.values}
               disabled={ro}
               rows={3}
               className="font-mono text-xs"

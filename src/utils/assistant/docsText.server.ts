@@ -5227,6 +5227,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/ontology/modelling",
   "page": "Modelling a business",
+  "id": "value-type-fields",
+  "heading": "The value type's fields",
+  "text": "Model, then + and Value type, adds one called NewValueType on string and opens it. A property uses it by choosing its name as the property's type. The editor lists the properties that do under Used by. Name (required): Checked when you leave the field. A rename carries through to every property that uses it. Limits: PascalCase, up to 64 characters; no other type, value type or interface may have it. Example: EmailAddress, OrderStatus. Based on: The type underneath: string, integer, decimal, float, boolean, date, datetime or timestamp. A minimum or maximum needs a number type. Default: string. Description: What a value means, for people and for Ask. Limits: Up to 4,000 characters. Allowed values: Leave it empty for any value. Each line is one value, compared as text; spaces at either end and empty lines are dropped when it is saved. Limits: One per line; up to 500 values of up to 200 characters each. Example: placed, paid, shipped, each on its own line. Pattern: A regular expression every value matches in full. Limits: Up to 500 characters; must be a valid regular expression. Example: ^[A-Z]{2}$. Unit: Shown next to values. Limits: Up to 40 characters. Example: USD, minutes, kg. Minimum, Maximum: The smallest and largest value allowed. The minimum cannot be greater than the maximum. Remove value type asks first and says how many properties use it; those go back to the base type."
+ },
+ {
+  "route": "/docs/ontology/modelling",
+  "page": "Modelling a business",
   "id": "links",
   "heading": "Links: how things relate",
   "text": "A link has a name read from each end and a cardinality. Cardinality Read one way Read the other way Joined through: many to one — an Order is placed by a Customer — a Customer's orders — a key on the order (customer_id). one to one — a Shipment ships an Order — an Order's shipment — a key on the shipment (order_id). many to many — an Order contains Products — a Product is ordered in Orders — a join table (order_lines). many to one, to itself — an Employee reports to an Employee — an Employee's direct reports — a key on the same table (manager_id). Name a link for the relationship, as a verb or a role, and give it a name for the other direction too: placed_by and orders, reports_to and direct_reports. Those names are what people see in the graph and the object view, what Search around offers, and what AI reads."
@@ -5272,6 +5279,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "actions",
   "heading": "Actions: how data changes",
   "text": "Data changes only through action types, so every change has a reason, a check and a record. Update order status changes one property. Its criteria, status <> 'cancelled', stop it being used on a cancelled order; it requires approval; agents may only propose it. Change customer segment needs no approval, and agents may not use it at all. Add customer creates an object; its key must be new. Every request is kept with who asked (a person or an agent), who decided, and each value before and after."
+ },
+ {
+  "route": "/docs/ontology/modelling",
+  "page": "Modelling a business",
+  "id": "action-fields",
+  "heading": "The action type's fields",
+  "text": "Actions, then Action type, opens New action type; the pencil on an action type opens it to edit. Only types bound to a table are offered, since an action writes to the table. Save stays off until the dialog has nothing to fix, and each field says what is wrong under it. Name (required): How agents and the API name the action. Limits: snake_case: a lowercase letter, then lowercase letters, digits and _, up to 64 characters; no other action may have it. Example: update_status. Label: What people see on the action's button. Limits: Up to 120 characters. Example: Update order status. On (required): The object type it acts on. Choosing another clears Sets these properties. Does: Change an object, Create an object or Delete an object. Switching to a change drops the key from Sets these properties, since the key is what finds the object; switching to a delete drops them all; switching to a create makes the key required. Default: Change an object. Sets these properties: The properties a request fills in; derived properties are not offered. A change needs at least one and cannot set the key (its chip is off). A create needs the key: Creating one needs its key: customer_id. A delete sets none, so the field is hidden. Limits: Up to 50. Only when: A condition on the object as it is now, written like a rule's condition. A request on an object that does not meet it is refused, and the condition is checked again when a request is approved. Limits: Up to 2,000 characters. Example: status <> 'cancelled'. Description: What the action is for. Agents read it to decide when to use it. Limits: Up to 2,000 characters. A person approves each one: A request waits under the Actions tab until the ontology's owner approves or rejects it, and approving applies it as the owner. Off, a person's request runs at once. Default: On. Agents: Agents may not use it, may request it for a person to approve, or may run it. With A person approves each one on, an agent's request waits as well. Default: Agents may request it; a person approves."
  },
  {
   "route": "/docs/ontology/modelling",
