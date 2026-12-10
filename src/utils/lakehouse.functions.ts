@@ -5,6 +5,7 @@
 import { z } from "zod";
 import {
   LAKEHOUSE_NAME,
+  columnName,
   POLICY_TAG,
   POLICY_TAG_RULE,
   TablePolicyInput,
@@ -900,11 +901,11 @@ export const setLakehousePartitioning = createServerFn({ method: "POST" })
         access_token: z.string().min(1),
         schema: z.string().regex(SCHEMA_NAME),
         table: z.string().regex(TABLE_NAME),
-        columns: z.array(z.string().regex(TABLE_NAME)).max(MAX_PARTITION_KEYS).optional(),
+        columns: z.array(columnName("Partition key")).max(MAX_PARTITION_KEYS).optional(),
         keys: z
           .array(
             z.object({
-              column: z.string().regex(TABLE_NAME),
+              column: columnName("Partition key"),
               transform: z.enum(PARTITION_TRANSFORMS),
               buckets: z.number().int().optional(),
             }),
@@ -987,7 +988,7 @@ export const estimateLakehousePartitioning = createServerFn({ method: "POST" })
         keys: z
           .array(
             z.object({
-              column: z.string().regex(TABLE_NAME),
+              column: columnName("Partition key"),
               transform: z.enum(PARTITION_TRANSFORMS),
               buckets: z.number().int().optional(),
             }),
@@ -1154,7 +1155,7 @@ export const rewriteLakehouseLayout = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     layoutInput
       .extend({
-        columns: z.array(z.string().regex(TABLE_NAME)).min(1).max(4),
+        columns: z.array(columnName("Cluster key")).min(1).max(4),
         /** Per-file target; omitted = the platform default. Not capped. */
         target_file_mb: z.number().positive().optional(),
         keep_clustered: z.boolean().default(false),

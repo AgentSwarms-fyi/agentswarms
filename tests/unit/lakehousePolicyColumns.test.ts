@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
+  columnName,
   LAKEHOUSE_NAME,
   POLICY_MASKED_MAX,
   POLICY_TAG,
@@ -23,6 +24,7 @@ import {
   matchColumns,
 } from "@/lib/lakehousePolicyInput";
 import { toReadableError } from "@/lib/readableValidatorErrors";
+import { partitionEstimateSql, partitionKeySql } from "@/utils/lakehouse/partitioning";
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 vi.mock("@/utils/audit.server", () => ({ auditEvent: async () => {} }));
@@ -92,6 +94,42 @@ describe("the names a policy may hide", () => {
   });
 });
 
+// R678: the Partition and Layout dialogs list every column too, and their
+// server functions refused the same names with the same pattern; on 8080,
+// partitioning or clustering tutorial.r677_probe by CustomerID was refused.
+describe("a partition or cluster key", () => {
+  it("is any column's name, its limits said by the dialog's label", () => {
+    for (const name of REPORTED) {
+      expect(columnName("Partition key").safeParse(name).success).toBe(true);
+    }
+    const r = columnName("Cluster key").safeParse("");
+    expect(r.success).toBe(false);
+    expect((toReadableError(new Error(r.error!.message)) as Error).message).toBe(
+      "Cluster key: pick a column",
+    );
+  });
+
+  it("is what partitioning, its estimate and a clustered rewrite take", () => {
+    const fn = readFileSync("src/utils/lakehouse.functions.ts", "utf8");
+    expect(fn).not.toMatch(/column: z\.string\(\)\.regex\(TABLE_NAME\)/);
+    expect(fn).not.toContain("z.array(z.string().regex(TABLE_NAME))");
+    expect(fn.match(/column: columnName\("Partition key"\)/g)).toHaveLength(2);
+    // Each is then checked against the table's own columns before any SQL.
+    expect(fn).toContain("partitionKeyError(key, types.get(key.column))");
+    expect(fn).toContain("partitionKeyError(k, types.get(k.column))");
+    expect(readFileSync("src/utils/lakehouse/layout.server.ts", "utf8")).toContain(
+      'if (!types.has(k)) throw new Error(`No column "${k}"',
+    );
+  });
+
+  it("is quoted with its quotes doubled", () => {
+    expect(partitionKeySql({ column: "CustomerID", transform: "identity" })).toBe('"CustomerID"');
+    expect(partitionKeySql({ column: 'Order "Date"', transform: "day" })).toBe(
+      'day("Order ""Date""")',
+    );
+  });
+});
+
 describe("a tag rule's tag", () => {
   it("is refused in words when it does not fit", () => {
     expect(POLICY_TAG.test("pii")).toBe(true);
@@ -147,5 +185,25 @@ describe("enforcement, on a real engine", () => {
     expect(rows[0].Email).toMatch(/^[0-9a-f]{32}$/);
     expect(rows[0]._loaded_at).toBeNull();
     expect(Number(rows[0].id)).toBe(1);
+  });
+
+  it("counts the partitions a key on such a column would make (R678)", async () => {
+    await c.run(
+      `ATTACH ':memory:' AS lake;
+       CREATE SCHEMA lake.sales;
+       CREATE TABLE lake.sales.orders AS SELECT * FROM sales.orders`,
+    );
+    const [byCustomer] = await (
+      await c.run(
+        partitionEstimateSql("sales", "orders", [{ column: "CustomerID", transform: "identity" }]),
+      )
+    ).getRows();
+    expect(byCustomer.map(Number)).toEqual([2, 2]);
+    const [byMonth] = await (
+      await c.run(
+        partitionEstimateSql("sales", "orders", [{ column: "_loaded_at", transform: "month" }]),
+      )
+    ).getRows();
+    expect(byMonth.map(Number)).toEqual([2, 1]);
   });
 });

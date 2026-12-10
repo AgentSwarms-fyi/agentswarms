@@ -347,7 +347,7 @@ describe("performance surfaces", () => {
       "export const MAX_PARTITION_KEYS = 4;",
     );
     expect(fns).toContain(
-      "z.array(z.string().regex(TABLE_NAME)).max(MAX_PARTITION_KEYS).optional()",
+      'z.array(columnName("Partition key")).max(MAX_PARTITION_KEYS).optional()',
     );
     expect(fns).toMatch(/\.max\(MAX_PARTITION_KEYS\)\s*\.optional\(\),\s*\}\)/);
     expect(fns).toContain('action: "lakehouse.partitioning"');

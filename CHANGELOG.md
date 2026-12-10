@@ -16,6 +16,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A table can be partitioned or clustered by a column named with
+  capitals** (R678). The Partition and Layout dialogs list every
+  column, but Apply partitioning and Rewrite now refused a key such as
+  `CustomerID` with the pattern for names this app creates, and the
+  partition count beside the picker never appeared for it. A key is now
+  any column the table has; each is still checked against the table and
+  quoted before any SQL is built. The Lakehouse querying guide gained
+  the fields of both dialogs.
 - **A column named with capitals can be hidden** (R677). A table's
   Security dialog lists every column under "Columns they can't read",
   but Apply security accepted only lower-case names, so a column such as

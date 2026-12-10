@@ -150,6 +150,40 @@ function LakehouseQueryingPage() {
         DuckLake&apos;s own catalog, transforms included, so partitioning applied from the SQL
         editor shows up here too.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "A column (each key)",
+            required: true,
+            limits: "Up to 4 keys, in the order picked; any column the table has, by its own name",
+            example: <C>CustomerID</C>,
+            body: "Click a column to make it the next key; click it again to drop it. A column named with capitals or spaces, as a pipeline or an import keeps it, is a key like any other (R678). A VARIANT, nested value or blob column is greyed out: it cannot be a key.",
+          },
+          {
+            name: "Transform",
+            default: "day for a timestamp or a date, value for anything else",
+            limits:
+              "value or hash bucket for any type; day, month, year for a date or timestamp; hour for a timestamp",
+            body: "What the key writes a file set per: the column's value, or the period or bucket it falls in.",
+          },
+          {
+            name: "Buckets",
+            default: "16",
+            limits: "A whole number from 2 to 1,024",
+            body: "Shown for a hash bucket: how many file sets the column's values are spread over.",
+          },
+          {
+            name: "Apply partitioning",
+            body: (
+              <>
+                Sets the spec; the toast reads <em>Partitioned by …</em>. With no key picked the
+                button reads <strong>Clear partitioning</strong> and resets it. A mount is refused:
+                its partitioning belongs to the source.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
         Partitioning decides which file a new row goes to; <strong>clustering</strong> decides the
         order of what is already there. <strong>Layout</strong> on a table&apos;s toolbar shows what
@@ -169,6 +203,43 @@ function LakehouseQueryingPage() {
         land after it are written in key order when the hourly pass flushes them; clearing the
         layout resets it. A sort set from the SQL editor shows as its own badge.
       </P>
+      <FieldList
+        items={[
+          {
+            name: "Column (each key)",
+            required: true,
+            limits: "1 to 4 keys, in the order clicked; any column with an order, by its own name",
+            example: <C>CustomerID</C>,
+            body: "Click a row of the column table to add it as the next key; the advisor's suggestion has a button that picks it for you. A column named with capitals is a key like any other (R678).",
+          },
+          {
+            name: "Target file size (MB)",
+            default: (
+              <>
+                <C>LAKEHOUSE_CLUSTER_FILE_BYTES</C>, else 128
+              </>
+            ),
+            limits: "More than 0; not capped",
+            body: "How big each range's file is. Fewer, larger files suit tables read in big scans; smaller ones let a lookup open less.",
+          },
+          {
+            name: "Keep clustered",
+            default: "Off",
+            body: "Hands the table to the hourly maintenance pass, which rewrites it when files were written since.",
+          },
+          {
+            name: "Rewrite now",
+            body: (
+              <>
+                Rewrites the table in one transaction; the toast says how long it took, the files
+                before and after, and how many files a lookup on the first key opens now against
+                before. <strong>Forget layout</strong> drops the keys and leaves the files as they
+                are. A mount is refused: its layout belongs to the source.
+              </>
+            ),
+          },
+        ]}
+      />
       <P>
         A repeated SELECT is served from memory and marked <C>cached</C> in the toolbar and in
         history. The cache key includes the catalog snapshot id, so{" "}

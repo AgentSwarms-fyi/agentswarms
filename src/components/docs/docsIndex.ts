@@ -3807,6 +3807,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Querying the lakehouse",
     "description": "Querying files already in your data lake, making queries fast, and running a query on a Spark cluster.",
     "terms": [
+      "CustomerID",
       "LAKEHOUSE_CLUSTER_FILE_BYTES",
       "LAKEHOUSE_MEMORY_LIMIT",
       "LAKEHOUSE_SPARK_QUERY_MINUTES",

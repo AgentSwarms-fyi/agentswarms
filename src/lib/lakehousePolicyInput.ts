@@ -1,5 +1,6 @@
-// What a table's Security dialog may send (R677), one definition for the
-// server function that checks it and the test that holds it.
+// What a table's Security dialog may send (R677), and how any dialog names a
+// column (R678: Partition and Layout), one definition for the server
+// functions that check them and the tests that hold them.
 //
 // FOUND READING THE DIALOG AGAINST THE SERVER. "Columns they can't read" lists
 // every column the table has, and the server checked each name it was sent
@@ -18,6 +19,20 @@ export const POLICY_FILTER_MAX = 4000;
 export const POLICY_MASKED_MAX = 64;
 export const COLUMN_NAME_MAX = 255;
 
+/**
+ * A column of a lakehouse table, named as the table names it (R677, R678).
+ * Unlike a schema or a table, which this app creates, a column keeps whatever
+ * name a pipeline, an import or a quoted CREATE TABLE gave it: CustomerID and
+ * "Order Date" included. Every use checks it against the table's own columns
+ * before any SQL is built, and quotes it with its quotes doubled.
+ */
+export function columnName(label: string) {
+  return z
+    .string()
+    .min(1, `${label}: pick a column`)
+    .max(COLUMN_NAME_MAX, `${label}: a name is up to ${COLUMN_NAME_MAX} characters`);
+}
+
 export const TablePolicyInput = z.object({
   access_token: z.string().min(1),
   schema: z.string().regex(LAKEHOUSE_NAME),
@@ -30,15 +45,7 @@ export const TablePolicyInput = z.object({
     )
     .nullable(),
   masked_columns: z
-    .array(
-      z
-        .string()
-        .min(1)
-        .max(
-          COLUMN_NAME_MAX,
-          `Columns they can't read: a name is up to ${COLUMN_NAME_MAX} characters`,
-        ),
-    )
+    .array(columnName("Columns they can't read"))
     .max(POLICY_MASKED_MAX, `Columns they can't read: up to ${POLICY_MASKED_MAX}`),
   mask_style: z.enum(["null", "hash"]),
 });

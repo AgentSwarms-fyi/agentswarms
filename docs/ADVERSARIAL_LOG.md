@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R678: a column named with capitals could not be a partition or cluster key
+
+**Why this round.** R677's sweep for the same pattern: every validator in `lakehouse.functions.ts` that named a *column* with `TABLE_NAME`. Driven on 8080 at 800px on the R677 test table, `tutorial.r677_probe` (kept for the next build's check).
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Partitioning by such a column was refused | S3 | Partition → CustomerID → **Apply partitioning**: *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. `setLakehousePartitioning` checked both its key forms with the lower-case pattern; the dialog lists every column |
+| Its partition count never appeared | S4 | `estimateLakehousePartitioning` refused the same way, and the dialog shows nothing when the estimate fails, so a key on such a column went without the warning R457 added for specs that cut a table into many small partitions |
+| Clustering by such a column was refused | S3 | Layout → CustomerID → **Rewrite now**: the same refusal from `rewriteLakehouseLayout` |
+
+**What changed.** `columnName(label)` in `src/lib/lakehousePolicyInput.ts`: any name up to 255 characters, refusals naming the dialog's field (*Partition key*, *Cluster key*); R677's hidden columns use it too. The three functions take it. Each already checked its keys against `information_schema` before building SQL (`partitionKeyError`, `rewriteClustered`) and quoted them with quotes doubled, so the pattern added no safety, only the refusal. The querying guide gained field lists for Partition and Layout. `lakehousePolicyColumns.test.ts` (+4), one of them counting partitions on a `CustomerID` and a `month(_loaded_at)` key on the engine; the two pins in `lakehouse.test.ts` and `lakehouseLayout.test.ts` follow the new validators. Mutation-checked: one key put back on the pattern fails the pin.
+
+**Not changed.** Column names in **New table** keep the lower-case rule: the app creates them.
+
 ### 2026-12-10 — R677: a column named with capitals could not be hidden
 
 **Why this round.** The Lakehouse security guide's field-by-field pass, read against the table Security dialog, `setLakehousePolicy` and the masking in `policies.server.ts`, then driven on 8080 at 800px with a test table, `tutorial.r677_probe` (kept to check the fix on the next build).

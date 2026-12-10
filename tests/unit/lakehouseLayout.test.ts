@@ -287,7 +287,7 @@ describe("the wiring", () => {
     const fns = rd("src/utils/lakehouse.functions.ts");
     const slice = fns.slice(fns.indexOf("export const rewriteLakehouseLayout"));
     expect(slice).toContain("schemaRow.lake_source_id || schemaRow.iceberg_catalog_id");
-    expect(slice).toContain("z.array(z.string().regex(TABLE_NAME)).min(1).max(4)");
+    expect(slice).toContain('z.array(columnName("Cluster key")).min(1).max(4)');
     expect(slice).toContain('action: "lakehouse.layout.rewrite"');
     expect(slice).toContain('action: "lakehouse.layout.clear"');
     expect(fns).toContain("clustered_by: await import");
