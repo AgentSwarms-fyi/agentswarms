@@ -7372,6 +7372,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "75",
       "90",
       "95",
+      "=$B$1",
       "=$C2<0",
       "=A1+30",
       "=CEILING(0.0000000001,1)",
@@ -7455,6 +7456,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "grid",
         "text": "Grid sheets",
         "level": 2
+      },
+      {
+        "id": "conditional-formatting",
+        "text": "Conditional formatting",
+        "level": 3
       },
       {
         "id": "tables",

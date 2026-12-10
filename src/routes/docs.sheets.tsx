@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -411,7 +412,9 @@ function SheetsDocsPage() {
         <li>
           <strong>Conditional formatting.</strong> Home → Conditional highlights by value, text,
           date, top or bottom N, average or duplicates, draws data bars, color scales and icon sets,
-          or applies a formula rule such as <C>=$C2&lt;0</C>. Manage rules sets their order.
+          or applies a formula rule such as <C>=$C2&lt;0</C>. Manage rules sets their order. Field
+          by field in{" "}
+          <DocLink to="/docs/sheets#conditional-formatting">Conditional formatting</DocLink> below.
         </li>
         <li>
           <strong>Data validation.</strong> Data → Data validation limits cells to a list (with a
@@ -457,6 +460,103 @@ function SheetsDocsPage() {
           <strong>Keep mine</strong>.
         </li>
       </UL>
+
+      <H3 id="conditional-formatting">Conditional formatting</H3>
+      <P>
+        Select the cells, then <strong>Home</strong>, <strong>Conditional</strong>. A rule applies
+        to the selection as it is when you add it, and a new rule goes to the top of the list, so it
+        wins over older ones where two set the same thing.
+      </P>
+      <Table
+        headers={["In the menu", "What it adds"]}
+        rows={[
+          [
+            "Highlight cells rules",
+            "Greater than, Less than, Between, Equal to, Text that contains, A date occurring, Duplicate values: each opens a dialog for its value and look",
+          ],
+          [
+            "Top/bottom rules",
+            "Top 10 items, Top 10%, Bottom 10 items, Bottom 10% (a dialog for the number); Above average and Below average are added at once",
+          ],
+          ["Data bars", "Blue, Green, Red, Orange, Light blue or Purple, added at once"],
+          [
+            "Color scales",
+            "Green – Yellow – Red, Red – Yellow – Green, Green – White, White – Red or Blue – White – Red, from the lowest value to the highest",
+          ],
+          [
+            "Icon sets",
+            "3 arrows, 3 traffic lights, 3 symbols, 3 flags, 3 stars, 4 arrows or 5 arrows",
+          ],
+          [
+            "New rule with a formula…",
+            <>
+              A formula that is TRUE for the cells to format, such as <C key="f">=$C2&lt;0</C>
+            </>,
+          ],
+          ["Clear rules", "From selected cells, or From the entire sheet"],
+          ["Manage rules…", "Every rule on the sheet, to reorder, re-aim or delete"],
+        ]}
+      />
+      <P>A rule&apos;s dialog is titled by what it checks and says which cells it applies to.</P>
+      <FieldList
+        items={[
+          {
+            name: "Value",
+            body: (
+              <>
+                For Greater than, Less than and Equal to: a number, text, or a formula such as{" "}
+                <C>=$B$1</C> to compare with another cell. Between adds <strong>and</strong> for the
+                upper end.
+              </>
+            ),
+            required: true,
+          },
+          {
+            name: "Text",
+            body: "For Text that contains: the text to look for in each cell.",
+            required: true,
+          },
+          {
+            name: "Dates occurring",
+            body: "Yesterday, Today, Tomorrow, In the last 7 days, Last week, This week, Next week, Last month, This month or Next month, counted from today.",
+            default: "In the last 7 days",
+          },
+          {
+            name: "Format cells that contain",
+            body: "For Duplicate values: Duplicate values, or Unique values (those that appear once).",
+            default: "Duplicate values",
+          },
+          {
+            name: "Number of cells, Percent of cells",
+            body: "For a top or bottom rule: how many cells, or what share of them, to format.",
+            default: "10",
+            limits: "A whole number from 1 to 1000; a percentage from 1 to 100",
+          },
+          {
+            name: "Formula",
+            body: (
+              <>
+                Written for the first cell of the range; it moves with each cell as a copied formula
+                would, and <C>$</C> keeps a part fixed. The <C>=</C> is added if you leave it out.
+              </>
+            ),
+            required: true,
+          },
+          {
+            name: "Format with",
+            body: "Light red fill with dark red text, Yellow fill with dark yellow text, Green fill with dark green text, Light red fill, Red text or Red bold text. A sample under the list shows it.",
+            default: "Light red fill with dark red text",
+          },
+        ]}
+      />
+      <P>
+        <strong>Manage rules…</strong> opens <em>Conditional formatting rules</em>: every rule on
+        the sheet in priority order, each with the cells it applies to. Move one up or down to
+        change which wins, change its <strong>Applies to</strong> (A1 ranges, several separated by
+        commas, such as <C>B2:B40, D2:D40</C>), or delete it. Nothing changes until{" "}
+        <strong>Save rules</strong>, which refuses a range it cannot read:{" "}
+        <em>&ldquo;B2:B&rdquo; is not a range such as B2:B40</em>.
+      </P>
 
       <H2 id="tables">Table sheets</H2>
       <P>

@@ -508,7 +508,7 @@ export const CF_PRESETS: { label: string; style: CfStyle }[] = [
   { label: "Green fill with dark green text", style: { bg: "#C6EFCE", color: "#006100" } },
   { label: "Light red fill", style: { bg: "#FFC7CE" } },
   { label: "Red text", style: { color: "#9C0006" } },
-  { label: "Red border-less bold", style: { color: "#C00000", b: true } },
+  { label: "Red bold text", style: { color: "#C00000", b: true } },
 ];
 
 export const SCALE_PRESETS: { label: string; min: string; mid?: string; max: string }[] = [
