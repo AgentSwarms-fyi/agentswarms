@@ -5,6 +5,7 @@ import {
   Diagram,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -292,6 +293,13 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         passage. <strong>RAG settings &rarr; Chunking &rarr; Chunking mode</strong> decides how that
         tension is resolved for a document.
       </P>
+      <P>
+        The Chunking tab belongs to the knowledge base selected on the page, and is saved with it by{" "}
+        <strong>Save chunking settings</strong>. What is saved cuts every document added to that
+        knowledge base from then on, however it arrives: pasted, uploaded, from a URL or GitHub, or
+        by a scheduled sync. Until it is saved the tab says <em>Not saved yet</em>, and nothing uses
+        what is on screen.
+      </P>
 
       <Shot
         src="/docs-shots/knowledge/chunking.png"
@@ -338,11 +346,62 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         fails, the run reports it rather than quietly writing flat chunks, so a collection never
         disagrees with the mode shown in its own settings.
       </P>
+      <H3 id="chunking-fields">The Chunking tab, field by field</H3>
+      <FieldList
+        items={[
+          {
+            name: "Chunking mode",
+            default: "Flat — one size for both",
+            body: "Flat, Parent-child or Q&A, as in the table above.",
+          },
+          {
+            name: "Parent size (tokens)",
+            default: "1024",
+            limits: "128 to 4096; shown only in Parent-child",
+            body: "What reaches the model. The chunk size below becomes the child, and a child is at most half its parent.",
+          },
+          {
+            name: "Chunking strategy",
+            default: "Paragraph-based",
+            body: (
+              <>
+                Where the text is cut. <strong>Paragraph-based</strong> keeps whole paragraphs
+                together up to the chunk size and splits a longer one at sentences;{" "}
+                <strong>Sentence-based</strong> packs whole sentences, cutting only a sentence
+                longer than a chunk; <strong>Fixed size</strong> cuts every so many characters,
+                mid-word if it falls there. A knowledge base saved with the older{" "}
+                <em>Recursive character</em> or <em>Semantic chunking</em> opens on Paragraph-based,
+                which is what those ran.
+              </>
+            ),
+          },
+          {
+            name: "Chunk size (tokens)",
+            default: "256 (about 1,024 characters)",
+            limits: "64 to 2048",
+            body: "How long a chunk is, counted at four characters a token. In Parent-child it is the child.",
+          },
+          {
+            name: "Chunk overlap (tokens)",
+            default: "40",
+            limits: "0 to half the chunk size",
+            body: "How much of the end of one chunk starts the next, so a sentence cut between two is whole in one of them. 10–20% of the chunk size is usual.",
+          },
+        ]}
+      />
+      <P>
+        A value outside its limits is said under the fields, and{" "}
+        <strong>Save chunking settings</strong> stays off until it fits:{" "}
+        <em>Chunk size: a whole number of tokens from 64 to 2048.</em> The add-document form says
+        what a new document will get, from the saved settings:{" "}
+        <em>Will be chunked using Paragraph-based (256 tokens)</em>.
+      </P>
       <Callout kind="warn" title="Changing the mode does not rewrite existing chunks">
         Re-chunking means paying to embed the whole document again, so it is never automatic. Use
         <strong> Re-index &ldquo;&hellip;&rdquo; with these settings</strong> in the Chunking tab to
-        rebuild a collection under the new mode. Documents added afterwards use the new mode
-        already.
+        rebuild a collection under the new settings; with changes not saved yet it reads{" "}
+        <strong>Save and re-index</strong>, and saves them first. Documents added afterwards use the
+        saved settings already.
       </Callout>
 
       <H2 id="hybrid">Hybrid search and weighting</H2>

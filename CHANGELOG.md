@@ -16,6 +16,21 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A knowledge base keeps its chunk settings, and every document follows
+  them** (R684). The Chunking tab's values were never saved: they went
+  back to their defaults on every reload and reached only documents pasted
+  or uploaded in that visit. A document from a URL, GitHub or a scheduled
+  sync was cut flat at 256 tokens whatever the tab showed, while the tab
+  said its settings applied to "documents added from now on". They are now
+  saved with the knowledge base (**Save chunking settings**) and cut every
+  document added to it, however it arrives. The default is one value
+  everywhere: 256 tokens with 40 overlap, paragraph-based, where the tab
+  used to open on 512 and 50. Chunk size takes 64 to 2048 tokens and
+  overlap up to half of it (the tab offered 8192 and 1024, which the
+  splitter cut down without saying). The strategy list keeps the three
+  that behave differently: Recursive character and Semantic chunking ran
+  the paragraph splitter, and a knowledge base saved with either opens on
+  Paragraph-based.
 - **The Lakehouse table list follows what the editor changes** (R683). A
   CREATE, ALTER or DROP run in the query editor left the list as it was,
   so a table renamed there kept its old name in the list until Refresh.

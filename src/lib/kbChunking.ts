@@ -8,8 +8,11 @@
 // failure waiting for someone to run `npm run build`.
 
 export const CHARS_PER_TOKEN = 4;
-const DEFAULT_CHUNK_TOKENS = 256; // ~1024 chars
-const DEFAULT_OVERLAP_TOKENS = 40; // ~160 chars
+export const DEFAULT_CHUNK_TOKENS = 256; // ~1024 chars
+export const DEFAULT_OVERLAP_TOKENS = 40; // ~160 chars
+/** The chunk sizes the splitter honours; a size outside them is clamped. */
+export const CHUNK_TOKENS_MIN = 64;
+export const CHUNK_TOKENS_MAX = 2048;
 
 export type ChunkStrategy = "fixed" | "sentence" | "paragraph" | "semantic" | "recursive";
 
@@ -20,7 +23,10 @@ export type ChunkOptions = {
 };
 
 function resolveCharBudget(opts: ChunkOptions): { target: number; overlap: number } {
-  const tokens = Math.max(64, Math.min(opts.chunkSize ?? DEFAULT_CHUNK_TOKENS, 2048));
+  const tokens = Math.max(
+    CHUNK_TOKENS_MIN,
+    Math.min(opts.chunkSize ?? DEFAULT_CHUNK_TOKENS, CHUNK_TOKENS_MAX),
+  );
   // Clamp overlap to <=50% of chunk size so prevTail can't dominate the next chunk.
   const overlapCap = Math.floor(tokens / 2);
   const overlapTokens = Math.max(

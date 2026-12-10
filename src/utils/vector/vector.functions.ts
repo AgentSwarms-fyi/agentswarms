@@ -12,7 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { resolveRetrievalSettings } from "@/lib/kbRag";
+import { chunkSettingsJson, chunkSettingsProblem, resolveRetrievalSettings } from "@/lib/kbRag";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
 import { requireSuperadmin } from "@/utils/iam.server";
@@ -326,6 +326,8 @@ export const saveKbRetrievalSettings = createServerFn({ method: "POST" })
         .from("knowledge_bases")
         .update({
           retrieval_settings: {
+            // The chunking saved beside these (R684) is not this form's to drop.
+            ...savedSettings(kb.retrieval_settings),
             mode: data.mode,
             semantic_weight: data.semanticWeight,
             vector_store: data.vectorStore,
@@ -363,6 +365,63 @@ export const saveKbRetrievalSettings = createServerFn({ method: "POST" })
       return { ok: true, moved, movedTo, cleared };
     },
   );
+
+/** The saved settings object, or empty: what a save merges its own keys into. */
+function savedSettings(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === "object" && !Array.isArray(raw)
+    ? { ...(raw as Record<string, unknown>) }
+    : {};
+}
+
+/**
+ * Save how a knowledge base's documents are cut (R684). Kept beside its
+ * retrieval settings, and read by every way a document arrives: pasted or
+ * uploaded, from a URL or GitHub, or synced. Nothing is re-embedded here; the
+ * Chunking tab's re-index does that.
+ */
+export const saveKbChunkSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        knowledgeBaseId: z.string().uuid(),
+        mode: z.enum(["flat", "parent_child", "qa"]),
+        strategy: z.enum(["paragraph", "sentence", "fixed"]),
+        chunkSize: z.number(),
+        chunkOverlap: z.number(),
+        parentSize: z.number(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: false; error: string } | { ok: true }> => {
+    const { knowledgeBaseId, ...settings } = data;
+    const problem = chunkSettingsProblem(settings);
+    if (problem) return { ok: false, error: problem };
+    const { supabase } = context;
+    // Read and written under the caller's client: a collection they cannot
+    // change (someone else's, or a sample) is refused by its row policy.
+    const { data: kb } = await supabase
+      .from("knowledge_bases")
+      .select("id, retrieval_settings")
+      .eq("id", knowledgeBaseId)
+      .maybeSingle();
+    if (!kb) return { ok: false, error: "Knowledge base not found" };
+    const { data: updated, error } = await supabase
+      .from("knowledge_bases")
+      .update({
+        retrieval_settings: {
+          ...savedSettings(kb.retrieval_settings),
+          chunking: chunkSettingsJson(settings),
+        },
+      })
+      .eq("id", kb.id)
+      .select("id");
+    if (error) return { ok: false, error: error.message };
+    if (!updated?.length) {
+      return { ok: false, error: "Only the knowledge base's owner can change how it is chunked" };
+    }
+    return { ok: true };
+  });
 /**
  * Which store this deployment searches, for anybody who may open a knowledge
  * base — not just an operator.

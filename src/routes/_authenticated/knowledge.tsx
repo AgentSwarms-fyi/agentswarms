@@ -78,17 +78,28 @@ import {
 } from "@/utils/tools/kbEmbed.functions";
 import {
   forgetVectors,
+  saveKbChunkSettings,
   saveKbRetrievalSettings,
   vectorStoreBrief,
 } from "@/utils/vector/vector.functions";
 import { formatDistanceToNow } from "date-fns";
 import { Slider } from "@/components/ui/slider";
 import {
+  CHUNK_STRATEGY_CHOICES,
+  chunkSettingsJson,
+  chunkSettingsProblem,
+  DEFAULT_CHUNK_SETTINGS,
+  PARENT_TOKENS_MAX,
+  PARENT_TOKENS_MIN,
+  resolveChunkSettings,
   type ChunkMode,
+  type ChunkSettings,
+  type ChunkStrategyChoice,
   type RetrievalMode,
   type VectorStoreChoice,
   resolveRetrievalSettings,
 } from "@/lib/kbRag";
+import { CHUNK_TOKENS_MAX, CHUNK_TOKENS_MIN } from "@/lib/kbChunking";
 import { reportFailure } from "@/lib/silentFailureNet";
 import { StarButton } from "@/components/StarButton";
 import { useRecordOpened } from "@/hooks/use-object-marks";
@@ -113,6 +124,8 @@ type KnowledgeBase = {
   created_at: string;
   is_sample?: boolean;
   user_id?: string | null;
+  /** How it is searched, and under `chunking` how its documents are cut (R684). */
+  retrieval_settings?: unknown;
 };
 type KnowledgeDoc = {
   id: string;
@@ -264,14 +277,6 @@ const EMBED_PROVIDERS: { id: string; label: string; models: string[] }[] = [
  */
 const DEFAULT_EMBED_PROVIDER = "openrouter";
 
-const CHUNKING_STRATEGIES = [
-  { value: "fixed", label: "Fixed size" },
-  { value: "sentence", label: "Sentence-based" },
-  { value: "paragraph", label: "Paragraph-based" },
-  { value: "semantic", label: "Semantic chunking" },
-  { value: "recursive", label: "Recursive character" },
-];
-
 function KnowledgePage() {
   const { user } = useAuth();
   const embedFn = useServerFn(embedKbDocuments);
@@ -281,6 +286,7 @@ function KnowledgePage() {
   const forgetVectorsFn = useServerFn(forgetVectors);
   const storeBriefFn = useServerFn(vectorStoreBrief);
   const saveRetrievalFn = useServerFn(saveKbRetrievalSettings);
+  const saveChunkingFn = useServerFn(saveKbChunkSettings);
   const [storeBrief, setStoreBrief] = useState<{
     kind: string;
     external: boolean;
@@ -391,15 +397,33 @@ function KnowledgePage() {
   const [probing, setProbing] = useState(false);
   const [openrouterAvailable, setOpenrouterAvailable] = useState<boolean | null>(null);
   const [customEmbedModel, setCustomEmbedModel] = useState("");
-  const [chunkStrategy, setChunkStrategy] = useState("recursive");
-  const [chunkSize, setChunkSize] = useState(512);
-  const [chunkOverlap, setChunkOverlap] = useState(50);
+  // The Chunking tab's form. It opens on what the selected knowledge base
+  // saved (R684); `savedChunking` is that saved value, which is what cuts
+  // every document added to it.
+  const [chunkStrategy, setChunkStrategy] = useState<ChunkStrategyChoice>(
+    DEFAULT_CHUNK_SETTINGS.strategy,
+  );
+  const [chunkSize, setChunkSize] = useState(DEFAULT_CHUNK_SETTINGS.chunkSize);
+  const [chunkOverlap, setChunkOverlap] = useState(DEFAULT_CHUNK_SETTINGS.chunkOverlap);
+  const [savedChunking, setSavedChunking] = useState<ChunkSettings>(DEFAULT_CHUNK_SETTINGS);
+  const [savingChunking, setSavingChunking] = useState(false);
   const [autoEmbed, setAutoEmbed] = useState(true);
   // How a document becomes rows: flat | parent_child | qa. Applied to documents
   // added AFTER the change — existing chunks keep whatever they were built with
   // until they are re-embedded, which the UI says out loud.
-  const [chunkMode, setChunkMode] = useState<ChunkMode>("flat");
-  const [parentChunkSize, setParentChunkSize] = useState(1024);
+  const [chunkMode, setChunkMode] = useState<ChunkMode>(DEFAULT_CHUNK_SETTINGS.mode);
+  const [parentChunkSize, setParentChunkSize] = useState(DEFAULT_CHUNK_SETTINGS.parentSize);
+  const formChunking: ChunkSettings = {
+    mode: chunkMode,
+    strategy: chunkStrategy,
+    chunkSize,
+    chunkOverlap,
+    parentSize: parentChunkSize,
+  };
+  const chunkProblem = chunkSettingsProblem(formChunking);
+  const chunkingChanged = (Object.keys(formChunking) as (keyof ChunkSettings)[]).some(
+    (k) => formChunking[k] !== savedChunking[k],
+  );
   // Retrieval settings belong to the knowledge base, not the document.
   const [retrievalMode, setRetrievalMode] = useState<RetrievalMode>("semantic");
   const [semanticWeight, setSemanticWeight] = useState(0.7);
@@ -561,6 +585,17 @@ function KnowledgePage() {
     setSemanticWeight(r.mode === "hybrid" ? r.semanticWeight : 0.7);
     setVectorStoreChoice(r.vectorStore);
     setSavedVectorStore(r.vectorStore);
+    // The same for chunking: the form opens on what this base saved (R684).
+    const c = resolveChunkSettings(
+      (selectedBase as { retrieval_settings?: { chunking?: unknown } | null }).retrieval_settings
+        ?.chunking,
+    );
+    setSavedChunking(c);
+    setChunkMode(c.mode);
+    setChunkStrategy(c.strategy);
+    setChunkSize(c.chunkSize);
+    setChunkOverlap(c.chunkOverlap);
+    setParentChunkSize(c.parentSize);
   }, [selectedBase]);
 
   async function loadBases() {
@@ -573,8 +608,51 @@ function KnowledgePage() {
     setBasesLoaded(true);
   }
 
+  /**
+   * Save the Chunking tab onto the selected knowledge base (R684). True when
+   * the saved settings now match the form.
+   */
+  async function saveChunking(): Promise<boolean> {
+    if (!selectedBase || chunkProblem) return false;
+    setSavingChunking(true);
+    try {
+      const r = await saveChunkingFn({
+        data: { knowledgeBaseId: selectedBase.id, ...formChunking },
+      });
+      if (!r.ok) {
+        toast.error(r.error);
+        return false;
+      }
+      const saved = { ...formChunking };
+      setSavedChunking(saved);
+      // The list keeps the saved value too, so choosing this base again opens
+      // on it. selectedBase itself is left as it is: replacing it would reset
+      // any retrieval change not saved yet.
+      const id = selectedBase.id;
+      setBases((bs) =>
+        bs.map((b) => {
+          if (b.id !== id) return b;
+          const rs =
+            b.retrieval_settings && typeof b.retrieval_settings === "object"
+              ? (b.retrieval_settings as Record<string, unknown>)
+              : {};
+          return { ...b, retrieval_settings: { ...rs, chunking: chunkSettingsJson(saved) } };
+        }),
+      );
+      toast.success(`Chunking saved for “${selectedBase.name}”`);
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Chunking was not saved");
+      return false;
+    } finally {
+      setSavingChunking(false);
+    }
+  }
+
   async function reindexWithCurrentSettings() {
     if (!selectedBase) return;
+    // Re-index with what is saved, so the knowledge base and its chunks agree.
+    if (chunkingChanged && !(await saveChunking())) return;
     setReindexing(true);
     const t = toast.loading("Re-indexing with the current chunking settings\u2026");
     try {
@@ -929,12 +1007,9 @@ function KnowledgePage() {
     const meta = {
       embedding_model: effectiveEmbedModel,
       embedding_provider: embedProvider,
-      chunk_strategy: chunkStrategy,
-      chunk_size: chunkSize,
-      chunk_overlap: chunkOverlap,
       auto_embed: autoEmbed,
-      chunk_mode: chunkMode,
-      parent_chunk_size: parentChunkSize,
+      // How it is cut is not stamped here: the knowledge base's saved chunking
+      // applies, the same as for a URL, GitHub or a sync (R684).
     };
 
     // Combined: paste + uploaded files
@@ -1448,118 +1523,146 @@ function KnowledgePage() {
                     </TabsContent>
 
                     <TabsContent value="chunking" className="space-y-4 mt-4">
-                      <div className="space-y-2">
-                        <Label>Chunking mode</Label>
-                        <Select
-                          value={chunkMode}
-                          onValueChange={(v) => setChunkMode(v as ChunkMode)}
-                        >
-                          <SelectTrigger aria-label="Chunking mode">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="flat">Flat &mdash; one size for both</SelectItem>
-                            <SelectItem value="parent_child">
-                              Parent-child &mdash; match small, read large
-                            </SelectItem>
-                            <SelectItem value="qa">
-                              Q&amp;A &mdash; index generated questions
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                          {chunkMode === "flat"
-                            ? "The chunk that matches is the text the model reads. Best for short documents."
-                            : chunkMode === "parent_child"
-                              ? "Small chunks are embedded so matching stays precise; the surrounding parent is what reaches the model. Best for long reference documents."
-                              : "An LLM writes question/answer pairs and the QUESTION is embedded, so a user question is compared against a question. Costs one model call per passage at index time."}
+                      {!selectedBase ? (
+                        <p className="text-sm text-muted-foreground">
+                          Select a knowledge base to set how its documents are chunked.
                         </p>
-                      </div>
-                      {chunkMode === "parent_child" && (
-                        <div className="space-y-2">
-                          <Label>Parent size (tokens)</Label>
-                          <Input
-                            aria-label="Parent size (tokens)"
-                            type="number"
-                            value={parentChunkSize}
-                            onChange={(e) => setParentChunkSize(Number(e.target.value))}
-                            min={128}
-                            max={4096}
-                          />
+                      ) : (
+                        <>
+                          <div className="space-y-2">
+                            <Label>Chunking mode</Label>
+                            <Select
+                              value={chunkMode}
+                              onValueChange={(v) => setChunkMode(v as ChunkMode)}
+                            >
+                              <SelectTrigger aria-label="Chunking mode">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="flat">Flat &mdash; one size for both</SelectItem>
+                                <SelectItem value="parent_child">
+                                  Parent-child &mdash; match small, read large
+                                </SelectItem>
+                                <SelectItem value="qa">
+                                  Q&amp;A &mdash; index generated questions
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                              {chunkMode === "flat"
+                                ? "The chunk that matches is the text the model reads. Best for short documents."
+                                : chunkMode === "parent_child"
+                                  ? "Small chunks are embedded so matching stays precise; the surrounding parent is what reaches the model. Best for long reference documents."
+                                  : "An LLM writes question/answer pairs and the QUESTION is embedded, so a user question is compared against a question. Costs one model call per passage at index time."}
+                            </p>
+                          </div>
+                          {chunkMode === "parent_child" && (
+                            <div className="space-y-2">
+                              <Label>Parent size (tokens)</Label>
+                              <Input
+                                aria-label="Parent size (tokens)"
+                                type="number"
+                                value={parentChunkSize}
+                                onChange={(e) => setParentChunkSize(Number(e.target.value))}
+                                min={PARENT_TOKENS_MIN}
+                                max={PARENT_TOKENS_MAX}
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                The chunk size below becomes the CHILD size &mdash; what gets
+                                embedded. A child is capped at half the parent, so leave clear space
+                                between the two.
+                              </p>
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            <Label>Chunking strategy</Label>
+                            <Select
+                              value={chunkStrategy}
+                              onValueChange={(v) => setChunkStrategy(v as ChunkStrategyChoice)}
+                            >
+                              <SelectTrigger aria-label="Chunking strategy">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {CHUNK_STRATEGY_CHOICES.map((s) => (
+                                  <SelectItem key={s.value} value={s.value}>
+                                    {s.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>Chunk size (tokens)</Label>
+                              <Input
+                                aria-label="Chunk size (tokens)"
+                                type="number"
+                                value={chunkSize}
+                                onChange={(e) => setChunkSize(Number(e.target.value))}
+                                min={CHUNK_TOKENS_MIN}
+                                max={CHUNK_TOKENS_MAX}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label>Chunk overlap (tokens)</Label>
+                              <Input
+                                aria-label="Chunk overlap (tokens)"
+                                type="number"
+                                value={chunkOverlap}
+                                onChange={(e) => setChunkOverlap(Number(e.target.value))}
+                                min={0}
+                                max={Math.floor(chunkSize / 2)}
+                              />
+                            </div>
+                          </div>
                           <p className="text-xs text-muted-foreground">
-                            The chunk size below becomes the CHILD size &mdash; what gets embedded.
-                            A child is capped at half the parent, so leave clear space between the
-                            two.
+                            Chunk size {CHUNK_TOKENS_MIN} to {CHUNK_TOKENS_MAX} tokens. Overlap
+                            carries the end of one chunk into the next, up to half the chunk;
+                            10&ndash;20% is usual.
                           </p>
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        <Label>Chunking strategy</Label>
-                        <Select value={chunkStrategy} onValueChange={setChunkStrategy}>
-                          <SelectTrigger aria-label="Chunking strategy">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {CHUNKING_STRATEGIES.map((s) => (
-                              <SelectItem key={s.value} value={s.value}>
-                                {s.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Chunk size (tokens)</Label>
-                          <Input
-                            aria-label="Chunk size (tokens)"
-                            type="number"
-                            value={chunkSize}
-                            onChange={(e) => setChunkSize(Number(e.target.value))}
-                            min={64}
-                            max={8192}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Chunk overlap (tokens)</Label>
-                          <Input
-                            aria-label="Chunk overlap (tokens)"
-                            type="number"
-                            value={chunkOverlap}
-                            onChange={(e) => setChunkOverlap(Number(e.target.value))}
-                            min={0}
-                            max={1024}
-                          />
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Overlap ensures context continuity between chunks. Typically 10-20% of chunk
-                        size.
-                      </p>
-                      <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                        <p>
-                          These settings apply to documents added from now on. Documents that are
-                          already embedded keep the chunks they were built with &mdash; changing the
-                          mode does not rewrite them, because re-chunking means paying to embed the
-                          whole document again.
-                        </p>
-                        {selectedBase && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="max-w-full"
-                            title={`Re-index \u201C${selectedBase.name}\u201D with these settings`}
-                            disabled={reindexing}
-                            onClick={reindexWithCurrentSettings}
-                          >
-                            <span className="truncate">
-                              {reindexing
-                                ? "Re-indexing\u2026"
-                                : `Re-index \u201C${selectedBase.name}\u201D with these settings`}
+                          {chunkProblem && (
+                            <p className="text-xs text-destructive" role="alert">
+                              {chunkProblem}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              size="sm"
+                              disabled={savingChunking || !!chunkProblem || !chunkingChanged}
+                              onClick={() => void saveChunking()}
+                            >
+                              {savingChunking ? "Saving\u2026" : "Save chunking settings"}
+                            </Button>
+                            <span className="text-xs text-muted-foreground">
+                              {chunkingChanged ? "Not saved yet." : "Saved."}
                             </span>
-                          </Button>
-                        )}
-                      </div>
+                          </div>
+                          <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                            <p>
+                              Saved with &ldquo;{selectedBase.name}&rdquo;, these cut every document
+                              added to it from now on: pasted, uploaded, from a URL or GitHub, or
+                              synced. Documents that are already embedded keep the chunks they were
+                              built with &mdash; changing the settings does not rewrite them,
+                              because re-chunking means paying to embed the whole document again.
+                            </p>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="max-w-full"
+                              title={`Re-index \u201C${selectedBase.name}\u201D with these settings`}
+                              disabled={reindexing || savingChunking || !!chunkProblem}
+                              onClick={reindexWithCurrentSettings}
+                            >
+                              <span className="truncate">
+                                {reindexing
+                                  ? "Re-indexing\u2026"
+                                  : `${chunkingChanged ? "Save and re-index" : "Re-index"} \u201C${selectedBase.name}\u201D with these settings`}
+                              </span>
+                            </Button>
+                          </div>
+                        </>
+                      )}
                     </TabsContent>
 
                     <TabsContent value="retrieval" className="space-y-4 mt-4">
@@ -2018,9 +2121,18 @@ function KnowledgePage() {
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <Layers className="h-3 w-3" />
                               Will be chunked using{" "}
-                              {CHUNKING_STRATEGIES.find((s) => s.value === chunkStrategy)?.label} (
-                              {chunkSize} tokens) and embedded with{" "}
-                              {currentEmbeddingDef?.label || embeddingModel}
+                              {
+                                CHUNK_STRATEGY_CHOICES.find(
+                                  (s) => s.value === savedChunking.strategy,
+                                )?.label
+                              }{" "}
+                              ({savedChunking.chunkSize} tokens
+                              {savedChunking.mode === "parent_child"
+                                ? `, in parents of ${savedChunking.parentSize}`
+                                : savedChunking.mode === "qa"
+                                  ? ", as questions and answers"
+                                  : ""}
+                              ) and embedded with {currentEmbeddingDef?.label || embeddingModel}
                             </div>
                             <Button onClick={addDoc} disabled={uploading} className="w-full">
                               {uploading ? (

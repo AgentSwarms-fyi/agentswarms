@@ -109,6 +109,22 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R684: the Chunking tab was never saved
+
+**Why this round.** A field-by-field pass of the knowledge indexing guide against the RAG settings dialog (`knowledge.tsx`), the splitter (`lib/kbChunking.ts`, `lib/kbRag.ts`) and every ingest path.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The Chunking tab was page state | S2 | Mode, strategy, sizes and overlap were `useState` with no save: they went back to Flat, Recursive character, 512 and 50 on every reload, and a second browser saw the defaults. They reached a document only through `addDoc`'s metadata, so only what was pasted or uploaded in the same visit |
+| Sources never read them | S2 | `ingest-url`, `ingest-github` and the scheduled sync write no chunk metadata, so their documents were cut by the splitter's own default: flat, 256 tokens, 40 overlap. A knowledge base set to Parent-child or Q&A in the tab got flat chunks from every source, while the tab said *These settings apply to documents added from now on* |
+| Two defaults | S1 | The tab opened on 512/50, the splitter's default is 256/40. A 512-token chunk is about 2,048 characters, over the 1,600 characters per chunk a citation carries, so dialog-added chunks reached the model cut short |
+| Limits the splitter overruled | S1 | Chunk size took up to 8192 and overlap 1024; the splitter clamps a chunk to 2048 and the overlap to half of it, silently |
+| Three strategies, one behaviour | S1 | *Recursive character* calls the paragraph splitter and *Semantic chunking* falls through to recursive, so they did exactly what *Paragraph-based* does |
+
+**What changed.** `ChunkSettings`, `DEFAULT_CHUNK_SETTINGS` (the splitter's 256/40, paragraph, parent 1024), `resolveChunkSettings`, `chunkSettingsProblem` and `CHUNK_STRATEGY_CHOICES` in `lib/kbRag.ts`. A knowledge base saves them under `retrieval_settings.chunking` through `saveKbChunkSettings`, which refuses out-of-range values in words and a row the caller cannot change; the retrieval save now keeps the chunking it does not own, and the chunking save the retrieval keys. `embedAndStoreDocuments` reads each knowledge base's saved settings once per batch and uses them for any document without its own (`readDocSettings(meta, kb)`), so every ingest path follows them. The tab opens on the saved value, says *Not saved yet* until **Save chunking settings**, states the rule under the fields, and re-index saves first (**Save and re-index**). New documents are no longer stamped with the form's values. `kbChunkSettings.test.ts` (18).
+
+**Not changed.** Documents already embedded keep their chunks until re-indexed. The Embedding tab's provider and model are still chosen per visit; each document records the model it was embedded with, which is what retrieval reads. The guide's Chunking screenshot shows the old options until it is retaken on the next build.
+
 ### 2026-12-10 — R683: the table list after a statement in the editor
 
 **Why this round.** Found checking R679 and R680 on 8080 (UI test results, same date). The rename the card for `tutorial."R679Probe"` suggests ran, and the object explorer went on listing *R679Probe*; after the two test tables were dropped, it listed both until Refresh was pressed.

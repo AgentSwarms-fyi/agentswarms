@@ -6,7 +6,14 @@
 // later. A disagreement between them does not throw, it just quietly retrieves
 // the wrong text, so the rules live in one place that can be tested directly.
 
-import { chunkText, type ChunkStrategy } from "@/lib/kbChunking";
+import {
+  CHUNK_TOKENS_MAX,
+  CHUNK_TOKENS_MIN,
+  chunkText,
+  DEFAULT_CHUNK_TOKENS,
+  DEFAULT_OVERLAP_TOKENS,
+  type ChunkStrategy,
+} from "@/lib/kbChunking";
 
 /**
  * How a document is turned into embedded rows.
@@ -42,6 +49,130 @@ export type ParentChildOptions = {
 
 export const DEFAULT_PARENT_TOKENS = 1024;
 export const DEFAULT_CHILD_TOKENS = 200;
+/** The parent sizes chunkParentChild honours; outside them it clamps. */
+export const PARENT_TOKENS_MIN = 128;
+export const PARENT_TOKENS_MAX = 4096;
+
+// ── A knowledge base's chunk settings (R684) ─────────────────────────────────
+//
+// FOUND IN R684. The Chunking tab's values lived in the page's state: never
+// saved, back to their defaults on every reload, and reaching only documents
+// pasted or uploaded in that visit. A document from a URL, GitHub or a
+// scheduled sync carried none and was cut at the splitter's own default (256
+// tokens, flat), while the tab showed 512 and said its settings applied to
+// "documents added from now on". They are now saved with the knowledge base,
+// under `retrieval_settings.chunking`, and the indexing path reads them for
+// every document that does not carry its own.
+
+/**
+ * The splitters that behave differently. "Recursive character" and "Semantic
+ * chunking" were offered as well and ran the paragraph splitter, so three
+ * choices did one thing; a saved `recursive` or `semantic` reads as paragraph.
+ */
+export const CHUNK_STRATEGY_CHOICES = [
+  { value: "paragraph", label: "Paragraph-based" },
+  { value: "sentence", label: "Sentence-based" },
+  { value: "fixed", label: "Fixed size" },
+] as const;
+export type ChunkStrategyChoice = (typeof CHUNK_STRATEGY_CHOICES)[number]["value"];
+
+export type ChunkSettings = {
+  mode: ChunkMode;
+  strategy: ChunkStrategyChoice;
+  /** Tokens per chunk; in parent-child, the child's size. */
+  chunkSize: number;
+  /** Tokens repeated from the previous chunk, at most half the chunk. */
+  chunkOverlap: number;
+  /** Tokens per parent, read only in parent-child. */
+  parentSize: number;
+};
+
+/** One default for every way a document arrives. */
+export const DEFAULT_CHUNK_SETTINGS: ChunkSettings = {
+  mode: "flat",
+  strategy: "paragraph",
+  chunkSize: DEFAULT_CHUNK_TOKENS,
+  chunkOverlap: DEFAULT_OVERLAP_TOKENS,
+  parentSize: DEFAULT_PARENT_TOKENS,
+};
+
+function strategyChoice(v: unknown): ChunkStrategyChoice | null {
+  if (v === "recursive" || v === "semantic") return "paragraph";
+  return CHUNK_STRATEGY_CHOICES.some((c) => c.value === v) ? (v as ChunkStrategyChoice) : null;
+}
+
+/**
+ * The chunk settings saved on a knowledge base (`retrieval_settings.chunking`),
+ * with the default for anything missing or unreadable. Sizes are kept inside
+ * what the splitter honours, so what is shown is what is done.
+ */
+export function resolveChunkSettings(raw: unknown): ChunkSettings {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const num = (v: unknown, fallback: number) => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? Math.floor(n) : fallback;
+  };
+  const chunkSize = Math.min(
+    CHUNK_TOKENS_MAX,
+    Math.max(CHUNK_TOKENS_MIN, num(o.chunk_size, DEFAULT_CHUNK_SETTINGS.chunkSize)),
+  );
+  return {
+    mode: isChunkMode(o.mode) ? o.mode : DEFAULT_CHUNK_SETTINGS.mode,
+    strategy: strategyChoice(o.strategy) ?? DEFAULT_CHUNK_SETTINGS.strategy,
+    chunkSize,
+    chunkOverlap: Math.min(
+      Math.floor(chunkSize / 2),
+      Math.max(0, num(o.chunk_overlap, DEFAULT_CHUNK_SETTINGS.chunkOverlap)),
+    ),
+    parentSize: Math.min(
+      PARENT_TOKENS_MAX,
+      Math.max(PARENT_TOKENS_MIN, num(o.parent_size, DEFAULT_CHUNK_SETTINGS.parentSize)),
+    ),
+  };
+}
+
+/** The jsonb a knowledge base stores its chunk settings as. */
+export function chunkSettingsJson(s: ChunkSettings) {
+  return {
+    mode: s.mode,
+    strategy: s.strategy,
+    chunk_size: s.chunkSize,
+    chunk_overlap: s.chunkOverlap,
+    parent_size: s.parentSize,
+  };
+}
+
+/**
+ * Why these settings cannot be saved, in words, or null. The splitter would
+ * clamp each of these quietly; saving refuses them instead, so the number on
+ * screen is the one that cuts the text.
+ */
+export function chunkSettingsProblem(s: ChunkSettings): string | null {
+  const whole = (n: number) => Number.isInteger(n);
+  if (!whole(s.chunkSize) || s.chunkSize < CHUNK_TOKENS_MIN || s.chunkSize > CHUNK_TOKENS_MAX) {
+    return `Chunk size: a whole number of tokens from ${CHUNK_TOKENS_MIN} to ${CHUNK_TOKENS_MAX}.`;
+  }
+  if (
+    !whole(s.chunkOverlap) ||
+    s.chunkOverlap < 0 ||
+    s.chunkOverlap > Math.floor(s.chunkSize / 2)
+  ) {
+    return `Chunk overlap: a whole number of tokens from 0 to half the chunk size (${Math.floor(s.chunkSize / 2)}).`;
+  }
+  if (s.mode === "parent_child") {
+    if (
+      !whole(s.parentSize) ||
+      s.parentSize < PARENT_TOKENS_MIN ||
+      s.parentSize > PARENT_TOKENS_MAX
+    ) {
+      return `Parent size: a whole number of tokens from ${PARENT_TOKENS_MIN} to ${PARENT_TOKENS_MAX}.`;
+    }
+    if (s.chunkSize > Math.floor(s.parentSize / 2)) {
+      return `Chunk size: in parent-child it is the child, at most half the parent (${Math.floor(s.parentSize / 2)}).`;
+    }
+  }
+  return null;
+}
 
 /**
  * Split into parents, then split each parent into children.
@@ -52,7 +183,11 @@ export const DEFAULT_CHILD_TOKENS = 200;
  * would not contain the text that caused the match.
  */
 export function chunkParentChild(raw: string, opts: ParentChildOptions = {}): ParentChild[] {
-  const parentTokens = clampInt(opts.parentTokens ?? DEFAULT_PARENT_TOKENS, 128, 4096);
+  const parentTokens = clampInt(
+    opts.parentTokens ?? DEFAULT_PARENT_TOKENS,
+    PARENT_TOKENS_MIN,
+    PARENT_TOKENS_MAX,
+  );
   // A child must be smaller than its parent, or "parent-child" is just "flat"
   // with extra rows. When callers ask for the impossible, halve the parent
   // rather than silently producing one child per parent.

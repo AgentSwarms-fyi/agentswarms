@@ -3569,6 +3569,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "chunking-fields",
+        "text": "The Chunking tab, field by field",
+        "level": 3
+      },
+      {
         "id": "hybrid",
         "text": "Hybrid search and weighting",
         "level": 2

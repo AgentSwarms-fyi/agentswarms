@@ -25,7 +25,14 @@ import {
 // Re-exported for server callers that already import them from here.
 export { chunkText };
 export type { ChunkOptions, ChunkStrategy };
-import { chunkParentChild, isChunkMode, type ChunkMode, DEFAULT_PARENT_TOKENS } from "@/lib/kbRag";
+import {
+  chunkParentChild,
+  DEFAULT_CHUNK_SETTINGS,
+  isChunkMode,
+  resolveChunkSettings,
+  type ChunkMode,
+  type ChunkSettings,
+} from "@/lib/kbRag";
 import { generateQaPairs, qaTarget } from "./kbQa.server";
 import {
   externalStoreConfigured,
@@ -194,7 +201,16 @@ export type EmbedDocInput = {
   metadata?: Record<string, any> | null;
 };
 
-function readDocSettings(meta: Record<string, unknown> | null | undefined): {
+/**
+ * How one document is cut: what its own metadata says, else what its knowledge
+ * base saved (R684), else the default. Re-indexing writes the settings it used
+ * onto each document; a document from a URL, GitHub or a sync carries none, so
+ * it follows its knowledge base.
+ */
+export function readDocSettings(
+  meta: Record<string, unknown> | null | undefined,
+  kb: ChunkSettings = DEFAULT_CHUNK_SETTINGS,
+): {
   model: string;
   chunk: ChunkOptions;
   mode: ChunkMode;
@@ -204,24 +220,41 @@ function readDocSettings(meta: Record<string, unknown> | null | undefined): {
   const rawModel = typeof m.embedding_model === "string" ? (m.embedding_model as string) : "";
   const model = SUPPORTED_EMBED_MODELS.has(rawModel) ? rawModel : DEFAULT_EMBED_MODEL;
   const strategy =
-    typeof m.chunk_strategy === "string" ? (m.chunk_strategy as ChunkStrategy) : undefined;
-  const chunkSize = typeof m.chunk_size === "number" ? (m.chunk_size as number) : undefined;
+    typeof m.chunk_strategy === "string" ? (m.chunk_strategy as ChunkStrategy) : kb.strategy;
+  const chunkSize = typeof m.chunk_size === "number" ? (m.chunk_size as number) : kb.chunkSize;
   const chunkOverlap =
-    typeof m.chunk_overlap === "number" ? (m.chunk_overlap as number) : undefined;
-  const mode: ChunkMode = isChunkMode(m.chunk_mode) ? m.chunk_mode : "flat";
+    typeof m.chunk_overlap === "number" ? (m.chunk_overlap as number) : kb.chunkOverlap;
+  const mode: ChunkMode = isChunkMode(m.chunk_mode) ? m.chunk_mode : kb.mode;
   const parentSize =
-    typeof m.parent_chunk_size === "number"
-      ? (m.parent_chunk_size as number)
-      : DEFAULT_PARENT_TOKENS;
+    typeof m.parent_chunk_size === "number" ? (m.parent_chunk_size as number) : kb.parentSize;
   return { model, chunk: { strategy, chunkSize, chunkOverlap }, mode, parentSize };
+}
+
+/** Each knowledge base's saved chunk settings, by id; the default where unread. */
+async function chunkSettingsFor(
+  sb: SupabaseClient<Database>,
+  kbIds: string[],
+): Promise<Map<string, ChunkSettings>> {
+  const out = new Map<string, ChunkSettings>();
+  if (kbIds.length === 0) return out;
+  const { data } = await sb
+    .from("knowledge_bases")
+    .select("id, retrieval_settings")
+    .in("id", kbIds);
+  for (const row of data ?? []) {
+    const rs = row.retrieval_settings as { chunking?: unknown } | null;
+    out.set(row.id, resolveChunkSettings(rs?.chunking));
+  }
+  return out;
 }
 
 export async function embedAndStoreDocuments(opts: {
   sb: SupabaseClient<Database>;
   docs: EmbedDocInput[];
   openaiKey: string;
-  // Optional override (used by ingest routes that don't have per-doc metadata yet).
-  defaults?: { model?: string; chunk?: ChunkOptions };
+  // The model for documents that name none. How a document is cut comes from
+  // its own metadata, else its knowledge base's saved settings (R684).
+  defaults?: { model?: string };
   // Attribute embedding gateway calls to this user in execution_traces.
   userId?: string | null;
   surface?: string;
@@ -289,6 +322,8 @@ export async function embedAndStoreDocuments(opts: {
   /** Per-document notes surfaced to the caller (e.g. Q&A generation failures). */
   const warnings: string[] = [];
 
+  const kbChunking = await chunkSettingsFor(sb, [...new Set(docs.map((d) => d.knowledge_base_id))]);
+
   for (const d of docs) {
     const text = (d.content || "").trim();
     // Always queue the doc for chunk replacement — even when content is now
@@ -296,13 +331,12 @@ export async function embedAndStoreDocuments(opts: {
     // the previous version would survive forever as ghost rows.
     docIdsToReplace.push(d.id);
     if (!text) continue;
-    const perDoc = readDocSettings(d.metadata);
+    const perDoc = readDocSettings(
+      d.metadata,
+      kbChunking.get(d.knowledge_base_id) ?? DEFAULT_CHUNK_SETTINGS,
+    );
     const model = perDoc.model || opts.defaults?.model || DEFAULT_EMBED_MODEL;
-    const chunkOpts: ChunkOptions = {
-      strategy: perDoc.chunk.strategy ?? opts.defaults?.chunk?.strategy,
-      chunkSize: perDoc.chunk.chunkSize ?? opts.defaults?.chunk?.chunkSize,
-      chunkOverlap: perDoc.chunk.chunkOverlap ?? opts.defaults?.chunk?.chunkOverlap,
-    };
+    const chunkOpts: ChunkOptions = perDoc.chunk;
     const base = {
       document_id: d.id,
       knowledge_base_id: d.knowledge_base_id,
