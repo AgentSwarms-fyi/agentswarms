@@ -4,8 +4,10 @@
 // audit events — the lakehouse has no side door.
 import { z } from "zod";
 import {
-  LAKEHOUSE_NAME,
   columnName,
+  LAKEHOUSE_TABLE_NAME,
+  schemaName,
+  tableName,
   POLICY_TAG,
   POLICY_TAG_RULE,
   TablePolicyInput,
@@ -56,10 +58,9 @@ async function resolveCaller(accessToken: string): Promise<string> {
   return data.user.id;
 }
 
-const SCHEMA_NAME = LAKEHOUSE_NAME;
-const TABLE_NAME = LAKEHOUSE_NAME;
+const TABLE_NAME = LAKEHOUSE_TABLE_NAME;
 
-/** Identifier already validated against the regexes above — safe to quote. */
+/** Identifier already validated by schemaName or tableName — safe to quote. */
 function qi(ident: string): string {
   return `"${ident}"`;
 }
@@ -249,8 +250,8 @@ export const getLakehouseTable = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
       })
       .parse(input),
   )
@@ -451,9 +452,7 @@ export const createLakehouseSchema = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        name: z
-          .string()
-          .regex(SCHEMA_NAME, "lowercase letters, digits and _ (start with a letter)"),
+        name: schemaName("Schema name"),
         description: z.string().max(500).optional(),
       })
       .parse(input),
@@ -504,7 +503,7 @@ export const createLakehouseSchema = createServerFn({ method: "POST" })
 
 export const dropLakehouseSchema = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ access_token: z.string().min(1), name: z.string().regex(SCHEMA_NAME) }).parse(input),
+    z.object({ access_token: z.string().min(1), name: schemaName("Schema") }).parse(input),
   )
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     const userId = await resolveCaller(data.access_token);
@@ -594,12 +593,12 @@ export const createLakehouseTable = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
         columns: z
           .array(
             z.object({
-              name: z.string().regex(TABLE_NAME, "lowercase identifier"),
+              name: tableName("Column name"),
               type: z.enum(COLUMN_TYPES),
             }),
           )
@@ -626,8 +625,8 @@ export const importDatasetToLakehouse = createServerFn({ method: "POST" })
       .object({
         access_token: z.string().min(1),
         table_id: z.string().uuid(),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
       })
       .parse(input),
   )
@@ -770,7 +769,7 @@ export const mountLakeSource = createServerFn({ method: "POST" })
       .object({
         access_token: z.string().min(1),
         catalog_source_id: z.string().uuid(),
-        name: z.string().regex(SCHEMA_NAME, "lowercase letters, digits and _"),
+        name: schemaName("Schema name"),
       })
       .parse(input),
   )
@@ -899,8 +898,8 @@ export const setLakehousePartitioning = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
         columns: z.array(columnName("Partition key")).max(MAX_PARTITION_KEYS).optional(),
         keys: z
           .array(
@@ -983,8 +982,8 @@ export const estimateLakehousePartitioning = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
         keys: z
           .array(
             z.object({
@@ -1054,8 +1053,8 @@ export const getLakehouseTableChanges = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
         snapshot: z.number().int().min(0),
         row_cap: z.number().int().min(1).max(10_000).default(200),
       })
@@ -1120,8 +1119,8 @@ export const getLakehouseTableChanges = createServerFn({ method: "POST" })
 
 const layoutInput = z.object({
   access_token: z.string().min(1),
-  schema: z.string().regex(SCHEMA_NAME),
-  table: z.string().regex(TABLE_NAME),
+  schema: schemaName("Schema"),
+  table: tableName("Table name"),
 });
 
 /**
@@ -1341,8 +1340,8 @@ export const getLakehousePolicy = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
       })
       .parse(input),
   )
@@ -1715,8 +1714,8 @@ export const saveLakehouseMatview = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
+        schema: schemaName("Schema"),
+        table: tableName("Table name"),
         sql: z.string().min(1).max(50_000),
         schedule: z.enum(["manual", "hourly", "daily", "weekly"]),
       })

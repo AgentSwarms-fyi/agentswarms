@@ -3,6 +3,7 @@
 // card is readable by anyone who can see the model.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { tableName } from "@/lib/lakehousePolicyInput";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -19,7 +20,6 @@ async function resolveCaller(accessToken: string): Promise<string> {
 }
 
 const IDENT = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/);
-const TABLE_NAME = /^[a-z_][a-z0-9_]{0,127}$/;
 
 export type MlScheduleView = {
   id: string;
@@ -78,7 +78,7 @@ export const mlScheduleCreate = createServerFn({ method: "POST" })
         input: z
           .object({ schema: IDENT, table: IDENT, where: z.string().max(2000).optional() })
           .optional(),
-        output: z.object({ schema: IDENT, table: z.string().regex(TABLE_NAME) }).optional(),
+        output: z.object({ schema: IDENT, table: tableName("Output table") }).optional(),
       })
       .parse(input),
   )

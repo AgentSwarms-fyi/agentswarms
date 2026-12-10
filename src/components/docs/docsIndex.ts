@@ -3734,10 +3734,12 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Tutorial",
       "UPDATE",
       "VARCHAR",
+      "_stg_orders",
       "agentswarms-lake-dev",
       "amount",
       "change-me",
       "customer",
+      "daily_revenue",
       "decimal(38,4)",
       "docs/LAKEHOUSE.md",
       "id",
@@ -3970,11 +3972,14 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Managing lakehouse tables",
     "description": "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree.",
     "terms": [
+      "SELECT",
       "count(*)",
+      "daily_revenue",
       "f1_standings",
       "now()",
       "orders",
-      "record_count"
+      "record_count",
+      "schema.table_name"
     ],
     "headings": [
       {
@@ -3991,6 +3996,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "matviews",
         "text": "Materialized views",
         "level": 2
+      },
+      {
+        "id": "save-as-view",
+        "text": "Save a query as a view",
+        "level": 3
       },
       {
         "id": "concurrency",

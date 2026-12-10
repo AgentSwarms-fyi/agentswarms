@@ -4,11 +4,14 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
+  H3,
   NextPrev,
   P,
   Prereqs,
   Shot,
+  Steps,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/tables")({
@@ -96,6 +99,97 @@ function LakehouseTablesPage() {
         weekly — so a dashboard reads stored rows instead of recomputing. What you get is an
         ordinary lakehouse table: queryable, joinable, partitionable, and governed by the same
         chokepoint as everything else.
+      </P>
+
+      <H3 id="save-as-view">Save a query as a view</H3>
+      <Steps
+        items={[
+          {
+            title: "Write the query",
+            body: (
+              <>
+                In the Lakehouse editor, write the <C>SELECT</C> whose answer you want kept, and run
+                it once to see the rows. <strong>Save as view</strong> is greyed out while the
+                editor is empty.
+              </>
+            ),
+          },
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                Press <strong>Save as view</strong>, beside <strong>Explain</strong>. The dialog is{" "}
+                <em>Save as materialized view</em>.
+              </>
+            ),
+          },
+          {
+            title: "Name it and pick a schedule",
+            body: "Fill in the fields below.",
+          },
+          {
+            title: "Save and build",
+            body: (
+              <>
+                Press <strong>Save and build</strong>. The first build runs at once:{" "}
+                <em>Built analytics.daily_revenue — 31 row(s)</em>. The view then appears in the
+                Object explorer like any other table.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Schema",
+            required: true,
+            default: "The first schema in the list",
+            body: (
+              <>
+                Where the view&apos;s table is written. The list holds only schemas you own that you
+                can write to: a data lake mount, an Iceberg namespace and a schema shared with you
+                are read-only, so they are not offered.
+              </>
+            ),
+          },
+          {
+            name: "Table name",
+            required: true,
+            limits:
+              "Lower-case letters, digits and _, not starting with a digit; at most 63 characters",
+            example: <C>daily_revenue</C>,
+            body: (
+              <>
+                The table that holds the answer, read as <C>schema.table_name</C>. A name that does
+                not fit is said under the field as you type, with one that does: click it to use it.
+                Saving on the name of a view you already have redefines that view. Saving on the
+                name of an ordinary table is refused (
+                <em>… is an existing table, not a materialized view</em>), since the build would
+                replace its rows; pick a new name, or drop the table first if replacing it is what
+                you mean.
+              </>
+            ),
+          },
+          {
+            name: "Refresh",
+            required: true,
+            default: "Daily",
+            body: (
+              <>
+                <strong>Manual</strong>, <strong>Hourly</strong>, <strong>Daily</strong> or{" "}
+                <strong>Weekly</strong>. Manual refreshes only when you press{" "}
+                <strong>Refresh</strong> on the table&apos;s tab; the others ride the app&apos;s
+                scheduler, which runs one pass a minute across every replica.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        If the first build fails, the definition is kept and the toast says why:{" "}
+        <em>Saved, but the first build failed: …</em>. Fix the query and save again under the same
+        name, or press <strong>Refresh</strong> once what it reads is in place.
       </P>
       <P>
         A refresh does only what the answer needs. When nothing the view reads has changed, it

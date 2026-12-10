@@ -16,6 +16,19 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The Lakehouse opens every table the app makes, and a refused name
+  says the rule in words** (R680). SQL models and feature views are
+  named starting with a letter or `_` (a `_stg_orders` staging model is
+  the usual case), and ML batch scoring wrote to such names too, but
+  the Lakehouse pages took a table's name only with a letter first, so
+  those tables were listed and could not be opened. Table names now
+  take a leading `_`. Data prep and scheduled or API batch scoring took
+  output names up to 128 characters, which no page could open; they are
+  held to 63. A schema or table name the server refuses now reads
+  *Table name: lower-case letters, digits and _, not starting with a
+  digit, up to 63 characters* rather than a regular expression, in New
+  schema, New table, Mount data lake, Save as view and the ML dialogs,
+  and **Save as view** says it as you type, with a name that fits.
 - **A new table gets a name every page can open** (R679). The engine
   keeps a table's name as written, so `CREATE TABLE sales.Orders` made a
   table named `Orders`, which the Object explorer listed and queries

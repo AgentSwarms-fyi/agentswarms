@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R680: tables the app makes that the Lakehouse could not open, and names refused as a pattern
+
+**Why this round.** R679 held new tables to the pattern the table pages take, a letter first. Sweeping what else writes lakehouse tables: SQL models and feature views are named "starting with a letter or underscore" (their docs say so, and `_stg_orders` is the usual staging name), ML batch scoring took `_scores`, and data prep and scheduled or API scoring took output names up to 128 characters. On 8080 at 800px, before the fix: `CREATE TABLE tutorial._r680_stg AS SELECT 1 AS id` ran, the table was listed, and opening it showed the loading placeholder for good. And **Save as view**, schema *analytics*, Table name *Daily Revenue* → **Save and build**: the toast read *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The test table is kept for the next build's check.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Tables the app makes could not be opened | S3 | The Lakehouse's table functions took a name with a letter first, while SQL models, feature views and ML scoring name tables with a letter or _ first, and data prep and scheduled or API scoring allowed 128 characters. Each such table was listed, queryable and never openable, and R679's card would have offered to rename a model's own table |
+| A refused schema or table name was a regular expression | S1 | 19 lakehouse validators, plus the ML and data prep outputs, refused a name with the bare pattern, so New schema, New table, Mount data lake and Save as view answered a typo with `/^[a-z][a-z0-9_]{0,62}$/` |
+
+**What changed.** `src/lib/lakehousePolicyInput.ts` now holds both rules: `LAKEHOUSE_NAME` for a schema (a letter first) and `LAKEHOUSE_TABLE_NAME` for a table (`^[a-z_][a-z0-9_]{0,62}$`, the same pattern SQL models and feature views already used), each with its sentence and a validator that says it after the field's label (`schemaName`, `tableName`): *Table name: lower-case letters, digits and _, not starting with a digit, up to 63 characters*. Every lakehouse server function, the policy input, the classifier's R679 refusal, the table tab's card, ML batch scoring (dialog, schedule and API) and data prep's lakehouse target use them, so a writer can make only a name the pages open. `fittingTableName` keeps a leading _. **Save as view** checks the name as it is typed and offers the name that fits. `lakehouseNameRule.test.ts` (8), `lakehouseTableNames.test.ts` (14).
+
+**Not changed.** Schemas keep a letter first: they are made only by New schema and Mount data lake, which already said so. Sheets' Open table and Save to lakehouse, Iceberg publishing and ML experiment registration keep their own letter-first patterns with their own sentences; a `_stg` table cannot be opened in Sheets yet.
+
 ### 2026-12-10 — R679: a table named with capitals could be made but never opened
 
 **Why this round.** R678's sweep found the lower-case pattern on schema and table names too, where it is the app's own rule. The question was whether a user could make a table outside it. On 8080 at 800px: `CREATE TABLE tutorial."R679Probe" AS SELECT 1 AS id` ran, the table was listed, and opening it showed the loading placeholder for good with *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The test table is kept for the next build's check.

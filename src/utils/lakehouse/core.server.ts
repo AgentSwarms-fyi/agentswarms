@@ -42,7 +42,11 @@ import {
 
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
-import { fittingTableName, LAKEHOUSE_NAME } from "@/lib/lakehousePolicyInput";
+import {
+  fittingTableName,
+  LAKEHOUSE_TABLE_NAME,
+  LAKEHOUSE_TABLE_RULE,
+} from "@/lib/lakehousePolicyInput";
 import { usesAiSqlFunctions } from "@/utils/aiSql/core";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
 import { viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
@@ -661,11 +665,10 @@ const RENAME_TO = new RegExp(`^\\s*RENAME\\s+TO\\s+(${IDENT})`, "i");
  */
 function refuseUnopenableName(verb: string, schema: string, ident: string): void {
   const name = ident.startsWith('"') ? ident.slice(1, -1) : ident;
-  if (LAKEHOUSE_NAME.test(name)) return;
+  if (LAKEHOUSE_TABLE_NAME.test(name)) return;
   throw new Error(
-    `${verb} ${schema}.${name}: a table's name here is lower-case letters, digits and _, ` +
-      `starting with a letter, up to 63 characters, so every page can open it. ` +
-      `Write ${schema}.${fittingTableName(name)}`,
+    `${verb} ${schema}.${name}: a table's name here is ${LAKEHOUSE_TABLE_RULE}, ` +
+      `so every page can open it. Write ${schema}.${fittingTableName(name)}`,
   );
 }
 

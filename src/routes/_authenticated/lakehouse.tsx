@@ -90,7 +90,11 @@ import { downloadCsv } from "@/lib/exportData";
 import { useSingleFlight } from "@/lib/singleFlight";
 import { pollSparkQuery } from "@/lib/sparkPoll";
 import { matviewBadge } from "@/lib/matviewBadge";
-import { fittingTableName, LAKEHOUSE_NAME } from "@/lib/lakehousePolicyInput";
+import {
+  fittingTableName,
+  LAKEHOUSE_TABLE_NAME,
+  LAKEHOUSE_TABLE_RULE,
+} from "@/lib/lakehousePolicyInput";
 import { useAuth } from "@/hooks/use-auth";
 import { useRecordOpened } from "@/hooks/use-object-marks";
 import { usePageIntent } from "@/hooks/use-page-intent";
@@ -1091,7 +1095,7 @@ function TableOpenError({
   onQueryIt: (sql: string) => void;
   onRetry: () => void;
 }) {
-  if (!LAKEHOUSE_NAME.test(table)) {
+  if (!LAKEHOUSE_TABLE_NAME.test(table)) {
     const rename = `ALTER TABLE ${schema}."${table.replace(/"/g, '""')}" RENAME TO ${fittingTableName(table)}`;
     return (
       <Card>
@@ -1733,6 +1737,9 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
   const [name, setName] = useState("");
   const [schedule, setSchedule] = useState<"manual" | "hourly" | "daily" | "weekly">("daily");
   const [busy, setBusy] = useState(false);
+  // R680: the name is checked as it is typed, with the rule and a name that
+  // fits, rather than after Save and build.
+  const nameUnfit = name.trim() !== "" && !LAKEHOUSE_TABLE_NAME.test(name.trim());
   const overviewFn = useServerFn(getLakehouseOverview);
   const [schemas, setSchemas] = useState<string[]>([]);
 
@@ -1800,10 +1807,24 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="daily_revenue"
+                aria-invalid={nameUnfit}
+                aria-describedby={nameUnfit ? "matview-name-rule" : undefined}
                 className="font-mono text-xs"
               />
             </div>
           </div>
+          {nameUnfit && (
+            <p id="matview-name-rule" className="text-[11px] text-destructive">
+              A table&apos;s name is {LAKEHOUSE_TABLE_RULE}, so every page can open it. Use{" "}
+              <button
+                type="button"
+                className="font-mono underline underline-offset-2"
+                onClick={() => setName(fittingTableName(name.trim()))}
+              >
+                {fittingTableName(name.trim())}
+              </button>
+            </p>
+          )}
           <div className="space-y-1">
             <label className="text-xs font-medium">Refresh</label>
             <div className="flex gap-1.5">
@@ -1829,7 +1850,7 @@ function SaveMatviewDialog({ sql, onSaved }: { sql: string; onSaved: () => void 
           </div>
           <Button
             className="w-full"
-            disabled={busy || !schema || !name.trim()}
+            disabled={busy || !schema || !name.trim() || nameUnfit}
             onClick={async () => {
               setBusy(true);
               try {

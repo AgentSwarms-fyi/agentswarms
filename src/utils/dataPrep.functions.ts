@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { tableName } from "@/lib/lakehousePolicyInput";
 
 import type { Database } from "@/integrations/supabase/types";
 import { callerFailure } from "@/utils/callerLookup.server";
@@ -238,7 +239,7 @@ const LakeRunSchema = z.object({
   /** PrepFlowConfig — validated by the prep compiler, not by zod. */
   config: z.record(z.string(), z.unknown()),
   schema: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
-  table: z.string().regex(/^[a-z_][a-z0-9_]{0,127}$/),
+  table: tableName("Table name"),
 });
 
 export type PrepLakehouseRunOutcome = {

@@ -11,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { capList } from "@/lib/listCap";
+import { tableName } from "@/lib/lakehousePolicyInput";
 import {
   agentsUsing,
   dashboardsDrawing,
@@ -773,8 +774,6 @@ export const mlDeleteModel = createServerFn({ method: "POST" })
 
 // ── Predictions ──────────────────────────────────────────────────────────────
 
-const TABLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
-
 /** Score a lakehouse table into a new lakehouse table the caller owns. */
 export const mlPredictBatch = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
@@ -786,7 +785,7 @@ export const mlPredictBatch = createServerFn({ method: "POST" })
         input: z.object({ schema: IDENT, table: IDENT, where: z.string().max(2000).optional() }),
         output: z.object({
           schema: IDENT,
-          table: z.string().regex(TABLE_NAME, "lowercase letters, digits and _"),
+          table: tableName("Output table"),
         }),
         explain: z.boolean().optional(),
       })

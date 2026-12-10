@@ -8,6 +8,7 @@
 // audit trail and the lakehouse guard are the same whoever calls.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { tableName } from "@/lib/lakehousePolicyInput";
 import {
   authenticateMlApiKey,
   mlBody,
@@ -21,7 +22,7 @@ const IDENT = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/);
 const Body = z.object({
   version_id: z.string().uuid().optional(),
   input: z.object({ schema: IDENT, table: IDENT, where: z.string().max(2000).optional() }),
-  output: z.object({ schema: IDENT, table: z.string().regex(/^[a-z_][a-z0-9_]{0,127}$/) }),
+  output: z.object({ schema: IDENT, table: tableName("output.table") }),
   /** Write reason codes beside every scored row. Capped by row count. */
   explain: z.boolean().optional(),
 });
