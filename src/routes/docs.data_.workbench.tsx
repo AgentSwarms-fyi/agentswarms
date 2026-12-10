@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/docs/data_/workbench")({
       {
         name: "description",
         content:
-          "The SQL workbench: writing a query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
+          "The SQL workbench: writing a query, uploading a file to query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
       },
       { property: "og:title", content: "Querying data with SQL — AgentSwarms Documentation" },
       { property: "og:description", content: "The SQL workbench, its engines, and query history." },
@@ -43,7 +44,7 @@ function DataWorkbenchPage() {
       <DocsHeader
         eyebrow="Data & analytics"
         title="Querying data with SQL"
-        description="The SQL workbench: writing a query, which engine runs it, why the first query in a session is slower, and the history of every query you ran."
+        description="The SQL workbench: writing a query, uploading a file to query, which engine runs it, why the first query in a session is slower, and the history of every query you ran."
       />
       <P>
         Part of the <DocLink to="/docs/data">Data Catalog &amp; SQL</DocLink> guide. Ad-hoc SQL over
@@ -168,6 +169,102 @@ ORDER  BY 1;`}</Code>
         </li>
       </UL>
 
+      <H3 id="workbench-upload">Upload a file</H3>
+      <P>
+        A file becomes a table the workbench, the BI agent and every page that reads datasets can
+        query. The server reads it, so its size is not limited by your browser&apos;s memory.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                <strong>Upload data</strong> at the bottom of the <strong>Database explorer</strong>{" "}
+                opens <em>Upload a dataset</em>.
+              </>
+            ),
+          },
+          {
+            title: "Choose the file",
+            body: (
+              <>
+                Drop it on the dashed box, or click the box (or focus it and press Enter) to browse.
+                The dialog shows the file&apos;s name, size and format; JSON and Excel add{" "}
+                <em>read whole-file</em>, since the server must have all of them before the first
+                row.
+              </>
+            ),
+          },
+          {
+            title: "Check the table name",
+            body: (
+              <>
+                It starts as the file&apos;s name. <em>Saved as</em> under it shows the name the
+                table will really have. <strong>Choose another</strong> starts again.
+              </>
+            ),
+          },
+          {
+            title: "Create the dataset",
+            body: (
+              <>
+                <strong>Create dataset</strong>. A bar shows <em>Uploading — N%</em>, then{" "}
+                <em>Uploaded. Parsing and writing rows on the server…</em>. When it ends, the dialog
+                reads <em>Dataset created</em>: the table&apos;s name, its rows, columns and format,
+                and the <em>Detected schema</em>, a type per column. <strong>Upload another</strong>{" "}
+                or <strong>Done</strong>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "File",
+            required: true,
+            body: (
+              <>
+                CSV (<C>.csv</C>), TSV (<C>.tsv</C>, <C>.tab</C>), JSON, NDJSON (<C>.ndjson</C>,{" "}
+                <C>.jsonl</C>) or Excel (<C>.xlsx</C>). A CSV&apos;s or a sheet&apos;s first row is
+                the column names, and a row longer than it keeps its extra cells as <C>column_N</C>.
+                JSON is an array of objects, or an object holding one under <C>data</C>, <C>rows</C>{" "}
+                or <C>records</C>. Excel reads the first sheet only. A legacy <C>.xls</C> is refused
+                with <em>re-save it as .xlsx</em>.
+              </>
+            ),
+            limits: (
+              <>
+                100 MB (<C>UPLOAD_MAX_BYTES</C>) and 500,000 rows (<C>UPLOAD_MAX_ROWS</C>); a file
+                over either is refused in words. Ten uploads a minute per person (
+                <C>UPLOAD_PER_MINUTE</C>).
+              </>
+            ),
+          },
+          {
+            name: "Table name",
+            required: true,
+            body: (
+              <>
+                The name you query it by. Letters become lower case, anything else that is not a
+                letter, digit or <C>_</C> becomes <C>_</C>, and a name that does not then start with
+                a letter gets <C>t_</C> in front: <C>2024 Sales.csv</C> is saved as{" "}
+                <C>t_2024_sales</C>. A dataset you already have with that name is replaced, and its
+                current rows are kept as a version you can restore from the dataset&apos;s page.
+              </>
+            ),
+            default: "The file's name, without its extension",
+            example: <C>q3_orders</C>,
+          },
+        ]}
+      />
+      <P>
+        Empty rows are skipped, and the result says how many. A cell holding a NUL character cannot
+        be stored, so the character is removed and the result counts the cells. A column read with
+        the wrong type is fixed in a <DocLink to="/docs/data-prep">data prep</DocLink> flow.
+      </P>
+
       <H3 id="workbench-layout">On a smaller screen</H3>
       <P>
         The Workbench has three columns: the <strong>Database explorer</strong> on the left, the SQL
@@ -276,11 +373,97 @@ ORDER  BY 1;`}</Code>
         the ones you typed: the workbench, and the dashboards, agents, the AI Analyst, schedules,
         data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it
         was for, which engine and connection ran it, how long it took, how many rows came back, how
-        much data the engine read where it says, and what it cost. Totals for the period sit at the
-        top; filter by source, engine or failed queries, search the SQL, or sort by cost, time or
-        data read. <em>Open in workbench</em> writes a query into the editor with its source chosen,
-        without running it, since running a warehouse query again costs again.
+        much data the engine read where it says, and what it cost.
       </P>
+      <H3 id="query-history-filters">Filters and order</H3>
+      <P>
+        Every choice is kept in the page&apos;s address, so a filtered view can be bookmarked or
+        sent to someone who can see the same queries.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Period",
+            body: "How far back the page looks, from now: Last 24 hours, Last 7 days, Last 30 days or Last 90 days.",
+            default: "Last 7 days",
+          },
+          {
+            name: "Source",
+            body: (
+              <>
+                What a query was for: <em>Workbench</em>, <em>Dashboard</em>, <em>Report</em>,{" "}
+                <em>Sheet</em>, <em>Agent</em>, <em>AI Analyst</em>, <em>Schedule</em>,{" "}
+                <em>Data monitor</em>, <em>Metric</em>, <em>Data prep</em>, <em>Pipeline</em>,{" "}
+                <em>SQL model</em>, <em>ML model</em>, <em>Replay</em>, <em>Lakehouse</em> or{" "}
+                <em>App</em>. Only the sources with a query in the period are listed, each with its
+                count.
+              </>
+            ),
+            default: "Every source",
+          },
+          {
+            name: "Engine",
+            body: "What ran it: In your browser, Local engine, Lakehouse, Spark, Object store, or the warehouse's own name. Listed with counts, like Source.",
+            default: "Every engine",
+          },
+          {
+            name: "Order",
+            body: "Newest first, Most expensive (warehouse cost, then AI in SQL), Slowest or Most data read. Queries with no figure for the chosen order come last.",
+            default: "Newest first",
+          },
+          {
+            name: "Failed only",
+            body: "Shows only queries that ended in an error. Pressed again, it shows them all.",
+            default: "Off",
+          },
+          {
+            name: "Search the SQL",
+            body: "Keeps the queries whose SQL contains the words, as typed: % and _ are matched as themselves, not as wildcards. Case does not matter.",
+            limits: "200 characters",
+          },
+        ]}
+      />
+      <P>
+        The totals at the top (<em>Queries</em>, <em>Failed</em>, <em>Data read</em>,{" "}
+        <em>Warehouse cost</em>, <em>AI in SQL</em>, <em>Time running</em>) cover the period and
+        follow <strong>Source</strong> and <strong>Engine</strong>. <strong>Failed only</strong> and
+        the search narrow the list, not the totals: they choose which queries to look at, not what
+        the period cost. <em>Data read</em> shows a dash when no engine in the period reports it,
+        rather than 0 B.
+      </P>
+
+      <H3 id="query-history-rows">Reading a row</H3>
+      <Table
+        headers={["Column", "What it shows"]}
+        rows={[
+          ["When", "How long ago it ran; hover for the date and time"],
+          [
+            "For",
+            "The source, and under it the engine and the connection's name where there is one",
+          ],
+          [
+            "SQL",
+            "The query on one line, and for a failed one the error under it. Click to open the row",
+          ],
+          ["Rows", "Rows returned, or a dash when the engine did not say"],
+          ["Time", "How long it ran"],
+          ["Read", "Data read, from the engines that report it"],
+          ["Cost", "The warehouse estimate and any AI in SQL together, or a dash when neither"],
+        ]}
+      />
+      <P>
+        An open row shows the whole SQL, then whichever of these apply: the <em>Error</em>, the{" "}
+        <em>Warehouse cost</em> with the price it was estimated at, <em>AI in SQL</em>, the{" "}
+        <em>Engine&apos;s query id</em> to look it up in the warehouse&apos;s own console, and{" "}
+        <em>Started by</em> when someone you share a connection with ran it on yours.{" "}
+        <strong>Copy SQL</strong> copies it. <strong>Open in workbench</strong> writes it into the
+        editor with its source chosen, without running it, since running a warehouse query again
+        costs again; Lakehouse and Spark queries do not have it, because the workbench does not run
+        on those engines. Open them from the <DocLink to="/docs/lakehouse">Lakehouse</DocLink>{" "}
+        instead. The list shows 100 queries at a time; <strong>Show more</strong> reads the next
+        100.
+      </P>
+      <H3 id="query-history-cost">What a cost is based on</H3>
       <Table
         headers={["Engine", "What is recorded about cost"]}
         rows={[

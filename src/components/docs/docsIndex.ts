@@ -2236,15 +2236,32 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/data/workbench",
     "title": "Querying data with SQL",
-    "description": "The SQL workbench: writing a query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
+    "description": "The SQL workbench: writing a query, uploading a file to query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
     "terms": [
+      ".csv",
+      ".jsonl",
+      ".ndjson",
+      ".tab",
+      ".tsv",
+      ".xls",
+      ".xlsx",
       "20261127000000",
       "20261128000000",
       "Ctrl",
       "Enter",
       "SELECT",
+      "UPLOAD_MAX_BYTES",
+      "UPLOAD_MAX_ROWS",
+      "UPLOAD_PER_MINUTE",
       "WAREHOUSE_MAX_ROWS",
-      "query-result-first-N-rows"
+      "column_N",
+      "data",
+      "q3_orders",
+      "query-result-first-N-rows",
+      "records",
+      "rows",
+      "t_",
+      "t_2024_sales"
     ],
     "headings": [
       {
@@ -2256,6 +2273,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "workbench",
         "text": "SQL workbench",
         "level": 2
+      },
+      {
+        "id": "workbench-upload",
+        "text": "Upload a file",
+        "level": 3
       },
       {
         "id": "workbench-layout",
@@ -2276,6 +2298,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "query-history",
         "text": "Query history",
         "level": 2
+      },
+      {
+        "id": "query-history-filters",
+        "text": "Filters and order",
+        "level": 3
+      },
+      {
+        "id": "query-history-rows",
+        "text": "Reading a row",
+        "level": 3
+      },
+      {
+        "id": "query-history-cost",
+        "text": "What a cost is based on",
+        "level": 3
       }
     ]
   },
