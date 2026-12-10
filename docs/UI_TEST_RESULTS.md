@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-10 — R681 and R683 on screen at 800px: a web tool says where its key comes from, and the table list follows the editor
+
+Driven on the 8080 stack rebuilt from this worktree with R681–R683, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, after reloading the tab off the previous build. One test table, `live_test.r683_probe`, was made and dropped here. The agent form was closed without saving.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The web search card | Agent Builder → **Edit** *Word helper* → **Tools** | *Search the web in real-time. Built-in Firecrawl, or bring your own key (Brave / SerpAPI / Tavily)* (R681) |
+| Turn it on | **Use Web search** | Provider *Built-in Firecrawl*, and under it: *No key here. A run uses the Firecrawl key this server is set up with, or else the one the person running the agent saved under Integrations → Web search*, then the keyless fallback in one line (R681); **Escape**, nothing saved |
+| First Lakehouse load after the rebuild | Data engineering → **Lakehouse** | The page took about 30 s while the engine attached the saved Iceberg catalogs; one fixture catalog points at a LAN address that does not answer |
+| A CREATE in the editor | **Tables** shows *live_test (1)* → Query → `CREATE TABLE live_test.r683_probe AS SELECT 1 AS n` → **Run** | 1 row in 19 s (the engine's first write); **Tables** shows *live_test (2)* with no **Refresh** (R683) |
+| A DROP in the editor | `DROP TABLE live_test.r683_probe` → **Run** | Ran in 1.5 s; **Tables** shows *live_test (1)* again, *17 schemas · 74 tables*, with no **Refresh** (R683) |
+
+The card's new wording for a table that cannot be opened (R683) was not shown on screen: the editor now refuses a capitalised name (R679), so no such table can be made here. A unit test reads the card's text. Every load in this pane logs *An unknown error occurred when fetching the script*: the pane does not allow service workers, `/sw.js` answers 200, and the app already ignores the refusal.
+
 ## 2026-12-10 — R679 and R680 on screen at 800px: a table is named so every page can open it
 
 Driven on the 8080 stack rebuilt from this worktree with R679 and R680, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, after reloading the tab off the previous build. Two test tables were used: `tutorial."R679Probe"`, kept from the R677 pass, and `tutorial._r680_stg`, made here. Both were dropped at the end. No materialized view was saved.
