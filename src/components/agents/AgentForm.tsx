@@ -78,6 +78,7 @@ import {
   type PiiEntity,
 } from "@/utils/guardrails";
 import { snapshotAgentVersion, toSnapshot } from "@/lib/agentVersions";
+import { BuiltInWebToolHint, MissingWebToolKeyHint } from "@/components/agents/WebToolHints";
 
 type BuiltInTool = {
   id: string;
@@ -2762,7 +2763,7 @@ export function AgentForm({
                                         </SelectTrigger>
                                         <SelectContent>
                                           <SelectItem value="firecrawl_builtin">
-                                            Built-in Firecrawl (uses workspace connector)
+                                            Built-in Firecrawl
                                           </SelectItem>
                                           <SelectItem value="firecrawl_custom">
                                             Firecrawl (custom API key)
@@ -2782,13 +2783,12 @@ export function AgentForm({
                                     </div>
                                     {(toolConfigs[tool.id]?.provider || "firecrawl_builtin") ===
                                     "firecrawl_builtin" ? (
-                                      <p className="text-[11px] text-muted-foreground leading-snug">
-                                        No key needed. Connect Firecrawl once in{" "}
-                                        <span className="font-medium text-foreground">
-                                          Connectors
-                                        </span>{" "}
-                                        and every agent using built-in Firecrawl will share it.
-                                      </p>
+                                      <BuiltInWebToolHint
+                                        tool={
+                                          tool.id === "web_search" ? "web_search" : "web_browse"
+                                        }
+                                        className="text-[11px] text-muted-foreground leading-snug"
+                                      />
                                     ) : (
                                       <div className="space-y-1">
                                         <Label className="text-xs">API key</Label>
@@ -2809,6 +2809,9 @@ export function AgentForm({
                                           )}
                                           purpose={`For ${tool.name}.`}
                                         />
+                                        {!toolConfigs[tool.id]?.api_key && (
+                                          <MissingWebToolKeyHint className="text-[11px] text-muted-foreground leading-snug" />
+                                        )}
                                       </div>
                                     )}
                                   </>

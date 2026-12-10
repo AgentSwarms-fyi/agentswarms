@@ -257,6 +257,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "A tool is an action the model may take in the middle of a turn: search the web, query a table, score a row with a model, call another system. The model decides when; you decide which it has, and what each may reach.",
     "terms": [
       "SQL_TOOL_SCHEMA_MAX_CHARS",
+      "api.firecrawl.dev",
+      "api.search.brave.com",
+      "api.tavily.com",
+      "app.scrapingbee.com",
       "calculator",
       "data_health",
       "datetime",
@@ -270,6 +274,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "n8n_run_workflow",
       "ontology_query",
       "send_notification",
+      "serpapi.com",
       "sql_query",
       "weather",
       "web_browse",
@@ -290,6 +295,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "tools",
         "text": "The tools",
         "level": 2
+      },
+      {
+        "id": "web-settings",
+        "text": "Web search and Web browser settings",
+        "level": 3
       },
       {
         "id": "allowed-tables",

@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R681: the web tools sent people to a Connectors page
+
+**Why this round.** A field-by-field pass of the agent guide's Tools page against the Tools tab and `registry.server.ts`. The built-in provider's hint read *No key needed. Connect Firecrawl once in Connectors and every agent using built-in Firecrawl will share it*; the swarm agent node's read *Uses the workspace Firecrawl key from Connectors*. The menu has no Connectors page, and R628's page-name test only reads "the X page".
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The hint named a page that does not exist | S1 | A Firecrawl key is saved under Integrations → Web search. The option itself read *Built-in Firecrawl (uses workspace connector)* |
+| The hint said every agent shares one key | S1 | The key is the saver's own (R668). A run uses the server's key, or else the runner's, so a shared agent searches with whoever is chatting; with neither, search is DuckDuckGo's instant answers (encyclopedia entries) and browsing the built-in reader, which the agent form never said |
+| A keyless provider pick ran as another provider, unsaid | S1 | Brave, SerpAPI, Tavily, ScrapingBee or custom Firecrawl with no key picked ran exactly as built-in Firecrawl (measured in the test: the same result, no call to the provider) |
+
+**What changed.** `src/components/agents/WebToolHints.tsx` holds both lines, used by the agent form and the swarm node inspector: the built-in hint (server key, else the runner's from Integrations → Web search, else DuckDuckGo or the built-in reader) and, under an empty API key, *No key picked yet. Until one is, this tool runs as built-in Firecrawl.* The option reads **Built-in Firecrawl** in both. The guide gained *Web search and Web browser settings* with both fields, and its Web browser row names Firecrawl keys too. `webToolHints.test.ts` (5), two of them running the search with a stubbed network.
+
+**Not changed.** The keyless fallback itself: existing agents rely on it, and the field now says what it does.
+
 ### 2026-12-10 — R680: tables the app makes that the Lakehouse could not open, and names refused as a pattern
 
 **Why this round.** R679 held new tables to the pattern the table pages take, a letter first. Sweeping what else writes lakehouse tables: SQL models and feature views are named "starting with a letter or underscore" (their docs say so, and `_stg_orders` is the usual staging name), ML batch scoring took `_scores`, and data prep and scheduled or API scoring took output names up to 128 characters. On 8080 at 800px, before the fix: `CREATE TABLE tutorial._r680_stg AS SELECT 1 AS id` ran, the table was listed, and opening it showed the loading placeholder for good. And **Save as view**, schema *analytics*, Table name *Daily Revenue* → **Save and build**: the toast read *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The test table is kept for the next build's check.

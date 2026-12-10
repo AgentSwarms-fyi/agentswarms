@@ -16,6 +16,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **An agent's web tools say where their key comes from** (R681). The
+  Tools tab told people to connect Firecrawl "in Connectors", and a
+  swarm agent node said it used "the workspace Firecrawl key from
+  Connectors"; there is no such page. Both now say what a run uses: the
+  Firecrawl key the server is set up with, or else the one the person
+  running the agent saved under **Integrations → Web search**, and with
+  neither, DuckDuckGo's instant answers for search and the built-in
+  reader for pages. A provider that takes a key, picked with none, now
+  says it runs as built-in Firecrawl until one is picked, which is what
+  it did. The option reads **Built-in Firecrawl** in both places.
 - **The Lakehouse opens every table the app makes, and a refused name
   says the rule in words** (R680). SQL models and feature views are
   named starting with a letter or `_` (a `_stg_orders` staging model is

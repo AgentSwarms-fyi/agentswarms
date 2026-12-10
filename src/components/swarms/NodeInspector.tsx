@@ -97,6 +97,7 @@ import { useInsertAtCaret } from "@/hooks/use-insert-at-caret";
 import { swarmVarNames, type SwarmTemplateVar } from "@/lib/swarmTemplateVars";
 import { nodeTemperature } from "@/lib/swarmGraph";
 import { cn } from "@/lib/utils";
+import { BuiltInWebToolHint, MissingWebToolKeyHint } from "@/components/agents/WebToolHints";
 
 /** A connected MCP server, with the tools its last probe listed. */
 type McpServerOption = {
@@ -1148,7 +1149,7 @@ export function NodeInspector({
                                         </SelectTrigger>
                                         <SelectContent>
                                           <SelectItem value="firecrawl_builtin">
-                                            Firecrawl (built-in)
+                                            Built-in Firecrawl
                                           </SelectItem>
                                           <SelectItem value="firecrawl_custom">
                                             Firecrawl (custom API key)
@@ -1185,17 +1186,16 @@ export function NodeInspector({
                                           suggestedName={webToolKeySecretName(provider)}
                                           purpose={`For ${t.label}.`}
                                         />
+                                        {!tc[webId]?.api_key && (
+                                          <MissingWebToolKeyHint className="mt-1 text-[10px] text-muted-foreground" />
+                                        )}
                                       </div>
                                     )}
                                     {provider === "firecrawl_builtin" && (
-                                      <p className="text-[10px] text-muted-foreground">
-                                        Uses the workspace Firecrawl key from{" "}
-                                        <span className="font-medium text-foreground">
-                                          Connectors
-                                        </span>
-                                        . Falls back to DuckDuckGo for search if Firecrawl is
-                                        unavailable.
-                                      </p>
+                                      <BuiltInWebToolHint
+                                        tool={webId}
+                                        className="text-[10px] text-muted-foreground"
+                                      />
                                     )}
                                   </div>
                                 );

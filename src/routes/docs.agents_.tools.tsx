@@ -4,6 +4,7 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -128,15 +129,23 @@ function AgentsToolsPage() {
             <>
               Web search <C key="a">web_search</C>
             </>,
-            "Nothing (built-in Firecrawl), or your own key",
-            "Live web search. Provider choice: built-in Firecrawl, your own Firecrawl, Brave, SerpAPI or Tavily — each exposes an API key field.",
+            "Nothing, or a provider's key",
+            <>
+              Live web search, through built-in Firecrawl, your own Firecrawl key, Brave Search,
+              SerpAPI or Tavily: see{" "}
+              <DocLink key="ws" to="/docs/agents/tools" hash="web-settings">
+                Web search and Web browser settings
+              </DocLink>
+              . With no key anywhere it answers from DuckDuckGo&apos;s instant answers, which are
+              encyclopedia entries rather than web results.
+            </>,
           ],
           [
             <>
               Web browser <C key="b">web_browse</C>
             </>,
-            "Nothing, or a ScrapingBee key",
-            "Fetch one URL as clean markdown. Works with no key via the built-in fetcher, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused.",
+            "Nothing, or a Firecrawl or ScrapingBee key",
+            "Fetch one URL as clean markdown. Works with no key via the built-in reader, which does not run JavaScript — a client-rendered page comes back flagged as thin. A Firecrawl or ScrapingBee key adds JavaScript rendering. Private and link-local addresses are refused.",
           ],
           [
             <>
@@ -274,6 +283,49 @@ function AgentsToolsPage() {
             "A connected channel",
             "Post a message to your connected Slack, Teams, Discord or webhook channels.",
           ],
+        ]}
+      />
+
+      <H3 id="web-settings">Web search and Web browser settings</H3>
+      <P>
+        Switching either on shows its settings under the switch. A swarm&apos;s agent node has the
+        same two fields in its inspector.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Provider",
+            required: true,
+            default: "Built-in Firecrawl",
+            body: (
+              <>
+                For Web search: <strong>Built-in Firecrawl</strong>,{" "}
+                <strong>Firecrawl (custom API key)</strong>, <strong>Brave Search</strong>,{" "}
+                <strong>SerpAPI</strong> or <strong>Tavily</strong>. For Web browser: built-in
+                Firecrawl, Firecrawl with your own key, or <strong>ScrapingBee</strong>, which
+                renders JavaScript. Built-in Firecrawl takes no key here: a run uses the Firecrawl
+                key the server is set up with, or else the one the person running the agent saved
+                under <strong>Integrations → Web search</strong>. Each person saves their own, so a
+                shared agent searches with the key of whoever is chatting (the owner, on a
+                schedule). With neither, search answers from DuckDuckGo&apos;s instant answers and
+                pages are read by the built-in reader.
+              </>
+            ),
+          },
+          {
+            name: "API key",
+            required: false,
+            body: (
+              <>
+                Shown for every provider but built-in Firecrawl. Pick a secret holding the key, or
+                make one: it is sent only to that provider&apos;s own host (
+                <C>api.search.brave.com</C>, <C>api.tavily.com</C>, <C>serpapi.com</C>,{" "}
+                <C>api.firecrawl.dev</C>, <C>app.scrapingbee.com</C>), and a secret someone shared
+                with you works only if they allowed that host. Until a key is picked, the tool runs
+                as built-in Firecrawl, and the line under the field says so.
+              </>
+            ),
+          },
         ]}
       />
 
