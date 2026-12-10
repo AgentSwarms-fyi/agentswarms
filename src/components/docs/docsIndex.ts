@@ -7374,8 +7374,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "95",
       "=$B$1",
       "=$C2<0",
+      "=$F$2:$F$9",
       "=A1+30",
       "=CEILING(0.0000000001,1)",
+      "=COUNTIF($A:$A,A2)=1",
       "=FLOOR(4.35,0.05)",
       "=PROPER(\"ÉCOLE\")",
       "=SORT()",
@@ -7460,6 +7462,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "conditional-formatting",
         "text": "Conditional formatting",
+        "level": 3
+      },
+      {
+        "id": "data-validation",
+        "text": "Data validation",
         "level": 3
       },
       {

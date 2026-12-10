@@ -419,7 +419,8 @@ function SheetsDocsPage() {
         <li>
           <strong>Data validation.</strong> Data → Data validation limits cells to a list (with a
           dropdown), numbers, dates, times, text lengths or a formula, with an input message and a
-          Stop, Warning or Information alert for a value that fails.
+          Stop, Warning or Information alert for a value that fails. Field by field in{" "}
+          <DocLink to="/docs/sheets#data-validation">Data validation</DocLink> below.
         </li>
         <li>
           <strong>Filter and sort.</strong> Data → Filter (Ctrl+Shift+L) adds header buttons that
@@ -556,6 +557,80 @@ function SheetsDocsPage() {
         commas, such as <C>B2:B40, D2:D40</C>), or delete it. Nothing changes until{" "}
         <strong>Save rules</strong>, which refuses a range it cannot read:{" "}
         <em>&ldquo;B2:B&rdquo; is not a range such as B2:B40</em>.
+      </P>
+
+      <H3 id="data-validation">Data validation</H3>
+      <P>
+        Select the cells, then <strong>Data</strong>, <strong>Data validation…</strong>. The dialog
+        says which cells it is for, and a value is checked when it is typed: one that fails gets the
+        alert set on the third tab. On cells that already have a rule, it opens on that rule, and{" "}
+        <strong>Clear all</strong> removes it.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Allow",
+            default: "List",
+            body: "Any value (applying it removes the rule), List, Whole number, Decimal, Date, Time, Text length, or Custom (a formula).",
+          },
+          {
+            name: "Source",
+            required: true,
+            example: (
+              <>
+                <C>Open, In progress, Done</C> or <C>=$F$2:$F$9</C>
+              </>
+            ),
+            body: "For a list: the choices separated by commas, or a range that starts with = and holds them. A choice cannot itself contain a comma; put such choices in cells and give their range.",
+          },
+          {
+            name: "In-cell dropdown",
+            default: "On",
+            body: "For a list: an arrow on the cell offers the choices.",
+          },
+          {
+            name: "Formula",
+            required: true,
+            example: <C>=COUNTIF($A:$A,A2)=1</C>,
+            body: "For Custom: TRUE for a valid value, written for the first cell of the range. The = is added if you leave it out.",
+          },
+          {
+            name: "Data",
+            default: "between",
+            body: "For numbers, dates, times and text lengths: between, not between, equal to, not equal to, greater than, less than, greater than or equal to, or less than or equal to.",
+          },
+          {
+            name: "Value, Minimum, Maximum",
+            required: true,
+            body: "The limit, or both limits for between and not between: a value, a date such as 2024-01-01, or a formula such as =B1. A text length counts characters.",
+          },
+          {
+            name: "Ignore blank",
+            default: "On",
+            body: "An empty cell passes. Off, clearing a cell gets the alert: This cell cannot be left blank.",
+          },
+        ]}
+      />
+      <P>
+        <strong>Input message</strong> sets a <strong>Title</strong> and a{" "}
+        <strong>Message shown when the cell is selected</strong>; with no message, nothing shows.{" "}
+        <strong>Error alert</strong> sets what a failing value gets:
+      </P>
+      <Table
+        headers={["Style", "What happens to the value"]}
+        rows={[
+          ["Stop", "It is refused. Retry goes back to the cell; Cancel drops the value"],
+          [
+            "Warning",
+            "It asks Keep this value? Yes, keep it keeps it; No, edit it goes back to the cell; Cancel drops it",
+          ],
+          ["Information", "It says so. OK keeps it; Cancel drops it"],
+        ]}
+      />
+      <P>
+        Its <strong>Title</strong> and <strong>Error message</strong> are what the alert says. Left
+        empty, the title is <em>Not allowed here</em>, <em>Check this value</em> or <em>Note</em>,
+        and the message says what the rule allows.
       </P>
 
       <H2 id="tables">Table sheets</H2>
