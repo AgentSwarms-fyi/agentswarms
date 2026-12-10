@@ -444,7 +444,12 @@ function KnowledgePage() {
   const [uploadFiles, setUploadFiles] = useState<{ name: string; content: string; size: number }[]>(
     [],
   );
-  const [uploading, setUploading] = useState(false);
+  // Busy from the first click until the documents are indexed, not just saved:
+  // the button used to come back after the insert, and a second click during
+  // the embedding added the same document twice. The ref catches a double
+  // click that lands before the state update renders.
+  const [adding, setAdding] = useState<null | "saving" | "indexing">(null);
+  const addingRef = useRef(false);
 
   // "Usable" means the SERVER can reach it, not that this user added a personal
   // integration. Two providers are backed by operator keys and never appear in
@@ -1038,47 +1043,54 @@ function KnowledgePage() {
       return;
     }
 
-    setUploading(true);
-    const { data: inserted, error } = await supabase
-      .from("knowledge_documents")
-      .insert(rows)
-      .select("id");
-    setUploading(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    const insertedIds = (inserted ?? []).map((r) => r.id);
-    // Say why a document was saved but not indexed — a budget refusal, a
-    // provider error, no embedding key — as the Add Source dialog does (R208).
-    // This path only logged it, so the page said "added" over "Pending
-    // embedding" and nothing explained the difference.
-    let note: string | null = null;
-    if (insertedIds.length > 0) {
-      let outcome: EmbedOutcome;
-      try {
-        outcome = {
-          ok: await embedFn({
-            data: {
-              documentIds: insertedIds,
-              provider: embedProvider,
-              model: effectiveEmbedModel,
-            },
-          }),
-        };
-      } catch (err) {
-        outcome = { error: err };
+    if (addingRef.current) return;
+    addingRef.current = true;
+    setAdding("saving");
+    try {
+      const { data: inserted, error } = await supabase
+        .from("knowledge_documents")
+        .insert(rows)
+        .select("id");
+      if (error) {
+        toast.error(error.message);
+        return;
       }
-      note = indexNote(outcome);
+      const insertedIds = (inserted ?? []).map((r) => r.id);
+      // Say why a document was saved but not indexed — a budget refusal, a
+      // provider error, no embedding key — as the Add Source dialog does (R208).
+      // This path only logged it, so the page said "added" over "Pending
+      // embedding" and nothing explained the difference.
+      let note: string | null = null;
+      if (insertedIds.length > 0) {
+        setAdding("indexing");
+        let outcome: EmbedOutcome;
+        try {
+          outcome = {
+            ok: await embedFn({
+              data: {
+                documentIds: insertedIds,
+                provider: embedProvider,
+                model: effectiveEmbedModel,
+              },
+            }),
+          };
+        } catch (err) {
+          outcome = { error: err };
+        }
+        note = indexNote(outcome);
+      }
+      const added = `${rows.length} document${rows.length === 1 ? "" : "s"} added`;
+      if (note) toast.warning(`${added}, not fully indexed`, { description: note });
+      else toast.success(added);
+      setDocOpen(false);
+      setDocName("");
+      setDocContent("");
+      setUploadFiles([]);
+      loadDocs(selectedBase.id);
+    } finally {
+      addingRef.current = false;
+      setAdding(null);
     }
-    const added = `${rows.length} document${rows.length === 1 ? "" : "s"} added`;
-    if (note) toast.warning(`${added}, not fully indexed`, { description: note });
-    else toast.success(added);
-    setDocOpen(false);
-    setDocName("");
-    setDocContent("");
-    setUploadFiles([]);
-    loadDocs(selectedBase.id);
   }
 
   const onDropFiles = useCallback((accepted: File[], rejected: FileRejection[]) => {
@@ -2134,10 +2146,11 @@ function KnowledgePage() {
                                   : ""}
                               ) and embedded with {currentEmbeddingDef?.label || embeddingModel}
                             </div>
-                            <Button onClick={addDoc} disabled={uploading} className="w-full">
-                              {uploading ? (
+                            <Button onClick={addDoc} disabled={adding !== null} className="w-full">
+                              {adding ? (
                                 <>
-                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Adding…
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                  {adding === "saving" ? "Adding…" : "Indexing…"}
                                 </>
                               ) : (
                                 `Add ${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) || ""} document${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) === 1 ? "" : "s"} & process`

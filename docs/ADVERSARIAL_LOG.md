@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R686: Add documents took a second click
+
+**Why this round.** Found checking R684 on 8080 at 800px (UI test results, same date). In the throwaway knowledge base *Chunking check*, **Add document** with a pasted 1,876-character note → **Add 1 document & process**: nothing on screen changed for several seconds, so it was clicked again. The toast said *1 document added*, and the list showed two *Chunk check note* documents, both *Indexed · 2 chunks*, created 10 seconds apart.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A second click added the document again | S2 | `addDoc` set `uploading` back to false right after the insert, before `embedKbDocuments` ran. For the 10–15 seconds of embedding the button was on again and read *Add 1 document & process*, with the name and text still in the form, so a second click inserted and embedded a copy. Duplicates show up in retrieval as the same passage twice |
+
+**What changed.** `adding` (`"saving"`, then `"indexing"`) replaces `uploading` and is cleared only in a `finally` after the embedding; a ref refuses a second call that lands before the state renders. The button stays off and reads *Adding…*, then *Indexing…*. `kbAddDocBusy.test.ts` (3).
+
+**Not changed.** The **Add source** dialog was already busy through indexing (`busy` cleared in `finally`). Documents added twice before this fix stay; remove the copy from the list.
+
 ### 2026-12-10 — R685: an ontology draft that its own save refused
 
 **Why this round.** A field-by-field pass of the Ontology modelling guide against the Model tab's editors (`TypeEditor.tsx`, `ModelEditors.tsx`, `RulesTab.tsx`, `ActionsTab.tsx`) and the schema the save parses (`lib/ontology/spec.ts`). On 8080 at 800px, *Northwind Outfitters 2* → **Model** → the link Order.placed_by → *Name, read from the To side* typed as `Customer orders`: the toast read *Not saved: linkTypes.0.inverseName — snake_case, starting with a lowercase letter*, the field kept the value and the draft stayed unsaved. Put back to `orders`, it saved.

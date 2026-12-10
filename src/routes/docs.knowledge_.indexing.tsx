@@ -303,10 +303,10 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
 
       <Shot
         src="/docs-shots/knowledge/chunking.png"
-        alt="RAG pipeline settings, Chunking tab: Chunking mode Flat — one size for both, Chunking strategy Recursive character, Chunk size 512 tokens, Chunk overlap 50 tokens, and a note that these settings apply to documents added from now on"
+        alt="RAG pipeline settings, Chunking tab for the Billing policies knowledge base: Chunking mode Flat — one size for both, Chunking strategy Paragraph-based, Chunk size 256 tokens, Chunk overlap 40 tokens, Save chunking settings off beside Saved., and a note that these settings cut every document added from now on, with a button to re-index Billing policies with these settings"
         width={576}
-        height={494}
-        caption="RAG settings → Chunking, on the defaults. The note at the foot matters: changing the mode does not rewrite documents already embedded."
+        height={614}
+        caption="RAG settings → Chunking for Billing policies, on the defaults. The note at the foot matters: saving changes what new documents get, not documents already embedded; the button under it rebuilds them."
       />
       <Table
         headers={["Mode", "What is embedded", "What the model reads", "Use it when"]}

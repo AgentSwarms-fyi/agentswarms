@@ -16,6 +16,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Adding a document no longer adds it twice** (R686). In a knowledge
+  base's **Add documents** dialog the button came back as soon as the
+  document was saved, while it was still being indexed (about 15 seconds
+  for a short one), and still read *Add 1 document & process*. A second
+  click added the same document again, and both copies were indexed. The
+  button now stays off until indexing ends and says which step it is on:
+  *Adding…*, then *Indexing…*.
 - **The ontology editor checks what its save checks, and a refused save
   says which field** (R685). A link's *Name, read from the To side* and an
   interface's property names were saved as typed, while the save takes
