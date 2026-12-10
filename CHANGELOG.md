@@ -16,6 +16,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A field the server refuses is said in words, in every dialog**
+  (R676). A refused field came back as the validator's raw output, for
+  example Lakehouse → Shares with a "Shared as" name holding a space:
+  `[ { "origin": "string", "code": "invalid_format", … } ]`. Every
+  server-function call now turns that into the check's sentence. The
+  Shares fields name themselves and what they take (Shared as: letters,
+  digits, `_` and `-`, up to 128; Expires in days: 1 to 3,650), and
+  their boxes stop at the lengths the server allows. The Lakehouse
+  sharing guide gained the steps and every field of a share, its tables
+  and its recipient tokens, including what `@me` means in a share's row
+  filter.
 - **A published notebook says when its key calls a function it does not
   define** (R675). The notebook ran and the call answered 200 with an
   empty `result`, the same as a function that returned nothing. The

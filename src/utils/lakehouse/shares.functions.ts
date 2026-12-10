@@ -6,13 +6,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { generateShareToken, hashShareToken, shareTokenPrefix } from "@/lib/deltaSharing";
 import {
-  SHARED_AS_RE,
-  SHARE_NAME_RE,
-  generateShareToken,
-  hashShareToken,
-  shareTokenPrefix,
-} from "@/lib/deltaSharing";
+  AddShareTableInput,
+  CreateShareInput,
+  MintShareTokenInput,
+} from "@/lib/lakehouseShareInput";
 import { auditEvent } from "@/utils/audit.server";
 import { lakehouseConnection } from "./core.server";
 import { assertSafeRowFilter, bindFilterPlaceholders } from "./policies.server";
@@ -158,15 +157,7 @@ export const listLakehouseShares = createServerFn({ method: "POST" })
   });
 
 export const createLakehouseShare = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        access_token: z.string().min(1),
-        name: z.string().regex(SHARE_NAME_RE, "lower-case letters, digits, - and _; up to 63"),
-        description: z.string().max(400).optional(),
-      })
-      .parse(input),
-  )
+  .validator((input: unknown) => CreateShareInput.parse(input))
   .handler(async ({ data }): Promise<{ id: string }> => {
     const userId = await resolveCaller(data.access_token);
     const { data: row, error } = await supabaseAdmin
@@ -214,20 +205,7 @@ export const deleteLakehouseShare = createServerFn({ method: "POST" })
   });
 
 export const addLakehouseShareTable = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        access_token: z.string().min(1),
-        share_id: z.string().uuid(),
-        schema: z.string().min(1).max(128),
-        table: z.string().min(1).max(128),
-        shared_as: z.string().regex(SHARED_AS_RE).optional(),
-        row_filter: z.string().max(2000).optional(),
-        masked_columns: z.array(z.string().min(1).max(128)).max(200).optional(),
-        mask_style: z.enum(["null", "hash"]).optional(),
-      })
-      .parse(input),
-  )
+  .validator((input: unknown) => AddShareTableInput.parse(input))
   .handler(async ({ data }): Promise<{ id: string }> => {
     const userId = await resolveCaller(data.access_token);
     const share = await assertOwnsShare(userId, data.share_id);
@@ -328,17 +306,7 @@ export const removeLakehouseShareTable = createServerFn({ method: "POST" })
   });
 
 export const createLakehouseShareToken = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        access_token: z.string().min(1),
-        share_id: z.string().uuid(),
-        label: z.string().min(1).max(80),
-        recipient_email: z.string().email().optional(),
-        expires_in_days: z.number().int().min(1).max(3650).optional(),
-      })
-      .parse(input),
-  )
+  .validator((input: unknown) => MintShareTokenInput.parse(input))
   .handler(async ({ data }): Promise<{ id: string; token: string; expires_at: string | null }> => {
     const userId = await resolveCaller(data.access_token);
     const share = await assertOwnsShare(userId, data.share_id);

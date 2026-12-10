@@ -33,6 +33,13 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { shareProfile, shareSlug } from "@/lib/deltaSharing";
 import {
+  EXPIRES_DAYS_MAX,
+  ROW_FILTER_MAX,
+  SHARED_AS_MAX,
+  SHARE_DESCRIPTION_MAX,
+  TOKEN_LABEL_MAX,
+} from "@/lib/lakehouseShareInput";
+import {
   addLakehouseShareTable,
   createLakehouseShare,
   createLakehouseShareToken,
@@ -262,6 +269,7 @@ export function SharesDialog({
                 <Input
                   aria-label="Description"
                   value={newDescription}
+                  maxLength={SHARE_DESCRIPTION_MAX}
                   placeholder="Quarterly revenue for the auditors"
                   onChange={(e) => setNewDescription(e.target.value)}
                 />
@@ -448,6 +456,7 @@ export function SharesDialog({
                         <Input
                           aria-label="Shared as (optional)"
                           value={sharedAs}
+                          maxLength={SHARED_AS_MAX}
                           placeholder="same name"
                           onChange={(e) => setSharedAs(e.target.value)}
                         />
@@ -456,6 +465,7 @@ export function SharesDialog({
                         <Label className="text-xs">Rows they can see (optional)</Label>
                         <Input
                           value={rowFilter}
+                          maxLength={ROW_FILTER_MAX}
                           placeholder="region = 'east'"
                           className="font-mono text-xs"
                           onChange={(e) => setRowFilter(e.target.value)}
@@ -604,6 +614,7 @@ export function SharesDialog({
                         <Label className="text-xs">Token label</Label>
                         <Input
                           value={tokenLabel}
+                          maxLength={TOKEN_LABEL_MAX}
                           placeholder="Auditors"
                           onChange={(e) => setTokenLabel(e.target.value)}
                           aria-label="Recipient token label"
@@ -623,6 +634,7 @@ export function SharesDialog({
                         <Input
                           aria-label="Expires in days"
                           value={expiresDays}
+                          maxLength={String(EXPIRES_DAYS_MAX).length}
                           placeholder="never"
                           inputMode="numeric"
                           onChange={(e) => setExpiresDays(e.target.value.replace(/[^0-9]/g, ""))}

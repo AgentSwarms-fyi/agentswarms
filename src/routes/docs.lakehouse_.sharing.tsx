@@ -3,6 +3,7 @@ import {
   C,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -142,6 +143,147 @@ function LakehouseSharingPage() {
           },
         ]}
       />
+
+      <H3 id="share-create">Create a share and add tables</H3>
+      <Steps
+        items={[
+          {
+            title: "Name the share",
+            body: (
+              <>
+                On the lakehouse page, select <strong>Shares</strong>. Under{" "}
+                <strong>New share</strong>, type a name and press <strong>Create share</strong>. The
+                name is turned into its URL form when it is saved: <C>Finance Q3</C> becomes{" "}
+                <C>finance-q3</C>, and the toast says <em>Share &quot;finance-q3&quot; created</em>.
+                Share names are in recipients&apos; URLs, so each is used once on the instance: a
+                name already taken, by you or by anyone else, is refused with{" "}
+                <em>A share named &quot;finance-q3&quot; already exists</em>.
+              </>
+            ),
+          },
+          {
+            title: "Add a table you own",
+            body: (
+              <>
+                Pick the table under <strong>Add a table you own</strong> (the list holds only
+                tables in schemas you own), set the optional fields below, and press{" "}
+                <strong>Add table</strong>. The row under <strong>Tables in</strong> shows the
+                table, any <em>rows:</em> filter and <em>masked:</em> columns, and{" "}
+                <em>not read yet</em> until a recipient&apos;s first read writes its snapshot; then{" "}
+                <em>snapshot v… · N rows</em>.
+              </>
+            ),
+          },
+          {
+            title: "Mint a token for each recipient",
+            body: (
+              <>
+                Under <strong>Recipients of</strong>, give the token a label and press{" "}
+                <strong>Mint recipient token</strong>. The profile appears once, with{" "}
+                <strong>Copy profile</strong> and <strong>Download .share</strong>; the token in it
+                is not shown again. The token&apos;s row then shows its first characters, how often
+                and when it was last used, and its expiry. The bin revokes it: the recipient&apos;s
+                next request is refused, and the row leaves the list.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Name (in the recipient's URL)",
+            required: true,
+            body: "The share's name in the recipient's URL and in what they load (finance-q3#schema.table). Saved in lower case; any other character becomes -.",
+            limits: "Lower-case letters, digits, - and _; up to 63 characters",
+            example: "finance-q3",
+          },
+          {
+            name: "Description",
+            required: false,
+            body: "Shown to you only, in the share list.",
+            limits: "Up to 400 characters",
+          },
+        ]}
+      />
+      <P>The fields for each table you add:</P>
+      <FieldList
+        items={[
+          {
+            name: "Add a table you own",
+            required: true,
+            body: "The table to share. Sharing is the schema owner's decision alone, so a table in a schema you were granted is not offered.",
+          },
+          {
+            name: "Shared as",
+            required: false,
+            body: "The name the recipient sees for the table. A share holds a table once, and a name once: adding either again is refused with That table, or that name, is already in the share.",
+            default: "The table's own name",
+            limits: "Letters, digits, _ and -, up to 128 characters, not starting with -",
+          },
+          {
+            name: "Rows they can see",
+            required: false,
+            body: (
+              <>
+                A condition on the table&apos;s own columns, applied on top of the table&apos;s own
+                policy. It is tried against the table before it is saved: a column that does not
+                exist is refused with the engine&apos;s message and its candidates, and a subquery,
+                another table or a table function is refused outright. <C>@me</C> stands for the
+                token&apos;s <strong>Recipient email</strong> (or <C>share:</C> and the token label,
+                for a token with none) and <C>@user_id</C> for the token itself; a filter with
+                either is written as a snapshot per token, so recipients never share one.
+              </>
+            ),
+            limits: "Up to 2,000 characters",
+            example: "region = 'EMEA', or owner_email = @me",
+          },
+          {
+            name: "Masked columns",
+            required: false,
+            body: "Column names, comma-separated, masked for this share's recipients on top of the table's policy. A name the table does not have is refused. To mask more later, use the eye button on the table's row; masks only add there.",
+            limits: "Up to 200 columns",
+            example: "email, phone",
+          },
+          {
+            name: "How masked",
+            required: false,
+            body: "Blank empties the value. Scramble replaces a text value with its MD5 hash, so the column still joins and counts distinct values without showing what it holds; a column that is not text is blanked either way.",
+            default: "Blank",
+          },
+        ]}
+      />
+      <P>The fields for each recipient token:</P>
+      <FieldList
+        items={[
+          {
+            name: "Token label",
+            required: true,
+            body: "Who the token is for. Every read is audited under it, and the profile's download is named after the share.",
+            limits: "Up to 80 characters",
+            example: "Auditors",
+          },
+          {
+            name: "Recipient email (binds @me)",
+            required: false,
+            body: "What @me means in a row filter, for this token. Without one, @me matches no real address, so a filter built on it hands this token no rows.",
+          },
+          {
+            name: "Expires in days",
+            required: false,
+            body: "Days until the token stops working, counted from now. The token's row shows the date.",
+            default: "Never",
+            limits: "A whole number from 1 to 3,650",
+          },
+        ]}
+      />
+      <P>
+        A field the server refuses is named in the toast with what it takes, for example{" "}
+        <em>Shared as: letters, digits, _ and - only, up to 128 characters, not starting with -</em>{" "}
+        (before R676, the toast showed the check&apos;s raw output). Deleting a share (the bin next
+        to its name) stops every token it has and removes the snapshots written for them; your
+        tables are untouched.
+      </P>
 
       <H3 id="share-personal-data">Personal data in a share</H3>
       <P>

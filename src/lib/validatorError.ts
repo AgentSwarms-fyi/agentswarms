@@ -14,6 +14,12 @@
 // (`parseInput`). This is the caller's side of it, for a dialog that shows
 // whatever a server function threw: a validator error becomes its messages,
 // and any other error is shown as it was.
+//
+// R676: the same JSON reached every other dialog that shows `e.message`
+// (Lakehouse → Shares, Shared as "Q3 revenue"). readableValidatorErrors.ts, a
+// global client middleware, now rethrows every validator error as a
+// ValidatorRefusal: its message is the issues' sentences, and the issues stay
+// on it, so validatorErrorText can still put a dialog's labels in front.
 
 type Issue = { code: string; path: (string | number)[]; message: string };
 
@@ -23,11 +29,23 @@ function isIssue(v: unknown): v is Issue {
   return typeof o.code === "string" && typeof o.message === "string" && Array.isArray(o.path);
 }
 
+/** A validator's refusal, said as its sentences, with the issues kept on it. */
+export class ValidatorRefusal extends Error {
+  readonly issues: Issue[];
+  constructor(issues: Issue[]) {
+    super(issuesText(issues));
+    this.name = "ValidatorRefusal";
+    this.issues = issues;
+  }
+}
+
 /**
  * The issues a validator's error carries, or null when the error is not one.
- * Read from the message, which is the issue JSON on either side of the call.
+ * Read from a ValidatorRefusal, or from the message, which is the issue JSON on
+ * either side of the call.
  */
 export function validatorIssues(e: unknown): Issue[] | null {
+  if (e instanceof ValidatorRefusal) return e.issues;
   const message = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   let parsed: unknown;
   try {
@@ -47,6 +65,10 @@ export function validatorIssues(e: unknown): Issue[] | null {
 export function validatorErrorText(e: unknown, labels: Record<string, string> = {}): string {
   const issues = validatorIssues(e);
   if (!issues) return e instanceof Error ? e.message : String(e);
+  return issuesText(issues, labels);
+}
+
+function issuesText(issues: Issue[], labels: Record<string, string> = {}): string {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const issue of issues) {

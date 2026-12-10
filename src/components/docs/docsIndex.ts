@@ -3901,10 +3901,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "/api/delta-sharing",
       "/v1/oauth/tokens",
+      "@me",
+      "@user_id",
       "LAKEHOUSE_S3_PUBLIC_ENDPOINT",
       "SHARE_URL_EXPIRY_SECONDS",
       "contact",
       "day(ts)",
+      "finance-q3",
       "finance.eu",
       "iceberg_catalog",
       "lakehouse.changes",
@@ -3916,7 +3919,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "lakehouse.iceberg.publish",
       "lakehouse.iceberg.refresh",
       "lakehouse.iceberg.time_travel",
-      "localhost"
+      "localhost",
+      "share:"
     ],
     "headings": [
       {
@@ -3933,6 +3937,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "sharing",
         "text": "Sharing tables outside the platform",
         "level": 2
+      },
+      {
+        "id": "share-create",
+        "text": "Create a share and add tables",
+        "level": 3
       },
       {
         "id": "share-personal-data",

@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R676: a refused field read as JSON in every dialog but one
+
+**Why this round.** The Lakehouse sharing guide's field-by-field pass, read against `SharesDialog`, `shares.functions.ts` and `shares.server.ts`, and each field driven on 8080 at 800px with a test share (deleted afterwards; no recipient token was minted, since that is a key).
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A refused field showed the validator's JSON | S3 | Shares → Add a table you own, Shared as "Q3 revenue" → Add table: the toast read `[ { "origin": "string", "code": "invalid_format", "format": "regex", "pattern": … "path": [ "shared_as" ] …`. A server function's validator throws a ZodError, whose message is its issues as JSON, and the transport carries the message alone. R422 fixed this for one wizard (`validatorErrorText`); every other dialog that shows `e.message` (most of them) still showed the JSON for any refused field |
+| The Shares limits were written nowhere | S4 | Shared as (letters, digits, `_`, `-`, up to 128), Description 400, Rows they can see 2,000, Token label 80, Expires in days 1–3,650: none was in the dialog or the guide, and `0` days or a typo'd email came back as the JSON above |
+| The guide had no fields for shares at all | S4 | No word on `@me` / `@user_id` in a share's row filter (bound to the token's Recipient email, or `share:<label>` without one, and written as a snapshot per token), that share names are unique across the instance, that Scramble hashes text columns only (MD5) and blanks the rest, or that a table or a name is held once per share |
+
+**What changed.** `src/lib/readableValidatorErrors.ts`, registered in `src/start.ts` after `attachSupabaseAuth`: a client function middleware that rethrows a validator error as a `ValidatorRefusal` (in `validatorError.ts`) whose message is the issues' sentences, the issues kept on it so `validatorErrorText` still labels them for a dialog that asks; any other error, redirects included, passes as the same object. `src/lib/lakehouseShareInput.ts` holds the three Shares inputs, each refusal naming its field by the dialog's label and what it takes; `shares.functions.ts` validates with them and the dialog's boxes stop at the same lengths. The sharing guide gained *Create a share and add tables*: steps and a field list for the share, each table and each token. `readableValidatorErrors.test.ts` (11).
+
+**Not changed.** Validators elsewhere keep their messages; a field without one now reads as zod's own sentence (*Invalid email address*, *Too small: expected number to be >=1*), no longer as JSON, but without its field's name. The instance-wide share name means a refusal tells a user that a name is taken by someone; the name is already public to that share's recipients, so it stays.
+
 ### 2026-12-10 — R675: a published notebook calling a function it lacks
 
 **Why this round.** The notebooks publishing guide, read against `PublishNotebookDialog`, `notebook.run.ts` and `docker/notebook-runtime/batch_runner.py` during the 1.8.0 rebuild of 8080.

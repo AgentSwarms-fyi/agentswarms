@@ -4,13 +4,15 @@
 // embedding, memory, traces, etc.
 //
 // Note: any future middleware added here runs on ALL server functions.
-// Keep authentication-only concerns here; per-route logic belongs in the
-// individual `createServerFn` chain.
+// Keep only concerns every call shares here (signing the call, and how its
+// refusals read); per-route logic belongs in the individual `createServerFn`
+// chain.
 //
 // First: Zod must be told before any schema is built (src/lib/zodNoEval.ts).
 import "@/lib/zodNoEval";
 import { createCsrfMiddleware, createStart } from "@tanstack/react-start";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { readableValidatorErrors } from "@/lib/readableValidatorErrors";
 
 // Server functions are same-origin RPC, so a call from another site is
 // refused with 403 (R359). With no start instance TanStack applies this check
@@ -24,7 +26,10 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+// A validator's refusal reaches the browser as its issue array in JSON, which
+// most dialogs show as it is; readableValidatorErrors turns it into the
+// issues' sentences for every call (R676).
 export const startInstance = createStart(() => ({
   requestMiddleware: [csrfMiddleware],
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [attachSupabaseAuth, readableValidatorErrors],
 }));
