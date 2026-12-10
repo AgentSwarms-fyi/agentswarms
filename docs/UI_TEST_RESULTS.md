@@ -15,6 +15,17 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-10 — R672 on screen at 800px: a new server is not connected until it has been checked
+
+Driven on the 8080 stack rebuilt from this worktree with release 1.8.0 and R671 to R674, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. Two test servers were added and both removed at the end. A local build reports its version as *dev* (`/app/release.json`); only the release workflow stamps a number, so 1.8.0 is not expected on this stack.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Add a server that fails at once | **Add MCP server** → *R672 check*, endpoint this instance's `/api/mcp/s/r670-missing`, Auth None → **Connect server** | Within 3 s: *Error*, *Last try: initialize → HTTP 404: Not found*, *0 tools*; the header stayed at *1 connected* (before R672 it read *2 connected* while the check ran) |
+| Add a server that never answers | *R672 slow*, endpoint `http://example.com:81/mcp` | 3 s after the click: *Disconnected*, *0 tools · never*, a greyed **Connecting…**, *Waiting for the server. One that has to start first can take a minute or two.*, header *1 connected* (R672) |
+| The check's end | Waited | *Error*, *Last try: initialize → fetch failed*; the row read `status = error`, `tools_count = 0` |
+| Remove both | The bin → **Remove server**, twice | Both gone; the page back to R99 hello, *1 connected* |
+
 ## 2026-12-09 — R670 on screen at 800px: a failed check keeps its reason
 
 Driven on the 8080 stack built from this worktree with R670 (before R671, which is server-only and covered by its tests), signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. A test server was added for a failure on demand and removed at the end.
