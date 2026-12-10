@@ -11,6 +11,8 @@
 // catalog from the source's columns and inserts its rows. Everything below is
 // text and rules; the server and the tests import it.
 
+import { LAKEHOUSE_TABLE_NAME } from "@/lib/lakehousePolicyInput";
+
 export const ICEBERG_AUTH_TYPES = ["none", "bearer", "oauth2"] as const;
 export type IcebergAuthType = (typeof ICEBERG_AUTH_TYPES)[number];
 
@@ -196,7 +198,8 @@ export function icebergViewName(tableName: string): string | null {
     .toLowerCase()
     .replace(/[^a-z0-9_]/g, "_")
     .slice(0, 60);
-  return /^[a-z][a-z0-9_]*$/.test(v) ? v : null;
+  // The lakehouse's table rule (R682): `_events` mounts as `_events` too.
+  return LAKEHOUSE_TABLE_NAME.test(v) ? v : null;
 }
 
 /** The view a mount creates: the Iceberg table, seen as a lakehouse table. */

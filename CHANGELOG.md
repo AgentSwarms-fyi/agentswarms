@@ -16,6 +16,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Every page that names a lakehouse table takes the Lakehouse's
+  rule** (R682). Sheets' import and Save to lakehouse, Iceberg publish,
+  inspect, maintenance and time travel, a feature view's training set
+  and an ML experiment's source refused a table starting with `_` that
+  the Lakehouse opens, and an Iceberg mount skipped such catalog tables.
+  The Iceberg import went the other way, naming its new lakehouse table
+  with the catalog's rule (capitals, hyphens, 128 characters), which made
+  a table no page could open; it now takes the lakehouse's. Each refusal
+  names its field and says the rule in words.
 - **An agent's web tools say where their key comes from** (R681). The
   Tools tab told people to connect Firecrawl "in Connectors", and a
   swarm agent node said it used "the workspace Firecrawl key from

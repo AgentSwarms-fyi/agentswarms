@@ -9,6 +9,7 @@
 // caller reported. Registration reuses the external-version path
 // end to end: same contract, same audit row, same promotion rules.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { LAKEHOUSE_NAME, LAKEHOUSE_TABLE_NAME } from "@/lib/lakehousePolicyInput";
 import type { Json } from "@/integrations/supabase/types";
 import {
   EXTERNAL_TASKS,
@@ -156,8 +157,9 @@ export type RegisterRunInput = {
   via: "notebook" | "api" | "ui";
 };
 
-const SCHEMA_NAME = /^[a-z][a-z0-9_]{0,62}$/;
-const TABLE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+// The lakehouse's own rules (R682): a table may start with _.
+const SCHEMA_NAME = LAKEHOUSE_NAME;
+const TABLE_NAME = LAKEHOUSE_TABLE_NAME;
 
 /**
  * A finished run with an artifact becomes a version of a model — an existing

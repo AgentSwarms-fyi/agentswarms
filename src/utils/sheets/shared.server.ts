@@ -3,6 +3,7 @@
 // Kept out of the *.functions.ts files so the browser bundle, which imports
 // those for their RPC stubs, never reaches the service-role client.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { LAKEHOUSE_TABLE_NAME, LAKEHOUSE_TABLE_RULE } from "@/lib/lakehousePolicyInput";
 import type { Json } from "@/integrations/supabase/types";
 import { tableNameProblem } from "@/lib/sheets/names";
 import { qid } from "@/lib/sheets/sql/compile";
@@ -174,7 +175,8 @@ export async function insertTableTab(
   return { ok: true, tab: tab as SheetTabRow };
 }
 
-export const LAKE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+// A new table's name, as the Lakehouse opens tables (R682: a leading _ too).
+const LAKE_NAME = LAKEHOUSE_TABLE_NAME;
 
 /** Where an import may land: a regular schema the caller owns, under a new name. */
 export async function importTarget(
@@ -184,7 +186,7 @@ export async function importTarget(
   opts: { replacing?: boolean } = {},
 ): Promise<string | null> {
   if (!LAKE_NAME.test(table)) {
-    return "A lakehouse table name is lowercase letters, digits and _, starting with a letter";
+    return `A lakehouse table's name is ${LAKEHOUSE_TABLE_RULE}`;
   }
   const { accessibleSchemas, lakehouseTableExists } = await import("@/utils/lakehouse/core.server");
   const allowed = await accessibleSchemas(userId);

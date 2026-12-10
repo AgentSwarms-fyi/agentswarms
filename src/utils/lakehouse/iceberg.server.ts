@@ -8,6 +8,7 @@
 // an attached catalog directly (the guard refuses every catalog but `lake`).
 // Publishing and importing run here, as the caller, after ownership checks.
 import type { DuckDBConnection } from "@duckdb/node-api";
+import { LAKEHOUSE_TABLE_NAME, LAKEHOUSE_TABLE_RULE } from "@/lib/lakehousePolicyInput";
 import type { LakehouseResult } from "@/utils/lakehouse/core.server";
 import {
   allSnapshotIds,
@@ -1044,8 +1045,12 @@ export async function importFromIceberg(args: {
 }): Promise<{ rows: number }> {
   if (!ICEBERG_NAMESPACE.test(args.namespace))
     throw new Error("That namespace name is not usable here.");
-  if (!TABLE_NAME.test(args.table) || !TABLE_NAME.test(args.targetTable)) {
-    throw new Error("That table name is not usable here.");
+  if (!TABLE_NAME.test(args.table)) throw new Error("That table name is not usable here.");
+  // The copy is a lakehouse table, so it takes the lakehouse's rule, not the
+  // catalog's (R682): Iceberg allows Orders or daily-sales, which the
+  // Lakehouse could list and never open.
+  if (!LAKEHOUSE_TABLE_NAME.test(args.targetTable)) {
+    throw new Error(`Lakehouse table: ${LAKEHOUSE_TABLE_RULE}`);
   }
   const rows = await withCatalog(args.row, async (c, alias) => {
     await c.run(

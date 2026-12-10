@@ -14,6 +14,7 @@
 // candidate unless promotion was asked for.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { schemaName, tableName } from "@/lib/lakehousePolicyInput";
 
 import { EXTERNAL_TASKS } from "@/lib/experiments";
 import { registerRunAsVersion } from "@/utils/ml/experimentArtifacts.server";
@@ -25,13 +26,13 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
-const NAME = /^[a-z][a-z0-9_]{0,62}$/;
-
 const Body = z.object({
   run_id: z.string().uuid(),
   model: z.string().min(1).max(120),
   task: z.enum(EXTERNAL_TASKS).optional(),
-  source: z.object({ schema: z.string().regex(NAME), table: z.string().regex(NAME) }).optional(),
+  source: z
+    .object({ schema: schemaName("source.schema"), table: tableName("source.table") })
+    .optional(),
   target_column: z.string().min(1).max(128).optional(),
   description: z.string().max(2000).optional(),
   algorithm: z.string().min(1).max(120).optional(),

@@ -6,6 +6,7 @@
 // a way to read something its author lost access to.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { schemaName, tableName } from "@/lib/lakehousePolicyInput";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
@@ -259,8 +260,6 @@ export const featureViewPreview = createServerFn({ method: "POST" })
     return { ok: true, row: (res.resolution.rows[0] ?? null) as Record<string, Json> | null };
   });
 
-const NAME = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
-
 /**
  * Build a point-in-time training set from a view and a table of labels.
  *
@@ -275,13 +274,13 @@ export const featureViewBuildTrainingSet = createServerFn({ method: "POST" })
         accessToken: z.string().min(1),
         id: z.string().uuid(),
         spine: z.object({
-          schema_name: NAME,
-          table_name: NAME,
+          schema_name: schemaName("Label schema"),
+          table_name: tableName("Label table"),
           timestamp_column: COLUMN,
           key_columns: z.array(COLUMN).min(1).max(8),
           where: z.string().max(2000).optional().nullable(),
         }),
-        output: z.object({ schema: NAME, table: NAME }),
+        output: z.object({ schema: schemaName("Schema"), table: tableName("Write to") }),
         // Uncapped on purpose: how stale a feature may be is a property of the
         // data, not something the platform can guess.
         max_age_days: z.number().int().positive().optional().nullable(),

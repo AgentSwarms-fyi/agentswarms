@@ -4,6 +4,7 @@
 // names the columns.
 
 import { useEffect, useMemo, useState } from "react";
+import { LAKEHOUSE_TABLE_NAME, LAKEHOUSE_TABLE_RULE } from "@/lib/lakehousePolicyInput";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -46,7 +47,8 @@ import { sheetsAddTableTab, sheetsTableSources } from "@/utils/sheetsTables.func
 import type { SheetTabRow } from "@/utils/sheets.functions";
 import { suggestTableName } from "@/lib/sheets/names";
 
-const LAKE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+// A new table's name, as the Lakehouse opens tables (R682).
+const LAKE_NAME = LAKEHOUSE_TABLE_NAME;
 const COLUMN_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 const TYPES: ExportType[] = ["VARCHAR", "DOUBLE", "BIGINT", "BOOLEAN", "DATE", "TIMESTAMP"];
 
@@ -140,7 +142,7 @@ export function SaveToLakehouseDialog({
         : "Pick a schema";
     }
     if (!LAKE_NAME.test(table)) {
-      return "The table name is lowercase letters, digits and _, starting with a letter";
+      return `The table's name is ${LAKEHOUSE_TABLE_RULE}`;
     }
     if (source.kind === "grid") {
       if (source.range.r1 <= source.range.r0) {

@@ -5,6 +5,7 @@
 // that table. A lakehouse query is not copied: it runs as the sheet is read.
 
 import { useEffect, useMemo, useState } from "react";
+import { LAKEHOUSE_TABLE_NAME, LAKEHOUSE_TABLE_RULE } from "@/lib/lakehousePolicyInput";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -69,7 +70,8 @@ function lakeName(text: string): string {
   return (n || "sheet_import").slice(0, 63);
 }
 
-const LAKE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+// A new table's name, as the Lakehouse opens tables (R682).
+const LAKE_NAME = LAKEHOUSE_TABLE_NAME;
 
 export function OpenTableDialog({
   open,
@@ -250,7 +252,7 @@ export function OpenTableDialog({
             ? "Pick the schema it lands in"
             : "You own no lakehouse schema to import into; create one on the Lakehouse page"
         : !LAKE_NAME.test(targetTable)
-          ? "The lakehouse table name is lowercase letters, digits and _, starting with a letter"
+          ? `The lakehouse table's name is ${LAKEHOUSE_TABLE_RULE}`
           : null;
   const chosen =
     mode === "lakehouse"

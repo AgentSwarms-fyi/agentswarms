@@ -6,6 +6,7 @@
 // names only.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { schemaName, tableName } from "@/lib/lakehousePolicyInput";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
@@ -61,11 +62,9 @@ const NEEDS_MIGRATION =
   "Require a private network path needs the database migration " +
   "20261104000000_iceberg_catalog_require_private. Apply it, or add the catalog without the rule.";
 
-const NAME = /^[a-z][a-z0-9_]{0,62}$/;
 // One rule with the engine module (R457): a hyphen is a name catalogs use.
 const NAMESPACE = ICEBERG_NAMESPACE;
 const TABLE = ICEBERG_TABLE;
-const LAKE_TABLE = /^[a-z][a-z0-9_]{0,62}$/;
 
 const layoutSchema = z.object({
   format_version: z.union([z.literal(2), z.literal(3)]),
@@ -376,7 +375,7 @@ export const icebergMount = createServerFn({ method: "POST" })
         access_token: z.string().min(1),
         id: z.string().uuid(),
         namespace: z.string().regex(NAMESPACE),
-        schema_name: z.string().regex(NAME),
+        schema_name: schemaName("Mount as schema"),
       })
       .parse(input),
   )
@@ -403,7 +402,7 @@ export const icebergMount = createServerFn({ method: "POST" })
 /** Bring a mount's views level with the namespace (new tables appear, renamed ones follow). */
 export const icebergMountRefresh = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
-    z.object({ access_token: z.string().min(1), schema_name: z.string().regex(NAME) }).parse(input),
+    z.object({ access_token: z.string().min(1), schema_name: schemaName("Schema") }).parse(input),
   )
   .handler(async ({ data }): Promise<{ ok: true; views: number; skipped: number } | Fail> => {
     const caller = await resolveCaller(data.access_token);
@@ -448,8 +447,8 @@ export const icebergPublish = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         namespace: z.string().regex(NAMESPACE),
         table: z.string().regex(TABLE),
-        source_schema: z.string().regex(NAME),
-        source_table: z.string().regex(LAKE_TABLE),
+        source_schema: schemaName("Schema"),
+        source_table: tableName("Table"),
         mode: z.enum(["create", "replace", "upsert"]),
         layout: layoutSchema.optional(),
         keys: z.array(z.string().min(1).max(128)).max(8).optional(),
@@ -521,8 +520,8 @@ export const icebergMountInspect = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(NAME),
-        table: z.string().regex(LAKE_TABLE),
+        schema: schemaName("Schema"),
+        table: tableName("Table"),
       })
       .parse(input),
   )
@@ -601,8 +600,8 @@ export const icebergMountMaintain = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(NAME),
-        table: z.string().regex(LAKE_TABLE),
+        schema: schemaName("Schema"),
+        table: tableName("Table"),
         action: z.enum(ICEBERG_MAINTENANCE),
         older_than_days: z.number().int().min(1).max(3650).optional(),
         retain_last: z.number().int().min(1).max(10_000).optional(),
@@ -638,8 +637,8 @@ export const icebergMountTimeTravel = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        schema: z.string().regex(NAME),
-        table: z.string().regex(LAKE_TABLE),
+        schema: schemaName("Schema"),
+        table: tableName("Table"),
         ref: z.string().trim().min(1).max(256),
         row_cap: z.number().int().min(1).max(10_000).default(100),
       })
@@ -697,8 +696,8 @@ export const icebergImport = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         namespace: z.string().regex(NAMESPACE),
         table: z.string().regex(TABLE),
-        target_schema: z.string().regex(NAME),
-        target_table: z.string().regex(TABLE),
+        target_schema: schemaName("Lakehouse schema"),
+        target_table: tableName("Lakehouse table"),
         mode: z.enum(["create", "replace"]),
       })
       .parse(input),
