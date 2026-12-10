@@ -249,33 +249,78 @@ function MlOperationsPage() {
 
       <H2 id="ml-operations">ML operations</H2>
       <P>
-        <strong>Data science → ML operations</strong> is the view across every model you can see, in
-        four parts. Each row opens the model on the tab that holds its detail.
+        <strong>Data science → ML operations</strong> is the view across every model and ML pipeline
+        you can see. Four counts head it: <strong>Needs a look</strong>,{" "}
+        <strong>Running now</strong> (training, imports and ML pipeline runs),{" "}
+        <strong>Predicting now</strong> (batch predictions) and <strong>Scheduled</strong>. Below
+        them come four lists. Each row opens the model, or the pipeline, on the tab that holds its
+        detail. With no model and no ML pipeline yet, the page offers <strong>Train a model</strong>{" "}
+        instead.
       </P>
-      <UL>
-        <li>
-          <strong>Needs a look</strong> comes first:
-          <UL>
-            <li>
-              training and batch predictions that failed in the last seven days, each with its
-              reason;
-            </li>
-            <li>endpoints that are failing, behind production or rolled back;</li>
-            <li>schedules whose last run failed;</li>
-            <li>production versions whose inputs drifted or whose accuracy fell.</li>
-          </UL>
-        </li>
-        <li>
-          <strong>Running now</strong> lists the training, imports and batch predictions in
-          progress. A job waiting for room says so, such as a GPU job waiting for a node.
-        </li>
-        <li>
-          <strong>Coming up</strong> lists the scheduled retraining and batch predictions.
-        </li>
-        <li>
-          <strong>Recently finished</strong> lists the last runs, with how long each took.
-        </li>
-      </UL>
+      <H3 id="needs-a-look">What needs a look</H3>
+      <P>
+        Each item is marked <em>failed</em> or <em>check</em>, says what happened in one line with
+        the start of its error, and opens on the tab named below. The list shows at most 30 items.
+      </P>
+      <Table
+        headers={["Item", "When it is listed", "Marked", "Opens on"]}
+        rows={[
+          [
+            "Training failed, Import failed",
+            "A training or import job for a model you can see failed in the last seven days.",
+            "failed",
+            "Jobs",
+          ],
+          [
+            "ML pipeline run failed",
+            "A run of one of your ML pipelines failed in the last seven days.",
+            "failed",
+            "The pipeline",
+          ],
+          [
+            "Batch prediction failed",
+            "A batch prediction failed in the last seven days.",
+            "failed",
+            "Predictions",
+          ],
+          [
+            "Endpoint failed, behind production, rolled back",
+            "An endpoint whose copies would not start (failed), one serving an older version than production, or one rolled back to its previous version (check). A stopped endpoint is never listed.",
+            "failed or check",
+            "Automation",
+          ],
+          [
+            'Schedule "…" failed its last run',
+            "A schedule that is turned on ended its last run with an error. A paused one is not listed.",
+            "check",
+            "Automation",
+          ],
+          [
+            "Production version needs a look",
+            "The production version's inputs drifted, its accuracy fell, its live traffic changed, or inputs arrive empty. One item per finding.",
+            "check",
+            "Accuracy, or Predictions for live traffic and empty inputs",
+          ],
+        ]}
+      />
+      <H3 id="ml-operations-lists">Running, coming up and finished</H3>
+      <Table
+        headers={["List", "What it shows"]}
+        rows={[
+          [
+            "Running now",
+            "ML pipeline runs, training, imports and batch predictions in progress, each with when it started. Training says its version, how many workers it is spread over, and in brackets what started it when that was not a person, such as schedule or workflow. A job waiting for room says so, such as a GPU job waiting for a node. The list is left out while nothing runs.",
+          ],
+          [
+            "Coming up",
+            "Scheduled retraining and batch predictions, soonest first: the model, the schedule's kind and name, its next run and how its last one went. With none: Nothing is scheduled, and a model's Automation tab is where one is made.",
+          ],
+          [
+            "Recently finished",
+            "The last fifteen ML pipeline runs, jobs and batch predictions, newest first, by Model or pipeline, What, Outcome, Took and Finished.",
+          ],
+        ]}
+      />
 
       <H2 id="operations">Operations</H2>
       <UL>

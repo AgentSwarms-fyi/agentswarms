@@ -94,8 +94,11 @@ function DashboardRunsDoc() {
             "All · Needs a look · Not finished",
             "Needs a look is what failed, partly failed or raised an alert; Not finished is what is queued, running, or waiting for someone to approve a step. While anything has not finished the list looks again every half minute.",
           ],
-          ["The kinds", "Show only some kinds of run; each says how many there are."],
-          ["In the last", "24 hours, 7, 14, 30 or 90 days."],
+          [
+            "The kinds",
+            "Show only some kinds of run; each says how many there are. With none picked, every kind is listed.",
+          ],
+          ["In the last", "24 hours, 7, 14, 30 or 90 days. The page opens on 14 days."],
           [
             "Ask about this",
             "On a run that needs a look: opens the assistant with the run's kind, name and error, to find what usually causes it and what to check.",
@@ -104,8 +107,55 @@ function DashboardRunsDoc() {
             "Suggest a fix",
             "On a data monitor check or a pipeline run that needs a look: says why it failed and, when the platform knows the exact change that fixes it, offers to make it (below).",
           ],
+          [
+            "The line at the foot",
+            "Not read just now: a kind that could not be read this time, listed without it. Only the newest 100 are listed for: a kind with more runs in the window than the page reads, so its oldest are left out; a shorter window shows them.",
+          ],
         ]}
       />
+
+      <H3 id="run-status">What a run&apos;s status says</H3>
+      <P>
+        Each kind of run has its own words for how it went: a pipeline run succeeded, a monitor was
+        ok, a report was sent, an evaluation is done. The page says them all in the same words, so
+        &quot;what failed this week&quot; has one answer. A status the page does not know is shown
+        as Failed, so an unknown state is the one you look at rather than the one that hides.
+      </P>
+      <Table
+        headers={["Status", "What it means", "Counted under"]}
+        rows={[
+          ["Queued", "Waiting to start.", "Not finished"],
+          ["Running", "Started and not done yet, including a retry.", "Not finished"],
+          [
+            "Waiting for approval",
+            "A step is waiting for someone to approve or reject it in the approvals inbox.",
+            "Not finished",
+          ],
+          [
+            "Succeeded",
+            "Finished: the pipeline wrote, the check passed, the email went out.",
+            "All",
+          ],
+          [
+            "Partly done",
+            "Some of it worked: for example a scheduled email that reached some of its recipients, or whose report had a part that could not be refreshed. The run's line says what.",
+            "Needs a look",
+          ],
+          [
+            "Alerted",
+            "A data monitor check found what it watches for. That is the check working.",
+            "Needs a look",
+          ],
+          [
+            "Skipped",
+            "It ran and, on purpose, did nothing: for example a scheduled email whose every query came back empty, when its schedule skips empty reports.",
+            "All",
+          ],
+          ["Failed", "It stopped with an error; the line says why.", "Needs a look"],
+          ["Cancelled", "It was stopped before it finished.", "All"],
+        ]}
+      />
+
       <H3 id="fixes">Fixes for what keeps failing</H3>
       <P>
         <strong>Suggest a fix</strong> reads the recent runs of the check or pipeline, and the

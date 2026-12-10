@@ -1704,6 +1704,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "run-status",
+        "text": "What a run's status says",
+        "level": 3
+      },
+      {
         "id": "fixes",
         "text": "Fixes for what keeps failing",
         "level": 3
@@ -4338,6 +4343,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "ml-operations",
         "text": "ML operations",
         "level": 2
+      },
+      {
+        "id": "needs-a-look",
+        "text": "What needs a look",
+        "level": 3
+      },
+      {
+        "id": "ml-operations-lists",
+        "text": "Running, coming up and finished",
+        "level": 3
       },
       {
         "id": "operations",
