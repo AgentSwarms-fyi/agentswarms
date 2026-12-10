@@ -144,7 +144,7 @@ Never infer it from what rendered.
 | --- | --- | --- |
 | A second click added the document again | S2 | `addDoc` set `uploading` back to false right after the insert, before `embedKbDocuments` ran. For the 10–15 seconds of embedding the button was on again and read *Add 1 document & process*, with the name and text still in the form, so a second click inserted and embedded a copy. Duplicates show up in retrieval as the same passage twice |
 
-**What changed.** `adding` (`"saving"`, then `"indexing"`) replaces `uploading` and is cleared only in a `finally` after the embedding; a ref refuses a second call that lands before the state renders. The button stays off and reads *Adding…*, then *Indexing…*. `kbAddDocBusy.test.ts` (3).
+**What changed.** `adding` (`"saving"`, then `"indexing"`) replaces `uploading` and is cleared only in a `finally` after the embedding; a ref refuses a second call that lands before the state renders. The button stays off and reads *Adding…*, then *Indexing…*. A request that throws is reported in words (`reportFailure`: *Could not add the documents*), as the silent-handler sweep requires of a `try` with a `finally`. `kbAddDocBusy.test.ts` (3).
 
 **Not changed.** The **Add source** dialog was already busy through indexing (`busy` cleared in `finally`). Documents added twice before this fix stay; remove the copy from the list.
 

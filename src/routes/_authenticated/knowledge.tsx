@@ -1087,6 +1087,10 @@ function KnowledgePage() {
       setDocContent("");
       setUploadFiles([]);
       loadDocs(selectedBase.id);
+    } catch (e) {
+      // The insert or the request itself threw (the connection dropped, say):
+      // say so, rather than leaving a button that stopped spinning.
+      reportFailure("add the documents", e);
     } finally {
       addingRef.current = false;
       setAdding(null);
