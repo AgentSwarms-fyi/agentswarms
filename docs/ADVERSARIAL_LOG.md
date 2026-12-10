@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R677: a column named with capitals could not be hidden
+
+**Why this round.** The Lakehouse security guide's field-by-field pass, read against the table Security dialog, `setLakehousePolicy` and the masking in `policies.server.ts`, then driven on 8080 at 800px with a test table, `tutorial.r677_probe` (kept to check the fix on the next build).
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Hiding a column named with capitals was refused | S2 | "Columns they can't read" lists every column of the table, and `setLakehousePolicy` checked each name against the pattern for names this app creates, `^[a-z][a-z0-9_]{0,62}$`. A column named `CustomerID`, `Email` or `_loaded_at`, kept as written by a pipeline, an import or a quoted `CREATE TABLE`, was offered and refused: on 8080, *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The owner could not hide it, so it stayed readable to everyone the schema is shared with. The masking itself was right: it compares the table's names case-blind and quotes them |
+| A refused tag said only its pattern | S4 | Tag policies → a tag holding a space or starting with `_` read as zod's pattern sentence, without the field or what a tag may hold |
+| The guide had no fields for a table's security | S4 | Nothing on how long a row filter may be, how many columns may be hidden, that a mount is refused, or what Blank and Scramble do to each type |
+
+**What changed.** `src/lib/lakehousePolicyInput.ts`: `TablePolicyInput`, where a hidden column is any name up to 255 characters (64 at most), refusals naming their field; `matchColumns`. `setLakehousePolicy` validates with it and checks the names against the table's own columns in `information_schema` before saving: case-blind, as the masking matches them, and stored once each in the table's spelling, since the dialog marks a column hidden by that name. A name the table lacks is refused: *Columns they can't read: tutorial.t has no column "X"*. A tag rule's tag refuses with what it may hold. The security guide gained *Set a table's security* (steps and fields) and a field list for tag rules. `lakehousePolicyColumns.test.ts` (7), one of them against the engine: `CustomerID` and `Email` come back hashed, `_loaded_at` empty.
+
+**Not changed.** Schema and table names keep the lower-case pattern: the app creates them, and they are written into SQL unquoted elsewhere. A rule saved before a column was renamed keeps the old name, which the masking then matches to nothing; that was so before and is out of this round.
+
 ### 2026-12-10 — R676: a refused field read as JSON in every dialog but one
 
 **Why this round.** The Lakehouse sharing guide's field-by-field pass, read against `SharesDialog`, `shares.functions.ts` and `shares.server.ts`, and each field driven on 8080 at 800px with a test share (deleted afterwards; no recipient token was minted, since that is a key).

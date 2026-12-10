@@ -16,6 +16,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A column named with capitals can be hidden** (R677). A table's
+  Security dialog lists every column under "Columns they can't read",
+  but Apply security accepted only lower-case names, so a column such as
+  `CustomerID` or `Email`, which a pipeline or a quoted `CREATE TABLE`
+  keeps as written, was refused and stayed readable to everyone the
+  schema is shared with. A hidden column is now any column the table
+  has, checked against the table when the rule is saved; a name it lacks
+  is refused by name. A rule naming a tag that is not allowed says what
+  a tag may hold. The Lakehouse security guide gained the steps and
+  every field of a table's security and of a tag rule.
 - **A field the server refuses is said in words, in every dialog**
   (R676). A refused field came back as the validator's raw output, for
   example Lakehouse → Shares with a "Shared as" name holding a space:

@@ -15,6 +15,19 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-10 — R675 and R676 on screen at 800px: a refused field in words, a key that calls a missing function
+
+Driven on the 8080 stack rebuilt from this worktree with R675 and R676, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. A test share was created and deleted. A test table, `tutorial.r677_probe`, was kept to check R677 on the next build. No API key was created.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A share with a refused field | Lakehouse → **Shares** → new share *r676-check* → **Create share**, then *analytics.bi_demo_sales*, Shared as *Q3 revenue* → **Add table** | *Share "r676-check" created*; the add was refused with *Shared as: letters, digits, _ and - only, up to 128 characters, not starting with -* (R676; before, the toast was the validator's JSON) |
+| Delete the share | The bin → **Delete** | Gone; *No shares yet.* |
+| Publish with a missing function | Notebook *r213 double run* → **Publish** | Under Entrypoint function, which is prefilled *entrypoint*: *This notebook defines no function named entrypoint, so a call with this key would be refused until it does.* (R675); closed without **Create key** |
+| Hide a column named with capitals | Query `CREATE TABLE tutorial.r677_probe AS SELECT 1 AS id, 'c-1' AS "CustomerID", 'a@example.com' AS "Email"` → the table → **Row and column security** → CustomerID → **Apply security** | Refused: *Invalid string: must match pattern /^[a-z][a-z0-9_]{0,62}$/*. The dialog lists every column, but the server took only lower-case names, so CustomerID and Email stayed readable to everyone the schema is shared with. Fixed in R677, to be checked on the next build |
+
+The Browser pane cannot register the app's service worker (*An unknown error occurred when fetching the script*, while `/sw.js` answers 200 `text/javascript` to the same page's `fetch`). That is the pane, not the app. The first lakehouse load after the rebuild stayed blank until the tab was reloaded: it was the tab from before the rebuild.
+
 ## 2026-12-10 — R672 on screen at 800px: a new server is not connected until it has been checked
 
 Driven on the 8080 stack rebuilt from this worktree with release 1.8.0 and R671 to R674, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. Two test servers were added and both removed at the end. A local build reports its version as *dev* (`/app/release.json`); only the release workflow stamps a number, so 1.8.0 is not expected on this stack.

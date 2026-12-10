@@ -3,6 +3,13 @@
 // enforces schema access through core.server's single chokepoint, and writes
 // audit events — the lakehouse has no side door.
 import { z } from "zod";
+import {
+  LAKEHOUSE_NAME,
+  POLICY_TAG,
+  POLICY_TAG_RULE,
+  TablePolicyInput,
+  matchColumns,
+} from "@/lib/lakehousePolicyInput";
 import { createServerFn } from "@tanstack/react-start";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -48,8 +55,8 @@ async function resolveCaller(accessToken: string): Promise<string> {
   return data.user.id;
 }
 
-const SCHEMA_NAME = /^[a-z][a-z0-9_]{0,62}$/;
-const TABLE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+const SCHEMA_NAME = LAKEHOUSE_NAME;
+const TABLE_NAME = LAKEHOUSE_NAME;
 
 /** Identifier already validated against the regexes above — safe to quote. */
 function qi(ident: string): string {
@@ -1365,18 +1372,7 @@ export const getLakehousePolicy = createServerFn({ method: "POST" })
  * blocking every reader, which is the worst possible time to find out.
  */
 export const setLakehousePolicy = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        access_token: z.string().min(1),
-        schema: z.string().regex(SCHEMA_NAME),
-        table: z.string().regex(TABLE_NAME),
-        row_filter: z.string().max(4000).nullable(),
-        masked_columns: z.array(z.string().regex(TABLE_NAME)).max(64),
-        mask_style: z.enum(["null", "hash"]),
-      })
-      .parse(input),
-  )
+  .validator((input: unknown) => TablePolicyInput.parse(input))
   .handler(async ({ data }): Promise<LakehousePolicy | null> => {
     const userId = await resolveCaller(data.access_token);
     const allowed = await accessibleSchemas(userId);
@@ -1390,7 +1386,34 @@ export const setLakehousePolicy = createServerFn({ method: "POST" })
     }
 
     const filter = data.row_filter?.trim() || null;
-    const cleared = !filter && data.masked_columns.length === 0;
+    let masked = data.masked_columns;
+
+    // A hidden column is any column the table has, by its own name (R677;
+    // src/lib/lakehousePolicyInput.ts says why), so each is checked here and
+    // kept as the table spells it.
+    if (masked.length) {
+      const c = await lakehouseConnection();
+      try {
+        const columns = (
+          await (
+            await c.run(
+              `SELECT column_name FROM information_schema.columns
+               WHERE table_catalog = 'lake' AND table_schema = '${data.schema}' AND table_name = '${data.table}'`,
+            )
+          ).getRows()
+        ).map((r) => String(r[0]));
+        const { names, unknown } = matchColumns(masked, columns);
+        if (unknown.length) {
+          throw new Error(
+            `Columns they can't read: ${data.schema}.${data.table} has no column ${unknown.map((m) => `"${m}"`).join(", ")}`,
+          );
+        }
+        masked = names;
+      } finally {
+        c.closeSync();
+      }
+    }
+    const cleared = !filter && masked.length === 0;
 
     if (filter) {
       // Validate against the real table, with the placeholders bound to a
@@ -1426,7 +1449,7 @@ export const setLakehousePolicy = createServerFn({ method: "POST" })
           schema_name: data.schema,
           table_name: data.table,
           row_filter: filter,
-          masked_columns: data.masked_columns,
+          masked_columns: masked,
           mask_style: data.mask_style,
           updated_at: new Date().toISOString(),
         },
@@ -1444,15 +1467,15 @@ export const setLakehousePolicy = createServerFn({ method: "POST" })
       detail: {
         cleared: cleared || undefined,
         row_filter: filter ?? undefined,
-        masked_columns: data.masked_columns.length ? data.masked_columns : undefined,
-        mask_style: data.masked_columns.length ? data.mask_style : undefined,
+        masked_columns: masked.length ? masked : undefined,
+        mask_style: masked.length ? data.mask_style : undefined,
       },
     });
 
     if (cleared) return null;
     return {
       row_filter: filter,
-      masked_columns: data.masked_columns,
+      masked_columns: masked,
       mask_style: data.mask_style,
     };
   });
@@ -1472,7 +1495,7 @@ export type LakehouseTagPolicy = {
   updated_at: string;
 };
 
-const TAG = /^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/;
+const TAG = POLICY_TAG;
 
 export const listLakehouseTagPolicies = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({ access_token: z.string().min(1) }).parse(input))
@@ -1506,7 +1529,7 @@ export const setLakehouseTagPolicy = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        tag: z.string().trim().regex(TAG),
+        tag: z.string().trim().regex(TAG, POLICY_TAG_RULE),
         scope: z.enum(["column", "table"]),
         mask_style: z.enum(["null", "hash"]).optional(),
         row_filter: z.string().max(4000).nullable().optional(),

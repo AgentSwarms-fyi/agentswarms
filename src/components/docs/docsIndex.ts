@@ -3850,6 +3850,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Securing lakehouse tables",
     "description": "Row and column security, policies by tag, governance and access, and keeping a table's files under a customer's key.",
     "terms": [
+      "@me",
+      "@user_id",
       "ATTACH",
       "COPY",
       "INSTALL",
@@ -3860,6 +3862,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "docs/KEY_MANAGEMENT.md",
       "generate_series",
       "glob",
+      "lakehouse.policy",
       "pii",
       "range",
       "read_parquet",
@@ -3876,6 +3879,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "policies",
         "text": "Row and column security",
         "level": 2
+      },
+      {
+        "id": "security-set",
+        "text": "Set a table's security",
+        "level": 3
       },
       {
         "id": "tag-policies",

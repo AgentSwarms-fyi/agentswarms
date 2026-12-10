@@ -1,0 +1,71 @@
+// What a table's Security dialog may send (R677), one definition for the
+// server function that checks it and the test that holds it.
+//
+// FOUND READING THE DIALOG AGAINST THE SERVER. "Columns they can't read" lists
+// every column the table has, and the server checked each name it was sent
+// against the lower-case pattern for names this app creates
+// (^[a-z][a-z0-9_]{0,62}$). A column named CustomerID, Email or _loaded_at,
+// which a pipeline or a quoted CREATE TABLE keeps as it is, was listed and
+// could never be hidden: Apply security was refused. A hidden column's name is
+// now any name, checked against the table's own columns when it is saved;
+// enforcement quotes the table's names and only compares these with them.
+import { z } from "zod";
+
+/** A schema or table name this app creates: lower case, a letter first. */
+export const LAKEHOUSE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+
+export const POLICY_FILTER_MAX = 4000;
+export const POLICY_MASKED_MAX = 64;
+export const COLUMN_NAME_MAX = 255;
+
+export const TablePolicyInput = z.object({
+  access_token: z.string().min(1),
+  schema: z.string().regex(LAKEHOUSE_NAME),
+  table: z.string().regex(LAKEHOUSE_NAME),
+  row_filter: z
+    .string()
+    .max(
+      POLICY_FILTER_MAX,
+      `Rows they can see: up to ${POLICY_FILTER_MAX.toLocaleString("en-US")} characters`,
+    )
+    .nullable(),
+  masked_columns: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(
+          COLUMN_NAME_MAX,
+          `Columns they can't read: a name is up to ${COLUMN_NAME_MAX} characters`,
+        ),
+    )
+    .max(POLICY_MASKED_MAX, `Columns they can't read: up to ${POLICY_MASKED_MAX}`),
+  mask_style: z.enum(["null", "hash"]),
+});
+
+/** A tag a rule may name, as the Data Catalog stores tags. */
+export const POLICY_TAG = /^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/;
+export const POLICY_TAG_RULE =
+  "Tag: letters, digits, _ : . and -, up to 64 characters, starting with a letter or digit";
+
+/**
+ * The masked names in the table's own spelling, once each, and the names the
+ * table does not have, in the order they were sent. A name matches case-blind,
+ * as the engine resolves it and the masking compares it; it is kept as the
+ * table spells it, because the dialog marks a column hidden by that name.
+ */
+export function matchColumns(
+  masked: string[],
+  columns: Iterable<string>,
+): { names: string[]; unknown: string[] } {
+  const byLower = new Map<string, string>();
+  for (const c of columns) byLower.set(c.toLowerCase(), c);
+  const names: string[] = [];
+  const unknown: string[] = [];
+  for (const m of masked) {
+    const hit = byLower.get(m.toLowerCase());
+    if (hit === undefined) unknown.push(m);
+    else if (!names.includes(hit)) names.push(hit);
+  }
+  return { names, unknown };
+}

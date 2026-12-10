@@ -4,12 +4,14 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
   P,
   Prereqs,
   Shot,
+  Steps,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/security")({
@@ -103,6 +105,78 @@ function LakehouseSecurityPage() {
         when you save, so a typo surfaces then rather than by blocking every reader at once.
       </P>
 
+      <H3 id="security-set">Set a table&apos;s security</H3>
+      <Steps
+        items={[
+          {
+            title: "Open the table's Security",
+            body: (
+              <>
+                On the lakehouse page, select a table in a schema you own and press{" "}
+                <strong>Security</strong>. The dialog is titled <em>Security for schema.table</em>.
+                Securing a table of a mounted data lake or Iceberg catalog is refused with{" "}
+                <em>Data-lake mounts are read-only — secure the source instead</em>: its rules
+                belong to the source.
+              </>
+            ),
+          },
+          {
+            title: "Say which rows and which columns",
+            body: (
+              <>
+                Type a condition under <strong>Rows they can see</strong>, select the columns to
+                hide under <strong>Columns they can&apos;t read</strong> (a selected column reads{" "}
+                <em>hidden</em>), and choose <strong>Blank</strong> or <strong>Scramble</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Apply it",
+            body: (
+              <>
+                Press <strong>Apply security</strong>; the toast says <em>Security applied</em>.
+                With no condition and no column selected the button reads{" "}
+                <strong>Remove security</strong>, and pressing it removes the policy (
+                <em>Security removed</em>). Every change is in the audit trail as{" "}
+                <C>lakehouse.policy</C>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Rows they can see",
+            required: false,
+            body: (
+              <>
+                A condition over this table&apos;s own columns. <C>@me</C> becomes the reader&apos;s
+                email and <C>@user_id</C> their id. It is run against the table before it is saved:
+                a column that does not exist is refused as{" "}
+                <em>That row filter is not valid on this table</em> with the engine&apos;s reason,
+                and a subquery, another table or a table function is refused outright.
+              </>
+            ),
+            default: "Empty: every row",
+            limits: "Up to 4,000 characters",
+            example: "owner_email = @me",
+          },
+          {
+            name: "Columns they can't read",
+            required: false,
+            body: "Every column of the table, by its own name, including names with capitals or a leading underscore (before R677 such a column was listed and could not be hidden). Select to hide; select again to show.",
+            limits: "Up to 64 columns",
+          },
+          {
+            name: "How to hide them",
+            required: false,
+            body: "Shown once a column is selected. Blank: values come back empty, for every column type. Scramble: a text column comes back as its MD5 digest, still groupable and joinable but unreadable; a column of any other type is blanked.",
+            default: "Blank",
+          },
+        ]}
+      />
+
       <H3 id="tag-policies">Policies by tag</H3>
       <P>
         A policy names one table; a <strong>tag policy</strong> is one rule written once, applied
@@ -121,6 +195,43 @@ function LakehouseSecurityPage() {
         width={512}
         height={366}
         caption="Tag policies, on the Lakehouse page. One rule per tag: here every column tagged pii would be blanked for the people a schema is shared with. You are never filtered."
+      />
+      <P>
+        Press <strong>Tag policies</strong>, fill in a new rule and press <strong>Save rule</strong>
+        ; the toast says <em>Rule saved for &quot;pii&quot;</em>. A tag holds one column rule and
+        one table rule: saving the same tag and kind again replaces it. The bin on a rule&apos;s row
+        removes it.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Tag",
+            required: true,
+            body: "The Data Catalog tag the rule follows. Saved in lower case and matched the way enforcement matches, so a table tagged Restricted is covered by a rule on restricted.",
+            limits:
+              "Letters, digits, _ : . and -, up to 64 characters, starting with a letter or digit",
+            example: "pii",
+          },
+          {
+            name: "Applies to",
+            required: true,
+            body: "Columns with the tag — mask them; or Tables with the tag — filter rows.",
+            default: "Columns with the tag — mask them",
+          },
+          {
+            name: "How",
+            required: false,
+            body: "For a column rule. Blank empties the value, for any type; Scramble hashes text so it stays groupable and joinable, and blanks other types.",
+            default: "Blank",
+          },
+          {
+            name: "Rows they can see",
+            required: true,
+            body: "For a table rule, which cannot be saved without one. Checked against every table of yours carrying the tag when you save; a table that would refuse it is named in the message.",
+            limits: "Up to 4,000 characters",
+            example: "region = 'east', or owner_email = @me",
+          },
+        ]}
       />
 
       <H2 id="governance">Governance and access</H2>
