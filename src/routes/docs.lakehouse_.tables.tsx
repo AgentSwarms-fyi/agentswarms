@@ -186,6 +186,13 @@ function LakehouseTablesPage() {
           },
         ]}
       />
+      <Shot
+        src="/docs-shots/lakehouse/save-as-view.png"
+        alt="The Save as materialized view dialog: Schema analytics, Table name typed as Daily Revenue, a red line under it saying a table's name is lower-case letters, digits and _, not starting with a digit, up to 63 characters, with daily_revenue offered as a link, Refresh set to Daily, and Save and build greyed out"
+        width={400}
+        height={500}
+        caption="A name that doesn't fit is said under the field as you type. Click the suggested name to use it; Save and build stays off until the name fits."
+      />
       <P>
         If the first build fails, the definition is kept and the toast says why:{" "}
         <em>Saved, but the first build failed: …</em>. Fix the query and save again under the same

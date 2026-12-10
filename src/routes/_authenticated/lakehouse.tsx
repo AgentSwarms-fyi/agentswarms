@@ -86,6 +86,7 @@ import {
   type PartitionTransform,
 } from "@/utils/lakehouse/partitioning";
 import { changesRows, describeChangeCounts } from "@/utils/lakehouse/tableHistory";
+import { onlyReads } from "@/utils/lakehouse/sqlRefs";
 import { downloadCsv } from "@/lib/exportData";
 import { useSingleFlight } from "@/lib/singleFlight";
 import { pollSparkQuery } from "@/lib/sparkPoll";
@@ -765,6 +766,9 @@ function QueryTab({
           ? await runOnSpark(s)
           : await runFn({ data: { access_token: token, sql: s } });
       setResult(res);
+      // FOUND IN R683: a CREATE, ALTER or DROP run here left the table list
+      // as it was, so a renamed table kept its old name there until Refresh.
+      if (!onlyReads(s)) onDataChanged();
     } catch (e) {
       setResult(null);
       setError((e as Error).message);
@@ -1104,9 +1108,9 @@ function TableOpenError({
             {schema}.{table} can be queried, but not opened here.
           </p>
           <p className="text-muted-foreground">
-            Its name is outside lower-case letters, digits and _, so the table&apos;s own pages
-            (security, sharing, partitioning, layout) do not take it. Its owner can rename it once,
-            and it opens like any other table:
+            A table&apos;s name here is {LAKEHOUSE_TABLE_RULE}, and this one isn&apos;t, so the
+            table&apos;s own pages (security, sharing, partitioning, layout) do not take it. Its
+            owner can rename it once, and it opens like any other table:
           </p>
           <pre className="overflow-x-auto rounded bg-muted px-2 py-1.5 font-mono text-xs">
             {rename}

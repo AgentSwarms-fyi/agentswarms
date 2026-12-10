@@ -35,6 +35,7 @@ import {
   calledNames,
   callsVolatileFunction,
   qualifiedRefs,
+  READ_STATEMENT_HEAD,
   stripComments,
   tableRefs,
   writeSubSelect,
@@ -688,7 +689,7 @@ export function classifyStatement(rawSql: string): Classified {
   }
   const head = sql.slice(0, 40).toUpperCase();
 
-  if (/^(SELECT|WITH|FROM|DESCRIBE|SUMMARIZE|SHOW)\b/.test(head)) {
+  if (READ_STATEMENT_HEAD.test(head)) {
     return { kind: "select", writeSchemas: [], writeTables: [], verb: head.split(/\s+/)[0] };
   }
 

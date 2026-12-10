@@ -16,6 +16,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The Lakehouse table list follows what the editor changes** (R683). A
+  CREATE, ALTER or DROP run in the query editor left the list as it was,
+  so a table renamed there kept its old name in the list until Refresh.
+  The list now reloads after any statement that isn't only a read. The
+  card for a table that can't be opened now states the whole name rule:
+  it told a name like `2024_sales`, whose only fault is the leading digit,
+  that it was "outside lower-case letters, digits and _".
 - **Every page that names a lakehouse table takes the Lakehouse's
   rule** (R682). Sheets' import and Save to lakehouse, Iceberg publish,
   inspect, maintenance and time travel, a feature view's training set
@@ -44,8 +51,8 @@ development branch and may be ahead of the latest tag.
   take a leading `_`. Data prep and scheduled or API batch scoring took
   output names up to 128 characters, which no page could open; they are
   held to 63. A schema or table name the server refuses now reads
-  *Table name: lower-case letters, digits and _, not starting with a
-  digit, up to 63 characters* rather than a regular expression, in New
+  _Table name: lower-case letters, digits and \_, not starting with a
+  digit, up to 63 characters_ rather than a regular expression, in New
   schema, New table, Mount data lake, Save as view and the ML dialogs,
   and **Save as view** says it as you type, with a name that fits.
 - **A new table gets a name every page can open** (R679). The engine

@@ -15,6 +15,24 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-10 — R679 and R680 on screen at 800px: a table is named so every page can open it
+
+Driven on the 8080 stack rebuilt from this worktree with R679 and R680, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, after reloading the tab off the previous build. Two test tables were used: `tutorial."R679Probe"`, kept from the R677 pass, and `tutorial._r680_stg`, made here. Both were dropped at the end. No materialized view was saved.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A capitalised name refused | Query → `CREATE TABLE tutorial.Orders AS SELECT 1 AS n` → **Run** | *CREATE TABLE tutorial.Orders: a table's name here is lower-case letters, digits and _, not starting with a digit, up to 63 characters, so every page can open it. Write tutorial.orders* (R679, the rule in words from R680); nothing created |
+| A name starting with _ | `CREATE OR REPLACE TABLE tutorial._r680_stg AS SELECT 1 AS n` → **Run** | 1 row in 12 s (the engine's first statement after the rebuild) |
+| Open it | **Tables** → *_r680_stg* | Its tab: column *n*, two snapshots, the row (R680; before, the table tab refused the name) |
+| An old table named with capitals | **Tables** → *R679Probe* | The card: *tutorial.R679Probe can be queried, but not opened here*, with `ALTER TABLE tutorial."R679Probe" RENAME TO r679probe` and **Put it in the editor** (R679) |
+| Rename it | **Put it in the editor** → **Run** | Ran in 1.8 s. The object explorer still listed *R679Probe* until **Refresh** (filed as R683) |
+| Open it renamed | **Tables** → *r679probe* | Its tab: column *id*, three snapshots |
+| Save as view with an unfit name | Query → `SELECT * FROM tutorial.orders` → **Save as view** → Table name *Daily Revenue* | Under the field: *A table's name is lower-case letters, digits and _, not starting with a digit, up to 63 characters, so every page can open it. Use daily_revenue*; **Save and build** greyed out (R680) |
+| Take the suggestion | Click *daily_revenue* | The name replaced, the line gone, **Save and build** enabled; the dialog closed with Escape |
+| Drop the test tables | `DROP TABLE tutorial.r679probe`, `DROP TABLE tutorial._r680_stg` → **Run** each → **Refresh** | *tutorial* lists *orders* and *r605_check* only |
+
+The dialog with the unfit name is the new screenshot under *Save a query as a view* in the Lakehouse tables guide.
+
 ## 2026-12-10 — R677 and R678 on screen at 800px: a column named with capitals can be hidden, partitioned by and clustered by
 
 Driven on the 8080 stack rebuilt from this worktree with R677 and R678, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks, on the test table `tutorial.r677_probe` (columns *id*, *CustomerID*, *Email*) made in the previous pass. Its security was removed and the table dropped at the end. A second test table, `tutorial."R679Probe"`, made while reproducing R679, was kept for that round's check.

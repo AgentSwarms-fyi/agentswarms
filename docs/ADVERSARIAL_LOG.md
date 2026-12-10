@@ -109,6 +109,19 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-10 — R683: the table list after a statement in the editor
+
+**Why this round.** Found checking R679 and R680 on 8080 (UI test results, same date). The rename the card for `tutorial."R679Probe"` suggests ran, and the object explorer went on listing *R679Probe*; after the two test tables were dropped, it listed both until Refresh was pressed.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The table list ignored what the editor changed | S1 | `QueryTab`'s run set the result and stopped. `onDataChanged`, which reloads the page's schemas and tables, was called only by Save as view, so a CREATE, ALTER or DROP typed in the editor left the list as it was: a renamed table kept its old name, a dropped one stayed listed, and clicking either opened an error |
+| The unopenable-table card stated half the rule | S1 | *Its name is outside lower-case letters, digits and _* was written before R680 added "not starting with a digit". A table named `2024_sales` gets the card and is inside those characters; only its first one is wrong |
+
+**What changed.** `READ_STATEMENT_HEAD` and `onlyReads()` in `utils/lakehouse/sqlRefs.ts`: the classifier's own list of heads it runs as a select, comments stripped the literal-aware way. The classifier now reads that constant, and the editor calls `onDataChanged()` after any statement that succeeds and is not only a read, on either engine. The card says *A table's name here is* (the rule) *, and this one isn't*. `lakehouseEditorRefresh.test.ts` (3); the card test pins the wording.
+
+**Not changed.** The table tab keeps the name it was opened with after the table is renamed or dropped elsewhere; it says why it cannot read the table when next opened.
+
 ### 2026-12-10 — R682: the other pages that name a lakehouse table
 
 **Why this round.** R680's follow-up: every letter-first copy of the table pattern outside the Lakehouse, read in place. Opening a lakehouse table in Sheets already took any name (`nameStr`); the copies were elsewhere.

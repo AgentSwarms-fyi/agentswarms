@@ -148,6 +148,10 @@ describe("the table tab", () => {
     );
     expect(card).toContain("if (!LAKEHOUSE_TABLE_NAME.test(table))");
     expect(card).toContain("RENAME TO ${fittingTableName(table)}");
+    // R683: the whole rule, so a name whose only fault is a leading digit
+    // (2024_sales) is not told it is "outside lower-case letters, digits and _".
+    expect(card).toContain("A table&apos;s name here is {LAKEHOUSE_TABLE_RULE}");
+    expect(card).not.toContain("outside lower-case letters");
     expect(card).toContain("Put it in the editor");
     expect(card).toContain("Try again");
   });

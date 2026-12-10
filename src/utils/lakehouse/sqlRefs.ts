@@ -23,6 +23,21 @@
 /** A `schema.table` mention, as written. */
 export type QualifiedRef = { schema: string; table: string };
 
+/**
+ * How a statement that only reads begins. The classifier runs these as a
+ * select; everything else writes, or changes which tables exist.
+ */
+export const READ_STATEMENT_HEAD = /^(SELECT|WITH|FROM|DESCRIBE|SUMMARIZE|SHOW)\b/i;
+
+/**
+ * Whether a statement only reads (R683). The Lakehouse editor refreshes its
+ * table list after any other one: a CREATE, ALTER or DROP typed there used to
+ * leave the list naming tables as they were until Refresh was pressed.
+ */
+export function onlyReads(sql: string): boolean {
+  return READ_STATEMENT_HEAD.test(stripComments(sql).trim());
+}
+
 const IDENT_CHAR = /[A-Za-z0-9_$]/;
 
 function isIdentStart(ch: string): boolean {
