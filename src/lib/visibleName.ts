@@ -11,7 +11,10 @@
 // holds for the other named objects: dashboards, reports, workflows, data
 // monitors, AI analysts (20261130000000_names_max_length).
 
-/** The longest name an agent, a swarm or a knowledge base may have, in characters. */
+/**
+ * The longest name an agent, a swarm or a knowledge base may have, in
+ * characters; and a notebook's title (20261218000000_notebook_title_max_length).
+ */
 export const NAME_MAX_LENGTH = 120;
 
 /** True when `name` is a string with at least one non-whitespace character. */
