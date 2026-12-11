@@ -54,6 +54,7 @@ import { cellRunKey } from "@/lib/cellRunKey";
 import { useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { makeSaveQueue, readGuardedSave } from "@/lib/guardedSave";
 import { notebookCode } from "@/lib/notebookEntrypoint";
+import { NAME_MAX_LENGTH } from "@/lib/visibleName";
 
 export const Route = createFileRoute("/_authenticated/notebooks/py/$pyNotebookId")({
   component: PyNotebookPage,
@@ -413,6 +414,8 @@ function PyNotebookPage() {
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          // The table holds at most this many (20261218000000_notebook_title_max_length).
+          maxLength={NAME_MAX_LENGTH}
           className="h-9 max-w-md flex-1 text-base font-semibold"
           aria-label="Notebook title"
         />

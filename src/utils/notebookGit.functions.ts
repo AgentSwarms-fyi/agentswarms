@@ -38,6 +38,7 @@ import {
 } from "@/utils/git/notebookSource";
 import { callerFailure } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { clampName } from "@/lib/visibleName";
 
 function userClient(accessToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -479,7 +480,10 @@ export const nbGitImport = createServerFn({ method: "POST" })
       }
       const read = await readNotebookAt(resolved.cfg, resolved.token, path, data.commit);
       if (!read.ok) return read;
-      const title = (read.title || path.split("/").pop() || "Notebook").slice(0, 200);
+      // The table holds at most NAME_MAX_LENGTH characters
+      // (20261218000000_notebook_title_max_length): a longer title cut to 200
+      // would now be refused, and the import with it.
+      const title = clampName(read.title || path.split("/").pop() || "Notebook");
       const description = `From ${path} in ${resolved.cfg.repo}`.slice(0, 500);
       const cells = read.cells.map((c) => ({ ...c, id: crypto.randomUUID() }));
       const { data: nb, error } = await sb
