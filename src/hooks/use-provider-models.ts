@@ -134,25 +134,44 @@ export function usePrefetchProviderModels(): void {
   }, []);
 }
 
-/** The live catalogue for one provider. `null` while the first load is in flight. */
+/**
+ * The list to show for `provider`: as loaded for it, else as cached for it,
+ * else null (still loading). Never another provider's.
+ *
+ * The hook kept its list bare, so after switching provider the previous
+ * one's list stood in for the new one until the new one arrived (as long as
+ * the provider took to answer). The agent form offered OpenRouter's models
+ * under Groq, and one picked then was saved for a provider that does not
+ * have it.
+ */
+export function modelsFor(
+  provider: string | null | undefined,
+  loaded: { provider: string; models: ProviderModelInfo[] } | null,
+  cached: ProviderModelInfo[] | undefined,
+): ProviderModelInfo[] | null {
+  if (!provider) return [];
+  if (loaded?.provider === provider) return loaded.models;
+  return cached ?? null;
+}
+
+/** The live catalogue for one provider. `null` while its first load is in flight. */
 export function useProviderModels(provider: string | null | undefined): {
   models: ProviderModelInfo[] | null;
   free: ProviderModelInfo[];
   refresh: () => void;
 } {
-  const [models, setModels] = useState<ProviderModelInfo[] | null>(() =>
-    provider ? (memory.get(provider) ?? null) : [],
+  const [loaded, setLoaded] = useState<{ provider: string; models: ProviderModelInfo[] } | null>(
+    null,
   );
+  // Kept with the provider it was loaded for (modelsFor).
+  const models = modelsFor(provider, loaded, provider ? memory.get(provider) : undefined);
 
   const load = useCallback(
     (force = false) => {
-      if (!provider) {
-        setModels([]);
-        return;
-      }
+      if (!provider) return;
       let cancelled = false;
       void loadProviderModels(provider, { force }).then((m) => {
-        if (!cancelled) setModels(m);
+        if (!cancelled) setLoaded({ provider, models: m });
       });
       return () => {
         cancelled = true;
