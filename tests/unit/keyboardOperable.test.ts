@@ -101,7 +101,6 @@ const KNOWN: Record<string, string> = {
   "components/knowledge/KnowledgeGraphTab.tsx": "list selection — not done yet",
   "components/swarms/SwarmChatDialog.tsx": "list selection — not done yet",
   "routes/_authenticated/data-sql.tsx": "list selection — not done yet",
-  "routes/_authenticated/playground.tsx": "list selection — not done yet",
 };
 
 /** Every file that still has a keyboard-unreachable clickable element. */
