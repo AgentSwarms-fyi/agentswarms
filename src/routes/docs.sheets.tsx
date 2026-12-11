@@ -117,8 +117,8 @@ function SheetsDocsPage() {
                 <strong>Table sheet (lakehouse, catalog, import)…</strong>, and pick from{" "}
                 <strong>Lakehouse</strong>, <strong>Lakehouse query</strong>,{" "}
                 <strong>Data catalog</strong>, <strong>Connection</strong> or{" "}
-                <strong>Upload CSV</strong>. The steps below assume a sheet named <C>Orders</C> with{" "}
-                <C>region</C>, <C>price</C>, <C>qty</C> and <C>amount</C> columns.
+                <strong>Upload file</strong>. The steps below assume a sheet named <C>Orders</C>{" "}
+                with <C>region</C>, <C>price</C>, <C>qty</C> and <C>amount</C> columns.
               </>
             ),
           },
@@ -637,11 +637,85 @@ function SheetsDocsPage() {
       <P>
         <strong>+</strong> beside the sheet tabs → <strong>Table sheet</strong> opens a lakehouse
         table, a table from the <DocLink to="/docs/data">data catalog</DocLink>, a table or query
-        from a database connection, or an uploaded CSV. Anything not already in the{" "}
+        from a database connection, or an uploaded file. Anything not already in the{" "}
         <DocLink to="/docs/lakehouse">lakehouse</DocLink> is copied into a new table there first, in
         a schema you own. An import never replaces a table; one from a connection can later be{" "}
         <strong>refreshed from source</strong>.
       </P>
+      <H3 id="upload-file">Upload a file into a table sheet</H3>
+      <P>
+        A file of up to 1 GB becomes a new lakehouse table and a table sheet over it, with no limit
+        on its rows: the table holds as many as the lakehouse does. The file goes to the server as
+        it is on disk, so the browser never reads it; the engine then reads every row to type each
+        column. Measured on the test install&apos;s engine, a 712 MB CSV of 10 million rows loaded
+        in about half a minute. Only the workbook&apos;s owner can upload into it.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                Select <strong>+</strong> beside the sheet tabs, then{" "}
+                <strong>Table sheet (lakehouse, catalog, import)…</strong>, and the{" "}
+                <strong>Upload file</strong> tab.
+              </>
+            ),
+          },
+          {
+            title: "Choose the file",
+            body: (
+              <>
+                The line under the picker gives the file&apos;s size, or the limit before one is
+                chosen. A file over the limit, or of a kind the lakehouse does not read, is refused
+                there, before anything is sent.
+              </>
+            ),
+          },
+          {
+            title: "Name the sheet and the table",
+            body: (
+              <>
+                Both are filled in from the file&apos;s name. Change either, then{" "}
+                <strong>Import and open</strong>. A bar shows the bytes sent, then{" "}
+                <em>Loading into the lakehouse…</em> with the seconds it has taken. While the file
+                is still sending, <strong>Stop upload</strong> cancels it and nothing is saved.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "File",
+            required: true,
+            limits: "Up to LAKEHOUSE_UPLOAD_MAX_MB (1 GB by default)",
+            body: "CSV, TSV, Excel (.xlsx or .xlsm), Parquet or JSON (an array, or one object a line). The first row names the columns. Text in an encoding other than UTF-8 (Excel on Windows saves CSV as Windows-1252, its Unicode Text as UTF-16) is read in that encoding, and a note says which.",
+          },
+          {
+            name: "Sheet",
+            body: "An Excel file with more than one sheet: the one to bring in, read from the file's own index without reading the file. One sheet per upload. Excel stops a sheet at 1,048,576 rows; for more rows, upload CSV or Parquet.",
+          },
+          {
+            name: "Sheet name (used in formulas)",
+            required: true,
+            body: "What formulas call the table, as Orders[amount]: letters, digits, _ and ., starting with a letter, and new in this workbook.",
+          },
+          {
+            name: "Lands in the lakehouse as",
+            required: true,
+            body: "A schema you own and a new table's name: lower-case letters, digits and _, starting with a letter or _, up to 63 characters. An upload never replaces a table.",
+          },
+        ]}
+      />
+      <P>
+        An Excel column takes the type of its first row only when every value in it fits: a column
+        of numbers with text further down comes in as text, and a whole-number column as whole
+        numbers. A column that was text in Excel stays text, so <C>00123</C> keeps its zeros. A
+        blank row in the middle of a sheet does not end it.
+      </P>
+
       <UL>
         <li>
           <strong>Query sheets.</strong> A table sheet&apos;s rows can be a SELECT over the
@@ -658,7 +732,13 @@ function SheetsDocsPage() {
         </li>
         <li>
           <strong>Paging.</strong> Rows arrive <C>SHEETS_PAGE_ROWS</C> at a time (500) as they
-          scroll into view.
+          scroll into view, from a table of any size. A sheet with no sort and no calculated column
+          reads each page in the table&apos;s own order, which skips straight to it: on a table of
+          10 million rows a page took 0.06 s, its last page included. A sort reads the whole table
+          for each page. Past about a million rows the scrollbar stands for the whole table, so
+          dragging it reaches any row, while the wheel still moves row by row;{" "}
+          <strong>Ctrl+↓</strong> (or <strong>Ctrl+End</strong>) goes to the last row,{" "}
+          <strong>Ctrl+↑</strong> to the first, and <strong>Page Down</strong> a screen at a time.
         </li>
         <li>
           <strong>Pivots.</strong> Group by some columns and total others. The pivot is itself a
@@ -722,7 +802,19 @@ function SheetsDocsPage() {
         formula from older Excel is read as Excel 365 reads it: where it expects one value and meets
         a range, it takes the one in its own row, and shows the <C>@</C> Excel 365 shows. A
         file&apos;s text stays text, even one that reads like a number (<C>£1,234.50</C>, <C>1e5</C>
-        ). A CSV&apos;s delimiter is detected, and text that looks like a formula stays text.
+        ). A CSV&apos;s delimiter is detected, and text that looks like a formula stays text. A CSV
+        saved in Windows-1252 (what Excel on Windows calls CSV) or UTF-16 is read in that encoding,
+        and the import says so; an é or a £ used to arrive as a question mark.
+      </P>
+      <P>
+        A grid sheet holds at most <C>SHEETS_MAX_CELLS</C> cells (200,000). A file over 25 MB, or a
+        Parquet or JSON file, comes in as a <strong>table sheet</strong> instead: the dialog asks
+        where its rows land in the lakehouse and what the sheet is called, and uploads the file as{" "}
+        <DocLink to="/docs/sheets" hash="upload-file">
+          Upload a file into a table sheet
+        </DocLink>{" "}
+        does. A smaller file that still has more cells than a grid sheet holds offers{" "}
+        <strong>Bring it in as a table sheet instead</strong>, so no row is left out.
       </P>
       <P>
         <strong>File → Download as Excel</strong> writes every sheet: grid sheets with their
@@ -897,11 +989,12 @@ function SheetsDocsPage() {
         </li>
         <li>
           <strong>Limits.</strong> <C>SHEETS_MAX_CELLS</C> (200,000), <C>SHEETS_PAGE_ROWS</C> (500),{" "}
-          <C>SHEETS_UPLOAD_MAX_MB</C> (50), <C>SHEETS_IMPORT_MAX_SHEETS</C> (100),{" "}
+          <C>LAKEHOUSE_UPLOAD_MAX_MB</C> (1024), <C>SHEETS_IMPORT_MAX_SHEETS</C> (100),{" "}
           <C>SHEETS_EXPORT_MAX_ROWS</C> (100,000), <C>SHEETS_VERSION_INTERVAL_MINUTES</C> (30) and{" "}
-          <C>SHEETS_VERSIONS_MAX</C> (50) are editable under Admin → Developer runtime. A direct
-          import from a connection is also bounded by <C>WAREHOUSE_ABS_MAX_ROWS</C>; a larger result
-          is refused, never truncated.
+          <C>SHEETS_VERSIONS_MAX</C> (50) are editable under Admin → Developer runtime. A download
+          holds at most 100,000 rows of a table sheet, whatever the setting, and says when it
+          stopped short. A direct import from a connection is also bounded by{" "}
+          <C>WAREHOUSE_ABS_MAX_ROWS</C>; a larger result is refused, never truncated.
         </li>
       </UL>
 

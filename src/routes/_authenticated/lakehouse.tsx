@@ -33,6 +33,7 @@ import {
   Rows3,
   ShieldCheck,
   Upload,
+  FileUp,
   FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -103,6 +104,9 @@ import { useTokenRef } from "@/hooks/use-token-ref";
 import { supabase } from "@/integrations/supabase/client";
 import { readPageIntent } from "@/lib/pageIntent";
 import { mergeSharedDatasets, readSharedDatasets } from "@/lib/sharedDatasetList";
+import { uploadToLakehouse } from "@/lib/lakehouseUpload";
+import { LakeFileInput, LakeUploadProgressBar } from "@/components/lakehouse/LakeUploadFields";
+import { useLakeUploadFile } from "@/components/lakehouse/useLakeUploadFile";
 import { parseModelChoice } from "@/utils/providers/modelChoice";
 import {
   createLakehouseSchema,
@@ -2899,7 +2903,9 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
   const createFn = useServerFn(createLakehouseTable);
   const importFn = useServerFn(importDatasetToLakehouse);
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"columns" | "import">("columns");
+  // R690: "file" uploads a CSV, TSV, Excel, Parquet or JSON file of up to
+  // LAKEHOUSE_UPLOAD_MAX_MB straight into the new table.
+  const [mode, setMode] = useState<"columns" | "import" | "file">("columns");
   const [name, setName] = useState("");
   const [cols, setCols] = useState<{ name: string; type: (typeof NEW_TABLE_TYPES)[number] }[]>([
     { name: "id", type: "INTEGER" },
@@ -2907,6 +2913,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
   const [datasets, setDatasets] = useState<{ id: string; name: string }[]>([]);
   const [datasetId, setDatasetId] = useState("");
   const [busy, setBusy] = useState(false);
+  const upload = useLakeUploadFile(token, open && mode === "file");
 
   useEffect(() => {
     if (!open) return;
@@ -2931,6 +2938,32 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
         await createFn({
           data: { access_token: token, schema, table: name.trim(), columns: cols },
         });
+      } else if (mode === "file") {
+        if (!upload.file) throw new Error("Choose a file to upload");
+        const abort = new AbortController();
+        upload.abortRef.current = abort;
+        upload.setProgress({ stage: "sending", sent: 0, total: upload.file.size });
+        try {
+          const done = await uploadToLakehouse({
+            file: upload.file,
+            token,
+            schema,
+            table: name.trim(),
+            sheet: upload.sheets ? upload.sheet : undefined,
+            via: "lakehouse",
+            onProgress: upload.setProgress,
+            signal: abort.signal,
+          });
+          toast.success(`Imported ${done.rows.toLocaleString()} rows from ${upload.file.name}`);
+          if (done.encoding) {
+            toast.message(
+              `Read ${upload.file.name} as ${done.encoding}: it was not saved as UTF-8.`,
+            );
+          }
+        } finally {
+          upload.abortRef.current = null;
+          upload.setProgress(null);
+        }
       } else {
         if (!datasetId) throw new Error("Pick a dataset to import");
         const res = await importFn({
@@ -2941,6 +2974,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
       toast.success(`Table ${schema}.${name.trim()} ready`);
       setOpen(false);
       setName("");
+      upload.setFile(null);
       onCreated();
     } catch (e) {
       toast.error((e as Error).message);
@@ -2950,7 +2984,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => (busy && !o ? undefined : setOpen(o))}>
       <DialogTrigger asChild>
         <Button
           size="icon"
@@ -2967,7 +3001,7 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
           <DialogTitle>New table in {schema}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button
               variant={mode === "columns" ? "default" : "outline"}
               aria-pressed={mode === "columns"}
@@ -2984,6 +3018,14 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
             >
               <Upload className="mr-1 h-3.5 w-3.5" /> Import dataset
             </Button>
+            <Button
+              variant={mode === "file" ? "default" : "outline"}
+              aria-pressed={mode === "file"}
+              size="sm"
+              onClick={() => setMode("file")}
+            >
+              <FileUp className="mr-1 h-3.5 w-3.5" /> Upload a file
+            </Button>
           </div>
           <div>
             <Label className="text-xs">Table name</Label>
@@ -2995,7 +3037,27 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
               className="h-8 font-mono"
             />
           </div>
-          {mode === "columns" ? (
+          {mode === "file" ? (
+            <div className="space-y-2">
+              <LakeFileInput
+                state={upload}
+                disabled={busy}
+                onPicked={(base) =>
+                  setName(
+                    (cur) =>
+                      cur ||
+                      base
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "_")
+                        .replace(/^_+|_+$/g, "")
+                        .replace(/^[^a-z]+/, "")
+                        .slice(0, 63),
+                  )
+                }
+              />
+              <LakeUploadProgressBar progress={upload.progress} />
+            </div>
+          ) : mode === "columns" ? (
             <div className="space-y-1.5">
               {cols.map((c, i) => (
                 <div key={i} className="flex gap-1.5">
@@ -3075,10 +3137,25 @@ function NewTableDialog({ schema, onCreated }: { schema: string; onCreated: () =
               </p>
             </div>
           )}
-          <Button className="w-full" disabled={busy || !name.trim()} onClick={submit}>
+          <Button
+            className="w-full"
+            disabled={
+              busy || !name.trim() || (mode === "file" && (!upload.file || Boolean(upload.problem)))
+            }
+            onClick={submit}
+          >
             {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-            {mode === "columns" ? "Create table" : "Import"}
+            {mode === "columns" ? "Create table" : mode === "file" ? "Upload" : "Import"}
           </Button>
+          {busy && upload.progress?.stage === "sending" && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => upload.abortRef.current?.abort()}
+            >
+              Stop upload
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

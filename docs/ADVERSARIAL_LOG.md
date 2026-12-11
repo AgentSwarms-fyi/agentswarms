@@ -109,6 +109,48 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-11 — R693: two reads that were cut and said they were not
+
+**Why this round.** The scale audit behind R690 listed every cap between a lakehouse table and the app. `runLakehouseStatement` clamps any `rowCap` to 100,000 and marks the result `truncated`; two callers ignored the flag.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A Sheets download of a big table said it was whole | S2 | `sheetsTableExport` asked for `SHEETS_EXPORT_MAX_ROWS + 1` rows and called the download cut only when more than the limit came back. At the default (100,000) the engine had already sliced to 100,000, so a download of 2 million rows said nothing was left out. With the setting raised (Admin allows 100 million), the note would have named the setting rather than the engine |
+| A data prep flow over a big lakehouse table the same | S2 | `prep.server.ts` did the same for each lakehouse source (`truncatedSources`) and for the output (`outputCapped`) |
+
+**What changed.** `LAKEHOUSE_READ_ROW_CAP` names the engine's cap. The download caps at the smaller of the two, reads `res.truncated` as well, and returns `capBy` so its note says *the most one read returns* or *SHEETS_EXPORT_MAX_ROWS*; prep reads `res.truncated` for sources and output. `readCapSaysSo.test.ts` (3).
+
+**Not changed.** An ETL `platform_dataset` source still stops at 200,000 rows with only a log line (`ETL_DATASET_MAX_ROWS`); it is on the billions-of-rows list for a later round.
+
+### 2026-12-11 — R692: a table sheet past a million rows
+
+**Why this round.** The owner asked for 10 million rows in Sheets, and for lakehouse tables of billions. A table sheet is a window on a lakehouse table; measured what it does at that size.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The far end of a big table could not be reached | S2 | `TableSheet` sized its scroll area as rows × 26 px. Browsers stop an element's height near 33.5 million px (Chrome) and 17.9 million (Firefox), so past about 1.29 million rows (688,000 in Firefox) the area ended early and no scroll reached the rest, while the header gave the full count. The virtualizer also kept one measurement object per row: ten million before the first page drew |
+| Every page read the whole table | S3 | A page numbered every row (`row_number() OVER ()`) and counted them (`count(*) OVER ()`) before its 500 rows came back. Measured on 10,000,000 rows (DuckDB 1.5.5, 4 threads, local Parquet): 3.4 s for the first page, 6.7 s for the last, growing with the table and bounded by the editor's 60 s |
+
+**What changed.** `useFixedRows` places rows by arithmetic, caps the scroll area at 15 million px and maps the scrollbar onto the whole table, keeping the table's own offset so the wheel and the keyboard still move by whole rows; *Ctrl+↓/End*, *Ctrl+↑/Home* and *Page Up/Down* jump. A sheet with no sort, no calculated column and no pivot builds its relation without row numbers and pages with plain `LIMIT/OFFSET` (`readsInStorageOrder`): 0.06 s for any page of the 10 million, the same rows in the same order. The total is `countSql`, one statement the result cache answers after the first page. The page offset may go past 10⁹. `tableSheetRows.test.ts` (4) and three more in `sheetsTableQuery.test.ts`.
+
+**Not changed.** A sorted sheet, or one with a calculated column, still numbers every row for each page (a sort reads the whole table anyway: 1.7 s for its first page of 10 million, 9.9 s for its last). `@tanstack/react-virtual` is no longer imported; it stays in `package.json` until a dependency change removes it.
+
+### 2026-12-11 — R690: 1 GB into the lakehouse, and the encodings every CSV path lost
+
+**Why this round.** The owner asked for uploads of up to 1 GB in Sheets, the Data Catalog and the Lakehouse, and for 10 million rows and more. Before building, measured every upload path and the engine.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A Windows-1252 CSV lost its accents and currency signs | S1 | Sheets' import (`file.text()`), its table upload (`file.text()`, posted as a string) and the dataset upload (Papa's stream) all read UTF-8 only. Excel on Windows saves *CSV (Comma delimited)* in Windows-1252, so *Café,£12.50* became *Caf\uFFFD,\uFFFD12.50*, stored without a word. Excel's *Unicode Text* (UTF-16) came in as NULs |
+| A character split across two chunks became two U+FFFD | S1 | `streamDelimited` piped raw bytes into Papa's duplex, which turns each written chunk into text on its own (`chunk.toString(encoding)`, no decoder state). Any multi-byte character whose bytes straddled two network chunks was replaced, at random places in a large non-English file |
+| An extension could slip past the write guard | S2 | The lakehouse engine left `autoload_known_extensions` and `autoinstall_known_extensions` on, while `assertNoTableFunctions` refuses only the table functions the engine has LOADED. Today every installed extension is loaded at boot, so nothing passed; baking `excel` without loading it (this round's first draft) would have let `CREATE TABLE … AS SELECT * FROM read_xlsx('…')` load it and read a server file |
+| Excel types from one row | S2 | `read_xlsx` types each column from its first data row: a column of numbers with text further down failed the whole read (*Could not convert string 'A2500' to DOUBLE*), `ignore_errors` blanked those 501 cells instead, and `all_varchar` turned dates into day numbers (*45293*). Its `stop_at_empty` also ends a sheet at its first blank row |
+| 50 MB, posted as a string | S3 | The Sheets upload read the file into a string and sent it inside a server-function call (V8's string limit near 512 MB was the real ceiling), and Node's default `requestTimeout` (5 minutes) would cut a 1 GB upload on any link under about 27 Mbit/s |
+
+**What changed.** `POST /api/lakehouse/upload` takes the file as the body, checks the session, the schema (the caller's own, not a mount) and the new table's name before reading a byte, streams it to a fresh temp directory (`stageUpload`: size cap, a 2-minute stall cut, UTF-8 checked as it arrives, Windows-1252 and UTF-16 rewritten as UTF-8), then `CREATE TABLE … AS SELECT` from `read_csv` (every row sampled, short rows padded), `read_parquet`, `read_json_auto` or, for Excel, an all-text read whose columns keep the first row's type only when every value fits it (`excelChecksSql`, `decideExcelTypes`; text stays text, dates from day numbers). The answer streams JSON lines every 10 s while the engine works. Three uploads at once per process. Sheets (table sheet *Upload file*; *Import* hands any file over 25 MB, or Parquet/JSON, to it), the Lakehouse page (*Upload a file*) and the Data Catalog (*Store as: Lakehouse table*, then registered in the catalog tagged *upload*) use it; `xlsxSheetNames` lists an Excel file's sheets from three small slices of the file. `TextStreamDecoder` (holds a split character, goes over to Windows-1252 at the first byte that cannot be UTF-8) is in the dataset upload too. The engine installs and loads `excel` with the rest and then turns automatic install and load off. `LAKEHOUSE_UPLOAD_MAX_MB` (1024, Admin → Developer runtime *Lakehouse upload size (MB)*; the old name still read) and `HTTP_REQUEST_TIMEOUT_MS` (1 h). Measured on the shipped engine: 712 MB / 10,000,000-row CSV to a table in 32 s; 1,048,575-row xlsx in 12 s. `lakehouseUploadR690.test.ts` (21), two more in `duckdbExtensions.test.ts`.
+
+**Not changed.** A dataset (Postgres, queried in the browser) still stops at 100 MB and 500,000 rows; the Data Catalog's upload now offers the lakehouse for anything larger. An Excel column whose first data cell is empty takes a number type from it, so later dates in it come in as day numbers.
+
 ### 2026-12-11 — R689: the same list field in six more places
 
 **Why this round.** R687's follow-up: every input outside the ontology editor whose value is a list joined again and whose change splits, trims and drops empty items, read in place.

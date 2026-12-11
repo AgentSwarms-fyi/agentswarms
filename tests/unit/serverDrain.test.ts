@@ -178,7 +178,11 @@ describe("settings", () => {
   it("defaults: 25 s to drain, no delay, keep-alive past an ALB's 60 s", () => {
     expect(drainTimeoutMs({})).toBe(25_000);
     expect(drainDelayMs({})).toBe(0);
-    expect(keepAliveSettings({})).toEqual({ keepAliveTimeout: 75_000, headersTimeout: 80_000 });
+    expect(keepAliveSettings({})).toEqual({
+      keepAliveTimeout: 75_000,
+      headersTimeout: 80_000,
+      requestTimeout: 3_600_000,
+    });
   });
 
   it("reads the environment, and ignores nonsense", () => {
@@ -188,7 +192,11 @@ describe("settings", () => {
     expect(keepAliveSettings({ HTTP_KEEPALIVE_TIMEOUT_MS: "125000" })).toEqual({
       keepAliveTimeout: 125_000,
       headersTimeout: 130_000,
+      requestTimeout: 3_600_000,
     });
+    // R690: a 1 GB upload on a slow link outlived Node's 5-minute default.
+    expect(keepAliveSettings({ HTTP_REQUEST_TIMEOUT_MS: "0" }).requestTimeout).toBe(0);
+    expect(keepAliveSettings({ HTTP_REQUEST_TIMEOUT_MS: "later" }).requestTimeout).toBe(3_600_000);
   });
 
   it("applies the keep-alive window to a node server", () => {
@@ -196,6 +204,7 @@ describe("settings", () => {
     applyKeepAlive(s, {});
     expect(s.keepAliveTimeout).toBe(75_000);
     expect(s.headersTimeout).toBeGreaterThan(s.keepAliveTimeout);
+    expect(s.requestTimeout).toBe(3_600_000);
   });
 
   it("the app and the server agree on one draining flag", () => {

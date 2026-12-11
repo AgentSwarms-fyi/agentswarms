@@ -63,7 +63,22 @@ export function drainDelayMs(env = process.env) {
  */
 export function keepAliveSettings(env = process.env) {
   const keepAliveTimeout = ms(env.HTTP_KEEPALIVE_TIMEOUT_MS, 75_000);
-  return { keepAliveTimeout, headersTimeout: keepAliveTimeout + 5_000 };
+  return {
+    keepAliveTimeout,
+    headersTimeout: keepAliveTimeout + 5_000,
+    requestTimeout: requestTimeoutMs(env),
+  };
+}
+
+/**
+ * The longest one request may take to ARRIVE, body included (R690). Node's
+ * default is 5 minutes, which cut a 1 GB upload on any link slower than
+ * about 27 Mbit/s. An hour covers 1 GB at about 2.3 Mbit/s; slow headers are
+ * still cut at headersTimeout, and the upload route ends one that stalls for
+ * two minutes. HTTP_REQUEST_TIMEOUT_MS sets it; 0 turns the limit off.
+ */
+export function requestTimeoutMs(env = process.env) {
+  return ms(env.HTTP_REQUEST_TIMEOUT_MS, 3_600_000);
 }
 
 /** Apply keepAliveSettings() to a node:http server. A no-op when there is none. */
@@ -72,6 +87,7 @@ export function applyKeepAlive(nodeServer, env = process.env) {
   const s = keepAliveSettings(env);
   nodeServer.keepAliveTimeout = s.keepAliveTimeout;
   nodeServer.headersTimeout = s.headersTimeout;
+  nodeServer.requestTimeout = s.requestTimeout;
   return s;
 }
 

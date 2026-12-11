@@ -180,7 +180,7 @@ function LakehouseDocsPage() {
           },
           {
             title: "Add tables",
-            body: "Define columns, or import a platform dataset (uploads, prep outputs, connector-synced tables, samples).",
+            body: "Define columns, import a platform dataset (uploads, prep outputs, connector-synced tables, samples), or upload a file of up to 1 GB (CSV, TSV, Excel, Parquet or JSON) into a new table with no limit on its rows.",
           },
           {
             title: "Query",

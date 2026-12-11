@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { useServerFn } from "@tanstack/react-start";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -57,6 +56,7 @@ import { PivotDialog } from "./PivotDialog";
 import { SaveToLakehouseDialog } from "./SaveToLakehouseDialog";
 import { TableFilterPopover } from "./TableFilterPopover";
 import type { TabMeta, useWorkbook } from "./useWorkbook";
+import { useFixedRows } from "./useFixedRows";
 
 type Workbook = ReturnType<typeof useWorkbook>;
 type Row = (string | number | boolean | null)[];
@@ -258,13 +258,15 @@ export function TableSheet({
   }, [visible, widthOf]);
   const totalW = offsets[offsets.length - 1];
 
-  const rowV = useVirtualizer({
+  // Rows by arithmetic, any number of them (R692; see useFixedRows).
+  const rowV = useFixedRows({
     count: total ?? 0,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_H,
+    rowHeight: ROW_H,
+    header: HEADER_H,
     overscan: 20,
+    scrollRef,
   });
-  const vRows = rowV.getVirtualItems();
+  const vRows = rowV.rows;
 
   // Fetch the pages the visible rows are on.
   useEffect(() => {
@@ -342,6 +344,29 @@ export function TableSheet({
       ArrowLeft: [0, -1],
       ArrowRight: [0, 1],
     };
+    // Excel's long moves: to the first or last row, a screen at a time. In a
+    // table of millions of rows they are how its far end is reached.
+    const pageStep = Math.max(
+      1,
+      Math.floor(((scrollRef.current?.clientHeight ?? 0) - HEADER_H) / ROW_H) - 1,
+    );
+    const jump =
+      mod && (e.key === "ArrowDown" || e.key === "End")
+        ? total - 1 - sel.r1
+        : mod && (e.key === "ArrowUp" || e.key === "Home")
+          ? -sel.r1
+          : e.key === "PageDown"
+            ? pageStep
+            : e.key === "PageUp"
+              ? -pageStep
+              : null;
+    if (jump !== null && total > 0) {
+      e.preventDefault();
+      const r = Math.max(0, Math.min(total - 1, sel.r1 + jump));
+      setSel(e.shiftKey ? { ...sel, r1: r } : { r0: r, c0: sel.c1, r1: r, c1: sel.c1 });
+      rowV.scrollToIndex(r);
+      return;
+    }
     if (arrows[e.key]) {
       e.preventDefault();
       const [dr, dc] = arrows[e.key];
@@ -583,10 +608,7 @@ export function TableSheet({
         aria-rowcount={total ?? 0}
         onKeyDown={onKeyDown}
       >
-        <div
-          style={{ width: totalW, height: HEADER_H + (total ?? 0) * ROW_H }}
-          className="relative"
-        >
+        <div style={{ width: totalW, height: rowV.height }} className="relative">
           {/* Header */}
           <div
             className="sticky top-0 z-20 flex border-b border-border bg-muted"
@@ -700,9 +722,9 @@ export function TableSheet({
             const row = rowAt(vr.index);
             return (
               <div
-                key={vr.key}
+                key={vr.index}
                 className="absolute left-0 flex border-b border-border/60"
-                style={{ top: HEADER_H + vr.start, height: ROW_H, width: totalW }}
+                style={{ top: vr.top, height: ROW_H, width: totalW }}
                 role="row"
               >
                 <div

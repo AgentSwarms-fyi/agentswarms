@@ -20,8 +20,10 @@
 //      once the parse has fully succeeded. A parse error, a row-cap breach or a
 //      dropped connection therefore leaves the existing data exactly as it was.
 
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import Papa from "papaparse";
+
+import { decodeText, TextStreamDecoder } from "@/lib/textEncoding";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
@@ -227,10 +229,30 @@ export async function streamDelimited(
   const node = Readable.fromWeb(
     guardedStream(body, maxBytes) as Parameters<typeof Readable.fromWeb>[0],
   );
+  // Text, not bytes, reaches the parser (R690): Papa turns each chunk it is
+  // given into text on its own, so a character whose bytes straddled two
+  // network chunks became two U+FFFD, and a Windows-1252 file lost every
+  // byte over 0x7F. The decoder holds a split character for the next chunk
+  // and reads a file that is not UTF-8 as Windows-1252.
+  const decoder = new TextStreamDecoder();
+  const text = new Transform({
+    readableObjectMode: true,
+    transform(chunk: Buffer, _enc, cb) {
+      const t = decoder.decode(chunk);
+      if (t) this.push(t);
+      cb();
+    },
+    flush(cb) {
+      const t = decoder.end();
+      if (t) this.push(t);
+      cb();
+    },
+  });
   // `pipe` does not forward errors, so a byte-cap breach upstream would
   // otherwise hang the consumer below instead of failing it.
   node.on("error", (e) => parser.destroy(e));
-  node.pipe(parser);
+  text.on("error", (e) => parser.destroy(e));
+  node.pipe(text).pipe(parser);
 
   // Iterating the stream is what makes this genuinely streamed: the loop pulls
   // the next row only once the previous batch has been written, so Papa cannot
@@ -262,7 +284,8 @@ async function streamNdjson(
   maxBytes: number,
 ): Promise<void> {
   const reader = guardedStream(body, maxBytes).getReader();
-  const decoder = new TextDecoder();
+  // Split characters held, and a non-UTF-8 file read as Windows-1252 (R690).
+  const decoder = new TextStreamDecoder();
   let carry = "";
   let lineNo = 0;
 
@@ -284,7 +307,7 @@ async function streamNdjson(
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    carry += decoder.decode(value, { stream: true });
+    carry += decoder.decode(value);
     let nl = carry.indexOf("\n");
     while (nl !== -1) {
       const line = carry.slice(0, nl);
@@ -293,7 +316,7 @@ async function streamNdjson(
       nl = carry.indexOf("\n");
     }
   }
-  carry += decoder.decode();
+  carry += decoder.end();
   if (carry.trim()) await handle(carry);
 }
 
@@ -307,7 +330,8 @@ async function readJsonArray(
   const buf = await readAll(body, maxBytes);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(buf.toString("utf8"));
+    // decodeText drops a byte-order mark, which JSON.parse refuses (R690).
+    parsed = JSON.parse(decodeText(new Uint8Array(buf)).text);
   } catch (e) {
     throw new IngestError(`The file is not valid JSON: ${(e as Error).message}`);
   }

@@ -128,7 +128,14 @@ async function registerInCatalog(
   userId: string,
   schema: string,
   table: string,
-  meta: { description?: string; tags?: string[]; upstream: string[]; certify?: boolean },
+  meta: {
+    description?: string;
+    tags?: string[];
+    upstream: string[];
+    certify?: boolean;
+    /** Where it came from, tagged on the entry: Sheets, or a file upload (R690). */
+    via?: "sheets" | "upload";
+  },
 ): Promise<{ source_id: string; asset_id: string }> {
   const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
   const { columnsFromRows, runCrawl, schemaHash } = await import("@/utils/catalog/crawler.server");
@@ -148,7 +155,7 @@ async function registerInCatalog(
   const columns = columnsFromRows(described.columns, described.rows);
   const { data: user } = await supabaseAdmin.auth.admin.getUserById(userId);
   const fqn = `${schema}.${table}`;
-  const tags = [...new Set(["sheets", ...(meta.tags ?? [])])];
+  const tags = [...new Set([meta.via ?? "sheets", ...(meta.tags ?? [])])];
   const { data: asset, error } = await supabaseAdmin
     .from("catalog_assets")
     .upsert(
@@ -433,6 +440,7 @@ export const sheetsRegisterTable = createServerFn({ method: "POST" })
         tags: catalogMeta.tags,
         certify: catalogMeta.certify,
         upstream: z.array(z.string().max(512)).max(50).optional(),
+        via: z.enum(["sheets", "upload"]).optional(),
       })
       .parse(input),
   )
@@ -450,6 +458,7 @@ export const sheetsRegisterTable = createServerFn({ method: "POST" })
         tags: data.tags,
         upstream: data.upstream ?? [],
         certify: data.certify,
+        via: data.via,
       });
       return { ok: true, ...r };
     } catch (e) {

@@ -196,6 +196,16 @@ async function createEngine(cfg: LakehouseConfig): Promise<DuckDBInstance> {
         console.warn("[lakehouse] iceberg extension unavailable:", firstLine(e));
       }
     }
+    // Excel, for uploads of .xlsx files into a new table (R690). Installed
+    // before httpfs loads for the same reason as Iceberg; never fatal: an
+    // engine without it refuses Excel uploads and says so.
+    let excelInstalled = false;
+    try {
+      await c.run("INSTALL excel;");
+      excelInstalled = true;
+    } catch (e) {
+      console.warn("[lakehouse] excel extension unavailable:", firstLine(e));
+    }
     await c.run("LOAD ducklake; LOAD postgres; LOAD httpfs; LOAD azure;");
     icebergLoaded = false;
     if (icebergInstalled) {
@@ -204,6 +214,15 @@ async function createEngine(cfg: LakehouseConfig): Promise<DuckDBInstance> {
         icebergLoaded = true;
       } catch (e) {
         console.warn("[lakehouse] iceberg extension did not load:", firstLine(e));
+      }
+    }
+    excelLoaded = false;
+    if (excelInstalled) {
+      try {
+        await c.run("LOAD excel;");
+        excelLoaded = true;
+      } catch (e) {
+        console.warn("[lakehouse] excel extension did not load:", firstLine(e));
       }
     }
     const creds = await lakeCredentials();
@@ -289,6 +308,16 @@ async function createEngine(cfg: LakehouseConfig): Promise<DuckDBInstance> {
         .then((m) => m.syncIcebergCatalogs(() => instance.connect()))
         .catch((e) => console.warn("[lakehouse] iceberg catalogs:", (e as Error).message));
     }
+    // NO EXTENSION LOADS ITSELF FROM HERE ON (R690). DuckDB installs and
+    // loads a known extension the first time a statement calls one of its
+    // functions, and that was on. The guard on write statements
+    // (assertNoTableFunctions) refuses the table functions the engine has
+    // LOADED, so a file reader from an extension installed but not yet
+    // loaded (read_xlsx, before this round loaded excel here) would have
+    // passed it and loaded on the spot. Everything the engine uses is loaded
+    // above; nothing else may arrive later.
+    await c.run("SET GLOBAL autoinstall_known_extensions = false;");
+    await c.run("SET GLOBAL autoload_known_extensions = false;");
   } finally {
     c.closeSync();
   }
@@ -454,6 +483,12 @@ function firstLine(e: unknown): string {
 }
 export function icebergExtensionAvailable(): boolean {
   return icebergLoaded;
+}
+
+/** Whether the engine loaded the Excel extension at boot (R690). */
+let excelLoaded = false;
+export function excelExtensionAvailable(): boolean {
+  return excelLoaded;
 }
 
 /** What the engine's lakehouse_s3 secret was last built from (credentialStamp). */
@@ -1265,6 +1300,9 @@ export type LakehouseResult = {
 const AI_SQL_EXTRA_TIMEOUT_MS = 10 * 60_000;
 
 const ROW_CAP = 10_000;
+
+/** The most rows one read hands the app, whatever its caller asks (rowCap). */
+export const LAKEHOUSE_READ_ROW_CAP = 100_000;
 const TIMEOUT_MS = 60_000;
 
 function jsValue(v: unknown): LakehouseCell {
@@ -1293,7 +1331,7 @@ export async function runServerRead(
   opts?: { rowCap?: number; timeoutMs?: number },
 ): Promise<LakehouseResult> {
   const started = Date.now();
-  const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, 100_000);
+  const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, LAKEHOUSE_READ_ROW_CAP);
   const timer = setTimeout(() => {
     try {
       c.interrupt();
@@ -1405,7 +1443,7 @@ export async function runLakehouseStatement(
   },
 ): Promise<LakehouseResult> {
   const started = Date.now();
-  const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, 100_000);
+  const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, LAKEHOUSE_READ_ROW_CAP);
   const classified = classifyStatement(sql);
   if (opts?.asOfSnapshot && classified.kind !== "select") {
     // The past is not writable, and a "replay" that modified data would be a

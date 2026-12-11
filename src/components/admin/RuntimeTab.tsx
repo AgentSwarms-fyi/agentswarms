@@ -913,11 +913,11 @@ export function RuntimeTab({
                 hint="Rows a table sheet fetches from the lakehouse at a time while you scroll."
               />
               <NumberField
-                label="Upload size (MB)"
+                label="Lakehouse upload size (MB)"
                 value={form.sheets_upload_max_mb}
                 onChange={(n) => set("sheets_upload_max_mb", n)}
                 source={src("sheets_upload_max_mb")}
-                hint="Largest CSV a person can upload into the lakehouse from Sheets. Bigger files go through object storage and an ETL pipeline."
+                hint="Largest file one upload brings into a new lakehouse table, from Sheets, the Lakehouse page or the Data Catalog. The file waits on this server's disk while it loads."
               />
               <NumberField
                 label="Sheets per file import"

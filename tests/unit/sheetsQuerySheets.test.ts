@@ -17,6 +17,7 @@ import {
   buildTableRelation,
   checkSheetQuery,
   lakehouseInputs,
+  countSql,
   pageSql,
   TableQueryError,
   valuesSql,
@@ -113,7 +114,7 @@ describe("a query sheet on DuckDB", () => {
       ["North", 40],
       ["West", 40],
     ]);
-    expect(Number(got[0].__total)).toBe(3);
+    expect(Number((await rows(countSql(rel, cfg)))[0].__total)).toBe(3);
   });
   it("a comment at its end does not swallow the sheet's own SQL", async () => {
     const cfg = query(`${TOTALS} -- by region`);

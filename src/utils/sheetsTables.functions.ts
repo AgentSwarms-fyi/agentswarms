@@ -17,6 +17,8 @@ import { qid } from "@/lib/sheets/sql/compile";
 import {
   buildTableRelation,
   checkSheetQuery,
+  countSql,
+  readsInStorageOrder,
   isVolatile,
   pageSql,
   selectAllSql,
@@ -451,67 +453,9 @@ export const sheetsImportFromConnection = createServerFn({ method: "POST" })
     }
   });
 
-/** Import a CSV file into a new lakehouse table, opened as a table sheet. */
-export const sheetsImportCsv = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    tokenOnly
-      .extend({
-        workbook_id: z.string().uuid(),
-        filename: z.string().trim().min(1).max(255),
-        csv: z.string().min(1),
-        target_schema: nameStr,
-        target_table: nameStr,
-        sheet_name: z.string().trim().min(1).max(100),
-      })
-      .parse(input),
-  )
-  .handler(async ({ data }): Promise<{ ok: true; tab: SheetTabRow; rows: number } | Fail> => {
-    const caller = await resolveCaller(data.access_token);
-    if (!caller.ok) return caller;
-    const { sheetsUploadMaxMb } = await getPlatformResources();
-    const mb = Buffer.byteLength(data.csv, "utf8") / 1_048_576;
-    if (mb > sheetsUploadMaxMb) {
-      return {
-        ok: false,
-        error: `${data.filename} is ${mb.toFixed(1)} MB; an upload can be at most ${sheetsUploadMaxMb} MB here (SHEETS_UPLOAD_MAX_MB). Put larger files in object storage and import them with an ETL pipeline.`,
-      };
-    }
-    const nameProblem = tableNameProblem(data.sheet_name);
-    if (nameProblem) return { ok: false, error: nameProblem };
-    const own = await requireAccess(caller.userId, data.workbook_id, "own", {
-      doing: "upload files into it",
-    });
-    if (!own.ok) return own;
-    try {
-      const problem = await importTarget(caller.userId, data.target_schema, data.target_table);
-      if (problem) return { ok: false, error: problem };
-      const rows = await landRows(data.target_schema, data.target_table, { csv: data.csv }, false);
-      const { auditEvent } = await import("@/utils/audit.server");
-      auditEvent({
-        userId: caller.userId,
-        action: "lakehouse.import",
-        resourceType: "lakehouse",
-        resourceName: `${data.target_schema}.${data.target_table}`,
-        detail: { via: "sheets", source_file: data.filename, rows },
-      });
-      const tab = await addTableTab(caller.userId, {
-        workbook_id: data.workbook_id,
-        name: data.sheet_name,
-        schema: data.target_schema,
-        table: data.target_table,
-        origin: { kind: "upload", filename: data.filename },
-      });
-      if (!tab.ok) {
-        return {
-          ok: false,
-          error: `${data.target_schema}.${data.target_table} was imported (${rows.toLocaleString()} rows), but the sheet was not added: ${tab.error}`,
-        };
-      }
-      return { ...tab, rows };
-    } catch (e) {
-      return { ok: false, error: engineMessage(e) };
-    }
-  });
+// An uploaded file (CSV, TSV, Excel, Parquet or JSON) comes in through
+// POST /api/lakehouse/upload, which streams it to disk instead of carrying it
+// inside a call like this one (R690).
 
 /**
  * Re-run a connected import: the source query again, replacing the table
@@ -584,7 +528,8 @@ export const sheetsTablePage = createServerFn({ method: "POST" })
       .extend({
         tab_id: z.string().uuid(),
         config: tableConfigSchema,
-        offset: z.number().int().min(0).max(1_000_000_000),
+        // A table can hold billions of rows (R692): any offset a number holds.
+        offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         limit: z.number().int().min(1).max(100_000),
         as_share: asShare,
         params: queryParamsSchema.optional(),
@@ -634,12 +579,16 @@ export const sheetsTablePage = createServerFn({ method: "POST" })
       return { ok: false, error: (e as Error).message };
     }
     const broken: Record<string, string> = {};
+    // Unsorted, with no calculated column: read in the table's own order,
+    // which skips to the page instead of numbering every row (R692).
+    const storageOrder = readsInStorageOrder(cfg);
     const relation = () =>
       buildTableRelation(cfg, {
         name: tab.name,
         others: (n) => others.get(n.toLowerCase()),
         broken,
         params: data.params,
+        rowNumbers: !storageOrder,
       });
     const run = (sql: string, rowCap: number) =>
       runLakehouseStatement(caller.userId, sql, {
@@ -683,16 +632,14 @@ export const sheetsTablePage = createServerFn({ method: "POST" })
         rel = relation();
         res = await run(pageSql(rel, cfg, { offset: data.offset, limit }), limit);
       }
-      let total = res.rows.length ? Number(res.rows[0][res.rows[0].length - 1]) : 0;
-      if (!res.rows.length && data.offset > 0) {
-        // Past the end: the window total is on no row, so count.
-        const count = await run(pageSql(rel, cfg, { offset: 0, limit: 1 }), 1);
-        total = count.rows.length ? Number(count.rows[0][count.rows[0].length - 1]) : 0;
-      }
+      // Counted on its own, not on every row of every page: the same
+      // statement each page, so the result cache answers it after the first.
+      const counted = await run(countSql(rel, cfg), 1);
+      const total = Number(counted.rows[0]?.[0] ?? 0);
       return {
         ok: true,
         columns: rel.columns,
-        rows: res.rows.map((r) => r.slice(0, -1)),
+        rows: res.rows,
         total,
         offset: data.offset,
         ...(sourceColumns ? { sourceColumns } : {}),
@@ -1295,6 +1242,8 @@ export const sheetsTableExport = createServerFn({ method: "POST" })
           rows: (string | number | boolean | null)[][];
           truncated: boolean;
           maxRows: number;
+          /** What stopped it: SHEETS_EXPORT_MAX_ROWS, or the engine's read cap. */
+          capBy: "setting" | "engine";
         }
       | Fail
     > => {
@@ -1320,21 +1269,28 @@ export const sheetsTableExport = createServerFn({ method: "POST" })
         const columns = rel.columns
           .filter((c) => !hidden.has(c.name.toLowerCase()))
           .map((c) => ({ name: c.name, kind: c.kind }));
-        const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
+        const { runLakehouseStatement, LAKEHOUSE_READ_ROW_CAP } =
+          await import("@/utils/lakehouse/core.server");
+        // FOUND IN R690: the engine hands the app at most LAKEHOUSE_READ_ROW_CAP
+        // rows whatever is asked, so asking for one more than the limit to
+        // see a cut never saw one: a download of a bigger table said nothing
+        // was left out. The cut is the smaller of the two, and either says so.
+        const cap = Math.min(sheetsExportMaxRows, LAKEHOUSE_READ_ROW_CAP);
         const res = await runLakehouseStatement(
           caller.userId,
-          `${selectAllSql(rel, cfg)} LIMIT ${sheetsExportMaxRows + 1}`,
-          { rowCap: sheetsExportMaxRows + 1, auditVia: "sheets", useCache: !isVolatile(cfg) },
+          `${selectAllSql(rel, cfg)} LIMIT ${cap + 1}`,
+          { rowCap: cap + 1, auditVia: "sheets", useCache: !isVolatile(cfg) },
         );
-        const truncated = res.rows.length > sheetsExportMaxRows;
+        const truncated = res.truncated || res.rows.length > cap;
         return {
           ok: true,
           columns,
-          rows: (truncated ? res.rows.slice(0, sheetsExportMaxRows) : res.rows) as (
+          rows: (res.rows.length > cap ? res.rows.slice(0, cap) : res.rows) as (
             string | number | boolean | null
           )[][],
           truncated,
-          maxRows: sheetsExportMaxRows,
+          maxRows: cap,
+          capBy: cap < sheetsExportMaxRows ? "engine" : "setting",
         };
       } catch (e) {
         return { ok: false, error: engineMessage(e) };

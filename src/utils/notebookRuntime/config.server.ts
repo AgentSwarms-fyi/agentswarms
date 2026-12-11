@@ -268,8 +268,19 @@ export const ENV_BACKED_SETTINGS = [
 ] as const;
 export type EnvBackedSetting = (typeof ENV_BACKED_SETTINGS)[number];
 
+/**
+ * Settings whose variable was renamed when what they limit grew (R690). The
+ * old name is still read, after the new one, so an install that set it keeps
+ * its value.
+ */
+const RENAMED_ENV: Partial<Record<EnvBackedSetting, { now: string; was: string }>> = {
+  sheets_upload_max_mb: { now: "LAKEHOUSE_UPLOAD_MAX_MB", was: "SHEETS_UPLOAD_MAX_MB" },
+};
+
 /** The environment variable behind a setting: its column upper-cased, gateway ones prefixed AI_. */
 export function settingEnvName(column: EnvBackedSetting): string {
+  const renamed = RENAMED_ENV[column];
+  if (renamed) return renamed.now;
   const name = column.toUpperCase();
   return name.startsWith("GATEWAY_") ? `AI_${name}` : name;
 }
@@ -298,7 +309,8 @@ export function settingSources(
   const out = {} as Record<EnvBackedSetting, SettingSource>;
   for (const column of ENV_BACKED_SETTINGS) {
     const saved = row?.[column];
-    const raw = env[settingEnvName(column)]?.trim();
+    const was = RENAMED_ENV[column]?.was;
+    const raw = env[settingEnvName(column)]?.trim() || (was ? env[was]?.trim() : undefined);
     const n = raw ? Number(raw) : Number.NaN;
     out[column] =
       saved !== null && saved !== undefined
@@ -440,7 +452,14 @@ export function resolvePlatformResources(
       positiveNum(data?.data_monitor_anomaly_sigma) ?? envNum("DATA_MONITOR_ANOMALY_SIGMA") ?? 3,
     sheetsMaxCells: positive(data?.sheets_max_cells) ?? envInt("SHEETS_MAX_CELLS") ?? 200_000,
     sheetsPageRows: positive(data?.sheets_page_rows) ?? envInt("SHEETS_PAGE_ROWS") ?? 500,
-    sheetsUploadMaxMb: positive(data?.sheets_upload_max_mb) ?? envInt("SHEETS_UPLOAD_MAX_MB") ?? 50,
+    // R690: every upload into the lakehouse (Sheets, the Lakehouse page, the
+    // Data Catalog), streamed to disk, so 1 GB costs no memory. The column and
+    // the old variable keep the Sheets name the setting was born with.
+    sheetsUploadMaxMb:
+      positive(data?.sheets_upload_max_mb) ??
+      envInt("LAKEHOUSE_UPLOAD_MAX_MB") ??
+      envInt("SHEETS_UPLOAD_MAX_MB") ??
+      1024,
     sheetsImportMaxSheets:
       positive(data?.sheets_import_max_sheets) ?? envInt("SHEETS_IMPORT_MAX_SHEETS") ?? 100,
     sheetsExportMaxRows:

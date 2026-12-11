@@ -94,10 +94,10 @@ const DATA_PLATFORM: AdminSetting[] = [
     "Rows a table sheet fetches from the lakehouse at a time while you scroll.",
   ],
   [
-    "Upload size (MB)",
-    "SHEETS_UPLOAD_MAX_MB",
-    "50",
-    "Largest CSV one upload from Sheets brings into the lakehouse. Larger files go through object storage and an ETL pipeline.",
+    "Lakehouse upload size (MB)",
+    "LAKEHOUSE_UPLOAD_MAX_MB",
+    "1024",
+    "Largest file (CSV, TSV, Excel, Parquet or JSON) one upload brings into a new lakehouse table, from Sheets, the Lakehouse page or the Data Catalog. It waits on the app server's disk while it loads. The old name SHEETS_UPLOAD_MAX_MB is still read.",
   ],
   [
     "Sheets per file import",

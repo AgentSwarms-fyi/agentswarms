@@ -22,7 +22,15 @@
 // cache lives under that user's home).
 import { DuckDBInstance } from "@duckdb/node-api";
 
-export const LAKEHOUSE_EXTENSIONS = ["ducklake", "postgres", "httpfs", "azure", "avro", "iceberg"];
+export const LAKEHOUSE_EXTENSIONS = [
+  "ducklake",
+  "postgres",
+  "httpfs",
+  "azure",
+  "avro",
+  "iceberg",
+  "excel",
+];
 
 const instance = await DuckDBInstance.create(":memory:");
 const c = await instance.connect();
@@ -31,7 +39,7 @@ for (const ext of LAKEHOUSE_EXTENSIONS) {
   try {
     await c.run(`INSTALL ${ext};`);
   } catch (e) {
-    // Iceberg and avro are optional for the engine (it says so at boot);
+    // Iceberg, avro and excel are optional for the engine (it says so at boot);
     // the four the lakehouse cannot run without are not.
     failed.push(ext);
     console.warn(`could not install ${ext}: ${String(e.message ?? e).split("\n")[0]}`);

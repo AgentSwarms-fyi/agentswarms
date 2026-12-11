@@ -2249,6 +2249,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "20261128000000",
       "Ctrl",
       "Enter",
+      "LAKEHOUSE_UPLOAD_MAX_MB",
       "SELECT",
       "UPLOAD_MAX_BYTES",
       "UPLOAD_MAX_ROWS",
@@ -2261,7 +2262,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "records",
       "rows",
       "t_",
-      "t_2024_sales"
+      "t_2024_sales",
+      "upload"
     ],
     "headings": [
       {
@@ -4029,6 +4031,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Managing lakehouse tables",
     "description": "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree.",
     "terms": [
+      "LAKEHOUSE_UPLOAD_MAX_MB",
       "SELECT",
       "count(*)",
       "daily_revenue",
@@ -4042,6 +4045,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "tables-prereqs",
         "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "upload-table",
+        "text": "Upload a file as a new table",
         "level": 2
       },
       {
@@ -6550,6 +6558,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "HTTPS_PROXY",
       "HTTP_KEEPALIVE_TIMEOUT_MS",
       "HTTP_PROXY",
+      "HTTP_REQUEST_TIMEOUT_MS",
       "INBOX_SEAL_PER_PASS",
       "INTEGRATION_HEALTH_HOURS",
       "INTEGRATION_TEST_PER_MINUTE",
@@ -6609,6 +6618,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "LAKEHOUSE_STS_REQUIRED",
       "LAKEHOUSE_STS_ROLE_ARN",
       "LAKEHOUSE_THREADS",
+      "LAKEHOUSE_UPLOAD_MAX_MB",
       "LAKEHOUSE_WRITE_RETRIES",
       "LOCAL_ENGINE",
       "LOCAL_ENGINE_MEMORY_MB",
@@ -7357,6 +7367,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "#SPILL!",
       "#Summary!B6",
       "-2^2",
+      "00123",
       "114",
       "120.5",
       "120.5000",
@@ -7391,6 +7402,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Acme",
       "Globex",
       "Initech",
+      "LAKEHOUSE_UPLOAD_MAX_MB",
       "Orders",
       "Orders[amount]",
       "Orders[column]",
@@ -7401,7 +7413,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "SHEETS_IMPORT_MAX_SHEETS",
       "SHEETS_MAX_CELLS",
       "SHEETS_PAGE_ROWS",
-      "SHEETS_UPLOAD_MAX_MB",
       "SHEETS_VERSIONS_MAX",
       "SHEETS_VERSION_INTERVAL_MINUTES",
       "Sheet1",
@@ -7475,6 +7486,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "tables",
         "text": "Table sheets",
         "level": 2
+      },
+      {
+        "id": "upload-file",
+        "text": "Upload a file into a table sheet",
+        "level": 3
       },
       {
         "id": "calculated-columns",

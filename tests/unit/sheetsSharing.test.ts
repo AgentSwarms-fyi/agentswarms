@@ -14,6 +14,7 @@ import type { GridData } from "@/lib/sheets/engine";
 import { compileColumnFormula } from "@/lib/sheets/sql/compile";
 import {
   buildTableRelation,
+  countSql,
   pageSql,
   valuesSql,
   workbookTables,
@@ -245,7 +246,7 @@ describe("a filtered viewer's table sheet, through every read built on it", () =
     const rel = buildTableRelation(cfg, { name: "Orders" });
     const got = await rows(pageSql(rel, cfg, { offset: 0, limit: 100 }));
     expect(got.map((r) => r.region)).toEqual(["West", "West"]);
-    expect(Number(got[0].__total)).toBe(2);
+    expect(Number((await rows(countSql(rel, cfg)))[0].__total)).toBe(2);
   });
 
   it("the sheet's own filters narrow further; they never widen", async () => {
@@ -644,9 +645,13 @@ describe("every Sheets server function asks the resolver", () => {
   });
 
   it("imports into the lakehouse, and refreshing one, are the owner's", () => {
-    for (const name of ["sheetsImportFromConnection", "sheetsImportCsv", "sheetsRefreshImport"]) {
+    for (const name of ["sheetsImportFromConnection", "sheetsRefreshImport"]) {
       expect(bodies.get(name), name).toMatch(/require(Access|Tab)\([^)]*"own"/);
     }
+    // A file upload into a workbook (R690: a route, not a server function).
+    expect(readFileSync("src/routes/api/lakehouse.upload.ts", "utf8")).toMatch(
+      /requireAccess\(userId, workbookId, "own"/,
+    );
     // A catalog table from a database is imported: the owner's too.
     expect(bodies.get("sheetsOpenCatalogAsset")).toMatch(/requireAccess\([^)]*"own"/);
   });

@@ -2248,6 +2248,21 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "HTTP_REQUEST_TIMEOUT_MS",
+                "line": "HTTP_REQUEST_TIMEOUT_MS=\"\"",
+                "note": "3600000"
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Longest one request may take to arrive, body included: an hour carries a 1 GB lakehouse upload at about 2.3 Mbit/s. 0 turns the limit off."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "SSE_HEARTBEAT_MS",
                 "line": "SSE_HEARTBEAT_MS=\"\"",
                 "note": "15000"
@@ -4175,11 +4190,26 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
                 "name": "SHEETS_PAGE_ROWS",
                 "line": "SHEETS_PAGE_ROWS=\"\"",
                 "note": "500 — rows a table sheet fetches from the lakehouse per page"
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Sheets (Analysis -> Sheets): spreadsheets whose large tables live in the lakehouse. Both are also editable under Admin -> Developer runtime."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "LAKEHOUSE_UPLOAD_MAX_MB",
+                "line": "LAKEHOUSE_UPLOAD_MAX_MB=\"\"",
+                "note": "1024"
               },
               {
                 "name": "SHEETS_UPLOAD_MAX_MB",
                 "line": "SHEETS_UPLOAD_MAX_MB=\"\"",
-                "note": "50 — largest CSV a Sheets upload brings into the lakehouse"
+                "note": "old name of the line above, read only when it is empty"
               },
               {
                 "name": "SHEETS_IMPORT_MAX_SHEETS",
@@ -4205,7 +4235,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Sheets (Analysis -> Sheets): spreadsheets whose large tables live in the lakehouse. Both are also editable under Admin -> Developer runtime."
+                "text": "Largest file (CSV, TSV, Excel, Parquet, JSON) one upload brings into a new lakehouse table from Sheets, the Lakehouse page or the Data Catalog. It waits on the app server's disk (/tmp) while it loads. Formerly SHEETS_UPLOAD_MAX_MB, which is still read."
               }
             ]
           },

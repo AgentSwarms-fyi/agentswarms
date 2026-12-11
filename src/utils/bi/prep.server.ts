@@ -147,7 +147,9 @@ async function loadFlowTables(
         `SELECT * FROM ${qi(b.schema)}.${qi(b.table)}`,
         { rowCap: cap + 1, auditVia: "prep" },
       );
-      if (res.rows.length > cap) truncated.push(name);
+      // res.truncated too (R690): at the 100,000 cap the engine slices to
+      // the cap itself, so a longer table never came back one row over.
+      if (res.truncated || res.rows.length > cap) truncated.push(name);
       loaded.push({
         name,
         columns: res.columns.map((c) => ({
@@ -434,7 +436,7 @@ async function runOnLakehouse(
     rows: cast.rows,
     failures: cast.failures,
     truncatedSources: [],
-    outputCapped: produced.length > cap,
+    outputCapped: res.truncated || produced.length > cap,
     producedRows: Math.min(produced.length, cap),
     sql,
     engine: "lakehouse",

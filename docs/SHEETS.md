@@ -793,8 +793,13 @@ Add one from the **+** beside the sheet tabs → **Table sheet**. The data can c
   in the catalog does not give access to its rows; its connection must be shared with you.
 - **Connection**: a table or a read-only query on a database connection (Integrations → Data
   sources), copied into a new lakehouse table in a schema you own.
-- **Upload CSV**: a file of up to `SHEETS_UPLOAD_MAX_MB` (50 MB), with the first row as the header
-  and column types detected, landed as a new lakehouse table.
+- **Upload file**: a CSV, TSV, Excel (.xlsx), Parquet or JSON file of up to
+  `LAKEHOUSE_UPLOAD_MAX_MB` (1 GB), its first row naming the columns, landed as a new lakehouse
+  table with every row read to type each column. The file streams to the server's disk, so its
+  size costs the browser nothing. A text file that is not UTF-8 (Excel on Windows saves CSV as
+  Windows-1252) is read in its own encoding, and the upload says so. An Excel file brings one
+  sheet, picked in the dialog; Excel stops a sheet at 1,048,576 rows, so more rows come as CSV or
+  Parquet.
 
 An import always creates a new table. Naming an existing one is refused, never replaced. A table
 imported from a connection has **Refresh from source**, which runs the import again and replaces
@@ -1314,7 +1319,7 @@ Sharing is audited as `sheet.share` and `sheet.unshare` ([Sharing](#sharing)).
 | --------------------------------- | ------- | --------------------------------------------------------------------- |
 | `SHEETS_MAX_CELLS`                | 200,000 | Non-empty cells one grid sheet may hold                               |
 | `SHEETS_PAGE_ROWS`                | 500     | Rows a table sheet fetches per page while scrolling                   |
-| `SHEETS_UPLOAD_MAX_MB`            | 50      | The largest CSV an upload brings into the lakehouse                   |
+| `LAKEHOUSE_UPLOAD_MAX_MB`         | 1024    | The largest file one upload brings into a new lakehouse table         |
 | `SHEETS_IMPORT_MAX_SHEETS`        | 100     | Sheets one Excel or CSV import may bring into a workbook              |
 | `SHEETS_EXPORT_MAX_ROWS`          | 100,000 | Rows of a table sheet written into a downloaded .xlsx or .csv         |
 | `SHEETS_VERSION_INTERVAL_MINUTES` | 30      | The least time between two automatic versions of a workbook           |

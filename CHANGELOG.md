@@ -14,7 +14,56 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Added
+
+- **Upload files of up to 1 GB into the lakehouse** (R690). Sheets (a
+  table sheet's *Upload file*, and *Import* for any file too large for
+  grid sheets), the Lakehouse page (*New table* → *Upload a file*) and
+  the Data Catalog (*Upload data* → *Store as: Lakehouse table*) all send
+  a CSV, TSV, Excel, Parquet or JSON file straight into a new lakehouse
+  table, with no limit on its rows. The file streams to the server's disk
+  instead of passing through the page, so the browser never holds it;
+  the engine reads every row to type each column. Measured on the
+  shipped engine: a 712 MB CSV of 10 million rows in about 32 s, a full
+  Excel sheet of 1,048,575 rows in about 12 s. Excel brings one sheet,
+  chosen in the dialog from the file's own index. The limit is
+  `LAKEHOUSE_UPLOAD_MAX_MB` (1024; it was a 50 MB CSV limit,
+  `SHEETS_UPLOAD_MAX_MB`, which is still read), and Node now waits an
+  hour, not five minutes, for a request body (`HTTP_REQUEST_TIMEOUT_MS`).
+- **Table sheets of any size** (R692). A table sheet of millions or
+  billions of rows scrolls to its last row: past about a million rows the
+  scrollbar stands for the whole table, while the wheel still moves row
+  by row, and *Ctrl+↓* / *Ctrl+End*, *Ctrl+↑* and *Page Down* move as in
+  Excel. A sheet with no sort and no calculated column reads each page in
+  the table's own order, which skips straight to it: on 10 million rows a
+  page took 0.06 s, against 3.4 s for the first page and 6.7 s for the
+  last before, and the total is counted once instead of on every row.
+
 ### Fixed
+
+- **A CSV in Windows-1252 keeps its é, £ and €** (R690). Every CSV path
+  read files as UTF-8 only, and Excel on Windows saves *CSV* in
+  Windows-1252: the browser replaced each such byte with U+FFFD, so
+  *Café* arrived as *Caf?*. Sheets' import, the Data Catalog's upload and
+  every lakehouse upload now read a byte-order mark, UTF-8, or
+  Windows-1252 by that rule, and say which they used.
+- **A character split across two network chunks is kept** (R690). The
+  dataset upload handed each chunk to its CSV parser as bytes, and the
+  parser turned each into text on its own, so an *ü* or *€* whose bytes
+  straddled two chunks became two replacement characters; how many
+  depended on where the network split the upload.
+- **No DuckDB extension loads itself into the lakehouse engine** (R690).
+  The guard on write statements refuses the file-reading functions of the
+  extensions the engine has loaded, and automatic loading was on, so an
+  extension installed but not loaded would have slipped past it. The
+  engine now loads everything it uses at start (Excel included) and turns
+  automatic install and load off.
+- **A download or a prep flow that was cut says so** (R693). The engine
+  hands the app at most 100,000 rows of one read; a Sheets download and a
+  data prep flow over a lakehouse table asked for one row more than their
+  own limit to see a cut, never saw it at that cap, and said nothing was
+  left out. Both now read the engine's own flag, and the download names
+  which limit stopped it.
 
 - **Six more lists can be typed** (R689). The same field as R687 was in a
   swarm component's select options, a swarm form field's options, the

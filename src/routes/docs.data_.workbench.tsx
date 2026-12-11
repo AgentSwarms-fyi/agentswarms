@@ -171,8 +171,9 @@ ORDER  BY 1;`}</Code>
 
       <H3 id="workbench-upload">Upload a file</H3>
       <P>
-        A file becomes a table the workbench, the BI agent and every page that reads datasets can
-        query. The server reads it, so its size is not limited by your browser&apos;s memory.
+        A file becomes a dataset the workbench, the BI agent and every page that reads datasets can
+        query, or a new lakehouse table of up to 1 GB with no limit on its rows. The server reads it
+        either way, so its size is not limited by your browser&apos;s memory.
       </P>
       <Steps
         items={[
@@ -181,7 +182,7 @@ ORDER  BY 1;`}</Code>
             body: (
               <>
                 <strong>Upload data</strong> at the bottom of the <strong>Database explorer</strong>{" "}
-                opens <em>Upload a dataset</em>.
+                opens <em>Upload data</em>.
               </>
             ),
           },
@@ -197,11 +198,23 @@ ORDER  BY 1;`}</Code>
             ),
           },
           {
+            title: "Choose where it is stored",
+            body: (
+              <>
+                <strong>Store as</strong> offers a <strong>Dataset</strong>, kept in the database
+                and queried in your browser, or a <strong>Lakehouse table</strong>, queried on the
+                server. Each says its limits. A file larger than a dataset takes, or a Parquet file,
+                can only be a lakehouse table, and the dataset choice says why.
+              </>
+            ),
+          },
+          {
             title: "Check the table name",
             body: (
               <>
-                It starts as the file&apos;s name. <em>Saved as</em> under it shows the name the
-                table will really have. <strong>Choose another</strong> starts again.
+                It starts as the file&apos;s name. For a dataset, <em>Saved as</em> under it shows
+                the name the table will really have; for a lakehouse table, pick the schema it lands
+                in beside the name. <strong>Choose another</strong> starts again.
               </>
             ),
           },
@@ -213,7 +226,11 @@ ORDER  BY 1;`}</Code>
                 <em>Uploaded. Parsing and writing rows on the server…</em>. When it ends, the dialog
                 reads <em>Dataset created</em>: the table&apos;s name, its rows, columns and format,
                 and the <em>Detected schema</em>, a type per column. <strong>Upload another</strong>{" "}
-                or <strong>Done</strong>.
+                or <strong>Done</strong>. For a lakehouse table the button is{" "}
+                <strong>Create table</strong>, the bar shows the bytes sent and then{" "}
+                <em>Loading into the lakehouse…</em>, and the dialog ends on{" "}
+                <em>Lakehouse table created</em> with its rows and column types. The table is added
+                to the data catalog under the Lakehouse source, tagged <C>upload</C>.
               </>
             ),
           },
@@ -227,17 +244,20 @@ ORDER  BY 1;`}</Code>
             body: (
               <>
                 CSV (<C>.csv</C>), TSV (<C>.tsv</C>, <C>.tab</C>), JSON, NDJSON (<C>.ndjson</C>,{" "}
-                <C>.jsonl</C>) or Excel (<C>.xlsx</C>). A CSV&apos;s or a sheet&apos;s first row is
-                the column names, and a row longer than it keeps its extra cells as <C>column_N</C>.
-                JSON is an array of objects, or an object holding one under <C>data</C>, <C>rows</C>{" "}
-                or <C>records</C>. Excel reads the first sheet only. A legacy <C>.xls</C> is refused
-                with <em>re-save it as .xlsx</em>.
+                <C>.jsonl</C>), Excel (<C>.xlsx</C>) or, into the lakehouse only, Parquet. A
+                CSV&apos;s or a sheet&apos;s first row is the column names, and a row longer than it
+                keeps its extra cells as <C>column_N</C>. Text that is not UTF-8 (Excel on Windows
+                saves CSV as Windows-1252) is read in its own encoding. JSON is an array of objects,
+                or an object holding one under <C>data</C>, <C>rows</C> or <C>records</C>. Excel
+                reads the first sheet only. A legacy <C>.xls</C> is refused with{" "}
+                <em>re-save it as .xlsx</em>.
               </>
             ),
             limits: (
               <>
-                100 MB (<C>UPLOAD_MAX_BYTES</C>) and 500,000 rows (<C>UPLOAD_MAX_ROWS</C>); a file
-                over either is refused in words. Ten uploads a minute per person (
+                A dataset: 100 MB (<C>UPLOAD_MAX_BYTES</C>) and 500,000 rows (<C>UPLOAD_MAX_ROWS</C>
+                ); a file over either is refused in words. A lakehouse table: 1 GB (
+                <C>LAKEHOUSE_UPLOAD_MAX_MB</C>) and no row limit. Ten uploads a minute per person (
                 <C>UPLOAD_PER_MINUTE</C>).
               </>
             ),
@@ -256,6 +276,18 @@ ORDER  BY 1;`}</Code>
             ),
             default: "The file's name, without its extension",
             example: <C>q3_orders</C>,
+          },
+          {
+            name: "Store as",
+            body: (
+              <>
+                <strong>Dataset</strong> or <strong>Lakehouse table</strong>. A lakehouse table
+                needs a schema you own (create one on the Lakehouse page) and a new name: lower-case
+                letters, digits and <C>_</C>, up to 63 characters. An upload never replaces a
+                lakehouse table. An Excel file with several sheets asks which one.
+              </>
+            ),
+            default: "Dataset, unless the file is too large for one or is Parquet",
           },
         ]}
       />

@@ -7,6 +7,8 @@ import {
   buildTableRelation,
   describeFilter,
   lakehouseInputs,
+  countSql,
+  readsInStorageOrder,
   pageSql,
   selectAllSql,
   TableQueryError,
@@ -61,10 +63,12 @@ describe("a page of a table sheet", () => {
     });
     const rel = buildTableRelation(cfg, { name: "Orders" });
     const r = await rows(pageSql(rel, cfg, { offset: 0, limit: 2 }));
-    expect(r.map((x) => [x.region, x.id, Number(x.__total)])).toEqual([
-      ["east", 2, 4],
-      ["North", 4, 4],
+    expect(r.map((x) => [x.region, x.id])).toEqual([
+      ["east", 2],
+      ["North", 4],
     ]);
+    // The total is counted once (R692), filters applied.
+    expect(Number((await rows(countSql(rel, cfg)))[0].__total)).toBe(4);
     const next = await rows(pageSql(rel, cfg, { offset: 2, limit: 2 }));
     // Ties (two West rows) keep the table's own order: paging never repeats a row.
     expect(next.map((x) => x.id)).toEqual([1, 3]);
@@ -222,5 +226,43 @@ describe("pivots", () => {
       "crm.customers",
       "sales.orders",
     ]);
+  });
+});
+
+describe("pages read in the table's own order (R692)", () => {
+  // Numbering every row and counting them on each page cost 3.4 s for the
+  // first page of 10 million rows and 6.7 s for the last; read in storage
+  // order a page cost 0.06 s wherever it was.
+  it("is used only when the sheet sets no order of its own", () => {
+    expect(readsInStorageOrder(orders())).toBe(true);
+    expect(
+      readsInStorageOrder(orders({ filters: [{ column: "amount", op: "ge", value: "5" }] })),
+    ).toBe(true);
+    expect(readsInStorageOrder(orders({ sort: [{ column: "id", desc: true }] }))).toBe(false);
+    expect(
+      readsInStorageOrder(orders({ calculated: [{ name: "x", formula: "=[@amount]*2" }] })),
+    ).toBe(false);
+  });
+
+  it("gives the rows the numbered read gives, page by page, filtered or not", async () => {
+    for (const filters of [[], [{ column: "amount", op: "ge" as const, value: "5" }]]) {
+      const cfg = orders({ filters });
+      const numbered = buildTableRelation(cfg, { name: "Orders" });
+      const plain = buildTableRelation(cfg, { name: "Orders", rowNumbers: false });
+      expect(plain.rowNumbers).toBe(false);
+      expect(plain.ctes.join(" ")).not.toContain("row_number");
+      for (let offset = 0; offset < 6; offset += 2) {
+        const a = (await rows(pageSql(numbered, cfg, { offset, limit: 2 }))).map((r) => r.id);
+        const b = (await rows(pageSql(plain, cfg, { offset, limit: 2 }))).map((r) => r.id);
+        expect(b, `offset ${offset}`).toEqual(a);
+      }
+      expect(await rows(countSql(plain, cfg))).toEqual(await rows(countSql(numbered, cfg)));
+    }
+  });
+
+  it("refuses a sort without numbered rows rather than paging it wrong", () => {
+    const cfg = orders({ sort: [{ column: "id", desc: true }] });
+    const plain = buildTableRelation(cfg, { name: "Orders", rowNumbers: false });
+    expect(() => pageSql(plain, cfg, { offset: 0, limit: 2 })).toThrow(TableQueryError);
   });
 });

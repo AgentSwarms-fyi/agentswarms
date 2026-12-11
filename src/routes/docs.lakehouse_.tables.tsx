@@ -73,6 +73,76 @@ function LakehouseTablesPage() {
         ]}
       />
 
+      <H2 id="upload-table">Upload a file as a new table</H2>
+      <P>
+        A file of up to <C>LAKEHOUSE_UPLOAD_MAX_MB</C> (1 GB) becomes a new table in a schema you
+        own. A table holds as many rows as the lakehouse does: its rows are Parquet files in object
+        storage. The file goes to the server as it is on disk and waits on the server&apos;s own
+        disk while the engine reads it; the engine reads every row to type each column, so a value
+        far down a column cannot break the load. On the test install&apos;s engine a 712 MB CSV of
+        10 million rows loaded in about half a minute, and a full Excel sheet of 1,048,575 rows in
+        about 12 seconds.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Open the dialog",
+            body: (
+              <>
+                In the Object explorer, the <strong>+</strong> beside a schema you own (
+                <em>New table in this schema</em>), then <strong>Upload a file</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Choose the file and name the table",
+            body: (
+              <>
+                The table name fills in from the file&apos;s name. The line under the picker gives
+                the file&apos;s size; a file over the limit, or of a kind the lakehouse does not
+                read, is refused there, before anything is sent.
+              </>
+            ),
+          },
+          {
+            title: "Upload",
+            body: (
+              <>
+                <strong>Upload</strong>. A bar shows the bytes sent, then{" "}
+                <em>Loading into the lakehouse…</em>. <strong>Stop upload</strong> cancels while the
+                file is still sending, and nothing is saved. The toast says how many rows came in.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Table name",
+            required: true,
+            body: "Lower-case letters, digits and _, starting with a letter or _, up to 63 characters. An upload never replaces a table: a name the schema already has is refused before the file is sent.",
+          },
+          {
+            name: "File",
+            required: true,
+            limits:
+              "LAKEHOUSE_UPLOAD_MAX_MB (1 GB); ten uploads a minute per person (UPLOAD_PER_MINUTE)",
+            body: "CSV, TSV, Excel (.xlsx or .xlsm), Parquet or JSON, its first row naming the columns. Text that is not UTF-8 (Windows-1252, what Excel on Windows saves as CSV, or UTF-16) is rewritten as UTF-8 before the engine reads it, and the toast says which encoding it was. A short row is filled out with empty cells.",
+          },
+          {
+            name: "Excel sheet",
+            body: "Asked when the workbook has more than one sheet; one sheet per upload. A column keeps the type of its first row only when every value fits it, so a column of numbers with text further down comes in as text rather than failing the load. Excel stops a sheet at 1,048,576 rows.",
+          },
+        ]}
+      />
+      <P>
+        The same upload is on the Data Catalog&apos;s <strong>Upload data</strong> (as{" "}
+        <strong>Store as: Lakehouse table</strong>, which also adds the table to the catalog) and on
+        a Sheets table sheet&apos;s <strong>Upload file</strong> tab. The server keeps at most three
+        uploads at once in each app process; a fourth is asked to wait a minute.
+      </P>
+
       <H2 id="history">A table&apos;s history and what changed</H2>
       <P>
         The table tab lists <strong>the snapshots that changed this table</strong>, newest first,

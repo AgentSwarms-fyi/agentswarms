@@ -136,7 +136,8 @@ describe("the server", () => {
     expect(prep).toContain(
       'needed.has(name) && b.kind === "lakehouse" ? [[name, b] as const] : []',
     );
-    expect(prep).toContain("if (res.rows.length > cap) truncated.push(name);");
+    // R693: the engine's own flag too, since at its 100,000 cap it slices first.
+    expect(prep).toContain("if (res.truncated || res.rows.length > cap) truncated.push(name);");
     expect(prep).toContain(
       'needed.has(name) && b.kind === "warehouse" ? [[name, b] as const] : []',
     );

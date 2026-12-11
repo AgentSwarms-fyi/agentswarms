@@ -17,6 +17,7 @@ type TableRows = (args: { tab_id: string; config: TableConfig }) => Promise<
       rows: (string | number | boolean | null)[][];
       truncated: boolean;
       maxRows: number;
+      capBy?: "setting" | "engine";
     }
   | { ok: false; error: string }
 >;
@@ -61,7 +62,7 @@ async function tableSheet(
   if (!r.ok) throw new Error(`${tab.name}: ${r.error}`);
   if (r.truncated) {
     notes.push(
-      `${tab.name}: the first ${r.maxRows.toLocaleString()} rows (SHEETS_EXPORT_MAX_ROWS); save the whole table to the lakehouse instead`,
+      `${tab.name}: the first ${r.maxRows.toLocaleString()} rows (${r.capBy === "engine" ? "the most one read returns" : "SHEETS_EXPORT_MAX_ROWS"}); save the whole table to the lakehouse instead`,
     );
   }
   const dated = r.columns.map((c) => c.kind === "date");

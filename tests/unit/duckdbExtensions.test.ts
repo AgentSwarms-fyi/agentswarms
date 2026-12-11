@@ -36,6 +36,7 @@ describe("the app image bakes every extension the lakehouse engine installs", ()
       "avro",
       "azure",
       "ducklake",
+      "excel",
       "httpfs",
       "iceberg",
       "postgres",
@@ -109,5 +110,37 @@ describe("the sandbox image bakes what lakehouse pipeline nodes load", () => {
     // The sandbox still uses duckdb — to read the Parquet the app stages and
     // to write what it loads — and neither needs an extension.
     expect(rd("src/utils/etl/codegen.ts")).toContain("con = duckdb.connect()");
+  });
+});
+
+describe("no extension loads itself into the lakehouse engine (R690)", () => {
+  // The write guard (assertNoTableFunctions) refuses the table functions the
+  // engine has LOADED. With autoloading on, a file reader from an extension
+  // installed but not loaded (read_xlsx, once excel was baked) would have
+  // passed the guard and loaded itself on the spot.
+  it("turns autoinstall and autoload off after every LOAD it runs", () => {
+    const src = rd("src/utils/lakehouse/core.server.ts");
+    const off = src.indexOf("SET GLOBAL autoload_known_extensions = false;");
+    expect(src).toContain("SET GLOBAL autoinstall_known_extensions = false;");
+    expect(off).toBeGreaterThan(0);
+    for (const load of ["LOAD ducklake;", "LOAD avro; LOAD iceberg;", "LOAD excel;"]) {
+      expect(src.indexOf(load), load).toBeGreaterThan(0);
+      expect(src.indexOf(load), load).toBeLessThan(off);
+    }
+  });
+
+  it("lists the built-in file readers the guard refuses", async () => {
+    const { readTableFunctionNames } = await import("@/utils/lakehouse/core.server");
+    const { loadDuckDbClient } = await import("@/utils/data/duckdbClient.server");
+    const { DuckDBInstance } = await loadDuckDbClient();
+    const c = await (await DuckDBInstance.create(":memory:")).connect();
+    try {
+      // Built-in readers are listed whatever is loaded; the guard sees them.
+      const names = await readTableFunctionNames(c);
+      for (const f of ["read_csv", "read_parquet", "read_json"]) expect(names, f).toContain(f);
+      expect(names).not.toContain("range");
+    } finally {
+      c.closeSync();
+    }
   });
 });

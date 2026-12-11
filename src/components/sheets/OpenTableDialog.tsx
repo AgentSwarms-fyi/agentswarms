@@ -1,10 +1,13 @@
 // Add a table sheet: a lakehouse table, a query over the lakehouse, a table
 // from the data catalog, a table or query from a connected database, or an
-// uploaded CSV. Everything that is not already in the lakehouse lands there
+// uploaded file. Everything that is not already in the lakehouse lands there
 // first, as a new table in a schema the person owns; the sheet then reads
 // that table. A lakehouse query is not copied: it runs as the sheet is read.
+//
+// An upload streams the file to the server as it is on disk (R690): up to
+// LAKEHOUSE_UPLOAD_MAX_MB (1 GB), CSV, TSV, Excel, Parquet or JSON.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LAKEHOUSE_TABLE_NAME, LAKEHOUSE_TABLE_RULE } from "@/lib/lakehousePolicyInput";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { Link } from "@tanstack/react-router";
@@ -37,7 +40,6 @@ import {
   sheetsAddTableTab,
   sheetsCatalogAssets,
   sheetsConnectionTables,
-  sheetsImportCsv,
   sheetsImportFromConnection,
   sheetsOpenCatalogAsset,
   sheetsTableSources,
@@ -45,6 +47,19 @@ import {
   type SheetSourceTable,
 } from "@/utils/sheetsTables.functions";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
+import { lakehouseUploadInfo } from "@/utils/lakehouseUpload.functions";
+import {
+  fileSizeText,
+  lakeTableName,
+  LAKE_UPLOAD_ACCEPT,
+  LAKE_UPLOAD_FORMATS_TEXT,
+  lakeUploadFormat,
+  tooLargeText,
+  uploadToLakehouse,
+  type LakeUploadProgress,
+} from "@/lib/lakehouseUpload";
+import { xlsxSheetNames, type XlsxSheet } from "@/lib/xlsxSheetNames";
+import { LakeUploadProgressBar } from "@/components/lakehouse/LakeUploadFields";
 import type { SheetTabRow } from "@/utils/sheets.functions";
 import { QueryEditor } from "./QueryEditor";
 import type { QueryParams } from "@/lib/sheets/sql/queryParams";
@@ -56,19 +71,8 @@ const MODES: { id: Mode; label: string; icon: typeof Database }[] = [
   { id: "query", label: "Lakehouse query", icon: Code2 },
   { id: "catalog", label: "Data catalog", icon: BookOpen },
   { id: "connection", label: "Connection", icon: Plug },
-  { id: "upload", label: "Upload CSV", icon: FileUp },
+  { id: "upload", label: "Upload file", icon: FileUp },
 ];
-
-/** "Orders 2024.csv" → "orders_2024": a lakehouse table name. */
-function lakeName(text: string): string {
-  const n = text
-    .replace(/\.[a-z0-9]+$/i, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .replace(/^[^a-z]+/, "");
-  return (n || "sheet_import").slice(0, 63);
-}
 
 // A new table's name, as the Lakehouse opens tables (R682).
 const LAKE_NAME = LAKEHOUSE_TABLE_NAME;
@@ -107,7 +111,7 @@ export function OpenTableDialog({
   const connTablesFn = useServerFn(sheetsConnectionTables);
   const { tokenRef, signedIn } = useTokenRef(token);
   const importFn = useServerFn(sheetsImportFromConnection);
-  const csvFn = useServerFn(sheetsImportCsv);
+  const uploadInfoFn = useServerFn(lakehouseUploadInfo);
 
   const [mode, setMode] = useState<Mode>("lakehouse");
   const [tables, setTables] = useState<SheetSourceTable[] | null>(null);
@@ -126,6 +130,14 @@ export function OpenTableDialog({
   // A query over the lakehouse (R154); the connection's query above is its own.
   const [lakeQuery, setLakeQuery] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // What an upload may be here, asked when the Upload file tab opens.
+  const [uploadInfo, setUploadInfo] = useState<{ maxMb: number; excel: boolean } | null>(null);
+  // An Excel file's sheets, read from the file's own index (lib/xlsxSheetNames).
+  const [xlsxSheets, setXlsxSheets] = useState<XlsxSheet[] | null>(null);
+  const [xlsxSheet, setXlsxSheet] = useState("");
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [progress, setProgress] = useState<LakeUploadProgress | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [name, setName] = useState("");
   const [targetSchema, setTargetSchema] = useState("");
   const [targetTable, setTargetTable] = useState("");
@@ -208,6 +220,58 @@ export function OpenTableDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connId, connTablesFn, signedIn]);
 
+  useEffect(() => {
+    if (!open || mode !== "upload" || uploadInfo) return;
+    let cancelled = false;
+    uploadInfoFn({ data: { access_token: tokenRef.current } })
+      .then((r) => {
+        if (cancelled) return;
+        if (!r.ok) return setLoadError(r.error);
+        setUploadInfo({ maxMb: r.maxMb, excel: r.excel });
+      })
+      .catch((e) => !cancelled && setLoadError((e as Error).message));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode, uploadInfo, uploadInfoFn]);
+
+  // A file chosen for upload: is it one the lakehouse reads, small enough,
+  // and (for Excel) which sheet?
+  useEffect(() => {
+    setXlsxSheets(null);
+    setXlsxSheet("");
+    if (!file) return setFileProblem(null);
+    const format = lakeUploadFormat(file.name);
+    if (!format) {
+      return setFileProblem(
+        `${file.name} is not a file the lakehouse reads: choose ${LAKE_UPLOAD_FORMATS_TEXT}.`,
+      );
+    }
+    if (uploadInfo && file.size > uploadInfo.maxMb * 1024 * 1024) {
+      return setFileProblem(tooLargeText(file.name, file.size, uploadInfo.maxMb));
+    }
+    if (format !== "excel") return setFileProblem(null);
+    if (uploadInfo && !uploadInfo.excel) {
+      return setFileProblem(
+        "This server can't read Excel files: save the sheet as CSV in Excel and upload that.",
+      );
+    }
+    let cancelled = false;
+    setFileProblem("Reading the workbook's sheets…");
+    xlsxSheetNames(file)
+      .then((sheets) => {
+        if (cancelled) return;
+        setXlsxSheets(sheets);
+        setXlsxSheet((sheets.find((s) => !s.hidden) ?? sheets[0]).name);
+        setFileProblem(null);
+      })
+      .catch((e) => !cancelled && setFileProblem((e as Error).message));
+    return () => {
+      cancelled = true;
+    };
+  }, [file, uploadInfo]);
+
   const shownTables = useMemo(
     () =>
       (tables ?? []).filter((t) =>
@@ -225,7 +289,7 @@ export function OpenTableDialog({
 
   const choose = (baseName: string) => {
     setName(suggestTableName(baseName, taken));
-    setTargetTable(lakeName(baseName));
+    setTargetTable(lakeTableName(baseName));
     setError(null);
   };
 
@@ -263,7 +327,7 @@ export function OpenTableDialog({
           ? Boolean(asset && asset.via !== "unsupported")
           : mode === "connection"
             ? Boolean(connId && (connTable || query.trim()))
-            : Boolean(file);
+            : Boolean(file && !fileProblem);
 
   const go = async () => {
     if (!chosen || nameProblem || targetProblem) return;
@@ -315,18 +379,32 @@ export function OpenTableDialog({
           },
         });
       } else {
-        const csv = await file!.text();
-        r = await csvFn({
-          data: {
-            access_token: token,
-            workbook_id: workbookId,
-            filename: file!.name,
-            csv,
-            target_schema: targetSchema,
-            target_table: targetTable,
-            sheet_name: name.trim(),
-          },
-        });
+        const abort = new AbortController();
+        abortRef.current = abort;
+        setProgress({ stage: "sending", sent: 0, total: file!.size });
+        try {
+          const done = await uploadToLakehouse({
+            file: file!,
+            token: tokenRef.current,
+            schema: targetSchema,
+            table: targetTable,
+            sheet: xlsxSheets ? xlsxSheet : undefined,
+            workbookId,
+            sheetName: name.trim(),
+            via: "sheets",
+            onProgress: setProgress,
+            signal: abort.signal,
+          });
+          if (done.encoding) {
+            toast.message(`Read ${file!.name} as ${done.encoding}: it was not saved as UTF-8.`);
+          }
+          r = { ok: true, tab: done.tab as SheetTabRow, rows: done.rows };
+        } catch (e) {
+          r = { ok: false, error: (e as Error).message };
+        } finally {
+          abortRef.current = null;
+          setProgress(null);
+        }
       }
       if (!r.ok) return setError(r.error);
       if (r.rows !== undefined) {
@@ -351,7 +429,7 @@ export function OpenTableDialog({
     );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => (busy && !o ? undefined : onOpenChange(o))}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add a table sheet</DialogTitle>
@@ -583,23 +661,65 @@ export function OpenTableDialog({
           )}
 
           {mode === "upload" && (
-            <div className="grid gap-1">
-              <Label htmlFor="import-file">CSV file (first row is the header)</Label>
-              <Input
-                id="import-file"
-                type="file"
-                accept=".csv,text/csv,.tsv,text/tab-separated-values,.txt"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] ?? null;
-                  setFile(f);
-                  if (f) choose(f.name.replace(/\.[A-Za-z0-9]+$/, ""));
-                }}
-              />
-              {file && (
+            <div className="grid gap-2">
+              <div className="grid gap-1">
+                <Label htmlFor="import-file">
+                  File ({LAKE_UPLOAD_FORMATS_TEXT}; its first row names the columns)
+                </Label>
+                <Input
+                  id="import-file"
+                  type="file"
+                  accept={LAKE_UPLOAD_ACCEPT}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    setFile(f);
+                    if (f) choose(f.name.replace(/\.[A-Za-z0-9]+$/, ""));
+                  }}
+                />
                 <p className="text-xs text-muted-foreground">
-                  {file.name} · {(file.size / 1_048_576).toFixed(2)} MB
+                  {file
+                    ? `${file.name} · ${fileSizeText(file.size)}`
+                    : uploadInfo
+                      ? `Up to ${fileSizeText(uploadInfo.maxMb * 1024 * 1024)}. The rows go into a new lakehouse table, which holds as many as the lakehouse does.`
+                      : "Reading the upload limit…"}
+                </p>
+              </div>
+              {xlsxSheets && xlsxSheets.length > 1 && (
+                <div className="grid gap-1">
+                  <Label>Sheet</Label>
+                  <Select value={xlsxSheet} onValueChange={setXlsxSheet} disabled={busy}>
+                    <SelectTrigger aria-label="Sheet" className="w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {xlsxSheets.map((s) => (
+                        <SelectItem key={s.name} value={s.name}>
+                          {s.name}
+                          {s.hidden ? " (hidden)" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    One sheet per upload. An Excel sheet holds at most 1,048,576 rows; for more,
+                    upload CSV or Parquet.
+                  </p>
+                </div>
+              )}
+              {fileProblem && (
+                <p
+                  className={cn(
+                    "text-xs",
+                    fileProblem.startsWith("Reading")
+                      ? "text-muted-foreground"
+                      : "text-destructive",
+                  )}
+                >
+                  {fileProblem}
                 </p>
               )}
+              <LakeUploadProgressBar progress={progress} />
             </div>
           )}
 
@@ -665,8 +785,17 @@ export function OpenTableDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+          <Button
+            variant="outline"
+            disabled={busy && progress?.stage === "loading"}
+            onClick={() => {
+              // An upload still sending stops, and nothing is saved; once the
+              // server has the file it finishes on its own.
+              if (abortRef.current && progress?.stage === "sending") abortRef.current.abort();
+              else onOpenChange(false);
+            }}
+          >
+            {busy && progress?.stage === "sending" ? "Stop upload" : "Cancel"}
           </Button>
           <Button
             onClick={() => void go()}
