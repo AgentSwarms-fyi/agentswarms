@@ -110,14 +110,27 @@ export function ExperimentsPanel({ token }: { token: string }) {
   const { tokenRef, signedIn } = useTokenRef(token);
   // Read on opening, not when the session refreshes (R125): a new list reset
   // the description being typed, and reloading the runs unmounted its box.
+  //
+  // Not before there is a token. The page reads the session itself, so its
+  // first render has none yet: the list was asked for with an empty token on
+  // every visit, and the server's refusal showed as "That did not finish" over
+  // a raw validation error. Until then "Loading experiments…" stays up.
   const load = useCallback(async () => {
-    const res = await listFn({ data: { accessToken: tokenRef.current } });
-    if (res.ok) {
-      setExperiments(res.experiments);
-      setModels(res.models);
-      setSelected((cur) => cur ?? res.experiments[0]?.id ?? null);
-    } else toast.error(res.error);
-    setLoading(false);
+    if (!signedIn) return;
+    try {
+      const res = await listFn({ data: { accessToken: tokenRef.current } });
+      if (res.ok) {
+        setExperiments(res.experiments);
+        setModels(res.models);
+        setSelected((cur) => cur ?? res.experiments[0]?.id ?? null);
+      } else toast.error(res.error);
+    } catch (e) {
+      // A call that throws said nothing and left "Loading experiments…" up
+      // for good.
+      reportFailure("load the experiments", e);
+    } finally {
+      setLoading(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listFn, signedIn]);
 
@@ -130,15 +143,23 @@ export function ExperimentsPanel({ token }: { token: string }) {
   }, [selected, experiments]);
 
   useEffect(() => {
-    if (!selected) return setRuns([]);
+    // Signed out in another tab: the same empty token as above.
+    if (!selected || !signedIn) return setRuns([]);
     let live = true;
     setLoadingRuns(true);
     void (async () => {
-      const res = await runsFn({ data: { accessToken: tokenRef.current, experimentId: selected } });
-      if (!live) return;
-      if (res.ok) setRuns(res.runs);
-      else toast.error(res.error);
-      setLoadingRuns(false);
+      try {
+        const res = await runsFn({
+          data: { accessToken: tokenRef.current, experimentId: selected },
+        });
+        if (!live) return;
+        if (res.ok) setRuns(res.runs);
+        else toast.error(res.error);
+      } catch (e) {
+        if (live) reportFailure("load the runs", e);
+      } finally {
+        if (live) setLoadingRuns(false);
+      }
     })();
     return () => {
       live = false;
