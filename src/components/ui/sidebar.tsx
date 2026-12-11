@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -343,10 +343,13 @@ const SidebarTrigger = React.forwardRef<
   React.ComponentProps<typeof Button>
 >(({ className, onClick, ...props }, ref) => {
   const { toggleSidebar, state, isMobile, openMobile } = useSidebar();
-  const { expanded, label } = menuButton({
+  const isMac =
+    typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
+  const { expanded, label, title } = menuButton({
     isMobile,
     openMobile,
     railExpanded: state === "expanded",
+    isMac,
   });
 
   return (
@@ -357,6 +360,7 @@ const SidebarTrigger = React.forwardRef<
       size="icon"
       aria-expanded={expanded}
       aria-label={label}
+      title={title}
       className={cn("h-7 w-7", className)}
       onClick={(event) => {
         onClick?.(event);
@@ -364,7 +368,9 @@ const SidebarTrigger = React.forwardRef<
       }}
       {...props}
     >
-      <PanelLeft />
+      {/* What a click does: the arrow points the way the menu will go. The
+          same panel both ways told nothing of which way that was. */}
+      {expanded ? <PanelLeftClose /> : <PanelLeftOpen />}
     </Button>
   );
 });
