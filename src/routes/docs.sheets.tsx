@@ -744,6 +744,99 @@ function SheetsDocsPage() {
         columns, owner, description, tags, certification if you ask for it, and lineage to the
         tables it came from. It is ready for others to find and query.
       </P>
+      <Steps
+        items={[
+          {
+            title: "Choose what to save",
+            body: (
+              <>
+                On a table sheet, <strong>Save to lakehouse</strong> in its toolbar saves what the
+                sheet shows: calculated columns, filters and sort applied, hidden columns left out.
+                On a grid sheet, select the range with its header row first, then{" "}
+                <strong>Data</strong>, <strong>Save to lakehouse</strong>, or right-click it and
+                choose <strong>Save range to the lakehouse…</strong>. With a single cell selected
+                the whole sheet is saved, from A1 to its last used cell. The values saved are what
+                the sheet computed.
+              </>
+            ),
+          },
+          {
+            title: "Name the new table",
+            body: "Pick the schema and type the table's name. Saving never replaces a table: a name already taken is refused, so pick another.",
+          },
+          {
+            title: "Check the columns (a grid range)",
+            body: "Each column's name and type, read from the header row and the values, with the number of rows that will be written. A name the table cannot take is outlined in red.",
+          },
+          {
+            title: "Save table",
+            body: (
+              <>
+                The dialog says <em>Saved schema.table — N rows</em>. From there,{" "}
+                <strong>Open it as a table sheet</strong> adds a sheet that reads it,{" "}
+                <strong>Open the Lakehouse</strong> shows it, and, once it is in the catalog,{" "}
+                <strong>Open the Data Catalog</strong>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Schema",
+            required: true,
+            default: "The first schema you can write to",
+            body: "Only schemas you can write to are listed. With none, the dialog says to create one on the Lakehouse page.",
+          },
+          {
+            name: "Table name",
+            required: true,
+            default: "The sheet's name, in lower case with _ for anything else",
+            limits:
+              "Lower-case letters, digits and _, not starting with a digit, up to 63 characters",
+            example: <C>monthly_revenue</C>,
+            body: "The new table's name. A name already taken in the schema is refused.",
+          },
+          {
+            name: "Column name",
+            limits:
+              "Lower-case letters, digits and _, starting with a letter or _, up to 63 characters; no two the same",
+            body: "For a grid range, each column's name, from its header cell.",
+          },
+          {
+            name: "Column type",
+            body: "VARCHAR, DOUBLE, BIGINT, BOOLEAN, DATE or TIMESTAMP, detected from the values below the header.",
+          },
+          {
+            name: "Add it to the data catalog, ready for others to find and use",
+            default: "On",
+            body: "Registers the table at once with its columns, owner and lineage to what it came from. Off, the table is saved to the lakehouse only.",
+          },
+          {
+            name: "Description",
+            body: "What the table holds and how it was made, shown in the catalog.",
+          },
+          {
+            name: "Tags",
+            example: "finance, monthly",
+            body: (
+              <>
+                Comma-separated. The table is also tagged <C>sheets</C>.
+              </>
+            ),
+          },
+          {
+            name: "Mark it certified, ready for others to rely on",
+            default: "On",
+            body: "Certified in the catalog; off, it is a draft.",
+          },
+        ]}
+      />
+      <P>
+        If the table saves but the catalog step fails, the dialog says so with the reason, and{" "}
+        <strong>Try adding it to the catalog again</strong> repeats only that step.
+      </P>
 
       <H2 id="sharing">Sharing</H2>
       <P>
