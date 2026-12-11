@@ -46,6 +46,7 @@ import {
 } from "@/lib/lakehouseUpload";
 import { cn } from "@/lib/utils";
 import { sheetsRegisterTable } from "@/utils/sheetsPublish.functions";
+import { catalogChanged } from "@/lib/catalogChanged";
 import { clickable } from "@/lib/clickable";
 import {
   detectFormat,
@@ -233,6 +234,8 @@ export function CsvUploadDialog({
         setCatalogNote(
           `The table is made, but it is not in the catalog yet (${reg.error}). The next crawl of the Lakehouse source adds it.`,
         );
+      } else {
+        catalogChanged();
       }
       setLakeResult(done);
       onUploaded();

@@ -14,6 +14,16 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Upgrading
+
+- **Apply migration `20261218000000_lakehouse_upload_default.sql`** (R690).
+  Before R550, saving Admin → Developer runtime stored every field it
+  showed, so an install whose admin ever saved it kept the old 50 MB upload
+  limit as if someone had chosen it, and uploads stayed refused above
+  50 MB. The migration clears a stored 50, so the new default (1 GB, or
+  `LAKEHOUSE_UPLOAD_MAX_MB`) applies; any other stored value stays. To keep
+  50 MB, set it again under Admin → Developer runtime → Data platform.
+
 ### Added
 
 - **Upload files of up to 1 GB into the lakehouse** (R690). Sheets (a
@@ -35,9 +45,10 @@ development branch and may be ahead of the latest tag.
   scrollbar stands for the whole table, while the wheel still moves row
   by row, and *Ctrl+↓* / *Ctrl+End*, *Ctrl+↑* and *Page Down* move as in
   Excel. A sheet with no sort and no calculated column reads each page in
-  the table's own order, which skips straight to it: on 10 million rows a
-  page took 0.06 s, against 3.4 s for the first page and 6.7 s for the
-  last before, and the total is counted once instead of on every row.
+  the table's own order, which skips straight to it: on 10 million rows
+  the engine read a page in 0.06 s, against 3.4 s for the first page and
+  6.7 s for the last before, and the total is counted once instead of on
+  every row.
 
 ### Fixed
 
@@ -64,6 +75,22 @@ development branch and may be ahead of the latest tag.
   own limit to see a cut, never saw it at that cap, and said nothing was
   left out. Both now read the engine's own flag, and the download names
   which limit stopped it.
+- **An uploaded file keeps its row order** (R694). The lakehouse writer
+  stores rows as each reading thread hands them over, so a file of more
+  than about 120,000 rows landed in blocks out of order: a 10-million-row
+  CSV opened in Sheets at order 332,298, and an ORDER BY did not change
+  it. A CSV or TSV is now read on one thread, which in the engine alone is
+  also twice as fast (10 million rows in 43 s against 93 s; the whole load
+  on the test install went from about 100 s to 85 s), and a Parquet or
+  JSON-lines file is gathered before it is written; Excel and JSON arrays
+  already kept their order.
+- **The Data Catalog shows an uploaded lakehouse table at once** (R695).
+  *Upload data* said the new table was in the catalog, but the Catalog
+  pane, kept open behind the Workbench, re-read only local datasets when
+  it came back into view, so the table appeared only after a reload.
+- **£, € and ¥ amounts keep their sign in a grid sheet** (R696). The
+  engine read *£12.50* as the number 12.5 but gave only *$* amounts a
+  currency format, so a typed or imported *£12.50* showed as *12.5*.
 
 - **Six more lists can be typed** (R689). The same field as R687 was in a
   swarm component's select options, a swarm form field's options, the

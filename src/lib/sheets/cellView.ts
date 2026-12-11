@@ -88,7 +88,8 @@ export function errorHelp(code: string): string {
 
 /**
  * The format typed text implies, when the cell has none yet: "12%" → 0%,
- * "$1,200" → currency, "2024-01-05" → a date, "2024-01-05 13:30" → date-time.
+ * "$1,200" or "£12.50" → currency, "2024-01-05" → a date, "2024-01-05 13:30"
+ * → date-time.
  */
 export function impliedFormat(text: string): string | undefined {
   const t = text.trim();
@@ -106,9 +107,15 @@ export function impliedFormat(text: string): string | undefined {
   if (/[A-Za-z]/.test(t) && parseDateText(t) !== null)
     return /^\D+\d{4}$/.test(t) ? "mmm-yy" : "d-mmm-yy";
   if (/^[+-]?[\d,]*\.?\d+%$/.test(t)) return t.includes(".") ? "0.00%" : "0%";
-  // $1,200, -$350.00, $-350 and ($350) are dollars, as Excel takes them.
-  if (/^(?:[+-]?\$[+-]?[\d,]*\.?\d+|\(\$[\d,]*\.?\d+\))$/.test(t))
-    return t.includes(".") ? '"$"#,##0.00' : '"$"#,##0';
+  // $1,200, -$350.00, $-350 and ($350) are money, as Excel takes them, and
+  // so are £, € and ¥: the engine reads all four as numbers
+  // (parseNumberText), but only $ kept its sign on screen. FOUND IN THE R690
+  // UI TEST: "£12.50" from a CSV showed as a bare 12.5.
+  const money = /^(?:[+-]?([$€£¥])[+-]?[\d,]*\.?\d+|\(([$€£¥])[\d,]*\.?\d+\))$/.exec(t);
+  if (money) {
+    const sign = money[1] ?? money[2];
+    return t.includes(".") ? `"${sign}"#,##0.00` : `"${sign}"#,##0`;
+  }
   // "1,200" keeps its thousands separator, as Excel formats it.
   if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return t.includes(".") ? "#,##0.00" : "#,##0";
   return undefined;

@@ -109,6 +109,34 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-11 — R697: a dead Iceberg catalog does not slow the lakehouse; a busy host and a cold engine did
+
+**Why this round.** In the R694 UI test a refused write from the Lakehouse editor took about 30 s (0.4 s otherwise), while a dead catalog's attach logged at the same moment had taken 27 s instead of its usual 8.8 s. The 8080 stack keeps three catalogs whose endpoints do not answer (`local_rest` and `r428_private` at a LAN address that refuses, `r428_flip` refused by its own private-path rule), and every server worker retries each of them every 5 minutes. A probe in the app container then showed statements on other connections held up to 2.2 s across a writable attach to the dead address, against 0.11 s across a read-only one, and a fix was written on that: ask the endpoint from the server before every attach.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The hold was the host, not the catalog | — | Measured again with nothing else running, the same probe found no hold: 38 statements during an 8.6 s writable attach, none over 0.09 s, and the same read-only. By kind (a constant, a table read, a count, the column list the explorer reads, the function list, the snapshot list, SET GLOBAL, CREATE SECRET, another ATTACH) none took over 0.1 s, writable or read-only. On 8080, across four worker retries of the three dead catalogs: 363 editor runs, 0.27 s median and 0.58 s at worst; lake-table reads 0.29 s median before a retry and 0.46 s during one (one run of 2.6 s, and one of 4.8 s when no retry was running); 83 explorer loads, 1.0–1.7 s throughout. The 27 s attach, three times its usual length, puts that 30 s write on a starved host, like the 13 s page of R694 |
+| The one slow page was a worker's first lakehouse use | — | The explorer's first load took 14.1 s at 19:59, two minutes after an image build had finished (load average still near 4). After a restart on a quiet host the same first load took 4.8 s: the engine starts on a worker's first lakehouse request (extensions, the catalog, storage secrets), and the dead catalogs were tried after it, holding nothing |
+
+**What changed.** The pre-attach check was taken out before it shipped: its premise was false, and a second judge of reachability (the app's HTTP client and proxy rules, with a 5 s limit) could refuse a catalog the engine would reach. `icebergDeadAttachNoHold.test.ts` now pins what R562 rests on: a writable attach to a local server that never answers runs 6 s, and statements on other connections, opened as the app opens them, keep flowing through it (measured: 42 of them, none over 0.1 s).
+
+**Lesson.** Before blaming one statement for another's time, check what else the host is doing: an attach that took three times its usual length was itself the sign.
+
+### 2026-12-11 — R694–R696: what the upload UI test found
+
+**Why this round.** The owner asked for every upload path to be tested from the UI. On the rebuilt 8080 stack (image with R690–R693): a 712 MB CSV of 10 million rows into a Sheets table sheet, a 224 MB Excel file of 1,048,575 rows through Sheets *Import*, a Windows-1252 CSV through the Lakehouse page and the grid import, and a 6 MB CSV with a multi-byte character on every line through the Data Catalog as a dataset and as a lakehouse table.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An install that ever saved Admin → Developer runtime kept the 50 MB limit | S2 | Before R550 the form saved every field it showed, so `sheets_upload_max_mb` held the old default, 50, as if chosen; the stored value outranks the new 1,024 default, and 8080 refused the 712 MB file at *at most 50 MB here*. The refusal itself came before the file was sent, in words, naming the setting |
+| An uploaded file lost its row order | S3 | Row 1 of the 10-million-row sheet was order 332,298. DuckLake's insert stores rows as each reading thread hands them over: on a throwaway DuckLake, 3 million CSV rows landed with 2.96 million out of place (blocks of 122,880), an ORDER BY in the CREATE TABLE … AS left 1.1 million out of place, and Parquet scattered by row group. Reads stayed stable (repeated pages identical; 20 pages of 500 matched one read of 10,000), so nothing was lost or doubled, but the sheet did not read like the file |
+| The Data Catalog did not show the table it said it had added | S3 | *Upload data → Lakehouse table* ends on *In the data catalog under the Lakehouse source, tagged upload*, and the asset was registered, but the Catalog pane stays mounted behind the Workbench and re-read only local datasets on the way back in |
+| £, € and ¥ amounts showed without their sign | S2 | The grid import read the Windows-1252 file right (*Café*, *Zürich*, *Read as Windows-1252* in the dialog) but showed *£12.50* as *12.5*: `parseNumberText` reads $, €, £ and ¥ as numbers, while `impliedFormat` gave only $ a currency format |
+
+**What changed.** Migration `20261218000000` clears a stored 50, so the server's value applies (any other stored value stays). `uploadSelect` reads a CSV or TSV with `parallel = false` and puts a LIMIT in front of Parquet and JSON lines, whose rows leave it in order; measured in the engine on 10 million CSV rows, 43 s in order against 93 s scattered, since the writer, not the parser, is the bottleneck; through the app on 8080 the load went from about 100 s to 85 s, and the retest found 0 of 10,000,000 rows out of place. `catalogChanged()` after a registered upload; the Catalog re-reads everything at once or on its next view. `impliedFormat` gives £, € and ¥ the same formats as $. Tests: `lakehouseUploadR690.test.ts` (five formats through a real four-thread DuckLake, the catalog wiring), `sheetsOps.test.ts`.
+
+**Measured, not changed.** On 8080 a table-sheet page costs 0.6–4.6 s end to end against 0.04–0.09 s in the engine: each read makes several calls to the database, which on this stack is the hosted one. A dataset upload of 264,322 rows took about 5 minutes for the same reason, against seconds for the same file as a lakehouse table. A 13 s table-sheet page and a refused write that took about 30 s were the host, not the stack: a lint run was starving it (every statement then ran about 15 times slower), and a dead Iceberg catalog's retry at that moment took three times its usual length. R697, above, measured that the catalog holds nothing up.
+
 ### 2026-12-11 — R693: two reads that were cut and said they were not
 
 **Why this round.** The scale audit behind R690 listed every cap between a lakehouse table and the app. `runLakehouseStatement` clamps any `rowCap` to 100,000 and marks the result `truncated`; two callers ignored the flag.

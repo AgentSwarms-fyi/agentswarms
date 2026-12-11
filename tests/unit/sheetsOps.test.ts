@@ -107,6 +107,14 @@ describe("typed text picks up a format", () => {
     for (const t of ["-$350.00", "$-350.00", "($350.00)", "-350"])
       expect(parseNumberText(t)).toBe(-350);
     expect(parseNumberText("$-")).toBeNull();
+    // £, € and ¥ are read as numbers too, so they keep their sign the same way
+    // (FOUND IN THE R690 UI TEST: "£12.50" from a CSV showed as 12.5).
+    expect(impliedFormat("£12.50")).toBe('"£"#,##0.00');
+    expect(impliedFormat("€5")).toBe('"€"#,##0');
+    expect(impliedFormat("-¥1,200")).toBe('"¥"#,##0');
+    expect(impliedFormat("(€350.00)")).toBe('"€"#,##0.00');
+    for (const t of ["£12.50", "€5", "-¥1,200", "(€350.00)"])
+      expect(parseNumberText(t)).not.toBeNull();
     expect(impliedFormat("2024-01-05")).toBe("yyyy-mm-dd");
     expect(impliedFormat("=A1")).toBeUndefined();
     expect(impliedFormat("hello")).toBeUndefined();

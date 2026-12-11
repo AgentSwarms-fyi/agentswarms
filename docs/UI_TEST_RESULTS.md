@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-11 — R694–R697 on screen: an upload keeps its order and reaches the catalog, £ keeps its sign, and a dead Iceberg catalog holds nothing up
+
+Driven on the 8080 stack rebuilt with R694–R696, signed in as the owner, in the Browser pane with visible clicks. Files were built in the page (the same generators as the R690 round) and handed to each dialog's own file input. The stack keeps three Iceberg catalogs whose endpoints do not answer; every worker retries them every 5 minutes.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A taken name is refused before the file goes | Sheets, *UI test R690 uploads*, **+**, *Table sheet (lakehouse, catalog, import)…*, **Upload file**, *orders_10m.csv* (712 MB, 10 million rows), table *ui_r690_orders_10m*, **Import and open** | *analytics.ui_r690_orders_10m already exists. Pick a new name; importing never replaces a table.* in 0.54 s, too soon for any of the 712 MB to have been sent |
+| 10 million rows in the file's order | The same, table *ui_r694_orders_10m* | *Sending … of 712 MB* for about 20 s, *Loading into the lakehouse…* for about 85 s, then the sheet: *10,000,000 rows*, row 1 is order 0, row 2 order 1, and so on down the screen. In the Lakehouse editor, `SELECT count(*) … WHERE order_id <> rowid` answered 0 (R694; before, row 1 was order 332,298) |
+| The catalog shows a lake upload at once | Data Catalog, **Workbench**, **Upload data**, a 35 KB CSV, *Lakehouse table*, **Create table**, **Done**, then **Catalog** | *Lakehouse table created*, *2,000 rows · 3 columns*; back on **Catalog** without a reload, *143 of 143 assets* had become 146 and *ui_r695_cities* was listed under *Lakehouse catalog*, tagged *upload* (R695) |
+| £ and € keep their sign | *UI test R690 cp1252*, **File**, *Import sheets from Excel or CSV…*, a Windows-1252 CSV | The dialog said *Read as Windows-1252 (Western European)*; the sheet shows *Café*, *£12.50*, *Zürich*, *€5*, *Malmö* (R696; before, *12.5* and *5*) |
+| A dead catalog's retry, against the editor | 363 runs of `SELECT now()` from the Lakehouse editor's own run call, one a second, across a worker's retry of all three dead catalogs (20:04:56–20:05:20 UTC in the app log) | 0.27 s median, 0.58 s at worst; none slower during the retry |
+| The same, reading a table | 200 reads of *tutorial.orders* across the next retry (20:09:38–20:09:56) | 0.29 s median before, 0.46 s during, one of 2.6 s; afterwards one of 4.8 s with no retry running. Small and noisy, not a hold |
+| The same, the explorer | 83 loads of the Lakehouse explorer across both workers' retries (20:16:49–20:17:55) | 1.0–1.7 s throughout |
+| A worker's first lakehouse use | The app container restarted, then the Lakehouse page | The explorer took 4.8 s: the engine starting on that worker. The dead catalogs were tried after it (20:21:45–20:22:06) and held nothing. The 14.1 s first load seen just after the image build was the same start on a busy host (R697) |
+
+Fixtures deleted afterwards: the workbooks *UI test R690 uploads*, *UI test R690 Excel* and *UI test R690 cp1252* (to Trash), the tables *analytics.ui_r690_orders_10m*, *analytics.ui_r694_orders_10m*, *analytics.ui_r695_cities*, *live_test.ui_r690_prices_windows*, *live_test.ui_r690_cities_lake* and *live_test.ui_r690_orders_xlsx* (a drop first met *holds the rows of the sheet "Orders10m2"…* until the workbook was gone), their catalog entries (a re-crawl of *Lakehouse catalog*: *6 removed*), and the dataset *ui_r690_cities*.
+
 ## 2026-12-11 — R687–R689 on screen at 800px: lists typed a key at a time, and the action dialog checks before Save
 
 Driven on the 8080 stack rebuilt from this worktree with R687–R689, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. As after the previous build, the first requests for the home page hung for about a minute while the server finished starting (load about 13) and then answered in under 0.1 s; other pages answered at once. Every step here was a draft closed without saving: *Northwind Outfitters 2* stayed *v3 published*, *Saved*, *Valid*, and SQL Models still lists 6 models. The approval waiting on the Actions tab was left alone.

@@ -158,20 +158,44 @@ export async function transcode(
  * The engine's reader for a staged text or Parquet file. Every row is
  * sampled for the column types (sample_size = -1, as Sheets imports always
  * did), so a value far down a column cannot break the load; a short row is
- * padded with empty cells rather than refused.
+ * padded with empty cells rather than refused. A CSV is read on one thread
+ * (parallel = false) so its rows reach the table in the file's order: see
+ * uploadSelect.
  */
 export function readerFor(format: Exclude<LakeUploadFormat, "excel">, path: string): string {
   const p = sqlPath(path);
   switch (format) {
     case "csv":
-      return `read_csv(${p}, header = true, sample_size = -1, null_padding = true)`;
+      return `read_csv(${p}, header = true, sample_size = -1, null_padding = true, parallel = false)`;
     case "tsv":
-      return `read_csv(${p}, header = true, sample_size = -1, null_padding = true, delim = '\t')`;
+      return `read_csv(${p}, header = true, sample_size = -1, null_padding = true, parallel = false, delim = '\t')`;
     case "parquet":
       return `read_parquet(${p})`;
     case "json":
       return `read_json_auto(${p}, sample_size = -1)`;
   }
+}
+
+/** Larger than any file's rows: a LIMIT that keeps every one. */
+const EVERY_ROW = "9223372036854775807";
+
+/**
+ * The SELECT a new table is made from, its rows in the file's own order.
+ * FOUND IN THE UI TEST: a 10-million-row CSV opened in Sheets at order
+ * 332,298. DuckLake's writer stores rows as each reading thread hands them
+ * over, so a parallel read lands a file in blocks of about 122,880 rows out
+ * of order, and an ORDER BY does not help. What keeps the order is a read
+ * on one thread: a CSV with parallel = false, which is also faster here
+ * (10 million rows in 43 s against 93 s: the writer is the bottleneck, not
+ * the parsing), and a LIMIT in front of Parquet and JSON lines, whose rows
+ * leave it in order (it holds them, spilling to disk past the memory
+ * limit). Excel and a JSON array are read on one thread already.
+ */
+export function uploadSelect(format: Exclude<LakeUploadFormat, "excel">, path: string): string {
+  const reader = readerFor(format, path);
+  return format === "parquet" || format === "json"
+    ? `SELECT * FROM ${reader} LIMIT ${EVERY_ROW}`
+    : `SELECT * FROM ${reader}`;
 }
 
 /** What read_xlsx makes of a column from its first data row. */
@@ -321,7 +345,7 @@ export async function loadStaged(args: {
     const select =
       args.format === "excel"
         ? await excelSelect(c, args.staged.path, args.sheet)
-        : `SELECT * FROM ${readerFor(args.format, args.staged.path)}`;
+        : uploadSelect(args.format, args.staged.path);
     const target = `${qid(args.schema)}.${qid(args.table)}`;
     await c.run(`CREATE TABLE ${target} AS ${select}`);
     const count = await (await c.run(`SELECT count(*) FROM ${target}`)).getRows();

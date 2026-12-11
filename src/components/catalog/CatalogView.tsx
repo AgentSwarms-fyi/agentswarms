@@ -143,6 +143,7 @@ import { AssetStorageFacts } from "@/components/catalog/AssetStorageFacts";
 import { GlossaryDialog } from "@/components/catalog/GlossaryDialog";
 import { SchemaHistory } from "@/components/catalog/SchemaHistory";
 import { loadLatestQualityResults, listQualityTests, rollupByTable } from "@/lib/dataQuality";
+import { CATALOG_CHANGED_EVENT } from "@/lib/catalogChanged";
 import type { QualityRollup } from "@/lib/dataQualityCore";
 
 /** Local tables presented in the same shape as crawled assets. */
@@ -449,10 +450,29 @@ export function CatalogView({
   // local half: crawled assets change on a schedule, not because someone
   // switched tabs, and re-crawling on every toggle would be wasteful.
   const wasActive = useRef(active);
+  // A change made elsewhere on the page (Upload data registers a lakehouse
+  // table, R690) does change the crawled half: re-read all of it, at once if
+  // this pane shows, else on the way back in.
+  const changedElsewhere = useRef(false);
   useEffect(() => {
-    if (active && !wasActive.current) void reloadLocal();
+    const onChange = () => {
+      if (wasActive.current) void reload();
+      else changedElsewhere.current = true;
+    };
+    window.addEventListener(CATALOG_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(CATALOG_CHANGED_EVENT, onChange);
+  }, [reload]);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      if (changedElsewhere.current) {
+        changedElsewhere.current = false;
+        void reload();
+      } else {
+        void reloadLocal();
+      }
+    }
     wasActive.current = active;
-  }, [active, reloadLocal]);
+  }, [active, reload, reloadLocal]);
 
   // Latest quality verdict per local dataset, so the list can badge assets
   // without opening each one. Failures here are non-fatal: an unbadged asset

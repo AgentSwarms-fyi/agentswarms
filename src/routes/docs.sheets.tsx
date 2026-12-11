@@ -647,8 +647,9 @@ function SheetsDocsPage() {
         A file of up to 1 GB becomes a new lakehouse table and a table sheet over it, with no limit
         on its rows: the table holds as many as the lakehouse does. The file goes to the server as
         it is on disk, so the browser never reads it; the engine then reads every row to type each
-        column. Measured on the test install&apos;s engine, a 712 MB CSV of 10 million rows loaded
-        in about half a minute. Only the workbook&apos;s owner can upload into it.
+        column. The rows keep the file&apos;s order. Measured on the test install, a 712 MB CSV of
+        10 million rows took about 20 seconds to send and a minute and a half to load. Only the
+        workbook&apos;s owner can upload into it.
       </P>
       <Steps
         items={[

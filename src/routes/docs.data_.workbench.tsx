@@ -230,7 +230,9 @@ ORDER  BY 1;`}</Code>
                 <strong>Create table</strong>, the bar shows the bytes sent and then{" "}
                 <em>Loading into the lakehouse…</em>, and the dialog ends on{" "}
                 <em>Lakehouse table created</em> with its rows and column types. The table is added
-                to the data catalog under the Lakehouse source, tagged <C>upload</C>.
+                to the data catalog under the Lakehouse source, tagged <C>upload</C>, and the{" "}
+                <strong>Catalog</strong> tab lists it as soon as you go back to it. Its rows are in
+                the file&apos;s order.
               </>
             ),
           },
@@ -284,7 +286,9 @@ ORDER  BY 1;`}</Code>
                 <strong>Dataset</strong> or <strong>Lakehouse table</strong>. A lakehouse table
                 needs a schema you own (create one on the Lakehouse page) and a new name: lower-case
                 letters, digits and <C>_</C>, up to 63 characters. An upload never replaces a
-                lakehouse table. An Excel file with several sheets asks which one.
+                lakehouse table: a name already taken is refused before the file is sent, with{" "}
+                <em>… already exists. Pick a new name</em>. An Excel file with several sheets asks
+                which one.
               </>
             ),
             default: "Dataset, unless the file is too large for one or is Parquet",

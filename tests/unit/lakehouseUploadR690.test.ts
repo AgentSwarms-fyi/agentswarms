@@ -7,7 +7,9 @@
 //   • the dataset upload's parser turned each network chunk into text on its
 //     own, so a character split across two chunks became two U+FFFD;
 //   • read_xlsx types a column from its first row: numbers then text failed
-//     the whole read, and ignore_errors blanked the text instead.
+//     the whole read, and ignore_errors blanked the text instead;
+//   • DuckLake's writer stores rows as each reading thread hands them over,
+//     so a 10-million-row CSV opened in Sheets at order 332,298.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +40,7 @@ import {
   excelSelectSql,
   readerFor,
   stageUpload,
+  uploadSelect,
   UploadError,
 } from "@/utils/lakehouse/upload.server";
 import { streamDelimited } from "@/utils/data/ingest.server";
@@ -314,10 +317,11 @@ describe("the engine reads what the upload staged", () => {
     const { DuckDBInstance } = await loadDuckDbClient();
     c = await (await DuckDBInstance.create(":memory:")).connect();
     dir = mkdtempSync(join(tmpdir(), "r690-"));
-  });
+    // The engine's first load can take most of a minute on a busy machine.
+  }, 60_000);
   afterAll(() => {
     c?.closeSync();
-    rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true });
   });
   const rows = async (sql: string) =>
     (await (await c.run(sql)).getRows()).map((r) =>
@@ -409,5 +413,81 @@ describe("a refusal comes before the file is sent", () => {
     expect(answer).toBeLessThan(route.indexOf("stageUpload(request.body"));
     // A check is not an upload: it does not spend the per-minute allowance.
     expect(route).toMatch(/!checkOnly &&\s*\(await rateLimitedGlobal/);
+  });
+});
+
+describe("a file lands in the lakehouse in its own order", () => {
+  // FOUND IN THE UI TEST: 10 million CSV rows opened in a table sheet at
+  // order 332,298. A parallel read hands DuckLake's writer blocks of about
+  // 122,880 rows in whatever order the threads finish them, and an ORDER BY
+  // does not change that; rowid is a row's place in the table's files, which
+  // is the order a table sheet with no sort reads.
+  let c: DuckDBConnection;
+  let dir = "";
+  const ROWS = 400_000;
+  beforeAll(async () => {
+    const { DuckDBInstance } = await loadDuckDbClient();
+    dir = mkdtempSync(join(tmpdir(), "r690-order-")).replace(/\\/g, "/");
+    // Four threads, as a server has: one thread would keep any order.
+    c = await (await DuckDBInstance.create(":memory:", { threads: "4" })).connect();
+    const rows = `SELECT i AS order_id, 'note ' || i AS note, (i % 1000) / 10.0 AS amount FROM range(${ROWS}) t(i)`;
+    await c.run(`COPY (${rows}) TO '${dir}/in.csv' (HEADER)`);
+    await c.run(`COPY (${rows}) TO '${dir}/in.tsv' (HEADER, DELIMITER '\t')`);
+    await c.run(`COPY (${rows}) TO '${dir}/in.parquet' (ROW_GROUP_SIZE 50000)`);
+    await c.run(`COPY (${rows}) TO '${dir}/in.ndjson' (FORMAT json)`);
+    await c.run(`COPY (${rows}) TO '${dir}/in.json' (FORMAT json, ARRAY true)`);
+    await c.run(
+      `LOAD ducklake; ATTACH 'ducklake:${dir}/cat.ducklake' AS lake (DATA_PATH '${dir}/data/')`,
+    );
+  }, 120_000);
+  afterAll(() => {
+    c?.closeSync();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  const outOfPlace = async (table: string) => {
+    const r = await (
+      await c.run(`SELECT count(*) FROM lake.main.${table} WHERE order_id::BIGINT <> rowid`)
+    ).getRows();
+    return Number(r[0][0]);
+  };
+
+  it.each([
+    ["csv", "in.csv"],
+    ["tsv", "in.tsv"],
+    ["parquet", "in.parquet"],
+    ["json", "in.ndjson"],
+    ["json", "in.json"],
+  ] as const)(
+    "%s (%s)",
+    async (format, file) => {
+      const table = `t_${file.replace(".", "_")}`;
+      await c.run(`CREATE TABLE lake.main.${table} AS ${uploadSelect(format, `${dir}/${file}`)}`);
+      const n = await (await c.run(`SELECT count(*) FROM lake.main.${table}`)).getRows();
+      expect(Number(n[0][0])).toBe(ROWS);
+      expect(await outOfPlace(table)).toBe(0);
+    },
+    60_000,
+  );
+});
+
+describe("the catalog shows an upload at once", () => {
+  // FOUND IN THE UI TEST: Upload data said the new lakehouse table was "in
+  // the data catalog", but the Catalog pane, mounted behind the Workbench,
+  // re-read only local datasets on the way back in, so the table was missing
+  // until the page was reloaded.
+  it("the dialog says so once the table is registered", () => {
+    const dialog = readFileSync("src/components/data-sql/CsvUploadDialog.tsx", "utf8");
+    const register = dialog.indexOf('via: "upload"');
+    expect(register).toBeGreaterThan(0);
+    expect(dialog.indexOf("catalogChanged();", register)).toBeGreaterThan(register);
+  });
+
+  it("the Catalog re-reads everything after a change made elsewhere", () => {
+    const view = readFileSync("src/components/catalog/CatalogView.tsx", "utf8");
+    expect(view).toContain("window.addEventListener(CATALOG_CHANGED_EVENT, onChange)");
+    expect(view).toMatch(
+      /if \(changedElsewhere\.current\) \{\s*changedElsewhere\.current = false;\s*void reload\(\);/,
+    );
   });
 });

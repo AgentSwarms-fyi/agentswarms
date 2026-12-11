@@ -79,9 +79,9 @@ function LakehouseTablesPage() {
         own. A table holds as many rows as the lakehouse does: its rows are Parquet files in object
         storage. The file goes to the server as it is on disk and waits on the server&apos;s own
         disk while the engine reads it; the engine reads every row to type each column, so a value
-        far down a column cannot break the load. On the test install&apos;s engine a 712 MB CSV of
-        10 million rows loaded in about half a minute, and a full Excel sheet of 1,048,575 rows in
-        about 12 seconds.
+        far down a column cannot break the load. Rows land in the file&apos;s order. On the test
+        install a 712 MB CSV of 10 million rows took about 20 seconds to send and a minute and a
+        half to load, and a full Excel sheet of 1,048,575 rows loaded in about 12 seconds.
       </P>
       <Steps
         items={[
