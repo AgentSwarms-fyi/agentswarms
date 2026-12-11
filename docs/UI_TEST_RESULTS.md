@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-11 — R687–R689 on screen at 800px: lists typed a key at a time, and the action dialog checks before Save
+
+Driven on the 8080 stack rebuilt from this worktree with R687–R689, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. As after the previous build, the first requests for the home page hung for about a minute while the server finished starting (load about 13) and then answered in under 0.1 s; other pages answered at once. Every step here was a draft closed without saving: *Northwind Outfitters 2* stayed *v3 published*, *Saved*, *Valid*, and SQL Models still lists 6 models. The approval waiting on the Actions tab was left alone.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A rule's Allowed values | **Rules**, **Rule**, Kind *Must be one of*; in *Allowed values*: *placed*, Enter, *paid*, Enter, *in*, a space on its own, *transit* | Three lines: *placed*, *paid*, *in transit*. Before R687 the same keys gave *placedpaidin transit*; Escape |
+| The Does menu | **Actions**, the pencil on *Add customer*, then *Does* | The items read *Change an object*, *Create an object*, *Delete an object*; under the chips, *Its key, and any others a new one starts with.* (R688) |
+| A create made a change | *Change an object* | *customer_id (key)* is no longer selected, and under the chips: *At least one. The key is what finds the object, so a change cannot set it.* (R688) |
+| A name another action has | *Name* set to *update_status* | Under it: *Another action is called update_status.*; **Save** is off (R688); Escape |
+| A SQL model's Accepted values | SQL Models, **New model**, *Add a test…* set to *Accepted values*; typed *complete*, a comma, a space, *shipped*, a comma, a space, *on*, a space, *hold*, each comma and space sent on its own | The box reads *complete, shipped, on hold* (R689). **Close**, then **Discard changes** in *Discard the new model?* |
+
+The other five R689 fields (a component's select options, a form field's options, the n8n tool's allowed workflow IDs, a pipeline rule's allowed values, a sheet's *Applies to*) use the same component and are held by the app-wide test.
+
 ## 2026-12-11 — R686 on screen at 800px, and two ontology editor bugs reproduced before their fix
 
 Driven on the 8080 stack rebuilt from this worktree with R686, signed in as the owner, in the Browser pane at an 800×800 viewport with visible clicks. The first page loads after the stack came up hung for about a minute while the server finished starting (a scheduler call logged *fetch failed* once); the database answered from the container a moment later, and every page loaded after that. The ontology steps were drafts closed without saving: *Northwind Outfitters 2* stayed *v3 published*, *Saved*, *Valid*. The approval waiting on the Actions tab was left alone.
@@ -27,7 +41,7 @@ Driven on the 8080 stack rebuilt from this worktree with R686, signed in as the 
 | A rule's Allowed values, before R687 | **Rules**, **Rule**, Kind *Must be one of*; in *Allowed values*: *placed*, Enter, *paid*, Enter, *in transit* | The box reads *placedpaidin transit*: each Enter vanished. Filed as R687; **Cancel** |
 | An action's Does, before R688 | **Actions**, the pencil on *Add customer* (a create), *Does* set to *Change an object* | *customer_id (key)* stays selected and greyed out, and the click on it is refused; **Save** is on. The open menu read *Change An Object*. Filed as R688; Escape |
 
-R687 and R688 are checked on screen after the next build.
+R687 and R688 were checked on screen after the next build (the entry above).
 
 ## 2026-12-10 — R684 and R685 on screen at 800px: chunk settings that stay saved, and ontology names checked before the save
 
