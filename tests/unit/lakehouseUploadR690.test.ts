@@ -387,3 +387,27 @@ describe("the engine reads what the upload staged", () => {
     );
   });
 });
+
+describe("a refusal comes before the file is sent", () => {
+  // Found re-reading R690: the route refused a name already taken before it
+  // read the body, but the page was sending the body all the same, so the
+  // refusal arrived after the whole file had gone.
+  it("the page asks the route's checks first, with no file", () => {
+    const client = readFileSync("src/lib/lakehouseUpload.ts", "utf8");
+    const check = client.indexOf("&check=1&size=${args.file.size}");
+    const send = client.indexOf("xhr.send(args.file)");
+    expect(check).toBeGreaterThan(0);
+    expect(send).toBeGreaterThan(check);
+  });
+
+  it("the route answers a check after every check and before reading a byte", () => {
+    const route = readFileSync("src/routes/api/lakehouse.upload.ts", "utf8");
+    const answer = route.indexOf("if (checkOnly) return json(200, { ok: true });");
+    expect(answer).toBeGreaterThan(route.indexOf("importTarget(userId, schema, table)"));
+    expect(answer).toBeGreaterThan(route.indexOf('requireAccess(userId, workbookId, "own"'));
+    expect(answer).toBeGreaterThan(route.indexOf("declared > maxBytes"));
+    expect(answer).toBeLessThan(route.indexOf("stageUpload(request.body"));
+    // A check is not an upload: it does not spend the per-minute allowance.
+    expect(route).toMatch(/!checkOnly &&\s*\(await rateLimitedGlobal/);
+  });
+});

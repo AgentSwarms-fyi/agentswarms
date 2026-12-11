@@ -94,7 +94,7 @@ export type LakeUploadProgress =
  * Upload `file` into a new table `schema.table`. Resolves with what the
  * server made, or rejects with the server's own sentence.
  */
-export function uploadToLakehouse(args: {
+export async function uploadToLakehouse(args: {
   file: File;
   token: string;
   schema: string;
@@ -121,6 +121,16 @@ export function uploadToLakehouse(args: {
   if (args.workbookId) q.set("workbook_id", args.workbookId);
   if (args.sheetName) q.set("sheet_name", args.sheetName);
   if (args.newWorkbook) q.set("new_workbook", args.newWorkbook);
+  // Every check first, with no file: a name already taken, a schema that is
+  // not yours or a file over the limit is said before a byte is sent.
+  const check = await fetch(
+    `/api/lakehouse/upload?${q.toString()}&check=1&size=${args.file.size}`,
+    { method: "POST", headers: { Authorization: `Bearer ${args.token}` }, signal: args.signal },
+  );
+  if (!check.ok) {
+    const body = (await check.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? `The upload was refused (HTTP ${check.status})`);
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/lakehouse/upload?${q.toString()}`);

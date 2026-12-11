@@ -17,6 +17,10 @@
 //     for it and removed after. Nothing the caller sends names a path.
 //   • A per-user rate limit, and a per-process cap on uploads at once: each
 //     one holds up to the size limit on this server's disk.
+//
+// ?check=1 (with ?size=, no body) runs every check and stops there. The page
+// asks it first: a refusal sent after a 1 GB body has been read is a 1 GB
+// wait for "that table already exists" (found re-reading R690).
 import { createFileRoute } from "@tanstack/react-router";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -47,11 +51,16 @@ async function handle(request: Request): Promise<Response> {
       error: callerFailure(authError, "Not signed in"),
     });
   }
-  if (await rateLimitedGlobal(`lake-upload:${userId}`, envInt("UPLOAD_PER_MINUTE", 10))) {
+  const url = new URL(request.url);
+  const checkOnly = url.searchParams.get("check") === "1";
+  // A check reads no file, so it does not count as an upload.
+  if (
+    !checkOnly &&
+    (await rateLimitedGlobal(`lake-upload:${userId}`, envInt("UPLOAD_PER_MINUTE", 10)))
+  ) {
     return json(429, { error: "Too many uploads: wait a minute and try again." });
   }
 
-  const url = new URL(request.url);
   const filename = (url.searchParams.get("filename") ?? "").trim().slice(0, 255);
   const schema = (url.searchParams.get("schema") ?? "").trim();
   const table = (url.searchParams.get("table") ?? "").trim();
@@ -70,11 +79,12 @@ async function handle(request: Request): Promise<Response> {
     });
   }
   if (!schema || !table) return json(400, { error: "Name the schema and the table it lands in" });
-  if (!request.body) return json(400, { error: "The file is empty." });
 
   const { getPlatformResources } = await import("@/utils/notebookRuntime/config.server");
   const maxBytes = (await getPlatformResources()).sheetsUploadMaxMb * 1024 * 1024;
-  const declared = Number(request.headers.get("Content-Length") ?? "");
+  const declared = Number(
+    (checkOnly ? url.searchParams.get("size") : request.headers.get("Content-Length")) ?? "",
+  );
   const { fileSizeText } = await import("@/lib/lakehouseUpload");
   if (Number.isFinite(declared) && declared > maxBytes) {
     return json(413, {
@@ -114,6 +124,9 @@ async function handle(request: Request): Promise<Response> {
       return json(400, { error: `This workbook already has a sheet named "${named}"` });
     }
   }
+
+  if (checkOnly) return json(200, { ok: true });
+  if (!request.body) return json(400, { error: "The file is empty." });
 
   if (!acquireSlot("lake-upload", UPLOADS_AT_ONCE)) {
     return json(503, {
