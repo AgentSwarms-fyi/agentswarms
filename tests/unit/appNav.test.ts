@@ -24,6 +24,7 @@ import {
 import { IAM_TABS, iamTabFrom } from "@/lib/iamTabs";
 import { revealDelta } from "@/lib/railScroll";
 import { menuButton } from "@/lib/menuButton";
+import { SIDEBAR_KEYS } from "@/lib/sidebarShortcut";
 import { docsFamily } from "./docsPages";
 
 const REPO = path.resolve(__dirname, "../..");
@@ -478,10 +479,12 @@ describe("what the menu button says about itself", () => {
     expect(menuButton({ isMobile: false, openMobile: false, railExpanded: true })).toEqual({
       expanded: true,
       label: "Collapse sidebar",
+      title: "Collapse sidebar (Ctrl B)",
     });
     expect(menuButton({ isMobile: false, openMobile: false, railExpanded: false })).toEqual({
       expanded: false,
       label: "Expand sidebar",
+      title: "Expand sidebar (Ctrl B)",
     });
   });
 
@@ -491,17 +494,46 @@ describe("what the menu button says about itself", () => {
     expect(menuButton({ isMobile: true, openMobile: false, railExpanded: true })).toEqual({
       expanded: false,
       label: "Open menu",
+      title: "Open menu",
     });
     expect(menuButton({ isMobile: true, openMobile: true, railExpanded: false })).toEqual({
       expanded: true,
       label: "Close menu",
+      title: "Close menu",
     });
+  });
+
+  it("names the key it answers to when pointed at, as a Mac writes it on a Mac", () => {
+    expect(
+      menuButton({ isMobile: false, openMobile: false, railExpanded: true, isMac: true }).title,
+    ).toBe("Collapse sidebar (⌘ B)");
+    expect(
+      menuButton({ isMobile: false, openMobile: false, railExpanded: false, isMac: true }).title,
+    ).toBe("Expand sidebar (⌘ B)");
+    // The key named is one the sidebar answers to (src/lib/sidebarShortcut.ts).
+    expect(SIDEBAR_KEYS).toContain("b");
+    // A phone has no keyboard to name.
+    expect(
+      menuButton({ isMobile: true, openMobile: false, railExpanded: true, isMac: true }).title,
+    ).toBe("Open menu");
   });
 
   it("is what the button is given", () => {
     const ui = flat(rd("src/components/ui/sidebar.tsx"));
-    expect(ui).toContain("const { expanded, label } = menuButton({");
-    expect(ui).toContain("aria-expanded={expanded} aria-label={label}");
+    expect(ui).toContain("const { expanded, label, title } = menuButton({");
+    // The keyboard is told, or a Mac is shown Ctrl.
+    expect(ui).toMatch(
+      /const isMac = typeof navigator !== "undefined" && \/Mac\|iP\(hone\|ad\|od\)\//,
+    );
+    expect(ui).toContain('railExpanded: state === "expanded", isMac, });');
+    expect(ui).toContain("aria-expanded={expanded} aria-label={label} title={title}");
     expect(ui).not.toContain('aria-label={expanded ? "Collapse sidebar"');
+  });
+
+  it("shows which way a click sends the menu: closing while open, opening while closed", () => {
+    // The same panel both ways told nothing of which way that was.
+    const ui = flat(rd("src/components/ui/sidebar.tsx"));
+    expect(ui).toContain("{expanded ? <PanelLeftClose /> : <PanelLeftOpen />}");
+    expect(ui).not.toMatch(/<PanelLeft \/>/);
   });
 });
