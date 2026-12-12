@@ -15,6 +15,17 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-12 — Windows-1252 read by its own table, on screen
+
+Driven on the 8080 stack rebuilt with the fix, signed in as the owner, in the Browser pane. One 57-byte CSV was built in the page and handed to each dialog's own file input: *Café* (é as 0xE9), *€5* (0x80), *“quoted”* (0x93, 0x94), *Brand™* (0x99), *£12.50* (0xA3) and *range 1–3* (0x96). Every one of those except é and £ is a byte Node 22.13 read as a control character. Findings are under *CI: Windows-1252 read by its own table* in the [Adversarial log](./ADVERSARIAL_LOG.md).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Read in the page | Sheets, *From an Excel or CSV file*, the CSV | The dialog said *Read as Windows-1252 (Western European)*, 9 cells; the new workbook shows all six values, each checked by its code points (€ U+20AC, “ ” U+201C/U+201D, ™ U+2122, – U+2013) |
+| Read on the server | Data Catalog, **Workbench**, **Upload data**, the same bytes as a *Dataset* | *Uploaded. Parsing and writing rows on the server…*, then *2 rows · 3 columns*; `SELECT * FROM` the dataset returned all six values, and no cell held a control character or U+FFFD |
+
+The dataset was deleted and the workbook moved to Trash afterwards.
+
 ## 2026-12-12 — R698 on screen: a worker starts its lakehouse engine as it starts
 
 Driven on the 8080 stack rebuilt with R698, signed in as the owner, in the Browser pane. The timings of the explorer's own call (`getLakehouseOverview`) were read from the page's resource timings; the warm-up's lines from the app log. Findings are under R698 in the [Adversarial log](./ADVERSARIAL_LOG.md).
