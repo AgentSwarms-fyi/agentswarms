@@ -109,6 +109,18 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-12 — CI: Windows-1252 read by its own table
+
+**Why this round.** The push of R690–R698 failed CI on Node 22.13 only; Node 24 and 26 passed. Three tests of R696's encoding fix failed: a Windows-1252 CSV's `€5` came out as U+0080 then `5`.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| On Node 22.13, `TextDecoder("windows-1252")` reads bytes 0x80–0x9F as Latin-1 does | S2 | Those 32 bytes hold €, the curly quotes, the dashes, ™, Š, Œ and Ÿ. Node 22.13 decoded them as the invisible control characters U+0080–U+009F; Node 24 here, the image's Node 22.23.4 and browsers read them correctly. So only an install running the server itself on Node 22.13 (the oldest the app supports, `engines`) lost them on a server-side upload: 8080 and the released image did not |
+
+**What changed.** `src/lib/textEncoding.ts` decodes Windows-1252 itself: the WHATWG index's 32 entries for 0x80–0x9F, every other byte its own code point, built in 8,192-character slices. Every path that read Windows-1252 (a whole file, the chunked decoder, a file shorter than three bytes, a stream that turns out not to be UTF-8) goes through it. `windows1252Table.test.ts` (6) checks the table against the standard, the CSV that failed, text past one slice, the chunked decoder, and that the module never hands Windows-1252 back to TextDecoder.
+
+**Lesson.** A test that passes on the developer's Node says nothing about the oldest Node the app claims to support; CI's matrix found it, not the local suite. Where a platform decoder's output is the whole point, and the table is 32 entries, own the table.
+
 ### 2026-12-12 — R698: a worker starts its lakehouse engine as it starts
 
 **Why this round.** R697 found the explorer's first load after a restart took 4.8 s on a quiet host, against 1.0–1.7 s afterwards. Each server worker keeps its own lakehouse engine (extensions, the catalog, storage secrets), and it started on that worker's first lakehouse request. The scheduler's catch-up pass happened to start one worker's engine at boot; the other waited for a user.

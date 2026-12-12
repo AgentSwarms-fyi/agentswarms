@@ -116,10 +116,51 @@ export function detectEncoding(bytes: Uint8Array): {
   return { encoding: check.end() ? "utf-8" : "windows-1252", bomLength: 0 };
 }
 
+/**
+ * Bytes 0x80–0x9F in Windows-1252, as the WHATWG Encoding Standard's index
+ * reads them; every other byte is the code point of the same number.
+ */
+const CP1252_80_9F = [
+  0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039,
+  0x0152, 0x008d, 0x017d, 0x008f, 0x0090, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+  0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x009d, 0x017e, 0x0178,
+];
+
+/**
+ * Windows-1252 text, read by the table above rather than by TextDecoder.
+ *
+ * FOUND IN CI (Node 22.13): `new TextDecoder("windows-1252")` read bytes
+ * 0x80–0x9F as the control characters U+0080–U+009F, as Latin-1 does, so
+ * "€5" came out as U+0080 then "5". Node 24 and browsers read them by the
+ * table, and the app supports Node 22.13. The encoding is one byte per
+ * character, so the table is the whole decoder, the same everywhere.
+ */
+export function decodeWindows1252(bytes: Uint8Array): string {
+  const SLICE = 8192;
+  const units = new Uint16Array(Math.min(bytes.length, SLICE));
+  let out = "";
+  for (let start = 0; start < bytes.length; start += SLICE) {
+    const end = Math.min(start + SLICE, bytes.length);
+    for (let i = start; i < end; i++) {
+      const b = bytes[i];
+      units[i - start] = b >= 0x80 && b <= 0x9f ? CP1252_80_9F[b - 0x80] : b;
+    }
+    out += String.fromCharCode(...units.subarray(0, end - start));
+  }
+  return out;
+}
+
+/** Bytes read in a whole-file encoding: UTF-8, UTF-16 or Windows-1252. */
+function decodeAs(encoding: TextEncodingName, bytes: Uint8Array): string {
+  return encoding === "windows-1252"
+    ? decodeWindows1252(bytes)
+    : new TextDecoder(encoding).decode(bytes);
+}
+
 /** A file's text, read in the encoding it is in, and which one that was. */
 export function decodeText(bytes: Uint8Array): { text: string; encoding: TextEncodingName } {
   const { encoding, bomLength } = detectEncoding(bytes);
-  const text = new TextDecoder(encoding).decode(bytes.subarray(bomLength));
+  const text = decodeAs(encoding, bytes.subarray(bomLength));
   return { text, encoding };
 }
 
@@ -157,7 +198,6 @@ export class TextStreamDecoder {
   private carry: Uint8Array = new Uint8Array(0);
   private utf16: TextDecoder | null = null;
   private readonly fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-  private readonly legacy = new TextDecoder("windows-1252");
 
   decode(chunk: Uint8Array): string {
     if (this.head) {
@@ -177,7 +217,7 @@ export class TextStreamDecoder {
       return this.utf8(bom ? all.subarray(bom.length) : all);
     }
     if (this.utf16) return this.utf16.decode(chunk, { stream: true });
-    if (this.encoding === "windows-1252") return this.legacy.decode(chunk);
+    if (this.encoding === "windows-1252") return decodeWindows1252(chunk);
     return this.utf8(chunk);
   }
 
@@ -189,14 +229,14 @@ export class TextStreamDecoder {
       if (!all.length) return "";
       const d = detectEncoding(all);
       this.encoding = d.encoding;
-      return new TextDecoder(d.encoding).decode(all.subarray(d.bomLength));
+      return decodeAs(d.encoding, all.subarray(d.bomLength));
     }
     if (this.utf16) return this.utf16.decode();
     const rest = this.carry;
     this.carry = new Uint8Array(0);
     if (!rest.length) return "";
     // A sequence the file never finished: its bytes as Windows-1252 read them.
-    return this.legacy.decode(rest);
+    return decodeWindows1252(rest);
   }
 
   private utf8(chunk: Uint8Array): string {
@@ -212,7 +252,7 @@ export class TextStreamDecoder {
       // which both encodings read alike); from here it is Windows-1252.
       this.encoding = "windows-1252";
       this.carry = new Uint8Array(0);
-      return this.legacy.decode(bytes);
+      return decodeWindows1252(bytes);
     }
   }
 }
