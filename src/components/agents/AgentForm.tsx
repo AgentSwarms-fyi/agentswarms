@@ -78,6 +78,7 @@ import {
   type PiiEntity,
 } from "@/utils/guardrails";
 import { snapshotAgentVersion, toSnapshot } from "@/lib/agentVersions";
+import { connectedLlmProviders } from "@/lib/connectedProviders";
 import { BuiltInWebToolHint, MissingWebToolKeyHint } from "@/components/agents/WebToolHints";
 
 type BuiltInTool = {
@@ -986,19 +987,12 @@ export function AgentForm({
     // Discover which providers the user has actually connected, plus
     // whether an LLM Gateway is configured + active.
     (async () => {
-      const connected = new Set<string>(["openrouter"]); // always available (operator's shared key)
       const [{ data: creds }, { data: integ }] = await Promise.all([
         supabase.from("provider_credentials").select("provider, is_active"),
         supabase.from("integrations").select("provider, type, is_active, config"),
       ]);
-      creds?.forEach((r) => {
-        if (r.is_active !== false && r.provider) connected.add(r.provider);
-      });
-      integ
-        ?.filter((r) => r.type === "llm_provider")
-        .forEach((r) => {
-          if (r.is_active !== false && r.provider) connected.add(r.provider);
-        });
+      // The same list the app warms model lists for (src/lib/connectedProviders.ts).
+      const connected = connectedLlmProviders(creds, integ);
       const gw = integ?.find((r) => r.type === "llm_gateway" && r.is_active);
       if (gw?.config) {
         const config = gw.config as { provider?: string; base_url?: string };
