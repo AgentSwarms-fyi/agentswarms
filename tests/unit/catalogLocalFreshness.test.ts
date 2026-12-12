@@ -27,6 +27,15 @@ const CATALOG = readFileSync("src/components/catalog/CatalogView.tsx", "utf8");
 const PANEL = readFileSync("src/components/catalog/DatasetQualityPanel.tsx", "utf8");
 const PAGE = readFileSync("src/routes/_authenticated/data-sql.tsx", "utf8");
 
+// The effect that runs when the pane comes back into view. Since R695 it
+// re-reads everything when an upload elsewhere on the page changed the
+// catalog meanwhile (lakehouseUploadR690.test.ts pins that branch), and only
+// the local half otherwise.
+const ON_VIEW = CATALOG.slice(
+  CATALOG.indexOf("if (active && !wasActive.current)"),
+  CATALOG.indexOf("wasActive.current = active;"),
+);
+
 describe("local datasets are re-read, not read once", () => {
   it("hydration lives in a reusable callback, not only in the mount effect", () => {
     expect(CATALOG).toMatch(/const reloadLocal = useCallback/);
@@ -45,7 +54,9 @@ describe("local datasets are re-read, not read once", () => {
   it("the pane re-reads when it becomes visible again", () => {
     // Both panes stay mounted behind `hidden`; without this the count is
     // whatever it was when the page first loaded.
-    expect(CATALOG).toMatch(/if \(active && !wasActive\.current\) void reloadLocal\(\)/);
+    expect(ON_VIEW, "nothing re-reads when the pane comes back into view").toMatch(
+      /void reloadLocal\(\)/,
+    );
     expect(PAGE, "the parent never tells the catalog it is on screen").toMatch(
       /active=\{view === "catalog"\}/,
     );
@@ -71,13 +82,14 @@ describe("local datasets are re-read, not read once", () => {
   it("re-reads only the local half on a tab switch", () => {
     // Guard on the guard: re-running the full `reload()` on every toggle would
     // re-crawl sources the user did not ask to re-crawl. The visibility effect
-    // must call reloadLocal, not reload.
-    const effect = CATALOG.slice(
-      CATALOG.indexOf("const wasActive = useRef(active)"),
-      CATALOG.indexOf("const wasActive = useRef(active)") + 300,
+    // must call reloadLocal, not reload; the full reload belongs only to the
+    // branch for a change made elsewhere on the page.
+    expect(ON_VIEW).toContain("reloadLocal()");
+    const plainSwitch = ON_VIEW.replace(
+      /if \(changedElsewhere\.current\) \{\s*changedElsewhere\.current = false;\s*void reload\(\);\s*\}/,
+      "",
     );
-    expect(effect).toContain("reloadLocal()");
-    expect(effect, "a tab switch is triggering a full catalog reload").not.toMatch(
+    expect(plainSwitch, "a tab switch is triggering a full catalog reload").not.toMatch(
       /void reload\(\)/,
     );
   });
