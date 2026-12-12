@@ -16,7 +16,11 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
-- **Apply migration `20261218000000_lakehouse_upload_default.sql`** (R690).
+- **Apply migration `20261218000000_notebook_title_max_length.sql`**. A
+  notebook title is now at most 120 characters, as agent and swarm names
+  are; a longer stored title is cut to 120.
+
+- **Apply migration `20261219000000_lakehouse_upload_default.sql`** (R690).
   Before R550, saving Admin → Developer runtime stored every field it
   showed, so an install whose admin ever saved it kept the old 50 MB upload
   limit as if someone had chosen it, and uploads stayed refused above
