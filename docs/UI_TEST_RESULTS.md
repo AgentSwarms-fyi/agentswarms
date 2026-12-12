@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-12 — R698 on screen: a worker starts its lakehouse engine as it starts
+
+Driven on the 8080 stack rebuilt with R698, signed in as the owner, in the Browser pane. The timings of the explorer's own call (`getLakehouseOverview`) were read from the page's resource timings; the warm-up's lines from the app log. Findings are under R698 in the [Adversarial log](./ADVERSARIAL_LOG.md).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Before: the explorer's first load after a restart | The app restarted on the build before R698, then **Lakehouse** | The explorer's first call took 2.3, 4.5 and 4.8 s across the two workers, against 1.0–1.7 s afterwards |
+| After: an app restart on a quiet host | The app restarted alone, then **Lakehouse** before anything else | Both workers logged *lakehouse engine ready* (2.2–2.8 s) before the page opened; the explorer's first call took 2.2 and 2.3 s, against 1.2 s warm |
+| A full stack restart with the catalog recovering | Docker restarted every container after the second build | The catalog accepted connections 6 min after the workers listened; both workers were ready on try 7 of 7 (*ready in 82.7 s* and *99.3 s*), each failed try having taken about 50 s. Too close: the retry was changed to run on a clock |
+| The same, with the retry on a clock | Docker restarted every container after the third build | Workers listening at 05:44:15; the catalog syncing its data directory for over three minutes, then *ready to accept connections* at 05:50:57 (402 s); both workers *ready in 49.3 s* and *60.0 s (try 9, 619 s after the worker started)*. The count of the second build would have stopped two tries short |
+| An app restart after that | `docker restart` of the app alone at 05:58:09, then **Lakehouse** | Both workers *ready in 7.6 s* on the first try, the host still busy; the explorer's first call took 2.0 s, the next two loads 1.2 and 1.3 s |
+
+Nothing was created; no fixtures to delete.
+
 ## 2026-12-11 — R694–R697 on screen: an upload keeps its order and reaches the catalog, £ keeps its sign, and a dead Iceberg catalog holds nothing up
 
 Driven on the 8080 stack rebuilt with R694–R696, signed in as the owner, in the Browser pane with visible clicks. Files were built in the page (the same generators as the R690 round) and handed to each dialog's own file input. The stack keeps three Iceberg catalogs whose endpoints do not answer; every worker retries them every 5 minutes.

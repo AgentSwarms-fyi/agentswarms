@@ -474,6 +474,33 @@ export async function lakehouseEngine(): Promise<DuckDBInstance> {
   return enginePromise;
 }
 
+/**
+ * Start this worker's engine before anyone asks for it (R698). Each server
+ * worker boots its own engine, and it used to wait for that worker's first
+ * lakehouse request: after every restart or deploy the first page on each
+ * worker paid the boot (extensions, the catalog attach, a database read per
+ * mounted lake source), measured at 4.8 s on the 8080 stack with nothing
+ * else running. server.mjs calls this through /api/lakehouse/warm as each
+ * worker starts listening, not awaited, so readiness never waits for it.
+ *
+ * The same engine a request would make: a request that arrives while this
+ * runs awaits the same boot, and a boot that fails here leaves nothing behind,
+ * so the next request tries again, as it always did. Never throws.
+ */
+export async function warmLakehouseEngine(): Promise<
+  { state: "ready"; ms: number } | { state: "off" } | { state: "failed"; reason: string }
+> {
+  if (!lakehouseEnabled()) return { state: "off" };
+  const started = Date.now();
+  try {
+    await lakehouseEngine();
+    return { state: "ready", ms: Date.now() - started };
+  } catch (e) {
+    // Already redacted by lakehouseEngine: the boot error carries the ATTACH string.
+    return { state: "failed", reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Whether the engine loaded the Iceberg extension at boot. */
 let icebergLoaded = false;
 

@@ -642,6 +642,110 @@ function SheetsDocsPage() {
         a schema you own. An import never replaces a table; one from a connection can later be{" "}
         <strong>refreshed from source</strong>.
       </P>
+      <H3 id="add-table-sheet">Add a table sheet</H3>
+      <P>
+        Select <strong>+</strong> beside the sheet tabs, then{" "}
+        <strong>Table sheet (lakehouse, catalog, import)…</strong>. The dialog,{" "}
+        <em>Add a table sheet</em>, has a tab for each place the rows can come from. Whichever you
+        pick, the sheet reads its rows from the lakehouse: a table already there is read in place,
+        anything else is copied into a new lakehouse table first. Every tab ends with{" "}
+        <strong>Sheet name (used in formulas)</strong>, filled in from what you picked; the tabs
+        that copy data also ask where it lands.
+      </P>
+      <Table
+        headers={["Tab", "What you pick", "What the sheet reads", "Button"]}
+        rows={[
+          [
+            "Lakehouse",
+            "A table you can read, listed as schema.table with its number of columns. Search tables narrows the list.",
+            "The table itself. Nothing is copied.",
+            "Open table",
+          ],
+          [
+            "Lakehouse query",
+            "One SELECT or WITH statement over the lakehouse, up to 20,000 characters. Preview shows its first rows, read as you.",
+            "The query, run each time the sheet is read, by whoever reads it, with their own grants.",
+            "Add query sheet",
+          ],
+          [
+            "Data catalog",
+            "A catalog table you can see (the first 500 by name; Search the catalog matches the full name). The note on the right says lakehouse, import from the source's name, or not a table: files in object storage are greyed out and reach the lakehouse through an ETL pipeline.",
+            "A lakehouse table in place. A table in a connected database is imported first, as on the Connection tab.",
+            "Open table, or Import and open",
+          ],
+          [
+            "Connection",
+            "A database connection, then one of its tables or a read-only query.",
+            "A new lakehouse table holding what the read returned.",
+            "Import and open",
+          ],
+          [
+            "Upload file",
+            "A file of up to 1 GB.",
+            "A new lakehouse table. See Upload a file into a table sheet below.",
+            "Import and open",
+          ],
+        ]}
+      />
+      <P>
+        Anyone who can edit the workbook can open a lakehouse table or add a query sheet. Copying
+        data in is the workbook owner&apos;s: the <strong>Connection</strong> and{" "}
+        <strong>Upload file</strong> tabs appear only for them, and a catalog table that needs an
+        import says{" "}
+        <em>
+          Only the workbook&apos;s owner can import data into it; open a lakehouse table instead
+        </em>
+        .
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Connection",
+            required: true,
+            body: (
+              <>
+                The database connections you can use that are switched on, as name (kind). With
+                none, the tab says to add one under <strong>Integrations → Data sources</strong>.
+              </>
+            ),
+          },
+          {
+            name: "Table",
+            body: "The connection's tables, as schema.name: the first 300 that match the search box, of up to 5,000 the connection lists. Picking one imports all of its rows and columns.",
+          },
+          {
+            name: "…or a query (read-only)",
+            limits: "Up to 20,000 characters",
+            body: "A query in the database's own SQL, sent as written. It takes the place of the table picked. The connection refuses anything that writes.",
+          },
+          {
+            name: "Sheet name (used in formulas)",
+            required: true,
+            body: "What formulas call the table, as Orders[amount]: letters, digits, _ and ., starting with a letter, and new in this workbook.",
+          },
+          {
+            name: "Lands in the lakehouse as",
+            required: true,
+            body: "A schema you own (not one shared with you, and not a read-only mount) and a new table's name: lower-case letters, digits and _, starting with a letter or _, up to 63 characters. An import never replaces a table.",
+          },
+        ]}
+      />
+      <Callout title="An import from a connection holds up to 5,000 rows">
+        The rows come through the app, so a read that returns more than{" "}
+        <C>WAREHOUSE_ABS_MAX_ROWS</C> rows (5,000 by default) is refused rather than cut short: a
+        sheet of the first 5,000 rows would look like a small table, and every total on it would be
+        wrong. Narrow the query, or land the table with an{" "}
+        <DocLink to="/docs/etl">ETL pipeline</DocLink> and open it on the <strong>Lakehouse</strong>{" "}
+        tab, where a sheet has no row limit. A read that returns no rows is refused too. The same
+        limit applies to a catalog table imported from a connection.
+      </Callout>
+      <P>
+        A sheet imported from a connection says <em>from</em> and the connection&apos;s name above
+        its rows. For the workbook&apos;s owner it also has <strong>Refresh from source</strong>,
+        which asks first, then runs the same read again and replaces the rows of the table it
+        imported into. Anything else reading that table sees the new rows.
+      </P>
+
       <H3 id="upload-file">Upload a file into a table sheet</H3>
       <P>
         A file of up to 1 GB becomes a new lakehouse table and a table sheet over it, with no limit

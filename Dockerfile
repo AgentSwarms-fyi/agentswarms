@@ -70,7 +70,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/server.mjs /app/serverCompression.mjs /app/serverDrain.mjs /app/serverGuards.mjs /app/serverSecurityHeaders.mjs /app/serverWorkers.mjs ./
+COPY --from=build /app/server.mjs /app/serverCompression.mjs /app/serverDrain.mjs /app/serverGuards.mjs /app/serverSecurityHeaders.mjs /app/serverWarm.mjs /app/serverWorkers.mjs ./
 COPY --from=build /app/scripts/bake-duckdb-extensions.mjs ./scripts/
 
 # Which release this is. The release workflow passes the tag and commit; a

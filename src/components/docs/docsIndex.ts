@@ -7488,6 +7488,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "add-table-sheet",
+        "text": "Add a table sheet",
+        "level": 3
+      },
+      {
         "id": "upload-file",
         "text": "Upload a file into a table sheet",
         "level": 3

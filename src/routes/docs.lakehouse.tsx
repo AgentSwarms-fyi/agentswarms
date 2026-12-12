@@ -149,8 +149,11 @@ function LakehouseDocsPage() {
         the transactional catalog — schemas, table manifests, snapshots — in a Postgres the
         deployment provides. Storage and compute are separate: each app worker keeps one DuckDB
         engine with that catalog and storage attached, and every query takes its own connection on
-        it. No table lives on a machine&apos;s disk, so the data grows without touching the app, and
-        adding or removing app replicas adds or removes query capacity without moving any data.
+        it. A worker starts its engine as soon as the worker starts, and keeps trying for up to ten
+        minutes while the catalog is still starting up, so the first query after a restart does not
+        wait for the engine. No table lives on a machine&apos;s disk, so the data grows without
+        touching the app, and adding or removing app replicas adds or removes query capacity without
+        moving any data.
       </P>
       <UL>
         <li>

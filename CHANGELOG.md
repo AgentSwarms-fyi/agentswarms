@@ -33,9 +33,10 @@ development branch and may be ahead of the latest tag.
   a CSV, TSV, Excel, Parquet or JSON file straight into a new lakehouse
   table, with no limit on its rows. The file streams to the server's disk
   instead of passing through the page, so the browser never holds it;
-  the engine reads every row to type each column. Measured on the
-  shipped engine: a 712 MB CSV of 10 million rows in about 32 s, a full
-  Excel sheet of 1,048,575 rows in about 12 s. Excel brings one sheet,
+  the engine reads every row to type each column. Measured on the test
+  install: a 712 MB CSV of 10 million rows sent in about 20 s and loaded
+  in about a minute and a half, a full Excel sheet of 1,048,575 rows
+  loaded in about 12 s. Excel brings one sheet,
   chosen in the dialog from the file's own index. The limit is
   `LAKEHOUSE_UPLOAD_MAX_MB` (1024; it was a 50 MB CSV limit,
   `SHEETS_UPLOAD_MAX_MB`, which is still read), and Node now waits an
@@ -51,6 +52,19 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **The first lakehouse page after a restart no longer waits for the
+  engine to start** (R698). Each server worker now starts its lakehouse
+  engine in the background as it starts, instead of on its first
+  lakehouse request. Readiness does not wait for it, and while the
+  catalog is still starting up the worker keeps trying for up to ten
+  minutes before leaving it to the first request, as before. Measured
+  on the test install: the engine's start (2.2–2.8 s per worker) is done
+  before the first page opens, and the explorer's first load after a
+  restart went from 2.3–4.8 s to 2.2–2.3 s (1.2 s once warm; the rest is
+  each table's file metadata, read once per engine). An engine uses about
+  125 MB per worker, now from boot. Nothing starts when the lakehouse is
+  not configured.
 
 - **A CSV in Windows-1252 keeps its é, £ and €** (R690). Every CSV path
   read files as UTF-8 only, and Excel on Windows saves *CSV* in

@@ -25,6 +25,7 @@ import path from "node:path";
 import { installServerGuards, quietClientGone, rememberClientAborts } from "./serverGuards.mjs";
 import { compressStatic } from "./serverCompression.mjs";
 import { applyKeepAlive, drainTimeoutMs, installDrain } from "./serverDrain.mjs";
+import { warmLakehouseAtBoot } from "./serverWarm.mjs";
 import { securityHeaders } from "./serverSecurityHeaders.mjs";
 import { EXIT_KEYRING, reportListening, superviseWorkers } from "./serverWorkers.mjs";
 
@@ -259,6 +260,27 @@ async function startWorker() {
       }
     })();
   }
+
+  // Start this worker's lakehouse engine now, not on its first lakehouse
+  // request (R698). Each worker boots its own engine; after a restart the
+  // first lakehouse page on each worker waited for it (4.8 s measured on the
+  // 8080 stack, idle). Same in-process call and token as the scheduler above,
+  // not awaited: readiness never waits for the engine, a request that arrives
+  // meanwhile shares the same boot, and a failed boot is tried again for up to
+  // ten minutes (a catalog still starting) and then left to the next request,
+  // as before. serverWarm.mjs says why. Off when the lakehouse is not configured.
+  void warmLakehouseAtBoot({
+    who,
+    call: async () => {
+      const res = await app.fetch(
+        new Request(`http://${HOSTNAME}:${PORT}/api/lakehouse/warm`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.AGENTSWARMS_BOOT_TOKEN}` },
+        }),
+      );
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
+    },
+  });
 
   // SIGTERM is how a container runtime asks for a clean stop. The drain flips
   // readiness to 503 (the scheduler stops starting steps too), stops taking
