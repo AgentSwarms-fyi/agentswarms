@@ -7,12 +7,20 @@
 // open is remembered per browser, and the group holding the page you are on
 // opens itself and is scrolled into view, so the rail always shows where you
 // are without being asked.
+//
+// EVERY PAGE'S ICON SITS IN A TILE, black and white like the rest of the app:
+// the same quiet grey for every page, and the reverse (a dark tile with a
+// light icon, or light on dark in the dark theme) for the page you are on,
+// with a bar in the same ink at the rail's edge. Folded (Ctrl+B, the edge, or
+// the button in the header), the rail is those tiles alone: every page of
+// every group, a short line between groups, and the page's name when pointed
+// at.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
-import { ADMIN_GROUP, NAV_GROUPS, navItemForPath, type NavGroup } from "@/lib/appNav";
+import { ADMIN_GROUP, NAV_GROUPS, navItemForPath, type NavGroup, type NavItem } from "@/lib/appNav";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
@@ -28,10 +36,9 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
+import { UserMenu } from "@/components/UserMenu";
 import { revealDelta } from "@/lib/railScroll";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperadmin } from "@/hooks/use-iam";
 import { useWhatsNewUnseen } from "@/hooks/use-whats-new";
 
@@ -51,11 +58,18 @@ const READER_INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 /** Open on a first visit, whichever page you land on: the way back out. */
 const DEFAULT_OPEN = new Set(["Overview"]);
 
-export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === "collapsed";
+// A page's icon tile: one quiet grey for every page, and the reverse for the
+// page you are on.
+const TILE = "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/75";
+const TILE_ON = "border-sidebar-foreground bg-sidebar-foreground text-sidebar";
+
+/** `onShowShortcuts` opens the keyboard shortcuts, from the account menu at the bottom. */
+export function AppSidebar({ onShowShortcuts }: { onShowShortcuts?: () => void } = {}) {
+  const { state, isMobile } = useSidebar();
+  // Folded to icons. On a phone the menu is a sheet at full width, whatever
+  // the desktop rail was left as.
+  const collapsed = state === "collapsed" && !isMobile;
   const location = useLocation();
-  const { signOut, user } = useAuth();
   const isSuperadmin = useIsSuperadmin();
   // What's new not yet seen in this browser: a dot beside Learn, no number.
   const whatsNew = useWhatsNewUnseen();
@@ -182,47 +196,73 @@ export function AppSidebar() {
     return (
       <Collapsible
         key={group.label}
-        open={open}
+        // Folded to icons there is no heading to open a group with, so every
+        // group shows its pages; what the reader had open is kept for later.
+        open={collapsed || open}
         onOpenChange={(next) => setOpenGroups((prev) => ({ ...prev, [group.label]: next }))}
       >
-        <SidebarGroup className="py-1">
+        {/* No side padding on the group itself: its pages sit in a box that
+            clips (it animates their height), and the bar at the rail's edge
+            beside the page you are on has to be inside that box. */}
+        <SidebarGroup className="px-0 py-1">
+          {/* Folded, a short line stands for the group's heading. */}
+          <span
+            aria-hidden="true"
+            className="mx-auto mb-1 mt-1.5 hidden h-px w-6 bg-sidebar-border group-data-[collapsible=icon]:block"
+          />
           <SidebarGroupLabel asChild>
             <CollapsibleTrigger
               // What the group is for, for anyone pointing at a closed row and
               // wondering which of them holds the page they want.
               title={group.hint}
               className={cn(
-                "w-full justify-between gap-2 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                "mx-2 justify-between gap-2 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                // Folded, the heading is gone rather than invisible: an
+                // invisible trigger would still catch clicks over the icons.
+                "group-data-[collapsible=icon]:hidden",
                 holdsActive && !open && "text-sidebar-accent-foreground",
               )}
             >
-              <span className="flex min-w-0 items-center gap-1.5">
-                <ChevronRight
-                  className={cn(
-                    "h-3.5 w-3.5 shrink-0 transition-transform duration-200",
-                    open && "rotate-90",
-                  )}
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-sidebar-foreground/35"
                 />
                 <span className="truncate text-[11px] font-semibold uppercase tracking-wider">
                   {group.label}
                 </span>
               </span>
-              {/* Closed, the count says how much is folded away — and turns
-                  primary when the page you are on is one of them. */}
-              {!open && (
-                <span
+              <span className="flex shrink-0 items-center gap-1.5">
+                {/* Closed, the count says how much is folded away — and turns
+                    bold when the page you are on is one of them. */}
+                {!open && (
+                  <span
+                    className={cn(
+                      "text-[10px] tabular-nums",
+                      holdsActive
+                        ? "font-semibold text-sidebar-foreground"
+                        : "text-sidebar-foreground/40",
+                    )}
+                  >
+                    {group.items.length}
+                  </span>
+                )}
+                <ChevronRight
                   className={cn(
-                    "shrink-0 text-[10px] tabular-nums",
-                    holdsActive ? "text-primary" : "text-sidebar-foreground/40",
+                    "h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-200",
+                    open && "rotate-90",
                   )}
-                >
-                  {group.items.length}
-                </span>
-              )}
+                />
+              </span>
             </CollapsibleTrigger>
           </SidebarGroupLabel>
           <CollapsibleContent className="nav-group-content overflow-hidden">
-            <SidebarGroupContent className="pt-1">
+            {/* Folded, 11 px a side centres a 40 px tile in the 63 px inside the rail's border.
+                4 px above and below: the box around this hides what stands out
+                of it, and a page's keyboard focus ring stands 2 px out of the
+                page. With nothing below the last page, Tab to it showed a ring
+                with no bottom edge, at the end of every open group. */}
+            <SidebarGroupContent className="px-2 pb-1 pt-1 group-data-[collapsible=icon]:px-[11px]">
               <SidebarMenu>
                 {group.items.map((item, i) => (
                   <Fragment key={item.title}>
@@ -237,25 +277,7 @@ export function AppSidebar() {
                         {item.stage}
                       </li>
                     ) : null}
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={item.url === activeUrl}
-                        tooltip={item.title}
-                      >
-                        <Link to={item.url}>
-                          <item.icon className="h-4 w-4" />
-                          <span className="flex-1">{item.title}</span>
-                          {item.url === "/learn" && whatsNew > 0 && (
-                            <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-                              aria-label={`${whatsNew} new in What's new`}
-                              title="Something new on Learn"
-                            />
-                          )}
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    {renderItem(item)}
                   </Fragment>
                 ))}
               </SidebarMenu>
@@ -266,10 +288,69 @@ export function AppSidebar() {
     );
   };
 
+  const renderItem = (item: NavItem) => {
+    const active = item.url === activeUrl;
+    const isNew = item.url === "/learn" && whatsNew > 0;
+    return (
+      <SidebarMenuItem className="relative">
+        {/* The page you are on: a bar at the rail's edge. */}
+        {active && (
+          <span
+            aria-hidden="true"
+            className="absolute -left-2 top-1/2 z-10 h-5 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-foreground group-data-[collapsible=icon]:-left-[11px]"
+          />
+        )}
+        <SidebarMenuButton
+          asChild
+          isActive={item.url === activeUrl}
+          tooltip={item.title}
+          // The bar above replaces the button's own. Folded, the tile is the
+          // button, and the button lets the What's new dot stand out of its corner.
+          className="before:hidden group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:overflow-visible"
+        >
+          <Link to={item.url}>
+            <span
+              className={cn(
+                "relative flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:rounded-lg",
+                active ? TILE_ON : TILE,
+              )}
+            >
+              <item.icon className="size-3.5 group-data-[collapsible=icon]:size-5" />
+              {/* Folded, there is no room for the word: a dot on the tile. */}
+              {isNew && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -top-1 hidden size-2.5 rounded-full bg-sidebar-foreground ring-2 ring-sidebar group-data-[collapsible=icon]:block"
+                />
+              )}
+            </span>
+            <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">
+              {item.title}
+            </span>
+            {/* What's new not yet seen in this browser. */}
+            {isNew && (
+              <span
+                className="shrink-0 rounded border border-sidebar-foreground/30 px-1.5 py-px text-[9px] font-semibold tracking-wider text-sidebar-foreground/80 group-data-[collapsible=icon]:hidden"
+                aria-label={`${whatsNew} new in What's new`}
+                title="Something new on Learn"
+              >
+                NEW
+              </span>
+            )}
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  };
+
   return (
-    <Sidebar collapsible="offcanvas" className="border-r border-sidebar-border">
-      <SidebarHeader className="shrink-0 border-b border-sidebar-border/60 p-4">
-        <Link to="/" className="flex items-center gap-2" title="Back to AgentSwarms home">
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+      <SidebarHeader className="shrink-0 border-b border-sidebar-border/60 p-4 group-data-[collapsible=icon]:px-0">
+        <Link
+          to="/"
+          className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center"
+          title="Back to AgentSwarms home"
+        >
           <img
             src={agentSwarmsLogo}
             alt="AgentSwarms"
@@ -286,26 +367,17 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
 
-      <SidebarContent ref={setRail} className="gap-0 py-1">
+      <SidebarContent
+        ref={setRail}
+        // Folded, the rail scrolls without a scrollbar: there is no room for one.
+        className="gap-0 py-1 group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden"
+      >
         {groups.map(renderGroup)}
       </SidebarContent>
 
       <SidebarFooter className="shrink-0 border-t border-sidebar-border/60 p-2">
-        {!collapsed && user && (
-          <div className="mb-2 truncate px-2 text-xs text-muted-foreground">{user.email}</div>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-          onClick={signOut}
-          // Collapsed, the rail shows the icon alone; the name stays.
-          aria-label={collapsed ? "Sign out" : undefined}
-          title={collapsed ? "Sign out" : undefined}
-        >
-          <LogOut className="h-4 w-4" />
-          {!collapsed && <span>Sign out</span>}
-        </Button>
+        {/* You: picture, name and email; a click opens the account menu. */}
+        <UserMenu onShowShortcuts={onShowShortcuts} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

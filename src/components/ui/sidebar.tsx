@@ -19,20 +19,28 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isSidebarShortcut } from "@/lib/sidebarShortcut";
 import { menuButton } from "@/lib/menuButton";
+import { type RailBounds, dragRail, keyRail, shownRailWidth } from "@/lib/sidebarResize";
 
 const SIDEBAR_STATE_STORAGE_KEY = "sidebar:state";
 const SIDEBAR_WIDTH_STORAGE_KEY = "sidebar:width";
 const SIDEBAR_WIDTH_PX = 256; // 16rem, at the default root font size
 const SIDEBAR_WIDTH_MOBILE = "18rem";
-const SIDEBAR_WIDTH_ICON = "3rem";
+// The folded rail: room for a 40 px icon tile and the bar beside the open page.
+const SIDEBAR_WIDTH_ICON = "4rem";
+const SIDEBAR_WIDTH_ICON_PX = 64; // SIDEBAR_WIDTH_ICON, at the default root font size
 // Bounds for the drag-to-resize handle — narrow enough to reclaim real
 // screen space, wide enough that labels and nested menus stay readable.
 const SIDEBAR_WIDTH_MIN = 200;
 const SIDEBAR_WIDTH_MAX = 400;
-// Dragging the handle below this raw (unclamped) width auto-collapses the
-// sidebar instead of stopping at SIDEBAR_WIDTH_MIN — the "shrink it away"
-// gesture users expect from VS Code / Slack style panels.
-const SIDEBAR_AUTO_HIDE_THRESHOLD = 100;
+// Dragged below half way from the icon rail to SIDEBAR_WIDTH_MIN, the sidebar
+// folds instead of stopping at SIDEBAR_WIDTH_MIN — the "shrink it away"
+// gesture users expect from VS Code / Slack style panels — and dragged out of
+// the folded rail past the same point, it opens again (src/lib/sidebarResize).
+const RAIL_BOUNDS: RailBounds = {
+  min: SIDEBAR_WIDTH_MIN,
+  max: SIDEBAR_WIDTH_MAX,
+  icon: SIDEBAR_WIDTH_ICON_PX,
+};
 // Cmd/Ctrl+B matches most editors' sidebar toggle; Cmd/Ctrl+\ is the one
 // callers specifically asked for. Both do the same thing.
 
@@ -52,6 +60,13 @@ type SidebarContextProps = {
   setWidth: (width: number | ((width: number) => number)) => void;
   isResizing: boolean;
   setIsResizing: (resizing: boolean) => void;
+  /**
+   * Show a width while the edge is dragged, without React state: written
+   * straight onto the wrapper's --sidebar-width, once a frame. Setting state
+   * on every pointer move redrew every consumer of this context (the whole
+   * rail, fifty rows) and wrote localStorage sixty times a second.
+   */
+  previewWidth: (width: number) => void;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -87,6 +102,18 @@ const SidebarProvider = React.forwardRef<
   ) => {
     const isMobile = useIsMobile();
     const [openMobile, setOpenMobile] = React.useState(false);
+    const wrapperRef = React.useRef<HTMLDivElement | null>(null);
+    const setWrapper = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        wrapperRef.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref],
+    );
+    const previewWidth = React.useCallback((value: number) => {
+      wrapperRef.current?.style.setProperty("--sidebar-width", `${value}px`);
+    }, []);
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
@@ -186,6 +213,7 @@ const SidebarProvider = React.forwardRef<
         setWidth,
         isResizing,
         setIsResizing,
+        previewWidth,
       }),
       [
         state,
@@ -198,6 +226,7 @@ const SidebarProvider = React.forwardRef<
         width,
         setWidth,
         isResizing,
+        previewWidth,
       ],
     );
 
@@ -216,7 +245,7 @@ const SidebarProvider = React.forwardRef<
               "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar",
               className,
             )}
-            ref={ref}
+            ref={setWrapper}
             {...props}
           >
             {children}
@@ -301,7 +330,7 @@ const Sidebar = React.forwardRef<
         {/* This is what handles the sidebar gap on desktop */}
         <div
           className={cn(
-            "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
+            "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-out motion-reduce:transition-none",
             "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
             "group-data-[resizing=true]:transition-none",
@@ -312,7 +341,7 @@ const Sidebar = React.forwardRef<
         />
         <div
           className={cn(
-            "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
+            "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-out motion-reduce:transition-none md:flex",
             "group-data-[resizing=true]:transition-none",
             side === "left"
               ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
@@ -384,94 +413,121 @@ const SIDEBAR_KEYBOARD_RESIZE_STEP = 16;
 
 const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(
   ({ className, onPointerDown, onKeyDown, ...props }, ref) => {
-    const { toggleSidebar, state, open, setOpen, width, setWidth, isResizing, setIsResizing } =
-      useSidebar();
+    const {
+      toggleSidebar,
+      state,
+      open,
+      setOpen,
+      width,
+      setWidth,
+      isResizing,
+      setIsResizing,
+      previewWidth,
+    } = useSidebar();
     const collapsed = state === "collapsed";
 
     const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
       onPointerDown?.(event);
-      if (event.defaultPrevented || collapsed || event.button !== 0) return;
+      // Folded, the edge still drags: out of the icon rail, it opens again.
+      if (event.defaultPrevented || event.button !== 0) return;
+      // No text selection, and no focus flash, from pressing the edge.
+      event.preventDefault();
 
       const side = event.currentTarget.closest("[data-side]")?.getAttribute("data-side");
       const direction = side === "right" ? -1 : 1;
       const startX = event.clientX;
-      const startWidth = width;
+      const start = { width, open };
+      let lastX = startX;
+      let live = start;
       let dragged = false;
-      // Mutable, not React state: the pointer listeners below live for the
-      // whole gesture and need the up-to-the-moment open/closed flag on
-      // every move, not the value captured when the drag started.
-      let currentlyOpen = open;
+      let frame = 0;
+      let snapTimer = 0;
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      const { cursor, userSelect } = document.body.style;
+
+      // Once a frame at most, and never through React state for the width:
+      // only folding or opening (a different rail) and the end of the drag
+      // set state. Folding or opening mid-drag jumps 68 pixels or more, so
+      // that one step eases: transitions come back on for its 200 ms.
+      const apply = () => {
+        frame = 0;
+        const next = dragRail(start, direction * (lastX - startX), RAIL_BOUNDS);
+        if (next.open !== live.open) {
+          if (!reduceMotion) {
+            setIsResizing(false);
+            window.clearTimeout(snapTimer);
+            snapTimer = window.setTimeout(() => setIsResizing(true), 200);
+          }
+          setOpen(next.open);
+        }
+        if (next.open) previewWidth(next.width);
+        live = next;
+      };
 
       const handlePointerMove = (moveEvent: PointerEvent) => {
-        const delta = moveEvent.clientX - startX;
-        if (!dragged && Math.abs(delta) < SIDEBAR_DRAG_THRESHOLD) return;
+        lastX = moveEvent.clientX;
         if (!dragged) {
+          if (Math.abs(lastX - startX) < SIDEBAR_DRAG_THRESHOLD) return;
           dragged = true;
           setIsResizing(true);
+          document.body.style.cursor = "col-resize";
+          document.body.style.userSelect = "none";
         }
-
-        // The width the pointer alone would produce, ignoring min/max — we
-        // need the *raw* number to know whether the user has dragged past
-        // the auto-hide threshold, not the post-clamp value.
-        const rawWidth = startWidth + direction * delta;
-
-        if (rawWidth < SIDEBAR_AUTO_HIDE_THRESHOLD) {
-          // Past the "give up and hide it" point: collapse completely
-          // instead of stopping at SIDEBAR_WIDTH_MIN.
-          if (currentlyOpen) {
-            currentlyOpen = false;
-            setOpen(false);
-          }
-        } else {
-          // Back above the threshold (the user can drag back out mid-drag
-          // to cancel the auto-hide) — re-expand and resume normal,
-          // clamped resizing.
-          if (!currentlyOpen) {
-            currentlyOpen = true;
-            setOpen(true);
-          }
-          setWidth(rawWidth);
-        }
+        if (!frame) frame = requestAnimationFrame(apply);
       };
 
       const handlePointerUp = () => {
         window.removeEventListener("pointermove", handlePointerMove);
         window.removeEventListener("pointerup", handlePointerUp);
-        if (dragged) {
-          setIsResizing(false);
-        } else {
+        window.removeEventListener("pointercancel", handlePointerUp);
+        if (frame) cancelAnimationFrame(frame);
+        window.clearTimeout(snapTimer);
+        if (!dragged) {
           toggleSidebar();
+          return;
         }
+        apply();
+        document.body.style.cursor = cursor;
+        document.body.style.userSelect = userSelect;
+        setIsResizing(false);
+        // Saved once, here. Folded, the open width stays what it was, and the
+        // page's --sidebar-width goes back to it for when the sidebar opens.
+        if (live.open) setWidth(live.width);
+        previewWidth(live.open ? live.width : start.width);
       };
 
       window.addEventListener("pointermove", handlePointerMove);
       window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerUp);
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
       onKeyDown?.(event);
-      if (event.defaultPrevented || collapsed) return;
+      if (event.defaultPrevented) return;
 
+      // keyRail reads ArrowRight as outward, true of a sidebar on the left.
       const side = event.currentTarget.closest("[data-side]")?.getAttribute("data-side");
-      const direction = side === "right" ? -1 : 1;
-
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        setWidth((w) => w - direction * SIDEBAR_KEYBOARD_RESIZE_STEP);
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        setWidth((w) => w + direction * SIDEBAR_KEYBOARD_RESIZE_STEP);
-      }
+      const swap: Record<string, string> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
+      const key = side === "right" ? (swap[event.key] ?? event.key) : event.key;
+      const next = keyRail({ width, open }, key, RAIL_BOUNDS, SIDEBAR_KEYBOARD_RESIZE_STEP);
+      if (!next) return;
+      event.preventDefault();
+      if (next.open !== open) setOpen(next.open);
+      if (next.width !== width) setWidth(next.width);
     };
 
     return (
       <button
         ref={ref}
         data-sidebar="rail"
-        aria-label={collapsed ? "Expand sidebar" : "Resize sidebar"}
-        aria-valuemin={SIDEBAR_WIDTH_MIN}
+        // A window splitter (WAI-ARIA): its value is the width on screen, the
+        // icon rail's when folded. Enter and Space are its click: fold or open.
+        role="separator"
+        aria-label="Resize the sidebar"
+        aria-valuemin={SIDEBAR_WIDTH_ICON_PX}
         aria-valuemax={SIDEBAR_WIDTH_MAX}
-        aria-valuenow={collapsed ? undefined : width}
+        aria-valuenow={shownRailWidth({ width, open }, RAIL_BOUNDS)}
+        aria-valuetext={collapsed ? "Folded to icons" : `${width} pixels wide`}
         aria-orientation="vertical"
         tabIndex={0}
         onPointerDown={handlePointerDown}
@@ -481,7 +537,7 @@ const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"bu
           // pointer users; this only fires for keyboard/AT-triggered clicks.
           if (event.detail === 0) toggleSidebar();
         }}
-        title={collapsed ? "Expand sidebar" : "Drag to resize, click to collapse"}
+        title={collapsed ? "Drag or click to open the sidebar" : "Drag to resize, click to fold"}
         className={cn(
           "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border focus-visible:after:bg-sidebar-ring group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
           "[[data-side=left]_&]:cursor-col-resize [[data-side=right]_&]:cursor-col-resize",
