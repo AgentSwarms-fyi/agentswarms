@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { connectedLlmProviders } from "@/lib/connectedProviders";
 import { listProviderModels, type ProviderModelInfo } from "@/utils/providerModels.functions";
 
 const CACHE_PREFIX = "as:provider-models:";
@@ -109,16 +110,13 @@ export function usePrefetchProviderModels(): void {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { data } = await supabase.from("integrations").select("provider, type, is_active");
-      if (cancelled || !data) return;
-      const providers = Array.from(
-        new Set(
-          data
-            .filter((r) => r.is_active !== false && (r.type === "llm" || r.type === null))
-            .map((r) => r.provider)
-            .filter((p): p is string => Boolean(p)),
-        ),
-      );
+      // The providers the agent form lists as connected (src/lib/connectedProviders.ts).
+      const [{ data: creds }, { data: integ }] = await Promise.all([
+        supabase.from("provider_credentials").select("provider, is_active"),
+        supabase.from("integrations").select("provider, type, is_active"),
+      ]);
+      if (cancelled) return;
+      const providers = [...connectedLlmProviders(creds, integ)];
       // Sequential, not parallel: this runs in the background behind whatever
       // the user is actually doing, and a burst of provider calls on every app
       // open is rude to both the browser and the providers.
