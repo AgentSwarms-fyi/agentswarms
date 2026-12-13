@@ -388,7 +388,7 @@ function BudgetsPage() {
 
       <H2 id="retention">Retention</H2>
       <P>
-        Cost isn't the only thing worth bounding. Three retention windows are configurable, and each
+        Cost isn't the only thing worth bounding. Four retention windows are configurable, and each
         is enforced by a scheduled purge:
       </P>
       <Table
@@ -412,7 +412,20 @@ function BudgetsPage() {
             </DocLink>,
             "30 days",
           ],
-          ["Audit events", "Retained long-term, with export", "365 days"],
+          [
+            "Traces and runs",
+            <DocLink key="t" to="/docs/analytics#retention">
+              Admin → IAM → Settings → Data retention
+            </DocLink>,
+            "7 days (up to a year)",
+          ],
+          [
+            "Audit events",
+            <DocLink key="a" to="/docs/analytics#retention">
+              Admin → IAM → Settings → Data retention
+            </DocLink>,
+            "30 days (up to a year)",
+          ],
         ]}
       />
       <P>

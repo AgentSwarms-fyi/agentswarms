@@ -4,8 +4,9 @@
 // activities — dashboard views, dataset/warehouse queries, catalog crawls)
 // and execution_traces (every LLM call, mapped to "model.call" events).
 // Regular users see their own trail; superadmins see everyone's with
-// emails resolved. Retention is a superadmin-configurable window; the
-// purge itself runs on the shared scheduler (see audit.server.ts).
+// emails resolved. Retention is set under Admin → IAM → Settings → Data
+// retention (retention.functions.ts); the purge runs on the shared scheduler
+// (see audit.server.ts).
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -13,6 +14,7 @@ import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSuperadmin } from "@/utils/iam.server";
+import { AUDIT_RETENTION_DEFAULT_DAYS } from "@/lib/retention";
 
 function userClient(accessToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -97,7 +99,10 @@ export const auditListEvents = createServerFn({ method: "POST" })
           ok: true;
           rows: AuditRow[];
           is_admin: boolean;
+          /** Days the current rule keeps events written since it began. */
           retention_days: number;
+          /** Days the list reaches back: the longer of the current and the earlier rule. */
+          window_days: number;
           /** Exact event count in the window for the active filter. */
           total: number;
           /** Uniform-completeness boundary (ISO), or null = whole window complete. */
@@ -108,13 +113,23 @@ export const auditListEvents = createServerFn({ method: "POST" })
         const { sb } = await requireUser(data.access_token);
         const admin = (await requireSuperadmin(data.access_token)).ok;
 
+        // "*": the earlier rule's column arrives with migration 20261222000000,
+        // and a named column would fail the whole read before it.
         const { data: settings } = await supabaseAdmin
           .from("iam_settings")
-          .select("audit_retention_days")
+          .select("*")
           .limit(1)
           .maybeSingle();
-        const retention = settings?.audit_retention_days ?? 14;
-        const windowDays = Math.min(data.days ?? retention, retention);
+        const s = settings as {
+          audit_retention_days?: number | null;
+          earlier_audit_retention_days?: number | null;
+        } | null;
+        // The same default the purge uses (it was 14 here and 365 there).
+        const retention = Number(s?.audit_retention_days ?? AUDIT_RETENTION_DEFAULT_DAYS);
+        // Events written before the current rule began keep the earlier one,
+        // so the list reaches back as far as either rule keeps events.
+        const longest = Math.max(retention, Number(s?.earlier_audit_retention_days ?? 0));
+        const windowDays = Math.min(data.days ?? longest, longest);
         const since = new Date(Date.now() - windowDays * 86_400_000).toISOString();
 
         // RLS does the scoping for non-admins; the service client sees all.
@@ -257,6 +272,7 @@ export const auditListEvents = createServerFn({ method: "POST" })
           rows: trimmed,
           is_admin: admin,
           retention_days: retention,
+          window_days: longest,
           total,
           boundary,
         };
@@ -265,26 +281,6 @@ export const auditListEvents = createServerFn({ method: "POST" })
       }
     },
   );
-
-export const auditSetRetention = createServerFn({ method: "POST" })
-  .validator((input: unknown) =>
-    z
-      .object({ access_token: z.string().min(1), days: z.number().int().min(1).max(365) })
-      .parse(input),
-  )
-  .handler(async ({ data }): Promise<{ ok: false; error: string } | { ok: true }> => {
-    const guard = await requireSuperadmin(data.access_token);
-    if (!guard.ok) return guard;
-    const { error } = await supabaseAdmin
-      .from("iam_settings")
-      .update({ audit_retention_days: data.days, updated_at: new Date().toISOString() })
-      .eq("id", true);
-    if (error) return { ok: false, error: error.message };
-    // Apply the new window immediately rather than at the next hourly tick.
-    const { purgeAuditEvents } = await import("@/utils/audit.server");
-    await purgeAuditEvents(true);
-    return { ok: true };
-  });
 
 // ── Admin spend analytics ────────────────────────────────────────────────
 
@@ -376,6 +372,12 @@ export const adminSpendBreakdown = createServerFn({ method: "POST" })
     },
   );
 
+/** When retention began recording what it removes (iam_settings), or null. */
+async function recordingSince(): Promise<string | null> {
+  const { data } = await supabaseAdmin.from("iam_settings").select("*").limit(1).maybeSingle();
+  return (data as { retention_rules_from?: string | null } | null)?.retention_rules_from ?? null;
+}
+
 /**
  * Walk the audit hash chain and recompute every link (superadmin only — the
  * DB function enforces it too). NULL first_broken_seq = every link from the
@@ -392,6 +394,16 @@ export const auditChainVerify = createServerFn({ method: "POST" })
           ok: true;
           checked: number;
           firstBrokenSeq: number | null;
+          /** Gaps crossed on retention's own record of what it removed (20261222000000). */
+          retentionGaps: number;
+          /**
+           * Gaps with no record among events written before retention began
+           * recording (20261223000000): counted, and the walk restarted after
+           * each, since their links cannot be checked.
+           */
+          earlierGaps: number;
+          /** When retention began recording its removals, for the message. */
+          recordingSince: string | null;
           /** A benign explanation for the break, when the broken row shows one. */
           likelyCause: string | null;
         }
@@ -405,7 +417,14 @@ export const auditChainVerify = createServerFn({ method: "POST" })
       const { data: rows, error } = await (
         sb as unknown as {
           rpc: (fn: string) => Promise<{
-            data: { checked: number; first_broken_seq: number | null }[] | null;
+            data:
+              | {
+                  checked: number;
+                  first_broken_seq: number | null;
+                  retention_gaps?: number;
+                  earlier_gaps?: number;
+                }[]
+              | null;
             error: { message: string } | null;
           }>;
         }
@@ -436,6 +455,15 @@ export const auditChainVerify = createServerFn({ method: "POST" })
             "This row has no user_id. Until the audit_events foreign key was dropped, deleting an account set that field to NULL on every row it had produced — and user_id is hashed into the chain, so the deletion rewrote it. That is the most likely explanation here, and it cannot be repaired: the value that would verify the row no longer exists. New deletions can no longer do this.";
         }
       }
-      return { ok: true, checked: Number(row.checked), firstBrokenSeq, likelyCause };
+      return {
+        ok: true,
+        checked: Number(row.checked),
+        firstBrokenSeq,
+        // Absent before migrations 20261222000000 / 20261223000000.
+        retentionGaps: Number(row.retention_gaps ?? 0),
+        earlierGaps: Number(row.earlier_gaps ?? 0),
+        recordingSince: await recordingSince(),
+        likelyCause,
+      };
     },
   );

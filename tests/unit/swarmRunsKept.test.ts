@@ -115,8 +115,9 @@ describe("the docs", () => {
   it("say what the list holds and what removes a run", () => {
     const d = flat(read("src/routes/docs.debugging.tsx"));
     expect(d).toContain("The list holds your runs from the last 30 days");
-    expect(d).toContain("Admin → IAM → Settings → Trace retention");
-    expect(d).toContain("with none set they are kept for good");
+    // Since 20261222000000 runs are kept 7 days by default, set in one place.
+    expect(d).toContain("Admin → IAM → Settings → Data retention");
+    expect(d).toContain("are removed only by retention: 7 days by default");
   });
 
   it("say what an evaluation result shows once its run is gone", () => {
@@ -126,6 +127,8 @@ describe("the docs", () => {
 
   it("agree with the retention default the analytics page documents", () => {
     const d = flat(read("src/routes/docs.analytics.tsx"));
-    expect(d).toMatch(/0 \(keep forever\)/);
+    expect(d).toMatch(
+      /"Traces and runs", "AI calls, swarm runs with their steps, and the query log\.", "7 days"/,
+    );
   });
 });

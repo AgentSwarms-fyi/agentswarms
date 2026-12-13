@@ -665,11 +665,11 @@ returns different data today than when the answer was given`}</Code>
         The list holds your runs from the last 30 days, newest first, up to 200; its headline says
         when there are more. That window is the list&apos;s, not the data&apos;s: an older run is
         still kept, and links to it from an evaluation result or a workflow step still open it. Runs
-        are removed only by the trace retention an admin sets in{" "}
-        <strong>Admin → IAM → Settings → Trace retention</strong>, and with none set they are kept
-        for good (see <DocLink to="/docs/analytics#retention">Retention</DocLink>). A link to a run
-        that has been removed, or that another account started, opens a page saying so, with a link
-        back to all runs.
+        are removed only by retention: 7 days by default, set in{" "}
+        <strong>Admin → IAM → Settings → Data retention</strong> (see{" "}
+        <DocLink to="/docs/analytics#retention">Retention</DocLink>). A link to a run that has been
+        removed, or that another account started, opens a page saying so, with a link back to all
+        runs.
       </P>
       <Table
         headers={["View", "Answers"]}
@@ -737,10 +737,10 @@ returns different data today than when the answer was given`}</Code>
           ],
           [
             <>
-              Trace retention (<C key="c">trace_retention_days</C>)
+              Traces and runs (<C key="c">trace_retention_days</C>)
             </>,
-            "Admin → IAM → Settings",
-            "Deletes traces older than the window. 0 keeps them indefinitely.",
+            "Admin → IAM → Settings → Data retention",
+            "Deletes traces older than the window: 7 days by default, up to a year.",
           ],
         ]}
       />

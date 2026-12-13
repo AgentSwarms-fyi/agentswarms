@@ -1,11 +1,13 @@
 // Audit trail viewer: who did what, when. Merges activity events
 // (dashboard views, dataset/warehouse queries, catalog crawls) with
 // every model call from execution_traces. Regular users see their own
-// trail; superadmins see all users with emails and can configure the
-// retention window (events are purged hourly past it).
+// trail; superadmins see all users with emails. How long events are kept
+// is set under Admin → IAM → Settings → Data retention (RetentionCard); the
+// page shows it and links there.
 import { formatUsd } from "@/lib/usd";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -27,6 +29,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { auditWindowHeadline } from "@/lib/auditWindow";
+import { chainIntactMessage } from "@/lib/auditVerifyWords";
+import { AUDIT_PURGE_ACTION, AUDIT_RETENTION_DEFAULT_DAYS, daysWords } from "@/lib/retention";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -46,12 +50,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
-import {
-  auditChainVerify,
-  auditListEvents,
-  auditSetRetention,
-  type AuditRow,
-} from "@/utils/audit.functions";
+import { auditChainVerify, auditListEvents, type AuditRow } from "@/utils/audit.functions";
 import { reportFailure } from "@/lib/silentFailureNet";
 import { filesPassLine, stagedUnderKeyBit } from "@/utils/lakehouse/customerKeyFiles";
 import { storedFilesPassLine } from "@/utils/storage/storedFiles";
@@ -235,14 +234,13 @@ export function AuditLog() {
   const token = session?.access_token ?? "";
   const { tokenRef, signedIn } = useTokenRef(token);
   const listFn = useServerFn(auditListEvents);
-  const retentionFn = useServerFn(auditSetRetention);
   const verifyFn = useServerFn(auditChainVerify);
 
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [retention, setRetention] = useState(14);
-  const [retentionInput, setRetentionInput] = useState("14");
-  const [savingRetention, setSavingRetention] = useState(false);
+  // What the server says; the default only until it has answered.
+  const [retention, setRetention] = useState(AUDIT_RETENTION_DEFAULT_DAYS);
+  const [windowDays, setWindowDays] = useState(AUDIT_RETENTION_DEFAULT_DAYS);
   const [verifying, setVerifying] = useState(false);
   const [action, setAction] = useState("all");
   const [search, setSearch] = useState("");
@@ -271,7 +269,7 @@ export function AuditLog() {
         setRows(res.rows);
         setIsAdmin(res.is_admin);
         setRetention(res.retention_days);
-        setRetentionInput(String(res.retention_days));
+        setWindowDays(res.window_days);
         setTotal(res.total);
         setBoundary(res.boundary);
         setLoadError(null);
@@ -293,25 +291,6 @@ export function AuditLog() {
     void load(action);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, action]);
-
-  async function saveRetention() {
-    const days = Number(retentionInput);
-    if (!Number.isInteger(days) || days < 1 || days > 365) {
-      return toast.error("Retention must be 1–365 days");
-    }
-    setSavingRetention(true);
-    try {
-      const res = await retentionFn({ data: { access_token: token, days } });
-      if (!res.ok) throw new Error(res.error);
-      setRetention(days);
-      toast.success(`Audit events now kept for ${days} days`);
-      await load(action);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setSavingRetention(false);
-    }
-  }
 
   const q = search.trim().toLowerCase();
   const filtered = (rows ?? []).filter((r) => {
@@ -364,27 +343,20 @@ export function AuditLog() {
           Refresh
         </Button>
         <span className="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Clock className="h-3 w-3" /> Events kept for {retention} days
+          <Clock className="h-3 w-3" /> Events kept {daysWords(retention)}
+          {windowDays > retention && <> · earlier events {daysWords(windowDays)}</>}
+          {isAdmin && (
+            <Link
+              to="/admin/iam"
+              search={{ tab: "settings" }}
+              className="underline-offset-2 hover:text-foreground hover:underline"
+            >
+              Change
+            </Link>
+          )}
         </span>
         {isAdmin && (
           <span className="flex items-center gap-1.5">
-            <Input
-              aria-label="Retention window in days"
-              value={retentionInput}
-              onChange={(e) => setRetentionInput(e.target.value)}
-              className="h-7 w-16 text-xs"
-              inputMode="numeric"
-              title="Retention window in days (1–365)"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-[11px]"
-              disabled={savingRetention || Number(retentionInput) === retention}
-              onClick={() => void saveRetention()}
-            >
-              {savingRetention ? <Loader2 className="h-3 w-3 animate-spin" /> : "Set"}
-            </Button>
             <Button
               size="sm"
               variant="outline"
@@ -398,7 +370,9 @@ export function AuditLog() {
                   const res = await verifyFn({ data: { access_token: token } });
                   if (!res.ok) toast.error(res.error);
                   else if (res.firstBrokenSeq === null)
-                    toast.success(`Chain intact — ${res.checked} events verified`);
+                    toast.success(chainIntactMessage(res), {
+                      duration: res.earlierGaps > 0 ? 20_000 : undefined,
+                    });
                   else
                     // A known benign cause is named when the evidence fits, so
                     // the reader chases the right thing. Without it, the only
@@ -424,7 +398,7 @@ export function AuditLog() {
 
       {rows !== null && loadError === null && !q && (
         <p className="text-xs text-muted-foreground">
-          {auditWindowHeadline({ shown: rows.length, total, boundary, windowDays: retention })}
+          {auditWindowHeadline({ shown: rows.length, total, boundary, windowDays })}
         </p>
       )}
 
@@ -479,7 +453,14 @@ export function AuditLog() {
                     </TableCell>
                     {isAdmin && (
                       <TableCell className="max-w-48 truncate text-xs">
-                        {r.user_email ?? (r.user_id ? r.user_id.slice(0, 8) : "deleted account")}
+                        {r.user_email ??
+                          (r.user_id
+                            ? r.user_id.slice(0, 8)
+                            : // Written by the platform itself, not by a person
+                              // (FOUND IN THE UI TEST: it read "deleted account").
+                              r.action === AUDIT_PURGE_ACTION
+                              ? "Retention"
+                              : "deleted account")}
                       </TableCell>
                     )}
                     <TableCell>

@@ -381,17 +381,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "AUDIT_ARCHIVE_ON_PURGE",
       "ENFORCE_BUDGET_CAP",
-      "PERSIST_PROMPT_BODIES",
       "PERSIST_PROMPT_BODIES=false",
+      "audit",
+      "audit-archive",
+      "audit.retention_purge",
       "audit_events",
-      "audit_retention_days",
       "execution_traces",
       "model.call",
       "pricing_missing",
+      "runs",
       "swarm.run",
       "swarm_runs",
       "tokens_estimated",
-      "trace_retention_days"
+      "traces"
     ],
     "headings": [
       {
@@ -425,9 +427,34 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "audit-page",
+        "text": "On the Audit Log page",
+        "level": 3
+      },
+      {
+        "id": "audit-verify",
+        "text": "Verify the trail has not been edited",
+        "level": 3
+      },
+      {
         "id": "retention",
         "text": "Retention",
         "level": 2
+      },
+      {
+        "id": "retention-change",
+        "text": "Change how long records are kept",
+        "level": 3
+      },
+      {
+        "id": "retention-upgrade",
+        "text": "Records written before an upgrade",
+        "level": 3
+      },
+      {
+        "id": "retention-chain",
+        "text": "Retention and the audit chain",
+        "level": 3
       },
       {
         "id": "export",

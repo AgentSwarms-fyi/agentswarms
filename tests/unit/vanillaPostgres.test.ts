@@ -88,9 +88,12 @@ describe("retention is the app's, on every database", () => {
     expect(removal).toContain("cron.unschedule(jobid)");
   });
 
-  it("the app's own purge keeps everything unless an admin says otherwise", () => {
+  it("the app's own purge deletes nothing an upgrade did not choose", () => {
+    // Since 20261222000000: new records follow the new default (7 days), and
+    // what an install held before keeps the rule it was written under.
     const retention = rd("src/utils/observability/retention.server.ts");
-    expect(retention).toContain("0 (default) → keep forever");
+    expect(retention).toContain("earlier_trace_retention_days");
+    expect(retention).toContain("Nothing an install already held is deleted by the upgrade.");
     expect(retention).toContain("provenance_retention_days");
   });
 });

@@ -37,7 +37,40 @@ development branch and may be ahead of the latest tag.
   query log may now record a statement as `cancelled` or `timeout`. Until
   it is applied, those are recorded as `error`, as before.
 
+- **Apply migration `20261222000000_retention_rules.sql`** (observability,
+  retention in one place). New records follow the new defaults: traces and
+  runs 7 days, audit events 30 days, each up to a year. What the install
+  already holds keeps the rule it was written under (traces were kept
+  until deleted, audit events 365 days), so the upgrade deletes nothing; a
+  window an admin had chosen stays. Admin → IAM → Settings → Data retention
+  shows the earlier rule while such records remain, with a button to apply
+  the current one to them. Until the migration is applied, the trace and
+  audit purges skip and say which migration is missing.
+
+- **Apply migration `20261223000000_audit_chain_earlier_gaps.sql`**. On an
+  install that ran a short audit window, retention used to remove events
+  between the answer evidence it held longer without recording them, and
+  *Verify integrity* stopped at the first such gap: nothing written since was
+  checked. It now counts those earlier gaps apart, says it cannot check them,
+  and checks every link after them. Until it is applied, the check works as
+  before.
+
 ### Added
+
+- **Data retention, in one place** (observability). Admin → IAM → Settings
+  has one card for how long traces and runs, audit events and the
+  evidence behind answers are kept, with the defaults and ranges beside
+  each field. It asks before a shorter window deletes anything, and each
+  change is audited. The Audit Log page shows the rule and links there,
+  instead of holding its own setting.
+- **The audit chain crosses what retention removed**. Retention now
+  removes audit events from the middle of the chain too (newer events
+  expire while older ones are kept), so each removal writes one
+  `audit.retention_purge` event into the chain, in the same transaction,
+  recording the removed sequence numbers and the hash before each gap.
+  *Verify integrity* crosses a gap only on that record and says how many
+  it crossed; the off-box archive verifier reads it the same way. A gap
+  with no record is still reported as a removed event.
 
 - **Long statements on the Lakehouse Query tab** (R699). A statement run
   there now runs on the server, so a `CREATE TABLE … AS` or
@@ -82,6 +115,15 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **Retention settings that disagreed** (observability). The Audit Log
+  page assumed 14 days when it could not read the setting while the purge
+  assumed 365; trace retention allowed 0 to 3,650 days in IAM while audit
+  allowed 1 to 365 on its own page, and the audit setting saved without an
+  audit event. One default, one range and one audited writer now.
+- **Unbounded deletes in retention**. The audit purge and the expiry of
+  decisions each ran as one DELETE over everything past the window; both
+  now go in batches, like the trace purge.
 
 - **A statement you stopped is no longer called an error** (R701). A
   Lakehouse Query tab statement cancelled, or stopped at its time limit,

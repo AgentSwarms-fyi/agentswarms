@@ -3826,9 +3826,12 @@ export type Database = {
         Row: {
           allow_public_signup: boolean;
           audit_retention_days: number;
+          earlier_audit_retention_days: number | null;
+          earlier_trace_retention_days: number | null;
           id: boolean;
           model_access_default: string;
           provenance_retention_days: number;
+          retention_rules_from: string | null;
           sso_enabled: boolean;
           sso_enforced: boolean;
           trace_retention_days: number;
@@ -3837,9 +3840,12 @@ export type Database = {
         Insert: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          earlier_audit_retention_days?: number | null;
+          earlier_trace_retention_days?: number | null;
           id?: boolean;
           model_access_default?: string;
           provenance_retention_days?: number;
+          retention_rules_from?: string | null;
           sso_enabled?: boolean;
           sso_enforced?: boolean;
           trace_retention_days?: number;
@@ -3848,9 +3854,12 @@ export type Database = {
         Update: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          earlier_audit_retention_days?: number | null;
+          earlier_trace_retention_days?: number | null;
           id?: boolean;
           model_access_default?: string;
           provenance_retention_days?: number;
+          retention_rules_from?: string | null;
           sso_enabled?: boolean;
           sso_enforced?: boolean;
           trace_retention_days?: number;
@@ -9393,8 +9402,14 @@ export type Database = {
         Args: never;
         Returns: {
           checked: number;
+          earlier_gaps: number;
           first_broken_seq: number;
+          retention_gaps: number;
         }[];
+      };
+      audit_purge_events: {
+        Args: { _ids: string[]; _reason?: Json };
+        Returns: number;
       };
       bi_touch_view: { Args: { _dashboard_id: string }; Returns: undefined };
       budget_spend_since: {

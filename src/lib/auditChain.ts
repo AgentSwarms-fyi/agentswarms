@@ -21,6 +21,8 @@
 
 import { createHash } from "node:crypto";
 
+import { AUDIT_PURGE_ACTION } from "@/lib/retention";
+
 /** The fields the chain hashes, in the order the trigger concatenates them. */
 export type ChainEvent = {
   chain_seq: number | string;
@@ -31,6 +33,8 @@ export type ChainEvent = {
   resource_id?: string | null;
   resource_name?: string | null;
   detail?: unknown;
+  /** Not hashed; read only to place a gap before or after recordingSince. */
+  created_at?: string | null;
 };
 
 /**
@@ -82,13 +86,38 @@ export function computeChainHash(prevHash: string | null, e: ChainEvent): string
 }
 
 export type ChainVerdict =
-  | { ok: true; checked: number }
+  | { ok: true; checked: number; retentionGaps: number; earlierGaps: number }
   | {
       ok: false;
       checked: number;
       firstBrokenSeq: number;
       reason: "hash-mismatch" | "sequence-gap" | "missing-hash";
     };
+
+type RecordedRun = { lo: number; hi: number; lastHash: string; recordSeq: number };
+
+/**
+ * The runs of sequence numbers retention recorded removing. Each
+ * 'audit.retention_purge' event lists `[lo, hi, chain_hash of hi]` in
+ * detail.ranges; a record can only describe events before it.
+ */
+function recordedRuns(events: ChainEvent[]): RecordedRun[] {
+  const runs: RecordedRun[] = [];
+  for (const e of events) {
+    if (e.action !== AUDIT_PURGE_ACTION) continue;
+    const ranges = (e.detail as { ranges?: unknown } | null | undefined)?.ranges;
+    if (!Array.isArray(ranges)) continue;
+    const recordSeq = Number(e.chain_seq);
+    for (const r of ranges) {
+      if (!Array.isArray(r) || r.length < 3) continue;
+      const lo = Number(r[0]);
+      const hi = Number(r[1]);
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || typeof r[2] !== "string") continue;
+      if (recordSeq > hi) runs.push({ lo, hi, lastHash: r[2], recordSeq });
+    }
+  }
+  return runs;
+}
 
 /**
  * Verify a run of events, ordered by chain_seq ascending.
@@ -98,11 +127,27 @@ export type ChainVerdict =
  * predecessor is legitimately gone. Every LINK after it must hold. Pass
  * `genesis: true` when verifying from the true start of the trail (an archive
  * that includes chain_seq 1), which additionally proves the head is original.
+ *
+ * A gap in the middle holds only on retention's own record, exactly as
+ * audit_chain_verify() reads it: recorded runs wholly inside the gap must
+ * cover every missing number, and the event after the gap must link to the
+ * hash recorded for the event before it. Any other gap is a deleted row,
+ * unless `recordingSince` is given and the event after the gap was written
+ * before it: retention then removed rows without recording them (before
+ * migration 20261222000000), so the gap is counted in `earlierGaps` and the
+ * walk restarts at that event, as audit_chain_verify() does (20261223000000).
  */
-export function verifyChain(events: ChainEvent[], opts: { genesis?: boolean } = {}): ChainVerdict {
+export function verifyChain(
+  events: ChainEvent[],
+  opts: { genesis?: boolean; recordingSince?: string | null } = {},
+): ChainVerdict {
+  const since = opts.recordingSince ? Date.parse(opts.recordingSince) : NaN;
+  const runs = recordedRuns(events);
   let prevHash: string | null = null;
   let prevSeq: number | null = null;
   let checked = 0;
+  let retentionGaps = 0;
+  let earlierGaps = 0;
 
   for (const e of events) {
     const seq = Number(e.chain_seq);
@@ -112,14 +157,30 @@ export function verifyChain(events: ChainEvent[], opts: { genesis?: boolean } = 
       return { ok: false, checked, firstBrokenSeq: seq, reason: "missing-hash" };
     }
 
-    // A gap means a row was deleted from the middle of the trail.
+    let linkHash = prevHash;
     if (prevSeq !== null && seq !== prevSeq + 1) {
-      return { ok: false, checked, firstBrokenSeq: seq, reason: "sequence-gap" };
+      const lo = prevSeq + 1;
+      const hi = seq - 1;
+      const inside = runs.filter((r) => r.lo >= lo && r.hi <= hi);
+      const covered = inside.reduce((n, r) => n + (r.hi - r.lo + 1), 0);
+      const last = inside.find((r) => r.hi === hi);
+      if (covered !== hi - lo + 1 || !last) {
+        const written = e.created_at ? Date.parse(e.created_at) : NaN;
+        if (Number.isFinite(since) && Number.isFinite(written) && written < since) {
+          earlierGaps++;
+          prevHash = e.chain_hash;
+          prevSeq = seq;
+          continue;
+        }
+        return { ok: false, checked, firstBrokenSeq: seq, reason: "sequence-gap" };
+      }
+      linkHash = last.lastHash;
+      retentionGaps++;
     }
 
     const isFirst = prevSeq === null;
     if (!isFirst || opts.genesis) {
-      const expected = computeChainHash(isFirst ? null : prevHash, e);
+      const expected = computeChainHash(isFirst ? null : linkHash, e);
       if (expected !== e.chain_hash) {
         return { ok: false, checked, firstBrokenSeq: seq, reason: "hash-mismatch" };
       }
@@ -129,5 +190,5 @@ export function verifyChain(events: ChainEvent[], opts: { genesis?: boolean } = 
     prevSeq = seq;
   }
 
-  return { ok: true, checked };
+  return { ok: true, checked, retentionGaps, earlierGaps };
 }

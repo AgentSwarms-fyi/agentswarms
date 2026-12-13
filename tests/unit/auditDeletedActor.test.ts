@@ -59,6 +59,10 @@ describe("a deleted actor is a normal state, not a crash", () => {
     // legitimately contains too. The first version of this test failed on the
     // fix itself.
     expect(UI).not.toMatch(/\?\?\s*r\.user_id\.slice/);
-    expect(UI).toMatch(/r\.user_id \? r\.user_id\.slice\(0, 8\) : "deleted account"/);
+    // Guarded, then a name for a row with no user: retention's own records
+    // read "Retention" (2026-12-13), any other "deleted account".
+    expect(UI).toMatch(
+      /r\.user_id\s*\?\s*r\.user_id\.slice\(0, 8\)\s*:[\s\S]{0,240}?"Retention"\s*:\s*"deleted account"/,
+    );
   });
 });

@@ -2,10 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   FieldList,
   H2,
+  H3,
   NextPrev,
   Note,
   P,
@@ -362,45 +364,184 @@ function AnalyticsDoc() {
         Non-administrators see only their own rows — the scoping is done by row-level security, not
         by the query — while a superadmin sees the whole workspace.
       </P>
-
-      <H2 id="retention">Retention</H2>
+      <H3 id="audit-page">On the Audit Log page</H3>
+      <FieldList
+        items={[
+          {
+            name: "Action",
+            body: "Narrows the list to one action. Model calls and swarm runs are their own actions, so they can be shown alone.",
+          },
+          {
+            name: "Search",
+            body: "Filters the rows already loaded by who, action, resource and detail.",
+          },
+          {
+            name: "Events kept",
+            body: (
+              <>
+                How long the current rule keeps events, and, while events written before an upgrade
+                remain, how long those are kept. A superadmin sees <strong>Change</strong>, which
+                opens <a href="#retention">Data retention</a>.
+              </>
+            ),
+          },
+          {
+            name: "Verify integrity",
+            body: "Superadmins only. Recomputes the audit hash chain in the database (below).",
+          },
+        ]}
+      />
+      <H3 id="audit-verify">Verify the trail has not been edited</H3>
+      <P>
+        Every audit event carries a hash over its own content and the previous event&apos;s hash, so
+        editing or deleting one breaks every link after it. <strong>Verify integrity</strong> walks
+        the chain from the oldest event still kept and answers with one of:
+      </P>
       <Table
-        headers={["Setting", "Default", "Range", "Notes"]}
+        headers={["Message", "What it means"]}
         rows={[
           [
-            <C key="a">audit_retention_days</C>,
-            "365",
-            "1 – 365",
-            "How long audit events are kept before the scheduled purge.",
+            <em key="a">Chain intact — N events verified</em>,
+            "Every link holds. When retention has removed events from the middle, it adds “across K gaps retention recorded”: each gap was crossed on retention's own record of what it removed (see the audit chain under Retention).",
           ],
           [
-            <C key="b">trace_retention_days</C>,
-            "0 (keep forever)",
-            "0 – 3650",
-            "Zero means no trace purge at all. Set it deliberately — traces can hold prompt bodies.",
+            <em key="c">J gaps left by retention before (date) … can&apos;t be checked</em>,
+            "Added to an intact chain on an install that upgraded. Before December 2026 retention removed events without recording them (expired events between answer evidence it held longer), so those gaps can't be proved either way. The check counts them, restarts at the event after each, and checks every link from there; a gap with no record among events written since is still a break.",
           ],
           [
-            <C key="c">AUDIT_ARCHIVE_ON_PURGE</C>,
-            "on",
-            "env var",
-            "Purged events are archived rather than dropped. Set it to 0, false or no to drop them instead.",
+            <em key="b">Chain BROKEN at sequence N</em>,
+            "The event at sequence N no longer matches its link: an event was edited, or removed with no record. When that event has no user, the message adds the one benign cause known: before migration 20260850000000, deleting an account blanked the user on every event it had made.",
           ],
         ]}
       />
-      <Callout kind="warn" title="Traces are kept forever by default">
-        <C>trace_retention_days</C> ships at 0, meaning nothing is ever purged. Combined with{" "}
-        <C>PERSIST_PROMPT_BODIES</C>, that can mean full prompts and responses accumulating
-        indefinitely — and on a busy instance <C>execution_traces</C> and <C>swarm_runs</C> are the
-        fastest-growing tables you have. Set a window in{" "}
-        <strong>Admin → IAM → Settings → Trace retention</strong>. The purge has always run on the
-        scheduled maintenance pass; until that field is non-zero it simply has nothing to do. See
-        also <DocLink to="/docs/budgets">Budgets &amp; cost</DocLink>.
-      </Callout>
+      <P>
+        The database checks itself here, which proves less than it seems: anyone who can rewrite
+        rows can rewrite hashes. The stronger evidence is the export below, kept off the server and
+        checked there.
+      </P>
+
+      <H2 id="retention">Retention</H2>
+      <P>
+        How long the platform keeps each kind of record is set in one place, by a superadmin:{" "}
+        <strong>Admin → IAM → Settings → Data retention</strong>. The maintenance pass deletes what
+        falls outside each window, in batches, so a long backlog never holds one big lock.
+      </P>
+      <Shot
+        src="/docs-shots/analytics/data-retention.png"
+        alt="The Data retention card: Traces and runs 7 days with the note Traces written before 13 Dec 2026 follow the rule they were written under: kept until deleted, and an Apply 7 days to them button; Audit log 30 days; Answer evidence 183 days; each with its range and built-in value"
+        width={696}
+        height={516}
+        caption="Admin → IAM → Settings → Data retention, on an install that upgraded: its earlier traces keep the rule they were written under."
+      />
+      <Table
+        headers={["Field", "What it covers", "Default", "Range"]}
+        rows={[
+          [
+            "Traces and runs",
+            "AI calls, swarm runs with their steps, and the query log.",
+            "7 days",
+            "1 – 365 days",
+          ],
+          [
+            "Audit log",
+            <>
+              Audit events. Each is written to the server log as an <C key="a">audit-archive</C>{" "}
+              line before it is deleted.
+            </>,
+            "30 days",
+            "1 – 365 days",
+          ],
+          [
+            "Answer evidence",
+            "Traces and audit events behind an answer someone was given (they carry a decision id). Kept at least this long, even where the windows above are shorter.",
+            "183 days",
+            "1 – 3,650 days",
+          ],
+          [
+            <C key="b">AUDIT_ARCHIVE_ON_PURGE</C>,
+            "Environment variable: the audit-archive lines. Set it to 0, false or no to skip them if you export through the API instead.",
+            "on",
+            "on / off",
+          ],
+        ]}
+      />
+      <H3 id="retention-change">Change how long records are kept</H3>
+      <Prereqs items={["You are a superadmin."]} />
+      <Steps
+        items={[
+          {
+            title: "Open Admin → IAM, then Settings",
+            body: "Data retention is the card below Default model access.",
+          },
+          {
+            title: "Type the days for each kind of record",
+            body: "A value outside the range is named under its field, and Save stays off until every field holds a whole number of days.",
+          },
+          {
+            title: "Select Save",
+            body: "When a window gets shorter, a dialog names each change and asks first: the records past the new window are deleted on the next pass, which starts right away, and that can't be undone. A longer window keeps records longer from then on; it does not bring back what was already deleted.",
+          },
+        ]}
+      />
+      <H3 id="retention-upgrade">Records written before an upgrade</H3>
+      <P>
+        Installs from before December 2026 kept traces until someone deleted them and audit events
+        for 365 days. An install that upgrades takes the new defaults for what it writes from then
+        on, and keeps what it already holds under the rule it was written under, so the upgrade
+        itself deletes nothing. A window an admin had chosen stays as chosen (a trace window over a
+        year comes down to 365 days for new records).
+      </P>
+      <P>
+        While such records remain, the card says so under the field, for example{" "}
+        <em>
+          Traces written before 13 Dec 2026 follow the rule they were written under: kept until
+          deleted.
+        </em>{" "}
+        <strong>Apply 7 days to them</strong> puts them under the current rule too. It asks first,
+        because the ones already past the window are deleted straight away.
+      </P>
+      <H3 id="retention-chain">Retention and the audit chain</H3>
+      <P>
+        Audit events are hash-chained, and retention does not only remove the oldest: newer events
+        expire while events from before an upgrade are kept, and evidence outlives its neighbours.
+        So each removal writes one <C>audit.retention_purge</C> event into the chain, in the same
+        transaction, listing the sequence numbers it removed and the hash before each gap.{" "}
+        <strong>Verify integrity</strong> on the Audit Log page crosses a gap only on that record,
+        and says how many it crossed; a gap with no record is still reported as a removed event.
+      </P>
 
       <H2 id="export">Export</H2>
       <P>
         The audit log exports as NDJSON — one JSON object per line — which streams into most log
-        pipelines without transformation and stays readable when the file is large.
+        pipelines without transformation and stays readable when the file is large. The export is an
+        API call for a superadmin, made with their access token:
+      </P>
+      <Code lang="bash">{`curl -H "Authorization: Bearer <your-access-token>" \\
+  "https://your-instance.example.com/api/audit/export?stream=audit&since=2026-12-01&until=2027-01-01" \\
+  -o audit-export.ndjson`}</Code>
+      <FieldList
+        items={[
+          {
+            name: "stream",
+            body: (
+              <>
+                <C>audit</C> (audit events, the default), <C>traces</C> (AI calls) or <C>runs</C>{" "}
+                (swarm runs).
+              </>
+            ),
+          },
+          {
+            name: "since, until",
+            body: "Optional dates or timestamps. Rows from since (included) to until (not included); runs are filtered by when they started.",
+          },
+        ]}
+      />
+      <P>
+        Rows come oldest first, with every column, read 1,000 at a time as the file is downloaded,
+        so a year of trail never sits in the server&apos;s memory. If a read fails part-way, the
+        last line is <C>{`{"_export_error": "…"}`}</C>, so a cut-short file never passes for a
+        complete one. A missing token answers 401, a token that is not a superadmin&apos;s 403, and
+        an unknown stream or an unreadable date 400.
       </P>
 
       <NextPrev current="/docs/analytics" />

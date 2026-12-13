@@ -17,6 +17,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { PROVENANCE_RETENTION_DEFAULT_DAYS, purgeWindows } from "@/lib/retention";
+
 const migration = readFileSync(
   "supabase/migrations/20260849000000_provenance_retention.sql",
   "utf8",
@@ -49,55 +51,72 @@ describe("trace purge", () => {
     expect(c).toContain('q.not("decision_id", "is", null)');
     expect(c).toContain('q.is("decision_id", null)');
     // Both halves purged, on their own clocks.
-    expect(c).toContain('purgeOlderThan("execution_traces", cutoff, false)');
-    expect(c).toContain('purgeOlderThan("execution_traces", evidenceCutoff, true)');
+    expect(c).toContain('purgeEach("execution_traces", telemetry, false)');
+    expect(c).toContain('purgeEach("execution_traces", evidence, true)');
+    expect(c).toContain("const evidence = purgeWindows(read.rule, now, read.floorDays);");
   });
 
   it("takes the EARLIER cutoff, so a longer window is never shortened", () => {
     // The subtle one. Comparing day counts and taking the larger would be
     // equivalent here, but comparing timestamps and taking the earlier is what
     // actually means "keep longer" — and it stays correct if either input
-    // changes shape.
-    expect(code(retention)).toMatch(/Math\.min\(cutoffMs, now - floorDays \* 86_400_000\)/);
+    // changes shape. Asserted on the windows the purge is given.
+    const now = Date.parse("2026-12-13T00:00:00Z");
+    const day = 86_400_000;
+    const at = (w: { until: string }) => (now - Date.parse(w.until)) / day;
+    const rule = { rulesFrom: null, earlierDays: null };
+    expect(purgeWindows({ ...rule, days: 7 }, now, 183).map(at)).toEqual([183]);
+    expect(purgeWindows({ ...rule, days: 365 }, now, 183).map(at)).toEqual([365]);
+    expect(purgeWindows({ ...rule, days: 7 }, now).map(at)).toEqual([7]);
   });
 
   it("expires decisions with their evidence, never before it", () => {
     // A decision whose chain was deleted renders as an answer with no reads --
     // indistinguishable from an answer that genuinely read nothing. They go
-    // together or not at all.
-    const c = code(retention);
-    expect(c).toContain('.from("decisions" as any) as any)');
-    expect(c).toMatch(/\.delete\(\)\s*\.lt\("created_at", evidenceCutoff\)/);
+    // together or not at all, and in batches like the rest.
+    expect(code(retention)).toContain('await purgeEach("decisions", evidence);');
   });
 
   it("defaults to the floor when the setting is absent", () => {
-    expect(code(retention)).toContain("settings?.provenance_retention_days ?? 183");
+    expect(code(retention)).toContain(
+      "settings?.provenance_retention_days ?? PROVENANCE_RETENTION_DEFAULT_DAYS",
+    );
+    expect(PROVENANCE_RETENTION_DEFAULT_DAYS).toBe(183);
   });
 });
 
 describe("audit purge", () => {
   it("holds evidence rows to the floor and ordinary rows to the window", () => {
     const c = code(audit);
-    // Two deletes, each with its own cutoff AND its own decision_id filter.
-    expect(c).toMatch(/\.lt\("created_at", cutoff\)\s*\.is\("decision_id", null\)/);
-    expect(c).toMatch(/\.lt\("created_at", evidenceCutoff\)\s*\.not\("decision_id", "is", null\)/);
+    // Two sets of windows, each with its own cutoff AND its own decision_id filter.
+    expect(c).toContain("...purgeWindows(rule, now).map((w) => ({ ...w, withDecision: false }))");
+    expect(c).toContain(
+      "...purgeWindows(rule, now, floorDays).map((w) => ({ ...w, withDecision: true }))",
+    );
+    expect(c).toMatch(
+      /w\.withDecision \? q\.not\("decision_id", "is", null\) : q\.is\("decision_id", null\)/,
+    );
   });
 
   it("archives exactly what it deletes", () => {
     // Archiving a different set than the purge removes would lose rows with no
-    // trace of the loss. One helper, called once per delete, with the same
-    // cutoff and the same filter.
+    // trace of the loss. Each batch read is archived, then exactly those ids
+    // are removed.
     const c = code(audit);
-    expect(c).toContain("archive(cutoff, false)");
-    expect(c).toContain("archive(evidenceCutoff, true)");
-    expect(c).toMatch(
-      /withDecision \? q\.not\("decision_id", "is", null\) : q\.is\("decision_id", null\)/,
-    );
+    const drain = c.slice(c.indexOf("const drain = async"), c.indexOf("for (const w of windows)"));
+    const archived = drain.indexOf('console.log("audit-archive " + JSON.stringify(row))');
+    const removed = drain.indexOf('rpc("audit_purge_events"');
+    expect(archived).toBeGreaterThan(-1);
+    expect(removed).toBeGreaterThan(archived);
+    expect(drain).toContain("_ids: batch.map((r) => String(r.id))");
   });
 
   it("still refuses to delete what it could not archive", () => {
-    // Pre-existing guarantee; the rewrite must not have dropped it.
-    expect(code(audit)).toContain("if (!(await archive(cutoff, false))) return;");
-    expect(code(audit)).toContain("if (!(await archive(evidenceCutoff, true))) return;");
+    // Pre-existing guarantee; the rewrite must not have dropped it. A failed
+    // read returns before anything is removed, and stops the whole purge.
+    const c = code(audit);
+    const drain = c.slice(c.indexOf("const drain = async"), c.indexOf("for (const w of windows)"));
+    expect(drain.indexOf("if (readErr)")).toBeLessThan(drain.indexOf('rpc("audit_purge_events"'));
+    expect(c).toContain("if (!ok) return;");
   });
 });

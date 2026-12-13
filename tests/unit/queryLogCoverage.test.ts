@@ -112,7 +112,7 @@ describe("nobody but the server writes it", () => {
 
   it("is kept to the trace retention window", () => {
     expect(rd("src/utils/observability/retention.server.ts")).toContain(
-      'await purgeOlderThan("query_log", cutoff);',
+      'await purgeEach("query_log", telemetry);',
     );
   });
 });

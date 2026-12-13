@@ -15,6 +15,33 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-13 — Observability, retention in one place: the Data retention card, the Audit Log line and Verify integrity
+
+Driven on the 8080 stack after migration 20261222000000 was applied, signed in as the owner, in the Browser pane at the pane's own size. Settings were read back from `iam_settings` (read-only): traces 0 became 7 with the earlier rule 0 (kept until deleted); audit stayed at the 7 days an admin had chosen, so its earlier rule is 7 too.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The card | Admin → IAM → Settings | *Data retention* below Default model access: Traces and runs 7, Audit log 7, Answer evidence 183, each with its range and built-in value; under traces *Traces written before 13 Dec 2026 follow the rule they were written under: kept until deleted.* and **Apply 7 days to them**; no note under audit (both rules 7); Save off |
+| Values out of range | Audit log 0, Answer evidence 4000 | *Audit log: enter a whole number of days from 1 to 365.* and *Answer evidence: enter a whole number of days from 1 to 3,650.* under the fields; Save stayed off; **Discard** put back 7, 7, 183 |
+| A longer window | Audit log 30, **Save** | No dialog; *Retention saved*; a note under audit: *Audit events written before 13 Dec 2026 follow the rule they were written under: kept 7 days.* with **Apply 30 days to them** |
+| Applying a longer rule to earlier events | **Apply 30 days to them** | **Failed**: the dialog said the earlier events older than 30 days *are deleted, starting now. This can't be undone.*, though applying 30 days to events kept 7 keeps them longer. Cancelled; fixed in the same round (asks only when applying deletes), to check on the next build |
+| A shorter window | Audit log back to 7, **Save** | *Delete records past the shorter window?* — *Audit log: 30 days → 7 days. Records older than the new window are deleted on the next pass, starting now. This can't be undone.* **Save and delete**: saved, the audit note gone. The owner's own 7-day setting, restored |
+| Applying to earlier traces | **Apply 7 days to them** | *Apply 7 days to earlier traces?* — *The traces, runs and query-log rows written before 13 Dec 2026 that are older than 7 days are deleted, starting now. This can't be undone.* Cancelled: nothing deleted |
+| The Audit Log page | **Audit Log** | *Events kept 7 days · Change* and **Verify integrity** in the header; both saves listed as `retention.settings.update`; the purge after them as `audit.retention_purge`, *17 events past retention* (seq 22864–22880, one run, recorded at seq 25351), its user shown as **deleted account** — fixed: now *Retention* |
+| Verify integrity | **Verify integrity** | **Chain BROKEN at sequence 821**. Read-only query: unrecorded gaps from 2026-09-03 on, every row after one carrying a decision id: the old purge removed ordinary events at the 7-day window while holding answer evidence 183 days. The check stopped at the first, so nothing since was being checked. Fixed by migration 20261223000000, to check on the next build |
+
+The SQL of both migrations was also run against Postgres 16, in a temporary database inside the 8080 stack's catalog server, dropped afterwards: recorded gaps, two records covering one gap, retention's records removed as the head, a forged record, unrecorded deletes old and new, an edit, and the grants.
+
+Then on the build with the fixes, after migration 20261223000000 was applied:
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Retention's record in the list | **Audit Log** | The new image's first pass removed 22 events: `audit.retention_purge`, *22 events past retention*, user **Retention** |
+| Verify integrity | **Verify integrity** | *Chain intact — 3,476 events verified. 483 gaps left by retention before Dec 13, 2026, when it did not yet record what it removed, can't be checked; every link after them was.* (it had stopped at sequence 821) |
+| Applying a longer rule to earlier events | Audit log 30, **Save**, then **Apply 30 days to them** | No dialog; *Earlier audit events are now kept 30 days*; the note gone |
+| The docs' picture | An 800 px window, sidebar collapsed, the card with traces 7 (earlier rule note), audit 30, evidence 183 | `analytics/data-retention.png`, 696×516, 1:1 |
+| Back to the owner's setting | Audit log 7, **Save** | *Delete records past the shorter window? — Audit log: 30 days → 7 days. …* **Save and delete**: *Retention saved* |
+
 ## 2026-12-12 — R699–R701 on screen: long statements on the Query tab, AI writes applied once, a stopped statement is not an error
 
 Driven on the 8080 stack, signed in as the owner, in the Browser pane: first on the R699 build before migration 20261220000000 (the fallback), then with it applied. Each run's row was read from `lakehouse_statement_runs` (read-only), each stopped write checked by asking for its table. Statements were made slow with `range()`, which DuckDB produces on one thread (a 1-billion-row hash took 29 s with the test suite running beside it).

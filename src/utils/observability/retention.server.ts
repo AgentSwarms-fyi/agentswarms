@@ -1,12 +1,19 @@
 // Retention purge for the high-volume observability tables. Driven off the
 // shared 60s scheduler tick (see runCronPass), self-throttled to hourly.
 //
-// Controlled by iam_settings.trace_retention_days:
-//   0 (default) → keep forever, purge disabled (no behaviour change).
-//   N > 0       → delete execution_traces, swarm_runs and query_log (R531)
-//                 rows older than N days.
-//                 swarm_run_steps is removed automatically (ON DELETE CASCADE
-//                 from swarm_runs).
+// Controlled by iam_settings (migration 20261222000000, rules in
+// src/lib/retention.ts):
+//   trace_retention_days          days to keep what is written since
+//                                 retention_rules_from (1-365, default 7)
+//   earlier_trace_retention_days  the rule for what was written before it:
+//                                 0 = kept until deleted, NULL = the current
+//                                 rule applies to it too
+// The rule covers execution_traces, swarm_runs and query_log (R531);
+// swarm_run_steps goes with its run (ON DELETE CASCADE).
+//
+// An install that upgraded keeps its history under the rule it was written
+// under (traces were kept for ever by default), while new traces follow the
+// new default. Nothing an install already held is deleted by the upgrade.
 //
 // EVIDENCE IS HELD LONGER. A trace carrying a decision_id is not telemetry: it
 // is the record behind an answer someone was given, and deleting it empties
@@ -20,26 +27,41 @@
 // long-dormant instance with a huge backlog is cleared in bounded chunks
 // instead of one giant, lock-holding transaction that could time out.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  PROVENANCE_RETENTION_DEFAULT_DAYS,
+  RETENTION_MIGRATION,
+  TRACE_RETENTION_DEFAULT_DAYS,
+  purgeWindows,
+  type PurgeWindow,
+  type RetentionRule,
+} from "@/lib/retention";
 
 const PURGE_INTERVAL_MS = 60 * 60 * 1000; // hourly
 const DELETE_BATCH = 1000;
 let lastPurge = 0;
+let warnedMissing = false;
+
+type PurgedTable = "execution_traces" | "swarm_runs" | "query_log" | "decisions";
 
 /**
- * Delete rows older than `cutoff` in bounded id batches. Returns the count.
+ * Delete the rows of `table` inside `window`, in bounded id batches. Returns
+ * the count.
  *
- * `carriesDecision` splits the table by whether a row is part of some answer's
- * provenance, so the two halves can expire on different clocks.
+ * `carriesDecision` splits execution_traces by whether a row is part of some
+ * answer's provenance, so the two halves can expire on different clocks.
  */
-async function purgeOlderThan(
-  table: "execution_traces" | "swarm_runs" | "query_log",
-  cutoff: string,
-  carriesDecision?: boolean,
-) {
+async function purgeWindow(table: PurgedTable, window: PurgeWindow, carriesDecision?: boolean) {
   let removed = 0;
   for (;;) {
-    let q = supabaseAdmin.from(table).select("id").lt("created_at", cutoff).limit(DELETE_BATCH);
-    // swarm_runs has no decision_id column; the split applies to traces only.
+    // decisions (20260848000000) is not in the generated types.
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    let q = (supabaseAdmin.from(table as any) as any)
+      .select("id")
+      .lt("created_at", window.until)
+      .limit(DELETE_BATCH);
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+    if (window.from) q = q.gte("created_at", window.from);
+    // Only execution_traces has decision_id; the split applies to traces only.
     if (carriesDecision !== undefined && table === "execution_traces") {
       q = carriesDecision ? q.not("decision_id", "is", null) : q.is("decision_id", null);
     }
@@ -49,8 +71,11 @@ async function purgeOlderThan(
       break;
     }
     if (!data || data.length === 0) break;
-    const ids = data.map((r) => r.id);
-    const { error: delErr } = await supabaseAdmin.from(table).delete().in("id", ids);
+    const ids = (data as { id: string }[]).map((r) => r.id);
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    const { error: delErr } = await (supabaseAdmin.from(table as any) as any)
+      .delete()
+      .in("id", ids);
     if (delErr) {
       console.warn(`[trace-retention] ${table} delete failed:`, delErr.message);
       break;
@@ -61,10 +86,54 @@ async function purgeOlderThan(
   return removed;
 }
 
+async function purgeEach(
+  table: PurgedTable,
+  windows: PurgeWindow[],
+  carriesDecision?: boolean,
+): Promise<number> {
+  let removed = 0;
+  for (const w of windows) removed += await purgeWindow(table, w, carriesDecision);
+  return removed;
+}
+
+/** The trace rule as stored, or null when the settings could not be read. */
+async function readTraceRule(): Promise<{ rule: RetentionRule; floorDays: number } | null> {
+  // The retention columns arrive with migration 20261222000000.
+  const { data: settings, error } = await supabaseAdmin
+    .from("iam_settings")
+    .select(
+      "trace_retention_days, provenance_retention_days, retention_rules_from, earlier_trace_retention_days",
+    )
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // Before the migration the columns are missing: purge nothing rather than
+    // apply a rule the install never had (traces were kept for ever then).
+    if (!warnedMissing) {
+      warnedMissing = true;
+      console.warn(
+        `[trace-retention] purge skipped: the retention settings could not be read (${error.message}). If they are missing, apply migration ${RETENTION_MIGRATION}.`,
+      );
+    }
+    return null;
+  }
+  const days = Number(settings?.trace_retention_days ?? TRACE_RETENTION_DEFAULT_DAYS);
+  if (!Number.isFinite(days) || days <= 0) return null;
+  const earlier = settings?.earlier_trace_retention_days;
+  return {
+    rule: {
+      days,
+      rulesFrom: settings?.retention_rules_from ?? null,
+      earlierDays: earlier === null || earlier === undefined ? null : Number(earlier),
+    },
+    floorDays: Number(settings?.provenance_retention_days ?? PROVENANCE_RETENTION_DEFAULT_DAYS),
+  };
+}
+
 /**
- * Purge execution traces and swarm runs beyond the configured retention window.
- * No-op when retention is 0/unset. Best-effort: never throws (the scheduler
- * treats a rejection as a warning, but there's no reason to surface one).
+ * Purge execution traces, swarm runs and the query log beyond their retention
+ * windows. Best-effort: never throws (the scheduler treats a rejection as a
+ * warning, but there's no reason to surface one).
  */
 export async function purgeTraces(force = false): Promise<{ traces: number; runs: number }> {
   const now = Date.now();
@@ -72,46 +141,24 @@ export async function purgeTraces(force = false): Promise<{ traces: number; runs
   lastPurge = now;
 
   try {
-    // provenance_retention_days arrives with migration 20260849000000; the
-    // generated Database types predate it, hence the cast.
-    /* eslint-disable @typescript-eslint/no-explicit-any */
-    const { data: settings } = await (supabaseAdmin.from("iam_settings") as any)
-      .select("trace_retention_days, provenance_retention_days")
-      .limit(1)
-      .maybeSingle();
-    /* eslint-enable @typescript-eslint/no-explicit-any */
-    const days = Number(settings?.trace_retention_days ?? 0);
-    if (!Number.isFinite(days) || days <= 0) return { traces: 0, runs: 0 };
-
-    const cutoffMs = now - days * 86_400_000;
-    const cutoff = new Date(cutoffMs).toISOString();
-    const floorDays = Number(settings?.provenance_retention_days ?? 183);
-    // Math.min on the TIMESTAMP, not the day count: the earlier cutoff is the
-    // one that keeps rows longer, so a longer ordinary window always wins.
-    const evidenceCutoff = new Date(
-      Number.isFinite(floorDays) && floorDays > 0
-        ? Math.min(cutoffMs, now - floorDays * 86_400_000)
-        : cutoffMs,
-    ).toISOString();
+    const read = await readTraceRule();
+    if (!read) return { traces: 0, runs: 0 };
+    const telemetry = purgeWindows(read.rule, now);
+    const evidence = purgeWindows(read.rule, now, read.floorDays);
 
     const traces =
-      (await purgeOlderThan("execution_traces", cutoff, false)) +
-      (await purgeOlderThan("execution_traces", evidenceCutoff, true));
-    const runs = await purgeOlderThan("swarm_runs", cutoff);
-    // The query log keeps to the same window: one rule for what ran.
-    await purgeOlderThan("query_log", cutoff);
+      (await purgeEach("execution_traces", telemetry, false)) +
+      (await purgeEach("execution_traces", evidence, true));
+    const runs = await purgeEach("swarm_runs", telemetry);
+    // The query log keeps to the same windows: one rule for what ran.
+    await purgeEach("query_log", telemetry);
 
     // Decisions expire with the evidence they point at, never before it: a
     // decision row whose chain had been deleted would render as an answer with
     // no reads at all, which reads as "it used no data" rather than "the record
-    // is gone". Same cutoff as the evidence, so the two disappear together.
-    // Table added by migration 20260848000000; the generated types predate it.
-    /* eslint-disable @typescript-eslint/no-explicit-any */
-    const { error: decErr } = await (supabaseAdmin.from("decisions" as any) as any)
-      .delete()
-      .lt("created_at", evidenceCutoff);
-    /* eslint-enable @typescript-eslint/no-explicit-any */
-    if (decErr) console.warn("[trace-retention] decisions purge failed:", decErr.message);
+    // is gone". Same windows as the evidence, so the two disappear together.
+    // Batched like the rest (it used to be one unbounded DELETE).
+    await purgeEach("decisions", evidence);
 
     return { traces, runs };
   } catch (e) {

@@ -531,7 +531,7 @@ ORDER  BY 1;`}</Code>
         query, so a later change of price does not rewrite last month. The server alone writes the
         history: you can read yours, and no one can edit or delete what a query cost. A query that
         runs for nobody in particular (a catalog crawl, a connection test) is not in anyone&apos;s.
-        It is kept as long as runs and traces are (Admin → IAM → Settings, trace retention).
+        It is kept as long as runs and traces are (Admin → IAM → Settings → Data retention).
       </P>
       <Note>
         Query history needs migrations <C>20261127000000</C> and <C>20261128000000</C> on the

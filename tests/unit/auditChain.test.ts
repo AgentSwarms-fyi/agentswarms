@@ -127,11 +127,16 @@ function chainOf(n: number, start = 1): ChainEvent[] {
 
 describe("verifyChain", () => {
   it("accepts an intact chain", () => {
-    expect(verifyChain(chainOf(5))).toEqual({ ok: true, checked: 5 });
+    expect(verifyChain(chainOf(5))).toEqual({
+      ok: true,
+      checked: 5,
+      retentionGaps: 0,
+      earlierGaps: 0,
+    });
   });
 
   it("accepts an empty range", () => {
-    expect(verifyChain([])).toEqual({ ok: true, checked: 0 });
+    expect(verifyChain([])).toEqual({ ok: true, checked: 0, retentionGaps: 0, earlierGaps: 0 });
   });
 
   it("detects an EDITED event", () => {
