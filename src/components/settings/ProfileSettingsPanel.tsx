@@ -3,6 +3,13 @@ import { useBlocker } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { profileSaved } from "@/hooks/use-profile";
+import {
+  ORGANIZATION_MAX_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  organizationProblem,
+  personNameProblem,
+  tidyName,
+} from "@/lib/personName";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,10 +116,20 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
 
   async function saveProfile() {
     if (!user || !profile) return;
+    // The same rules as the welcome dialog: a name the dialog would refuse
+    // cannot be saved here instead (personName.ts).
+    const problem =
+      personNameProblem(profile.first_name ?? "", "first name") ??
+      personNameProblem(profile.last_name ?? "", "last name") ??
+      organizationProblem(profile.organization ?? "");
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     setProfileSaving(true);
     try {
-      const first = profile.first_name?.trim() || "";
-      const last = profile.last_name?.trim() || "";
+      const first = tidyName(profile.first_name ?? "");
+      const last = tidyName(profile.last_name ?? "");
       // Keep display_name in sync with first/last when both are present
       const display = first && last ? `${first} ${last}` : profile.display_name?.trim() || null;
       const payload = {
@@ -122,7 +139,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
         display_name: display,
         role: profile.role?.trim() || null,
         designation: profile.designation?.trim() || null,
-        organization: profile.organization?.trim() || null,
+        organization: tidyName(profile.organization ?? "") || null,
         bio: profile.bio?.trim() || null,
         avatar_url: profile.avatar_url ?? null,
       } as Record<string, unknown>;
@@ -300,6 +317,8 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           </Label>
           <Input
             id="first-name"
+            autoComplete="given-name"
+            maxLength={PERSON_NAME_MAX_LENGTH}
             value={profile.first_name ?? ""}
             onChange={(e) => setProfile({ ...profile, first_name: e.target.value })}
             placeholder="Ada"
@@ -311,6 +330,8 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           </Label>
           <Input
             id="last-name"
+            autoComplete="family-name"
+            maxLength={PERSON_NAME_MAX_LENGTH}
             value={profile.last_name ?? ""}
             onChange={(e) => setProfile({ ...profile, last_name: e.target.value })}
             placeholder="Lovelace"
@@ -352,6 +373,8 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           <Label htmlFor="organization">Organization</Label>
           <Input
             id="organization"
+            autoComplete="organization"
+            maxLength={ORGANIZATION_MAX_LENGTH}
             value={profile.organization ?? ""}
             onChange={(e) => setProfile({ ...profile, organization: e.target.value })}
             placeholder="e.g. Acme Inc."

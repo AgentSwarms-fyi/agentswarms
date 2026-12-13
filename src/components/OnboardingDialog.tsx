@@ -6,11 +6,20 @@
 // the per-person spend breakdown. Without it every one of those falls back to
 // the email local-part, so "Rohan Ghosh" shows up as "Rghosh044".
 //
-// Cannot be dismissed without saving — both fields are required.
-import { useEffect, useState } from "react";
+// Cannot be dismissed without saving — both fields are required. What a name
+// may hold, and how long it may be, is in personName.ts.
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { profileSaved } from "@/hooks/use-profile";
+import {
+  ORGANIZATION_MAX_LENGTH,
+  PERSON_NAME_MAX_LENGTH,
+  clipName,
+  organizationProblem,
+  personNameProblem,
+  tidyName,
+} from "@/lib/personName";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +41,15 @@ export function OnboardingDialog() {
   const [last, setLast] = useState("");
   const [organization, setOrganization] = useState("");
   const [saving, setSaving] = useState(false);
+  // Problems show once Continue has been pressed, then follow the typing.
+  const [tried, setTried] = useState(false);
+  const firstRef = useRef<HTMLInputElement>(null);
+  const lastRef = useRef<HTMLInputElement>(null);
+  const orgRef = useRef<HTMLInputElement>(null);
+
+  const firstProblem = personNameProblem(first, "first name");
+  const lastProblem = personNameProblem(last, "last name");
+  const orgProblem = organizationProblem(organization);
 
   useEffect(() => {
     if (!user) return;
@@ -51,7 +69,8 @@ export function OnboardingDialog() {
         organization?: string | null;
         display_name?: string | null;
       } | null;
-      const hasName = !!(row?.first_name?.trim() && row?.last_name?.trim());
+      // A stored name made only of spaces or invisible characters is no name.
+      const hasName = !!(tidyName(row?.first_name ?? "") && tidyName(row?.last_name ?? ""));
       if (!hasName) {
         // Pre-fill from OAuth metadata when available
         const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -61,11 +80,11 @@ export function OnboardingDialog() {
           row?.display_name?.trim() ||
           "";
         if (metaFull) {
-          const parts = metaFull.split(/\s+/);
-          setFirst(parts[0] ?? "");
-          setLast(parts.slice(1).join(" ") || "");
+          const parts = tidyName(metaFull).split(" ");
+          setFirst(clipName(parts[0] ?? "", PERSON_NAME_MAX_LENGTH));
+          setLast(clipName(parts.slice(1).join(" "), PERSON_NAME_MAX_LENGTH));
         }
-        setOrganization(row?.organization ?? "");
+        setOrganization(clipName(tidyName(row?.organization ?? ""), ORGANIZATION_MAX_LENGTH));
         setOpen(true);
       }
       setChecking(false);
@@ -78,14 +97,18 @@ export function OnboardingDialog() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  async function handleSave() {
-    if (!user) return;
-    const f = first.trim();
-    const l = last.trim();
-    if (!f || !l) {
-      toast.error("Please enter both first and last name");
+  async function handleSave(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!user || saving) return;
+    setTried(true);
+    const wrong = firstProblem ? firstRef : lastProblem ? lastRef : orgProblem ? orgRef : null;
+    if (wrong) {
+      wrong.current?.focus();
       return;
     }
+    const f = tidyName(first);
+    const l = tidyName(last);
+    const org = tidyName(organization);
     setSaving(true);
     try {
       const display = `${f} ${l}`;
@@ -94,7 +117,7 @@ export function OnboardingDialog() {
         first_name: f,
         last_name: l,
         display_name: display,
-        organization: organization.trim() || null,
+        organization: org || null,
       } as Record<string, unknown>;
       const { error } = await supabase
         .from("profiles")
@@ -135,46 +158,75 @@ export function OnboardingDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 pt-2">
+        <form className="space-y-4 pt-2" onSubmit={handleSave} noValidate>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="ob-first">First name *</Label>
               <Input
                 id="ob-first"
+                ref={firstRef}
                 autoFocus
+                autoComplete="given-name"
+                maxLength={PERSON_NAME_MAX_LENGTH}
                 value={first}
                 onChange={(e) => setFirst(e.target.value)}
+                onBlur={() => setFirst(tidyName(first))}
+                aria-invalid={tried && !!firstProblem}
+                aria-describedby={tried && firstProblem ? "ob-first-error" : undefined}
                 placeholder="Ada"
               />
+              {tried && firstProblem && <FieldError id="ob-first-error">{firstProblem}</FieldError>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ob-last">Last name *</Label>
               <Input
                 id="ob-last"
+                ref={lastRef}
+                autoComplete="family-name"
+                maxLength={PERSON_NAME_MAX_LENGTH}
                 value={last}
                 onChange={(e) => setLast(e.target.value)}
+                onBlur={() => setLast(tidyName(last))}
+                aria-invalid={tried && !!lastProblem}
+                aria-describedby={tried && lastProblem ? "ob-last-error" : undefined}
                 placeholder="Lovelace"
               />
+              {tried && lastProblem && <FieldError id="ob-last-error">{lastProblem}</FieldError>}
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ob-org">Organization (optional)</Label>
             <Input
               id="ob-org"
+              ref={orgRef}
+              autoComplete="organization"
+              maxLength={ORGANIZATION_MAX_LENGTH}
               value={organization}
               onChange={(e) => setOrganization(e.target.value)}
+              onBlur={() => setOrganization(tidyName(organization))}
+              aria-invalid={tried && !!orgProblem}
+              aria-describedby={tried && orgProblem ? "ob-org-error" : undefined}
               placeholder="Acme Inc."
             />
+            {tried && orgProblem && <FieldError id="ob-org-error">{orgProblem}</FieldError>}
           </div>
           <p className="text-xs text-muted-foreground">
             You can change this any time under <span className="font-medium">Account</span>.
           </p>
-          <Button className="w-full" onClick={handleSave} disabled={saving}>
+          <Button type="submit" className="w-full" disabled={saving}>
             {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             Continue
           </Button>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} role="alert" className="text-xs text-destructive">
+      {children}
+    </p>
   );
 }

@@ -10,6 +10,8 @@
 // in the spec that neither uses (bulk, sorting, ETags, complex filters) is
 // declared unsupported in ServiceProviderConfig rather than half-built.
 
+import { PERSON_NAME_MAX_LENGTH, clipName, tidyName } from "@/lib/personName";
+
 export const SCIM_TOKEN_PREFIX = "scim_";
 
 export const SCIM_CONTENT_TYPE = "application/scim+json";
@@ -134,6 +136,20 @@ function str(v: unknown): string | undefined {
 }
 
 /**
+ * A given or family name as the profile keeps it: tidied as the Account page
+ * tidies one, and cut to the length the database allows
+ * (20261221000000_profile_name_max_length), so a long name from the identity
+ * provider is stored rather than failing the sync. Cut here, where it is read,
+ * so the next sync of the same name compares equal and logs no change.
+ * Blank is no name.
+ */
+function namePart(v: unknown): string | null {
+  if (v == null) return null;
+  const tidy = clipName(tidyName(String(v)), PERSON_NAME_MAX_LENGTH);
+  return tidy || null;
+}
+
+/**
  * Read a User resource body (POST or PUT). `userName` is the email; when an
  * IdP sends a non-email userName (Entra can), the primary work email is used
  * as the account's email and userName is kept beside it. An email is
@@ -159,8 +175,8 @@ export function readScimUser(body: unknown): ScimUserInput & { email: string } {
   const name =
     b.name && typeof b.name === "object"
       ? {
-          givenName: str((b.name as Record<string, unknown>).givenName),
-          familyName: str((b.name as Record<string, unknown>).familyName),
+          givenName: namePart(str((b.name as Record<string, unknown>).givenName)) ?? undefined,
+          familyName: namePart(str((b.name as Record<string, unknown>).familyName)) ?? undefined,
           formatted: str((b.name as Record<string, unknown>).formatted),
         }
       : undefined;
@@ -263,17 +279,16 @@ export function applyUserPatch(current: ScimUserState, ops: ScimPatchOp[]): Scim
         next.displayName = value == null ? null : String(value);
         return;
       case "name.givenname":
-        next.givenName = value == null ? null : String(value);
+        next.givenName = namePart(value);
         return;
       case "name.familyname":
-        next.familyName = value == null ? null : String(value);
+        next.familyName = namePart(value);
         return;
       case "name": {
         if (value && typeof value === "object") {
           const n = value as Record<string, unknown>;
-          if ("givenName" in n) next.givenName = n.givenName == null ? null : String(n.givenName);
-          if ("familyName" in n)
-            next.familyName = n.familyName == null ? null : String(n.familyName);
+          if ("givenName" in n) next.givenName = namePart(n.givenName);
+          if ("familyName" in n) next.familyName = namePart(n.familyName);
         }
         return;
       }
