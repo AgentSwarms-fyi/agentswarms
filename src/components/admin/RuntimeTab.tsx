@@ -50,6 +50,7 @@ import {
   type SettingSource,
 } from "@/utils/notebookRuntimeAdmin.functions";
 import { settingsPatch } from "@/lib/runtimeSettingsPatch";
+import { durationWords } from "@/lib/statementRun";
 import { reportFailure } from "@/lib/silentFailureNet";
 import { RUNTIME_TABS } from "./runtimeTabs";
 import { RuntimeTabId } from "./runtimeTabs";
@@ -92,11 +93,14 @@ type FieldSource = {
   /** Reset was pressed and is not saved yet. */
   resetPending: boolean;
   onReset: () => void;
+  /** How a person reads the fallback, where a bare number is not it (seconds). */
+  words?: (n: number) => string;
 };
 
 function SourceLine({ s, fallbackFrom }: { s: FieldSource; fallbackFrom: "env" | "default" }) {
   // FOUND IN THE UI TEST (R550): "the built-in 2000000", unformatted.
-  const n = s.fallback.toLocaleString();
+  // FOUND IN THE R699 UI TEST: "Reset to the built-in 7200", meaning 2 hours.
+  const n = s.words ? s.words(s.fallback) : s.fallback.toLocaleString();
   const back = fallbackFrom === "env" ? `${n} from ${s.envName}` : `the built-in ${n}`;
   if (s.resetPending) {
     return <p className="text-[10px] text-amber-700 dark:text-amber-400">Reset on save: {back}</p>;
@@ -808,6 +812,20 @@ export function RuntimeTab({
                     ? `More than the ${state.host.cpus} CPU this host reports`
                     : null
                 }
+              />
+              <NumberField
+                label="Longest read (seconds)"
+                value={form.lakehouse_query_timeout_seconds}
+                onChange={(n) => set("lakehouse_query_timeout_seconds", n)}
+                source={{ ...src("lakehouse_query_timeout_seconds"), words: durationWords }}
+                hint={`A SELECT run from the Lakehouse Query editor stops after ${durationWords(form.lakehouse_query_timeout_seconds)}. At most a day.`}
+              />
+              <NumberField
+                label="Longest write (seconds)"
+                value={form.lakehouse_write_timeout_seconds}
+                onChange={(n) => set("lakehouse_write_timeout_seconds", n)}
+                source={{ ...src("lakehouse_write_timeout_seconds"), words: durationWords }}
+                hint={`An INSERT, CREATE TABLE … AS or other write run from the Query editor stops after ${durationWords(form.lakehouse_write_timeout_seconds)}, and nothing of it is applied. At most a day.`}
               />
               {/*
                 THE MULTIPLIER, SPELLED OUT. The engine lives in each app PROCESS

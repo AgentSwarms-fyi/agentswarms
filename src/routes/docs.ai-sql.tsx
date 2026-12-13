@@ -158,6 +158,17 @@ SELECT *, ai_classify(region, 'americas, emea, apac') AS zone FROM analytics.rev
         feed each other; a nested <C>ai_summarize(ai_translate(...))</C> takes one more.
       </P>
       <P>
+        A statement that writes, such as <C>CREATE TABLE … AS</C> or <C>INSERT … SELECT</C>, runs
+        each pass inside a transaction and keeps only the pass that had every answer, so the table
+        is built once and every row holds its answer. <strong>Cancel</strong> on the Query tab, or
+        the statement&apos;s time limit, also stops it while the model is being asked: no more calls
+        are made and nothing is written. The time limit is the one for{" "}
+        <DocLink to="/docs/lakehouse/querying" hash="long">
+          a long statement
+        </DocLink>
+        , with 10 more minutes for the model calls.
+      </P>
+      <P>
         Answers are cached per user and per model for the cache's lifetime (30 days by default), so
         the same call costs once: re-running a query, or a dashboard built on it, is free, and a
         user never reads an answer they could not have asked for themselves. Distinct inputs are

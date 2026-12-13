@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   FieldList,
@@ -11,6 +12,7 @@ import {
   Prereqs,
   Shot,
   Steps,
+  Table,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/lakehouse_/querying")({
@@ -20,7 +22,7 @@ export const Route = createFileRoute("/docs/lakehouse_/querying")({
       {
         name: "description",
         content:
-          "Querying files already in your data lake, making queries fast, and running a query on a Spark cluster.",
+          "Querying files already in your data lake, running a statement that takes minutes or hours, making queries fast, and running a query on a Spark cluster.",
       },
       { property: "og:title", content: "Querying the lakehouse — AgentSwarms Documentation" },
       { property: "og:description", content: "The data lake in place, fast queries, and Spark." },
@@ -39,7 +41,7 @@ function LakehouseQueryingPage() {
       <DocsHeader
         eyebrow="Data & analytics"
         title="Querying the lakehouse"
-        description="Querying files already in your data lake, making queries fast, and running a query on a Spark cluster."
+        description="Querying files already in your data lake, running a statement that takes minutes or hours, making queries fast, and running a query on a Spark cluster."
       />
       <P>
         Part of the <DocLink to="/docs/lakehouse">Lakehouse</DocLink> guide. Getting answers out of
@@ -131,6 +133,105 @@ function LakehouseQueryingPage() {
           },
         ]}
       />
+
+      <H2 id="long">Running a long statement</H2>
+      <P>
+        A statement run from the <strong>Query</strong> tab runs on the server, not inside your
+        browser&apos;s request, so it may take as long as its time limit allows: a{" "}
+        <C>CREATE TABLE … AS</C> that builds a table of billions of rows, an <C>INSERT … SELECT</C>{" "}
+        that copies a year of events, or a heavy read. A quick statement answers exactly as before.
+        One still going after a few seconds shows <strong>Running</strong> beside the{" "}
+        <strong>Run</strong> button, with a clock and <strong>Cancel</strong>.
+      </P>
+      <Shot
+        src="/docs-shots/lakehouse/long-statement.png"
+        alt="The Query tab running a CREATE TABLE … AS statement: the Run button spins, and beside it Running · 1 min 5 s with a Cancel button"
+        width={800}
+        height={328}
+        caption="A long write on the Query tab. The clock counts from when you pressed Run; Cancel stops it and nothing of it is applied."
+      />
+      <Steps
+        items={[
+          {
+            title: "Write the statement and run it",
+            body: (
+              <>
+                On the <strong>Lakehouse</strong> page, open the <strong>Query</strong> tab, write
+                one statement and press <strong>Run</strong> (or Ctrl+Enter). Building a table from
+                another is one statement; an example is below.
+              </>
+            ),
+          },
+          {
+            title: "Leave it running if you like",
+            body: (
+              <>
+                The statement keeps running if you switch to another tab of the page, open another
+                page, or reload, even in its first seconds. Coming back to the{" "}
+                <strong>Query</strong> tab in the same browser picks the wait back up: the statement
+                is back in the editor, and the clock shows how long it has been running. The result
+                of the statement before is hidden while it runs. If your connection drops as you
+                press <strong>Run</strong>, the page asks the server about the statement instead of
+                calling it failed; when the server never got it, the page says nothing ran.
+              </>
+            ),
+          },
+          {
+            title: "Read how it ended",
+            body: (
+              <>
+                A read shows its rows in the grid, up to 10,000. A write shows the rows it wrote,
+                and the table list refreshes. <strong>History</strong> keeps every statement with
+                how long it took; one you cancelled is marked <em>cancelled</em>, and one stopped at
+                its limit <em>stopped</em>, where a statement that failed is marked <em>error</em>.
+                Hover a row for what it said.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Code lang="Build a large table in one statement">{`CREATE TABLE analytics.events_2026 AS
+SELECT event_id, user_id, event_type, occurred_at
+FROM raw_lake.events
+WHERE occurred_at >= TIMESTAMP '2026-01-01'`}</Code>
+      <P>
+        An <C>ORDER BY</C> here does not decide how the new table&apos;s files are laid out: the
+        engine writes rows as its threads hand them over. To make later reads open fewer files, give
+        the table a partition or a layout once it exists (see{" "}
+        <DocLink to="/docs/lakehouse/querying" hash="fast">
+          Making queries fast
+        </DocLink>
+        ).
+      </P>
+      <Table
+        headers={["Limit", "Default", "Where to change it"]}
+        rows={[
+          [
+            "Longest read (a SELECT)",
+            "10 minutes",
+            "Admin → Developer runtime → Data platform, or LAKEHOUSE_QUERY_TIMEOUT_SECONDS",
+          ],
+          [
+            "Longest write (INSERT, CREATE TABLE … AS, UPDATE, DELETE, …)",
+            "2 hours",
+            "Admin → Developer runtime → Data platform, or LAKEHOUSE_WRITE_TIMEOUT_SECONDS",
+          ],
+          ["Statements one person may have running at once", "3", "Fixed"],
+        ]}
+      />
+      <P>
+        Either limit can be set up to a day. A statement that calls{" "}
+        <DocLink to="/docs/ai-sql">AI functions</DocLink> gets 10 more minutes for its model calls.
+        A statement past its limit is stopped, and the message says how long it ran and where the
+        limit is set. Other places that query the lakehouse, such as dashboards, Sheets and agents,
+        keep their own shorter limits, because someone is waiting on each answer.
+      </P>
+      <Callout kind="info" title="A write is applied whole or not at all">
+        Cancel, the time limit and a server restart all stop a write before it commits, and a write
+        that does not commit leaves the table exactly as it was. If the server running a statement
+        restarts, for an upgrade for example, the Query tab says it stopped before it reported back:
+        look at the table to see whether the write is there, then run it again if it is not.
+      </Callout>
 
       <H2 id="fast">Making queries fast</H2>
       <P>

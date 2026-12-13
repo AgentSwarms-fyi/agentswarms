@@ -578,7 +578,7 @@ function maintenanceOf(tables: unknown): { t: SparkQueryTable; m: IcebergMainten
 
 async function recordHistory(
   row: { user_id: string; sql: string; tables?: unknown },
-  status: "ok" | "error",
+  status: "ok" | "error" | "cancelled",
   rowCount: number | null,
   durationMs: number,
   error?: string,
@@ -592,6 +592,7 @@ async function recordHistory(
     engine: "spark",
     sql: row.sql,
     ok: status === "ok",
+    stopped: status === "cancelled" ? "cancel" : null,
     error: error ? redactLakehouseSecrets(error) : null,
     rowCount,
     durationMs,
@@ -1159,7 +1160,8 @@ export async function cancelSparkQuery(userId: string, id: string): Promise<bool
   }
   const { releaseSparkCluster } = await import("@/utils/etl/sparkCluster.server");
   await releaseSparkCluster(row.spark_cluster_ref).catch(() => {});
-  await recordHistory(row, "error", null, elapsedSince(row.created_at), "cancelled");
+  // Cancelled, not failed (it was filed as an error until R699's UI test).
+  await recordHistory(row, "cancelled", null, elapsedSince(row.created_at), "Cancelled.");
   return true;
 }
 

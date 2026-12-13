@@ -449,7 +449,7 @@ ORDER  BY 1;`}</Code>
           },
           {
             name: "Failed only",
-            body: "Shows only queries that ended in an error. Pressed again, it shows them all.",
+            body: "Shows only queries that ended in an error. A statement you cancelled, or one stopped at its time limit, did not fail, so it is not among them. Pressed again, it shows them all.",
             default: "Off",
           },
           {
@@ -479,7 +479,7 @@ ORDER  BY 1;`}</Code>
           ],
           [
             "SQL",
-            "The query on one line, and for a failed one the error under it. Click to open the row",
+            "The query on one line; under it, the error for a failed one, or in grey what a statement cancelled or stopped at its time limit said. Click to open the row",
           ],
           ["Rows", "Rows returned, or a dash when the engine did not say"],
           ["Time", "How long it ran"],
@@ -488,7 +488,8 @@ ORDER  BY 1;`}</Code>
         ]}
       />
       <P>
-        An open row shows the whole SQL, then whichever of these apply: the <em>Error</em>, the{" "}
+        An open row shows the whole SQL, then whichever of these apply: the <em>Error</em>, or{" "}
+        <em>Stopped</em> for a statement cancelled or stopped at its limit, the{" "}
         <em>Warehouse cost</em> with the price it was estimated at, <em>AI in SQL</em>, the{" "}
         <em>Engine&apos;s query id</em> to look it up in the warehouse&apos;s own console, and{" "}
         <em>Started by</em> when someone you share a connection with ran it on yours.{" "}

@@ -423,7 +423,11 @@ export async function runLocalSqlDuckDB(
       ? (
           await (
             await import("@/utils/aiSql/run.server")
-          ).runWithAiSql(connection, opts.aiUserId!, safeSql, execute, { auditVia: "local_engine" })
+          ).runWithAiSql(connection, opts.aiUserId!, safeSql, execute, {
+            auditVia: "local_engine",
+            // Out of time while the model answers: no more calls, no next pass.
+            stopped: () => timedOut,
+          })
         ).result
       : await execute();
     const columns = result.columnNames();

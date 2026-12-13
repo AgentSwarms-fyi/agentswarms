@@ -412,7 +412,11 @@ function LakehouseDocsPage() {
           ],
           ["Threads", "4", "Admin → Developer runtime → Data platform, or LAKEHOUSE_THREADS"],
           ["Disk it may spill to", "20GB", "LAKEHOUSE_SPILL_LIMIT"],
-          ["Time before it is stopped", "60 seconds", "Fixed for the Query tab"],
+          [
+            "Time before a Query tab statement is stopped",
+            "10 minutes for a read, 2 hours for a write",
+            "Admin → Developer runtime → Data platform; see Running a long statement",
+          ],
           ["Rows shown in the grid", "10,000", "Fixed; the query itself reads everything it needs"],
         ]}
       />

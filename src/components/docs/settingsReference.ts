@@ -3615,6 +3615,26 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "LAKEHOUSE_QUERY_TIMEOUT_SECONDS",
+                "line": "# LAKEHOUSE_QUERY_TIMEOUT_SECONDS=600",
+                "note": "a SELECT: 10 minutes"
+              },
+              {
+                "name": "LAKEHOUSE_WRITE_TIMEOUT_SECONDS",
+                "line": "# LAKEHOUSE_WRITE_TIMEOUT_SECONDS=7200",
+                "note": "INSERT, CREATE TABLE ... AS, UPDATE, ...: 2 hours"
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "How long a statement run from the Lakehouse Query editor may take, in seconds; at most 86400 (a day). The editor runs it on the server and checks on it, so no proxy or load balancer cuts it. A write that is stopped rolls back. Admin -> Developer runtime -> Data platform overrides these."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "LAKEHOUSE_SPARK_QUERY_MINUTES",
                 "line": "# LAKEHOUSE_SPARK_QUERY_MINUTES=30",
                 "note": ""

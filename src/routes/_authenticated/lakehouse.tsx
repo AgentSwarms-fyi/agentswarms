@@ -109,6 +109,19 @@ import { LakeFileInput, LakeUploadProgressBar } from "@/components/lakehouse/Lak
 import { useLakeUploadFile } from "@/components/lakehouse/useLakeUploadFile";
 import { parseModelChoice } from "@/utils/providers/modelChoice";
 import {
+  LIVE_RUN_KEY,
+  NO_ANSWER_GRACE_MS,
+  NO_ANSWER_NOTHING_RAN,
+  durationWords,
+  elapsedWords,
+  isNoAnswer,
+  newRunId,
+  nextCheckMs,
+  parseLiveRun,
+  type LiveRun,
+} from "@/lib/statementRun";
+import { isStoppedStatus, STOPPED_LABELS, STOPPED_TITLES } from "@/lib/queryLog";
+import {
   createLakehouseSchema,
   createLakehouseTable,
   dropLakehouseSchema,
@@ -144,6 +157,9 @@ import {
   type LakehouseMatview,
   type LakehouseProfile,
   runLakehouseQuery,
+  startLakehouseStatement,
+  getLakehouseStatement,
+  cancelLakehouseStatement,
   type LakehouseOverview,
   type LakehouseTableDetail,
   type LakehouseTableSummary,
@@ -679,12 +695,61 @@ function QueryTab({
 }) {
   const { session } = useAuth();
   const token = session?.access_token ?? "";
+  const userId = session?.user?.id ?? "";
   // A Spark query can be polled for minutes, across a session refresh (R271).
   const { tokenRef } = useTokenRef(token);
-  const runFn = useServerFn(runLakehouseQuery);
+  const startFn = useServerFn(startLakehouseStatement);
+  const checkFn = useServerFn(getLakehouseStatement);
+  const cancelRunFn = useServerFn(cancelLakehouseStatement);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<LakehouseResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A calm word about how a run ended without rows: cancelled, or finished while away. */
+  const [notice, setNotice] = useState<string | null>(null);
+  // R699: the statement this editor follows on the server. Kept in the
+  // browser too, so switching tabs or reloading picks the wait back up.
+  const [liveRun, setLiveRunState] = useState<LiveRun | null>(null);
+  const setLiveRun = (r: LiveRun) => {
+    setLiveRunState(r);
+    try {
+      localStorage.setItem(LIVE_RUN_KEY, JSON.stringify(r));
+    } catch {
+      /* private mode: the wait lasts as long as this tab shows it */
+    }
+  };
+  // Forget a run that ended, and only that one: another browser tab may have
+  // started a later run since, and it is that run a reload has to find.
+  const endLiveRun = (id: string) => {
+    setLiveRunState(null);
+    try {
+      const raw = localStorage.getItem(LIVE_RUN_KEY);
+      if (raw && (JSON.parse(raw) as { id?: unknown }).id === id) {
+        localStorage.removeItem(LIVE_RUN_KEY);
+      }
+    } catch {
+      /* private mode, or not ours to read: nothing to forget */
+    }
+  };
+  const [cancelling, setCancelling] = useState(false);
+  const cancelAsked = useRef(false);
+  // Leaving the tab stops the waiting, never the statement. So does a reload
+  // or a link away: the browser can still report the cut-off first reply as a
+  // failed request while the page goes, and a page that is going must not
+  // decide how the run ended (the reloaded page picks it up).
+  const shown = useRef<AbortController>(new AbortController());
+  useEffect(() => {
+    const ac = new AbortController();
+    shown.current = ac;
+    const leaving = (e: PageTransitionEvent) => {
+      // Kept for Back (persisted): the page resumes as it was, waits included.
+      if (!e.persisted) ac.abort();
+    };
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      ac.abort();
+    };
+  }, []);
   // Where the statement runs. Spark is offered only when the deployment has
   // an endpoint or a per-job provider; a SELECT sent there is polled until
   // its rows land, the same way a training job is.
@@ -725,10 +790,10 @@ function QueryTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
   useEffect(() => {
-    if (!sparkJob) return;
+    if (!sparkJob && !liveRun) return;
     const t = setInterval(() => bump((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [sparkJob]);
+  }, [sparkJob, liveRun]);
   const [nl, setNl] = useState("");
   const profileFn = useServerFn(profileLakehouseQuery);
   const [profile, setProfile] = useState<LakehouseProfile | null>(null);
@@ -755,30 +820,185 @@ function QueryTab({
     }
   };
 
+  /**
+   * Check on a run until it ends (R699). Resolves with its rows, or with a
+   * word about how it ended without them; rejects with why it failed, or
+   * quietly with "left" when this tab stops being shown.
+   */
+  const follow = async (
+    live: LiveRun,
+    signal: AbortSignal,
+    afterNoAnswer = false,
+  ): Promise<{ result: LakehouseResult } | { notice: string }> => {
+    let failures = 0;
+    const since = Date.now();
+    for (;;) {
+      await new Promise((r) => setTimeout(r, nextCheckMs(Date.now() - live.startedAt)));
+      if (signal.aborted) throw new Error("left");
+      let v;
+      try {
+        v = await checkFn({ data: { access_token: tokenRef.current, id: live.id } });
+        failures = 0;
+      } catch (e) {
+        // One failed check is not the statement ending (R222).
+        if (++failures < 5) continue;
+        throw new Error(
+          `Could not check on the statement (${(e as Error).message}). It may still be running; History shows it when it ends.`,
+        );
+      }
+      if (signal.aborted) throw new Error("left");
+      if (!v) {
+        if (!afterNoAnswer) throw new Error("The server has no record of this statement.");
+        // A busy server may not have written the run's row yet: give it a moment.
+        if (Date.now() - since < NO_ANSWER_GRACE_MS) continue;
+        throw new Error(NO_ANSWER_NOTHING_RAN);
+      }
+      if (v.status === "running") continue;
+      if (v.status === "succeeded") {
+        if (v.result) return { result: v.result };
+        // Answered to a page that was gone: the rows went with it.
+        return {
+          notice: `It finished in ${elapsedWords(v.duration_ms ?? 0)} while this tab was away.${v.kind === "select" ? " Run it again to see its rows." : ""}`,
+        };
+      }
+      if (v.status === "cancelled") return { notice: v.error ?? "Cancelled." };
+      throw new Error(v.error ?? "The statement failed.");
+    }
+  };
+
+  /** Show how a run ended, whichever way it was started or picked back up. */
+  const settleRun = async (
+    live: LiveRun,
+    ending: Promise<{ result: LakehouseResult } | { notice: string }>,
+  ) => {
+    const signal = shown.current.signal;
+    let left = false;
+    try {
+      const end = await ending;
+      if ("result" in end) setResult(end.result);
+      else {
+        setResult(null);
+        setNotice(end.notice);
+      }
+      // FOUND IN R683: a CREATE, ALTER or DROP run here left the table list
+      // as it was, so a renamed table kept its old name there until Refresh.
+      if (!onlyReads(live.sql)) onDataChanged();
+    } catch (e) {
+      const message = (e as Error).message;
+      if (message === "left" || signal.aborted) {
+        left = true;
+        return;
+      }
+      setResult(null);
+      // Stopped on request is an answer, not a failure.
+      if (cancelAsked.current && /^Cancelled/.test(message)) setNotice(message);
+      else setError(message);
+    } finally {
+      if (!left && !signal.aborted) {
+        endLiveRun(live.id);
+        setRunning(false);
+        setCancelling(false);
+      }
+    }
+  };
+
+  // Pick a run back up after the tab was switched away or the page reloaded.
+  // Keyed on who is signed in, not on the token (R125): checks read the
+  // token through tokenRef, so a session refresh changes nothing here.
+  useEffect(() => {
+    if (!userId || !tokenRef.current) return;
+    let saved: LiveRun | null = null;
+    try {
+      saved = parseLiveRun(localStorage.getItem(LIVE_RUN_KEY), userId);
+    } catch {
+      saved = null;
+    }
+    if (!saved || liveRun) return;
+    // A reload empties the editor: show the statement that is running there.
+    // FOUND IN THE R699 UI TEST: "Running · 36 s" above an empty editor.
+    if (!sql.trim()) setSql(saved.sql);
+    setRunning(true);
+    setLiveRunState(saved);
+    void settleRun(saved, follow(saved, shown.current.signal));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  const cancelRun = async () => {
+    const live = liveRun;
+    if (!live) return;
+    cancelAsked.current = true;
+    setCancelling(true);
+    try {
+      let { cancelled } = await cancelRunFn({
+        data: { access_token: tokenRef.current, id: live.id },
+      });
+      // The first second of a run: its row may not be written yet.
+      if (!cancelled) {
+        await new Promise((r) => setTimeout(r, 1000));
+        ({ cancelled } = await cancelRunFn({
+          data: { access_token: tokenRef.current, id: live.id },
+        }));
+      }
+      if (!cancelled) setCancelling(false);
+    } catch (e) {
+      setCancelling(false);
+      toast.error((e as Error).message);
+    }
+  };
+
   // One run at a time, from the button or from Ctrl+Enter (R211): the
   // button's disabled={running} never reached the keyboard, and one INSERT
   // with two quick Ctrl+Enters wrote two rows.
   const run = useSingleFlight(async (statement?: string) => {
     const s = (statement ?? sql).trim();
-    if (!s) return;
+    if (!s || liveRun) return;
     setRunning(true);
     setError(null);
+    setNotice(null);
     setProfile(null);
-    try {
-      const res =
-        engine === "spark"
-          ? await runOnSpark(s)
-          : await runFn({ data: { access_token: token, sql: s } });
-      setResult(res);
-      // FOUND IN R683: a CREATE, ALTER or DROP run here left the table list
-      // as it was, so a renamed table kept its old name there until Refresh.
-      if (!onlyReads(s)) onDataChanged();
-    } catch (e) {
-      setResult(null);
-      setError((e as Error).message);
-    } finally {
-      setRunning(false);
+    cancelAsked.current = false;
+    if (engine === "spark") {
+      try {
+        setResult(await runOnSpark(s));
+        if (!onlyReads(s)) onDataChanged();
+      } catch (e) {
+        setResult(null);
+        setError((e as Error).message);
+      } finally {
+        setRunning(false);
+      }
+      return;
     }
+    // The lakehouse engine: a quick statement answers in the first reply, a
+    // longer one is handed back and followed until it ends (R699).
+    const live: LiveRun = { id: newRunId(), userId, startedAt: Date.now(), sql: s };
+    setLiveRun(live);
+    const signal = shown.current.signal;
+    await settleRun(
+      live,
+      startFn({ data: { access_token: token, id: live.id, sql: s } }).then(
+        (first) => {
+          if (first.status === "succeeded") return { result: first.result };
+          const handedBack = { ...live, limitSeconds: first.limit_seconds };
+          if (!signal.aborted) setLiveRun(handedBack);
+          else {
+            // Left while the first reply was on its way: remember the limit for the tab that picks it up.
+            try {
+              localStorage.setItem(LIVE_RUN_KEY, JSON.stringify(handedBack));
+            } catch {
+              /* nothing to keep it in */
+            }
+          }
+          return follow(handedBack, signal);
+        },
+        (e: unknown) => {
+          // No answer is not an ending: the server may have the statement
+          // running. Ask it by id; it says if it never got the statement.
+          if (!isNoAnswer(e)) throw e;
+          return follow(live, signal, true);
+        },
+      ),
+    );
   });
 
   // One draft at a time, from the button or from Enter (R211).
@@ -819,6 +1039,12 @@ function QueryTab({
       "lakehouse-result",
     );
   };
+
+  // The Running line shows once a statement has gone two seconds. From then
+  // the result on screen is the previous statement's: hide it, so its row
+  // count never sits beside the clock as if the running one had answered.
+  // FOUND IN THE R699 UI TEST: "Running · 8 s · Cancel · 1 row(s) · 311 ms".
+  const runShown = !!liveRun && Date.now() - liveRun.startedAt >= 2000;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -888,7 +1114,7 @@ function QueryTab({
                 </SelectContent>
               </Select>
             )}
-            <Button onClick={() => void run()} disabled={running || !sql.trim()}>
+            <Button onClick={() => void run()} disabled={running || !!liveRun || !sql.trim()}>
               {running ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
               ) : (
@@ -922,6 +1148,29 @@ function QueryTab({
             </Button>
             <SaveMatviewDialog sql={sql} onSaved={onDataChanged} />
             <AiFunctionsReference onInsert={(example) => setSql(example)} />
+            {liveRun && runShown && (
+              <span
+                data-testid="statement-running"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                title={
+                  liveRun.limitSeconds
+                    ? `Runs on the server, so you can leave this page and come back. It stops after ${durationWords(liveRun.limitSeconds)}.`
+                    : "Runs on the server, so you can leave this page and come back."
+                }
+              >
+                {cancelling ? "Cancelling" : "Running"} ·{" "}
+                <span className="tabular-nums">{elapsedWords(Date.now() - liveRun.startedAt)}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-xs"
+                  disabled={cancelling}
+                  onClick={() => void cancelRun()}
+                >
+                  Cancel
+                </Button>
+              </span>
+            )}
             {sparkJob && (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Flame className="h-3.5 w-3.5 text-orange-500" />
@@ -941,10 +1190,13 @@ function QueryTab({
                 </Button>
               </span>
             )}
-            {result && (
+            {result && !runShown && (
               <>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  {result.row_count.toLocaleString()} row(s) · {result.duration_ms} ms
+                  {result.row_count.toLocaleString()} row(s) ·{" "}
+                  {result.duration_ms >= 10_000
+                    ? elapsedWords(result.duration_ms)
+                    : `${result.duration_ms} ms`}
                   {result.truncated ? " · truncated" : ""}
                   {result.cached && (
                     <Badge
@@ -985,6 +1237,11 @@ function QueryTab({
           {error && (
             <p className="whitespace-pre-wrap rounded-md bg-red-500/10 p-2 font-mono text-xs text-red-500">
               {error}
+            </p>
+          )}
+          {notice && (
+            <p data-testid="statement-notice" className="text-xs text-muted-foreground">
+              {notice}
             </p>
           )}
         </CardContent>
@@ -1030,7 +1287,7 @@ function QueryTab({
           </pre>
         </div>
       )}
-      {result && (
+      {result && !runShown && (
         <div className="min-h-0 flex-1">
           <ResultGrid result={result} fill />
         </div>
@@ -1704,12 +1961,26 @@ function HistoryTab({ onPick }: { onPick: (sql: string) => void }) {
             key={h.id}
             className="flex w-full items-center gap-3 rounded-md border px-2 py-1.5 text-left hover:bg-muted"
             onClick={() => onPick(h.sql)}
+            title={h.status === "ok" ? undefined : (h.error ?? undefined)}
           >
+            {/* R701: a Cancel, or a stop at the time limit, ended as asked: a
+                quiet badge, not the red one an error gets. */}
             <Badge
-              variant={h.status === "ok" ? "secondary" : "destructive"}
-              className="w-14 justify-center text-[10px]"
+              variant={
+                h.status === "ok"
+                  ? "secondary"
+                  : isStoppedStatus(h.status)
+                    ? "outline"
+                    : "destructive"
+              }
+              className="w-[4.5rem] justify-center text-[10px]"
+              title={isStoppedStatus(h.status) ? STOPPED_TITLES[h.status] : undefined}
             >
-              {h.status === "ok" ? h.kind : "error"}
+              {h.status === "ok"
+                ? h.kind
+                : isStoppedStatus(h.status)
+                  ? STOPPED_LABELS[h.status]
+                  : "error"}
             </Badge>
             {h.engine === "spark" && (
               <Badge variant="outline" className="text-[10px]" title="Ran on the Spark cluster">

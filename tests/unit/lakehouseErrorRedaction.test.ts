@@ -159,7 +159,8 @@ describe("describeMissingDataFile", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/utils/lakehouse/core.server.ts", "utf8");
     const m =
-      /const (\w+) = \(e as Error\)\.message;([\s\S]{0,800}?)record\("error", null, message\)/.exec(
+      // R701: the status is the run's own (a stopped statement is not an error).
+      /const (\w+) = \(e as Error\)\.message;([\s\S]{0,800}?)record\((?:"error"|queryStatusOf\(\{ ok: false, stopped \}\)), null, message\)/.exec(
         src,
       );
     expect(m).not.toBeNull();

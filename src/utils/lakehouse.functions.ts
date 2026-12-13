@@ -32,6 +32,13 @@ import {
   startSparkQuery,
   type SparkQueryView,
 } from "@/utils/lakehouse/sparkQuery.server";
+import {
+  cancelStatementRun,
+  getStatementRun,
+  startStatementRun,
+  type StartedStatement,
+  type StatementRunView,
+} from "@/utils/lakehouse/statementRuns.server";
 import { callerFailure } from "@/utils/callerLookup.server";
 import {
   MAX_PARTITION_KEYS,
@@ -370,6 +377,7 @@ export const listLakehouseHistory = createServerFn({ method: "POST" })
         id: number;
         sql: string;
         kind: string;
+        /** ok, error, or (R701) cancelled or timeout for a statement stopped on purpose. */
         status: string;
         row_count: number | null;
         duration_ms: number | null;
@@ -378,13 +386,15 @@ export const listLakehouseHistory = createServerFn({ method: "POST" })
         created_at: string;
         /** duckdb — this worker's engine — or spark. */
         engine: string;
+        /** What it said when it did not finish. */
+        error: string | null;
       }[];
     }> => {
       const userId = await resolveCaller(data.access_token);
       const { data: rows } = await supabaseAdmin
         .from("lakehouse_query_history")
         .select(
-          "id, sql, kind, status, row_count, duration_ms, cached, retries, created_at, engine",
+          "id, sql, kind, status, row_count, duration_ms, cached, retries, created_at, engine, error",
         )
         .eq("user_id", userId)
         .order("id", { ascending: false })
@@ -443,6 +453,48 @@ export const cancelLakehouseSparkQuery = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ cancelled: boolean }> => {
     const userId = await resolveCaller(data.access_token);
     return { cancelled: await cancelSparkQuery(userId, data.id) };
+  });
+
+// ── Statements that outlast a request (R699) ───────────────────────────────
+
+/**
+ * Run a statement from the Query editor. A quick one answers here, as
+ * runLakehouseQuery does; a longer one carries on on the server and is
+ * checked with getLakehouseStatement. The page chooses the id, so its Cancel
+ * works before this reply arrives.
+ */
+export const startLakehouseStatement = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        id: z.string().uuid("The run id must be a UUID"),
+        sql: z.string().min(1).max(50_000),
+        row_cap: z.number().int().min(1).max(100_000).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<StartedStatement> => {
+    const userId = await resolveCaller(data.access_token);
+    return startStatementRun(userId, data.id, data.sql, { rowCap: data.row_cap });
+  });
+
+export const getLakehouseStatement = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }): Promise<StatementRunView | null> => {
+    const userId = await resolveCaller(data.access_token);
+    return getStatementRun(userId, data.id);
+  });
+
+export const cancelLakehouseStatement = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }): Promise<{ cancelled: boolean }> => {
+    const userId = await resolveCaller(data.access_token);
+    return { cancelled: await cancelStatementRun(userId, data.id) };
   });
 
 // ── Schema lifecycle ────────────────────────────────────────────────────────

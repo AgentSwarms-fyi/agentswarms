@@ -3867,7 +3867,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/lakehouse/querying",
     "title": "Querying the lakehouse",
-    "description": "Querying files already in your data lake, making queries fast, and running a query on a Spark cluster.",
+    "description": "Querying files already in your data lake, running a statement that takes minutes or hours, making queries fast, and running a query on a Spark cluster.",
     "terms": [
       "CustomerID",
       "LAKEHOUSE_CLUSTER_FILE_BYTES",
@@ -3894,6 +3894,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "lake",
         "text": "Querying your data lake",
+        "level": 2
+      },
+      {
+        "id": "long",
+        "text": "Running a long statement",
         "level": 2
       },
       {
@@ -6601,6 +6606,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "LAKEHOUSE_DATA_URL",
       "LAKEHOUSE_MEMORY_LIMIT",
       "LAKEHOUSE_METADATA_CACHE",
+      "LAKEHOUSE_QUERY_TIMEOUT_SECONDS",
       "LAKEHOUSE_S3_CREDENTIALS",
       "LAKEHOUSE_S3_ENDPOINT",
       "LAKEHOUSE_S3_KEY_ID",
@@ -6620,6 +6626,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "LAKEHOUSE_THREADS",
       "LAKEHOUSE_UPLOAD_MAX_MB",
       "LAKEHOUSE_WRITE_RETRIES",
+      "LAKEHOUSE_WRITE_TIMEOUT_SECONDS",
       "LOCAL_ENGINE",
       "LOCAL_ENGINE_MEMORY_MB",
       "LOCAL_ENGINE_THREADS",

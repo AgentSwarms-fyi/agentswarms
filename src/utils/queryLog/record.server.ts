@@ -8,7 +8,13 @@
 // throws and never waits on the caller: a query that ran is never failed, or
 // slowed, by its record failing to land.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { queryLogRow, scanPricesFrom, estimateScanCost, type QueryRun } from "@/lib/queryLog";
+import {
+  estimateScanCost,
+  isStoppedStatus,
+  queryLogRow,
+  scanPricesFrom,
+  type QueryRun,
+} from "@/lib/queryLog";
 
 export type { QueryRun };
 
@@ -18,12 +24,22 @@ export function recordQueryRun(run: QueryRun): void {
   if (!run.userId) return;
   try {
     const row = queryLogRow(run);
-    void Promise.resolve(supabaseAdmin.from("query_log").insert(row)).then(
-      ({ error }) => {
-        if (error) console.warn("[query-log] not recorded:", error.message);
-      },
-      (e: unknown) => console.warn("[query-log] not recorded:", (e as Error)?.message ?? e),
-    );
+    const insert = (r: typeof row) => Promise.resolve(supabaseAdmin.from("query_log").insert(r));
+    void insert(row)
+      .then(({ error }) => {
+        // 23514: a database without migration 20261221000000 knows only ok
+        // and error. A stopped statement is still a record worth keeping.
+        if (error?.code === "23514" && isStoppedStatus(row.status)) {
+          return insert({ ...row, status: "error" });
+        }
+        return { error };
+      })
+      .then(
+        ({ error }) => {
+          if (error) console.warn("[query-log] not recorded:", error.message);
+        },
+        (e: unknown) => console.warn("[query-log] not recorded:", (e as Error)?.message ?? e),
+      );
   } catch (e) {
     console.warn("[query-log] not recorded:", (e as Error)?.message ?? e);
   }

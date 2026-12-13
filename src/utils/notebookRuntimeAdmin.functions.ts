@@ -47,6 +47,8 @@ export type NbRuntimeSettings = {
   batch_mem_limit_mb: number;
   lakehouse_memory_limit: string;
   lakehouse_threads: number;
+  lakehouse_query_timeout_seconds: number;
+  lakehouse_write_timeout_seconds: number;
   etl_max_concurrent_runs_per_user: number;
   etl_pipelines_per_sweep: number;
   ml_train_max_rows: number;
@@ -211,6 +213,8 @@ const DEFAULTS: NbRuntimeSettings = {
   batch_mem_limit_mb: 4096,
   lakehouse_memory_limit: "2GB",
   lakehouse_threads: 4,
+  lakehouse_query_timeout_seconds: 600,
+  lakehouse_write_timeout_seconds: 7200,
   etl_max_concurrent_runs_per_user: 3,
   etl_pipelines_per_sweep: 3,
   ml_train_max_rows: 2000000,
@@ -310,6 +314,8 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
           lakehouse_memory_limit:
             row.lakehouse_memory_limit ?? process.env.LAKEHOUSE_MEMORY_LIMIT?.trim() ?? "2GB",
           lakehouse_threads: row.lakehouse_threads ?? envThreads() ?? 4,
+          lakehouse_query_timeout_seconds: row.lakehouse_query_timeout_seconds ?? 600,
+          lakehouse_write_timeout_seconds: row.lakehouse_write_timeout_seconds ?? 7200,
           etl_max_concurrent_runs_per_user: row.etl_max_concurrent_runs_per_user ?? 3,
           etl_pipelines_per_sweep: row.etl_pipelines_per_sweep ?? 3,
           ml_train_max_rows: row.ml_train_max_rows ?? 2000000,
@@ -463,6 +469,22 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
           .max(32)
           .optional(),
         lakehouse_threads: z.number().int().min(1).nullable().optional(),
+        // A day at most: a timer past 24.8 days fires at once in Node, and a
+        // statement longer than a day belongs in a pipeline (R699).
+        lakehouse_query_timeout_seconds: z
+          .number()
+          .int()
+          .min(1, "The longest read must be at least 1 second")
+          .max(86_400, "The longest read is at most 86,400 seconds (a day)")
+          .nullable()
+          .optional(),
+        lakehouse_write_timeout_seconds: z
+          .number()
+          .int()
+          .min(1, "The longest write must be at least 1 second")
+          .max(86_400, "The longest write is at most 86,400 seconds (a day)")
+          .nullable()
+          .optional(),
         // ETL throughput.
         etl_max_concurrent_runs_per_user: z.number().int().min(1).nullable().optional(),
         etl_pipelines_per_sweep: z.number().int().min(1).nullable().optional(),
@@ -595,11 +617,13 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
       // R550 made editable can hit it, and only when a save changes one.
       // FOUND IN THE UI TEST: the refusal led with the database's own words.
       const column = /'([a-z0-9_]+)' column/.exec(error.message)?.[1];
+      // R699's two statement limits came in a later migration than R550's.
+      const migration = column?.startsWith("lakehouse_") ? "20261220000000" : "20261210000000";
       return {
         ok: false,
         error:
           error.code === "PGRST204"
-            ? `Nothing was saved: ${column ?? "this setting"} needs migration 20261210000000. Apply the latest migrations (npx supabase db push --remote), then save again.`
+            ? `Nothing was saved: ${column ?? "this setting"} needs migration ${migration}. Apply the latest migrations (npx supabase db push --remote), then save again.`
             : error.message,
       };
     }

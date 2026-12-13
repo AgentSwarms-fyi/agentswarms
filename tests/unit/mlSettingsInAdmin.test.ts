@@ -192,14 +192,23 @@ describe("found in the UI test", () => {
     // 'notebook_runtime_settings' in the schema cache".
     expect(admin).toContain("const column = /'([a-z0-9_]+)' column/.exec(error.message)?.[1];");
     expect(admin).toContain(
-      'Nothing was saved: ${column ?? "this setting"} needs migration 20261210000000.',
+      'Nothing was saved: ${column ?? "this setting"} needs migration ${migration}.',
+    );
+    // R699: the two statement limits name their own, later migration.
+    expect(admin).toContain(
+      'const migration = column?.startsWith("lakehouse_") ? "20261220000000" : "20261210000000";',
     );
   });
 
   it("a fallback reads as a number a person reads, and the hint points where it is", () => {
     // "Reset to the built-in 2000000"; "KSERVE_SCALE_TARGET below", which is
     // only below when KServe is on.
-    expect(tab).toContain("const n = s.fallback.toLocaleString();");
+    // A limit in seconds reads as a duration: "the built-in 2 hours" (R699),
+    // not "the built-in 7200".
+    expect(tab).toContain("const n = s.words ? s.words(s.fallback) : s.fallback.toLocaleString();");
+    for (const c of ["lakehouse_query_timeout_seconds", "lakehouse_write_timeout_seconds"]) {
+      expect(tab).toContain(`source={{ ...src("${c}"), words: durationWords }}`);
+    }
     expect(tab).not.toContain("KSERVE_SCALE_TARGET below");
   });
 });
@@ -257,7 +266,12 @@ describe("every setting is wired end to end", () => {
     // A column, a field that says where its value comes from, a validator that
     // can clear it, and its variable documented.
     expect(types).toContain(`          ${column}: number | null;`);
-    expect(tab).toContain(`source={src("${column}")}`);
+    // Its source, by itself or with how its fallback is worded.
+    expect(tab).toMatch(
+      new RegExp(
+        `source=\\{(?:src\\("${column}"\\)|\\{ \\.\\.\\.src\\("${column}"\\), words: \\w+ \\})\\}`,
+      ),
+    );
     expect(admin).toMatch(
       // One field's chain, however prettier wraps it, never running into the next.
       new RegExp(

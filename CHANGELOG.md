@@ -28,7 +28,33 @@ development branch and may be ahead of the latest tag.
   `LAKEHOUSE_UPLOAD_MAX_MB`) applies; any other stored value stays. To keep
   50 MB, set it again under Admin → Developer runtime → Data platform.
 
+- **Apply migration `20261220000000_lakehouse_statement_runs.sql`** (R699).
+  It adds the table a long Query tab statement is followed through, and
+  the two editor time limits under Admin → Developer runtime. Until it is
+  applied, the Query tab runs each statement inside the request as before.
+
+- **Apply migration `20261221000000_query_log_stopped.sql`** (R701). The
+  query log may now record a statement as `cancelled` or `timeout`. Until
+  it is applied, those are recorded as `error`, as before.
+
 ### Added
+
+- **Long statements on the Lakehouse Query tab** (R699). A statement run
+  there now runs on the server, so a `CREATE TABLE … AS` or
+  `INSERT … SELECT` that builds a table of billions of rows can take as
+  long as it needs: the tab shows *Running* with a clock and *Cancel*, and
+  picks the wait back up after switching tabs or reloading. A quick
+  statement answers exactly as before. The limits are new settings under
+  Admin → Developer runtime → Data platform: *Longest read* (10 minutes,
+  `LAKEHOUSE_QUERY_TIMEOUT_SECONDS`) and *Longest write* (2 hours,
+  `LAKEHOUSE_WRITE_TIMEOUT_SECONDS`), each at most a day. It was a fixed
+  60 seconds for both, and a request held open that long is cut by a load
+  balancer anyway. A write stopped by Cancel or by its limit rolls back,
+  and the message now says so instead of the engine's "Interrupted!".
+  One person may have three statements running at once. A reload in a
+  statement's first seconds, or a dropped connection as you press *Run*,
+  no longer loses it: the page asks the server about the statement by its
+  id, and says so when the server never got it.
 
 - **Upload files of up to 1 GB into the lakehouse** (R690). Sheets (a
   table sheet's *Upload file*, and *Import* for any file too large for
@@ -56,6 +82,24 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **A statement you stopped is no longer called an error** (R701). A
+  Lakehouse Query tab statement cancelled, or stopped at its time limit,
+  was filed as an error: the History tab badged it in red and the Query
+  history page counted it under *Failed*. History now marks it
+  *cancelled* or *stopped*, with its message on hover; Query history shows
+  the message in grey and leaves it out of *Failed*. A cancelled Spark
+  statement is recorded as cancelled too.
+
+- **A write that calls AI functions is applied once** (R700). A
+  statement with `ai_*` calls runs in passes, the first answering each
+  call it has no answer for with NULL; each pass committed on its own, so
+  `CREATE TABLE … AS SELECT …, ai_classify(…)` (the AI SQL guide's own
+  example) left a table of NULLs behind and then failed on "already
+  exists", and `INSERT … SELECT` inserted every row twice, once with
+  NULLs. A write now runs each pass in a transaction and keeps only the
+  answered one. Cancel and the time limit, which interrupted nothing while
+  the model was being asked, now stop the model calls and the next pass.
 
 - **The first lakehouse page after a restart no longer waits for the
   engine to start** (R698). Each server worker now starts its lakehouse

@@ -63,6 +63,18 @@ const DATA_PLATFORM: AdminSetting[] = [
     "Threads per lakehouse query engine. Above the host's CPUs is flagged, not refused.",
   ],
   [
+    "Longest read (seconds)",
+    "LAKEHOUSE_QUERY_TIMEOUT_SECONDS",
+    "600",
+    "How long a SELECT run from the Lakehouse Query editor may take before it is stopped. At most 86,400 (a day).",
+  ],
+  [
+    "Longest write (seconds)",
+    "LAKEHOUSE_WRITE_TIMEOUT_SECONDS",
+    "7200",
+    "How long an INSERT, CREATE TABLE … AS or other write run from the Query editor may take. A write that is stopped rolls back, so nothing of it is applied. At most 86,400.",
+  ],
+  [
     "Concurrent runs / user",
     "ETL_MAX_CONCURRENT_RUNS_PER_USER",
     "3",

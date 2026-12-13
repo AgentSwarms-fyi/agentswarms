@@ -50,8 +50,9 @@ import {
 } from "@/lib/lakehousePolicyInput";
 import { usesAiSqlFunctions } from "@/utils/aiSql/core";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
-import { viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
+import { queryStatusOf, viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
+import { stoppedMessage } from "@/lib/statementRun";
 import { loadDuckDbClient } from "@/utils/data/duckdbClient.server";
 import {
   credentialStamp,
@@ -1359,13 +1360,16 @@ export async function runServerRead(
 ): Promise<LakehouseResult> {
   const started = Date.now();
   const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, LAKEHOUSE_READ_ROW_CAP);
+  const limitMs = opts?.timeoutMs ?? TIMEOUT_MS;
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     try {
       c.interrupt();
     } catch {
       /* already finished */
     }
-  }, opts?.timeoutMs ?? TIMEOUT_MS);
+  }, limitMs);
   try {
     const reader = await c.runAndReadUntil(sql, rowCap + 1);
     const names = reader.columnNames();
@@ -1382,6 +1386,7 @@ export async function runServerRead(
       kind: "select",
     };
   } catch (e) {
+    if (timedOut) throw new Error(stoppedMessage("timeout", "select", Math.round(limitMs / 1000)));
     throw new Error(
       redactLakehouseSecrets(describeMissingDataFile((e as Error).message) ?? (e as Error).message),
     );
@@ -1467,11 +1472,21 @@ export async function runLakehouseStatement(
      * `userId`.
      */
     log?: { via?: QueryVia; actorUserId?: string };
+    /**
+     * Stops the statement when aborted (R699): Cancel on a statement the
+     * Lakehouse editor runs in the background. A write stopped this way rolls
+     * back, so nothing of it is applied.
+     */
+    signal?: AbortSignal;
+    /** Appended to the message when the time limit stops it: where to change the limit. */
+    limitWhere?: string;
   },
 ): Promise<LakehouseResult> {
   const started = Date.now();
   const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, LAKEHOUSE_READ_ROW_CAP);
   const classified = classifyStatement(sql);
+  /** Why the engine was interrupted, when it was: the reason is ours, not the engine's. */
+  let stopped: "timeout" | "cancel" | null = null;
   if (opts?.asOfSnapshot && classified.kind !== "select") {
     // The past is not writable, and a "replay" that modified data would be a
     // contradiction. READ_ONLY on the attachment enforces this too; refusing
@@ -1500,6 +1515,7 @@ export async function runLakehouseStatement(
         engine: "lakehouse",
         sql,
         ok: status === "ok",
+        stopped: status === "cancelled" ? "cancel" : status === "timeout" ? "timeout" : null,
         error: error ?? null,
         rowCount,
         durationMs: Date.now() - started,
@@ -1656,6 +1672,10 @@ export async function runLakehouseStatement(
     // fresh connection so it reads the catalog as it is NOW — retrying on the
     // stale snapshot that just lost would simply lose again.
     for (let attempt = 0; ; attempt++) {
+      // Cancelled before it started, or while a lost commit race waited to retry.
+      if (opts?.signal?.aborted) {
+        throw new Error(stoppedMessage("cancel", classified.kind, 0));
+      }
       c = await lakehouseConnection();
       if (asOf && (await namesLiveCatalog(c, sql))) {
         if (opts?.namedLive !== "live") {
@@ -1703,27 +1723,41 @@ export async function runLakehouseStatement(
 
       const conn = c;
       const aiExtraMs = usesAiSqlFunctions(effectiveSql).length ? AI_SQL_EXTRA_TIMEOUT_MS : 0;
-      const timer = setTimeout(
-        () => {
-          try {
-            conn.interrupt();
-          } catch {
-            /* already finished */
-          }
-        },
-        (opts?.timeoutMs ?? TIMEOUT_MS) + aiExtraMs,
-      );
+      const limitMs = (opts?.timeoutMs ?? TIMEOUT_MS) + aiExtraMs;
+      const stop = (why: "timeout" | "cancel") => {
+        stopped ??= why;
+        try {
+          conn.interrupt();
+        } catch {
+          /* already finished */
+        }
+      };
+      const timer = setTimeout(() => stop("timeout"), limitMs);
+      const onAbort = () => stop("cancel");
+      opts?.signal?.addEventListener("abort", onAbort, { once: true });
+      // A listener added to a signal already aborted never hears it.
+      if (opts?.signal?.aborted) stop("cancel");
 
       try {
         // ai_* functions, when the statement calls any: registered on this
         // connection, answered through the model channel between passes.
+        // A stop that came while nothing ran on the engine (before the first
+        // pass, or while an AI pass waited on the model) interrupted nothing:
+        // it is honoured here, before the engine starts again (R700).
         const execute = () =>
           runWithAiSql(
             conn,
             userId,
             effectiveSql,
-            () => conn.runAndReadUntil(stripSqlComments(effectiveSql), rowCap + 1),
-            { auditVia: opts?.auditVia },
+            () => {
+              if (stopped) throw new Error("Stopped before it ran.");
+              return conn.runAndReadUntil(stripSqlComments(effectiveSql), rowCap + 1);
+            },
+            {
+              auditVia: opts?.auditVia,
+              write: classified.kind !== "select",
+              stopped: () => stopped !== null,
+            },
           );
         const { result: reader, ai } = await execute().catch(async (e) => {
           // An Iceberg mount's view names a catalog this instance may have
@@ -1776,6 +1810,18 @@ export async function runLakehouseStatement(
         }
         return result;
       } catch (e) {
+        // The engine says only "Interrupted!". Which of the two stopped it,
+        // and what that means for the data, is known here.
+        if (stopped) {
+          throw new Error(
+            stoppedMessage(
+              stopped,
+              classified.kind,
+              Math.round(limitMs / 1000),
+              stopped === "timeout" ? opts?.limitWhere : undefined,
+            ),
+          );
+        }
         const message = (e as Error).message;
         const retryable =
           classified.kind !== "select" && isWriteConflict(message) && attempt < WRITE_RETRIES;
@@ -1794,6 +1840,7 @@ export async function runLakehouseStatement(
         await new Promise((r) => setTimeout(r, retryDelayMs(attempt + 1)));
       } finally {
         clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
       }
     }
   } catch (e) {
@@ -1805,7 +1852,9 @@ export async function runLakehouseStatement(
       .then((m) => m.customerKeyFileError(raw))
       .catch(() => null);
     const message = redactLakehouseSecrets(describeMissingDataFile(raw) ?? keyRefusal ?? raw);
-    record("error", null, message);
+    // A statement stopped on purpose ended as asked: History says which,
+    // rather than "error" (the R699 UI test found a Cancel filed as one).
+    record(queryStatusOf({ ok: false, stopped }), null, message);
     throw new Error(message);
   } finally {
     c?.closeSync();

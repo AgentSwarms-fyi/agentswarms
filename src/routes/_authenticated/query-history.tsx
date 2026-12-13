@@ -28,6 +28,8 @@ import {
   formatBytes,
   formatMs,
   formatUsd,
+  isStoppedStatus,
+  STOPPED_TITLES,
   viaLabel,
   workbenchSourceFor,
 } from "@/lib/queryLog";
@@ -541,6 +543,8 @@ function QueryRow({
   onOpen: (() => void) | null;
 }) {
   const failed = r.status === "error";
+  // R701: stopped on purpose (Cancel, or the time limit) is not a failure.
+  const stopped = isStoppedStatus(r.status);
   const where = r.connection_name
     ? `${engineLabel(r.engine)} · ${r.connection_name}`
     : engineLabel(r.engine);
@@ -586,6 +590,14 @@ function QueryRow({
                   {r.error ?? "Failed"}
                 </span>
               )}
+              {stopped && (
+                <span
+                  data-testid="query-stopped"
+                  className="block truncate text-[11px] text-muted-foreground"
+                >
+                  {r.error ?? STOPPED_TITLES[r.status as "cancelled" | "timeout"]}
+                </span>
+              )}
             </span>
           </button>
         </td>
@@ -602,6 +614,7 @@ function QueryRow({
             </pre>
             <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
               {failed && r.error && <Detail term="Error">{r.error}</Detail>}
+              {stopped && r.error && <Detail term="Stopped">{r.error}</Detail>}
               {r.cost_usd !== null && (
                 <Detail term="Warehouse cost">
                   {formatUsd(Number(r.cost_usd))}

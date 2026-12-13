@@ -15,6 +15,55 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-12 — R699–R701 on screen: long statements on the Query tab, AI writes applied once, a stopped statement is not an error
+
+Driven on the 8080 stack, signed in as the owner, in the Browser pane: first on the R699 build before migration 20261220000000 (the fallback), then with it applied. Each run's row was read from `lakehouse_statement_runs` (read-only), each stopped write checked by asking for its table. Statements were made slow with `range()`, which DuckDB produces on one thread (a 1-billion-row hash took 29 s with the test suite running beside it).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Before the migration | **Lakehouse** → **Query**, a quick `SELECT count(*), sum(range) FROM range(5000000)`, then a missing table | The answer in 338 ms; the engine's error for the missing table; the server logged *lakehouse_statement_runs is missing; apply migration 20261220000000* once |
+| A quick read | The same SELECT, by Ctrl+Enter, after the migration | 311 ms; no *Running* line; nothing left in the browser's saved run; its row *succeeded*, 314 ms, limit 600 s, no stored result (answered inline) |
+| A read past the hand-back | `SELECT sum(hash(range)) FROM range(1000000000)` | *Running · 6 s · Cancel*, then *1 row(s) · 29 s*; the row kept its result for the page to collect |
+| Cancel a write | `CREATE TABLE analytics.r699_cancel AS … range(6000000000) GROUP BY 1`, **Cancel** at 27 s | *Cancelling*, then *Cancelled. Nothing from this statement was applied.* within 5 s; the row *cancelled*, kind ddl, limit 7,200 s; `SELECT count(*) FROM analytics.r699_cancel`: *does not exist* |
+| Leave and come back | `CREATE TABLE analytics.r699_long AS … range(3000000000) GROUP BY 1`; **History**, back to **Query** at 21 s; a full reload at 33 s | *Running · 21 s* after the tab switch; *Running · 36 s*, Run held off, after the reload; heartbeat 2 s old at 173 s; finished *1 row(s) · 4 min 8 s* (*Count 1000*), and the explorer went from 53 to 54 tables in analytics without Refresh |
+| The time limit | Admin → Developer runtime → **Data platform**, *Longest write* 15 (hint: *stops after 15 seconds*), **Save settings**; the same CTAS | *Stopped after 15 seconds, the longest a write may run here. Nothing from it was applied. An admin can change the limit under Admin → Developer runtime → Data platform.*; no table; the row *failed*, 15.4 s, limit 15. Reset, saved: *Built in*, both columns NULL again |
+
+Found on the way (fixed in the same round; see the R699 entries in the [Adversarial log](./ADVERSARIAL_LOG.md)):
+
+- While a statement ran, the previous statement's result stayed under it, and the line read *Running · 8 s · Cancel · 1 row(s) · 311 ms*: the row count looked like the running statement's.
+- After a reload the editor was empty above *Running · 36 s*, so nothing said what was running.
+- A run ending in one browser tab cleared the run another tab had started since, so reloading that tab lost its wait.
+- The Reset hint read *Reset to the built-in 7200* for a value in seconds.
+- History badged the cancelled CTAS *error* (R701).
+- Writing the AI SQL page found R700: a write with `ai_*` calls committed each pass.
+
+Then on the build with those fixes, R700 and R701 (the test suite running beside it):
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The previous result while a statement runs | A quick read (*1 row(s) · 1014 ms*), then `SELECT sum(hash(range)) FROM range(1500000000)` | At 1 s the quick read's grid still showed; at 4 s only *Running · 4 s · Cancel*, the old grid and its row count gone |
+| Two tabs | A second browser tab on **Lakehouse**, idle; `… range(1200000005)` run in the first tab, then `… range(4000000005)` in the second | The first finished (*1 row(s) · 26 s*) and the browser's saved run was still the second's; reloading the second tab: its SQL back in the editor, *Running · 1 min 7 s*, Run held off, then *1 row(s) · 1 min 47 s*. A third tab opened while it ran picked it up and showed the same rows |
+| A reload in the first seconds | `… range(4000000001)`, reload 3 s in | **Failed**: the saved run was there before the reload and gone after it; the reloaded tab showed an empty editor and nothing running while the server ran the statement to the end (`lakehouse_statement_runs`: *running*, then *succeeded*). Fixed in the same round; checked on the next build (below) |
+| Three at once | A `CREATE TABLE analytics.r701_cancel AS …` write and two long reads in three tabs, a fourth read in a fourth | The fourth's first try came back *Failed to fetch*: the host's network changed under it (`net::ERR_NETWORK_CHANGED`, the app's log quiet). Pressed again: *You already have 3 statements running, the most one person may run at once. Wait for one to finish or cancel it, then run this one.*, and nothing for it in History |
+| Cancel a write and two reads (R701) | **Cancel** in each of the three tabs | The write: *Cancelled. Nothing from this statement was applied.*, no table; the reads: *Cancelled.* History: three outline *cancelled* badges, the badge's hover *Cancelled before it finished*, the row's hover its message. Query history: the message in grey under each, none of them under **Failed only**; the open row's *Stopped* line |
+| The time limit (R701) | *Longest write* 15, **Save settings** (hint: *Saved here · Reset to the built-in 2 hours*); `CREATE TABLE analytics.r701_stopped AS …` | *Stopped after 15 seconds, the longest a write may run here. Nothing from it was applied. An admin can change the limit under Admin → Developer runtime → Data platform.*; no table; History: outline *stopped*, hover *Stopped at its time limit*. **Reset**, **Save settings**: *Built in* again |
+| An AI write (R700) | `CREATE TABLE analytics.r700_zoned AS SELECT region, ai_classify(region, 'americas, emea, apac') AS zone FROM (SELECT DISTINCT region FROM analytics.revenue_facts)` | *1 row(s) · 9882 ms · 4 AI calls*, *Count 4*; AMER americas, APAC apac, EMEA emea, *(unknown)* NULL (no label fits, as the AI SQL page says) |
+| An AI insert with misses (R700) | `INSERT INTO analytics.r700_zoned SELECT r, ai_classify(r, 'arctic, mediterranean, tropical') FROM (VALUES ('Lapland'), ('Sicily'), ('Bali')) t(r)`: labels never asked before, so the first pass misses | *Count 3 · 3 AI calls*; grouped by row, every row once: 7 rows, Lapland arctic, Sicily mediterranean, Bali tropical. Before R700 the first pass's three NULL rows stayed too |
+| The docs' picture | An 800 px window, a four-line `CREATE TABLE … AS` at *Running · 1 min 5 s* | `lakehouse/long-statement.png`, 1:1; then **Cancel** |
+
+Then on the build with the reload fix:
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| A reload in the first seconds | `… range(4000000013)` by Ctrl+Enter, F5 at 8 s | The saved run kept through the reload; the SQL back in the editor, *Running · 18 s · Cancel*. **Cancel**: *Cancelling*, then *Cancelled.*, the saved run cleared |
+| A reload a second after Run | `… range(4000000017)`, F5 about 1 s after Ctrl+Enter | The saved run kept; the SQL back, *Running · 6 s*, then *1 row(s) · 1 min 20 s* with its value in the reloaded tab |
+| No answer to Run, the server got it | The page's `fetch` wrapped so the start request went out but the page got *Failed to fetch* back; `… range(1500000019)` | *Running · 4 s* (the page asked about the run by its id), then *1 row(s) · 32 s* |
+| No answer to Run, the server never got it | The same wrapper, this time keeping the request from leaving | *Running* for the grace, then at about 6 s: *The statement did not reach the server: the connection dropped as it was sent. Nothing ran; run it again.*, the saved run cleared |
+
+The first visit to **Lakehouse** after the rebuild took about 40 s to show the explorer (the engine attaching, a LAN Iceberg catalog that was down logging *did not attach*); the reloads after it took about 2 s.
+
+The test tables `analytics.r699_long` and `analytics.r700_zoned` were dropped afterwards; `r701_cancel`, `r701_stopped` and the picture's `bucket_counts` were never made.
+
 ## 2026-12-12 — Windows-1252 read by its own table, on screen
 
 Driven on the 8080 stack rebuilt with the fix, signed in as the owner, in the Browser pane. One 57-byte CSV was built in the page and handed to each dialog's own file input: *Café* (é as 0xE9), *€5* (0x80), *“quoted”* (0x93, 0x94), *Brand™* (0x99), *£12.50* (0xA3) and *range 1–3* (0x96). Every one of those except é and £ is a byte Node 22.13 read as a control character. Findings are under *CI: Windows-1252 read by its own table* in the [Adversarial log](./ADVERSARIAL_LOG.md).

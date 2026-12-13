@@ -158,6 +158,39 @@ const tidy = (n: number) => Number(n.toPrecision(12));
 
 // ── One row ──────────────────────────────────────────────────────────────
 
+/**
+ * How a query ended. A statement stopped on purpose is not a failure: one
+ * cancelled, or stopped at its time limit, used to be filed as an error, so
+ * History badged a Cancel "error" and the Failed count took it in.
+ */
+export type QueryStatus = "ok" | "error" | "cancelled" | "timeout";
+
+/** What a statement stopped on purpose is called, as History shows it. */
+export const STOPPED_LABELS = {
+  cancelled: "cancelled",
+  timeout: "stopped",
+} as const satisfies Record<Exclude<QueryStatus, "ok" | "error">, string>;
+
+/** What a stopped statement's badge says on hover. */
+export const STOPPED_TITLES = {
+  cancelled: "Cancelled before it finished",
+  timeout: "Stopped at its time limit",
+} as const satisfies Record<Exclude<QueryStatus, "ok" | "error">, string>;
+
+export function isStoppedStatus(s: string): s is "cancelled" | "timeout" {
+  return s === "cancelled" || s === "timeout";
+}
+
+export function queryStatusOf(run: {
+  ok: boolean;
+  stopped?: "cancel" | "timeout" | null;
+}): QueryStatus {
+  if (run.ok) return "ok";
+  if (run.stopped === "cancel") return "cancelled";
+  if (run.stopped === "timeout") return "timeout";
+  return "error";
+}
+
 /** What a writer knows about one query. */
 export type QueryRun = {
   /** Whose history and whose bill: for a shared dashboard, its owner. */
@@ -170,6 +203,8 @@ export type QueryRun = {
   connectionName?: string | null;
   sql: string;
   ok: boolean;
+  /** Why a query that did not finish stopped, when it was stopped on purpose. */
+  stopped?: "cancel" | "timeout" | null;
   error?: string | null;
   rowCount?: number | null;
   durationMs?: number | null;
@@ -210,7 +245,7 @@ export function queryLogRow(run: QueryRun) {
     connection_id: textOrNull(run.connectionId, 80),
     connection_name: textOrNull(run.connectionName, 200),
     sql: run.sql.slice(0, 20_000),
-    status: run.ok ? "ok" : "error",
+    status: queryStatusOf(run),
     error: run.ok ? null : (textOrNull(run.error, 500) ?? "failed"),
     row_count: intOrNull(run.rowCount, 2_147_483_647),
     duration_ms: intOrNull(run.durationMs, 2_147_483_647),

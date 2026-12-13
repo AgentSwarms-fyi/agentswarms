@@ -226,8 +226,9 @@ describe("lakehouse wiring", () => {
     const core = read("src/utils/lakehouse/core.server.ts");
     expect(core).toContain('from("lakehouse_query_history")');
     expect(core).toContain("action: `lakehouse.${classified.kind}`");
-    // Refusals record too — the error path calls the same recorder.
-    expect(core).toContain('record("error", null, message)');
+    // Refusals record too — the error path calls the same recorder, as
+    // "cancelled" or "timeout" when the statement was stopped on purpose.
+    expect(core).toContain("record(queryStatusOf({ ok: false, stopped }), null, message);");
   });
 
   it("selects are checked via DuckDB's own parser, not regex", () => {

@@ -45,6 +45,10 @@ export type RuntimeSettings = {
 export type PlatformResourceSettings = {
   lakehouseMemoryLimit: string;
   lakehouseThreads: number;
+  /** Longest a SELECT run from the Lakehouse editor may take, in seconds (R699). */
+  lakehouseQueryTimeoutSeconds: number;
+  /** Longest a write run from the Lakehouse editor may take, in seconds (R699). */
+  lakehouseWriteTimeoutSeconds: number;
   etlMaxConcurrentRunsPerUser: number;
   etlPipelinesPerSweep: number;
   /** Rows one training run reads; larger tables are reservoir-sampled. */
@@ -212,6 +216,8 @@ const importMb = (n: number | undefined) => (n !== undefined && n <= 4096 ? n : 
  */
 export const ENV_BACKED_SETTINGS = [
   "lakehouse_threads",
+  "lakehouse_query_timeout_seconds",
+  "lakehouse_write_timeout_seconds",
   "etl_max_concurrent_runs_per_user",
   "etl_pipelines_per_sweep",
   "ml_train_max_rows",
@@ -348,6 +354,24 @@ export function resolvePlatformResources(
     lakehouseMemoryLimit:
       data?.lakehouse_memory_limit?.trim() || process.env.LAKEHOUSE_MEMORY_LIMIT?.trim() || "2GB",
     lakehouseThreads: positive(data?.lakehouse_threads) ?? envInt("LAKEHOUSE_THREADS") ?? 4,
+    // R699: the editor runs a statement on the server and checks on it, so
+    // neither limit is bound by a request any more. Ten minutes covers a heavy
+    // read over billions of rows; two hours covers building such a table.
+    // Unlike the compute knobs these ARE capped, at a day, because a timer
+    // past 2^31 ms (24.8 days) fires at once in Node: a huge value in .env
+    // would have stopped every statement the moment it started.
+    lakehouseQueryTimeoutSeconds: Math.min(
+      positive(data?.lakehouse_query_timeout_seconds) ??
+        envInt("LAKEHOUSE_QUERY_TIMEOUT_SECONDS") ??
+        600,
+      86_400,
+    ),
+    lakehouseWriteTimeoutSeconds: Math.min(
+      positive(data?.lakehouse_write_timeout_seconds) ??
+        envInt("LAKEHOUSE_WRITE_TIMEOUT_SECONDS") ??
+        7200,
+      86_400,
+    ),
     etlMaxConcurrentRunsPerUser:
       positive(data?.etl_max_concurrent_runs_per_user) ??
       envInt("ETL_MAX_CONCURRENT_RUNS_PER_USER") ??

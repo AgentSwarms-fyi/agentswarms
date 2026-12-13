@@ -239,8 +239,13 @@ async function callModel(
 /**
  * Answer every miss the last pass wrote down: the durable cache first, then
  * the model, never more calls than the instance allows for one statement.
+ * `stopped` is asked before each model call: a statement cancelled or out of
+ * time while its calls are answered makes no more of them.
  */
-export async function resolveAiSqlMisses(session: AiSqlSession): Promise<void> {
+export async function resolveAiSqlMisses(
+  session: AiSqlSession,
+  stopped?: () => boolean,
+): Promise<void> {
   const keys = [...session.misses.keys()];
   if (!keys.length) return;
   const nowIso = new Date().toISOString();
@@ -266,7 +271,7 @@ export async function resolveAiSqlMisses(session: AiSqlSession): Promise<void> {
   const expires = new Date(Date.now() + session.cacheTtlDays * 86_400_000).toISOString();
   let next = 0;
   const worker = async () => {
-    while (next < pending.length) {
+    while (next < pending.length && !stopped?.()) {
       const [key, miss] = pending[next++];
       const { answer, fellBack } = await callModel(session, miss);
       session.stats.calls++;
@@ -297,22 +302,57 @@ export async function resolveAiSqlMisses(session: AiSqlSession): Promise<void> {
  * the misses, run again. `execute` is the statement as the caller would have
  * run it; it is called once per pass. Statements without AI calls run once,
  * untouched.
+ *
+ * A write runs each pass in a transaction and keeps only the pass that had
+ * every answer. FOUND WRITING THE DOCS (R700): a pass answers a miss with
+ * NULL, and each pass committed on its own, so a CREATE TABLE … AS left a
+ * table of NULLs behind and then failed on "already exists", and an
+ * INSERT … SELECT inserted its rows twice, once with NULLs.
+ *
+ * `stopped` says the caller has given up (Cancel, or its time limit). The
+ * engine can only be interrupted while a pass runs; between passes nothing
+ * is running, so the runner asks before each model call and each pass.
  */
 export async function runWithAiSql<T>(
   conn: DuckDBConnection,
   userId: string,
   sql: string,
   execute: () => Promise<T>,
-  opts: { decisionId?: string; auditVia?: string } = {},
+  opts: {
+    decisionId?: string;
+    auditVia?: string;
+    /** The statement writes: run each pass in a transaction, commit only the answered one. */
+    write?: boolean;
+    stopped?: () => boolean;
+  } = {},
 ): Promise<{ result: T; ai: AiSqlStats | null }> {
   const fns = usesAiSqlFunctions(sql);
   if (!fns.length) return { result: await execute(), ai: null };
   const session = await openAiSqlSession(userId, { decisionId: opts.decisionId });
   registerAiSqlFunctions(conn, session, fns);
+  const undo = async () => {
+    if (opts.write) await conn.run("ROLLBACK").catch(() => undefined);
+  };
   for (let pass = 0; pass < MAX_PASSES; pass++) {
+    if (opts.stopped?.()) throw new Error("Stopped between passes.");
     session.misses.clear();
-    const result = await execute();
+    if (opts.write) await conn.run("BEGIN TRANSACTION");
+    let result: T;
+    try {
+      result = await execute();
+    } catch (e) {
+      await undo();
+      throw e;
+    }
     if (!session.misses.size) {
+      if (opts.write) {
+        try {
+          await conn.run("COMMIT");
+        } catch (e) {
+          await undo();
+          throw e;
+        }
+      }
       if (session.stats.calls || session.stats.cached) {
         auditEvent({
           userId,
@@ -333,7 +373,9 @@ export async function runWithAiSql<T>(
       }
       return { result, ai: session.stats };
     }
-    await resolveAiSqlMisses(session);
+    // This pass wrote NULL where an answer was missing: never keep it.
+    await undo();
+    await resolveAiSqlMisses(session, opts.stopped);
   }
   throw new Error(
     `The AI calls in this statement feed each other more than ${MAX_PASSES - 1} levels deep. Split the statement into steps.`,

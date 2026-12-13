@@ -4867,6 +4867,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      lakehouse_statement_runs: {
+        Row: {
+          cancel_requested: boolean;
+          created_at: string;
+          duration_ms: number | null;
+          error: string | null;
+          finished_at: string | null;
+          heartbeat_at: string;
+          id: string;
+          kind: string;
+          limit_seconds: number;
+          result: Json | null;
+          sql: string;
+          status: string;
+          user_id: string;
+          worker: string | null;
+        };
+        Insert: {
+          cancel_requested?: boolean;
+          created_at?: string;
+          duration_ms?: number | null;
+          error?: string | null;
+          finished_at?: string | null;
+          heartbeat_at?: string;
+          id: string;
+          kind: string;
+          limit_seconds: number;
+          result?: Json | null;
+          sql: string;
+          status?: string;
+          user_id: string;
+          worker?: string | null;
+        };
+        Update: {
+          cancel_requested?: boolean;
+          created_at?: string;
+          duration_ms?: number | null;
+          error?: string | null;
+          finished_at?: string | null;
+          heartbeat_at?: string;
+          id?: string;
+          kind?: string;
+          limit_seconds?: number;
+          result?: Json | null;
+          sql?: string;
+          status?: string;
+          user_id?: string;
+          worker?: string | null;
+        };
+        Relationships: [];
+      };
       lakehouse_table_policies: {
         Row: {
           created_at: string;
@@ -6907,6 +6958,8 @@ export type Database = {
           idle_ttl_minutes: number;
           lakehouse_memory_limit: string | null;
           lakehouse_threads: number | null;
+          lakehouse_query_timeout_seconds: number | null;
+          lakehouse_write_timeout_seconds: number | null;
           max_sessions_per_user: number;
           max_sessions_total: number;
           mem_limit_mb: number;
@@ -6991,6 +7044,8 @@ export type Database = {
           idle_ttl_minutes?: number;
           lakehouse_memory_limit?: string | null;
           lakehouse_threads?: number | null;
+          lakehouse_query_timeout_seconds?: number | null;
+          lakehouse_write_timeout_seconds?: number | null;
           max_sessions_per_user?: number;
           max_sessions_total?: number;
           mem_limit_mb?: number;
@@ -7075,6 +7130,8 @@ export type Database = {
           idle_ttl_minutes?: number;
           lakehouse_memory_limit?: string | null;
           lakehouse_threads?: number | null;
+          lakehouse_query_timeout_seconds?: number | null;
+          lakehouse_write_timeout_seconds?: number | null;
           max_sessions_per_user?: number;
           max_sessions_total?: number;
           mem_limit_mb?: number;

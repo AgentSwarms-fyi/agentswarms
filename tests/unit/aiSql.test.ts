@@ -183,7 +183,7 @@ describe("the runner and its governance wiring", () => {
     expect(run).toContain("volatile: true,");
     expect(run).toContain("returnType: isBool ? BOOLEAN : VARCHAR,");
     expect(run).toContain("session.misses.set(key, { call: parsed.call, model });");
-    expect(run).toContain("await resolveAiSqlMisses(session);");
+    expect(run).toContain("await resolveAiSqlMisses(session, opts.stopped);");
   });
 
   it("every model call goes through the internal chat channel as the user, with no tools or memory", () => {
