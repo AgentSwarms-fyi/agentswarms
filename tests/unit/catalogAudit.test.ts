@@ -80,8 +80,12 @@ describe("the R454 migration", () => {
 
   it("allows the same avatars in the bucket as the page does, and no SVG", () => {
     const bucket = /ARRAY\[('image[^\]]+)\]/.exec(MIGRATION)?.[1];
+    // The page's types are the keys of AVATAR_EXTENSION (each with the file
+    // ending it is stored under).
     const page = readFileSync("src/components/settings/ProfileSettingsPanel.tsx", "utf8");
-    const allowed = /AVATAR_TYPES = \[([^\]]+)\]/.exec(page)?.[1];
+    expect(page).toContain("const AVATAR_TYPES = Object.keys(AVATAR_EXTENSION);");
+    const fields = readFileSync("src/lib/profileFields.ts", "utf8");
+    const allowed = /AVATAR_EXTENSION[^=]*= \{([^}]+)\}/.exec(fields)?.[1];
     const types = (list?: string) => list?.match(/image\/[a-z+]+/g);
     expect(types(bucket)).toEqual(types(allowed));
     expect(types(bucket)).not.toContain("image/svg+xml");

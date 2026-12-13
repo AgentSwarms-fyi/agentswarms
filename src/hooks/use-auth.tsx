@@ -72,8 +72,12 @@ export function useAuth() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // This device only. supabase-js signs out every device by default, so the
+  // account menu and the Account page's "Sign out" ended the sessions on the
+  // person's phone and other computers too; the Account page has its own
+  // "Sign out of all devices" for that.
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
   }, []);
 
   return { user, session, loading, signOut, isAuthenticated: !!user };
