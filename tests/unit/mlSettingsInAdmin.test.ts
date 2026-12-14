@@ -194,9 +194,10 @@ describe("found in the UI test", () => {
     expect(admin).toContain(
       'Nothing was saved: ${column ?? "this setting"} needs migration ${migration}.',
     );
-    // R699: the two statement limits name their own, later migration.
-    expect(admin).toContain(
-      'const migration = column?.startsWith("lakehouse_") ? "20261220000000" : "20261210000000";',
+    // R699: the two statement limits name their own, later migration; so do
+    // the remote function settings (SQL round 6).
+    expect(admin).toMatch(
+      /const migration = column\?\.startsWith\("remote_function_"\)\s*\? "20261229000000"\s*: column\?\.startsWith\("lakehouse_"\)\s*\? "20261220000000"\s*: "20261210000000";/,
     );
   });
 

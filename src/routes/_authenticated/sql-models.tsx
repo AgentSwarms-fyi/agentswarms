@@ -46,6 +46,7 @@ import {
   describeTest,
   refNames,
   modelBuildState,
+  keepsTable,
   validateModelName,
   type BuildState,
   type Materialization,
@@ -84,7 +85,17 @@ export const Route = createFileRoute("/_authenticated/sql-models")({
   validateSearch: (s: Record<string, unknown>) => readPageIntent(s),
 });
 
-const SCHEDULES = ["manual", "hourly", "daily", "weekly", "cron"] as const;
+const SCHEDULES = ["manual", "hourly", "daily", "weekly", "cron", "fresh"] as const;
+
+/** How each rebuild choice reads in the select. */
+const SCHEDULE_LABELS: Record<(typeof SCHEDULES)[number], string> = {
+  manual: "only when asked",
+  hourly: "hourly",
+  daily: "daily",
+  weekly: "weekly",
+  cron: "cron",
+  fresh: "keep fresh (when what it reads changes)",
+};
 type Schedule = (typeof SCHEDULES)[number];
 
 const TEST_KINDS: SqlModelTestKind[] = [
@@ -115,6 +126,12 @@ type Draft = {
   cron_expr: string;
   timezone: string;
   is_active: boolean;
+  /** incremental/history (SQL round 3). */
+  unique_key: string[];
+  updated_column: string;
+  /** Held as text so a half-typed number does not save. */
+  lookback_hours: string;
+  fresh_within_minutes: string;
 };
 
 function emptyDraft(schema: string): Draft {
@@ -130,6 +147,10 @@ function emptyDraft(schema: string): Draft {
     cron_expr: "",
     timezone: "UTC",
     is_active: true,
+    unique_key: [],
+    updated_column: "",
+    lookback_hours: "0",
+    fresh_within_minutes: "15",
   };
 }
 
@@ -146,6 +167,10 @@ function draftOf(m: SqlModelRow): Draft {
     cron_expr: m.cron_expr ?? "",
     timezone: m.timezone ?? "UTC",
     is_active: m.is_active,
+    unique_key: m.unique_key ?? [],
+    updated_column: m.updated_column ?? "",
+    lookback_hours: String(m.lookback_hours ?? 0),
+    fresh_within_minutes: String(m.fresh_within_minutes ?? 15),
   };
 }
 
@@ -434,6 +459,11 @@ function SqlModelsPage() {
           schedule: draft.schedule,
           cron_expr: draft.cron_expr || null,
           timezone: draft.timezone,
+          unique_key: draft.unique_key,
+          updated_column: draft.updated_column.trim() || null,
+          lookback_hours: Number(draft.lookback_hours.trim() || "0"),
+          fresh_within_minutes:
+            draft.schedule === "fresh" ? Number(draft.fresh_within_minutes.trim() || "0") : null,
           // Overwriting is said in so many words: a save with neither is
           // refused, as a page opened before R285 would send (R303).
           ...(overwrite
@@ -458,10 +488,12 @@ function SqlModelsPage() {
     }
   }
 
-  async function build(names?: string[]) {
+  async function build(names?: string[], fullRefresh?: string[]) {
     setBusy(true);
     try {
-      const res = await buildFn({ data: { access_token: token, selected: names } });
+      const res = await buildFn({
+        data: { access_token: token, selected: names, full_refresh: fullRefresh },
+      });
       if (!res.ok) return toast.error(res.error);
       const built = res.models.filter((m: ModelResult) => m.outcome === "built").length;
       const failed = res.models.filter((m: ModelResult) => m.outcome === "failed").length;
@@ -671,8 +703,10 @@ function SqlModelsPage() {
                     {missing[m.name]?.length ? (
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
                     ) : null}
-                    {m.materialization === "view" ? (
-                      <span className="text-[10px] uppercase text-muted-foreground">view</span>
+                    {m.materialization !== "table" ? (
+                      <span className="text-[10px] uppercase text-muted-foreground">
+                        {m.materialization}
+                      </span>
                     ) : null}
                   </button>
                   <StarButton kind="sql_model" id={m.id} name={m.name} className="h-6 w-6" />
@@ -762,6 +796,7 @@ function SqlModelsPage() {
                                     </td>
                                     <td className="px-2 py-1.5 tabular-nums text-muted-foreground">
                                       {m.rows != null ? `${m.rows.toLocaleString()} rows` : "—"}
+                                      {m.full ? " · rebuilt in full" : ""}
                                     </td>
                                     <td className="px-2 py-1.5 text-muted-foreground">
                                       {whyLine(m)}
@@ -828,9 +863,76 @@ function SqlModelsPage() {
                       >
                         <option value="table">Table — rows written at build time</option>
                         <option value="view">View — the query runs on every read</option>
+                        <option value="incremental">
+                          Incremental — adds or updates only the new rows
+                        </option>
+                        <option value="history">History — keeps every version of each row</option>
                       </select>
                     </div>
                   </div>
+
+                  {keepsTable(draft.materialization) ? (
+                    <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="m-key">
+                          Unique key{draft.materialization === "incremental" ? " (optional)" : ""}
+                        </Label>
+                        <CommaListInput
+                          id="m-key"
+                          name="m-key"
+                          list={draft.unique_key}
+                          onList={(unique_key) => setDraft({ ...draft, unique_key })}
+                          max={8}
+                          placeholder="order_id"
+                          className="font-mono"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          The columns that identify a row, separated by commas.
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="m-updated">
+                          Updated-at column
+                          {draft.materialization === "history" ? " (optional)" : ""}
+                        </Label>
+                        <Input
+                          id="m-updated"
+                          name="m-updated"
+                          value={draft.updated_column}
+                          onChange={(e) => setDraft({ ...draft, updated_column: e.target.value })}
+                          placeholder="updated_at"
+                          className="font-mono"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          {draft.materialization === "history"
+                            ? "When each version began; without it, the build's time."
+                            : "A DATE or timestamp saying when a row last changed."}
+                        </p>
+                      </div>
+                      {draft.materialization === "incremental" ? (
+                        <div className="space-y-1">
+                          <Label htmlFor="m-lookback">Lookback (hours)</Label>
+                          <Input
+                            id="m-lookback"
+                            name="m-lookback"
+                            inputMode="numeric"
+                            value={draft.lookback_hours}
+                            onChange={(e) => setDraft({ ...draft, lookback_hours: e.target.value })}
+                            className="tabular-nums"
+                          />
+                          <p className="text-[11px] text-muted-foreground">
+                            Read this far behind the newest loaded row again, so rows that arrive
+                            late are still taken. Needs a unique key.
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground sm:pt-6">
+                          Adds valid_from, valid_to and is_current. A key that leaves the SELECT has
+                          its current version closed.
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
@@ -869,7 +971,7 @@ function SqlModelsPage() {
                       >
                         {SCHEDULES.map((s) => (
                           <option key={s} value={s}>
-                            {s === "manual" ? "only when asked" : s}
+                            {SCHEDULE_LABELS[s]}
                           </option>
                         ))}
                       </select>
@@ -899,6 +1001,24 @@ function SqlModelsPage() {
                           />
                         </div>
                       </>
+                    ) : draft.schedule === "fresh" ? (
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="m-fresh">Check every (minutes)</Label>
+                        <Input
+                          id="m-fresh"
+                          name="m-fresh"
+                          inputMode="numeric"
+                          value={draft.fresh_within_minutes}
+                          onChange={(e) =>
+                            setDraft({ ...draft, fresh_within_minutes: e.target.value })
+                          }
+                          className="w-28 tabular-nums"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          5 to 1,440. Each check builds the model only if a table it reads changed
+                          since its last build, so it is never more than this far behind.
+                        </p>
+                      </div>
                     ) : (
                       <div className="space-y-1 sm:col-span-2">
                         <Label htmlFor="m-desc">Description</Label>
@@ -1146,6 +1266,26 @@ function SqlModelsPage() {
                         onClick={() => void build([draft.name])}
                       >
                         <Play className="mr-1 h-3.5 w-3.5" /> Build this and what it reads
+                      </Button>
+                    ) : null}
+                    {selected && keepsTable(selected.materialization) ? (
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        title="Drop the table and build it again from the whole SELECT"
+                        onClick={async () => {
+                          const ok = await confirmAsk({
+                            title: `Rebuild ${selected.schema_name}.${selected.name} in full?`,
+                            body:
+                              selected.materialization === "history"
+                                ? "The table is dropped and built again from the whole SELECT, as its first version. Every earlier version it kept is lost; it stays readable in the table's snapshots for as long as retention keeps them."
+                                : "The table is dropped and built again from the whole SELECT. Rows the SELECT no longer returns are gone; the old table stays readable in its snapshots for as long as retention keeps them.",
+                            actionLabel: "Rebuild in full",
+                          });
+                          if (ok) void build([selected.name], [selected.name]);
+                        }}
+                      >
+                        Rebuild in full
                       </Button>
                     ) : null}
                     {selected ? (

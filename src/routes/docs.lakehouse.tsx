@@ -67,6 +67,10 @@ function LakehouseDocsPage() {
               },
               { to: "/docs/lakehouse/querying", hash: "fast", label: "Make queries fast" },
               { to: "/docs/lakehouse/querying", hash: "spark", label: "Run a query on Spark" },
+              {
+                to: "/docs/lakehouse/sql",
+                label: "SQL reference: windows, JSON, MERGE, history tables, time zones",
+              },
             ],
           },
           {
@@ -183,11 +187,20 @@ function LakehouseDocsPage() {
           },
           {
             title: "Add tables",
-            body: "Define columns, import a platform dataset (uploads, prep outputs, connector-synced tables, samples), or upload a file of up to 1 GB (CSV, TSV, Excel, Parquet or JSON) into a new table with no limit on its rows.",
+            body: "Define columns (VARCHAR, INTEGER, BIGINT, DOUBLE, DECIMAL(18,4), BOOLEAN, DATE, TIMESTAMP, TIMESTAMPTZ or JSON; any other type, such as a STRUCT, a list or a MAP, through CREATE TABLE in the Query tab), import a platform dataset (uploads, prep outputs, connector-synced tables, samples), or upload a file of up to 1 GB (CSV, TSV, Excel, Parquet or JSON) into a new table with no limit on its rows.",
           },
           {
             title: "Query",
-            body: "Type SQL (Ctrl+Enter runs) or ask in plain language. One statement runs at a time: a second Ctrl+Enter or click while one is running is ignored, so an INSERT never lands twice. Results are a virtualized grid with CSV export.",
+            body: (
+              <>
+                Type SQL (Ctrl+Enter runs) or ask in plain language. One statement runs at a time: a
+                second Ctrl+Enter or click while one is running is ignored, so an INSERT never lands
+                twice. <strong>Time zone</strong>, next to <strong>Run</strong>, runs the statement
+                in a zone of your choice (UTC unless you pick one). Results are a virtualized grid
+                with CSV export. Every SQL feature, with an example that runs as written:{" "}
+                <DocLink to="/docs/lakehouse/sql">SQL reference</DocLink>.
+              </>
+            ),
           },
           {
             title: "Inspect and time-travel",

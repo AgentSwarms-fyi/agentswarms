@@ -169,6 +169,17 @@ SELECT *, ai_classify(region, 'americas, emea, apac') AS zone FROM analytics.rev
         , with 10 more minutes for the model calls.
       </P>
       <P>
+        A write that consumes a{" "}
+        <DocLink to="/docs/lakehouse/tables" hash="change-feeds">
+          change feed
+        </DocLink>{" "}
+        cannot call these functions yet: the feed moves in the same transaction as the write, and a
+        statement with AI calls runs more than once. Land the feed&apos;s changes in a table first (
+        <C>INSERT INTO … SELECT * FROM changes(feed =&gt; &apos;…&apos;)</C>), then run the{" "}
+        <C>ai_*</C> statement over that table. A read of a feed, and a write that reads{" "}
+        <C>changes()</C> over snapshots you name, can call them: neither moves a feed.
+      </P>
+      <P>
         Answers are cached per user and per model for the cache's lifetime (30 days by default), so
         the same call costs once: re-running a query, or a dashboard built on it, is free, and a
         user never reads an answer they could not have asked for themselves. Distinct inputs are
@@ -257,6 +268,10 @@ SELECT *, ai_classify(region, 'americas, emea, apac') AS zone FROM analytics.rev
           [
             '"did not answer within 90 s"',
             "One model call timed out. The statement fails; cached answers so far are kept.",
+          ],
+          [
+            '"A statement that reads a change feed cannot call ai_* functions yet"',
+            "The write consumes a change feed. Insert the feed's changes into a table first, then run the ai_* statement over that table.",
           ],
         ]}
       />

@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { FEED_TRIGGER_SCHEMA } from "@/lib/workflowFeeds";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
@@ -77,6 +78,10 @@ export type WorkflowRowDto = {
   alert_trigger: Json | null;
   /** The last alert it heard and what came of it. */
   alert_last: Json | null;
+  /** The change feed that starts it (SQL round 4); null for none or before the migration. */
+  feed_trigger: Json | null;
+  /** The last look at that feed and what came of it. */
+  feed_last: Json | null;
   last_run_at: string | null;
   last_run_status: string | null;
   /**
@@ -134,6 +139,8 @@ function toRow(row: Record<string, unknown>): WorkflowRowDto {
     has_trigger_token: Boolean(row.trigger_token_hash),
     alert_trigger: (row.alert_trigger ?? null) as Json | null,
     alert_last: (row.alert_last ?? null) as Json | null,
+    feed_trigger: (row.feed_trigger ?? null) as Json | null,
+    feed_last: (row.feed_last ?? null) as Json | null,
     last_run_at: (row.last_run_at as string | null) ?? null,
     last_run_status: (row.last_run_status as string | null) ?? null,
     changed_since_last_run: null,
@@ -216,6 +223,8 @@ export const workflowSave = createServerFn({ method: "POST" })
         timeoutMinutes: z.number().int().min(1).max(10080),
         // Null switches it off; left out, the stored one is kept (R544).
         alertTrigger: ALERT_TRIGGER_SCHEMA.nullable().optional(),
+        // Null switches it off; left out, the stored one is kept (SQL round 4).
+        feedTrigger: FEED_TRIGGER_SCHEMA.nullable().optional(),
         isActive: z.boolean(),
         nodes: z.array(NODE).max(MAX_NODES),
         edges: z
@@ -260,6 +269,7 @@ export const workflowSave = createServerFn({ method: "POST" })
           notifyOn: data.notifyOn,
           timeoutMinutes: data.timeoutMinutes,
           alertTrigger: data.alertTrigger,
+          feedTrigger: data.feedTrigger,
           graph: {
             nodes: data.nodes as WorkflowNode[],
             edges: data.edges,

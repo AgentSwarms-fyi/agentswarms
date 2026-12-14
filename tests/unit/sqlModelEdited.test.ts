@@ -109,7 +109,8 @@ describe("the mark is cleared by the runner", () => {
     // Whitespace-tolerant: since R83 the call reads the stamp's answer and
     // prettier breaks its arguments across lines.
     expect(runner).toMatch(
-      /await stampModel\(\s*model\.id,\s*outcome,\s*error,\s*rows,\s*ms,\s*model\.definition_changed_at,?\s*\)/,
+      // SQL round 3 adds the snapshot a successful build read, after the mark.
+      /await stampModel\(\s*model\.id,\s*outcome,\s*error,\s*rows,\s*ms,\s*model\.definition_changed_at,\s*(?:\/\/[^\n]*\n\s*)*outcome === "built" && model\.schedule === "fresh" \? builtAt : undefined,?\s*\)/,
     );
     expect(runner).toMatch(
       /await stampModel\(\s*model\.id,\s*"failed",\s*message,\s*null,\s*ms,\s*model\.definition_changed_at,?\s*\)/,

@@ -75,6 +75,18 @@ const DATA_PLATFORM: AdminSetting[] = [
     "How long an INSERT, CREATE TABLE … AS or other write run from the Query editor may take. A write that is stopped rolls back, so nothing of it is applied. At most 86,400.",
   ],
   [
+    "Remote function hosts",
+    "REMOTE_FUNCTION_HOSTS",
+    "None (off)",
+    "The only hosts a remote function may call, separated by commas; *.example.com stands for its subdomains. Checked when a function is saved and at every call. With none, remote functions are off.",
+  ],
+  [
+    "Values per statement",
+    "REMOTE_FUNCTION_MAX_ROWS_PER_STATEMENT",
+    "1000",
+    "Values one lakehouse statement may send to remote functions. Only distinct inputs count; answers already kept are free.",
+  ],
+  [
     "Concurrent runs / user",
     "ETL_MAX_CONCURRENT_RUNS_PER_USER",
     "3",

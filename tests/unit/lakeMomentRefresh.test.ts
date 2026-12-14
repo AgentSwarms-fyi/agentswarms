@@ -211,7 +211,7 @@ describe("a statement that names the live lake", () => {
     expect(run.slice(check, attach)).toContain("asOf = null;");
     // The audit and the cache follow what the statement read, not what was asked.
     expect(run).toContain("as_of_snapshot: asOf ?? undefined,");
-    expect(run).toMatch(/opts\?\.useCache !== false &&\s*!asOf &&/);
+    expect(run).toMatch(/opts\?\.useCache !== false &&\s*!shared &&\s*!asOf &&/);
     const drivers = fs.readFileSync("src/utils/warehouse/drivers.server.ts", "utf8");
     expect(drivers).toMatch(/asOfSnapshot: asOfSnapshot \?\? null,\s*namedLive: "live",/);
     // The moment reaches the lakehouse from every warehouse query.

@@ -113,9 +113,12 @@ describe("the build asks before it touches the target, and marks what it made", 
     RUN.indexOf("async function runTests("),
   );
   it("refuses before the DROP of the other shape and the CREATE", () => {
-    const ask = BUILD.indexOf(
-      "const refused = targetRefusal(await targetObject(c, model.schema_name, model.name), model);",
-    );
+    // Since SQL round 3 the object is read once, then judged (a kept table's
+    // build needs to know it is there too).
+    const ask = BUILD.indexOf("const refused = targetRefusal(existing, model);");
+    expect(
+      BUILD.indexOf("const existing = await targetObject(c, model.schema_name, model.name);"),
+    ).toBeLessThan(ask);
     const refuse = BUILD.indexOf("if (refused) return fail(refused);");
     expect(ask).toBeGreaterThan(0);
     expect(refuse).toBeGreaterThan(ask);

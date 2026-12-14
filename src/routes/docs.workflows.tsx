@@ -110,7 +110,7 @@ function WorkflowsDocs() {
           },
           {
             name: "SQL statement",
-            body: "One statement against the lakehouse, under the same rules as the workbench: schema-qualified writes, into schemas you can already write to.",
+            body: "One statement against the lakehouse, under the same rules as the Query tab: schema-qualified writes, into schemas you can already write to, and the same time limits (Longest read and Longest write under Admin → Developer runtime → Data platform), so a scheduled MERGE over a large table runs as long as it would from the editor. A write that reads changes(feed => …) moves the feed on. CALL name(values) runs one of your procedures: several statements, all or nothing; the run records the procedure and what each statement did. A read records the rows it returned (row_count), a write the rows it wrote (rows_written). A statement calling remote functions records the requests it made and the values it sent (remote_calls, remote_values).",
           },
           {
             name: "Data prep flow",
@@ -357,6 +357,19 @@ function WorkflowsDocs() {
               </>
             ),
             default: "Skip that start",
+          },
+          {
+            name: "Also start when a change feed has new rows",
+            body: (
+              <>
+                One of your change feeds and how often to look. See{" "}
+                <DocLink to="/docs/workflows" hash="on-changes">
+                  Starting when a change feed has new rows
+                </DocLink>
+                .
+              </>
+            ),
+            default: "Off",
           },
           {
             name: "Also start when a model alerts",
@@ -762,6 +775,62 @@ function WorkflowsDocs() {
         started is audited as <C>workflow.run</C> with <C>trigger: &quot;alert&quot;</C>. In a
         repository file the trigger is <C>onAlert</C>, each model with its name. It needs migration{" "}
         <C>20261206000000</C>.
+      </P>
+
+      <H2 id="on-changes">Starting when a change feed has new rows</H2>
+      <P>
+        A change feed remembers how far into a lakehouse table&apos;s changes you have read (see{" "}
+        <DocLink to="/docs/lakehouse/tables" hash="change-feeds">
+          Keep your place with a change feed
+        </DocLink>
+        ). A workflow can start whenever one of yours has changes waiting, so the work that takes
+        them runs when there is something to take, and not otherwise.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Give the workflow a step that consumes the feed",
+            body: (
+              <>
+                A <strong>SQL statement</strong> step whose write reads the feed, for example{" "}
+                <C>
+                  MERGE INTO sales.orders_copy … USING changes(feed =&gt; &apos;orders_feed&apos;)
+                </C>
+                . The write moves the feed on in the same transaction, so each change is taken once.
+              </>
+            ),
+          },
+          {
+            title: "Switch the trigger on",
+            body: (
+              <>
+                In <strong>Settings</strong>, switch on{" "}
+                <strong>Also start when a change feed has new rows</strong>, pick the feed, and set{" "}
+                <strong>Check every (minutes)</strong>, 1 to 1,440. Save.
+              </>
+            ),
+          },
+          {
+            title: "Watch it start",
+            body: (
+              <>
+                Every check, if the feed has changes waiting, a run starts with trigger{" "}
+                <C>change_feed</C>; if not, nothing starts. The settings show the last look:{" "}
+                <em>12 changes waiting, so it started a run</em>, or{" "}
+                <em>Nothing new in the feed</em>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        The feed is only ever moved by a statement that reads it. A workflow whose steps never
+        consume the feed finds the same changes waiting at every check and runs every time, as a
+        schedule would. The trigger can sit beside a schedule and an alert trigger. A run it started
+        is listed under the workflow&apos;s <strong>Runs</strong> as{" "}
+        <em>On new rows in a change feed</em>, and audited as <C>workflow.run</C> with{" "}
+        <C>trigger: &quot;change_feed&quot;</C> and the feed&apos;s name. It needs migration{" "}
+        <C>20261226000000</C>.
       </P>
 
       <H3 id="limits">Knobs</H3>

@@ -326,6 +326,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ai_filter",
       "ai_sentiment",
       "ai_summarize(ai_translate(...))",
+      "changes()",
       "lakehouse.ai_functions",
       "openai/gpt-4o",
       "openrouter/openai/gpt-4o-mini",
@@ -2265,6 +2266,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Querying data with SQL",
     "description": "The SQL workbench: writing a query, uploading a file to query, which engine runs it, why the first query in a session is slower, and the history of every query you ran.",
     "terms": [
+      "\"merge\"",
       ".csv",
       ".jsonl",
       ".ndjson",
@@ -2282,14 +2284,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "UPLOAD_MAX_ROWS",
       "UPLOAD_PER_MINUTE",
       "WAREHOUSE_MAX_ROWS",
+      "WITH",
       "column_N",
       "data",
+      "merge",
       "q3_orders",
       "query-result-first-N-rows",
       "records",
       "rows",
       "t_",
       "t_2024_sales",
+      "update",
       "upload"
     ],
     "headings": [
@@ -3897,19 +3902,24 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "Querying files already in your data lake, running a statement that takes minutes or hours, making queries fast, and running a query on a Spark cluster.",
     "terms": [
       "CustomerID",
+      "DATE",
       "LAKEHOUSE_CLUSTER_FILE_BYTES",
       "LAKEHOUSE_MEMORY_LIMIT",
       "LAKEHOUSE_SPARK_QUERY_MINUTES",
       "LAKEHOUSE_SPILL_LIMIT",
       "SELECT",
+      "TIMESTAMP",
+      "TIMESTAMPTZ",
       "bucket(N)",
       "cached",
+      "current_date",
       "day",
       "hour",
       "month",
       "raw_lake",
       "schema.dataset",
       "spark",
+      "ts::DATE",
       "year"
     ],
     "headings": [
@@ -3926,6 +3936,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "long",
         "text": "Running a long statement",
+        "level": 2
+      },
+      {
+        "id": "time-zone",
+        "text": "Run a statement in your time zone",
         "level": 2
       },
       {
@@ -4059,19 +4074,185 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ]
   },
   {
+    "route": "/docs/lakehouse/sql",
+    "title": "SQL reference",
+    "description": "The SQL the lakehouse runs, with an example for each: joins, grouping sets, window functions, QUALIFY, recursive CTEs, JSON and nested data, MERGE, incremental loads, history tables, dates and time zones, NULLs and conversions, your own functions and procedures, and remote functions your endpoint answers.",
+    "terms": [
+      "\"2026-01-31\"",
+      "20261227000000",
+      "20261228000000",
+      "20261229000000",
+      "ALTER",
+      "ATTACH",
+      "CALL",
+      "CAST",
+      "COPY",
+      "CREATE",
+      "CUBE",
+      "DELETE",
+      "DESCRIBE",
+      "DROP",
+      "EXPLAIN",
+      "FROM",
+      "HAVING",
+      "INSERT",
+      "LATERAL",
+      "MERGE",
+      "NULL",
+      "QUALIFY",
+      "REMOTE_FUNCTION_HOSTS",
+      "ROLLUP",
+      "SELECT",
+      "SET",
+      "SHOW",
+      "SUMMARIZE",
+      "TIMESTAMPTZ",
+      "TRUNCATE",
+      "TRY_CAST",
+      "UPDATE",
+      "VARIANT",
+      "WITH",
+      "changes()",
+      "current_date",
+      "glob",
+      "lakehouse.procedure",
+      "lakehouse.remote_functions",
+      "merge",
+      "read_csv",
+      "read_parquet",
+      "sales",
+      "schema.table",
+      "update"
+    ],
+    "headings": [
+      {
+        "id": "sql-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "sql-where",
+        "text": "Where SQL runs",
+        "level": 2
+      },
+      {
+        "id": "sql-joins",
+        "text": "Joins",
+        "level": 2
+      },
+      {
+        "id": "sql-aggregation",
+        "text": "Aggregation and grouping",
+        "level": 2
+      },
+      {
+        "id": "sql-windows",
+        "text": "Window functions",
+        "level": 2
+      },
+      {
+        "id": "sql-queries",
+        "text": "CTEs and subqueries",
+        "level": 2
+      },
+      {
+        "id": "sql-semi",
+        "text": "Semi-structured data",
+        "level": 2
+      },
+      {
+        "id": "sql-changes",
+        "text": "Changing data: merges, loads and history",
+        "level": 2
+      },
+      {
+        "id": "sql-time",
+        "text": "Dates, times and time zones",
+        "level": 2
+      },
+      {
+        "id": "sql-nulls",
+        "text": "NULLs and type conversions",
+        "level": 2
+      },
+      {
+        "id": "sql-functions",
+        "text": "Your own functions",
+        "level": 2
+      },
+      {
+        "id": "sql-procedures",
+        "text": "Procedures: several statements as one",
+        "level": 2
+      },
+      {
+        "id": "sql-remote-functions",
+        "text": "Remote functions: answered by your endpoint",
+        "level": 2
+      },
+      {
+        "id": "sql-remote-before",
+        "text": "Before you begin",
+        "level": 3
+      },
+      {
+        "id": "sql-remote-contract",
+        "text": "What the endpoint receives and answers",
+        "level": 3
+      },
+      {
+        "id": "sql-remote-fields",
+        "text": "Fields",
+        "level": 3
+      },
+      {
+        "id": "sql-remote-steps",
+        "text": "Add one and call it",
+        "level": 3
+      },
+      {
+        "id": "sql-remote-errors",
+        "text": "When the endpoint refuses",
+        "level": 3
+      },
+      {
+        "id": "sql-remote-know",
+        "text": "Things to know",
+        "level": 3
+      },
+      {
+        "id": "sql-not-available",
+        "text": "Not available in the Query tab",
+        "level": 2
+      }
+    ]
+  },
+  {
     "route": "/docs/lakehouse/tables",
     "title": "Managing lakehouse tables",
     "description": "A table's history and querying it as of a moment, materialized views, concurrent writes, maintenance and compaction, and what to do when the catalog and the object store disagree.",
     "terms": [
+      "20261224000000",
       "LAKEHOUSE_UPLOAD_MAX_MB",
+      "MERGE",
       "SELECT",
+      "ai_*",
+      "change_type",
+      "changes()",
       "count(*)",
       "daily_revenue",
+      "delete",
       "f1_standings",
+      "insert",
       "now()",
       "orders",
+      "orders_feed",
       "record_count",
-      "schema.table_name"
+      "rowid",
+      "schema.table_name",
+      "snapshot_id",
+      "update_postimage",
+      "update_preimage"
     ],
     "headings": [
       {
@@ -4088,6 +4269,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "history",
         "text": "A table's history and what changed",
         "level": 2
+      },
+      {
+        "id": "changes",
+        "text": "Read a table's changes in SQL",
+        "level": 2
+      },
+      {
+        "id": "change-feeds",
+        "text": "Keep your place with a change feed",
+        "level": 3
       },
       {
         "id": "matviews",
@@ -6772,6 +6963,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "QDRANT_URL",
       "QUERY_COST_ATHENA_USD_PER_TB",
       "QUERY_COST_BIGQUERY_USD_PER_TIB",
+      "REMOTE_FUNCTION_HOSTS",
+      "REMOTE_FUNCTION_MAX_ROWS_PER_STATEMENT",
       "REPORT_EMAIL_DOMAINS",
       "RESEND_API_KEY",
       "SCHEDULER_LEASE_TTL_MS",
@@ -7639,6 +7832,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "SELECT",
       "analytics.fct_orders",
       "error",
+      "is_current",
       "metric_query",
       "net_usd",
       "not_null",
@@ -7648,7 +7842,9 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "sql_model.build",
       "sql_model.pause",
       "sql_model.resume",
-      "stg_orders"
+      "stg_orders",
+      "valid_from",
+      "valid_to"
     ],
     "headings": [
       {
@@ -7678,7 +7874,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "materialization",
-        "text": "Table or view",
+        "text": "How a model is stored",
+        "level": 3
+      },
+      {
+        "id": "incremental",
+        "text": "Add only the new rows (Incremental)",
+        "level": 3
+      },
+      {
+        "id": "history",
+        "text": "Keep every version (History)",
         "level": 3
       },
       {
@@ -7690,6 +7896,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "building",
         "text": "Building",
         "level": 2
+      },
+      {
+        "id": "keep-fresh",
+        "text": "Keep a model fresh",
+        "level": 3
       },
       {
         "id": "metrics",
@@ -8066,6 +8277,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "200",
       "202",
       "20261206000000",
+      "20261226000000",
       "404",
       "409",
       "422",
@@ -8076,6 +8288,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "WORKFLOW_TRIGGER_PER_MIN",
       "all_done",
       "api",
+      "change_feed",
       "changes",
       "commit",
       "cron",
@@ -8185,6 +8398,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "on-alert",
         "text": "Starting when a model alerts",
+        "level": 2
+      },
+      {
+        "id": "on-changes",
+        "text": "Starting when a change feed has new rows",
         "level": 2
       },
       {

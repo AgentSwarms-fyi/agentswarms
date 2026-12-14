@@ -26,6 +26,33 @@ const MUTATION_RE =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|TRUNCATE|REPLACE|GRANT|REVOKE|MERGE|CALL|EXEC|EXECUTE)\b/i;
 
 /**
+ * The first denylisted word that is structure, or null.
+ *
+ * ONE WORD HAS AN EVERYDAY READ-ONLY USE. `REPLACE` immediately followed by
+ * `(` is the string function (`replace(name, 'a', 'b')`, in every dialect
+ * this guards) or DuckDB's star modifier (`SELECT * REPLACE (upper(n) AS n)`),
+ * and no dialect starts a statement that way: MySQL's `REPLACE [INTO] tbl`
+ * names its table first. Refusing it turned away one of the commonest string
+ * functions there is (FOUND 2026-12-13, SQL feature gap analysis). `REPLACE
+ * INTO`, `INSERT OR REPLACE` and `CREATE OR REPLACE` are still refused (the
+ * last two by INSERT and CREATE as well).
+ *
+ * Every other word stays refused wherever it appears, because each one can
+ * start a statement inside a CTE on some target (PostgreSQL 17 accepts MERGE
+ * there). A column that happens to share a name is written in double quotes,
+ * and the refusal says so.
+ */
+function structuralMutation(structure: string): string | null {
+  const re = new RegExp(MUTATION_RE.source, "gi");
+  for (let m = re.exec(structure); m; m = re.exec(structure)) {
+    const word = m[1].toUpperCase();
+    if (word === "REPLACE" && /^\s*\(/.test(structure.slice(m.index + m[0].length))) continue;
+    return word;
+  }
+  return null;
+}
+
+/**
  * Remove comments and blank the insides of string literals and quoted
  * identifiers, in ONE left-to-right pass.
  *
@@ -137,11 +164,11 @@ function checkReadOnly(sql: string, verbs: RegExp, verbLabel: string): SqlSafety
     return { ok: false, reason: `Only read-only queries (${verbLabel}) are allowed` };
   }
 
-  const mutation = MUTATION_RE.exec(structure);
+  const mutation = structuralMutation(structure);
   if (mutation) {
     return {
       ok: false,
-      reason: `Only read-only queries are allowed — found "${mutation[1].toUpperCase()}"`,
+      reason: `Only read-only queries are allowed — found "${mutation}". A column with that name goes in double quotes: "${mutation.toLowerCase()}".`,
     };
   }
 
@@ -152,10 +179,12 @@ function checkReadOnly(sql: string, verbs: RegExp, verbLabel: string): SqlSafety
  * Check a statement destined for a local engine.
  *
  * Returns the statement with trailing semicolons trimmed, ready to execute.
- * Rejects anything that is not a single SELECT/WITH.
+ * Rejects anything that is not a single SELECT/WITH, or a FROM-first query:
+ * the local engines are DuckDB, where `FROM t SELECT a` and `FROM t` are
+ * SELECTs to the parser (the lakehouse editor already accepted them).
  */
 export function checkLocalReadOnlySql(sql: string): SqlSafetyVerdict {
-  return checkReadOnly(sql, /^(select|with)\b/i, "SELECT / WITH");
+  return checkReadOnly(sql, /^(select|with|from)\b/i, "SELECT / WITH / FROM");
 }
 
 /**

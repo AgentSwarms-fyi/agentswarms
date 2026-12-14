@@ -92,7 +92,7 @@ export async function startStatementRun(
   userId: string,
   id: string,
   sql: string,
-  opts?: { rowCap?: number; handbackMs?: number },
+  opts?: { rowCap?: number; handbackMs?: number; timeZone?: string },
 ): Promise<StartedStatement> {
   // Refuses an empty statement or two statements before anything is written.
   const kind = classifyStatement(sql).kind;
@@ -104,6 +104,7 @@ export async function startStatementRun(
   const run = (signal?: AbortSignal) =>
     runLakehouseStatement(userId, sql, {
       rowCap: opts?.rowCap,
+      timeZone: opts?.timeZone,
       auditVia: "ui",
       timeoutMs: limitSeconds * 1000,
       limitWhere: EDITOR_LIMIT_WHERE,

@@ -10,6 +10,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { validateCron } from "@/lib/cron";
+import { feedTriggerOf } from "@/lib/workflowFeeds";
 import {
   ALERT_TRIGGER_SCHEMA,
   alertTriggerOf,
@@ -51,6 +52,8 @@ export function definitionOfRow(row: Record<string, unknown>): WorkflowDefinitio
     timeoutMinutes: Number(row.timeout_minutes ?? 240),
     // Absent before migration 20261206000000: unknown, so a save leaves it.
     alertTrigger: "alert_trigger" in row ? alertTriggerOf(row.alert_trigger) : undefined,
+    // Absent before migration 20261226000000, likewise.
+    feedTrigger: "feed_trigger" in row ? feedTriggerOf(row.feed_trigger) : undefined,
     graph: {
       nodes: Array.isArray(graph.nodes) ? graph.nodes : [],
       edges: Array.isArray(graph.edges) ? graph.edges : [],
@@ -92,6 +95,14 @@ export async function applyWorkflowDefinition(
             ? (normaliseAlertTrigger(def.alertTrigger) as unknown as Json)
             : null,
         };
+  const feed =
+    def.feedTrigger === undefined
+      ? {}
+      : {
+          feed_trigger: def.feedTrigger ? (def.feedTrigger as unknown as Json) : null,
+          // Look at the feed on the next pass, not after a whole interval.
+          feed_next_check_at: null,
+        };
   const write = (withAlert: boolean) => {
     let q = supabaseAdmin
       .from("workflows")
@@ -118,6 +129,7 @@ export async function applyWorkflowDefinition(
             }
           : {}),
         ...(withAlert ? alert : {}),
+        ...(withAlert ? feed : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -126,6 +138,20 @@ export async function applyWorkflowDefinition(
     return q.select("id, updated_at").maybeSingle();
   };
   let { data: row, error } = await write(true);
+  if (error && "feed_trigger" in feed && /feed_trigger|feed_next_check_at/i.test(error.message)) {
+    // Before migration 20261226000000: switching one on says why not; every
+    // other save still works without the column.
+    if (def.feedTrigger) {
+      return {
+        ok: false,
+        error:
+          "Starting on a change feed needs migration 20261226000000 (supabase/migrations/20261226000000_workflow_change_feed_triggers.sql). Apply it, then save again.",
+      };
+    }
+    delete (feed as Record<string, unknown>).feed_trigger;
+    delete (feed as Record<string, unknown>).feed_next_check_at;
+    ({ data: row, error } = await write(true));
+  }
   if (error && "alert_trigger" in alert && missingAlertColumn(error.message)) {
     // Before migration 20261206000000. Saving "no alert trigger" needs no
     // column, so every other save still works; switching one on says why not.
@@ -198,7 +224,27 @@ export async function validateDefinition(
   // worse discovery than a refusal at the moment you press Save.
   const missing = await missingTargets(userId, graph, selfId ?? "");
   if (missing) return missing;
-  return def.alertTrigger ? invalidAlertTrigger(userId, def.alertTrigger) : null;
+  if (def.alertTrigger) {
+    const bad = await invalidAlertTrigger(userId, def.alertTrigger);
+    if (bad) return bad;
+  }
+  if (def.feedTrigger) {
+    // The feed must be the caller's own (a name, so another user's feed of the
+    // same name is never found).
+    const { data: feed, error } = await supabaseAdmin
+      .from("lakehouse_change_feeds")
+      .select("id")
+      .eq("owner_id", userId)
+      .eq("name", def.feedTrigger.feed)
+      .maybeSingle();
+    if (error) {
+      return /relation|does not exist|schema cache/i.test(error.message)
+        ? "Change feeds are not in the database yet: apply migration 20261224000000."
+        : error.message;
+    }
+    if (!feed) return `You have no change feed named "${def.feedTrigger.feed}".`;
+  }
+  return null;
 }
 
 /** PostgREST's words for a column this database does not have yet. */

@@ -56,13 +56,29 @@ describe("classifyStatement", () => {
       "INSTALL httpfs",
       "COPY a.t TO 'out.csv'",
       "EXPORT DATABASE 'd'",
-      "CALL pragma_version()",
+      "CALL",
+      "CALL pragma_version",
       "CREATE SCHEMA hax",
       "DROP SCHEMA a",
       "BEGIN TRANSACTION",
     ]) {
       expect(() => classifyStatement(sql)).toThrow(/not available/);
     }
+    // CALL name(…) is one of the caller's procedures (SQL round 5). It never
+    // reaches the engine as a CALL: the statement path sends it to the
+    // procedure runner, which only looks up a saved procedure by name and
+    // runs its statements, each through these same checks. An engine
+    // function's name is no procedure of yours.
+    expect(classifyStatement("CALL pragma_version()")).toMatchObject({
+      verb: "CALL",
+      writeSchemas: [],
+    });
+    const core = read("src/utils/lakehouse/core.server.ts");
+    const call = core.indexOf('if (classified.verb === "CALL") {');
+    expect(call).toBeGreaterThan(-1);
+    expect(call).toBeLessThan(
+      core.indexOf("c = shared ? shared.connection : await lakehouseConnection();"),
+    );
   });
 
   it("one statement per request; comments don't smuggle a second one", () => {
@@ -236,7 +252,9 @@ describe("lakehouse wiring", () => {
     expect(core).toContain("json_serialize_sql");
     expect(core).toContain('node.type === "BASE_TABLE"');
     // Pure generators pass; file/table functions are refused.
-    expect(core).toContain('new Set(["range", "generate_series", "unnest"])');
+    expect(core.replace(/\s+/g, " ")).toContain(
+      'new Set([ "range", "generate_series", "unnest", "json_each", "json_tree", ])',
+    );
   });
 
   it("the migration is owner-read-only with the grant type registered", () => {
@@ -412,10 +430,10 @@ describe("write-conflict retry", () => {
   it("retries writes only, on a fresh connection, with bounded backoff", () => {
     const core = read("src/utils/lakehouse/core.server.ts");
     // A SELECT never commits, so it can never lose a commit race.
-    expect(core).toContain('classified.kind !== "select" && isWriteConflict(message)');
+    expect(core).toMatch(/classified\.kind !== "select" &&\s*isWriteConflict\(message\)/);
     // Retrying on the snapshot that just lost would lose again — the loop must
     // reopen the connection so the next attempt reads the catalog as it is now.
-    expect(core).toContain("c = await lakehouseConnection();");
+    expect(core).toContain("c = shared ? shared.connection : await lakehouseConnection();");
     expect(core).toContain("c.closeSync();\n        c = null;");
     expect(core).toContain("function retryDelayMs");
     expect(core).toContain("WRITE_RETRIES");
@@ -609,7 +627,10 @@ describe("row and column security", () => {
   it("keys the cache on the applied policy", () => {
     const core = read("src/utils/lakehouse/core.server.ts");
     // Otherwise editing a policy could serve a pre-policy result.
-    expect(core).toContain('cacheKey(userId, `${policyTables.join(",")}|${effectiveSql}`');
+    // And on the statement's time zone (2026-12-13): another zone is another answer.
+    expect(core).toContain(
+      '`${policyTables.join(",")}|${zone ?? ENGINE_TIME_ZONE}|${fnUse.tag}|${effectiveSql}`',
+    );
   });
 
   it("validates a filter against the real table before storing it", () => {

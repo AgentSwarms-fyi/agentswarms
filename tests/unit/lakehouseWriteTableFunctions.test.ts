@@ -35,7 +35,8 @@ describe("the engine's table functions", () => {
     for (const f of ["read_text", "read_blob", "read_parquet", "read_csv", "glob"]) {
       expect(fns.has(f), f).toBe(true);
     }
-    for (const f of ["range", "generate_series", "unnest"]) expect(fns.has(f), f).toBe(false);
+    for (const f of ["range", "generate_series", "unnest", "json_each", "json_tree"])
+      expect(fns.has(f), f).toBe(false);
   });
 });
 

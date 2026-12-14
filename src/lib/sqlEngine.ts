@@ -41,7 +41,7 @@ import {
   readSharedDatasets,
   sharedColumns,
 } from "@/lib/sharedDatasetList";
-import { isLocalReadOnlySql } from "@/lib/sqlSafety";
+import { checkLocalReadOnlySql } from "@/lib/sqlSafety";
 import { datasetsNamedIn } from "@/lib/namedDatasets";
 import {
   dropBrowserTable,
@@ -652,20 +652,25 @@ export async function deleteDataset(tableId: string, tableName: string): Promise
   await dropBrowserTable(tableName);
 }
 
+/** Refuse anything but one read, with the shared guard's reason (sqlSafety.ts). */
+function assertReadForBrowser(sql: string): void {
+  const verdict = checkLocalReadOnlySql(sql);
+  // The guard's reason names what it found: a FROM-first query is a read, and
+  // a keyword used as a name gets the hint to double-quote it. This used to
+  // be a fixed sentence that named neither (found in the UI test, 2026-12-13).
+  if (!verdict.ok) throw new Error(verdict.reason);
+}
+
 /**
  * Run a statement for the workbench, capped at PLAYGROUND_ROW_CAP.
  *
  * ASYNC because DuckDB-Wasm lives behind a worker. The read-only check is kept
- * here as well as inside the engine so the workbench's own wording ("in the
- * playground") survives — the engine's guard is the one that actually protects
- * anything, and both call the same predicate.
+ * here as well as inside the engine so the refusal comes before any table is
+ * loaded; the engine's guard is the one that actually protects anything, and
+ * both call the same check.
  */
 export async function runQuery(sql: string): Promise<QueryResult> {
-  if (!isLocalReadOnlySql(sql)) {
-    throw new Error(
-      "Only read-only SELECT (or WITH … SELECT) queries are allowed in the playground.",
-    );
-  }
+  assertReadForBrowser(sql);
   await loadNamedIn(sql);
   const t0 = performance.now();
   const result = await runBrowserSql(sql);
@@ -698,9 +703,7 @@ export async function runQueryUnlimited(
   total: number;
   capped: boolean;
 }> {
-  if (!isLocalReadOnlySql(sql)) {
-    throw new Error("Only read-only SELECT (or WITH … SELECT) queries are allowed.");
-  }
+  assertReadForBrowser(sql);
   await loadNamedIn(sql);
   const result = await runBrowserSql(sql);
   const capped = result.rows.length > maxRows;

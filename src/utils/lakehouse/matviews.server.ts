@@ -318,6 +318,15 @@ export async function refreshMaterializedView(
     if (held) throw new Error(held);
 
     c = await lakehouseConnection();
+    // The owner's own SQL functions the definition calls (SQL round 5): a
+    // materialized view is a table rebuilt as its owner, not a view read
+    // later, so they may be called (found in the UI test: the build failed).
+    const { registerFunctionsFor } = await import("@/utils/lakehouse/userFunctions.server");
+    await registerFunctionsFor(c, view.user_id, view.sql);
+    // Remote functions (SQL round 6) are answered only by a statement's own
+    // passes, which a refresh does not take.
+    const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
+    await refuseRemoteFunctionsIn(c, view.user_id, view.sql, matviewRemoteRefusal);
     // Govern the body for its owner, exactly as a read of the same SELECT would
     // be: a materialized view over a table shared with the owner must hold only
     // the rows and columns the owner may see, not the whole table
@@ -514,6 +523,10 @@ export async function forgetMatviewsFor(
  * The app's SQL workbench and a Data Prep flow saved to the lakehouse both
  * come through here, so the ownership rules cannot drift between them.
  */
+function matviewRemoteRefusal(named: string): string {
+  return `A materialized view cannot call remote functions (${named}) yet. Build the table with a workflow SQL statement step (CREATE OR REPLACE TABLE … AS SELECT …) on the schedule you want instead.`;
+}
+
 export async function saveMatviewForUser(
   userId: string,
   input: { schema: string; table: string; sql: string; schedule: MaterializedView["schedule"] },
@@ -527,6 +540,18 @@ export async function saveMatviewForUser(
   }
   if (schemaRow.lake_source_id || schemaRow.iceberg_catalog_id) {
     throw new Error("Data-lake mounts are read-only");
+  }
+  // A refresh never takes the passes that answer a remote function, so a view
+  // calling one could never build. Refuse it before saving: found in the SQL
+  // round 6 UI test, where it was saved and then failed its first build.
+  {
+    const c = await lakehouseConnection();
+    try {
+      const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
+      await refuseRemoteFunctionsIn(c, userId, input.sql, matviewRemoteRefusal);
+    } finally {
+      c.closeSync();
+    }
   }
 
   // FOUND IN R101. The build below is CREATE OR REPLACE TABLE, and nothing

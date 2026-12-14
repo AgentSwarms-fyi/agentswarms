@@ -11,8 +11,24 @@
 // app. What is deliberately NOT dbt: there is no Jinja, no macros, no seeds,
 // no packages. A model is one SELECT that may name other models.
 
-/** How a model's answer is stored. */
-export type Materialization = "table" | "view";
+/**
+ * How a model's answer is stored. `table` and `view` are rebuilt whole each
+ * time; `incremental` and `history` keep their table between builds (SQL round
+ * 3: src/lib/sqlModelIncremental.ts).
+ */
+export type Materialization = "table" | "view" | "incremental" | "history";
+
+/** Materializations that keep their table between builds. */
+export function keepsTable(m: Materialization): m is "incremental" | "history" {
+  return m === "incremental" || m === "history";
+}
+
+export const MATERIALIZATION_LABELS: Record<Materialization, string> = {
+  table: "Table (rebuilt each time)",
+  view: "View",
+  incremental: "Incremental (add new rows)",
+  history: "History (keep every version)",
+};
 
 export type SqlModelTestKind =
   "not_null" | "unique" | "accepted_values" | "range" | "row_count_min";
@@ -42,6 +58,12 @@ export type SqlModel = {
   materialization: Materialization;
   tests: SqlModelTest[];
   is_active: boolean;
+  /** incremental/history: the columns that identify a row. */
+  unique_key?: string[];
+  /** incremental/history: when a row last changed (DATE/TIMESTAMP/TIMESTAMPTZ). */
+  updated_column?: string | null;
+  /** incremental: hours before the newest loaded row to read again. */
+  lookback_hours?: number;
 };
 
 /** What one model did in a build. */
@@ -425,7 +447,22 @@ export function sqlModelDefinition(m: {
   schedule: string;
   cron_expr?: string | null;
   timezone?: string | null;
+  unique_key?: string[] | null;
+  updated_column?: string | null;
+  lookback_hours?: number | null;
+  fresh_within_minutes?: number | null;
 }) {
+  // The fields of SQL round 3 count only for a model that uses them, so every
+  // model saved before them keeps the fingerprint its open page holds.
+  const kept = keepsTable(m.materialization)
+    ? {
+        unique_key: m.unique_key ?? [],
+        updated_column: m.updated_column ?? null,
+        lookback_hours: m.lookback_hours ?? 0,
+      }
+    : {};
+  const fresh =
+    m.schedule === "fresh" ? { fresh_within_minutes: m.fresh_within_minutes ?? null } : {};
   return {
     name: m.name,
     description: m.description ?? null,
@@ -438,5 +475,7 @@ export function sqlModelDefinition(m: {
     schedule: m.schedule,
     cron_expr: m.cron_expr ?? null,
     timezone: m.timezone ?? "UTC",
+    ...kept,
+    ...fresh,
   };
 }

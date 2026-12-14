@@ -332,6 +332,19 @@ describe("the destination-naming sinks", () => {
     expect(k).toMatch(/sendTo: integrationHosts\("kubeflow"\)/);
   });
 
+  it("a remote function: the header's secret toward the function's own address only", () => {
+    // Resolved when the function is saved (to refuse a secret the owner has not
+    // allowed toward that host) and once per statement that calls it.
+    for (const file of [
+      "src/utils/lakehouse/remoteFunctions.server.ts",
+      "src/utils/remoteFunctions.functions.ts",
+    ]) {
+      expect(rd(file)).toMatch(
+        /resolveSecretRefs\([^)]*def\.headerValue, \{ sendTo: \[def\.url\] \}\)/,
+      );
+    }
+  });
+
   it("only these files name a destination: a new one is a decision, not an accident", () => {
     const out = execFileSync(
       "git",
@@ -363,6 +376,9 @@ describe("the destination-naming sinks", () => {
         "src/utils/ml/mlflowTracking.server.ts",
         // R540: the Kubeflow token, toward the Pipelines address only.
         "src/utils/ml/kubeflow.server.ts",
+        // SQL round 6: a remote function's header secret, toward its own URL only.
+        "src/utils/lakehouse/remoteFunctions.server.ts",
+        "src/utils/remoteFunctions.functions.ts",
         "src/utils/providers/credentials.server.ts",
         "src/utils/providers/integrationConfig.server.ts",
         "src/utils/providers/integrationHosts.ts",

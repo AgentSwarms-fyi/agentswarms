@@ -204,6 +204,12 @@ describe("the warehouse guard refuses what the local one refuses", () => {
       expect(checkWarehouseReadOnlySql(sql).ok, sql).toBe(true);
       expect(checkLocalReadOnlySql(sql).ok, sql).toBe(false);
     }
+    // And one the other way (2026-12-13): the local engines are DuckDB, where
+    // a FROM-first query is a SELECT; most warehouses have no such syntax.
+    for (const sql of ["FROM orders", "FROM orders SELECT id"]) {
+      expect(checkLocalReadOnlySql(sql).ok, sql).toBe(true);
+      expect(checkWarehouseReadOnlySql(sql).ok, sql).toBe(false);
+    }
     // Everything else must agree, in both directions.
     const shared = [
       "SELECT * FROM t",
@@ -265,5 +271,48 @@ describe("the driver's own entry point enforces it", () => {
     const { assertReadOnlySql } = await import("@/utils/warehouse/drivers.server");
     expect(assertReadOnlySql("SELECT 1;")).toBe("SELECT 1");
     expect(assertReadOnlySql("SHOW TABLES")).toBe("SHOW TABLES");
+  });
+});
+
+// FOUND 2026-12-13 (SQL feature gap analysis): the denylist matched REPLACE
+// anywhere, so the string function every dialect has, and DuckDB's star
+// modifier, were refused as writes, in the Data Catalog workbench and on every
+// warehouse connection.
+describe("REPLACE( is a function, not a statement", () => {
+  for (const sql of [
+    "SELECT replace(name, 'a', 'b') FROM t",
+    "SELECT REPLACE (name, 'a', 'b') FROM t",
+    "SELECT * REPLACE (upper(name) AS name) FROM t",
+    "SELECT lower(replace(replace(code, '-', ''), ' ', '')) AS k FROM t",
+  ]) {
+    it(`allows ${sql}`, () => {
+      expect(checkLocalReadOnlySql(sql).ok, "local").toBe(true);
+      expect(checkWarehouseReadOnlySql(sql).ok, "warehouse").toBe(true);
+    });
+  }
+
+  for (const sql of [
+    "REPLACE INTO orders VALUES (1)",
+    "REPLACE orders VALUES (1)",
+    "SELECT 1 FROM t WHERE x IN (SELECT 1) REPLACE INTO t VALUES (1)",
+    "WITH d AS (DELETE FROM users RETURNING *) SELECT replace(name, 'a', 'b') FROM d",
+    "WITH m AS (MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE RETURNING *) SELECT * FROM m",
+  ]) {
+    it(`still refuses ${sql}`, () => {
+      expect(checkLocalReadOnlySql(sql).ok, "local").toBe(false);
+      expect(checkWarehouseReadOnlySql(sql).ok, "warehouse").toBe(false);
+    });
+  }
+});
+
+describe("a refused keyword says how to name a column after it", () => {
+  it("points at double quotes", () => {
+    const v = checkLocalReadOnlySql("SELECT merge FROM t");
+    expect(v).toEqual({
+      ok: false,
+      reason:
+        'Only read-only queries are allowed — found "MERGE". A column with that name goes in double quotes: "merge".',
+    });
+    expect(checkLocalReadOnlySql('SELECT "merge" FROM t').ok).toBe(true);
   });
 });

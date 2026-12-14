@@ -110,13 +110,13 @@ describe("sqlModelSave and the list", () => {
       /const stored = data\.id \? existing\.find\(\(m\) => m\.id === data\.id\) : undefined;\s*if \(stored && data\.expected_fingerprint\) \{\s*if \(\(await fingerprintOf\(sqlModelDefinition\(stored\)\)\) !== data\.expected_fingerprint\) \{\s*return \{\s*ok: false,\s*stale: true,/,
     );
     // Checked before anything is written.
-    expect(server.indexOf("stale: true,")).toBeLessThan(server.indexOf(".update(patch)"));
+    expect(server.indexOf("stale: true,")).toBeLessThan(server.indexOf(".update(values)"));
   });
 
   it("lands only on the row it checked, and returns the fingerprint of what it wrote", () => {
     expect(server).toMatch(/if \(stored\) q = q\.eq\("updated_at", stored\.updated_at\);/);
     expect(server).toMatch(
-      /fingerprint: await fingerprintOf\(\s*sqlModelDefinition\(\{ \.\.\.patch, tests: data\.tests as SqlModelTest\[\] \}\),?\s*\),/,
+      /fingerprint: await fingerprintOf\(\s*sqlModelDefinition\(\{ \.\.\.patch, \.\.\.kept, tests: data\.tests as SqlModelTest\[\] \}\),?\s*\),/,
     );
   });
 });

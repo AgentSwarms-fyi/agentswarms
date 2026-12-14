@@ -39,6 +39,7 @@ import {
   type WorkflowNodeKind,
   type WorkflowParam,
 } from "@/lib/workflows";
+import type { FeedTrigger } from "@/lib/workflowFeeds";
 
 export const WORKFLOW_FILE_FORMAT = "agentswarms.workflow";
 export const WORKFLOW_FILE_VERSION = 1;
@@ -157,6 +158,11 @@ export type WorkflowDefinition = {
    * known (read before migration 20261206000000), so a save leaves it alone.
    */
   alertTrigger?: AlertTrigger | null;
+  /**
+   * The change feed that starts it, and how often to look (SQL round 4).
+   * Null: none. Undefined: not known (read before migration 20261226000000).
+   */
+  feedTrigger?: FeedTrigger | null;
   graph: WorkflowGraph;
 };
 

@@ -861,6 +861,36 @@ export function RuntimeTab({
               )}
             </div>
 
+            <p className="text-xs font-medium text-muted-foreground">Remote functions</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs" htmlFor="remote-function-hosts">
+                  Remote function hosts
+                </Label>
+                <Input
+                  id="remote-function-hosts"
+                  aria-label="Remote function hosts"
+                  value={form.remote_function_hosts}
+                  onChange={(e) => set("remote_function_hosts", e.target.value)}
+                  placeholder="Empty: none, so remote functions are off"
+                  className="h-8 font-mono text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  The only hosts a remote function may call, separated by commas, such as
+                  scoring.example.com or *.models.example.com for its subdomains. Each statement
+                  that calls one sends its rows there. Empty here: the REMOTE_FUNCTION_HOSTS
+                  environment variable decides, then none.
+                </p>
+              </div>
+              <NumberField
+                label="Values per statement"
+                value={form.remote_function_max_rows_per_statement}
+                onChange={(n) => set("remote_function_max_rows_per_statement", n)}
+                source={src("remote_function_max_rows_per_statement")}
+                hint="Values one statement may send to remote functions (distinct inputs only; answers already kept are free)."
+              />
+            </div>
+
             <p className="text-xs font-medium text-muted-foreground">ETL throughput</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <NumberField

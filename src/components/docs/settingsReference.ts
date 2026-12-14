@@ -4332,6 +4332,26 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "REMOTE_FUNCTION_HOSTS",
+                "line": "REMOTE_FUNCTION_HOSTS=\"\"",
+                "note": "none — e.g. scoring.example.com, *.models.example.com"
+              },
+              {
+                "name": "REMOTE_FUNCTION_MAX_ROWS_PER_STATEMENT",
+                "line": "REMOTE_FUNCTION_MAX_ROWS_PER_STATEMENT=\"\"",
+                "note": "1000 — values one statement may send (distinct inputs; kept answers are free)"
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Remote functions (Lakehouse): scalar functions a statement calls by name and an HTTPS endpoint answers, in batches. Only the hosts listed here may be called; none listed means the feature is off. Both are also editable under Admin -> Developer runtime -> Data platform, where a saved value wins."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "DOCUMENT_VISION_MAX_PAGES",
                 "line": "DOCUMENT_VISION_MAX_PAGES=\"\"",
                 "note": "200 — pages one uploaded document may have read"

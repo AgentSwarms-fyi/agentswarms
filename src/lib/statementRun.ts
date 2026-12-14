@@ -9,6 +9,8 @@
  * are the pure parts of that, shared by both sides and tested on their own.
  */
 
+import { isTimeZone } from "@/lib/timeZones";
+
 export type StatementRunStatus = "running" | "succeeded" | "failed" | "cancelled" | "lost";
 
 /** How long the page's first request waits before it hands back the run's id. */
@@ -111,6 +113,8 @@ export type LiveRun = {
   sql: string;
   /** Known once the server hands the run back: when it will be stopped. */
   limitSeconds?: number;
+  /** The zone it runs in, when not UTC, so a tab that picks it up says so. */
+  timeZone?: string;
 };
 
 export const LIVE_RUN_KEY = "lakehouse.liveRun";
@@ -147,6 +151,7 @@ export function parseLiveRun(
     startedAt: r.startedAt,
     sql: r.sql,
     limitSeconds: typeof r.limitSeconds === "number" ? r.limitSeconds : undefined,
+    timeZone: typeof r.timeZone === "string" && isTimeZone(r.timeZone) ? r.timeZone : undefined,
   };
 }
 

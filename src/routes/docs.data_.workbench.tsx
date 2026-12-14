@@ -104,12 +104,15 @@ function DataWorkbenchPage() {
             title: "Write the query",
             body: (
               <>
-                A read-only <C>SELECT</C>. Clicking a local table makes it the one the editor names
-                (its badge sits beside <strong>SQL editor</strong>), and so does{" "}
-                <strong>Query in Workbench</strong> on a local table in the Data Catalog; a metric
-                you save from the BI agent is filed under that table. Clicking a warehouse table
-                writes <C>SELECT * FROM</C> it with a <C>LIMIT 50</C>. <strong>Format</strong> lays
-                the query out one clause per line.
+                A read-only <C>SELECT</C>, a <C>WITH</C> query, or on local tables a FROM-first one
+                (<C>FROM orders SELECT region</C>). A column named after a SQL keyword, such as{" "}
+                <C>merge</C> or <C>update</C>, goes in double quotes (<C>&quot;merge&quot;</C>);
+                unquoted, the editor refuses it as a possible write and says so. Clicking a local
+                table makes it the one the editor names (its badge sits beside{" "}
+                <strong>SQL editor</strong>), and so does <strong>Query in Workbench</strong> on a
+                local table in the Data Catalog; a metric you save from the BI agent is filed under
+                that table. Clicking a warehouse table writes <C>SELECT * FROM</C> it with a{" "}
+                <C>LIMIT 50</C>. <strong>Format</strong> lays the query out one clause per line.
               </>
             ),
           },
@@ -350,20 +353,24 @@ ORDER  BY 1;`}</Code>
         and correlated subqueries all work now, and they behave identically wherever they run. Every
         engine also runs in <strong>UTC</strong>, whatever your browser&apos;s or the server&apos;s
         time zone, so <code>current_date</code> and a timestamp cast to a date name the same day in
-        the workbench as on a schedule. Dates and timestamps come back written the same way from
-        both, <code>2022-01-04</code> and <code>2022-01-01 00:00:00</code>, in the results grid and
-        in exports. Decimals come back at their scale from both: <code>0.1</code>,{" "}
-        <code>CAST(SUM(sales) AS DECIMAL(12,2))</code> and a sum of <code>1.0</code>s read the same
-        in the workbench as on a schedule. A numeric column of whole numbers only loads as an
-        integer in both, so a year reads <code>2000</code> when cast to text or joined into a label,
-        and <code>make_date(year, 1, 1)</code> works; one with a fraction anywhere stays a
-        floating-point column. Time spans, times of day, bytes, lists, records and maps come back as
-        DuckDB writes them, from both: <code>3 days</code>, <code>01:30:00</code>,{" "}
-        <code>[0.00, 0.10]</code>, <code>{"{'region': 'EMEA', 'share': 0.25}"}</code>, and a
-        timestamp keeps its microseconds. Both are the same DuckDB build, 1.5.5, as is the sandbox
-        image&apos;s Python DuckDB, and a test holds them to one release and the same result types,
-        so <code>date_trunc</code> on a timestamp is a timestamp in both, and a chart draws the same
-        axis from either.
+        the workbench as on a schedule. (The Lakehouse Query tab can run one statement in another
+        zone; see{" "}
+        <DocLink to="/docs/lakehouse/querying" hash="time-zone">
+          Run a statement in your time zone
+        </DocLink>
+        .) Dates and timestamps come back written the same way from both, <code>2022-01-04</code>{" "}
+        and <code>2022-01-01 00:00:00</code>, in the results grid and in exports. Decimals come back
+        at their scale from both: <code>0.1</code>, <code>CAST(SUM(sales) AS DECIMAL(12,2))</code>{" "}
+        and a sum of <code>1.0</code>s read the same in the workbench as on a schedule. A numeric
+        column of whole numbers only loads as an integer in both, so a year reads <code>2000</code>{" "}
+        when cast to text or joined into a label, and <code>make_date(year, 1, 1)</code> works; one
+        with a fraction anywhere stays a floating-point column. Time spans, times of day, bytes,
+        lists, records and maps come back as DuckDB writes them, from both: <code>3 days</code>,{" "}
+        <code>01:30:00</code>, <code>[0.00, 0.10]</code>,{" "}
+        <code>{"{'region': 'EMEA', 'share': 0.25}"}</code>, and a timestamp keeps its microseconds.
+        Both are the same DuckDB build, 1.5.5, as is the sandbox image&apos;s Python DuckDB, and a
+        test holds them to one release and the same result types, so <code>date_trunc</code> on a
+        timestamp is a timestamp in both, and a chart draws the same axis from either.
       </Callout>
       <H3 id="workbench-first-query">The first query in a session is slower</H3>
       <P>

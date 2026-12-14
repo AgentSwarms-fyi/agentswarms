@@ -30,6 +30,7 @@ import { nextEtlRunAt } from "@/utils/etl/schedule.server";
 import { markStatement, targetObject, targetRefusal } from "@/utils/sqlModels/target.server";
 import {
   buildPlan,
+  keepsTable,
   type BuildPlan,
   descendantsOf,
   buildStatus,
@@ -48,8 +49,12 @@ export type SqlModelRow = SqlModel & {
   user_id: string;
   description: string | null;
   tags: string[];
-  schedule: "manual" | "hourly" | "daily" | "weekly" | "cron";
+  schedule: "manual" | "hourly" | "daily" | "weekly" | "cron" | "fresh";
   cron_expr: string | null;
+  /** schedule fresh: how often to check whether anything the model reads changed. */
+  fresh_within_minutes: number | null;
+  /** The lakehouse snapshot the last successful build read (SQL round 3). */
+  built_at_snapshot: number | null;
   timezone: string;
   next_run_at: string | null;
   last_run_at: string | null;
@@ -82,6 +87,8 @@ export type ModelResult = {
   /** Why it was skipped: the model whose failure reached it. */
   blocked_by?: string;
   tests: TestResult[];
+  /** Built again from the whole SELECT (Rebuild in full), not added to. */
+  full?: boolean;
 };
 
 /** How many owners one sweep will build for, so a big estate cannot stall it. */
@@ -92,8 +99,14 @@ export function nextModelRunAt(
   from = new Date(),
   cronExpr?: string | null,
   timezone?: string,
+  freshMinutes?: number | null,
 ): string | null {
   if (schedule === "manual") return null;
+  // Kept fresh: the next CHECK, every N minutes; a build follows only when
+  // something the model reads has changed (processDueSqlModels).
+  if (schedule === "fresh") {
+    return new Date(from.getTime() + (freshMinutes ?? 15) * 60_000).toISOString();
+  }
   return nextEtlRunAt(schedule, from, cronExpr ?? undefined, timezone);
 }
 
@@ -122,6 +135,8 @@ export async function buildSqlModels(args: {
   /** Model names to build with their ancestors; empty builds everything active. */
   selected?: string[];
   trigger: "manual" | "schedule" | "api" | "chain";
+  /** Incremental and history models to drop and build again from their whole SELECT. */
+  fullRefresh?: string[];
 }): Promise<{ runId: string; status: string; models: ModelResult[]; error?: string }> {
   const started = Date.now();
   const { data: runRow, error: runErr } = await supabaseAdmin
@@ -237,7 +252,14 @@ export async function buildSqlModels(args: {
         });
         continue;
       }
-      const res = await buildOne(c, model, targets, allowed, args.userId);
+      const res = await buildOne(
+        c,
+        model,
+        targets,
+        allowed,
+        args.userId,
+        args.fullRefresh?.includes(model.name) ?? false,
+      );
       results.push(res);
       if (res.outcome === "failed") failed.add(model.name);
     }
@@ -258,6 +280,7 @@ async function buildOne(
   targets: Map<string, string>,
   allowed: Awaited<ReturnType<typeof accessibleSchemas>>,
   userId: string,
+  fullRefresh = false,
 ): Promise<ModelResult> {
   const started = Date.now();
   const target = quotedTarget(model);
@@ -273,6 +296,7 @@ async function buildOne(
     ms: Date.now() - started,
     error,
   });
+  let builtAt: number | null = null;
   try {
     // Re-checked at every build, not just when it was saved: a grant revoked
     // since then must stop the build, and a definition edited into a write
@@ -298,21 +322,67 @@ async function buildOne(
     // save (an import, an upload, a view saved over it) was replaced below
     // without a question, by a scheduled build too. A build replaces only
     // what it marked (target.server).
-    const refused = targetRefusal(await targetObject(c, model.schema_name, model.name), model);
+    const existing = await targetObject(c, model.schema_name, model.name);
+    const refused = targetRefusal(existing, model);
     if (refused) return fail(refused);
     assertSchemasAllowed(await selectReferencedSchemas(c, rendered), allowed);
+    // The owner's own SQL functions the model calls (SQL round 5). A view is
+    // read later, on other connections, where they do not exist.
+    const { registerFunctionsFor } = await import("@/utils/lakehouse/userFunctions.server");
+    const fnUse = await registerFunctionsFor(c, userId, rendered);
+    if (fnUse.used.length && model.materialization === "view") {
+      return fail(
+        `A model stored as a view cannot call your functions (${fnUse.used.map((f) => `${f.name}()`).join(", ")}): a view is read later, where they do not exist. Store it as a table.`,
+      );
+    }
+    // Remote functions (SQL round 6) are answered only by a statement's own
+    // passes, which a model's build does not take.
+    const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
+    try {
+      await refuseRemoteFunctionsIn(
+        c,
+        userId,
+        rendered,
+        (named) =>
+          `A SQL model cannot call remote functions (${named}) yet. Write their answers into a table with a workflow SQL statement step, and have the model read that table.`,
+      );
+    } catch (e) {
+      return fail((e as Error).message);
+    }
 
     const body = stripSqlComments(rendered).replace(/;\s*$/, "");
-    const kind = model.materialization === "view" ? "VIEW" : "TABLE";
-    // A model changing materialization leaves the old object behind, and
-    // CREATE OR REPLACE TABLE cannot replace a view. Drop the other shape
-    // first so the switch is a normal edit rather than a stuck model.
-    await c
-      .run(`DROP ${kind === "TABLE" ? "VIEW" : "TABLE"} IF EXISTS ${target}`)
-      .catch(() => undefined);
-    await c.run(`CREATE OR REPLACE ${kind} ${target} AS ${body}`);
-    // A new object carries no comment: mark this one as the model's (R178).
-    await c.run(markStatement(kind, target, model.id));
+    // The snapshot this build reads: a model kept fresh builds again only
+    // when something it reads has a newer one (SQL round 3).
+    const { buildKept, newestSnapshot } = await import("@/utils/sqlModels/kept.server");
+    builtAt = await newestSnapshot(c).catch(() => null);
+    if (keepsTable(model.materialization)) {
+      // A view left by an earlier materialization holds no rows to keep.
+      if (existing?.kind === "view") await c.run(`DROP VIEW IF EXISTS ${target}`);
+      const kept = await buildKept(c, {
+        model: {
+          materialization: model.materialization,
+          unique_key: model.unique_key ?? [],
+          updated_column: model.updated_column ?? null,
+          lookback_hours: model.lookback_hours ?? 0,
+        },
+        target,
+        body,
+        exists: existing?.kind === "table",
+        fullRefresh,
+      });
+      if (kept.created) await c.run(markStatement("TABLE", target, model.id));
+    } else {
+      const kind = model.materialization === "view" ? "VIEW" : "TABLE";
+      // A model changing materialization leaves the old object behind, and
+      // CREATE OR REPLACE TABLE cannot replace a view. Drop the other shape
+      // first so the switch is a normal edit rather than a stuck model.
+      await c
+        .run(`DROP ${kind === "TABLE" ? "VIEW" : "TABLE"} IF EXISTS ${target}`)
+        .catch(() => undefined);
+      await c.run(`CREATE OR REPLACE ${kind} ${target} AS ${body}`);
+      // A new object carries no comment: mark this one as the model's (R178).
+      await c.run(markStatement(kind, target, model.id));
+    }
 
     const counted = await (await c.run(`SELECT count(*) FROM ${target}`)).getRows();
     const rows = Number(counted[0][0]);
@@ -332,9 +402,22 @@ async function buildOne(
       rows,
       ms,
       model.definition_changed_at,
+      // Only a model kept fresh reads it; writing it for every model failed
+      // every stamp on a database without migration 20261225000000.
+      outcome === "built" && model.schedule === "fresh" ? builtAt : undefined,
     );
     const said = [error, stampErr].filter(Boolean).join(" ");
-    return { ...base, outcome, ms, rows, tests, ...(said ? { error: said } : {}) };
+    return {
+      ...base,
+      outcome,
+      ms,
+      rows,
+      tests,
+      ...(said ? { error: said } : {}),
+      // The build list says so: a row count that dropped is the rebuild,
+      // not lost rows (found in the UI test).
+      ...(fullRefresh && keepsTable(model.materialization) ? { full: true } : {}),
+    };
   } catch (e) {
     const message = (e as Error).message;
     const ms = Date.now() - started;
@@ -392,6 +475,8 @@ async function stampModel(
   rows: number | null,
   ms: number,
   markAtLoad: string | null,
+  /** A successful build: the snapshot it read, for a model kept fresh. */
+  builtAtSnapshot?: number | null,
 ): Promise<string | null> {
   // FOUND FROM THE SURVEY (R83). Both writes dropped their errors: the
   // model's badge stayed on the PREVIOUS build's outcome, and the "edited —
@@ -407,6 +492,7 @@ async function stampModel(
       last_error: error?.slice(0, 2000) ?? null,
       last_row_count: rows,
       last_duration_ms: ms,
+      ...(builtAtSnapshot != null ? { built_at_snapshot: builtAtSnapshot } : {}),
     })
     .eq("id", id);
   if (stampErr) {
@@ -501,7 +587,9 @@ export async function processDueSqlModels(force = false): Promise<number> {
   const nowIso = new Date().toISOString();
   let query = supabaseAdmin
     .from("sql_models")
-    .select("id, user_id, name, schedule, cron_expr, timezone, next_run_at")
+    // Every column: fresh_within_minutes only exists after migration
+    // 20261225000000, and naming it failed the whole pass before it.
+    .select("*")
     .eq("is_active", true)
     .neq("schedule", "manual")
     .order("next_run_at", { ascending: true })
@@ -512,6 +600,8 @@ export async function processDueSqlModels(force = false): Promise<number> {
 
   /** Owner -> the model names whose clock this sweep actually won. */
   const claimed = new Map<string, string[]>();
+  /** "owner:name" of the claimed models kept fresh. */
+  const freshClaimed = new Set<string>();
   for (const row of due) {
     // Advancing the clock IS the claim: only the sweep that still sees the old
     // next_run_at wins the row, so two replicas cannot both build it.
@@ -523,6 +613,7 @@ export async function processDueSqlModels(force = false): Promise<number> {
           new Date(),
           row.cron_expr,
           row.timezone,
+          row.fresh_within_minutes,
         ),
       })
       .eq("id", row.id);
@@ -535,11 +626,16 @@ export async function processDueSqlModels(force = false): Promise<number> {
     const list = claimed.get(row.user_id) ?? [];
     list.push(row.name);
     claimed.set(row.user_id, list);
+    if (row.schedule === "fresh") freshClaimed.add(`${row.user_id}:${row.name}`);
   }
 
   let builds = 0;
-  for (const [userId, names] of [...claimed.entries()].slice(0, OWNERS_PER_SWEEP)) {
+  for (const [userId, claimedNames] of [...claimed.entries()].slice(0, OWNERS_PER_SWEEP)) {
     try {
+      // A model kept fresh builds only when something it reads changed since
+      // its last build; otherwise this check was the whole of its turn.
+      const names = await withoutUnchangedFresh(userId, claimedNames, freshClaimed);
+      if (!names.length) continue;
       await buildSqlModels({ userId, selected: names, trigger: "schedule" });
       builds++;
     } catch (e) {
@@ -547,6 +643,41 @@ export async function processDueSqlModels(force = false): Promise<number> {
     }
   }
   return builds;
+}
+
+/**
+ * The claimed names, less the models kept fresh whose upstream tables have not
+ * changed since their last build. A model whose check cannot be made is built:
+ * a stale table is the failure this schedule exists to prevent.
+ */
+async function withoutUnchangedFresh(
+  userId: string,
+  names: string[],
+  freshClaimed: Set<string>,
+): Promise<string[]> {
+  const fresh = names.filter((n) => freshClaimed.has(`${userId}:${n}`));
+  if (!fresh.length) return names;
+  const all = await loadModels(userId);
+  const targets = new Map(all.map((m) => [m.name, quotedTarget(m)]));
+  const { upstreamChangedSince } = await import("@/utils/sqlModels/kept.server");
+  const c = await lakehouseConnection();
+  try {
+    const unchanged = new Set<string>();
+    for (const name of fresh) {
+      const model = all.find((m) => m.name === name);
+      if (!model) continue;
+      try {
+        const rendered = renderSql(model.sql, (n) => targets.get(n) ?? null);
+        const tables = await selectReferencedTables(c, rendered);
+        if (!(await upstreamChangedSince(c, tables, model.built_at_snapshot))) unchanged.add(name);
+      } catch (e) {
+        console.warn(`[sql-models] fresh check for ${name}: ${(e as Error).message}; building it`);
+      }
+    }
+    return names.filter((n) => !unchanged.has(n));
+  } finally {
+    c.closeSync();
+  }
 }
 
 /**

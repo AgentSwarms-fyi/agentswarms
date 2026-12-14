@@ -15,6 +15,173 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-14 — SQL round 6 on screen: remote functions
+
+Driven on the 8080 stack built with remote functions.
+
+Before migration 20261229000000:
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The tab | Lakehouse → **Functions** → **Remote** | The contract in one paragraph; in amber *Remote functions are off on this instance: no host is allowed yet. An admin lists the hosts they may call under Admin → Developer runtime → Data platform → Remote function hosts.*; **New remote function** off; in red *Remote functions are not in the database yet: apply migration 20261229000000.* |
+| A statement naming an unknown function | `SELECT customer, const_score(customer) AS score FROM sql_rounds.orders` | The engine's own *Catalog Error: Scalar Function with name const_score does not exist!*, as before: no remote lookup gets in the way while the table is missing |
+| The hosts setting | Admin → Developer runtime → **Data platform**, Remote function hosts `httpbin.org`, **Save settings** | *Nothing was saved: remote_function_hosts needs migration 20261229000000. Apply the latest migrations (npx supabase db push --remote), then save again.*; after a reload the field is empty |
+
+After the migration (the same build). The endpoint is a public echo service,
+`https://httpbin.org/response-headers?results=0.5&results=0.7`, which answers
+`{"results": ["0.5", "0.7"]}` whatever it is sent: right for a batch of two rows,
+wrong for one. Its credential is a dummy secret made for the test.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The hosts setting | Remote function hosts `httpbin.org`, **Save settings** | *Runtime settings saved*; the Remote tab reads *Hosts this instance allows: httpbin.org · up to 1,000 values per statement.* |
+| Add one | **New remote function**: `const_score`, parameter `company VARCHAR`, returns DOUBLE, the URL above, header Authorization from the secret (scheme Bearer, chosen by itself for that header), rows per request 2 | A mistyped URL (`https://https://…`) said *URL: https is not on this instance's list…* as typed; saved: *const_score(company VARCHAR) → DOUBLE · httpbin.org · 2 rows per request · answers kept 24 h* |
+| Test | **Test**, value `acme` | The engine's *Referenced column "acme" not found*: the field takes SQL, as its hint says; `'acme'` → *const_score(): httpbin.org answered 2 results for 1 rows; it must answer one per row, in order.* Found: "1 rows" (fixed: *1 result*, *1 row*) |
+| Call it | `SELECT customer, const_score(customer) AS score FROM (SELECT DISTINCT customer FROM sql_rounds.orders ORDER BY customer LIMIT 2) t` | bob 0.5, cara 0.7; *1 remote call*, 2306 ms |
+| Again | the same | the same rows, *0 remote calls · 2 kept*, 791 ms; its title *0 request(s), 0 value(s) sent, 2 answer(s) kept from before* |
+| Three rows | the same over `LIMIT 3` | Refused with the one-row message: the third row went alone in the second batch |
+| A host not on the list | **Edit**, URL `https://example.com/score` | *URL: example.com is not on this instance's list of remote function hosts (httpbin.org)…*, **Save** off |
+| Refused credential | URL `https://httpbin.org/status/401`, **Test** | *const_score(): httpbin.org answered 401*. Found: nothing said what to change (fixed: *…answered 401, refusing the credential. Check the header and its secret (Edit), or whether the endpoint expects another header.*; 404, 413, 429 and 5xx each say theirs) |
+| A redirect | URL `https://httpbin.org/redirect-to?…&status_code=307` | *const_score(): could not reach httpbin.org: Too many redirects*. Found: the host was reached (fixed: *…answered with a redirect; a remote function's URL must answer itself, so put the address it sends you to in the URL (Edit).*) |
+| One value, not a list | URL `…/response-headers?results=high` | *answered without "results"*. Found: it answered `"results": "high"` (fixed: *answered "results" as "high", not a list*) |
+| Explain | the two-row statement, **Explain** | *Explain cannot run a statement that calls remote functions (const_score()): it runs the statement once, without their answers. Run the statement itself to see its rows and timing.* |
+| Save as view | **Save as view**, sql_rounds.remote_scores_mv, Manual, **Save and build** | *Saved, but the first build failed: A materialized view cannot call remote functions (const_score()) yet…* Found: saved although it can never build (fixed: refused before it is saved) |
+| `CREATE VIEW` | `CREATE VIEW sql_rounds.remote_v AS SELECT customer, const_score(customer) …` | *A view cannot call remote functions (const_score()): it is read later, where they do not exist, and would call the endpoint on every read. Create a table instead (CREATE TABLE … AS).* |
+| `CREATE TABLE … AS` | `CREATE OR REPLACE TABLE sql_rounds.remote_scores AS SELECT customer, const_score(customer) …` | Count 2, *0 remote calls · 2 kept*; the table holds bob 0.5, cara 0.7 |
+| A procedure | **Procedures** → **New procedure** `score_copy`: DELETE, then INSERT … `const_score(customer)` | Saved; **Run**: *score_copy(), statement 2 of 2: A procedure cannot call remote functions (const_score()) yet… Nothing of the procedure was applied.* Found: saved although it can never run (fixed: refused when saved) |
+| A function of yours | **Functions** → **New function** `double_score(c)` = `const_score(c) * 2` | *Body: there is no function named const_score(), built in or among your functions.* Found: there is one, a remote one (fixed: *Body: a function of yours cannot call remote functions (const_score()) yet…*) |
+| A workflow | **New workflow** *Score customers (remote)*, a SQL statement step creating `sql_rounds.remote_scores` from the two last customers, **Run now** | *succeeded*; the step recorded *kind=ddl row_count=1 remote_calls=1 remote_values=2*. Found: row_count=1 is the one row the count comes back in (fixed: a write records *rows_written*) |
+
+Kept on 8080 for the re-test on the next build: the function, the secret, the
+hosts setting (cleared after), the table `sql_rounds.remote_scores`, the
+procedure `score_copy`, the workflow, and the saved view
+`sql_rounds.remote_scores_mv` (never built).
+
+The fixes, on the next build:
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Row names | Functions, Procedures and Remote tabs | Each row's buttons are named after it: *Test net_amount()*, *Run score_copy()*, *Edit const_score()*, *Call it: const_score()* |
+| A word SQL keeps | **New function** named `values` | *Name: values is a word SQL keeps for itself, so it cannot be called as a function; choose another name.* |
+| A function wrapping a remote one | `double_score(x)` = `const_score(x) * 2`, **Save function** | *Body: a function of yours cannot call remote functions (const_score()) yet. Call them in the statement itself, beside this function.*; not saved |
+| A procedure calling one | **Edit score_copy()**, **Save procedure** | *A procedure cannot call remote functions (const_score()) yet: it runs each statement in a transaction of its own, where they are not answered…*; not saved |
+| A materialized view calling one | **Save as view** `sql_rounds.remote_scores_mv2` | *A materialized view cannot call remote functions (const_score()) yet…*, with no "Saved, but"; the database holds no such view |
+| One row | **Test**, `'acme'` | *…answered 2 results for 1 row; it must answer one per row, in order.* |
+| 401 | URL `/status/401` | *…answered 401, refusing the credential. Check the header and its secret (Edit), or whether the endpoint expects another header.* |
+| A redirect | URL `/redirect-to?…` | *…answered with a redirect; a remote function's URL must answer itself, so put the address it sends you to in the URL (Edit).* |
+| One value | URL `?results=high` | *…answered "results" as "high", not a list. It should answer {"results": [...]}, one value per row sent.* |
+| The workflow | *Score customers (remote)*, **Run now** | The step recorded *kind=ddl remote_calls=0 rows_written=2 remote_values=0*: both answers were kept from the first run |
+| Clean-up | Remote function hosts emptied, **Save settings** | *Runtime settings saved*; `remote_function_hosts` is null in the database |
+
+## 2026-12-14 — The procedure fixes, on screen
+
+Driven on the 8080 stack rebuilt with the four fixes below (and round 6's remote functions, tested in their own section once their migration is in).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| `CALL` in the Query tab | `CALL refresh_big(50)` | Count 5; the result line: *1 row(s) · 4645 ms · times in Asia/Dubai · refresh_big(): 1. DELETE 3 · 2. INSERT 5* |
+| A later statement fails | `CALL bad_refresh()` | *bad_refresh(), statement 2 of 2: Binder Error: table big_orders has 3 columns but 2 values were supplied. Nothing of the procedure was applied.*: two sentences now |
+| One click | Functions → **Procedures**, **Run** on `sync_copy()` (no parameters) | Ran at once, no second button: *Applied, 7,636 ms: 1. MERGE 0 · 2. SELECT 1*, live 7; the button below reads **Run again** |
+| `CALL` from a workflow | *Refresh big orders (procedure)*, **Run now** | *succeeded*; the step recorded *kind=dml steps=1. DELETE 5 · 2. INSERT 3 procedure=refresh_big() row_count=1* |
+
+## 2026-12-14 — SQL round 5 on screen: procedures, and the fixes from rounds 3 to 5
+
+Driven on the 8080 stack built with procedures (migration 20261228000000 applied). Kept for review: procedures `refresh_big`, `bad_refresh` and `sync_copy`; table `sql_rounds.big_orders`; materialized view `sql_rounds.orders_net`; workflow *Refresh big orders (procedure)*; row 9 (ivy) in `sql_rounds.orders`.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The tab | Lakehouse → **Functions** → **Procedures** | *Your functions and procedures*, the rule in one paragraph, *No procedures yet.* |
+| Save | **New procedure** `refresh_big`, parameter `min_amount` DECIMAL(18,2), two statements (DELETE from `big_orders`, INSERT the orders with `amount >= $min_amount`); **Save procedure** | *refresh_big() saved*; the list shows `CALL refresh_big(min_amount DECIMAL(18,2))`, *2 statements* |
+| A table that is not there yet | **Run**, value `50` | *refresh_big(), statement 1 of 2: Catalog Error: Table with name big_orders does not exist! … Nothing of the procedure was applied.* |
+| `CALL` in the Query tab | `CREATE TABLE sql_rounds.big_orders AS … WHERE amount > 1000` (0 rows), then `CALL refresh_big(50)` | Count 4: eve, fay, gus and hal. The result line said nothing of the procedure. Fixed: it names the procedure and what each statement did (*refresh_big(): 1. DELETE 0 · 2. INSERT 4*) |
+| A parameter that is not declared | **New procedure** `bad_refresh`, a statement using `$floor` | *Statement 1: $floor is not one of the parameters (none).*, as you type |
+| A procedure calling another | Statement 2 `CALL refresh_big(10)` | *Statement 2: a procedure cannot CALL another yet.* |
+| A later statement fails | `bad_refresh()`: DELETE from `big_orders`, then an INSERT of two columns into three; **Run**, then **Run** again in the box that opened | *bad_refresh(), statement 2 of 2: Binder Error: table big_orders has 3 columns but 2 values were supplied Nothing of the procedure was applied.*; `SELECT * FROM sql_rounds.big_orders` still 4 rows, so the DELETE was undone. Fixed: the engine's sentence ends before the procedure's; a procedure with no parameters runs on the first click |
+| A change feed inside a procedure, failing | `INSERT` ivy (id 9) into `orders`; `sync_copy()`: the one-action feed MERGE into `orders_copy`, then a SELECT from a table that is not there; **Run** | *sync_copy(), statement 2 of 2: Catalog Error: … LINE 1: … ^ Nothing of the procedure was applied.*, on one line, the caret nowhere near what it marks. Fixed: shown as the Query tab shows an engine error (line breaks kept, fixed-width), the last sentence on its own line |
+| The same feed, working | **Edit**, statement 2 `SELECT count(*) AS live FROM sql_rounds.orders_copy WHERE NOT deleted`; `CALL sync_copy()` in the Query tab | live 7: ivy was copied, so the failed run had left the feed where it was; again, still 7 |
+| `CALL` from a workflow | **New workflow** *Refresh big orders (procedure)*, a **SQL statement** step `CALL refresh_big(70)`; **Save**, **Run now** | *succeeded*; the step recorded only *kind=dml row_count=1*. Fixed: it records the procedure and its steps |
+| A materialized view over your function | `SELECT id, customer, amount, net_amount(amount, 0.2) AS net FROM sql_rounds.orders`, **Save as view**, `sql_rounds.orders_net`, Manual, **Save and build** | Built: 7 rows, net 20.8 to 72 (round 5's fix) |
+| Keep fresh | SQL Models → **Builds** | A *schedule* build of `orders_inc` five minutes after the ivy insert (7 rows); none since the rebuild without a change |
+| The interval message | `orders_inc`, Check every `3`, **Save** | *Could not save the model: Check every (minutes): 5 to 1,440; the shortest is 5.* |
+| Rebuild in full | **Rebuild in full**, confirmed | The Builds list: *7 rows · rebuilt in full* |
+| The run label | **Runs** | *Copy orders on change · Succeeded · On new rows in a change feed* |
+
+## 2026-12-14 — SQL round 5 on screen: your own SQL functions
+
+Driven on the 8080 stack built with round 5's functions (migration 20261227000000 applied). Kept: the function `net_amount` and the SQL model `orders_net_view` (refused, as below).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The dialog | Lakehouse → **Functions** | *Your SQL functions*, the rule in one paragraph, *No functions yet.* |
+| A body that reads a table | **New function** `peek_max(x any)` = `(SELECT max(amount) FROM sql_rounds.orders) + x`; **Save function** | *Body: a function reads only what it is given, so it cannot read a table (no SELECT inside it). Pass the value in as a parameter.* |
+| A built-in's name | Name `lower`, body `x \|\| '!'` | *Name: lower() is a built-in function; choose another name.* |
+| A parameter with no name | **Add parameter** | Under the form, live: *Parameter 2: lower-case letters, digits and underscores, starting with a letter.*; Save off |
+| A function | `net_amount(amount DECIMAL(18,2), tax_rate DOUBLE)` = `amount * (1 - tax_rate)`, *Amount after tax* | *net_amount() saved*; listed with its signature, body and description |
+| Test | **Test**, 10 and 0.2, **Run** | `net_amount(…) = 8 DOUBLE` |
+| In a statement | `SELECT id, customer, amount, net_amount(amount, 0.2) AS net FROM sql_rounds.orders` | 20.8, 28, 40, 48, 56, 64 |
+| Explain | **Explain** on it | The query profile: 3 files read, 6 returned |
+| A view | `CREATE VIEW sql_rounds.orders_net AS SELECT … net_amount(…) …` | *A view cannot call your functions (net_amount()): it is read later, where they do not exist. Create a table instead (CREATE TABLE … AS).* |
+| A materialized view | The SELECT, **Save as view** (a table rebuilt as its owner), `sql_rounds.orders_net`, Manual, **Save and build** | **Failed**: no table; the build runs on a connection of its own that never had the function. Fixed: a materialized view's build, and a sandbox's declared read, register the owner's functions as the Query tab, Explain and SQL models do |
+| A model stored as a view | **New model** `orders_net_view`, *View*, calling `net_amount`; build | *A model stored as a view cannot call your functions (net_amount()): a view is read later, where they do not exist. Store it as a table.* |
+| Keep fresh, an hour later | The Builds list | A *schedule* build of `orders_inc` at about 20:00 UTC, though nothing had written to `sql_rounds.orders` since 18:36. The hourly flush of small writes into files makes a snapshot naming the table (`flushed_inlined`), and so would compaction (`merge_adjacent`). Fixed: upkeep that moves rows without changing them no longer counts |
+
+## 2026-12-13 — SQL rounds 3–4 on screen: models that keep their table, keep fresh, and a workflow a change feed starts
+
+Driven on the 8080 stack built with rounds 3 and 4, after migrations 20261225000000, 20261226000000 and 20261227000000 were applied (checked read-only in `information_schema`). Source: `sql_rounds.orders` from the rounds 1–2 test. Kept: models `orders_inc` (keep fresh, 5 minutes) and `orders_hist`; workflow *Copy orders on change* (its trigger switched off at the end).
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| An Incremental model | **New model** `orders_inc`, Stored as *Incremental*, key `id`, updated-at `updated_at`, lookback 24, over `sql_rounds.orders`; **Create**, then **Build this and what it reads** | *Created orders_inc*; the list badges it INCREMENTAL; **Rebuild in full** beside Build; first build 4 rows |
+| New, late and changed rows | Insert fay (Jan 8) and gus (Jan 6 12:00, before the newest held, Jan 7 08:00, inside 24 h), update bob to 26 (Jan 9); build | 6 rows, one copy of each id; bob 26; gus taken |
+| A History model without a key | **New model** `orders_hist`, Stored as *History* (Unique key required, Updated-at optional, the note on valid_from/valid_to/is_current); **Create** with no key | *A history model needs a unique key: the columns that identify a row.* |
+| A History model | Key `id`, updated-at `updated_at`; build | HISTORY badge, 6 rows |
+| Versions | Update cara to 35 (Jan 10), delete dev, change only eve's `updated_at`; build | 7 rows: cara 33 closed at Jan 10 09:00 UTC and cara 35 current from then; dev closed at the build's time; eve one version (a new timestamp alone is no new version); bob, fay, gus current |
+| Rebuild in full, History | **Rebuild in full** | *The table is dropped and built again from the whole SELECT, as its first version. Every earlier version it kept is lost; it stays readable in the table's snapshots for as long as retention keeps them.* Cancelled |
+| Rebuild in full, Incremental | **Rebuild in full**, confirmed | *… Rows the SELECT no longer returns are gone …*; 5 rows (dev, deleted at the source, gone). The build list said only *manual · selected orders_inc*. Fixed: a model rebuilt in full shows *· rebuilt in full* |
+| Keep fresh | Rebuild *keep fresh*: **Check every (minutes)** appears, 15, *5 to 1,440*; 2 then **Save** | *Keep fresh: check at most every 5 minutes.* — refused, but read either way. Reworded: *Check every (minutes): 5 to 1,440; the shortest is 5.* Saved at 5 (18:25 UTC) |
+| A change feed trigger | **New workflow** *Copy orders on change*, a **SQL statement** step with the one-action feed MERGE into `orders_copy`; **Settings** → **Also start when a change feed has new rows**: the feed list offers *orders_feed · sql_rounds.orders*, Check every 5; set 1; **Done**, **Save** | Within two minutes a run, *succeeded*; Settings: *Last look …: 9 changes waiting, so it started a run.* (two inserts, three updates both sides, one delete); after a reload *Last look 1 minute ago: Nothing new in the feed.* The run read **Started by hand**. Fixed: *On new rows in a change feed* |
+| A new source row | Insert hal at 18:36 UTC | A second run about a minute later; `orders_copy` gained hal; bob 26, cara 35, dev marked deleted |
+| Keep fresh, only when it changed | The Builds list after 18:42 | One *schedule* build, after the insert (6 rows, hal in it); none at the 18:30 and 18:35 checks, when the source had not changed (the workflow's writes to `orders_copy`, which the model does not read, did not count) |
+| Switched off | Settings → the trigger off → **Save** | Saved |
+
+## 2026-12-13 — SQL rounds 1–2 on screen: a statement's time zone, JSON, MERGE on lakehouse tables, `changes()` and change feeds, and the Workbench's reads
+
+Driven on the 8080 stack built with rounds 1 and 2 (migration 20261224000000 applied), signed in as the owner, in the Browser pane. A schema `sql_rounds` was made for it with **New schema**; its tables `orders` and `orders_copy` and the feed `orders_feed` are kept for the workflow-trigger test of round 4.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Time zone control | Lakehouse → Query | A *Time zone* select beside the engine, on UTC; its list starts UTC, then *Asia/Dubai (this browser)* |
+| A day in two zones | `SELECT TIMESTAMPTZ '2026-01-15 20:00:00+00' AS t, t::DATE …` in UTC, then in Asia/Dubai | UTC: `2026-01-15 20:00:00+00`, day 15. Dubai: `2026-01-16 00:00:00+04`, day 16, and the line *1 row(s) · … · times in Asia/Dubai*. A second tab opened later kept Asia/Dubai |
+| JSON | `json_each('{"a":1,"b":[2,3],"c":{"d":true}}')` with a path read `-> '$.order.lines[1].sku'` | 3 rows: key, value, type (UBIGINT, ARRAY, OBJECT); the path gave `"B2"` |
+| A table from a query | `CREATE TABLE sql_rounds.orders AS SELECT * FROM (VALUES …)` with a TIMESTAMPTZ column | Count 3; the schema showed 1 table |
+| MERGE with a late-data guard | Update when the incoming row is newer, insert when new; one incoming row older than the table's | Count 2: bob updated, dev inserted, cara's older row ignored |
+| Window functions and QUALIFY | `rank()`, a running `sum() … ROWS UNBOUNDED PRECEDING`, `lag()`, `QUALIFY amount_rank <= 4` | Running total 10, 35, 65, 105; stored times shown in Dubai time |
+| `changes()` by name | `changes(table => 'sql_rounds.orders', since => TIMESTAMPTZ …)` | **Failed**: *syntax error at or near "table"*: TABLE is reserved to the parser, which reads the statement before `changes()` is expanded. Fixed: the name is quoted first |
+| `changes()` from a time | `changes('sql_rounds.orders', since => TIMESTAMPTZ '2026-12-13 00:00:00+00')` | **Failed**: a binder error naming the engine's reader, its arguments a time and a snapshot number, and a `LINE 1:` excerpt of the rewritten statement. Fixed: every time is turned into a snapshot number, and an engine error about a `changes()` statement loses the excerpt of the rewrite |
+| A feed | Table page → **Change feeds** → **New feed**: `Orders Feed`, then `orders_feed` from *Every change since the table was created* | The first refused under the field (*Lower-case letters, digits and underscores, starting with a letter*), Create off; the second created: *orders_feed · 6 changes waiting · read to v1053* (three inserts, then the MERGE's update, both sides, and its insert) |
+| Read | **Read** | `SELECT * FROM changes(feed => 'orders_feed') LIMIT 100` in the editor; run: the 6 rows; the feed did not move |
+| Consume with a MERGE | The SQL reference's feed example, adapted | **Failed**: *MERGE INTO with DuckLake only supports a single UPDATE/DELETE action currently*: the example had a delete action and an update action. Fixed: the example marks deleted rows in its one update (`deleted = (change_type = 'delete')`), the pages say why, and the refusal now reads as a sentence |
+| Consume, corrected | `ALTER TABLE … ADD COLUMN deleted BOOLEAN`, then the one-action MERGE | Count 4; run again: 0 |
+| Two at once | A delete and an update on `orders` (*3 changes waiting*), then the MERGE started in two tabs about 0.2 s apart | One tab 2, the other 0; the copy: alice marked deleted, bob 25, cara 33, dev 40 |
+| Skip to now | One insert (*1 change waiting*), **Skip to now** | *Skip orders_feed to now? Its 1 waiting change will not be read …*; confirmed: *up to date (v1066)* |
+| Unknown feed | `changes(feed => 'no_such_feed')` | *You have no change feed named "no_such_feed". Create one on the table's page in the Lakehouse, under Change feeds.* |
+| Duplicate and delete | On `orders_copy`: **New feed** `orders_feed`, then `scratch_feed`, then **Delete** | *You already have a change feed named "orders_feed".*; `scratch_feed` created, then deleted after *Statements that read changes(feed => 'scratch_feed') will stop working. The table and its history are not touched.*; the card back to *None yet* |
+| Workbench reads | Data Catalog → Workbench, in-browser: `FROM gp_schedule SELECT *, replace(…) AS slashed LIMIT 3` | 3 rows (the check had refused both FROM-first and `replace(`) |
+| A keyword as a name | `SELECT race, round AS update FROM gp_schedule` | Refused, but with a fixed sentence about *the playground* and no hint. Fixed: the in-browser engine passes on the check's own reason (*found "UPDATE". A column with that name goes in double quotes: "update".*) |
+| The SQL reference page | Docs → Lakehouse → **SQL reference** | 11 sections, in the Lakehouse group of the sidebar |
+
+Every fix is in the build that follows, with rounds 3 and 4.
+
+Then on that build (rounds 3 and 4 in it; their migrations 20261225000000 and 20261226000000 not yet applied):
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| `changes()` by name, from a time | `changes(table => 'sql_rounds.orders', since => TIMESTAMPTZ '2026-12-13 00:00:00+00')` | 10 rows in snapshot order: the three inserts, bob's update and dev's insert, alice's delete, cara's update, eve's insert |
+| A MERGE with two matched actions | `… WHEN MATCHED AND … THEN DELETE WHEN MATCHED THEN UPDATE …` | *A MERGE into a lakehouse table takes one WHEN MATCHED action, an UPDATE or a DELETE, beside any WHEN NOT MATCHED … INSERT. … Nothing was applied.* |
+| A keyword as a name, in the browser engine | `SELECT race, round AS update FROM gp_schedule`, then `AS "update"` | *Only read-only queries are allowed — found "UPDATE". A column with that name goes in double quotes: "update".*; quoted: 2 rows, a column `update` |
+| SQL Models list | SQL Models | Loads, 6 models |
+| An Incremental model before its migration | **New model** `orders_inc` in `sql_rounds`, Stored as *Incremental*: the Unique key, Updated-at column and Lookback fields appear; key `id`, updated-at `updated_at`; **Create** | **Failed**: *Could not find the 'fresh_within_minutes' column of 'sql_models' in the schema cache*. Every save wrote the round's columns, so no model at all could be saved on a database without the migration; every successful build also stamped one, and the scheduled pass named another. Fixed: a model using none of them saves without them, one that does says *need migration 20261225000000*, the snapshot is stamped only for a model kept fresh, and the scheduler reads every column |
+
 ## 2026-12-13 — Observability, retention in one place: the Data retention card, the Audit Log line and Verify integrity
 
 Driven on the 8080 stack after migration 20261222000000 was applied, signed in as the owner, in the Browser pane at the pane's own size. Settings were read back from `iam_settings` (read-only): traces 0 became 7 with the earlier rule 0 (kept until deleted); audit stayed at the 7 days an admin had chosen, so its earlier rule is 7 too.

@@ -38,10 +38,16 @@ import {
   type AiCall,
   type AiSqlFunction,
 } from "@/utils/aiSql/core";
+import type { RemoteFunctionStats } from "@/lib/remoteFunctions";
 import { auditEvent } from "@/utils/audit.server";
 import { GATEWAY_PROVIDERS } from "@/utils/gateway/providers";
 import { parseGatewayModel } from "@/utils/gateway/keys";
 import { internalChatText } from "@/utils/internalChat.server";
+import {
+  auditRemoteFunctions,
+  resolveRemoteMisses,
+  type RemoteSession,
+} from "@/utils/lakehouse/remoteFunctions.server";
 import { getPlatformResources } from "@/utils/notebookRuntime/config.server";
 import {
   chooseModel,
@@ -303,6 +309,11 @@ export async function resolveAiSqlMisses(
  * run it; it is called once per pass. Statements without AI calls run once,
  * untouched.
  *
+ * Remote functions (SQL round 6) share the loop: the caller registers them
+ * on the connection and passes their session as `remote`; a pass that left a
+ * miss of either kind is rolled back, both kinds are answered, and the
+ * statement runs again.
+ *
  * A write runs each pass in a transaction and keeps only the pass that had
  * every answer. FOUND WRITING THE DOCS (R700): a pass answers a miss with
  * NULL, and each pass committed on its own, so a CREATE TABLE … AS left a
@@ -324,18 +335,24 @@ export async function runWithAiSql<T>(
     /** The statement writes: run each pass in a transaction, commit only the answered one. */
     write?: boolean;
     stopped?: () => boolean;
+    /** The statement's remote functions, already registered on `conn`. */
+    remote?: RemoteSession | null;
   } = {},
-): Promise<{ result: T; ai: AiSqlStats | null }> {
+): Promise<{ result: T; ai: AiSqlStats | null; remote: RemoteFunctionStats | null }> {
   const fns = usesAiSqlFunctions(sql);
-  if (!fns.length) return { result: await execute(), ai: null };
-  const session = await openAiSqlSession(userId, { decisionId: opts.decisionId });
-  registerAiSqlFunctions(conn, session, fns);
+  const remote = opts.remote ?? null;
+  if (!fns.length && !remote) return { result: await execute(), ai: null, remote: null };
+  const session = fns.length
+    ? await openAiSqlSession(userId, { decisionId: opts.decisionId })
+    : null;
+  if (session) registerAiSqlFunctions(conn, session, fns);
   const undo = async () => {
     if (opts.write) await conn.run("ROLLBACK").catch(() => undefined);
   };
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     if (opts.stopped?.()) throw new Error("Stopped between passes.");
-    session.misses.clear();
+    session?.misses.clear();
+    remote?.misses.clear();
     if (opts.write) await conn.run("BEGIN TRANSACTION");
     let result: T;
     try {
@@ -344,7 +361,7 @@ export async function runWithAiSql<T>(
       await undo();
       throw e;
     }
-    if (!session.misses.size) {
+    if (!session?.misses.size && !remote?.misses.size) {
       if (opts.write) {
         try {
           await conn.run("COMMIT");
@@ -353,7 +370,7 @@ export async function runWithAiSql<T>(
           throw e;
         }
       }
-      if (session.stats.calls || session.stats.cached) {
+      if (session && (session.stats.calls || session.stats.cached)) {
         auditEvent({
           userId,
           action: "lakehouse.ai_functions",
@@ -371,13 +388,23 @@ export async function runWithAiSql<T>(
           },
         });
       }
-      return { result, ai: session.stats };
+      if (remote) {
+        auditRemoteFunctions(remote, {
+          passes: pass + 1,
+          via: opts.auditVia,
+          decisionId: opts.decisionId,
+        });
+      }
+      return { result, ai: session?.stats ?? null, remote: remote?.stats ?? null };
     }
     // This pass wrote NULL where an answer was missing: never keep it.
     await undo();
-    await resolveAiSqlMisses(session, opts.stopped);
+    if (session) await resolveAiSqlMisses(session, opts.stopped);
+    if (remote) await resolveRemoteMisses(remote, opts.stopped);
   }
   throw new Error(
-    `The AI calls in this statement feed each other more than ${MAX_PASSES - 1} levels deep. Split the statement into steps.`,
+    remote && !session
+      ? `The remote functions in this statement feed each other more than ${MAX_PASSES - 1} levels deep. Split the statement into steps.`
+      : `The AI calls in this statement feed each other more than ${MAX_PASSES - 1} levels deep. Split the statement into steps.`,
   );
 }

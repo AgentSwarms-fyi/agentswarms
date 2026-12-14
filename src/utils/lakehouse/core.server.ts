@@ -43,12 +43,21 @@ import {
 
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { ENGINE_TIME_ZONE } from "@/lib/duckdbValues";
+import { formatTimestampTz, isTimeZone } from "@/lib/timeZones";
+import { registerFunctionsFor } from "@/utils/lakehouse/userFunctions.server";
+import {
+  changesErrorInWords,
+  findChangesCalls,
+  quoteChangesNames,
+} from "@/utils/lakehouse/changesCall";
+import type { FeedUse } from "@/utils/lakehouse/changeFeeds.server";
 import {
   fittingTableName,
   LAKEHOUSE_TABLE_NAME,
   LAKEHOUSE_TABLE_RULE,
 } from "@/lib/lakehousePolicyInput";
 import { usesAiSqlFunctions } from "@/utils/aiSql/core";
+import type { RemoteFunctionStats } from "@/lib/remoteFunctions";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
 import { queryStatusOf, viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
@@ -756,6 +765,12 @@ export function classifyStatement(rawSql: string): Classified {
     return { kind: "select", writeSchemas: [], writeTables: [], verb: head.split(/\s+/)[0] };
   }
 
+  // CALL name(…): one of the caller's procedures (procedures.server.ts). Each
+  // statement inside it is classified and checked on its own when it runs.
+  if (/^CALL\s+[a-z][a-z0-9_]*\s*\(/i.test(sql)) {
+    return { kind: "dml", writeSchemas: [], writeTables: [], verb: "CALL" };
+  }
+
   const writeShapes: { re: RegExp; verb: string; kind: StatementKind }[] = [
     { re: /^INSERT\s+INTO\s+/i, verb: "INSERT", kind: "dml" },
     { re: /^UPDATE\s+/i, verb: "UPDATE", kind: "dml" },
@@ -837,7 +852,16 @@ type AstRef = { catalog: string; schema: string; table: string };
 // Pure generators read nothing — refusing them buys no safety and breaks
 // ordinary SQL. Everything that can touch files or foreign systems stays
 // refused (read_parquet, read_csv, read_json, postgres_scan, glob, …).
-const SAFE_TABLE_FUNCTIONS = new Set(["range", "generate_series", "unnest"]);
+// json_each / json_tree take a JSON VALUE, never a path, and turn it into rows
+// (one per key or element, or per node): flattening a JSON column, refused
+// until 2026-12-13 (SQL feature gap analysis).
+const SAFE_TABLE_FUNCTIONS = new Set([
+  "range",
+  "generate_series",
+  "unnest",
+  "json_each",
+  "json_tree",
+]);
 
 let tableFunctionNamesCache: Promise<Set<string>> | null = null;
 
@@ -915,10 +939,14 @@ function walkAst(nodeIn: unknown, refs: AstRef[], ctes: Set<string>, tableFns: s
     });
   }
   if (node.type === "TABLE_FUNCTION") {
-    const fn = String(
-      (node.function as { function_name?: string } | undefined)?.function_name ?? "table function",
-    ).toLowerCase();
-    if (!SAFE_TABLE_FUNCTIONS.has(fn)) tableFns.push(fn);
+    const call = node.function as
+      { function_name?: string; schema?: string; catalog?: string } | undefined;
+    const fn = String(call?.function_name ?? "table function").toLowerCase();
+    // changes(...) is the server's own (SQL round 2): runLakehouseStatement
+    // checks the table it names and rewrites it before anything runs
+    // (changeFeeds.server.ts). Only unqualified: `lake.changes(` is not it.
+    const serverExpanded = fn === "changes" && !call?.schema && !call?.catalog;
+    if (!SAFE_TABLE_FUNCTIONS.has(fn) && !serverExpanded) tableFns.push(fn);
   }
   for (const value of Object.values(node)) walkAst(value, refs, ctes, tableFns);
 }
@@ -1280,7 +1308,7 @@ function cachePut(key: string, snapshot: string, result: LakehouseResult): void 
 // read-modify-write actually needs.
 
 /** Attempts BEYOND the first, for writes only. */
-const WRITE_RETRIES = Math.max(
+export const WRITE_RETRIES = Math.max(
   0,
   Math.min(10, Number(process.env.LAKEHOUSE_WRITE_RETRIES ?? "") || 3),
 );
@@ -1291,7 +1319,7 @@ export function isWriteConflict(message: string): boolean {
   );
 }
 
-function retryDelayMs(attempt: number): number {
+export function retryDelayMs(attempt: number): number {
   // 120ms, 240ms, 480ms … plus jitter, so replicas that collided once do not
   // line up and collide again on the retry.
   const base = 120 * Math.pow(2, attempt - 1);
@@ -1315,9 +1343,13 @@ export type LakehouseResult = {
   retries?: number;
   /** Present when the statement called ai_* functions: what it cost to answer them. */
   ai?: AiSqlStats;
+  /** Present when the statement called remote functions: the requests and values it took. */
+  remote?: RemoteFunctionStats;
   /** Which engine answered; absent means the lakehouse engine on this worker. */
   engine?: "duckdb" | "spark";
   spark_version?: string;
+  /** A CALL of a procedure: its name and what each of its statements did. */
+  procedure?: { name: string; steps: { verb: string; rows: number | null }[] };
 };
 
 /**
@@ -1342,6 +1374,27 @@ function jsValue(v: unknown): LakehouseCell {
   if (v instanceof Date) return v.toISOString();
   // DECIMAL, INTERVAL, LIST, STRUCT, … — every DuckDB value type prints.
   return String(v);
+}
+
+/**
+ * How each column's cells become JSON. In UTC every cell prints as before; in
+ * another zone a TIMESTAMPTZ column prints in that zone, since the engine's
+ * own text ignores the session zone (the client library formats from a fixed,
+ * process-wide offset, which must not be touched: statements run at once).
+ */
+function cellReader(
+  types: unknown[],
+  zone: string | null,
+): (v: unknown, i: number) => LakehouseCell {
+  if (!zone) return (v) => jsValue(v);
+  const tz = types.map((t) => String(t) === "TIMESTAMP WITH TIME ZONE");
+  return (v, i) => {
+    // By shape: this module loads the client library lazily, types only.
+    const micros = (v as { micros?: unknown; isFinite?: boolean } | null)?.micros;
+    return tz[i] && typeof micros === "bigint" && (v as { isFinite?: boolean }).isFinite !== false
+      ? formatTimestampTz(micros, zone)
+      : jsValue(v);
+  };
 }
 
 /**
@@ -1448,9 +1501,13 @@ export async function governSelect(
   return { sql: rewrite.sql, policyTables: rewrite.applied };
 }
 
+/** The engine's refusal of a MERGE with two WHEN MATCHED actions, in words. */
+export const MERGE_ONE_ACTION =
+  "A MERGE into a lakehouse table takes one WHEN MATCHED action, an UPDATE or a DELETE, beside any WHEN NOT MATCHED … INSERT. To remove some rows and update others, mark the removed ones in the UPDATE (SET deleted = …), or run a DELETE and then the MERGE. Nothing was applied.";
+
 export async function runLakehouseStatement(
   userId: string,
-  sql: string,
+  written: string,
   opts?: {
     rowCap?: number;
     timeoutMs?: number;
@@ -1480,11 +1537,41 @@ export async function runLakehouseStatement(
     signal?: AbortSignal;
     /** Appended to the message when the time limit stops it: where to change the limit. */
     limitWhere?: string;
+    /**
+     * The zone this one statement runs in (an IANA name; UTC when absent).
+     * `current_date`, day boundaries of a TIMESTAMPTZ and how TIMESTAMPTZ
+     * cells print follow it (src/lib/timeZones.ts).
+     */
+    timeZone?: string;
+    /**
+     * Run on a connection a procedure owns, inside its transaction
+     * (procedures.server.ts). Every check still runs; but nothing is cached,
+     * a lost commit race is the procedure's to retry, the connection is not
+     * closed here, a change feed moves in the procedure's transaction, and
+     * ai_* functions are refused (they need a transaction of their own).
+     */
+    shared?: { connection: DuckDBConnection };
   },
 ): Promise<LakehouseResult> {
   const started = Date.now();
+  // `changes(table => …)`: the engine's parser reserves TABLE, so the name is
+  // quoted before anything parses the statement (changesCall.ts).
+  const sql = quoteChangesNames(written);
   const rowCap = Math.min(opts?.rowCap ?? ROW_CAP, LAKEHOUSE_READ_ROW_CAP);
+  const zone = opts?.timeZone && opts.timeZone !== ENGINE_TIME_ZONE ? opts.timeZone : null;
+  if (zone && !isTimeZone(zone)) throw new Error(`"${zone}" is not a time zone this server knows.`);
+  const shared = opts?.shared ?? null;
   const classified = classifyStatement(sql);
+  if (classified.verb === "CALL") {
+    // A procedure: its statements run one by one through this function, on
+    // one connection, in one transaction (procedures.server.ts).
+    if (shared) throw new Error("A procedure cannot CALL another procedure yet.");
+    const { runProcedureCall } = await import("@/utils/lakehouse/procedures.server");
+    return runProcedureCall(userId, sql, opts ?? {});
+  }
+  // changes(...) calls, parsed now so a mistake in one is refused in words
+  // before anything is opened (changesCall.ts).
+  const usesChanges = findChangesCalls(sql).length > 0;
   /** Why the engine was interrupted, when it was: the reason is ours, not the engine's. */
   let stopped: "timeout" | "cancel" | null = null;
   if (opts?.asOfSnapshot && classified.kind !== "select") {
@@ -1676,7 +1763,40 @@ export async function runLakehouseStatement(
       if (opts?.signal?.aborted) {
         throw new Error(stoppedMessage("cancel", classified.kind, 0));
       }
-      c = await lakehouseConnection();
+      c = shared ? shared.connection : await lakehouseConnection();
+      // This statement's connection only, closed when it ends: the zone
+      // cannot outlive the statement or reach anyone else's. A procedure's
+      // connection has its zone set once, by the procedure.
+      if (zone && !shared) await c.run(`SET TimeZone = '${zone}'`);
+      // Your own SQL functions the statement calls, on this connection only
+      // (userFunctions.server.ts); their definitions are part of the cache key.
+      const fnUse = await registerFunctionsFor(c, userId, sql);
+      if (fnUse.used.length && classified.verb === "CREATE VIEW") {
+        // A view is read later, on other connections, where they do not exist.
+        throw new Error(
+          `A view cannot call your functions (${fnUse.used.map((f) => `${f.name}()`).join(", ")}): it is read later, where they do not exist. Create a table instead (CREATE TABLE … AS).`,
+        );
+      }
+      // Remote functions the statement calls (SQL round 6): registered on this
+      // connection, answered between passes with the ai_* functions.
+      const { registerRemoteFunctionsFor } =
+        await import("@/utils/lakehouse/remoteFunctions.server");
+      const remote = await registerRemoteFunctionsFor(c, userId, sql, {
+        skip: new Set(fnUse.used.map((f) => f.name)),
+      });
+      if (remote) {
+        const named = remote.stats.functions.map((f) => `${f}()`).join(", ");
+        if (classified.verb === "CREATE VIEW") {
+          throw new Error(
+            `A view cannot call remote functions (${named}): it is read later, where they do not exist, and would call the endpoint on every read. Create a table instead (CREATE TABLE … AS).`,
+          );
+        }
+        if (shared) {
+          throw new Error(
+            `A procedure cannot call remote functions (${named}) yet: they run a statement more than once, each time in a transaction of its own. Call them in a statement of their own.`,
+          );
+        }
+      }
       if (asOf && (await namesLiveCatalog(c, sql))) {
         if (opts?.namedLive !== "live") {
           throw new Error(
@@ -1705,12 +1825,27 @@ export async function runLakehouseStatement(
         // the first run's time for ten minutes, and a TODAY() column would
         // have said yesterday. A statement that reads the clock or a random
         // source is run every time.
-        if (opts?.useCache !== false && !asOf && !callsVolatileFunction(effectiveSql)) {
+        // Nor one that reads changes: "up to now" and a feed's place move on.
+        if (
+          opts?.useCache !== false &&
+          !shared &&
+          !asOf &&
+          !usesChanges &&
+          // An endpoint's answer may change, and is kept for the function's
+          // own hours, so a statement calling one is never served from here.
+          !remote &&
+          !callsVolatileFunction(effectiveSql)
+        ) {
           const snapshot = await currentSnapshotId(c);
           // The key is per user already, so a policy rewrite cannot leak
           // across readers; including it keeps a policy edit from being
           // served a pre-policy result.
-          const key = cacheKey(userId, `${policyTables.join(",")}|${effectiveSql}`, snapshot);
+          // And the zone: the same statement in another zone is another answer.
+          const key = cacheKey(
+            userId,
+            `${policyTables.join(",")}|${zone ?? ENGINE_TIME_ZONE}|${fnUse.tag}|${effectiveSql}`,
+            snapshot,
+          );
           const hit = cacheGet(key);
           if (hit) {
             const result = { ...hit, cached: true, duration_ms: Date.now() - started };
@@ -1721,8 +1856,40 @@ export async function runLakehouseStatement(
         }
       }
 
+      // changes(...): checked and rewritten into the engine's change reader
+      // here, inside the retry loop, so a write retried after a commit race
+      // reads a feed from where the winner left it.
+      let feedUses: FeedUse[] = [];
+      if (usesChanges) {
+        const { expandChanges } = await import("@/utils/lakehouse/changeFeeds.server");
+        const { policedReadRefusal } = await import("@/utils/lakehouse/publishGuard.server");
+        const expanded = await expandChanges(c, userId, effectiveSql, {
+          accessibleSchemas,
+          policedReadRefusal,
+        });
+        effectiveSql = expanded.sql;
+        // A read only looks; a write moves the feeds it read, with itself.
+        feedUses = classified.kind === "select" ? [] : expanded.feeds;
+        if (feedUses.length && usesAiSqlFunctions(effectiveSql).length) {
+          throw new Error(
+            "A statement that reads a change feed cannot call ai_* functions yet. Read the feed into a table first, then run the ai_* statement over that table.",
+          );
+        }
+        if (feedUses.length && remote) {
+          throw new Error(
+            "A statement that reads a change feed cannot call remote functions yet. Read the feed into a table first, then run the statement over that table.",
+          );
+        }
+      }
+
       const conn = c;
-      const aiExtraMs = usesAiSqlFunctions(effectiveSql).length ? AI_SQL_EXTRA_TIMEOUT_MS : 0;
+      if (shared && usesAiSqlFunctions(effectiveSql).length) {
+        throw new Error(
+          "A procedure cannot call ai_* functions yet: they run a statement more than once, each time in a transaction of its own. Call them in a statement of their own.",
+        );
+      }
+      const aiExtraMs =
+        usesAiSqlFunctions(effectiveSql).length || remote ? AI_SQL_EXTRA_TIMEOUT_MS : 0;
       const limitMs = (opts?.timeoutMs ?? TIMEOUT_MS) + aiExtraMs;
       const stop = (why: "timeout" | "cancel") => {
         stopped ??= why;
@@ -1749,17 +1916,34 @@ export async function runLakehouseStatement(
             conn,
             userId,
             effectiveSql,
-            () => {
+            async () => {
               if (stopped) throw new Error("Stopped before it ran.");
-              return conn.runAndReadUntil(stripSqlComments(effectiveSql), rowCap + 1);
+              const text = stripSqlComments(effectiveSql);
+              if (!feedUses.length) return conn.runAndReadUntil(text, rowCap + 1);
+              if (shared) {
+                // Inside the procedure's transaction: the feed moves with it.
+                const read = await conn.runAndReadUntil(text, rowCap + 1);
+                const { advanceFeeds } = await import("@/utils/lakehouse/changeFeeds.server");
+                await advanceFeeds(conn, feedUses);
+                return read;
+              }
+              const { inFeedTransaction } = await import("@/utils/lakehouse/changeFeeds.server");
+              return inFeedTransaction(conn, feedUses, () =>
+                conn.runAndReadUntil(text, rowCap + 1),
+              );
             },
             {
               auditVia: opts?.auditVia,
               write: classified.kind !== "select",
               stopped: () => stopped !== null,
+              remote,
             },
           );
-        const { result: reader, ai } = await execute().catch(async (e) => {
+        const {
+          result: reader,
+          ai,
+          remote: remoteStats,
+        } = await execute().catch(async (e) => {
           // An Iceberg mount's view names a catalog this instance may have
           // attached seconds ago on another worker: sync and try once more.
           const ice = await import("@/utils/lakehouse/iceberg.server");
@@ -1781,7 +1965,8 @@ export async function runLakehouseStatement(
         const types = reader.columnTypes();
         const raw = reader.getRows();
         const truncated = raw.length > rowCap;
-        const rows = (truncated ? raw.slice(0, rowCap) : raw).map((r) => r.map(jsValue));
+        const cell = cellReader(types, zone);
+        const rows = (truncated ? raw.slice(0, rowCap) : raw).map((r) => r.map(cell));
         const result: LakehouseResult = {
           columns: names.map((name, i) => ({ name, type: String(types[i]) })),
           rows,
@@ -1791,6 +1976,7 @@ export async function runLakehouseStatement(
           kind: classified.kind,
           retries: attempt || undefined,
           ai: ai ?? undefined,
+          remote: remoteStats ?? undefined,
         };
         if (cacheSlot) cachePut(cacheSlot.key, cacheSlot.snapshot, result);
         record("ok", rows.length, undefined, {
@@ -1823,8 +2009,13 @@ export async function runLakehouseStatement(
           );
         }
         const message = (e as Error).message;
+        // A procedure retries itself, whole: one statement retried alone
+        // would run on a transaction that already lost.
         const retryable =
-          classified.kind !== "select" && isWriteConflict(message) && attempt < WRITE_RETRIES;
+          !shared &&
+          classified.kind !== "select" &&
+          isWriteConflict(message) &&
+          attempt < WRITE_RETRIES;
         if (!retryable) {
           if (isWriteConflict(message)) {
             // The raw engine text ("Failed to commit DuckLake transaction")
@@ -1833,6 +2024,16 @@ export async function runLakehouseStatement(
               `Another write reached this table first, so your statement was rolled back — nothing was applied. Retried ${attempt} time(s); run it again.`,
             );
           }
+          // A lakehouse table takes one WHEN MATCHED action per MERGE; the
+          // engine's "Not implemented" reads like a missing feature of ours.
+          if (
+            /MERGE INTO with DuckLake only supports a single UPDATE\/DELETE action/i.test(message)
+          ) {
+            throw new Error(MERGE_ONE_ACTION);
+          }
+          // The engine quotes the statement it ran, which for changes(...) is
+          // the rewrite: say it about what was written (changesCall.ts).
+          if (usesChanges) throw new Error(changesErrorInWords(message));
           throw e;
         }
         c.closeSync();
@@ -1857,6 +2058,6 @@ export async function runLakehouseStatement(
     record(queryStatusOf({ ok: false, stopped }), null, message);
     throw new Error(message);
   } finally {
-    c?.closeSync();
+    if (!shared) c?.closeSync();
   }
 }

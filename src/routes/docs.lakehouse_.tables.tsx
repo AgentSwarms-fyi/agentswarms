@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   FieldList,
@@ -161,6 +162,128 @@ function LakehouseTablesPage() {
         height={384}
         caption="tutorial.orders after the Lakehouse tutorial. Each snapshot says what it did; click one to query the table as it was then, or rows to see what it changed."
       />
+
+      <H2 id="changes">Read a table&apos;s changes in SQL</H2>
+      <P>
+        <C>changes()</C> reads the same change feed in the Query tab, over any range of snapshots,
+        so a statement can copy, count or react to what changed. Snapshot numbers are the <C>v</C>{" "}
+        numbers in the table&apos;s snapshot list.
+      </P>
+      <Code lang="sql">{`-- What changed in sales.orders from snapshot 120 to now
+SELECT change_type, id, status, amount
+FROM changes('sales.orders', since => 120)
+
+-- Between two snapshots, or from a point in time
+SELECT * FROM changes('sales.orders', 120, 135)
+SELECT * FROM changes('sales.orders', since => TIMESTAMPTZ '2026-12-01 00:00:00+00')
+
+-- Every argument by name, in any order
+SELECT * FROM changes(table => 'sales.orders', since => 120, until => 135)`}</Code>
+      <FieldList
+        items={[
+          {
+            name: "The table",
+            body: "First, in single quotes, as schema.table, or anywhere as table => 'schema.table'. The changes start at the snapshot that gave the table its current name; asking for earlier is refused with that snapshot's number.",
+          },
+          {
+            name: "since",
+            body: "The first snapshot to read (included), or a TIMESTAMPTZ.",
+          },
+          {
+            name: "until",
+            body: "The last snapshot to read (included), or a TIMESTAMPTZ. Left out, it reads up to the newest snapshot.",
+          },
+        ]}
+      />
+      <P>
+        Each row is a row as it was, with three columns in front: <C>snapshot_id</C> (the snapshot
+        that changed it), <C>rowid</C> (the row&apos;s identity in the table) and <C>change_type</C>
+        : <C>insert</C>, <C>delete</C>, or for an update both its sides, <C>update_preimage</C> and{" "}
+        <C>update_postimage</C>. The same rules apply as for the <strong>rows</strong> link: you
+        need access to the schema, a mount has no changes of its own (its rows are its
+        source&apos;s), and a table under someone else&apos;s security policy is refused, since the
+        changes would show its rows unfiltered.
+      </P>
+
+      <H3 id="change-feeds">Keep your place with a change feed</H3>
+      <P>
+        A change feed remembers how far you have read a table&apos;s changes, so a statement can
+        take only what is new each time: a copy kept in step, a running count, an alert table.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Create the feed",
+            body: (
+              <>
+                Open the table, and under <strong>Change feeds</strong> press{" "}
+                <strong>New feed</strong>. Name it (lower case, for example <C>orders_feed</C>) and
+                choose where it starts: <em>Only changes from now on</em>, or{" "}
+                <em>Every change since the table was created</em>. Press <strong>Create</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Look at what it has waiting",
+            body: (
+              <>
+                The feed&apos;s line says how many changes are waiting and how far it has read (
+                <em>3 changes waiting · read to v120</em>, or <em>up to date</em>).{" "}
+                <strong>Read</strong> puts{" "}
+                <C>SELECT * FROM changes(feed =&gt; &apos;orders_feed&apos;)</C> in the editor. A
+                SELECT only looks: run it as often as you like.
+              </>
+            ),
+          },
+          {
+            title: "Consume it with a write",
+            body: (
+              <>
+                A write that reads the feed (an <C>INSERT … SELECT</C>, a <C>MERGE … USING</C>, a{" "}
+                <C>CREATE TABLE … AS</C>) moves the feed past what it read, in the same transaction
+                as the write. If the write fails or is cancelled, the feed does not move.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Code lang="Keep a copy of the current rows in step">{`MERGE INTO sales.orders_copy AS t
+USING (
+  SELECT * FROM changes(feed => 'orders_feed')
+  WHERE change_type IN ('insert', 'update_postimage', 'delete')
+  QUALIFY row_number() OVER (PARTITION BY id ORDER BY snapshot_id DESC, change_type) = 1
+) AS s
+ON t.id = s.id
+WHEN MATCHED THEN UPDATE SET status = s.status, amount = s.amount,
+  deleted = (s.change_type = 'delete')
+WHEN NOT MATCHED AND s.change_type <> 'delete' THEN INSERT (id, customer, status, amount, deleted)
+  VALUES (s.id, s.customer, s.status, s.amount, false)`}</Code>
+      <P>
+        A <C>MERGE</C> into a lakehouse table takes one <C>WHEN MATCHED</C> action, an update or a
+        delete, beside any <C>WHEN NOT MATCHED … INSERT</C>. So the copy marks a row deleted at the
+        source in the same update, and readers use <C>WHERE NOT deleted</C>. To remove those rows
+        for good, run <C>DELETE FROM sales.orders_copy WHERE deleted</C> now and then: it reads no
+        feed, so it can run at any time.
+      </P>
+      <P>
+        Each change is consumed once. Two statements reading the same feed at the same moment cannot
+        both take the same changes: one of them stops, applies nothing and says{" "}
+        <em>was read by another statement while this one ran</em>; run it again and it reads what is
+        left. <strong>Skip to now</strong> moves a feed past everything waiting without reading it;{" "}
+        <strong>Delete</strong> removes the feed (the table and its history are not touched).
+      </P>
+      <Callout kind="info" title="Things to know">
+        To run the consuming statement whenever a feed has changes waiting, put it in a workflow and
+        switch on <strong>Also start when a change feed has new rows</strong> (see{" "}
+        <DocLink to="/docs/workflows" hash="on-changes">
+          Workflows
+        </DocLink>
+        ). A feed is yours: other people&apos;s statements cannot read it, and it stops working if
+        you lose access to its table. A write into the feed&apos;s own table shows up in the feed
+        next time. A statement that reads a feed cannot call the <C>ai_*</C> functions yet: read the
+        feed into a table first, then run the <C>ai_*</C> statement over that table. Change feeds
+        need migration <C>20261224000000</C> on the database.
+      </Callout>
 
       <H2 id="matviews">Materialized views</H2>
       <P>

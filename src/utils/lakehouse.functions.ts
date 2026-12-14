@@ -14,6 +14,7 @@ import {
   matchColumns,
 } from "@/lib/lakehousePolicyInput";
 import { createServerFn } from "@tanstack/react-start";
+import { isTimeZone } from "@/lib/timeZones";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
@@ -471,12 +472,20 @@ export const startLakehouseStatement = createServerFn({ method: "POST" })
         id: z.string().uuid("The run id must be a UUID"),
         sql: z.string().min(1).max(50_000),
         row_cap: z.number().int().min(1).max(100_000).optional(),
+        time_zone: z
+          .string()
+          .max(64)
+          .refine(isTimeZone, { message: "Time zone: choose one from the list." })
+          .optional(),
       })
       .parse(input),
   )
   .handler(async ({ data }): Promise<StartedStatement> => {
     const userId = await resolveCaller(data.access_token);
-    return startStatementRun(userId, data.id, data.sql, { rowCap: data.row_cap });
+    return startStatementRun(userId, data.id, data.sql, {
+      rowCap: data.row_cap,
+      timeZone: data.time_zone,
+    });
   });
 
 export const getLakehouseStatement = createServerFn({ method: "POST" })
@@ -637,6 +646,8 @@ const COLUMN_TYPES = [
   "VARCHAR",
   "DATE",
   "TIMESTAMP",
+  // An instant, shown in the zone a statement runs in (2026-12-13).
+  "TIMESTAMPTZ",
   "JSON",
 ] as const;
 
@@ -1336,6 +1347,19 @@ export const profileLakehouseQuery = createServerFn({ method: "POST" })
     const c = await lakehouseConnection();
     try {
       assertSchemasAllowed(await selectReferencedSchemas(c, data.sql), allowed);
+      // Your own SQL functions, as the statement itself would have them.
+      const { registerFunctionsFor } = await import("@/utils/lakehouse/userFunctions.server");
+      await registerFunctionsFor(c, userId, data.sql);
+      // Remote functions (SQL round 6) are answered between a statement's
+      // passes; EXPLAIN ANALYZE runs it once, where they would answer nothing.
+      const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
+      await refuseRemoteFunctionsIn(
+        c,
+        userId,
+        data.sql,
+        (named) =>
+          `Explain cannot run a statement that calls remote functions (${named}): it runs the statement once, without their answers. Run the statement itself to see its rows and timing.`,
+      );
       const clean = stripSqlComments(data.sql).replace(/;\s*$/, "");
       const textRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
       const plan = textRows.map((r) => String(r[r.length - 1])).join("\n");

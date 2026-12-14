@@ -1127,8 +1127,12 @@ describe("the wiring", () => {
     expect(def).toContain('const missing = await missingTargets(userId, graph, selfId ?? "");');
     expect(def).toContain("if (missing) return missing;");
     // R544: an alert trigger may name only the caller's own models.
-    expect(def).toContain(
-      "return def.alertTrigger ? invalidAlertTrigger(userId, def.alertTrigger) : null;",
+    expect(def).toMatch(
+      /if \(def\.alertTrigger\) \{\s*const bad = await invalidAlertTrigger\(userId, def\.alertTrigger\);\s*if \(bad\) return bad;\s*\}/,
+    );
+    // SQL round 4: a change-feed trigger may name only the caller's own feed.
+    expect(def).toMatch(
+      /from\("lakehouse_change_feeds"\)\s*\.select\("id"\)\s*\.eq\("owner_id", userId\)\s*\.eq\("name", def\.feedTrigger\.feed\)/,
     );
     // And the one write every source takes runs those checks first.
     expect(def).toMatch(

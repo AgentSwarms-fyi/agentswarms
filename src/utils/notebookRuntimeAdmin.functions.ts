@@ -98,6 +98,9 @@ export type NbRuntimeSettings = {
   ai_sql_max_calls_per_statement: number;
   ai_sql_default_model: string;
   ai_sql_cache_ttl_days: number;
+  /** Hosts remote functions may call, as saved ("" = the environment's list, then none). */
+  remote_function_hosts: string;
+  remote_function_max_rows_per_statement: number;
   document_vision_model: string;
   document_vision_max_pages: number;
   sandbox_tmpfs_mb: number;
@@ -264,6 +267,8 @@ const DEFAULTS: NbRuntimeSettings = {
   ai_sql_max_calls_per_statement: 200,
   ai_sql_default_model: "",
   ai_sql_cache_ttl_days: 30,
+  remote_function_hosts: "",
+  remote_function_max_rows_per_statement: 1000,
   document_vision_model: "",
   document_vision_max_pages: 200,
   sandbox_tmpfs_mb: 512,
@@ -365,6 +370,9 @@ export const nbRuntimeGetState = createServerFn({ method: "POST" })
           ai_sql_max_calls_per_statement: row.ai_sql_max_calls_per_statement ?? 200,
           ai_sql_default_model: row.ai_sql_default_model ?? "",
           ai_sql_cache_ttl_days: row.ai_sql_cache_ttl_days ?? 30,
+          remote_function_hosts: row.remote_function_hosts ?? "",
+          remote_function_max_rows_per_statement:
+            row.remote_function_max_rows_per_statement ?? 1000,
           document_vision_model: row.document_vision_model ?? "",
           document_vision_max_pages: row.document_vision_max_pages ?? 200,
           sandbox_tmpfs_mb: row.sandbox_tmpfs_mb ?? 512,
@@ -546,6 +554,19 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
         // Empty = no model of its own: the instance default model runs it.
         ai_sql_default_model: z.string().trim().max(160).optional(),
         ai_sql_cache_ttl_days: z.number().int().min(1).max(3650).nullable().optional(),
+        // Empty = the environment's list (REMOTE_FUNCTION_HOSTS), then none.
+        remote_function_hosts: z
+          .string()
+          .trim()
+          .max(4000, { message: "Remote function hosts: at most 4,000 characters." })
+          .optional(),
+        remote_function_max_rows_per_statement: z
+          .number()
+          .int()
+          .min(1)
+          .max(1_000_000)
+          .nullable()
+          .optional(),
         // Empty = no model of its own: the instance default model runs it.
         document_vision_model: z.string().trim().max(160).optional(),
         document_vision_max_pages: z.number().int().min(1).max(100000).nullable().optional(),
@@ -602,6 +623,18 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
     ] as const) {
       if (fields[k] !== undefined && !fields[k]) (fields as Record<string, unknown>)[k] = null;
     }
+    // Remote function hosts (SQL round 6): every entry a host or *.domain,
+    // kept as one tidy list; empty is NULL, which reads the environment.
+    if (fields.remote_function_hosts !== undefined) {
+      const { parseRemoteHosts } = await import("@/lib/remoteFunctions");
+      const parsed = parseRemoteHosts(fields.remote_function_hosts);
+      if (!parsed.ok) {
+        return { ok: false, error: `Remote function hosts: ${parsed.error}.` };
+      }
+      (fields as Record<string, unknown>).remote_function_hosts = parsed.hosts.length
+        ? parsed.hosts.join(", ")
+        : null;
+    }
     const { data: before } = await supabaseAdmin
       .from("notebook_runtime_settings")
       .select("*")
@@ -618,7 +651,11 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
       // FOUND IN THE UI TEST: the refusal led with the database's own words.
       const column = /'([a-z0-9_]+)' column/.exec(error.message)?.[1];
       // R699's two statement limits came in a later migration than R550's.
-      const migration = column?.startsWith("lakehouse_") ? "20261220000000" : "20261210000000";
+      const migration = column?.startsWith("remote_function_")
+        ? "20261229000000"
+        : column?.startsWith("lakehouse_")
+          ? "20261220000000"
+          : "20261210000000";
       return {
         ok: false,
         error:

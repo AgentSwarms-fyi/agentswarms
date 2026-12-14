@@ -5,6 +5,8 @@ import os from "node:os";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { parseAllowedHost } from "@/lib/secretHosts";
+
 import { runtimeSecretConfigured } from "./token.server";
 
 export type RuntimeBackend = "docker" | "k8s" | "ecs" | "e2b";
@@ -152,6 +154,10 @@ export type PlatformResourceSettings = {
   aiSqlDefaultModel: string | null;
   /** Days an ai_* answer is reused before the model is asked again. */
   aiSqlCacheTtlDays: number;
+  /** Hosts remote functions may call (`*.example.com` for its subdomains); empty = the feature is off. */
+  remoteFunctionHosts: string[];
+  /** Values one SQL statement may send to remote functions (distinct inputs; cached answers are free). */
+  remoteFunctionMaxRowsPerStatement: number;
   /** provider/model that reads scanned pages and images on knowledge-base upload; null = the instance default model. */
   documentVisionModel: string | null;
   /** Pages one uploaded document may have read by the vision model. */
@@ -166,6 +172,17 @@ export type PlatformResourceSettings = {
 /** A stored override only counts when it is a usable positive number. */
 function positive(v: number | null | undefined): number | undefined {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : undefined;
+}
+
+/** The remote function hosts as typed, each entry checked; one that is not a host is dropped. */
+function remoteHosts(text: string): string[] {
+  const out: string[] = [];
+  for (const entry of text.split(/[\s,]+/)) {
+    if (!entry) continue;
+    const p = parseAllowedHost(entry);
+    if (p.ok && !out.includes(p.host)) out.push(p.host);
+  }
+  return out;
 }
 
 function envInt(name: string): number | undefined {
@@ -264,6 +281,7 @@ export const ENV_BACKED_SETTINGS = [
   "sheets_ai_fill_max_rows",
   "ai_sql_max_calls_per_statement",
   "ai_sql_cache_ttl_days",
+  "remote_function_max_rows_per_statement",
   "document_vision_max_pages",
   // R653: the page showed their built-in values while SPARK_EXECUTORS and the
   // rest sized every run, with no way to tell, and no Reset once saved.
@@ -510,6 +528,16 @@ export function resolvePlatformResources(
       (typeof data?.ai_sql_default_model === "string" && data.ai_sql_default_model.trim()) || null,
     aiSqlCacheTtlDays:
       positive(data?.ai_sql_cache_ttl_days) ?? envInt("AI_SQL_CACHE_TTL_DAYS") ?? 30,
+    // A list saved on the page wins; none saved reads the environment
+    // (SQL round 6). A bad entry is dropped, never widened.
+    remoteFunctionHosts: remoteHosts(
+      (typeof data?.remote_function_hosts === "string" && data.remote_function_hosts.trim()) ||
+        (process.env.REMOTE_FUNCTION_HOSTS ?? ""),
+    ),
+    remoteFunctionMaxRowsPerStatement:
+      positive(data?.remote_function_max_rows_per_statement) ??
+      envInt("REMOTE_FUNCTION_MAX_ROWS_PER_STATEMENT") ??
+      1000,
     documentVisionModel:
       (typeof data?.document_vision_model === "string" && data.document_vision_model.trim()) ||
       null,

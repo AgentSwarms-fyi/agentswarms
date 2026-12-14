@@ -1154,6 +1154,9 @@ export type Database = {
           user_id: string;
           name: string;
           description: string | null;
+          feed_last: Json | null;
+          feed_next_check_at: string | null;
+          feed_trigger: Json | null;
           graph: Json;
           schedule: string;
           next_run_at: string | null;
@@ -1178,6 +1181,9 @@ export type Database = {
           user_id: string;
           name: string;
           description?: string | null;
+          feed_last?: Json | null;
+          feed_next_check_at?: string | null;
+          feed_trigger?: Json | null;
           graph?: Json;
           schedule?: string;
           next_run_at?: string | null;
@@ -1202,6 +1208,9 @@ export type Database = {
           user_id?: string;
           name?: string;
           description?: string | null;
+          feed_last?: Json | null;
+          feed_next_check_at?: string | null;
+          feed_trigger?: Json | null;
           graph?: Json;
           schedule?: string;
           next_run_at?: string | null;
@@ -4441,6 +4450,69 @@ export type Database = {
           },
         ];
       };
+      lakehouse_change_feeds: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          owner_id: string;
+          schema_name: string;
+          table_name: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          owner_id: string;
+          schema_name: string;
+          table_name: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          schema_name?: string;
+          table_name?: string;
+        };
+        Relationships: [];
+      };
+      lakehouse_functions: {
+        Row: {
+          body: string;
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          params: Json;
+          returns: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          body: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          params?: Json;
+          returns?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          params?: Json;
+          returns?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       lakehouse_materialized_views: {
         Row: {
           created_at: string;
@@ -4491,6 +4563,90 @@ export type Database = {
           sql?: string;
           table_name?: string;
           updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      lakehouse_procedures: {
+        Row: {
+          body: string;
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          params: Json;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          body: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          params?: Json;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          params?: Json;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      lakehouse_remote_functions: {
+        Row: {
+          batch_size: number;
+          cache_hours: number;
+          created_at: string;
+          description: string | null;
+          header_name: string | null;
+          header_value: string | null;
+          id: string;
+          name: string;
+          params: Json;
+          returns: string;
+          timeout_seconds: number;
+          updated_at: string;
+          url: string;
+          user_id: string;
+        };
+        Insert: {
+          batch_size?: number;
+          cache_hours?: number;
+          created_at?: string;
+          description?: string | null;
+          header_name?: string | null;
+          header_value?: string | null;
+          id?: string;
+          name: string;
+          params?: Json;
+          returns: string;
+          timeout_seconds?: number;
+          updated_at?: string;
+          url: string;
+          user_id: string;
+        };
+        Update: {
+          batch_size?: number;
+          cache_hours?: number;
+          created_at?: string;
+          description?: string | null;
+          header_name?: string | null;
+          header_value?: string | null;
+          id?: string;
+          name?: string;
+          params?: Json;
+          returns?: string;
+          timeout_seconds?: number;
+          updated_at?: string;
+          url?: string;
           user_id?: string;
         };
         Relationships: [];
@@ -6929,6 +7085,8 @@ export type Database = {
         Row: {
           default_model: string | null;
           ai_sql_cache_ttl_days: number | null;
+          remote_function_hosts: string | null;
+          remote_function_max_rows_per_statement: number | null;
           ai_sql_default_model: string | null;
           ai_sql_max_calls_per_statement: number | null;
           backend: string;
@@ -7015,6 +7173,8 @@ export type Database = {
         Insert: {
           default_model?: string | null;
           ai_sql_cache_ttl_days?: number | null;
+          remote_function_hosts?: string | null;
+          remote_function_max_rows_per_statement?: number | null;
           ai_sql_default_model?: string | null;
           ai_sql_max_calls_per_statement?: number | null;
           backend?: string;
@@ -7101,6 +7261,8 @@ export type Database = {
         Update: {
           default_model?: string | null;
           ai_sql_cache_ttl_days?: number | null;
+          remote_function_hosts?: string | null;
+          remote_function_max_rows_per_statement?: number | null;
           ai_sql_default_model?: string | null;
           ai_sql_max_calls_per_statement?: number | null;
           backend?: string;
@@ -8121,10 +8283,12 @@ export type Database = {
       };
       sql_models: {
         Row: {
+          built_at_snapshot: number | null;
           created_at: string;
           cron_expr: string | null;
           definition_changed_at: string | null;
           description: string | null;
+          fresh_within_minutes: number | null;
           id: string;
           is_active: boolean;
           last_duration_ms: number | null;
@@ -8132,6 +8296,7 @@ export type Database = {
           last_row_count: number | null;
           last_run_at: string | null;
           last_status: string | null;
+          lookback_hours: number;
           materialization: string;
           name: string;
           next_run_at: string | null;
@@ -8141,14 +8306,18 @@ export type Database = {
           tags: string[];
           tests: Json;
           timezone: string;
+          unique_key: string[];
           updated_at: string;
+          updated_column: string | null;
           user_id: string;
         };
         Insert: {
+          built_at_snapshot?: number | null;
           created_at?: string;
           cron_expr?: string | null;
           definition_changed_at?: string | null;
           description?: string | null;
+          fresh_within_minutes?: number | null;
           id?: string;
           is_active?: boolean;
           last_duration_ms?: number | null;
@@ -8156,6 +8325,7 @@ export type Database = {
           last_row_count?: number | null;
           last_run_at?: string | null;
           last_status?: string | null;
+          lookback_hours?: number;
           materialization?: string;
           name: string;
           next_run_at?: string | null;
@@ -8165,14 +8335,18 @@ export type Database = {
           tags?: string[];
           tests?: Json;
           timezone?: string;
+          unique_key?: string[];
           updated_at?: string;
+          updated_column?: string | null;
           user_id: string;
         };
         Update: {
+          built_at_snapshot?: number | null;
           created_at?: string;
           cron_expr?: string | null;
           definition_changed_at?: string | null;
           description?: string | null;
+          fresh_within_minutes?: number | null;
           id?: string;
           is_active?: boolean;
           last_duration_ms?: number | null;
@@ -8180,6 +8354,7 @@ export type Database = {
           last_row_count?: number | null;
           last_run_at?: string | null;
           last_status?: string | null;
+          lookback_hours?: number;
           materialization?: string;
           name?: string;
           next_run_at?: string | null;
@@ -8189,7 +8364,9 @@ export type Database = {
           tags?: string[];
           tests?: Json;
           timezone?: string;
+          unique_key?: string[];
           updated_at?: string;
+          updated_column?: string | null;
           user_id?: string;
         };
         Relationships: [];

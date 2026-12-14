@@ -21,6 +21,7 @@
 // pipeline sweep uses, so several app replicas can run this pass at once
 // without starting the same step twice.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { FeedRunDetail } from "@/lib/workflowFeeds";
 import type { Json } from "@/integrations/supabase/types";
 import { nextCronOccurrence } from "@/lib/cron";
 import { envInt } from "@/utils/rateLimit.server";
@@ -117,13 +118,13 @@ type StepOutcomeLike = { done: false } | { done: true; ok: true } | Settled;
  */
 export async function startWorkflowRun(
   workflow: WorkflowRow,
-  trigger: "manual" | "schedule" | "api" | "workflow" | "rerun" | "alert",
+  trigger: "manual" | "schedule" | "api" | "workflow" | "rerun" | "alert" | "change_feed",
   opts: {
     params?: Record<string, string>;
     parentRunId?: string;
     rerunOf?: string;
     /** What started a run an alert started: the model, the alert, its run (R544). */
-    triggerDetail?: AlertRunDetail;
+    triggerDetail?: AlertRunDetail | FeedRunDetail;
     /** Steps to carry over as already-succeeded, for a re-run from failure. */
     keep?: Record<string, WorkflowNodeState>;
   } = {},
@@ -182,7 +183,7 @@ export async function startWorkflowRun(
       params: Object.keys(params).sort(),
       ...(opts.parentRunId ? { parent_run_id: opts.parentRunId } : {}),
       ...(opts.rerunOf ? { rerun_of: opts.rerunOf } : {}),
-      ...(opts.triggerDetail
+      ...(opts.triggerDetail && "event" in opts.triggerDetail
         ? {
             alert: {
               event: opts.triggerDetail.event,
@@ -190,6 +191,9 @@ export async function startWorkflowRun(
               prediction_id: opts.triggerDetail.prediction_id,
             },
           }
+        : {}),
+      ...(opts.triggerDetail && "feed" in opts.triggerDetail
+        ? { change_feed: { feed: opts.triggerDetail.feed, waiting: opts.triggerDetail.waiting } }
         : {}),
     },
   });

@@ -97,6 +97,10 @@ describe("each built-in value is the resolver's", () => {
       expect(builtIn).toBe(resolved.lakehouseMemoryLimit);
     } else if (key) {
       expect(Number(builtIn.replace(/,/g, "")), `${field} (${variable})`).toBe(resolved[key]);
+    } else if (variable === "REMOTE_FUNCTION_HOSTS") {
+      // A list of hosts, none by default: remote functions are off (SQL round 6).
+      expect(builtIn).toBe("None (off)");
+      expect(resolved.remoteFunctionHosts).toEqual([]);
     } else {
       // Spark's provider, endpoint and image are text, resolved beside the engine.
       expect(["SPARK_PROVIDER", "SPARK_CONNECT_URL", "SPARK_IMAGE"]).toContain(variable);

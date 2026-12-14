@@ -20,6 +20,7 @@
 // re-used by the runner, the editor and the run view without drifting.
 
 import { autoLabel } from "@/lib/autoLabel";
+import type { FeedTrigger } from "@/lib/workflowFeeds";
 import { normaliseAlertTrigger, type AlertTrigger } from "@/lib/workflowAlerts";
 
 export const WORKFLOW_NAME_MAX = 120;
@@ -304,6 +305,8 @@ export type WorkflowEditorSettings = {
   isActive: boolean;
   /** The models and alerts that start it (R544); null for none. */
   alertTrigger?: AlertTrigger | null;
+  /** The change feed that starts it (SQL round 4); null for none. */
+  feedTrigger?: FeedTrigger | null;
 };
 
 /**
@@ -324,6 +327,8 @@ export function savedForm(settings: WorkflowEditorSettings, graph: WorkflowGraph
     timeoutMinutes: settings.timeoutMinutes,
     isActive: settings.isActive,
     alertTrigger: settings.alertTrigger ? normaliseAlertTrigger(settings.alertTrigger) : null,
+    // Only when one is set, so a workflow saved before feeds keeps its record.
+    ...(settings.feedTrigger ? { feedTrigger: settings.feedTrigger } : {}),
     nodes: graph.nodes,
     edges: graph.edges,
     params: graph.params ?? [],

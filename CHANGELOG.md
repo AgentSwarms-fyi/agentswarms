@@ -47,6 +47,37 @@ development branch and may be ahead of the latest tag.
   the current one to them. Until the migration is applied, the trace and
   audit purges skip and say which migration is missing.
 
+- **Apply migration `20261229000000_lakehouse_remote_functions.sql`**
+  (Lakehouse). It adds remote functions and the two admin settings for
+  them. Until it is applied, the Remote tab says the migration is missing,
+  and every statement runs as before. Remote functions stay off until an
+  admin lists hosts (Admin → Developer runtime → Data platform → Remote
+  function hosts, or the REMOTE_FUNCTION_HOSTS variable).
+
+- **Apply migration `20261228000000_lakehouse_procedures.sql`** (Lakehouse).
+  It adds procedures. Until it is applied, the Procedures tab says the
+  migration is missing, and `CALL` says the same.
+
+- **Apply migration `20261227000000_lakehouse_functions.sql`** (Lakehouse).
+  It adds your own SQL functions. Until it is applied, the Functions dialog
+  says the migration is missing, and every statement runs as before.
+
+- **Apply migration `20261226000000_workflow_change_feed_triggers.sql`**
+  (Workflows). It adds the change-feed trigger and its run trigger. Until it
+  is applied, switching the trigger on says the migration is missing, and
+  every other save works.
+
+- **Apply migration `20261225000000_sql_models_kept_tables.sql`** (SQL
+  Models). It allows the Incremental and History materializations and the
+  keep-fresh schedule, and adds the columns they use. Existing models are
+  unchanged. Until it is applied, saving a model with one of them is
+  refused by the database.
+
+- **Apply migration `20261224000000_lakehouse_change_feeds.sql`** (change
+  feeds). It adds the table that records each change feed's owner, name and
+  table. Until it is applied, `changes()` over a table works and a feed
+  says the migration is missing.
+
 - **Apply migration `20261223000000_audit_chain_earlier_gaps.sql`**. On an
   install that ran a short audit window, retention used to remove events
   between the answer evidence it held longer without recording them, and
@@ -56,6 +87,81 @@ development branch and may be ahead of the latest tag.
   before.
 
 ### Added
+
+- **SQL reference** (Lakehouse → SQL reference in the docs). Every SQL
+  feature the lakehouse runs, with an example each that runs as written in
+  the Query tab: joins (semi, anti, as-of, lateral), GROUP BY with HAVING,
+  ROLLUP, CUBE and GROUPING SETS, ranking, LAG/LEAD, running totals and
+  moving averages, QUALIFY, recursive CTEs and correlated subqueries, JSON
+  paths, structs, lists, maps and VARIANT values, MERGE upserts, incremental
+  loads that take late-arriving rows, deduplication, history tables (SCD
+  type 2), dates, time zones, NULLs and conversions. A test runs every
+  example through the Query tab's own statement guard and engine, so the
+  page cannot show SQL the tab refuses.
+- **Time zone for a statement** (Lakehouse → Query). A control next to
+  *Run* runs the statement in a zone of your choice: `current_date`, the day
+  a TIMESTAMPTZ falls on and how TIMESTAMPTZ values read follow it, and the
+  result line says *times in* the zone. UTC stays the default; stored values
+  never change.
+- **json_each and json_tree** in the Query tab and on stored files: one row
+  per key or element of a JSON value. Like `unnest`, they read nothing but
+  the value they are given.
+- **TIMESTAMPTZ** in the Create table dialog.
+- **Remote functions** (Lakehouse). *Lakehouse → Functions → Remote*
+  registers a function your statements call by name and an HTTPS endpoint
+  answers: the rows it is asked about go in batches as JSON, one answer per
+  row comes back, converted to the declared type. Only hosts an admin lists
+  may be called; the endpoint's credential comes from a saved secret and is
+  never stored or shown, even when an endpoint echoes it; answers are kept
+  for the function's hours; a statement may send no more values than the
+  instance allows; a write is applied once, with every answer. Callable in
+  the Query tab and workflow SQL steps; Explain, views, procedures, your own
+  functions, materialized views, SQL models and sandbox reads say they
+  cannot, and a materialized view, procedure or function that calls one is
+  refused when saved. When the endpoint refuses, the message says what to
+  change: the credential, the path, the batch size or the URL.
+- **Procedures** (Lakehouse). *Lakehouse → Functions → Procedures* saves
+  several statements with typed `$parameters` under one name;
+  `CALL name(values)` in the Query tab or a workflow SQL step runs them in
+  one transaction, each with every check a Query-tab statement gets, so
+  either all of them are applied or none. A value is always written in as a
+  quoted value, never as SQL; a change feed read inside one moves with the
+  procedure. The Query tab's result line, the Procedures tab and a workflow
+  run all say what each statement did (*1. DELETE 0 · 2. INSERT 4*).
+- **Your own SQL functions** (Lakehouse). *Lakehouse → Functions* saves a
+  named expression over typed parameters, `net_amount(amount, tax_rate)` for
+  `amount * (1 - tax_rate)`, callable in your statements in the Query tab,
+  in SQL models stored as tables and in workflow SQL steps. Arguments are
+  converted to their parameter types; a body reads only its parameters (no
+  table, no SELECT inside it), is checked when it is saved, and can be tested
+  with sample values. Changes are recorded in the audit log.
+- **Workflows that start when a change feed has new rows** (Workflows).
+  *Settings → Also start when a change feed has new rows* names one of your
+  feeds and how often to look; each look starts a run only when changes are
+  waiting, and the settings show the last look and what came of it. A SQL
+  step that reads `changes(feed => …)` in a write takes the changes and
+  moves the feed on.
+- **SQL models that keep their table: Incremental and History, and models
+  kept fresh** (SQL Models). *Incremental* writes every row once, then adds
+  or updates only the rows that may be new: past the newest one already
+  held (less a lookback, so late rows are taken), merged on a unique key so
+  a late, older copy never wins. *History* keeps every version of each row
+  with `valid_from`, `valid_to` and `is_current` (SCD type 2), closing what
+  changed or left and adding new versions in one transaction. *Rebuild in
+  full* starts either again, after asking. The *keep fresh* schedule checks
+  every few minutes whether anything the model reads has a newer snapshot
+  than its last build, and builds only then.
+- **Read a table's changes in SQL, and change feeds** (Lakehouse). In the
+  Query tab, `changes('sales.orders', since => 120)` returns every insert,
+  delete and both sides of every update between two snapshots or points in
+  time, with the same access rules as the table's *rows* link; arguments
+  may also be given by name, `changes(table => …, since => …, until => …)`. A change
+  feed, created on the table's page under *Change feeds*, remembers how far
+  you have read: `changes(feed => 'orders_feed')` returns only what is new,
+  and a write that reads it (a MERGE keeping a copy in step, an INSERT into
+  an alert table) moves the feed in the same transaction as the write, so
+  each change is consumed once. The page shows each feed's waiting changes,
+  with *Read*, *Skip to now* and *Delete*.
 
 - **Data retention, in one place** (observability). Admin → IAM → Settings
   has one card for how long traces and runs, audit events and the
@@ -115,6 +221,26 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **A workflow SQL step that wrote recorded one row.** A write answers one
+  row holding its count, and the step recorded the length of that answer, so
+  every INSERT or CREATE TABLE … AS showed `row_count=1`. A write now records
+  the rows it wrote (`rows_written`); a read still records `row_count`.
+
+- **A workflow SQL step stopped at 60 seconds.** It ran with the time limit a
+  dashboard waits, so a scheduled MERGE or CREATE TABLE … AS over a large
+  table was cut off. It now has the Query tab's limits (*Longest read* and
+  *Longest write*, under Admin → Developer runtime → Data platform).
+
+- **The Workbench refused ordinary reads.** Its read-only check matched
+  keywords anywhere in the text, so `replace(name, 'a', 'b')`, `SELECT *
+  REPLACE (…)` and a column named `merge` were refused as writes, in the
+  Data Catalog workbench and on every warehouse connection. `replace(` is
+  now read as the function it is (`REPLACE INTO` and every data-modifying
+  CTE are still refused), and a refusal of a keyword says to put a column
+  of that name in double quotes, on the in-browser engine too, which had
+  answered every refusal with one fixed sentence. FROM-first queries
+  (`FROM orders SELECT region`) run on local tables and stored files.
 
 - **Retention settings that disagreed** (observability). The Audit Log
   page assumed 14 days when it could not read the setting while the purge

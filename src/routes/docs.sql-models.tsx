@@ -169,8 +169,28 @@ function SqlModelsDocsPage() {
             name: "Stored as",
             required: false,
             default: "Table",
-            limits: "Table (rows written at build time) or View (the query runs on every read).",
-            body: "See Table or view below for when each is right.",
+            limits:
+              "Table (rows written at build time), View (the query runs on every read), Incremental (adds or updates only the new rows) or History (keeps every version of each row).",
+            body: "See How a model is stored below for when each is right.",
+          },
+          {
+            name: "Unique key",
+            required: false,
+            limits: "Incremental and History only; up to 8 columns, separated by commas.",
+            body: "The columns that identify a row. An incremental model merges on it (a row already there is replaced by a newer version of itself); a history model needs it to know which rows are versions of one another.",
+          },
+          {
+            name: "Updated-at column",
+            required: false,
+            limits: "Incremental and History only; a DATE, TIMESTAMP or TIMESTAMPTZ column.",
+            body: "When a row last changed. An incremental model reads only rows past the newest one it holds; a history model starts each version there (without it, at the build's time).",
+          },
+          {
+            name: "Lookback (hours)",
+            required: false,
+            default: "0",
+            limits: "Incremental only; 0 to 8,760. Needs a unique key and an updated-at column.",
+            body: "How far behind the newest loaded row each build reads again, so rows that arrive late are still taken.",
           },
           {
             name: "SQL",
@@ -181,12 +201,13 @@ function SqlModelsDocsPage() {
             name: "Rebuild",
             required: false,
             default: "manual",
-            limits: "manual, hourly, daily, weekly, or cron.",
+            limits: "only when asked, hourly, daily, weekly, cron, or keep fresh.",
             body: (
               <>
                 How often it rebuilds on its own. With <em>cron</em>, a <strong>Cron</strong>{" "}
                 expression (for example <C>0 6 * * *</C>) and a <strong>Timezone</strong> (default
-                UTC).
+                UTC). With <em>keep fresh</em>, <strong>Check every (minutes)</strong>, 5 to 1,440:
+                see <a href="#keep-fresh">Keep a model fresh</a>.
               </>
             ),
           },
@@ -250,19 +271,29 @@ group by 1`}</Code>
         </li>
       </UL>
 
-      <H3 id="materialization">Table or view</H3>
+      <H3 id="materialization">How a model is stored</H3>
       <Table
-        headers={["Stored as", "What happens", "Use it when"]}
+        headers={["Stored as", "What a build does", "Use it when"]}
         rows={[
           [
-            "table",
-            "Rows are written at build time (CREATE OR REPLACE).",
+            "Table",
+            "Writes all the rows again (CREATE OR REPLACE).",
             "The default. Reads are fast and repeatable.",
           ],
           [
-            "view",
-            "The query runs on every read.",
+            "View",
+            "Saves the query; it runs on every read.",
             "The model is cheap and you want it always current.",
+          ],
+          [
+            "Incremental",
+            "The first build writes every row; later builds add or update only the rows that may be new.",
+            "The source is large and grows: events, orders, logs.",
+          ],
+          [
+            "History",
+            "Keeps every version of each row, with when it began and ended (SCD type 2).",
+            "You need to know what a row said on a past date: a customer's tier, a price.",
           ],
         ]}
       />
@@ -279,11 +310,78 @@ group by 1`}</Code>
       </P>
       <P>
         A build&apos;s status and row count describe the definition that was built. Change a
-        model&apos;s SQL, target, materialization or tests and it is marked <strong>edited</strong>{" "}
-        until its next build: the previous build&apos;s figures are still shown, named as the
-        previous definition&apos;s, and the table in the lakehouse is still that build&apos;s.
-        Changing the description, tags or schedule changes nothing about what was built, and does
-        not mark it.
+        model&apos;s SQL, target, materialization, tests, unique key, updated-at column or lookback
+        and it is marked <strong>edited</strong> until its next build: the previous build&apos;s
+        figures are still shown, named as the previous definition&apos;s, and the table in the
+        lakehouse is still that build&apos;s. Changing the description, tags or schedule changes
+        nothing about what was built, and does not mark it.
+      </P>
+
+      <H3 id="incremental">Add only the new rows (Incremental)</H3>
+      <P>
+        An incremental model keeps its table between builds. Its first build writes every row of its
+        SELECT, as a table does; each build after that reads only the rows that may be new and
+        writes those:
+      </P>
+      <UL>
+        <li>
+          With an <strong>updated-at column</strong>, it reads the rows whose value is past the
+          newest one already in the table, less the <strong>lookback</strong>: a lookback of 72
+          takes rows that arrive up to three days late.
+        </li>
+        <li>
+          With a <strong>unique key</strong>, it merges those rows on the key: a row already in the
+          table is replaced only by a newer version of itself (an older copy that arrives late never
+          wins), and a new key is added. When the SELECT returns a key twice, the newest copy is the
+          one written.
+        </li>
+        <li>
+          With an updated-at column and no key, it appends. That is why an append model has no
+          lookback: rows read again would be added twice.
+        </li>
+      </UL>
+      <Code lang="An incremental model: unique key order_id, updated-at column updated_at, lookback 72">{`select order_id, customer, status, amount, updated_at
+from ref('stg_orders')`}</Code>
+      <P>
+        When the SELECT&apos;s columns change (one added, removed or retyped), the next build fails
+        and names them: the table was made with the old shape. <strong>Rebuild in full</strong> next
+        to <strong>Build this and what it reads</strong> drops the table and builds it again from
+        the whole SELECT, after asking. The old table stays readable in its snapshots for as long as
+        retention keeps them.
+      </P>
+
+      <H3 id="history">Keep every version (History)</H3>
+      <P>
+        A history model keeps one row per version of each key, with three columns it adds itself:{" "}
+        <C>valid_from</C>, <C>valid_to</C> (empty while current) and <C>is_current</C>. Each build,
+        in one transaction:
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Closes what changed",
+            body: "The current version of every key whose columns changed gets a valid_to and stops being current. Columns are compared as values, NULL included; the key and the updated-at column are not compared, so a new timestamp alone is not a new version.",
+          },
+          {
+            title: "Closes what left",
+            body: "The current version of a key the SELECT no longer returns is closed at the build's time.",
+          },
+          {
+            title: "Adds the new versions",
+            body: "Every key without a current version gets one: new keys, and the ones just closed. valid_from is the updated-at column, or the build's time without one.",
+          },
+        ]}
+      />
+      <Code lang="What customers_history says on a past date">{`select code, tier
+from analytics.customers_history
+where valid_from <= timestamptz '2026-11-01 00:00:00+00'
+  and (valid_to is null or valid_to > timestamptz '2026-11-01 00:00:00+00')`}</Code>
+      <P>
+        A history model needs a unique key, and its SELECT must return each key once: a build over a
+        SELECT that repeats a key fails and names one. Its SELECT may not have columns named{" "}
+        <C>valid_from</C>, <C>valid_to</C> or <C>is_current</C>. A model switched to History from
+        Table needs <strong>Rebuild in full</strong> once to start its history; a full rebuild of a
+        history model starts it again from today, and says so before it does.
       </P>
 
       <H2 id="tests">Tests</H2>
@@ -330,6 +428,15 @@ group by 1`}</Code>
           built once per sweep rather than once per dependant.
         </li>
         <li>
+          <strong>Keep fresh</strong> checks every few minutes and builds only when it must: see
+          below.
+        </li>
+        <li>
+          <strong>Rebuild in full</strong> (incremental and history models) drops the table and
+          builds it from the whole SELECT, after asking. The Builds list marks that model{" "}
+          <em>rebuilt in full</em>, so a row count that dropped reads as the rebuild it was.
+        </li>
+        <li>
           <strong>Pausing</strong> a model stops it being rebuilt, not being read: its table stays
           on disk and <C>ref()</C> still resolves to it.
         </li>
@@ -343,6 +450,18 @@ group by 1`}</Code>
         Scheduled builds ride the same sweep as every other schedule on the platform, with the same
         compare-and-set claim, so every replica behind a load balancer can run it without building
         twice.
+      </P>
+
+      <H3 id="keep-fresh">Keep a model fresh</H3>
+      <P>
+        <strong>Rebuild</strong> → <em>keep fresh</em> keeps a model close behind what it reads
+        without rebuilding it for nothing. Every <strong>Check every (minutes)</strong> (5 to
+        1,440), the scheduler asks whether any table the model reads, a lakehouse table or another
+        model&apos;s, has a newer snapshot than the one its last successful build read. Only then
+        does it build, with its ancestors as any scheduled build does; otherwise the check was the
+        whole of its turn. So the model is never more than about that many minutes, plus a build,
+        behind its sources, and a quiet source costs nothing. A check that cannot be made builds the
+        model anyway: a stale table is what this schedule is for avoiding.
       </P>
 
       <H2 id="metrics">After it builds: naming what the columns mean</H2>

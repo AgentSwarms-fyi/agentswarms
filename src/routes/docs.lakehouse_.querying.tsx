@@ -233,6 +233,49 @@ WHERE occurred_at >= TIMESTAMP '2026-01-01'`}</Code>
         look at the table to see whether the write is there, then run it again if it is not.
       </Callout>
 
+      <H2 id="time-zone">Run a statement in your time zone</H2>
+      <P>
+        Statements run in UTC, so the Query tab, a dashboard and a scheduled refresh agree on what
+        &ldquo;today&rdquo; is. To see your own day, choose a zone for the statement.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Choose the zone",
+            body: (
+              <>
+                Open <strong>Time zone</strong> next to <strong>Run</strong> (a globe beside the
+                zone&apos;s name) and pick one. Your browser&apos;s own zone is near the top, marked{" "}
+                <em>this browser</em>; typing a letter jumps through the list. The choice is
+                remembered in this browser.
+              </>
+            ),
+          },
+          {
+            title: "Run the statement",
+            body: (
+              <>
+                It runs in that zone alone: <C>current_date</C>, the day a <C>TIMESTAMPTZ</C> falls
+                on (<C>ts::DATE</C>, <C>date_trunc(&apos;day&apos;, ts)</C>) and how{" "}
+                <C>TIMESTAMPTZ</C> values read all follow it, for example{" "}
+                <C>2026-01-15 05:30:00+05:30</C>. The result line ends{" "}
+                <em>· times in Asia/Kolkata</em>.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        Stored values do not change: a <C>TIMESTAMPTZ</C> is an instant, shown in the zone you
+        chose. A <C>TIMESTAMP</C> without a zone and a <C>DATE</C> read the same in every zone. The
+        zone applies to the lakehouse engine; a statement run on Spark, and every other place that
+        queries the lakehouse, runs in UTC. To convert inside a statement instead, see{" "}
+        <DocLink to="/docs/lakehouse/sql" hash="sql-time">
+          Dates, times and time zones
+        </DocLink>
+        .
+      </P>
+
       <H2 id="fast">Making queries fast</H2>
       <P>
         <strong>Partition</strong> on a table&apos;s toolbar picks up to four keys; DuckLake then

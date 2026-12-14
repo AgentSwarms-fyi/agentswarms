@@ -43,6 +43,8 @@ describe("the letter-first pattern", () => {
     expect(holders).toEqual([
       "src/lib/lakehousePolicyInput.ts", // LAKEHOUSE_NAME: a schema
       "src/lib/ontology/sample.ts", // the sample's schema
+      "src/lib/sqlFunctions.ts", // SQL_FUNCTION_NAME_RE: your own SQL function
+      "src/lib/workflowFeeds.ts", // CHANGE_FEED_NAME_RE: a change feed
       "src/utils/lakehouse/iceberg.ts", // ICEBERG_NAME: a catalog's name
     ]);
   });

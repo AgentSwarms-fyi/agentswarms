@@ -22,6 +22,7 @@ import {
   sqlModelDefinition,
   validateTest,
   type SqlModelTest,
+  keepsTable,
 } from "@/lib/sqlModels";
 import { fingerprintOf } from "@/lib/definitionFingerprint";
 import { unversionedSave } from "@/lib/saveVersion";
@@ -87,6 +88,9 @@ const testSchema = z.object({
   count: z.number().int().min(0).optional(),
 });
 
+/** PostgREST's words for a column the database does not have yet. */
+const MISSING_COLUMN = /Could not find the '[^']+' column|column "?[a-z_.]+"? .*does not exist/i;
+
 export const sqlModelsList = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({ access_token: z.string().min(1) }).parse(input))
   .handler(
@@ -151,11 +155,40 @@ export const sqlModelSave = createServerFn({ method: "POST" })
         description: z.string().trim().max(2000).nullable().optional(),
         schema_name: z.string().trim().min(1).max(200),
         sql: z.string().min(1).max(200_000),
-        materialization: z.enum(["table", "view"]),
+        materialization: z.enum(["table", "view", "incremental", "history"]),
+        // SQL round 3: incremental and history models (lib/sqlModelIncremental).
+        unique_key: z
+          .array(
+            z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/, {
+              message: "Unique key: each column is a plain name (letters, digits, underscores).",
+            }),
+          )
+          .max(8, { message: "Unique key: at most 8 columns." })
+          .optional(),
+        updated_column: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/, {
+            message: "Updated-at column: a plain column name (letters, digits, underscores).",
+          })
+          .nullable()
+          .optional(),
+        lookback_hours: z
+          .number()
+          .int({ message: "Lookback: a whole number of hours." })
+          .min(0, { message: "Lookback: at least 0 hours." })
+          .max(8760, { message: "Lookback: at most 8,760 hours (a year)." })
+          .optional(),
+        fresh_within_minutes: z
+          .number()
+          .int({ message: "Check every (minutes): a whole number from 5 to 1,440." })
+          .min(5, { message: "Check every (minutes): 5 to 1,440; the shortest is 5." })
+          .max(1440, { message: "Check every (minutes): 5 to 1,440; the longest is a day." })
+          .nullable()
+          .optional(),
         tests: z.array(testSchema).max(50),
         tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
         is_active: z.boolean().optional(),
-        schedule: z.enum(["manual", "hourly", "daily", "weekly", "cron"]),
+        schedule: z.enum(["manual", "hourly", "daily", "weekly", "cron", "fresh"]),
         cron_expr: z.string().trim().max(200).nullable().optional(),
         timezone: z.string().trim().max(80).optional(),
         // The fingerprint of the definition this page opened or last saved
@@ -187,6 +220,37 @@ export const sqlModelSave = createServerFn({ method: "POST" })
       for (const t of data.tests as SqlModelTest[]) {
         const e = validateTest(t);
         if (e) return { ok: false, error: e };
+      }
+      if (data.schedule === "fresh" && !data.fresh_within_minutes) {
+        return {
+          ok: false,
+          error: "Keep fresh: say how often to check, in minutes (5 to 1,440).",
+        };
+      }
+      // A spec that cannot build is said here, not by a build that fails
+      // every night; the columns are checked again at each build.
+      if (data.materialization === "incremental" || data.materialization === "history") {
+        const keys = data.unique_key ?? [];
+        if (data.materialization === "history" && !keys.length) {
+          return {
+            ok: false,
+            error: "A history model needs a unique key: the columns that identify a row.",
+          };
+        }
+        if (data.materialization === "incremental" && !keys.length && !data.updated_column) {
+          return {
+            ok: false,
+            error:
+              "An incremental model needs an updated-at column, a unique key, or both: with neither, every build would add every row again.",
+          };
+        }
+        if ((data.lookback_hours ?? 0) > 0 && (!data.updated_column || !keys.length)) {
+          return {
+            ok: false,
+            error:
+              "Lookback: it needs an updated-at column to count back from and a unique key, so rows read again replace themselves.",
+          };
+        }
       }
       if (data.schedule === "cron") {
         const { validateCron } = await import("@/lib/cron");
@@ -314,22 +378,53 @@ export const sqlModelSave = createServerFn({ method: "POST" })
         schedule: data.schedule,
         cron_expr: data.schedule === "cron" ? (data.cron_expr ?? null) : null,
         timezone: data.timezone ?? "UTC",
-        next_run_at: nextModelRunAt(data.schedule, new Date(), data.cron_expr, data.timezone),
+        next_run_at: nextModelRunAt(
+          data.schedule,
+          new Date(),
+          data.cron_expr,
+          data.timezone,
+          data.fresh_within_minutes,
+        ),
         updated_at: new Date().toISOString(),
       };
-      let q;
-      if (!data.id) q = supabaseAdmin.from("sql_models").insert(patch);
-      else {
-        q = supabaseAdmin
+      // The columns of SQL round 3 (migration 20261225000000). Written with
+      // every save, so switching a model back to a plain table clears them.
+      const kept = {
+        unique_key: keepsTable(data.materialization) ? (data.unique_key ?? []) : [],
+        updated_column: keepsTable(data.materialization) ? (data.updated_column ?? null) : null,
+        lookback_hours: data.materialization === "incremental" ? (data.lookback_hours ?? 0) : 0,
+        fresh_within_minutes:
+          data.schedule === "fresh" ? (data.fresh_within_minutes ?? null) : null,
+      };
+      const usesKept = keepsTable(data.materialization) || data.schedule === "fresh";
+      const write = (values: typeof patch | (typeof patch & typeof kept)) => {
+        if (!data.id) return supabaseAdmin.from("sql_models").insert(values);
+        let q = supabaseAdmin
           .from("sql_models")
-          .update(patch)
+          .update(values)
           .eq("id", data.id)
           .eq("user_id", caller.userId);
         // The check above read the row; this update lands only on that read, so
         // a write in between (a build finishing, another tab) is not overwritten.
         if (stored) q = q.eq("updated_at", stored.updated_at);
+        return q;
+      };
+      let { data: row, error } = await write({ ...patch, ...kept })
+        .select("id")
+        .maybeSingle();
+      // Before the migration those columns do not exist. A model that uses
+      // none of them saves as it always did (found in the UI test: every save
+      // was refused, plain tables included); one that does says what to apply.
+      if (error && MISSING_COLUMN.test(error.message)) {
+        if (usesKept) {
+          return {
+            ok: false,
+            error:
+              "Incremental and History models, and the keep-fresh schedule, need migration 20261225000000. Apply it, then save again.",
+          };
+        }
+        ({ data: row, error } = await write(patch).select("id").maybeSingle());
       }
-      const { data: row, error } = await q.select("id").maybeSingle();
       if (error) return { ok: false, error: error.message };
       if (!row) {
         if (stored) {
@@ -345,7 +440,7 @@ export const sqlModelSave = createServerFn({ method: "POST" })
         ok: true,
         id: row.id as string,
         fingerprint: await fingerprintOf(
-          sqlModelDefinition({ ...patch, tests: data.tests as SqlModelTest[] }),
+          sqlModelDefinition({ ...patch, ...kept, tests: data.tests as SqlModelTest[] }),
         ),
       };
     },
@@ -392,6 +487,8 @@ export const sqlModelsBuild = createServerFn({ method: "POST" })
       .object({
         access_token: z.string().min(1),
         selected: z.array(z.string().trim().min(1).max(63)).max(200).optional(),
+        /** Incremental and history models to drop and build again in full. */
+        full_refresh: z.array(z.string().trim().min(1).max(63)).max(200).optional(),
       })
       .parse(input),
   )
@@ -407,6 +504,7 @@ export const sqlModelsBuild = createServerFn({ method: "POST" })
         userId: caller.userId,
         selected: data.selected,
         trigger: "manual",
+        fullRefresh: data.full_refresh,
       });
       return { ok: true, ...res };
     },

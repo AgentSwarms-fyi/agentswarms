@@ -458,9 +458,59 @@ export async function startNode(args: StartArgs): Promise<StartResult> {
         const statement = text(node, params);
         if (!statement.trim()) return { ok: false, error: "The SQL step has no statement" };
         return detach(args, async () => {
-          const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
-          const res = await runLakehouseStatement(userId, statement, { auditVia: "workflow" });
-          return { ok: true, output: { kind: res.kind, row_count: res.row_count } };
+          const [
+            { runLakehouseStatement, classifyStatement },
+            { getPlatformResources },
+            sr,
+            { procedureStepsInWords },
+          ] = await Promise.all([
+            import("@/utils/lakehouse/core.server"),
+            import("@/utils/notebookRuntime/config.server"),
+            import("@/lib/statementRun"),
+            import("@/lib/sqlProcedures"),
+          ]);
+          // The Query tab's limits (Longest read / Longest write), not the 60 s
+          // a dashboard waits: a scheduled MERGE over a large table, or one
+          // consuming a change feed, runs as long as it would from the editor
+          // (SQL round 4, 2026-12-13).
+          const resources = await getPlatformResources();
+          const limitSeconds =
+            classifyStatement(statement).kind === "select"
+              ? resources.lakehouseQueryTimeoutSeconds
+              : resources.lakehouseWriteTimeoutSeconds;
+          const res = await runLakehouseStatement(userId, statement, {
+            auditVia: "workflow",
+            timeoutMs: limitSeconds * 1000,
+            limitWhere: sr.EDITOR_LIMIT_WHERE,
+          });
+          // FOUND IN THE UI TEST: a CALL recorded only "kind=dml row_count=1",
+          // its last statement's one count row, and not what the procedure did.
+          // And a write recorded row_count=1 whatever it wrote (SQL round 6):
+          // a write answers one row holding its count, read as the procedures
+          // read it (lakehouse/procedures.server.ts).
+          const written = res.kind === "select" ? NaN : Number(res.rows[0]?.[0] ?? NaN);
+          return {
+            ok: true,
+            output: {
+              kind: res.kind,
+              ...(res.procedure
+                ? {}
+                : res.kind === "select"
+                  ? { row_count: res.row_count }
+                  : Number.isFinite(written)
+                    ? { rows_written: written }
+                    : {}),
+              ...(res.procedure
+                ? {
+                    procedure: `${res.procedure.name}()`,
+                    steps: procedureStepsInWords(res.procedure.steps),
+                  }
+                : {}),
+              ...(res.remote
+                ? { remote_calls: res.remote.requests, remote_values: res.remote.rows }
+                : {}),
+            },
+          };
         });
       }
       case "swarm": {

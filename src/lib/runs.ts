@@ -100,7 +100,8 @@ export function normalizeStatus(raw: string | null | undefined): RunStatus {
   );
 }
 
-export type RunTrigger = "manual" | "schedule" | "api" | "chain" | "retry" | "alert";
+export type RunTrigger =
+  "manual" | "schedule" | "api" | "chain" | "retry" | "alert" | "change_feed";
 
 export function normalizeTrigger(raw: string | null | undefined): RunTrigger | null {
   const t = String(raw ?? "")
@@ -113,6 +114,9 @@ export function normalizeTrigger(raw: string | null | undefined): RunTrigger | n
   if (t === "rerun" || t === "retry") return "retry";
   // A workflow a model's drift or accuracy alert started (R544).
   if (t === "alert") return "alert";
+  // A workflow a change feed with new rows started (SQL round 4). It read
+  // "Started by hand" until the UI test found it.
+  if (t === "change_feed") return "change_feed";
   return "manual";
 }
 
@@ -123,6 +127,7 @@ export const TRIGGER_LABEL: Record<RunTrigger, string> = {
   chain: "Started by another run",
   retry: "A retry",
   alert: "On a model alert",
+  change_feed: "On new rows in a change feed",
 };
 
 /**

@@ -203,6 +203,12 @@ export const DOCS_GROUPS: DocGroup[] = [
         parent: "/docs/lakehouse",
       },
       {
+        to: "/docs/lakehouse/sql",
+        label: "SQL reference",
+        icon: Warehouse,
+        parent: "/docs/lakehouse",
+      },
+      {
         to: "/docs/lakehouse/tables",
         label: "Managing tables",
         icon: Warehouse,

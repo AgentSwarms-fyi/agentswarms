@@ -2043,6 +2043,15 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
       () => import("@/utils/workflows/run.server").then((m) => m.processDueWorkflows(force)),
       0,
     );
+    // Workflows started by a change feed with new rows (SQL round 4).
+    await step(
+      "workflow-feed",
+      () =>
+        import("@/utils/workflows/feedTriggers.server").then((m) =>
+          m.processFeedTriggeredWorkflows(force),
+        ),
+      0,
+    );
     const workflow_steps = await step(
       "workflow",
       () => import("@/utils/workflows/run.server").then((m) => m.advanceLiveWorkflowRuns()),

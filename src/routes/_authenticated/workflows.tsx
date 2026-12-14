@@ -80,6 +80,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { chooseAsk, confirmAsk } from "@/components/ui/confirm-dialog";
 import { StarButton } from "@/components/StarButton";
 import { AlertTriggerFields } from "@/components/workflows/AlertTriggerFields";
+import { FeedTriggerFields } from "@/components/workflows/FeedTriggerFields";
+import { feedTriggerOf, type FeedNote, type FeedTrigger } from "@/lib/workflowFeeds";
 import { StepInspector } from "@/components/workflows/StepInspector";
 import { WorkflowPalette } from "@/components/workflows/WorkflowPalette";
 import { KIND_STYLE, stepRunLink } from "@/components/workflows/nodeStyles";
@@ -258,6 +260,8 @@ function WorkflowsPage() {
     hasToken: false,
     alertTrigger: null as AlertTrigger | null,
     alertLast: null as AlertNote | null,
+    feedTrigger: null as FeedTrigger | null,
+    feedLast: null as FeedNote | null,
   });
   const [graph, setGraph] = useState<WorkflowGraph>({ nodes: [], edges: [], params: [] });
   // What the open workflow is saved as (savedForm), set when it loads and when
@@ -378,6 +382,8 @@ function WorkflowsPage() {
         hasToken: w.has_trigger_token,
         alertTrigger: alertTriggerOf(w.alert_trigger),
         alertLast: alertNoteOf(w.alert_last),
+        feedTrigger: feedTriggerOf(w.feed_trigger),
+        feedLast: (w.feed_last as FeedNote | null) ?? null,
       };
       const loadedGraph = autoLayout(
         (w.graph ?? { nodes: [], edges: [] }) as unknown as WorkflowGraph,
@@ -517,6 +523,7 @@ function WorkflowsPage() {
           notifyOn: settings.notifyOn as "never" | "failure" | "always",
           timeoutMinutes: settings.timeoutMinutes,
           alertTrigger: settings.alertTrigger,
+          feedTrigger: settings.feedTrigger,
           isActive: settings.isActive,
           nodes: graph.nodes,
           edges: graph.edges,
@@ -1374,6 +1381,8 @@ function SettingsDialog({
     name: string;
     alertTrigger: AlertTrigger | null;
     alertLast: AlertNote | null;
+    feedTrigger: FeedTrigger | null;
+    feedLast: FeedNote | null;
   };
   setSettings: React.Dispatch<React.SetStateAction<typeof settings>>;
   params: WorkflowParam[];
@@ -1484,6 +1493,12 @@ function SettingsDialog({
             models={models}
             suggested={suggestedModels}
             last={settings.alertLast}
+          />
+
+          <FeedTriggerFields
+            value={settings.feedTrigger}
+            onChange={(feedTrigger) => setSettings((s) => ({ ...s, feedTrigger }))}
+            last={settings.feedLast}
           />
 
           <div className="grid grid-cols-2 gap-2">

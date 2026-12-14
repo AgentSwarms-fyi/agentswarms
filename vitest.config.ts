@@ -57,6 +57,10 @@ export default defineConfig({
     // what `poolOptions.forks.maxForks` was.
     maxWorkers: maxForks,
     testTimeout: 20_000,
+    // A beforeEach that opens a real DuckLake (tests/unit/localLake.ts) took
+    // over the 10 s default while the whole suite ran, though seconds alone;
+    // the next test then found the last one's tables ("already exists").
+    hookTimeout: 60_000,
     reporters: process.env.CI ? ["default", "junit"] : ["default"],
     outputFile: process.env.CI ? { junit: "./test-results/junit.xml" } : undefined,
   },

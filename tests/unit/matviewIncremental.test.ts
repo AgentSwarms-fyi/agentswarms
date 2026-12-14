@@ -19,6 +19,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
   Object.assign(chain, {
     select: () => chain,
     eq: () => chain,
+    // the look-up for remote functions a view might call (a "t(i)" alias reads as one)
+    in: () => chain,
     update: () => chain,
     then: (ok: (v: unknown) => unknown) => ok({ data: null, error: null }),
   });

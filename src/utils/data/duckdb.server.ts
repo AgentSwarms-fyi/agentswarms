@@ -235,8 +235,14 @@ function sqlLiteral(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
 
-/** Table functions that generate rows and read nothing. */
-const SAFE_TABLE_FUNCTIONS = new Set(["range", "generate_series", "unnest"]);
+/** Table functions that generate rows and read nothing (json_each/json_tree flatten a JSON value). */
+const SAFE_TABLE_FUNCTIONS = new Set([
+  "range",
+  "generate_series",
+  "unnest",
+  "json_each",
+  "json_tree",
+]);
 /** Catalog views only describe this connection's own objects. */
 const CATALOG_SCHEMAS = new Set(["information_schema", "pg_catalog"]);
 

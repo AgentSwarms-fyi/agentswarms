@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { SharesDialog } from "@/components/lakehouse/SharesDialog";
+import { SqlFunctionsDialog } from "@/components/lakehouse/SqlFunctionsDialog";
 import { shareIdFromIntent } from "@/lib/lakeShareMasking";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -35,6 +36,7 @@ import {
   Upload,
   FileUp,
   FileSpreadsheet,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -91,6 +93,7 @@ import { onlyReads } from "@/utils/lakehouse/sqlRefs";
 import { downloadCsv } from "@/lib/exportData";
 import { useSingleFlight } from "@/lib/singleFlight";
 import { pollSparkQuery } from "@/lib/sparkPoll";
+import { procedureStepsInWords } from "@/lib/sqlProcedures";
 import { matviewBadge } from "@/lib/matviewBadge";
 import {
   fittingTableName,
@@ -120,6 +123,8 @@ import {
   parseLiveRun,
   type LiveRun,
 } from "@/lib/statementRun";
+import { browserTimeZone, isTimeZone, timeZoneNames } from "@/lib/timeZones";
+import { ChangeFeedsCard } from "@/components/lakehouse/ChangeFeedsCard";
 import { isStoppedStatus, STOPPED_LABELS, STOPPED_TITLES } from "@/lib/queryLog";
 import {
   createLakehouseSchema,
@@ -165,6 +170,9 @@ import {
   type LakehouseTableSummary,
 } from "@/utils/lakehouse.functions";
 import type { LakehouseResult } from "@/utils/lakehouse/core.server";
+
+/** Where the Query tab remembers the zone statements run in. */
+const TIME_ZONE_KEY = "lakehouse.timeZone";
 
 export const Route = createFileRoute("/_authenticated/lakehouse")({
   component: LakehousePage,
@@ -295,6 +303,7 @@ function LakehousePage() {
             {data?.enabled && <IcebergCatalogsDialog onChanged={reload} />}
             {data?.enabled && <NewSchemaDialog onCreated={reload} />}
             {data?.enabled && <TagPoliciesDialog />}
+            {data?.enabled && <SqlFunctionsDialog />}
             {data?.enabled && (
               <SharesDialog
                 tables={data.tables.map((t) => ({ schema: t.schema, name: t.name }))}
@@ -771,6 +780,30 @@ function QueryTab({
       /* private mode: the choice lasts for this tab */
     }
   };
+  // The zone a statement runs in (SQL gap analysis, 2026-12-13): UTC unless
+  // chosen, remembered per browser like the engine.
+  const [timeZone, setTimeZoneState] = useState<string>(() => {
+    try {
+      const z = localStorage.getItem(TIME_ZONE_KEY);
+      return z && isTimeZone(z) ? z : "UTC";
+    } catch {
+      return "UTC";
+    }
+  });
+  const setTimeZone = (z: string) => {
+    setTimeZoneState(z);
+    try {
+      localStorage.setItem(TIME_ZONE_KEY, z);
+    } catch {
+      /* private mode: the choice lasts for this tab */
+    }
+  };
+  /** The zone the result on screen was run in; null for Spark, which runs in UTC. */
+  const [resultZone, setResultZone] = useState<string | null>(null);
+  const zones = useMemo(() => {
+    const mine = browserTimeZone();
+    return [...new Set(["UTC", ...(mine ? [mine] : []), timeZone, ...timeZoneNames()])];
+  }, [timeZone]);
   const [spark, setSpark] = useState<{ configured: boolean; provider: string } | null>(null);
   const sparkStatusFn = useServerFn(lakehouseSparkStatus);
   const startSparkFn = useServerFn(startLakehouseSparkQuery);
@@ -917,6 +950,7 @@ function QueryTab({
     // A reload empties the editor: show the statement that is running there.
     // FOUND IN THE R699 UI TEST: "Running · 36 s" above an empty editor.
     if (!sql.trim()) setSql(saved.sql);
+    setResultZone(saved.timeZone ?? "UTC");
     setRunning(true);
     setLiveRunState(saved);
     void settleRun(saved, follow(saved, shown.current.signal));
@@ -958,6 +992,7 @@ function QueryTab({
     setProfile(null);
     cancelAsked.current = false;
     if (engine === "spark") {
+      setResultZone(null);
       try {
         setResult(await runOnSpark(s));
         if (!onlyReads(s)) onDataChanged();
@@ -971,12 +1006,20 @@ function QueryTab({
     }
     // The lakehouse engine: a quick statement answers in the first reply, a
     // longer one is handed back and followed until it ends (R699).
-    const live: LiveRun = { id: newRunId(), userId, startedAt: Date.now(), sql: s };
+    const zone = timeZone === "UTC" ? undefined : timeZone;
+    const live: LiveRun = {
+      id: newRunId(),
+      userId,
+      startedAt: Date.now(),
+      sql: s,
+      ...(zone ? { timeZone: zone } : {}),
+    };
+    setResultZone(timeZone);
     setLiveRun(live);
     const signal = shown.current.signal;
     await settleRun(
       live,
-      startFn({ data: { access_token: token, id: live.id, sql: s } }).then(
+      startFn({ data: { access_token: token, id: live.id, sql: s, time_zone: zone } }).then(
         (first) => {
           if (first.status === "succeeded") return { result: first.result };
           const handedBack = { ...live, limitSeconds: first.limit_seconds };
@@ -1114,6 +1157,25 @@ function QueryTab({
                 </SelectContent>
               </Select>
             )}
+            {engine === "duckdb" && (
+              <Select value={timeZone} onValueChange={setTimeZone}>
+                <SelectTrigger
+                  aria-label="Time zone the statement runs in"
+                  className="h-9 w-48"
+                  title="The time zone this statement runs in: today's date, the day a TIMESTAMPTZ falls on, and how TIMESTAMPTZ values read all follow it. Stored values do not change."
+                >
+                  <Globe className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  {zones.map((z) => (
+                    <SelectItem key={z} value={z}>
+                      {z === browserTimeZone() && z !== "UTC" ? `${z} (this browser)` : z}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Button onClick={() => void run()} disabled={running || !!liveRun || !sql.trim()}>
               {running ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -1198,6 +1260,7 @@ function QueryTab({
                     ? elapsedWords(result.duration_ms)
                     : `${result.duration_ms} ms`}
                   {result.truncated ? " · truncated" : ""}
+                  {resultZone && resultZone !== "UTC" ? ` · times in ${resultZone}` : ""}
                   {result.cached && (
                     <Badge
                       variant="secondary"
@@ -1226,6 +1289,25 @@ function QueryTab({
                       {result.ai.calls} AI call{result.ai.calls === 1 ? "" : "s"}
                       {result.ai.cached ? ` · ${result.ai.cached} cached` : ""}
                     </Badge>
+                  )}
+                  {result.remote && (result.remote.requests > 0 || result.remote.cached > 0) && (
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px]"
+                      data-testid="remote-calls"
+                      title={`Remote functions (${result.remote.functions.join(", ")}): ${result.remote.requests} request(s)${result.remote.hosts.length ? ` to ${result.remote.hosts.join(", ")}` : ""}, ${result.remote.rows} value(s) sent, ${result.remote.cached} answer(s) kept from before`}
+                    >
+                      {result.remote.requests} remote call{result.remote.requests === 1 ? "" : "s"}
+                      {result.remote.cached ? ` · ${result.remote.cached} kept` : ""}
+                    </Badge>
+                  )}
+                  {result.procedure && (
+                    <span
+                      data-testid="procedure-steps"
+                      title="The procedure's statements, applied together as one: the rows above are its last statement's"
+                    >
+                      · {result.procedure.name}(): {procedureStepsInWords(result.procedure.steps)}
+                    </span>
                   )}
                 </span>
                 <Button variant="ghost" size="sm" onClick={exportCsv}>
@@ -1890,6 +1972,12 @@ function TableTab({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+        {/* A mount has no changes of its own: its rows are its source's. */}
+        {!detail.mount && (
+          <div className="md:col-span-2">
+            <ChangeFeedsCard schema={schema} table={table} onQueryIt={onQueryIt} />
           </div>
         )}
       </div>
@@ -3165,6 +3253,7 @@ const NEW_TABLE_TYPES = [
   "BOOLEAN",
   "DATE",
   "TIMESTAMP",
+  "TIMESTAMPTZ",
   "JSON",
 ] as const;
 

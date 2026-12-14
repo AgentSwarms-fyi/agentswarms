@@ -216,6 +216,17 @@ export async function lakeRead(args: {
   const allowed = await accessibleSchemas(args.userId);
   const c = await lakehouseConnection();
   try {
+    // The owner's own SQL functions the declared read calls (SQL round 5).
+    const { registerFunctionsFor } = await import("@/utils/lakehouse/userFunctions.server");
+    await registerFunctionsFor(c, args.userId, body);
+    const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
+    await refuseRemoteFunctionsIn(
+      c,
+      args.userId,
+      body,
+      (named) =>
+        `This read calls remote functions (${named}), which a sandbox's read cannot. Write their answers into a table with a SQL statement first, then read that table.`,
+    );
     const governed = await governSelect(c, args.userId, body, allowed);
     const sql = stripSqlComments(governed.sql).replace(/;\s*$/, "");
     // A read that is bounded, or sampled, is counted first: both decisions are
