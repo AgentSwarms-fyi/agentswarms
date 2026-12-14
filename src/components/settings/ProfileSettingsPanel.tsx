@@ -10,7 +10,20 @@ import {
   personNameProblem,
   tidyName,
 } from "@/lib/personName";
+import {
+  AVATAR_EXTENSION,
+  BIO_MAX_LENGTH,
+  DISPLAY_NAME_MAX_LENGTH,
+  JOB_TITLE_MAX_LENGTH,
+  bioProblem,
+  composedDisplayName,
+  displayNameProblem,
+  jobTitleProblem,
+  ownAvatarPath,
+  tidyText,
+} from "@/lib/profileFields";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+import { CharCount } from "@/components/ui/char-count";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +34,7 @@ import { Upload, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 /** What the avatars bucket accepts. No SVG: it can carry script, and avatars are public. */
-const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const AVATAR_TYPES = Object.keys(AVATAR_EXTENSION);
 
 export type ProfileRow = {
   id?: string;
@@ -74,6 +87,11 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
   // (R282, sweep 8).
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const unsaved = profile !== null && savedAs !== null && profileForm(profile) !== savedAs;
+  // Whether the display name follows the first and last name. Saving put
+  // "first last" over whatever was typed in it, so it could not be changed;
+  // now it follows the name until the person types their own, and follows
+  // again if they empty it.
+  const [followsName, setFollowsName] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -111,7 +129,22 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
         };
     setProfile(loaded);
     setSavedAs(profileForm(loaded));
+    const shown = tidyName(loaded.display_name ?? "");
+    setFollowsName(
+      !shown ||
+        shown === composedDisplayName(loaded.first_name ?? "", loaded.last_name ?? "") ||
+        shown === user.email,
+    );
     setProfileLoading(false);
+  }
+
+  /** A first or last name typed: the display name follows it unless it is the person's own. */
+  function setName(field: "first_name" | "last_name", value: string) {
+    if (!profile) return;
+    const next = { ...profile, [field]: value };
+    if (followsName)
+      next.display_name = composedDisplayName(next.first_name ?? "", next.last_name ?? "");
+    setProfile(next);
   }
 
   async function saveProfile() {
@@ -121,7 +154,11 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
     const problem =
       personNameProblem(profile.first_name ?? "", "first name") ??
       personNameProblem(profile.last_name ?? "", "last name") ??
-      organizationProblem(profile.organization ?? "");
+      displayNameProblem(profile.display_name ?? "") ??
+      jobTitleProblem(profile.role ?? "", "current role") ??
+      jobTitleProblem(profile.designation ?? "", "designation") ??
+      organizationProblem(profile.organization ?? "") ??
+      bioProblem(profile.bio ?? "");
     if (problem) {
       toast.error(problem);
       return;
@@ -130,17 +167,18 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
     try {
       const first = tidyName(profile.first_name ?? "");
       const last = tidyName(profile.last_name ?? "");
-      // Keep display_name in sync with first/last when both are present
-      const display = first && last ? `${first} ${last}` : profile.display_name?.trim() || null;
+      // The person's own display name, or else their name (followsName).
+      const display =
+        tidyName(profile.display_name ?? "") || composedDisplayName(first, last) || null;
       const payload = {
         user_id: user.id,
         first_name: first || null,
         last_name: last || null,
         display_name: display,
-        role: profile.role?.trim() || null,
-        designation: profile.designation?.trim() || null,
+        role: tidyName(profile.role ?? "") || null,
+        designation: tidyName(profile.designation ?? "") || null,
         organization: tidyName(profile.organization ?? "") || null,
-        bio: profile.bio?.trim() || null,
+        bio: tidyText(profile.bio ?? "") || null,
         avatar_url: profile.avatar_url ?? null,
       } as Record<string, unknown>;
       const { error } = await supabase
@@ -176,9 +214,9 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
       return;
     }
     setAvatarUploading(true);
+    const previous = ownAvatarPath(profile?.avatar_url, user.id);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
+      const path = `${user.id}/avatar-${Date.now()}.${AVATAR_EXTENSION[file.type]}`;
       const { error: upErr } = await supabase.storage
         .from("avatars")
         .upload(path, file, { upsert: true, contentType: file.type });
@@ -194,6 +232,9 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
       setProfile((p) => (p ? { ...p, avatar_url: publicUrl } : p));
       profileSaved(user.id, { avatar_url: publicUrl });
       toast.success("Profile picture updated");
+      // The old picture stayed public at its address, and every change left
+      // one more behind. Deleted once the profile no longer points at it.
+      if (previous && previous !== path) await deleteAvatarFile(previous);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -202,9 +243,16 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
     }
   }
 
+  /** Deletes one of this person's picture files; says so if it stays. */
+  async function deleteAvatarFile(path: string) {
+    const { error } = await supabase.storage.from("avatars").remove([path]);
+    if (error) toast.warning(`The old picture file could not be deleted: ${error.message}`);
+  }
+
   async function handleAvatarRemove() {
     if (!user || !profile?.avatar_url) return;
     setAvatarUploading(true);
+    const file = ownAvatarPath(profile.avatar_url, user.id);
     try {
       const { error } = await supabase
         .from("profiles")
@@ -213,6 +261,9 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
       setProfile((p) => (p ? { ...p, avatar_url: null } : p));
       profileSaved(user.id, { avatar_url: null });
       toast.success("Profile picture removed");
+      // "Remove" only cleared the link: the picture stayed public at its
+      // address. The file goes too, once the profile no longer shows it.
+      if (file) await deleteAvatarFile(file);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to remove");
     } finally {
@@ -320,7 +371,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
             autoComplete="given-name"
             maxLength={PERSON_NAME_MAX_LENGTH}
             value={profile.first_name ?? ""}
-            onChange={(e) => setProfile({ ...profile, first_name: e.target.value })}
+            onChange={(e) => setName("first_name", e.target.value)}
             placeholder="Ada"
           />
         </div>
@@ -333,7 +384,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
             autoComplete="family-name"
             maxLength={PERSON_NAME_MAX_LENGTH}
             value={profile.last_name ?? ""}
-            onChange={(e) => setProfile({ ...profile, last_name: e.target.value })}
+            onChange={(e) => setName("last_name", e.target.value)}
             placeholder="Lovelace"
           />
         </div>
@@ -341,20 +392,33 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           <Label htmlFor="display-name">
             Display name{" "}
             <span className="text-xs font-normal text-muted-foreground">
-              (auto-set from first + last; shown in the sidebar and user list)
+              (your first and last name unless you change it; shown in the sidebar and user list)
             </span>
           </Label>
           <Input
             id="display-name"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
             value={profile.display_name ?? ""}
-            onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
-            placeholder="Your name"
+            onChange={(e) => {
+              const typed = e.target.value;
+              setFollowsName(
+                !tidyName(typed) ||
+                  tidyName(typed) ===
+                    composedDisplayName(profile.first_name ?? "", profile.last_name ?? ""),
+              );
+              setProfile({ ...profile, display_name: typed });
+            }}
+            placeholder={
+              composedDisplayName(profile.first_name ?? "", profile.last_name ?? "") || "Your name"
+            }
           />
         </div>
         <div className="space-y-2">
           <Label htmlFor="role">Current role</Label>
           <Input
             id="role"
+            autoComplete="organization-title"
+            maxLength={JOB_TITLE_MAX_LENGTH}
             value={profile.role ?? ""}
             onChange={(e) => setProfile({ ...profile, role: e.target.value })}
             placeholder="e.g. AI Engineer"
@@ -364,6 +428,7 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           <Label htmlFor="designation">Designation</Label>
           <Input
             id="designation"
+            maxLength={JOB_TITLE_MAX_LENGTH}
             value={profile.designation ?? ""}
             onChange={(e) => setProfile({ ...profile, designation: e.target.value })}
             placeholder="e.g. Senior Staff"
@@ -385,10 +450,12 @@ export function ProfileSettingsPanel({ goneRef }: { goneRef?: { current: boolean
           <Textarea
             id="bio"
             rows={3}
+            maxLength={BIO_MAX_LENGTH}
             value={profile.bio ?? ""}
             onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
             placeholder="A short bio for your profile."
           />
+          <CharCount value={profile.bio ?? ""} max={BIO_MAX_LENGTH} />
         </div>
       </div>
 

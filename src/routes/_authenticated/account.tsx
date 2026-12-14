@@ -33,6 +33,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileSettingsPanel } from "@/components/settings/ProfileSettingsPanel";
+import { confirmAsk } from "@/components/ui/confirm-dialog";
+import {
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  authErrorMessage,
+  isCurrentPassword,
+  newEmailProblem,
+  newPasswordProblem,
+} from "@/lib/accountSecurity";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -52,31 +61,56 @@ function AccountPage() {
   const [deleting, setDeleting] = useState(false);
 
   // Auth controls
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
 
+  // A company's sign-in (SSO) owns the password and the email: Supabase Auth
+  // refuses to change either. An account made with Google or GitHub has no
+  // password yet, so there is no current one to ask for.
+  const ssoManaged = !!user?.is_sso_user;
+  const hasPassword = !!user?.identities?.some((i) => i.provider === "email");
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (!user?.email || pwLoading) return;
+    if (hasPassword && !currentPassword) {
+      toast.error("Enter your current password");
       return;
     }
-    if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match");
+    const problem = newPasswordProblem(
+      newPassword,
+      confirmPassword,
+      hasPassword ? currentPassword : undefined,
+    );
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setPwLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (hasPassword && !(await isCurrentPassword(user.email, currentPassword))) {
+        toast.error("Your current password is not right");
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+        ...(hasPassword ? { current_password: currentPassword } : {}),
+      });
       if (error) throw error;
-      toast.success("Password changed");
+      toast.success(
+        hasPassword
+          ? "Password changed. Your other devices have been signed out."
+          : "Password set. You can now also sign in with your email and this password.",
+      );
+      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update password");
+      toast.error(authErrorMessage(err, "Failed to update password"));
     } finally {
       setPwLoading(false);
     }
@@ -84,18 +118,39 @@ function AccountPage() {
 
   const handleEmailChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEmail) return;
+    if (emailLoading) return;
+    const problem = newEmailProblem(newEmail, user?.email);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    const email = newEmail.trim();
     setEmailLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ email: newEmail });
+      const { error } = await supabase.auth.updateUser({ email });
       if (error) throw error;
-      toast.success("Confirmation email sent to your new address");
+      // Supabase Auth's "secure email change" (on by default) also mails the
+      // current address, and the change waits for both links.
+      toast.success(
+        `Open the link we sent to ${email} to finish. If your current address gets one too, open that as well.`,
+      );
       setNewEmail("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update email");
+      toast.error(authErrorMessage(err, "Failed to update email"));
     } finally {
       setEmailLoading(false);
     }
+  };
+
+  const signOutEverywhere = async () => {
+    const ok = await confirmAsk({
+      title: "Sign out of all devices?",
+      body: "You will be signed out here and on every other phone or computer, and will need to sign in again on each.",
+      actionLabel: "Sign out everywhere",
+    });
+    if (!ok) return;
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) toast.error(authErrorMessage(error, "Failed to sign out"));
   };
 
   const handleDeleteAccount = async () => {
@@ -154,6 +209,12 @@ function AccountPage() {
             <span className="text-muted-foreground">Email</span>
             <span className="font-medium">{user?.email ?? "—"}</span>
           </div>
+          {user?.new_email && (
+            <div className="flex items-center justify-between" data-testid="pending-email">
+              <span className="text-muted-foreground">Waiting to confirm</span>
+              <span className="font-medium">{user.new_email}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">User ID</span>
             <span className="font-mono text-xs text-muted-foreground">{user?.id ?? "—"}</span>
@@ -167,40 +228,61 @@ function AccountPage() {
             <KeyRound className="h-4 w-4 text-primary" /> Change password
           </CardTitle>
           <CardDescription>
-            Choose a new password. You'll stay signed in on this device.
+            {ssoManaged
+              ? "Your company's sign-in (SSO) manages your password."
+              : hasPassword
+                ? "You'll stay signed in here; your other devices will be signed out."
+                : "You signed up with Google or another provider. Set a password to also sign in with your email."}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="new-password">New password</Label>
-              <Input
-                id="new-password"
-                type="password"
-                placeholder="••••••••"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                minLength={6}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm new password</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                minLength={6}
-                required
-              />
-            </div>
-            <Button type="submit" disabled={pwLoading}>
-              {pwLoading ? "Updating..." : "Update password"}
-            </Button>
-          </form>
-        </CardContent>
+        {!ssoManaged && (
+          <CardContent>
+            <form onSubmit={handlePasswordChange} className="space-y-4" noValidate>
+              {hasPassword && (
+                <div className="space-y-2">
+                  <Label htmlFor="current-password">Current password</Label>
+                  <Input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="new-password">New password</Label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="••••••••"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  aria-describedby="new-password-hint"
+                />
+                <p id="new-password-hint" className="text-xs text-muted-foreground">
+                  At least {PASSWORD_MIN_LENGTH} characters.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm new password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <Button type="submit" disabled={pwLoading}>
+                {pwLoading ? "Updating..." : hasPassword ? "Update password" : "Set password"}
+              </Button>
+            </form>
+          </CardContent>
+        )}
       </Card>
 
       <Card>
@@ -209,27 +291,32 @@ function AccountPage() {
             <Mail className="h-4 w-4 text-primary" /> Change email
           </CardTitle>
           <CardDescription>
-            We'll send a confirmation link to your new email address.
+            {ssoManaged
+              ? "Your company's sign-in (SSO) manages your email."
+              : "We'll send a confirmation link to your new email address."}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleEmailChange} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="new-email">New email</Label>
-              <Input
-                id="new-email"
-                type="email"
-                placeholder="you@example.com"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" variant="outline" disabled={emailLoading}>
-              {emailLoading ? "Sending..." : "Send confirmation"}
-            </Button>
-          </form>
-        </CardContent>
+        {!ssoManaged && (
+          <CardContent>
+            <form onSubmit={handleEmailChange} className="space-y-4" noValidate>
+              <div className="space-y-2">
+                <Label htmlFor="new-email">New email</Label>
+                <Input
+                  id="new-email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={EMAIL_MAX_LENGTH}
+                  placeholder="you@example.com"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="outline" disabled={emailLoading}>
+                {emailLoading ? "Sending..." : "Send confirmation"}
+              </Button>
+            </form>
+          </CardContent>
+        )}
       </Card>
 
       <Card>
@@ -237,13 +324,21 @@ function AccountPage() {
           <CardTitle className="flex items-center gap-2 text-base">
             <LogOut className="h-4 w-4 text-muted-foreground" /> Session
           </CardTitle>
-          <CardDescription>Sign out of AgentSwarms on this device.</CardDescription>
+          <CardDescription>
+            Sign out of AgentSwarms on this device, or on every device at once (for example if you
+            lost one).
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Separator className="mb-4" />
-          <Button variant="outline" onClick={signOut}>
-            <LogOut className="mr-2 h-4 w-4" /> Sign out
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={signOut}>
+              <LogOut className="mr-2 h-4 w-4" /> Sign out
+            </Button>
+            <Button variant="ghost" onClick={() => void signOutEverywhere()}>
+              Sign out of all devices
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
