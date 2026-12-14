@@ -222,6 +222,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A package installed in a notebook could not be imported until a
+  restart.** `!pip install x` then `import x` failed with
+  `ModuleNotFoundError` in the same kernel: pip installs under `~/.local`,
+  which starts empty, and Python looks for that directory only when it
+  starts. The kernel image now creates it first, so the package imports in
+  the same cell. An MCP server's declared packages that the image does not
+  ship failed the same way, and now import. Takes effect with the new
+  notebook runtime image.
+
 - **A workflow SQL step that wrote recorded one row.** A write answers one
   row holding its count, and the step recorded the length of that answer, so
   every INSERT or CREATE TABLE … AS showed `row_count=1`. A write now records

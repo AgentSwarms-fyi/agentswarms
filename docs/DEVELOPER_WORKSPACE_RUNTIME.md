@@ -247,6 +247,15 @@ The kernel pods have **no direct internet route**. Their only egress is an **HTT
 
 - Root FS read-only; the only writable path is the ephemeral work dir (lost on teardown — notebooks persist in Supabase, not on the kernel disk).
 - No host mounts; no shared volumes between sessions.
+- `pip install` writes to the user site under `~/.local`, a mount that starts
+  empty in every sandbox: a tmpfs on Docker, an emptyDir on Kubernetes, a task
+  volume on ECS. Python puts the user site on its import path only if the
+  directory exists when the interpreter starts, so the image's entrypoint
+  creates it before the kernel, batch runner, MCP runner or model scorer
+  starts. That is what lets `!pip install x` and `import x` run in the same
+  cell, with no kernel restart. A package that ships a `.pth` file (an
+  editable install, say) still needs a restart for that file to be read; the
+  batch and MCP runners read them for you after their own installs.
 
 ### 5.5 Secrets & governance (critical)
 
@@ -338,7 +347,7 @@ Reuse the existing pieces: `getEffectiveModelRules`/`isModelAllowed` (IAM gate),
   kernel start is shared the same way, so a run that arrives while the kernel
   starts waits for it instead of failing with "Server runtime not connected"
   (R213).
-- **Packages**: `!pip install …` in a cell just works; optionally a small "Packages" panel that shows installed versions and lets users add from the allowlist.
+- **Packages**: `!pip install …` in a cell just works, and the package imports in the same cell (see §5.4); optionally a small "Packages" panel that shows installed versions and lets users add from the allowlist.
 - The four framework **samples** need the server runtime like everything else.
   (Originally they were to stay runnable in Lite for teaching; with Pyodide gone
   there is nowhere else for them to run.)

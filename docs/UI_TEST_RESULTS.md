@@ -15,6 +15,21 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-14 — A package a sandbox installs imports without a restart
+
+Driven on the 8080 stack after rebuilding the kernel image with the entrypoint
+that creates the user site first. Only the image's last two layers changed;
+every package layer came from the cache.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The image itself | A container hardened as a kernel is (read-only root, every capability dropped, an empty tmpfs on `~/.local`, no network), then the verification script's new check: a module written into the user site after start, imported by an interpreter | `/home/runner/.local/lib/python3.12/site-packages` exists at start; *LATE-OK 1* |
+| A notebook | R406 notebook, a new cell with the handbook's own acceptance check, no workaround: `!pip install cowsay -q`, `import cowsay; cowsay.cow("hi")`, `print(cowsay.__file__)`, Shift+Enter on a fresh kernel | The cow says *hi*; the module came from `/home/runner/.local/lib/python3.12/site-packages/cowsay/__init__.py`; 17,257 ms, nearly all of it pip. Before the fix the same pattern failed with *ModuleNotFoundError* |
+| An MCP server | MCP Builder, **New server** `pip import check`: extra package `humanize` (not in the image), `import humanize` at the top of the server's code, a tool `big_number(n)` returning `humanize.intword(n)`; **Deploy** | First deploy: the logs read *[mcp] installing 1 package(s)* then *[mcp] serving on 0.0.0.0:8888/mcp*, so the module-level import worked, but the card read *tools/list → no answer within 15s*: the first start of the MCP libraries on this disk after the rebuild. Deploy again: **Running** |
+| Calling it | **Tools** → `big_number`, arguments `{"n": 1234567890}`, **Call big_number** | *1.2 billion*, `isError: false` |
+
+The notebook cell and the server were deleted afterwards.
+
 ## 2026-12-14 — SQL round 6 on screen: remote functions
 
 Driven on the 8080 stack built with remote functions.

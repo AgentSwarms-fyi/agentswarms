@@ -10,7 +10,8 @@
 # non-root (uid 1000), read-only root filesystem (writable paths are mounted
 # tmpfs/emptyDir at /home/runner/work, /home/runner/.local, /tmp), all caps
 # dropped. Runtime `pip install` works because PIP_USER targets the writable
-# ~/.local mount.
+# ~/.local mount, and what it installs imports without a restart because the
+# entrypoint creates the user site before any interpreter starts.
 # The base is pinned by digest (R406, VA-25). The bare tag had frozen on
 # whatever this host first pulled, two months old, with nothing to say so.
 # Dependabot proposes the next digest weekly, and the image-scan workflow

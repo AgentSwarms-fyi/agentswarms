@@ -135,6 +135,14 @@ else
     && ok "No provider secrets in sandbox" || bad "No provider secrets in sandbox"
   has "$(ex 'python -c "import langchain, langgraph; from llama_index.core import Document; print(\"FW-OK\")"')" "FW-OK" \
     && ok "Real frameworks import (langchain/langgraph/llama_index)" || bad "Real frameworks import"
+  # What `!pip install` adds after a kernel starts must import in that same
+  # interpreter. ~/.local is mounted empty, and Python looks for the user site
+  # only at start, so the entrypoint creates it first. Written by hand here, so
+  # the check needs no network: a module that appears after start, imported
+  # by the interpreter that was already running.
+  has "$(ex "python -c \"import os, site; p = site.getusersitepackages(); open(os.path.join(p, 'late_add.py'), 'w').write('X = 1'); import late_add; print('LATE-OK', late_add.X); os.remove(os.path.join(p, 'late_add.py'))\"")" "LATE-OK 1" \
+    && ok "A package installed after start imports without a restart" \
+    || bad "A package installed after start imports without a restart" "is the user site created before the kernel starts?"
 fi
 
 echo ""

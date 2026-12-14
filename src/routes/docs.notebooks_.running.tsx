@@ -371,6 +371,11 @@ function NotebooksRunningPage() {
         per-session <C>~/.local</C>, so packages with C extensions compile and install fine:
       </P>
       <Code lang="python">{`!pip install polars duckdb scikit-learn`}</Code>
+      <P>
+        What you install imports straight away, in the same cell or a later one, with no kernel
+        restart. The one exception is a package that relies on a <C>.pth</C> file, such as an
+        editable install: restart the kernel for Python to read it.
+      </P>
       <Callout kind="warn" title="Installs only reach hosts on the egress allow-list">
         Kernels have no direct internet — their only route out is a default-deny proxy. PyPI is
         always permitted, so ordinary installs work. Anything that fetches from somewhere else —{" "}

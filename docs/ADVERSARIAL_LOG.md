@@ -109,6 +109,22 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-14 — A package a sandbox installed could not be imported
+
+**Why this round.** Found while the licence swap was driven from a notebook on
+8080: `!pip install humanize` succeeded through the egress proxy, and
+`import humanize` in the same kernel failed.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A notebook could not import what it had just installed | S2 | pip installs into the user site under `~/.local` (`PIP_USER=1`), which every backend mounts empty: a tmpfs on Docker, an emptyDir on Kubernetes, a task volume on ECS. Python puts the user site on its path only if the directory exists when the interpreter starts, so the kernel never looked there; only a restart did. The runtime's own acceptance check in the handbook (`!pip install cowsay` then `import cowsay`) was this very case. The entrypoint now creates the user site before any interpreter starts. |
+| An MCP server could not import a package it declared | S2 | Same cause in the MCP runner, which installs the declared packages and then runs the server's code in the same interpreter. Hidden because the packages people declare are mostly already in the image. It now adds the user site and refreshes the import caches after installing, as the ETL and training preludes have done since they were written. |
+
+**Proven** on a real interpreter by a unit test (a module written into the user
+site after the interpreter has searched it imports only if the directory existed
+at start), by a network-free check added to the image's verification script, and
+from the UI after the image was rebuilt (see the UI test results).
+
 ### 2026-12-13 — SQL rounds 1–2 on screen: what tests on plain engine tables let through
 
 **Why this round.** Rounds 1 and 2 were driven on the 8080 stack: the Query tab's time zone, MERGE and window functions on real lakehouse tables, `changes()`, change feeds from creation to deletion, and the Workbench. Five statements that the unit tests passed failed on screen, and on the next build SQL Models failed outright on a database without round 3's migration. Rounds 3 and 4 then passed on screen once their migrations were applied, with three wording findings; round 5's functions and procedures passed with the findings below them.

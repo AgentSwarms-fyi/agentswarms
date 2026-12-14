@@ -5359,6 +5359,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "description": "How a notebook's cells run, the agentswarms helper that reaches your data and agents from code, the one sandboxed runtime and its libraries, and the kernel's network isolation.",
     "terms": [
       ".env.example",
+      ".pth",
       "NOTEBOOK_CELL_TIMEOUT_SECONDS",
       "NOTEBOOK_CRON_TOKEN",
       "NOTEBOOK_GATEWAY_URL",

@@ -78,6 +78,16 @@ def install_requirements(requirements: str) -> None:
     )
     if proc.returncode != 0:
         raise RuntimeError("pip install failed:\n" + (proc.stdout or "") + (proc.stderr or ""))
+    # The user site sits on a mount that starts empty. The entrypoint creates
+    # it so it is on sys.path from the start; this covers an image whose
+    # entrypoint did not, and any .pth file the install brought, as the ETL and
+    # training preludes do. Without it, a declared package the image does not
+    # ship failed to import in the server's own code.
+    import importlib
+    import site
+
+    site.addsitedir(site.getusersitepackages())
+    importlib.invalidate_caches()
 
 
 def _looks_like_mcp_server(obj) -> bool:

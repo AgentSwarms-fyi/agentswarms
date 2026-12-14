@@ -14,6 +14,18 @@ if [ -n "${NB_BOOTSTRAP_URL:-}" ]; then
   unset boot NB_BOOTSTRAP_NONCE NB_BOOTSTRAP_URL
 fi
 
+# What a sandbox pip-installs goes to the user site (PIP_USER=1), under
+# ~/.local, which is mounted empty: a tmpfs on Docker, an emptyDir on
+# Kubernetes, a task volume on ECS. Python puts the user site on sys.path only
+# if it exists when the interpreter starts, so a kernel's `!pip install x`
+# followed by `import x` failed until a restart (found from the UI on 8080).
+# Made here, before any interpreter starts, every mode sees what pip adds
+# later. Best effort: a mount it cannot write fails the install itself, with
+# pip's own message. -P keeps the working directory off the import path.
+user_site="$(python -P -c 'import site; print(site.getusersitepackages())' 2>/dev/null)" \
+  && [ -n "$user_site" ] && mkdir -p "$user_site" 2>/dev/null || true
+unset user_site
+
 if [ "${NB_MODE:-interactive}" = "batch" ]; then
   exec python /opt/agentswarms/batch_runner.py
 fi
