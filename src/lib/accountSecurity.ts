@@ -7,6 +7,7 @@
 // first (isCurrentPassword) and also sends it, for an instance that has the
 // setting on.
 import { createClient } from "@supabase/supabase-js";
+import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { publicConfig } from "@/lib/publicConfig";
 
 /** Supabase Auth's own shortest password, unless an instance sets a longer one. */
@@ -57,14 +58,19 @@ export function newEmailProblem(
 export async function isCurrentPassword(email: string, password: string): Promise<boolean> {
   const { supabaseUrl, supabasePublishableKey } = publicConfig();
   if (!supabaseUrl || !supabasePublishableKey) throw new Error("Sign-in is not set up here");
-  const probe = createClient(supabaseUrl, supabasePublishableKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      storageKey: "agentswarms-password-check",
-    },
-  });
+  // Through nulSafeFetch like every other client (nulSafeFetch.test.ts).
+  const probe = createClient(
+    supabaseUrl,
+    supabasePublishableKey,
+    withNulSafeFetch({
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: "agentswarms-password-check",
+      },
+    }),
+  );
   const { error } = await probe.auth.signInWithPassword({ email, password });
   if (error) {
     if (error.code === "invalid_credentials") return false;
