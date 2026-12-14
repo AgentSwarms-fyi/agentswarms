@@ -70,7 +70,10 @@ const rows = async (sql: string) =>
     r.map((v) => (v === null ? null : String(v))),
   );
 
-describe("a body reads nothing but its parameters", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("a body reads nothing but its parameters", { timeout: 60_000 }, () => {
   const problem = (body: string, others: string[] = []) =>
     server.functionProblem(
       lake.c,
@@ -160,7 +163,8 @@ describe("a body reads nothing but its parameters", () => {
   });
 });
 
-describe("on a statement's connection", () => {
+// A minute, as above: real DuckLake work in the test itself.
+describe("on a statement's connection", { timeout: 60_000 }, () => {
   it("casts each argument to its type, and the result to the return type", async () => {
     for (const s of lib.registerSql(def())) await lake.c.run(s);
     expect(await rows("SELECT net_amount(10, 0.2), net_amount('5', '0.5')")).toEqual([

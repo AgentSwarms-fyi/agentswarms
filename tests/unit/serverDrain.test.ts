@@ -81,19 +81,25 @@ afterEach(() => {
 });
 
 describe("draining a real server", () => {
-  it("lets an open stream finish, refuses new connections, then exits 0", async () => {
-    const { server, port } = await streamingServer(8, 80);
-    const exited = new Promise<number>((resolve) => {
-      const drain = createDrain({ server, log: quiet, exit: resolve, env: {} });
-      setTimeout(() => drain("SIGTERM"), 150);
-    });
-    const reading = readStream(port);
-    await new Promise((r) => setTimeout(r, 300));
-    expect(isDraining()).toBe(true);
-    expect(await canConnect(port)).toBe(false);
-    expect(await reading).toEqual({ ticks: 8, outcome: "ended" });
-    expect(await exited).toBe(0);
-  });
+  // Starts and drains a real server process: about 5 s alone, several
+  // times that under the whole suite. A real hang still fails, at a minute.
+  it(
+    "lets an open stream finish, refuses new connections, then exits 0",
+    { timeout: 60_000 },
+    async () => {
+      const { server, port } = await streamingServer(8, 80);
+      const exited = new Promise<number>((resolve) => {
+        const drain = createDrain({ server, log: quiet, exit: resolve, env: {} });
+        setTimeout(() => drain("SIGTERM"), 150);
+      });
+      const reading = readStream(port);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(isDraining()).toBe(true);
+      expect(await canConnect(port)).toBe(false);
+      expect(await reading).toEqual({ ticks: 8, outcome: "ended" });
+      expect(await exited).toBe(0);
+    },
+  );
 
   it("cuts what is still open once DRAIN_TIMEOUT_MS has passed, and still exits 0", async () => {
     const { server, port } = await streamingServer(40, 100);

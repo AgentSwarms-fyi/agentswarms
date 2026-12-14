@@ -166,7 +166,10 @@ describe("the body and the call", () => {
   });
 });
 
-describe("a call", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("a call", { timeout: 60_000 }, () => {
   const proc = (body: string, params: { name: string; type: string }[] = []) => {
     state.proc = { name: "load_day", params, body };
   };

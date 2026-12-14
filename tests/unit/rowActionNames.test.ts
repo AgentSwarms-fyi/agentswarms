@@ -218,7 +218,9 @@ function sameNameEveryRow(files: string[]): string[] {
 }
 
 describe("links and buttons drawn once per row", () => {
-  it("each say which row they act on", () => {
+  // Reads every page and component in the app: seconds alone, several times
+  // that under the whole suite. A minute, as the other app-wide sweeps have.
+  it("each say which row they act on", { timeout: 60_000 }, () => {
     // Each of these is drawn for one row at a time: the experiment run that
     // is expanded, the one CI snippet whose tab is open, and the one feature
     // view whose training-set form is open.

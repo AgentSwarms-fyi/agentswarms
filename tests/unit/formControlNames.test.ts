@@ -177,7 +177,9 @@ function unnamedControls(files: string[]): string[] {
 }
 
 describe("form controls, app-wide", () => {
-  it("each have a name a screen reader can say", () => {
+  // Reads every page and component in the app: seconds alone, several times
+  // that under the whole suite. A minute, as the other app-wide sweeps have.
+  it("each have a name a screen reader can say", { timeout: 60_000 }, () => {
     const files = tsxFiles("src");
     expect(files.length).toBeGreaterThan(300);
     expect(unnamedControls(files)).toEqual([]);
@@ -235,7 +237,9 @@ describe("form controls, app-wide", () => {
   // its row ("Type (row 3)") or the thing the row is ("Provider for Web
   // search"). Found on 8080 in the data prep aggregate step, then 33 more by
   // this scan.
-  it("drawn once per row, say which row", () => {
+  // Reads every page and component in the app, as the test above does: seconds
+  // alone, past 20 s once under the whole suite. A minute, as the other sweeps have.
+  it("drawn once per row, say which row", { timeout: 60_000 }, () => {
     const found = fixedNamesInLoops(tsxFiles("src"));
     // Each of these is drawn for one row at a time: the run that is expanded,
     // the view whose training-set form is open, a setting only one tool has.

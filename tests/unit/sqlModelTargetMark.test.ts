@@ -150,7 +150,10 @@ const lake = await (async () => {
   }
 })();
 
-describe.skipIf(!lake)("on a DuckLake catalog", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe.skipIf(!lake)("on a DuckLake catalog", { timeout: 60_000 }, () => {
   it("finds a table or a view at the target, without case, with its comment and age", async () => {
     const c = lake!;
     expect(await targetObject(c, "analytics", "r178_target")).toBeNull();

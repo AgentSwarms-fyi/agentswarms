@@ -43,7 +43,10 @@ const cols = async (sql: string): Promise<SourceColumn[]> =>
 const BODY = "SELECT id, status, amount, updated_at FROM m.src";
 const T = '"m"."tgt"';
 
-describe("an incremental model with a key and an updated-at column", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("an incremental model with a key and an updated-at column", { timeout: 60_000 }, () => {
   const spec: KeptTableSpec = { uniqueKey: ["id"], updatedColumn: "updated_at", lookbackHours: 24 };
 
   async function build() {
@@ -97,7 +100,8 @@ describe("an incremental model with a key and an updated-at column", () => {
   });
 });
 
-describe("an incremental model that appends", () => {
+// A minute, as above: real DuckLake work in the test itself.
+describe("an incremental model that appends", { timeout: 60_000 }, () => {
   const spec: KeptTableSpec = { uniqueKey: [], updatedColumn: "updated_at", lookbackHours: 0 };
 
   it("adds only rows newer than any already in the table", async () => {
@@ -117,7 +121,8 @@ describe("an incremental model that appends", () => {
   });
 });
 
-describe("a history model", () => {
+// A minute, as above: real DuckLake work in the test itself.
+describe("a history model", { timeout: 60_000 }, () => {
   const spec: KeptTableSpec = { uniqueKey: ["id"], updatedColumn: "updated_at", lookbackHours: 0 };
 
   it("keeps a version per change, closes a key that left, and ignores a new timestamp alone", async () => {

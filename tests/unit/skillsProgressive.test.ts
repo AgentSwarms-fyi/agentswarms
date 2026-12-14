@@ -4,7 +4,7 @@
 // today sits under the default budget, so "nothing changes" is not a figure
 // of speech: the inline path must stay byte-identical to what shipped before
 // the index existed.
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   buildSkillsIndexBlock,
@@ -87,6 +87,14 @@ describe("buildSkillsIndexBlock", () => {
 });
 
 describe("use_skill tool registration (registry)", () => {
+  // Loaded once before the tests: the first import of the tool registry
+  // takes seconds alone and passed the 20 s test budget under the full suite
+  // (it timed out there twice). A hook has its own budget; each test's import
+  // below is then the cached module.
+  beforeAll(async () => {
+    await import("@/utils/tools/registry.server");
+  }, 120_000);
+
   it("registers the tool with an enum of exact names and serves exact bodies", async () => {
     const { resolveAgentTools } = await import("@/utils/tools/registry.server");
     const deferred = [

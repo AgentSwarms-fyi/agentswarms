@@ -301,7 +301,10 @@ describe("the statement path", () => {
   });
 });
 
-describe("on a real lakehouse (the engine judges the rewrite)", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("on a real lakehouse (the engine judges the rewrite)", { timeout: 60_000 }, () => {
   it("reads by time, by snapshot and by both, and never pairs a time with a number", async () => {
     const dir = mkdtempSync(join(tmpdir(), "lake-changes-")).replace(/\\/g, "/");
     const inst = await DuckDBInstance.create(":memory:");

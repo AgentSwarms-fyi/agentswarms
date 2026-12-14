@@ -236,7 +236,10 @@ describe("an answer is checked against the result type", () => {
   });
 });
 
-describe("a statement that calls one", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("a statement that calls one", { timeout: 60_000 }, () => {
   it("sends each distinct row once, never a NULL one, and reads the answers in order", async () => {
     const { result, remote } = await run(
       "SELECT id, score_lead(company, employees) AS score FROM crm.leads ORDER BY id",
@@ -490,15 +493,20 @@ describe("the wiring", () => {
     expect(save).toContain("is a word SQL keeps for itself");
   });
 
-  it("makes the typed front one statement the parser reads as one", async () => {
-    const sql = lib.remoteMacroSql({
-      name: "score_lead",
-      params: [
-        { name: "company", type: "VARCHAR" },
-        { name: "employees", type: "INTEGER" },
-      ],
-      returns: "DOUBLE",
-    });
-    expect((await lake.c.extractStatements(sql)).count).toBe(1);
-  });
+  // Asks the real engine's parser: quick alone, slow under the whole suite.
+  it(
+    "makes the typed front one statement the parser reads as one",
+    { timeout: 60_000 },
+    async () => {
+      const sql = lib.remoteMacroSql({
+        name: "score_lead",
+        params: [
+          { name: "company", type: "VARCHAR" },
+          { name: "employees", type: "INTEGER" },
+        ],
+        returns: "DOUBLE",
+      });
+      expect((await lake.c.extractStatements(sql)).count).toBe(1);
+    },
+  );
 });

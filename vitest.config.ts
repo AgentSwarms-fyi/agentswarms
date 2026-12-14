@@ -56,6 +56,12 @@ export default defineConfig({
     // Vitest 4 moved the pool's options to the top level: `maxWorkers` is
     // what `poolOptions.forks.maxForks` was.
     maxWorkers: maxForks,
+    // Not raised for the slow few: a test whose BODY does real work (SQL on a
+    // real DuckLake, a real server, a sweep of every source file) states its
+    // own budget on its describe or test, with why; a heavy module graph is
+    // imported once in a beforeAll, which has the hook budget below. Measured
+    // 2026-12-14: tests of 5 to 10 s alone ran 3 to 4 times longer under the
+    // whole suite, and two first-in-file cold imports hit this limit.
     testTimeout: 20_000,
     // A beforeEach that opens a real DuckLake (tests/unit/localLake.ts) took
     // over the 10 s default while the whole suite ran, though seconds alone;

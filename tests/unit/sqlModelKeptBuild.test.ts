@@ -37,7 +37,10 @@ const incremental = {
   lookback_hours: 0,
 };
 
-describe("buildKept", () => {
+// On a real DuckLake, in the test itself: a few seconds alone, several times
+// that while the whole suite runs (up to 17 s measured on a busy machine),
+// against the 20 s default. A minute here; a real hang still fails.
+describe("buildKept", { timeout: 60_000 }, () => {
   it("makes the table on the first build, then merges what is new", async () => {
     expect(
       await buildKept(c, {
@@ -149,7 +152,8 @@ describe("buildKept", () => {
   });
 });
 
-describe("a model kept fresh", () => {
+// A minute, as above: real DuckLake work in the test itself.
+describe("a model kept fresh", { timeout: 60_000 }, () => {
   type Answer = unknown[][];
   const fake = (rules: [RegExp, Answer][]) =>
     ({
@@ -279,7 +283,8 @@ describe("before migration 20261225000000 (found in the UI test)", () => {
   });
 });
 
-describe("keep fresh on a real lakehouse (found in the UI test)", () => {
+// A minute, as above: real DuckLake work in the test itself.
+describe("keep fresh on a real lakehouse (found in the UI test)", { timeout: 60_000 }, () => {
   // The hourly flush of small writes into files, and file compaction, each
   // make a snapshot naming the table, though no row changed. Counted as a
   // change, every model kept fresh was rebuilt once an hour.

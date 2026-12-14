@@ -14,7 +14,7 @@
 //                as judged so nothing looked again.
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 type Resp = { data: unknown; error: { message: string } | null };
 
@@ -47,6 +47,14 @@ const PROD = { id: "prod-v3", model_id: "m1", version: 3, status: "ready" };
 const NEWER = { id: "cand-v4", model_id: "m1", version: 4, status: "ready" };
 
 describe("pickVersion", () => {
+  // Loaded once before the tests: the first import of this module graph
+  // takes seconds alone and passed the 20 s test budget under the full suite
+  // (it timed out there twice). A hook has its own budget; each test's import
+  // below is then the cached module.
+  beforeAll(async () => {
+    await import("@/utils/ml/api.server");
+  }, 120_000);
+
   it("answers with the production version when it reads (the baseline)", async () => {
     db.byId = { "prod-v3": { data: PROD, error: null } };
     db.newestReady = { data: NEWER, error: null };
@@ -101,6 +109,14 @@ describe("the callers answer it", () => {
 });
 
 describe("the retrain judge", () => {
+  // Loaded once before the tests: the first import of this module graph
+  // takes seconds alone and passed the 20 s test budget under the full suite
+  // (it timed out there twice). A hook has its own budget; each test's import
+  // below is then the cached module.
+  beforeAll(async () => {
+    await import("@/utils/ml/schedule.server");
+  }, 120_000);
+
   const src = readFileSync("src/utils/ml/schedule.server.ts", "utf8");
   const fn = src.slice(src.indexOf("export async function evaluateScheduledVersions"));
 
