@@ -213,17 +213,14 @@ class Deck:
         return tb
 
     def _svg_image(self, slide, svg: str, x, y, w, h, diagram=None):
-        # Rasterise the diagram SVG. cairosvg needs system libs (cairo/pango);
-        # if unavailable, fall back to the diagram's own text so the slide still
-        # says something instead of showing an empty card.
+        # Rasterise the diagram SVG with resvg (raster.py). If that fails (no
+        # resvg on PATH outside the image, a drawing it cannot read), fall back
+        # to the diagram's own text so the slide still says something instead
+        # of showing an empty card.
         try:
-            import cairosvg
+            from raster import svg_png
 
-            png = cairosvg.svg2png(
-                bytestring=svg.encode("utf-8"),
-                output_width=int(w * 150),
-                output_height=int(h * 150),
-            )
+            png = svg_png(svg, int(w * 150), int(h * 150))
             slide.shapes.add_picture(io.BytesIO(png), Inches(x), Inches(y), Inches(w), Inches(h))
         except Exception:
             self._rect(slide, x, y, w, h, CARD, radius=True, line=BORDER)

@@ -11,7 +11,7 @@
 //
 // Which credentials, decided by the environment:
 //
-//   LAKEHOUSE_S3_KEY_ID + LAKEHOUSE_S3_SECRET  the keys, as before (MinIO, SILO,
+//   LAKEHOUSE_S3_KEY_ID + LAKEHOUSE_S3_SECRET  the keys, as before (MinIO, the bundled store,
 //                                              R2, an IAM user on AWS)
 //   LAKEHOUSE_S3_CREDENTIALS=chain             the AWS chain, for any endpoint
 //   neither, and the store is AWS S3           the AWS chain

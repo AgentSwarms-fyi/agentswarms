@@ -98,6 +98,47 @@ describe("explainEtlError", () => {
     expect(out?.summary).toContain(".duckdb.org");
   });
 
+  it("names the host the egress proxy refused, from its own words", () => {
+    // Smokescreen answers 407 and names the host in its body and header.
+    const http = explainEtlError(
+      "requests.exceptions.HTTPError: 407 Client Error: Request rejected by proxy for url: " +
+        "http://crm.example.net/api\nEgress proxying is denied to host 'crm.example.net:80': " +
+        "rule has enforce policy. Not on this install's egress allow-list.",
+    );
+    expect(http?.kind).toBe("egress_blocked");
+    expect(http?.summary).toContain("The egress proxy refused crm.example.net:");
+    expect(http?.summary).toMatch(/Admin → Developer runtime → egress allow-list/);
+    // Over HTTPS the tunnel fails before any body: the host is not named.
+    const tunnel = explainEtlError(
+      "urllib3.exceptions.ProxyError: ('Unable to connect to proxy', " +
+        "OSError('Tunnel connection failed: 407 Request rejected by proxy'))",
+    );
+    expect(tunnel?.kind).toBe("egress_blocked");
+    expect(tunnel?.summary).toMatch(/refused a host this run tried to reach/);
+    // Before the S3 rules: a refused store is not a credentials problem.
+    const s3 = explainEtlError(
+      "botocore.exceptions.ProxyConnectionError: Failed to connect to proxy URL: " +
+        "Tunnel connection failed: 407 Request rejected by proxy (ClientError)",
+    );
+    expect(s3?.kind).toBe("egress_blocked");
+    // Plain HTTP from urllib: only the status's standard name, which talks of
+    // credentials the proxy never asks for (seen live from a kernel).
+    const urllib = explainEtlError(
+      "urllib.error.HTTPError: HTTP Error 407: Proxy Authentication Required",
+    );
+    expect(urllib?.kind).toBe("egress_blocked");
+    expect(urllib?.summary).toMatch(/refused a host this run tried to reach/);
+    // requests names the URL, so the host is named too.
+    const named = explainEtlError(
+      "requests.exceptions.HTTPError: 407 Client Error: Proxy Authentication Required " +
+        "for url: http://10.0.0.7:8080/export.csv",
+    );
+    expect(named?.kind).toBe("egress_blocked");
+    expect(named?.summary).toContain("The egress proxy refused 10.0.0.7:");
+    // A 407 on its own is not enough to blame the proxy.
+    expect(explainEtlError("ValueError: expected 407 rows, got 406")).toBeNull();
+  });
+
   it("names the missing package and the missing column", () => {
     expect(explainEtlError("ModuleNotFoundError: No module named 'pyarrow'")?.summary).toContain(
       '"pyarrow"',
@@ -146,5 +187,18 @@ describe("the scheduled-run path gets the same treatment", () => {
 
   it("reads the whole log when recording it", () => {
     expect(service).toContain("[session.error, session.logs].filter(Boolean).join");
+  });
+});
+
+// FOUND FROM THE UI (licence swap). A run the sandbox reports finished stores
+// its raw traceback, and the pipeline's own Runs tab showed only that
+// traceback's last line, so a refused host read as a bare URLError there while
+// the Runs page explained it. Both now explain the error the same way.
+describe("a pipeline's Runs tab explains a failed run", () => {
+  const page = readFileSync("src/routes/_authenticated/etl.tsx", "utf8");
+
+  it("shows the cause in words, and the raw line on hover", () => {
+    expect(page).toContain("{explainEtlError(r.error)?.summary ?? lastErrorLine(r.error)}");
+    expect(page).toContain("title={lastErrorLine(r.error)}");
   });
 });

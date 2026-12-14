@@ -170,3 +170,14 @@ describe("monitoring access", () => {
     expect(page).toMatch(/if \(!isSuperadmin\)/);
   });
 });
+
+describe("the egress proxy's health check", () => {
+  it("asks for an open port, not an HTTP answer", () => {
+    // The proxy answers a request that is not proxied with HTTP 500 ("does
+    // not respond to non-proxy requests"), measured on 8080: an HTTP check
+    // would show a working proxy as degraded.
+    const egress = SERVICE_CATALOGUE.find((s) => s.id === "notebook-egress");
+    expect(egress?.expect).toBe("tcp-open");
+    for (const c of egress?.candidates ?? []) expect(new URL(c).port).toBe("3128");
+  });
+});

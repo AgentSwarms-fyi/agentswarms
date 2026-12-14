@@ -95,8 +95,8 @@ spec:
               - { key: app.kubernetes.io/component, operator: In, values: [web, analytics, notebook-gateway] }
       ports: [{ protocol: TCP, port: 8888 }]
 ---
-# The sandboxes' only way out: squid with the allow-list it pulls from the
-# app (docker/egress-proxy, R478).
+# The sandboxes' only way out: Smokescreen with the allow-list it pulls from
+# the app (docker/egress-proxy). Private addresses only when listed by IP.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -120,7 +120,7 @@ spec:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: squid
+        - name: egress
           image: {{ include "as.image" (dict "root" . "name" "egress-proxy") }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           ports: [{ name: proxy, containerPort: 3128 }]

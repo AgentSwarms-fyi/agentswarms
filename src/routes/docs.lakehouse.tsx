@@ -464,17 +464,17 @@ function LakehouseDocsPage() {
         this page advised. If you attached one there, move it as <C>docs/LAKEHOUSE.md</C> shows.
       </Callout>
 
-      <Callout kind="why" title="The bundled object store is SILO">
-        Compose and the Kubernetes manifests ship SILO (<C>pgsty/silo</C>), a maintained fork of the
-        MinIO server, since R418. MinIO stopped publishing images anyone can pull, so a fresh
-        install failed at the object store and the old build could never be patched. SILO keeps the
-        S3 API, the <C>MINIO_*</C> settings, the health paths and the on-disk format, so the service
-        is still <C>minio</C>, <C>minio:9000</C> still reaches it, and <C>docker compose up -d</C>{" "}
-        replaces the container in place on the same volume. On a volume MinIO wrote, SILO read back
-        every object, version, tag, policy, user and service account identically, answered the
-        lakehouse&apos;s own signed, presigned, scoped-credential and DuckDB calls, and MinIO could
-        still open the volume afterwards. Your own MinIO, if you run one, is unaffected: point{" "}
-        <C>LAKEHOUSE_S3_*</C> at it as before.
+      <Callout kind="why" title="The bundled object store is SeaweedFS">
+        Compose and the Kubernetes manifests ship SeaweedFS (Apache-2.0), built here as the{" "}
+        <C>object-store</C> image. It replaced SILO, a fork of MinIO (AGPL-3.0), so that everything
+        the install runs is permissively licensed. The service is still <C>minio</C> on port 9000.
+        Only the S3 API is reachable: the store&apos;s own parts listen inside its container alone,
+        and every request needs a signature. Its data is in a new volume, because SeaweedFS cannot
+        read SILO&apos;s format: an install that kept tables in the bundled store copies them once
+        with <C>bash scripts/migrate-object-store.sh</C>, which checks every object byte for byte
+        and leaves the old volume as it was. On the switch, the lakehouse&apos;s signed, presigned
+        and scoped-credential calls, DuckDB, a DuckLake through its whole life, and Spark all ran
+        against it. Your own MinIO or S3, if you use one, is unaffected.
       </Callout>
 
       <Callout kind="warn" title="Replace the published default credentials">

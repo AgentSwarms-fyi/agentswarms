@@ -91,7 +91,7 @@ else
   THIRD_PARTY="$(sed -n 's/^ *image: *\([^ #]*\).*/\1/p' "$REPO/docker-compose.yml" \
     | grep -v -e '^agentswarms/' -e '^\${' -e 'agentswarms-fyi/')"
   # The bases, exactly as the Dockerfiles pin them (tag@sha256, R406).
-  BASES="$(cd "$REPO" && sed -n 's/^FROM \([^ ]*\).*/\1/p' Dockerfile docgen-service/Dockerfile docker/notebook-runtime/Dockerfile services/notebook-gateway/Dockerfile services/js-sandbox/Dockerfile docker/socket-proxy/Dockerfile docker/db-migrate/Dockerfile docker/egress-proxy/Dockerfile | sort -u)"
+  BASES="$(cd "$REPO" && sed -n 's/^FROM \([^ ]*\).*/\1/p' Dockerfile docgen-service/Dockerfile docker/notebook-runtime/Dockerfile services/notebook-gateway/Dockerfile services/js-sandbox/Dockerfile docker/db-migrate/Dockerfile docker/object-store/Dockerfile docker/egress-proxy/Dockerfile | sort -u)"
   # The images `docker compose up -d --build` made (R470: tag `local`).
   IMAGES="
     ghcr.io/agentswarms-fyi/agentswarms:local
@@ -99,7 +99,8 @@ else
     ghcr.io/agentswarms-fyi/notebook-gateway:local
     ghcr.io/agentswarms-fyi/docgen:local
     ghcr.io/agentswarms-fyi/js-sandbox:local
-    ghcr.io/agentswarms-fyi/docker-socket-proxy:local
+    ghcr.io/agentswarms-fyi/object-store:local
+    ghcr.io/agentswarms-fyi/egress-proxy:local
     $BASES
     $THIRD_PARTY
   "

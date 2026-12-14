@@ -453,19 +453,25 @@ target**, whose URLs are the ones most likely to point somewhere new: without
 it, the run reached the proxy and came back as a urllib3 `ProxyError` ending
 in `Tunnel connection failed: 403 Forbidden`, which names no host and reads
 like the endpoint is down. A host is judged reachable if the allow-list
-admits it the way squid does (a leading dot covers the domain and its
+admits it the way the proxy does (a leading dot covers the domain and its
 subdomains) **or** if it bypasses the proxy entirely — the app itself,
 `localhost`, in-cluster suffixes. A URL completed by a run parameter
 (`https://{{params.host}}/v1`) has no host to check and is left to the proxy.
+One rule the pre-flight cannot see: an entry on a public suffix
+(`.github.io`, `.s3.eu-west-1.amazonaws.com`) covers only itself at the proxy.
+A run refused for that comes back as the proxy's own refusal, which the error
+explanation turns into the host to add.
 
 The **port** is a separate rule with the same symptom, and it is checked in the
-same pre-flight: the proxy admits only 80, 443, 9000 and 19000, and tunnels
-HTTPS to 443 alone. A host can be fully allow-listed and still be refused on
-its port — found live, pointing a reverse-ETL target at a receiver on `:8099`
-and getting `403 Client Error: Forbidden for url: http://…:8099/hook`, which
-reads as the endpoint saying no. The refusal now names the node, the port and
-the allowed set. The app's copy of that list is checked against
-`deploy/notebooks/egress/squid.conf` by a test, so the two cannot drift. Kafka is a raw TCP protocol, so the brokers must be reachable from the
+same pre-flight. A host listed by name is reached on any port. A host listed
+by IP address is reached on 80, 443, 9000 and 19000 only, and in pull mode
+(ECS, EKS) every host is, because the proxy's own network rules let only those
+out. Found live under the old proxy, which held every host to those ports:
+a reverse-ETL target pointed at a receiver on `:8099` got
+`403 Client Error: Forbidden for url: http://…:8099/hook`, which reads as the
+endpoint saying no. The refusal names the node, the port and the allowed set.
+The app's copy of that list is checked against the proxy's (`aclgen`) and the
+AWS security group by tests, so the three cannot drift. Kafka is a raw TCP protocol, so the brokers must be reachable from the
 kernel network itself (the same Docker network, a VPC peering, or
 `NOTEBOOK_NETWORK`); Kinesis and Pub/Sub are HTTPS and go through the egress
 proxy like every other web call. The runtime image ships `confluent-kafka`,
@@ -637,8 +643,11 @@ The CRM's host must be on the egress allow-list (`api.hubapi.com`, or your
 Salesforce My Domain) under **Admin → Developer runtime**. A run blocked by the
 proxy **says so by name** — a 403 whose body is not JSON did not come from a
 JSON API, so the error names the host to add rather than leaving you reading
-squid's deny page as though the CRM had refused you. (The proxy also permits
-only ports 80, 443, 9000 and 19000; the real CRMs are on 443.)
+the proxy's refusal as though the CRM had refused you. The proxy answers 407
+`Request rejected by proxy` and names the host itself; the error explanation
+reads that too, and also reads `407 Proxy Authentication Required`, which is
+how some clients print the same refusal over plain HTTP. No proxy credentials
+are involved.
 
 ## Cost attribution
 
@@ -1001,7 +1010,7 @@ Requirements for a multi-replica deployment: all replicas share the same
 database and the same runtime backend; sticky sessions are not needed
 (result callbacks and trigger/ingest endpoints work on any replica). The one
 per-host concern is the egress allowlist files, which each Docker host's
-squid reads locally — apply egress changes on every host (the k8s backend
+egress proxy reads locally — apply egress changes on every host (the k8s backend
 carries egress policy in its own manifests).
 
 ## Credentials
@@ -1144,18 +1153,19 @@ templates compiling and the datasets present.
 ## Local development with an S3 store
 
 The stack is testable end to end with nothing but one S3-compatible container.
-MinIO no longer publishes images anyone can pull, so this uses SILO, the
-maintained fork Compose bundles (R418); any S3-compatible store works the same
-way:
+This uses the store Compose bundles (SeaweedFS, built as the `object-store`
+image); any S3-compatible store works the same way:
 
 ```bash
-# 1. Run SILO
+# 1. Run the bundled store, and make the bucket
 docker run -d --name dev-s3 -p 9000:9000 -v dev-s3-data:/data \
-  -e MINIO_ROOT_USER=devaccesskey -e MINIO_ROOT_PASSWORD=devsecretkey123 \
-  pgsty/silo:RELEASE.2026-10-26T00-00-00Z server /data
+  -e AWS_ACCESS_KEY_ID=devaccesskey -e AWS_SECRET_ACCESS_KEY=devsecretkey123 \
+  ghcr.io/agentswarms-fyi/object-store:local
+curl -X PUT --aws-sigv4 'aws:amz:us-east-1:s3' \
+  --user devaccesskey:devsecretkey123 http://127.0.0.1:9000/etl
 
 # 2. In the app: Data Catalog → Sources → add an object-storage source
-#    (provider MinIO: SILO answers the same API)
+#    (provider MinIO, which means any S3-compatible store)
 #    endpoint http://127.0.0.1:9000, bucket "etl", path-style on,
 #    credentials devaccesskey/devsecretkey123.
 
@@ -1173,11 +1183,11 @@ way):
    LAN address (e.g. `http://192.168.1.10:19000`) in the catalog source, so the
    host-side crawler and the kernels resolve the same thing.
 2. **The kernel egress proxy must allow it.** Kernels reach the network only
-   through the default-deny squid proxy. Add the store's address under
+   through the default-deny egress proxy. Add the store's address under
    Admin → Developer runtime → Egress allowlist; raw IPs are written to a
-   separate `allowed_ips` (squid `dst`) file because `dstdomain` never matches
-   an IP-form URL, and squid's `Safe_ports` includes 9000/19000 for object
-   stores. The proxy restarts on save.
+   separate `allowed_ips` file because a domain rule never matches an IP-form
+   URL, and a listed address is reached on 80, 443, 9000 and 19000, the
+   object-store ports included. The proxy restarts on save.
 
 ## Files
 

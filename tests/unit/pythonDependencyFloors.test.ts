@@ -42,7 +42,6 @@ const RUNTIME = "docker/notebook-runtime/requirements.txt";
 
 const FLOORS: [file: string, name: string, floor: string, why: string][] = [
   [DOCGEN, "pillow", "13.0.0", "41 image-parsing advisories"],
-  [DOCGEN, "cairosvg", "2.9.1", "GHSA-c3jg-qh8m-j3h2"],
   [DOCGEN, "starlette", "1.3.1", "seven advisories in 0.41.3"],
   [RUNTIME, "pillow", "13.0.0", "41 image-parsing advisories"],
   [RUNTIME, "tornado", "6.6", "the kernel gateway's HTTP server"],

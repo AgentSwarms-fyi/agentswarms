@@ -52,7 +52,7 @@ import {
   validateStreamSource,
 } from "@/utils/etl/streaming";
 import { egressPortRefusal, egressReaches, staticEgressHost } from "@/utils/notebookRuntime/egress";
-import { platformEgressHosts } from "@/utils/notebookRuntime/egressApply.server";
+import { egressPullMode, platformEgressHosts } from "@/utils/notebookRuntime/egressApply.server";
 import { scanDatasetRows } from "@/utils/data/datasetRows.server";
 import { logsWithAttempt } from "@/utils/etl/runLogs";
 
@@ -259,7 +259,7 @@ export async function resolveRunEnv(
       // three or it refuses something that works. The operator's allow-list
       // and the platform's own hosts go through the proxy; the NO_PROXY list
       // (the app itself, localhost, in-cluster suffixes) skips it entirely.
-      // Patterns are kept RAW here — matching is squid's, done below — because
+      // Patterns are kept RAW here — matching is the proxy's, done below — because
       // the ACL normaliser insists on a two-label domain and would drop
       // exactly the single-label names in that third group.
       allowedEgress = new Set([
@@ -385,10 +385,10 @@ export async function resolveRunEnv(
     // identical-looking symptom. Found live: a reverse-ETL target pointed at
     // an allow-listed host on :8099 failed with a bare
     // `403 Client Error: Forbidden for url: http://…:8099/hook`, which reads
-    // as the endpoint refusing rather than squid refusing the port.
+    // as the endpoint refusing rather than the proxy refusing the port.
     if (c.type === "http_api") {
       const url = (c as { url?: string }).url;
-      const portWhy = egressPortRefusal(url);
+      const portWhy = egressPortRefusal(url, { pullMode: egressPullMode() });
       if (portWhy) {
         throw new Error(
           `${node.kind === "target" ? "Target" : "Source"} "${node.label || node.id}": ${portWhy}`,

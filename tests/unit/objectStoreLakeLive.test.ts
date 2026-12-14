@@ -1,9 +1,9 @@
 // The lake's own object-store calls, against a real S3-compatible server.
 //
-// The bundled store moved from MinIO to SILO, a maintained fork of it, because
-// MinIO stopped publishing images anyone can pull (VA-2026-10-25-35, R418). "It
-// keeps the S3 API" is the fork's claim; these are the calls this app makes,
-// made against the server:
+// The bundled store is SeaweedFS behind a TCP forwarder (docker/object-store),
+// which replaced SILO, a MinIO fork, so that everything the install runs is
+// permissively licensed. "S3-compatible" is a claim; these are the calls this
+// app makes, made against the server:
 //
 //   - signed PUT, HEAD, LIST and DELETE (presign.server.ts), which shares,
 //     sandbox writes and the cleanup sweeps use;
@@ -13,9 +13,7 @@
 //   - DuckDB's httpfs writing and reading Parquet with that credential, the way
 //     the lakehouse engine attaches the store (core.server.ts).
 //
-//   docker run -d --name as-lake-test -p 127.0.0.1:9010:9000 \
-//     -e MINIO_ROOT_USER=probeaccesskey -e MINIO_ROOT_PASSWORD=probesecretkey123 \
-//     pgsty/silo:RELEASE.2026-10-26T00-00-00Z server /data
+// Where the server is, and how to start one: tests/unit/liveObjectStore.ts.
 //
 // Skipped, loudly, when nothing answers there, as objectStoreParquet.test.ts is:
 // a suite that passes because its subject was absent proves nothing.
@@ -35,29 +33,22 @@ import {
 } from "@/utils/lakehouse/presign.server";
 import { assumeScopedCredentials } from "@/utils/lakehouse/sts.server";
 
-const ENDPOINT = "127.0.0.1:9010";
+import { LIVE_ENDPOINT, LIVE_KEY_ID, LIVE_SECRET, liveStoreAnswers } from "./liveObjectStore";
+
+const ENDPOINT = LIVE_ENDPOINT;
 const TARGET: S3Target = {
   endpoint: ENDPOINT,
   region: "us-east-1",
   useSsl: false,
   urlStyle: "path",
   bucket: "lake-live",
-  accessKeyId: "probeaccesskey",
-  secretAccessKey: "probesecretkey123",
+  accessKeyId: LIVE_KEY_ID,
+  secretAccessKey: LIVE_SECRET,
 };
 /** Every key this file writes is under here, and removed at the end. */
 const ROOT = "itest";
 
-const live = await (async () => {
-  try {
-    const r = await fetch(`http://${ENDPOINT}/minio/health/live`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-})();
+const live = await liveStoreAnswers();
 
 if (!live) {
   console.warn(

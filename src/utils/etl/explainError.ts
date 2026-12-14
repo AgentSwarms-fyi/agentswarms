@@ -35,6 +35,37 @@ export function explainEtlError(raw: string | null | undefined): EtlErrorExplana
   const text = String(raw ?? "");
   if (!text.trim()) return null;
 
+  // ── The egress proxy's own refusal ───────────────────────────────────────
+  // It answers 407 "Request rejected by proxy" and names the host in its body
+  // and in X-Smokescreen-Error ("Egress proxying is denied to host '…'"), which
+  // a library inside the sandbox may print as anything from a ProxyError to an
+  // authentication failure. First, so an S3 or DuckDB rule does not send you
+  // after credentials that are fine.
+  //
+  // Over plain HTTP, Python's urllib prints only the status's standard name,
+  // "HTTP Error 407: Proxy Authentication Required" (seen live from a kernel).
+  // The proxy asks no one for credentials, so here a 407 is always a refusal.
+  {
+    const named = /Egress proxying is denied to host '([^'\s]+)'/i.exec(text);
+    if (
+      named ||
+      /Request rejected by proxy/i.test(text) ||
+      /\b407\b[^\n]{0,40}Proxy Authentication Required/i.test(text)
+    ) {
+      // requests says which URL it was refused ("… for url: http://host/…").
+      const fromUrl = /\bfor url: https?:\/\/(?:[^@\s/]*@)?(\[[^\]\s]+\]|[^:/\s]+)/i.exec(text);
+      const host = (named?.[1] ?? fromUrl?.[1])?.replace(/:\d+$/, "");
+      return {
+        kind: "egress_blocked",
+        summary:
+          (host
+            ? `The egress proxy refused ${host}: it is not on this install's allow-list. `
+            : "The egress proxy refused a host this run tried to reach: it is not on this install's allow-list. ") +
+          "A sandbox reaches only listed hosts; add it under Admin → Developer runtime → egress allow-list, then run again.",
+      };
+    }
+  }
+
   // ── Object storage ───────────────────────────────────────────────────────
   // Order matters: a 403 mentioning ListObjectsV2 is a permissions problem,
   // while "NoSuchBucket" is a naming one, and both can carry a 40x.
@@ -106,8 +137,8 @@ export function explainEtlError(raw: string | null | undefined): EtlErrorExplana
   // somebody correlate a bare 403 with a proxy they had forgotten exists.
   {
     // Either the proxy's own words, or the hint the SaaS target raises when
-    // it sees a 403 with a non-JSON body — found live, where squid's deny
-    // page named neither the host nor the word Forbidden.
+    // it sees a 403 with a non-JSON body — found live, where the old proxy's
+    // deny page named neither the host nor the word Forbidden.
     const m =
       /looks like the egress proxy[^\n]*?add ([A-Za-z0-9._:-]+) to the allow-list/i.exec(text) ??
       /(?:ProxyError|Tunnel connection failed|403 Forbidden)[^\n]*?((?:api\.hubapi\.com)|(?:[a-z0-9-]+\.my\.salesforce\.com))/i.exec(
@@ -123,9 +154,9 @@ export function explainEtlError(raw: string | null | undefined): EtlErrorExplana
     }
   }
 
-  // A squid denial is an HTTP 403 with no body worth reading, and DuckDB in
-  // particular reports it as an authentication failure — sending you after
-  // credentials that are fine.
+  // A proxy denial with no body worth reading (the old proxy's 403), which
+  // DuckDB in particular reports as an authentication failure — sending you
+  // after credentials that are fine.
   if (/Failed to download extension|HTTP 403.*extension/i.test(text)) {
     return {
       kind: "egress_blocked_extension",

@@ -47,16 +47,18 @@ for c in "${DOCKER_PROXY_URL:-}" "http://127.0.0.1:2375" "http://notebook-docker
   [ -z "$c" ] && continue
   if curl -s -m 4 -o /dev/null "${c%/}/_ping" 2>/dev/null; then PROXY="${c%/}"; break; fi
 done
-# The Compose proxy publishes no port (VA-40): only the app can reach it, on an
-# internal network. From the host, ask the proxy container itself.
+# The Compose proxy publishes no port (VA-40) and accepts the app alone, on an
+# internal network. From the host, ask from inside the app's container: the
+# proxy's image is a single binary with no shell to ask from, and the app is
+# the client that has to reach it.
 if [ -z "$PROXY" ]; then
-  pc="$("$DOCKER" ps -q --filter label=com.docker.compose.service=notebook-docker-proxy | head -1)"
-  if [ -n "$pc" ] && "$DOCKER" exec "$pc" wget -qO- http://127.0.0.1:2375/_ping >/dev/null 2>&1; then
+  ac="$("$DOCKER" ps -q --filter label=com.docker.compose.service=agentswarms | head -1)"
+  if [ -n "$ac" ] && "$DOCKER" exec "$ac" node -e "fetch('http://notebook-docker-proxy:2375/_ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
     PROXY="the notebook-docker-proxy container, reached by the app only"
   fi
 fi
 if [ -n "$PROXY" ]; then ok "Docker socket-proxy ($PROXY)"
-else bad "Docker socket-proxy" "start it: docker compose --profile notebooks up -d"; fi
+else bad "Docker socket-proxy" "start it: docker compose up -d notebook-docker-proxy"; fi
 
 if "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then ok "Kernel image present ($IMAGE)"
 else bad "Kernel image present" "build it: docker compose --profile notebooks up -d --build"; fi

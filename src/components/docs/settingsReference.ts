@@ -2962,7 +2962,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Compose (NOTEBOOK_EGRESS_MODE empty): where the app writes the egress allow-list (allowed_domains, with allowed_ips beside it), as a path inside the APP's container, and the Docker API (an http URL, not a unix:// socket) it restarts the proxy through so squid re-reads them. It does this when an admin saves the list, and at job start when the deployment's own hosts are missing from it. Compose mounts deploy/notebooks/egress at /etc/agentswarms/egress in the app and at /etc/squid/egress in the proxy. To apply the list from an app run on the host, set the path to deploy/notebooks/egress/allowed_domains in your checkout and the API to http://127.0.0.1:2375. Neither is used when NOTEBOOK_EGRESS_MODE is pull."
+                "text": "Compose (NOTEBOOK_EGRESS_MODE empty): where the app writes the egress allow-list (allowed_domains, with allowed_ips beside it), as a path inside the APP's container, and the Docker API (an http URL, not a unix:// socket) it restarts the proxy through so it reads them again. It does this when an admin saves the list, and at job start when the deployment's own hosts are missing from it. Compose mounts deploy/notebooks/egress at /etc/agentswarms/egress, in the app and in the proxy alike. To apply the list from an app run on the host, set the path to deploy/notebooks/egress/allowed_domains in your checkout and the API to http://127.0.0.1:2375. Neither is used when NOTEBOOK_EGRESS_MODE is pull."
               }
             ]
           },
@@ -3437,13 +3437,13 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "name": "LAKEHOUSE_S3_URL_STYLE",
                 "line": "LAKEHOUSE_S3_URL_STYLE=\"path\"",
-                "note": "path for SILO and MinIO; vhost for AWS"
+                "note": "path for SeaweedFS and MinIO; vhost for AWS"
               }
             ],
             "body": [
               {
                 "kind": "text",
-                "text": "Where table data (zstd Parquet) lives — an object-storage prefix all replicas share. Any S3-compatible store works (SILO, MinIO, S3, R2, GCS-S3). Compose ships SILO, a maintained MinIO fork (service: minio), and these point at it. For AWS S3, R2 or GCS: change the endpoint and credentials, omit the endpoint for AWS."
+                "text": "Where table data (zstd Parquet) lives — an object-storage prefix all replicas share. Any S3-compatible store works (SeaweedFS, MinIO, S3, R2, GCS-S3). Compose ships SeaweedFS (Apache-2.0; service: minio), and these point at it. For AWS S3, R2 or GCS: change the endpoint and credentials, omit the endpoint for AWS."
               }
             ]
           },
@@ -3458,7 +3458,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Credentials. With LAKEHOUSE_S3_KEY_ID and LAKEHOUSE_S3_SECRET set, those keys (SILO, MinIO, R2, an IAM user). On AWS, leave BOTH empty and the app reaches the bucket as its own AWS identity: an ECS task role, IRSA or Pod Identity on EKS, an instance profile, or AWS_ACCESS_KEY_ID; those credentials are temporary and renewed five minutes before they expire. `chain` asks for that with any endpoint; `keys` insists on the keys. One key without the other, or keys together with `chain`, is refused rather than guessed at."
+                "text": "Credentials. With LAKEHOUSE_S3_KEY_ID and LAKEHOUSE_S3_SECRET set, those keys (SeaweedFS, MinIO, R2, an IAM user). On AWS, leave BOTH empty and the app reaches the bucket as its own AWS identity: an ECS task role, IRSA or Pod Identity on EKS, an instance profile, or AWS_ACCESS_KEY_ID; those credentials are temporary and renewed five minutes before they expire. `chain` asks for that with any endpoint; `keys` insists on the keys. One key without the other, or keys together with `chain`, is refused rather than guessed at."
               }
             ]
           },
@@ -3538,7 +3538,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "The Spark cluster is the exception: its executors reach object storage themselves, so they get a credential the STORE limits to one run's files, through STS AssumeRole. SILO, MinIO and AWS S3 answer it; a store that does not (R2, GCS over its S3 endpoint) keeps the lakehouse's own credentials and says so in the log once. Set REQUIRED to refuse the run instead."
+                "text": "The Spark cluster is the exception: its executors reach object storage themselves, so they get a credential the STORE limits to one run's files, through STS AssumeRole. SeaweedFS, MinIO and AWS S3 answer it; a store that does not (R2, GCS over its S3 endpoint) keeps the lakehouse's own credentials and says so in the log once. Set REQUIRED to refuse the run instead."
               }
             ]
           },
@@ -3557,13 +3557,13 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "name": "LAKEHOUSE_STS_ROLE_ARN",
                 "line": "# LAKEHOUSE_STS_ROLE_ARN=",
-                "note": "AWS needs a role to assume; SILO and MinIO do not"
+                "note": "AWS needs a role to assume; SeaweedFS and MinIO do not"
               }
             ],
             "body": [
               {
                 "kind": "text",
-                "text": "How long a scoped credential lasts. Default 12 h on SILO and MinIO, 1 h on AWS, where a role's maximum is an hour unless its owner raised it. When the app itself runs as a role (no keys, above), AWS refuses more than an hour (role chaining), so it is capped there whatever is set here."
+                "text": "How long a scoped credential lasts. Default 12 h on SeaweedFS and MinIO, 1 h on AWS, where a role's maximum is an hour unless its owner raised it. When the app itself runs as a role (no keys, above), AWS refuses more than an hour (role chaining), so it is capped there whatever is set here."
               }
             ]
           },

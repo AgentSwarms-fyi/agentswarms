@@ -7,8 +7,9 @@
 # commit. Edit the allow-list in the admin UI; edit this file only to change
 # what a NEW install starts with.
 #
-# Allowlisted egress destinations for notebook kernels (squid dstdomain).
-# A leading dot matches all subdomains.
+# Allowlisted egress destinations for notebook kernels, read by the egress
+# proxy (docker/egress-proxy). A leading dot matches all subdomains, except
+# under a public suffix such as github.io, which covers only itself.
 #
 # PyPI (runtime pip install)
 .pypi.org
@@ -17,7 +18,7 @@
 # and httpfs extensions that lakehouse ETL nodes load, so those download
 # nothing; this stays for notebooks that INSTALL other extensions, and for an
 # image built without them, where the run fails with "Failed to download
-# extension (HTTP 403)": squid refused it, not DuckDB.
+# extension (HTTP 407)": the proxy refused it, not DuckDB.
 .duckdb.org
 # Direct LLM endpoints (only needed if users call providers directly; model
 # calls via agentswarms.chat() are brokered by the platform and don't use this).

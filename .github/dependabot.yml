@@ -53,8 +53,8 @@ updates:
       - "/docker/notebook-runtime"
       - "/services/notebook-gateway"
       - "/services/js-sandbox"
-      - "/docker/socket-proxy"
       - "/docker/db-migrate"
+      - "/docker/object-store"
       - "/docker/egress-proxy"
     schedule:
       interval: weekly

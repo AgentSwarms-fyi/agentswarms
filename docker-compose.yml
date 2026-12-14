@@ -57,7 +57,7 @@ services:
     ports:
       - "8080:8080"
     # The egress allow-list edited in Admin -> Developer runtime is written
-    # here; the squid service mounts the same directory read-only. Without this
+    # here; the egress proxy mounts the same directory read-only. Without this
     # the setting saves but never reaches the proxy.
     volumes:
       - ./deploy/notebooks/egress:/etc/agentswarms/egress
@@ -132,29 +132,25 @@ services:
     networks: [default, nb-internal, nb-dev]
     restart: unless-stopped
 
-  # Least-privilege Docker API: only container create/inspect/logs + write verbs
-  # are exposed to the app (never the raw /var/run/docker.sock). Built from
-  # tecnativa/docker-socket-proxy, pinned by digest, with Alpine's security
-  # updates on top (docker/socket-proxy/Dockerfile, R407).
+  # Least-privilege Docker API: the app's own calls, method by method and path
+  # by path, and nothing else (never the raw /var/run/docker.sock).
+  # socket-proxy, MIT, pinned by digest; it replaced an HAProxy-based proxy
+  # (GPL-2.0) so everything the install runs is permissively licensed.
   notebook-docker-proxy:
-    build:
-      context: ./docker/socket-proxy
-    image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/docker-socket-proxy:${AGENTSWARMS_VERSION:-local}
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
+    # Its rules, shared with the loopback proxy a host-run app starts.
+    env_file: ./deploy/docker-proxy/rules.env
     environment:
-      # Only the API sections the orchestrator needs: create/inspect/stop/remove
-      # containers, plus read access to images and networks (preflight verifies
-      # the kernel image and network exist). Everything else — exec, volumes,
-      # swarm, secrets, system — stays denied by default.
-      #
-      # These are coarse: with CONTAINERS and POST on, a caller can create a
-      # container with any settings (privileged, host mounts) and pull any
-      # image, which is the host. So what actually guards the socket is who can
-      # reach this proxy: the app, on the internal docker-api network, and
-      # nothing else (VA-40).
-      CONTAINERS: "1"
-      IMAGES: "1"
-      NETWORKS: "1"
-      POST: "1"
+      # Only the app may connect, looked up by name on every request, so an
+      # app recreated with a new address keeps working.
+      SP_ALLOWFROM: agentswarms
+    # Root, to open the socket on any host (its group differs between Docker
+    # Desktop and Linux), with every capability dropped, a read-only file
+    # system and no way to gain privileges. The image holds the binary alone.
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     # No published port, not even on loopback. Docker accepts traffic for a
@@ -162,14 +158,11 @@ services:
     # with 127.0.0.1:2375 here, spark-connect reached the proxy by IP from
     # `default` (measured, R408). An app on the host (`npm run dev`) starts
     # its own proxy instead; DEPLOYMENT.md has the command.
-    # Seen live: the proxy's HAProxy wedged a thread ("ha_stuck_warning" in its
-    # own log) and answered nothing on either address, so every sandbox start
-    # failed with "Cannot reach the Docker socket-proxy" until it was
-    # recreated. A health check makes that state visible — `docker compose ps`
-    # and Observability → Monitoring — rather than discovered from a failed
-    # run; `docker compose restart notebook-docker-proxy` is the fix.
+    # A health check makes a wedged proxy visible — `docker compose ps` and
+    # Observability → Monitoring — rather than discovered from a failed run;
+    # `docker compose restart notebook-docker-proxy` is the fix.
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2375/_ping >/dev/null 2>&1 || exit 1"]
+      test: ["CMD", "/healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -188,25 +181,38 @@ services:
   #
   # Default-deny egress proxy — the kernels' only route to the internet.
   notebook-egress:
-    image: ubuntu/squid:6.6-24.04_beta@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    # The sandboxes' only way out: Smokescreen (MIT) with the app's allow-list
+    # (docker/egress-proxy), which replaced squid (GPL-2.0). It checks each
+    # request's host against the list, resolves it itself and connects to the
+    # address it checked, so a listed name cannot be pointed at a private or
+    # metadata address; it refuses with 407 and says where the list is edited.
+    build:
+      context: ./docker/egress-proxy
+    image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/egress-proxy:${AGENTSWARMS_VERSION:-local}
     # Fixed name so the app can locate and restart it when an administrator
-    # saves a new egress allow-list (squid re-reads ACL files only on start,
-    # and the docker socket proxy deliberately denies `exec`).
+    # saves a new egress allow-list (the proxy reads its list on start, and
+    # the docker socket proxy deliberately denies `exec`).
     #
     # The SAME variable the app reads (egressApply.server.ts), so the two agree
     # by construction. A fixed literal here meant two instances on one host
     # collided on the name — found running a second install beside a first.
     container_name: ${NOTEBOOK_EGRESS_CONTAINER:-agentswarms-notebook-egress}
+    environment:
+      # Lists mode: read the files the app writes; private addresses are
+      # reachable for listed hosts (a LAN or Docker object store is the
+      # ordinary self-hosted case), loopback and link-local never.
+      EGRESS_LISTS_DIR: /etc/agentswarms/egress
     volumes:
-      - ./deploy/notebooks/egress/squid.conf:/etc/squid/squid.conf:ro
-      # The DIRECTORY, not the two ACL files individually. allowed_domains and
+      # The DIRECTORY, not the two list files individually. allowed_domains and
       # allowed_ips are generated (the app rewrites them on every admin save) and
       # therefore untracked — and Docker silently creates a *directory* at a
       # bind-mount source that does not exist. Mounting them by name meant a
       # fresh clone that skipped setup.sh got two directories in its working
-      # tree and a squid that would not start. The directory itself is always
-      # present: squid.conf and the .default templates live in it.
-      - ./deploy/notebooks/egress:/etc/squid/egress:ro
+      # tree and a proxy that would not start. The directory itself is always
+      # present: the .default templates live in it.
+      - ./deploy/notebooks/egress:/etc/agentswarms/egress:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     networks: [default, nb-internal, nb-dev]
     restart: unless-stopped
 
@@ -257,66 +263,68 @@ services:
   # themselves live here. Both are needed, which is why both start: a catalog
   # with nowhere to write is a lakehouse that fails on its first table.
   #
-  # SILO, a maintained fork of the MinIO server (github.com/pgsty/silo,
-  # AGPL-3.0, like MinIO itself), since R418. MinIO stopped publishing images
-  # anyone can pull: Docker Hub's minio/minio is gone and quay.io answers 401
-  # to an anonymous pull, so a fresh install failed here (VA-2026-10-25-35).
-  # SILO keeps the S3 API, the MINIO_* settings, the /minio/health paths and
-  # the on-disk format. Measured on a volume MinIO wrote (multipart objects,
-  # versions, tags, a public bucket, a user, a policy, a service account):
-  # SILO opened it and answered every one identically. The service keeps its
-  # name, `minio`, so `minio:9000` in an existing .env, the `lake-data`
-  # volume and `docker compose up -d` all carry on as they were.
+  # SeaweedFS (github.com/seaweedfs/seaweedfs, Apache-2.0). It replaced SILO,
+  # a fork of MinIO (AGPL-3.0), so that everything the install runs is
+  # permissively licensed. The service keeps its name, `minio`, and port 9000,
+  # so `minio:9000` in an existing .env carries on. Its data is in a new
+  # volume, `object-data`: SeaweedFS cannot read SILO's on-disk format, so an
+  # install that kept tables in `lake-data` copies them across once with
+  # scripts/migrate-object-store.sh (the old volume is never touched).
+  #
+  # Only the S3 API is reachable: every SeaweedFS listener is on loopback, as
+  # its parts have no authentication of their own and its gateway's gRPC port
+  # can add S3 users, and a TCP forwarder in the same image passes port 9000
+  # to S3 alone (docker/object-store). The lake's keys are its admin
+  # identity, and Spark's short-lived, prefix-scoped credentials (STS) are
+  # signed with a key derived from the lake secret.
   #
   # Any S3-compatible store replaces it — AWS S3, R2, GCS — by pointing
   # LAKEHOUSE_S3_* at that instead. This one is here so an install has a
   # working lakehouse without an account anywhere.
   minio:
-    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
+    build:
+      context: ./docker/object-store
+    image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/object-store:${AGENTSWARMS_VERSION:-local}
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${LAKEHOUSE_S3_KEY_ID:-agentswarms}
-      MINIO_ROOT_PASSWORD: ${LAKEHOUSE_S3_SECRET:-agentswarms-lake-dev}
-      # The console is published on loopback only; the API is in-network.
-      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
+      AWS_ACCESS_KEY_ID: ${LAKEHOUSE_S3_KEY_ID:-agentswarms}
+      AWS_SECRET_ACCESS_KEY: ${LAKEHOUSE_S3_SECRET:-agentswarms-lake-dev}
+    # The S3 API on loopback, for an app run on the host and for browsing the
+    # lake with any S3 client.
     ports:
       - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
     volumes:
-      - lake-data:/data
+      - object-data:/data
+    # Nothing it needs beyond a user switch it never makes: no capabilities, and
+    # no way to gain privileges.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
-      # `mc ready local`, the server image's own client (SILO ships it as
-      # mcli with an `mc` alias), so "healthy" means it answers rather than
-      # that a port is open.
+      # The S3 gateway's own readiness path: it answers once the store behind
+      # it does, so "healthy" means it can serve an object.
       #
-      # The grace is wide because the FIRST start formats the pool, and the
-      # first start of an AgentSwarms install is also when eleven other
-      # containers are starting and several images are still building. At
-      # 20s + 5 x 15s a loaded laptop missed it, minio-init refused to run
-      # ("dependency failed to start: container minio is unhealthy") and the
-      # install stopped with no bucket. Idle, it is ready in about 30s.
-      test: ["CMD", "mc", "ready", "local"]
+      # The grace is wide because the first start of an AgentSwarms install
+      # is also when eleven other containers are starting and several images
+      # are still building; minio-init waits for it.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/healthz >/dev/null 2>&1 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 20
       start_period: 60s
 
-  # One-shot: create the bucket. Nothing in the app creates it — a missing
-  # bucket surfaces as a write error on the first table, which is a poor way to
-  # learn that a container never ran.
+  # One-shot: create the bucket, with a signed S3 request. Nothing in the app
+  # creates it — a missing bucket surfaces as a write error on the first
+  # table, which is a poor way to learn that a container never ran.
   minio-init:
-    # SILO's client, the fork of mc that goes with the server above.
-    image: pgsty/mc:RELEASE.2026-10-26T00-00-00Z@sha256:ce62c9053c69ce12a527a322345b5ad9f44b5f8a7b8189f82e516f2e3f30f1d8
+    image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/object-store:${AGENTSWARMS_VERSION:-local}
     depends_on:
       minio: { condition: service_healthy }
-    # MC_HOST_<alias> is mc's own way to carry a target's credentials. The first
-    # version ran `mc alias set …` through a folded shell string, where YAML
-    # turned the line continuations into spaces and mc read the access key as a
-    # command: "agentswarms: command not found", and no bucket.
     environment:
-      MC_HOST_lake: http://${LAKEHOUSE_S3_KEY_ID:-agentswarms}:${LAKEHOUSE_S3_SECRET:-agentswarms-lake-dev}@minio:9000
-    entrypoint: ["mc", "mb", "--ignore-existing", "lake/lakehouse"]
+      S3_KEY_ID: ${LAKEHOUSE_S3_KEY_ID:-agentswarms}
+      S3_SECRET: ${LAKEHOUSE_S3_SECRET:-agentswarms-lake-dev}
+    # 200 created it; 409 says it is already there, which is the case on every
+    # start after the first. Anything else fails the one-shot.
+    entrypoint: ["/bin/sh", "/etc/agentswarms/objectstore/create-bucket.sh"]
     restart: "no"
 
   # ── Qdrant vector store ───────────────────────
@@ -662,6 +670,9 @@ networks:
 
 volumes:
   lakehouse-catalog-data:
+  # SILO's data, from before SeaweedFS: kept and never written. scripts/
+  # migrate-object-store.sh copies it into object-data once.
   lake-data:
+  object-data:
   spark-ivy:
   qdrant-data:

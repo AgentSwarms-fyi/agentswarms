@@ -62,8 +62,8 @@ else the instance default, through the same channel as every other model call.
 
 ```bash
 pip install -r requirements.txt
-# LibreOffice (Impress + Writer + Calc) and poppler must be on PATH for slide
-# images, Excel recalc, and thumbnails. On Debian/Ubuntu:
-#   apt-get install libreoffice-impress libreoffice-writer libreoffice-calc poppler-utils
+# LibreOffice (Impress + Writer + Calc) must be on PATH for slide images,
+# Excel recalc and thumbnails, and resvg for diagrams. On Debian/Ubuntu:
+#   apt-get install libreoffice-impress libreoffice-writer libreoffice-calc resvg
 uvicorn app:app --host 0.0.0.0 --port 8099
 ```

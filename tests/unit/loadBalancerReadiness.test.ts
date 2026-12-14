@@ -5,34 +5,36 @@ import { describe, expect, it } from "vitest";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
-/** The squid rules from the Compose file and from the Kubernetes ConfigMap copy. */
-function squidCopies(): [string, string][] {
-  const k8s = read("deploy/k8s/notebooks/notebook-runtime.yaml");
-  const conf = k8s.slice(k8s.indexOf("squid.conf: |"), k8s.indexOf("allowed_domains: |"));
-  return [
-    ["deploy/notebooks/egress/squid.conf", read("deploy/notebooks/egress/squid.conf")],
-    ["deploy/k8s/notebooks/notebook-runtime.yaml", conf],
-  ];
-}
+describe("the egress proxy refuses loopback and link-local whatever is allowed", () => {
+  // One proxy image everywhere (docker/egress-proxy); its rules are aclgen's.
+  // Compose and the Kubernetes manifest run it on their lists, the chart and
+  // ECS pull theirs from the app.
+  const aclgen = read("docker/egress-proxy/aclgen/main.go");
+  const always = aclgen.slice(
+    aclgen.indexOf("var alwaysDenied"),
+    aclgen.indexOf("var privateRanges"),
+  );
 
-describe("squid refuses loopback and link-local before anything is allowed", () => {
-  for (const [where, conf] of squidCopies()) {
-    it(`${where}: the metadata range is refused, whatever an allowed domain resolves to`, () => {
-      const acl = conf.match(/acl blocked_dst dst ([^\n]+)/)?.[1] ?? "";
-      for (const range of ["127.0.0.0/8", "169.254.0.0/16", "::1", "fe80::/10"]) {
-        expect(acl, range).toContain(range);
-      }
-      const deny = conf.indexOf("http_access deny blocked_dst");
-      expect(deny).toBeGreaterThan(-1);
-      expect(deny).toBeLessThan(conf.indexOf("http_access allow allowed_domains"));
-      expect(deny).toBeLessThan(conf.indexOf("http_access allow allowed_ips"));
-    });
+  it("refuses the metadata range, even for a listed address or an allowed domain", () => {
+    for (const range of ["127.0.0.0/8", "169.254.0.0/16", "::1/128", "fe80::/10"]) {
+      expect(always, range).toContain(`"${range}"`);
+    }
+    // Rendered as deny_ranges, which an allowed domain's address cannot pass.
+    expect(aclgen).toMatch(/list\("deny_ranges", res\.DenyRanges\)/);
+  });
 
-    it(`${where}: a LAN object store (192.168/16, 10/8) is NOT refused — that is the self-hosted case`, () => {
-      const acl = conf.match(/acl blocked_dst dst ([^\n]+)/)?.[1] ?? "";
-      expect(acl).not.toMatch(/192\.168|10\.0\.0\.0|172\.16/);
-    });
-  }
+  it("does NOT refuse a LAN object store (192.168/16, 10/8) on Compose — that is the self-hosted case", () => {
+    expect(always).not.toMatch(/192\.168|10\.0\.0\.0|172\.16/);
+    expect(aclgen).toContain(
+      'var privateRanges = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}',
+    );
+    expect(read("docker/egress-proxy/egress-proxy.sh")).toContain(
+      'PRIVATE="${EGRESS_PRIVATE_RANGES:-allow}"',
+    );
+    for (const f of ["docker-compose.yml", "deploy/k8s/notebooks/notebook-runtime.yaml"]) {
+      expect(read(f), f).toMatch(/EGRESS_LISTS_DIR/);
+    }
+  });
 });
 
 describe("the notebook gateway behind a load balancer", () => {

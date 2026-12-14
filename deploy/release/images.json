@@ -37,12 +37,12 @@
       "smoke": "deploy/release/smoke/notebook-gateway.sh"
     },
     {
-      "name": "docker-socket-proxy",
-      "title": "Least-privilege Docker API proxy",
-      "context": "docker/socket-proxy",
-      "dockerfile": "docker/socket-proxy/Dockerfile",
-      "compose": "notebook-docker-proxy",
-      "smoke": "deploy/release/smoke/docker-socket-proxy.sh"
+      "name": "object-store",
+      "title": "Lakehouse object store (S3)",
+      "context": "docker/object-store",
+      "dockerfile": "docker/object-store/Dockerfile",
+      "compose": "minio",
+      "smoke": "deploy/release/smoke/object-store.sh"
     },
     {
       "name": "docgen",
@@ -62,10 +62,10 @@
     },
     {
       "name": "egress-proxy",
-      "title": "Sandbox egress proxy that pulls its allow-list (AWS)",
+      "title": "Sandbox egress proxy (Compose reads the app's list; ECS and EKS pull it)",
       "context": "docker/egress-proxy",
       "dockerfile": "docker/egress-proxy/Dockerfile",
-      "compose": null,
+      "compose": "notebook-egress",
       "smoke": "deploy/release/smoke/egress-proxy.sh"
     }
   ]

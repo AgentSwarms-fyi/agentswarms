@@ -989,10 +989,12 @@ kubectl apply -f deploy/k8s/notebooks/notebook-runtime.yaml
 kubectl -n agentswarms patch secret agentswarms-env --type merge -p "{\"stringData\":{\"NOTEBOOK_RUNTIME_BACKEND\":\"k8s\",\"NOTEBOOK_RUNTIME_IMAGE\":\"$REGISTRY/notebook-runtime:$TAG\"}}"
 ```
 
-The sandbox reaches the internet through a squid proxy whose allow-list is a
-ConfigMap. Under Compose the app rewrites it; on Kubernetes it cannot, so
-add the lake's host by hand or the first training job fails with DuckDB's
-misleading "Authentication Failure":
+The sandbox reaches the internet through the egress proxy (`docker/egress-proxy`),
+whose allow-list is a ConfigMap. Under Compose the app rewrites it; on Kubernetes
+it cannot, so add the lake's host by hand and restart the proxy, or the first
+training job fails with DuckDB's misleading "Authentication Failure". A bucket
+named in the host (`my-bucket.s3.eu-west-1.amazonaws.com`) is listed by itself:
+`s3.eu-west-1.amazonaws.com` is a public suffix and covers no subdomain.
 
 ```bash
 kubectl -n agentswarms-notebooks edit configmap notebook-egress
@@ -1627,7 +1629,7 @@ Three things to set for a cluster that trains:
    `NOTEBOOK_RUNTIME_BACKEND=k8s` in the app Secret. Training, prediction and
    ETL all run as Jobs there.
 2. **The egress ConfigMap must admit the object store.** Under Compose the app
-   rewrites the squid allow-list itself; on Kubernetes it cannot, so add the
+   rewrites the egress allow-list itself; on Kubernetes it cannot, so add the
    host of `LAKEHOUSE_S3_ENDPOINT` to `allowed_domains` (or `allowed_ips`) and
    restart the proxy. The first training job otherwise fails with DuckDB's
    misleading "Authentication Failure", and the app log says which host to add.
@@ -2475,12 +2477,11 @@ otherwise have to be on call for.
 Table data lives here, so it needs durability rather than replicas. S3, GCS,
 R2 and Azure Blob (as an S3 endpoint) are all durable by design.
 
-**MinIO in single-node mode is not**, and neither is the bundled SILO (a
-maintained MinIO fork, since R418), which is one: one disk on one host, what a
-local development box typically runs beside the Compose stack. It is right for
-development and wrong for production. Either run SILO or MinIO in distributed
-mode across four or more drives, or point `LAKEHOUSE_S3_ENDPOINT` at a cloud
-object store.
+**A single-node store is not**, and the bundled one (SeaweedFS, one process
+on one disk) is single-node: what a local development box typically runs
+beside the Compose stack. It is right for development and wrong for
+production. Either run a distributed S3 store across several drives and hosts,
+or point `LAKEHOUSE_S3_ENDPOINT` at a cloud object store.
 
 #### Per deployment model
 
@@ -2878,14 +2879,14 @@ registry, mirror by digest and keep the `@sha256:` suffix. If you override
 `SPARK_IMAGE`, keep its major.minor equal to the Connect server's.
 
 The images this repository builds pin their bases the same way, in each
-Dockerfile's `FROM` (R406). That includes the Docker socket proxy: since R407
-it is built here (`docker/socket-proxy/`) from Tecnativa's release, pinned by
-digest, with Alpine's security updates applied. The upstream image is rebuilt
-only when Tecnativa cuts a release, and between releases it falls behind: its
-v0.5.0 still shipped an OpenSSL with four fixable criticals. So
-`docker compose up -d --build` rebuilds the proxy too, and
-`.github/workflows/image-scan.yml` builds and scans it every week with the
-other five.
+Dockerfile's `FROM` (R406).
+
+The Docker socket proxy is socket-proxy (MIT), pinned by digest like the other
+third-party images. It is a single static binary on an empty base, so there
+are no operating-system packages in it to fall behind. Its rules, which paths
+and methods the app may use, are in `deploy/docker-proxy/rules.env`. It runs
+with every Linux capability dropped, a read-only file system and no way to
+gain privileges, and it refuses any container that would mount the host.
 
 ### Document renderer (Deep-mode Office exports)
 
@@ -3033,9 +3034,10 @@ Security model, scaling (Docker single-host vs. K8s pod-per-session), and the
 full test matrix: [DEVELOPER_WORKSPACE_RUNTIME.md](./DEVELOPER_WORKSPACE_RUNTIME.md).
 
 **Only the app can reach the Docker socket proxy** (VA-40, R408). The proxy
-lets its caller create containers with any settings, so whoever reaches it
-controls the host. It sits on the internal `docker-api` network with the app
-and nothing else, and it publishes no port. Docker accepts traffic for a
+lets its caller create containers, so whoever reaches it comes close to
+controlling the host, even with host mounts refused. It sits on the internal
+`docker-api` network with the app and nothing else, accepts connections from
+the app's address alone, and publishes no port. Docker accepts traffic for a
 published port from every non-internal network: with `127.0.0.1:2375` mapped,
 `spark-connect` reached the proxy by its IP from `default`.
 
@@ -3047,12 +3049,15 @@ on a development machine only:
 ```bash
 docker run -d --name agentswarms-dev-docker-proxy -p 127.0.0.1:2375:2375 \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
-  -e CONTAINERS=1 -e IMAGES=1 -e NETWORKS=1 -e POST=1 \
-  ghcr.io/agentswarms-fyi/docker-socket-proxy:local
+  --env-file deploy/docker-proxy/rules.env -e SP_ALLOWFROM=0.0.0.0/0 \
+  --user 0:0 --cap-drop ALL --read-only --security-opt no-new-privileges:true \
+  wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
 ```
 
-(The image Compose built; with `AGENTSWARMS_VERSION` set, use that version
-instead of `local`.)
+It takes Compose's rules from `deploy/docker-proxy/rules.env`: the same paths
+and methods, no bind mounts. Published on loopback only, it accepts any client
+address, because the host reaches it through Docker's gateway, whose address
+differs between machines.
 
 The app tries `http://127.0.0.1:2375` after the service name, so nothing needs
 configuring. `docker rm -f agentswarms-dev-docker-proxy` stops it.
@@ -3064,11 +3069,12 @@ connection but did not answer" means the proxy is up and the Docker daemon
 behind it is slow or stuck. Two causes of that, both seen live: a daemon
 busy with an image build or pull on the same host, where `/_ping` took 13 s
 (the app now waits 10 s, `DOCKER_PROXY_PING_TIMEOUT_MS`, and a retry a
-minute later succeeds); and the proxy's HAProxy wedging, where it logged
-`ha_stuck_warning` and answered nothing on either address while `docker ps`
-still said `Up`. The compose service carries a health check, so a wedge
-shows as `unhealthy` in `docker compose ps` and on Admin →
-Monitoring; the fix is a restart:
+minute later succeeds); and the old HAProxy-based proxy wedging, where it
+logged `ha_stuck_warning` and answered nothing on either address while
+`docker ps` still said `Up`. The proxy now is socket-proxy, whose watchdog
+stops it when the Docker daemon stops answering, so Compose restarts it. The
+compose service also carries a health check, so a wedge shows as `unhealthy`
+in `docker compose ps` and on Admin → Monitoring; the fix is a restart:
 
 ```bash
 docker compose restart notebook-docker-proxy
@@ -3146,8 +3152,7 @@ arm64, signed (Sigstore) and with an SBOM and build provenance (R469):
 - `db-migrate`: the migrations, run as a one-off task before the app starts
   (`deploy`: migrate under a lock, then create the first admin with a confirmed
   address; `bootstrap`: set a plain PostgreSQL up for Supabase, once);
-- `notebook-runtime`, `notebook-gateway`, `docker-socket-proxy`, `docgen` and
-  `js-sandbox`;
+- `notebook-runtime`, `notebook-gateway`, `docgen` and `js-sandbox`;
 - `egress-proxy`: the sandboxes' proxy on ECS and EKS, which fetches its
   allow-list from the app.
 
@@ -3210,12 +3215,17 @@ and is a no-op when there is nothing to do. On Kubernetes,
 StatefulSet. Run them before applying the manifests. See
 [KNOWLEDGE_BASES.md](./KNOWLEDGE_BASES.md#upgrading-the-bundled-qdrant).
 
-**The object store moves to SILO by itself.** Since R418 the `minio` service
-runs SILO, a maintained MinIO fork, because MinIO's own images can no longer be
-pulled. Same service name, same volume, same settings and on-disk format:
-`docker compose up -d` recreates the container on the new image and the data
-is there. Nothing to run first. See
-[LAKEHOUSE.md](./LAKEHOUSE.md#the-bundled-object-store-is-silo).
+**The object store moves to SeaweedFS; copy your tables once.** The `minio`
+service now runs SeaweedFS (Apache-2.0) instead of SILO (AGPL-3.0). Same
+service name, port and settings, but a new volume, `object-data`, because
+SeaweedFS cannot read SILO's format. After `docker compose up -d`, an install
+that kept tables in the bundled store runs
+`bash scripts/migrate-object-store.sh` once: it copies every object from the
+old volume, `lake-data`, checks each byte for byte, and leaves the old volume
+as it was. Until then, tables written before the upgrade do not open. An
+install whose lake is in S3, R2, GCS or its own MinIO has nothing to do. On
+Kubernetes, see `deploy/k8s/app/migrate-object-store.yaml`. Details:
+[LAKEHOUSE.md](./LAKEHOUSE.md#the-bundled-object-store-is-seaweedfs).
 
 **An older `.env` gets the vector store wired.** An `.env` made before
 2026-09-15 has no `QDRANT_URL` or `VECTOR_STORE`, so the bundled Qdrant ran

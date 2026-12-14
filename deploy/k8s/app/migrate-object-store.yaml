@@ -1,0 +1,111 @@
+# Copy the lake's objects from the old object store's claim into the new
+# store, once, after upgrading to the release that runs SeaweedFS. Not applied
+# by setup-k8s.sh: an install that never ran the old store has nothing to copy.
+#
+# Before: the old StatefulSet is gone with its claim kept
+#   kubectl -n agentswarms delete sts minio --cascade=orphan
+# and services.yaml is applied, so `minio` is the new store on `objects-minio-0`.
+#
+#   kubectl -n agentswarms apply -f deploy/k8s/app/migrate-object-store.yaml
+#   kubectl -n agentswarms logs -f job/migrate-object-store -c copy
+#
+# SILO runs once more on the old claim, `data-minio-0`, as a sidecar that stops
+# with the Job; rclone (MIT) copies every bucket into the new store and then
+# compares every object byte for byte. The old claim is kept; delete it once
+# the lakehouse reads its tables:
+#   kubectl -n agentswarms delete pvc data-minio-0
+# Needs Kubernetes 1.29 or later (sidecar containers).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-object-store
+  namespace: agentswarms
+  labels:
+    app.kubernetes.io/name: agentswarms
+    app.kubernetes.io/component: object-store-migration
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agentswarms
+        app.kubernetes.io/component: object-store-migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # The old store, on its own data, reachable from this pod alone.
+        - name: old-store
+          image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
+          restartPolicy: Always
+          args: ["server", "/data", "--address", "127.0.0.1:9100"]
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_KEY_ID }
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_SECRET }
+          startupProbe:
+            httpGet: { path: /minio/health/ready, port: 9100, host: 127.0.0.1 }
+            periodSeconds: 3
+            failureThreshold: 60
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: old
+              mountPath: /data
+      containers:
+        - name: copy
+          image: rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              rclone size old: &&
+              rclone copy old: new: --checksum --transfers 4 --stats 30s --stats-one-line &&
+              rclone check old: new: --one-way --download &&
+              echo "Copied and checked. The old claim data-minio-0 is kept."
+          env:
+            - name: RCLONE_CONFIG_OLD_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_OLD_PROVIDER
+              value: Minio
+            - name: RCLONE_CONFIG_OLD_ENDPOINT
+              value: http://127.0.0.1:9100
+            - name: RCLONE_CONFIG_OLD_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_KEY_ID }
+            - name: RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_SECRET }
+            - name: RCLONE_CONFIG_NEW_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_NEW_PROVIDER
+              value: SeaweedFS
+            - name: RCLONE_CONFIG_NEW_ENDPOINT
+              value: http://minio:9000
+            - name: RCLONE_CONFIG_NEW_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_KEY_ID }
+            - name: RCLONE_CONFIG_NEW_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_SECRET }
+            - name: RCLONE_CONFIG
+              value: /tmp/rclone.conf
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "1", memory: "512Mi" }
+      volumes:
+        - name: old
+          persistentVolumeClaim:
+            claimName: data-minio-0

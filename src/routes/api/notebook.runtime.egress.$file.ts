@@ -2,7 +2,7 @@
 //
 // On ECS and EKS the app can neither write into the proxy's files nor restart
 // it, so docker/egress-proxy fetches allowed_domains and allowed_ips from here
-// every half minute and has squid re-read them on change. The files are the
+// every half minute and restarts its proxy on them when they change. The files are the
 // ones the Compose path writes, rendered by the same code from the same
 // setting.
 //

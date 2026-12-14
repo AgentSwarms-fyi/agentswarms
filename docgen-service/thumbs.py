@@ -11,7 +11,7 @@ import os
 import subprocess
 import tempfile
 
-from pdf2image import convert_from_path
+from raster import pdf_pages
 
 
 def office_first_thumb(data: bytes, suffix: str, dpi: int = 96) -> str | None:
@@ -32,7 +32,7 @@ def office_first_thumb(data: bytes, suffix: str, dpi: int = 96) -> str | None:
         if not os.path.exists(pdf):
             return None
         try:
-            pages = convert_from_path(pdf, dpi=dpi, first_page=1, last_page=1)
+            pages = pdf_pages(pdf, dpi=dpi, last=1)
         except Exception:
             return None
         if not pages:

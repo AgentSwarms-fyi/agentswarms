@@ -40,8 +40,13 @@ RUN npm run build
 # Drop the dev dependencies, and prove nothing the server imports went with
 # them: a runtime import of a dev-only package would otherwise pass the build
 # and fail the first request that reaches it (scripts/check-runtime-imports).
+# Then lightningcss (MPL-2.0), a CSS compiler the build used: it arrives
+# through the framework's build plugin, a production dependency, so the prune
+# keeps it, and nothing at run time loads it (about 40 MB of native binaries).
+# The second check runs after it, so a server that did import it fails here.
 RUN node scripts/check-runtime-imports.mjs --record /tmp/runtime-imports.json \
  && npm prune --omit=dev \
+ && find node_modules -type d \( -name lightningcss -o -name 'lightningcss-*' \) -prune -exec rm -rf {} + \
  && node scripts/check-runtime-imports.mjs --verify /tmp/runtime-imports.json
 
 # ── runtime ──────────────────────────────────────────────────────────────────

@@ -10,12 +10,12 @@ FROM python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a7
 # LibreOffice components: Impress (pptx→pdf for the verify loop), Writer
 # (docx→pdf thumbnails) and Calc (xlsx formula recalc + thumbnails). Without
 # Writer/Calc, soffice loads .pptx but reports "source file could not be loaded"
-# for .docx/.xlsx. Plus poppler (pdf→png), cairo/pango (SVG rasterisation for
-# diagrams), and fonts.
+# for .docx/.xlsx. Plus resvg (diagram SVG to PNG; Apache-2.0 OR MIT) and
+# fonts. PDF pages become images through pypdfium2 (requirements.txt). Both
+# replaced copyleft tools: CairoSVG (LGPL-3.0) and poppler (GPL-2.0).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-impress libreoffice-writer libreoffice-calc libreoffice-core \
-      libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 \
-      poppler-utils fonts-dejavu fonts-liberation fontconfig \
+      resvg fonts-dejavu fonts-liberation fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

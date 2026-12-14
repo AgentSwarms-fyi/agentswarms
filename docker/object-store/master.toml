@@ -1,0 +1,12 @@
+# How many volumes SeaweedFS's master makes at a time for a bucket.
+#
+# Each bucket is a collection with volumes of its own, and the store has as
+# many volume slots as free disk divided by the volume size. The stock growth
+# makes seven at once: on this install's first test it took a few buckets to
+# use every slot, and the next upload failed with "no free volumes left". One
+# at a time, with 1 GB volumes (start.sh), leaves a slot per gigabyte free.
+[master.volume_growth]
+copy_1 = 1
+copy_2 = 2
+copy_3 = 3
+copy_other = 1

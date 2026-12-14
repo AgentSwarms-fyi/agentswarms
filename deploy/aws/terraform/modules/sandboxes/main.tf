@@ -138,7 +138,7 @@ resource "aws_vpc_security_group_egress_rule" "egress_out" {
   from_port         = tonumber(each.value)
   to_port           = tonumber(each.value)
   ip_protocol       = "tcp"
-  description       = "what the squid Safe_ports allow"
+  description       = "web and object-store ports, all a sandbox reaches"
 }
 
 resource "aws_vpc_security_group_egress_rule" "egress_dns" {

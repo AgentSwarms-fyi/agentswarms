@@ -170,6 +170,7 @@ import { listWarehouseConnections } from "@/utils/warehouse.functions";
 import { listSaasConnections } from "@/utils/saas.functions";
 import { SAAS_TARGETS, isWritableVendor, type SaasTargetVendor } from "@/lib/saasTargets";
 import { useSingleFlight } from "@/lib/singleFlight";
+import { explainEtlError } from "@/utils/etl/explainError";
 import type { WarehouseConnectionSummary } from "@/utils/warehouse/types";
 import {
   cancelEtlRunFn,
@@ -3652,8 +3653,13 @@ function RunsTab({
                     </span>
                   )}
                   {r.error && (
-                    <span className="max-w-xs truncate text-xs text-red-500">
-                      {lastErrorLine(r.error)}
+                    // The cause in words when it is a known one, as the Runs
+                    // page shows it; the raw last line stays on hover and in Logs.
+                    <span
+                      className="max-w-xs truncate text-xs text-red-500"
+                      title={lastErrorLine(r.error)}
+                    >
+                      {explainEtlError(r.error)?.summary ?? lastErrorLine(r.error)}
                     </span>
                   )}
                   <div className="ml-auto flex items-center gap-1">

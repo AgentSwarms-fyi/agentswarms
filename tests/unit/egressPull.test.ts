@@ -27,6 +27,7 @@ import {
   egressPullMode,
   egressPullTokenMatches,
   ensurePlatformEgress,
+  platformEgressHosts,
 } from "@/utils/notebookRuntime/egressApply.server";
 import { renderEgressAllowlist, renderEgressIpAllowlist } from "@/utils/notebookRuntime/egress";
 
@@ -141,35 +142,99 @@ describe("saving the list in pull mode", () => {
   });
 });
 
-describe("the proxy's side", () => {
-  const conf = readFileSync("docker/egress-proxy/squid.conf", "utf8");
-  const rules = conf
-    .split("\n")
-    .filter((l) => l.startsWith("http_access"))
-    .map((l) => l.trim());
-  const sh = readFileSync("docker/egress-proxy/egress-proxy.sh", "utf8");
+describe("the deployment's own hosts", () => {
+  it("adds a MinIO-style endpoint as it is, and a raw address alone", () => {
+    expect(
+      platformEgressHosts({
+        LAKEHOUSE_S3_ENDPOINT: "http://192.168.1.85:19000",
+        LAKEHOUSE_DATA_URL: "s3://lakehouse/main",
+        LAKEHOUSE_S3_URL_STYLE: "path",
+      }),
+    ).toEqual(["http://192.168.1.85:19000"]);
+    expect(
+      platformEgressHosts({
+        LAKEHOUSE_S3_ENDPOINT: "http://192.168.1.85:19000",
+        LAKEHOUSE_DATA_URL: "s3://lakehouse/main",
+      }),
+    ).toEqual(["http://192.168.1.85:19000"]);
+  });
 
-  it("refuses metadata first, lets listed IPs through, then refuses every other private address", () => {
-    expect(rules).toEqual([
-      "http_access deny CONNECT !SSL_ports",
-      "http_access deny !Safe_ports",
-      "http_access deny blocked_dst",
-      "http_access allow allowed_ips",
-      "http_access deny private_dst",
-      "http_access allow allowed_domains",
-      "http_access deny all",
+  it("adds the bucket's own host when requests name it, since a public suffix covers no subdomain", () => {
+    // AWS, as ECS and EKS deploy it: no endpoint, vhost requests. The proxy
+    // allows s3.<region>.amazonaws.com exactly (a public suffix), so the
+    // bucket host must be listed by itself or the lake is refused.
+    expect(
+      platformEgressHosts({
+        LAKEHOUSE_DATA_URL: "s3://acme-lake/main",
+        LAKEHOUSE_S3_REGION: "eu-west-1",
+        LAKEHOUSE_S3_URL_STYLE: "vhost",
+      }),
+    ).toEqual(["s3.eu-west-1.amazonaws.com", "acme-lake.s3.eu-west-1.amazonaws.com"]);
+    expect(
+      platformEgressHosts({ LAKEHOUSE_DATA_URL: "s3://acme-lake", AWS_REGION: "us-west-2" }),
+    ).toEqual(["s3.us-west-2.amazonaws.com", "acme-lake.s3.us-west-2.amazonaws.com"]);
+    // A named endpoint in vhost style: the bucket under it.
+    expect(
+      platformEgressHosts({
+        LAKEHOUSE_S3_ENDPOINT: "https://s3.eu-central-1.amazonaws.com",
+        LAKEHOUSE_DATA_URL: "s3://acme-lake/main",
+      }),
+    ).toEqual(["https://s3.eu-central-1.amazonaws.com", "acme-lake.s3.eu-central-1.amazonaws.com"]);
+  });
+
+  it("adds nothing for a lake that is not in an object store", () => {
+    expect(platformEgressHosts({})).toEqual([]);
+    expect(platformEgressHosts({ LAKEHOUSE_DATA_URL: "/data/lake" })).toEqual([]);
+  });
+
+  it("renders the bucket host as a list entry the proxy reads", () => {
+    const hosts = platformEgressHosts({
+      LAKEHOUSE_DATA_URL: "s3://acme-lake/main",
+      LAKEHOUSE_S3_REGION: "eu-west-1",
+    });
+    expect(renderEgressAllowlist(hosts)).toContain(".acme-lake.s3.eu-west-1.amazonaws.com");
+  });
+});
+
+describe("the proxy's side", () => {
+  // The rules are aclgen's (Go, tested with `go test` in the image build and
+  // by deploy/release/smoke/egress-proxy.sh against the real binary); these
+  // hold the parts the app's behaviour depends on in place.
+  const aclgen = readFileSync("docker/egress-proxy/aclgen/main.go", "utf8");
+  const sh = readFileSync("docker/egress-proxy/egress-proxy.sh", "utf8");
+  const list = (name: string) => {
+    const m = new RegExp(`var ${name} = (?:mustPrefixes\\(|\\[\\]string\\{)([^)}]*)`).exec(aclgen);
+    return [...(m?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  };
+
+  it("refuses metadata always, and every other private address in pull mode unless listed by IP", () => {
+    for (const r of [
+      "127.0.0.0/8",
+      "169.254.0.0/16",
+      "::1/128",
+      "fe80::/10",
+      "fd00:ec2::254/128",
+    ]) {
+      expect(list("alwaysDenied"), r).toContain(r);
+    }
+    expect(list("pullDenied")).toEqual([
+      "10.0.0.0/8",
+      "172.16.0.0/12",
+      "192.168.0.0/16",
+      "100.64.0.0/10",
+      "fc00::/7",
     ]);
-    expect(conf).toMatch(/acl blocked_dst dst 127\.0\.0\.0\/8 169\.254\.0\.0\/16/);
-    expect(conf).toMatch(
-      /acl private_dst dst 10\.0\.0\.0\/8 172\.16\.0\.0\/12 192\.168\.0\.0\/16 100\.64\.0\.0\/10/,
-    );
+    // Pulling means deny; a listed address's own rules are more specific.
+    expect(sh).toContain('PRIVATE="${EGRESS_PRIVATE_RANGES:-deny}"');
+    expect(aclgen).toContain("most_specific_ip_rules: true");
   });
 
   it("fetches both lists before moving either, and keeps what it has on a failure", () => {
     const pull = sh.slice(sh.indexOf("pull() {"), sh.indexOf("\n}\n", sh.indexOf("pull() {")));
     expect(pull.indexOf('if ! fetch "$name"')).toBeLessThan(pull.indexOf("mv -f"));
     expect(pull).toContain("return 2");
-    expect(sh).toContain("squid -k reconfigure");
+    // A changed list is re-rendered and the proxy restarted on it.
+    expect(sh).toMatch(/render[\s\S]*kill -TERM "\$pid"[\s\S]*serve &/);
     // Straight to the app, never through a proxy of its own.
     expect(sh).toContain("--noproxy '*'");
   });

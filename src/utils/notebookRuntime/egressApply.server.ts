@@ -1,12 +1,12 @@
 // Applying the notebook egress allow-list to the running proxy.
 //
 // The allow-list has always been stored in notebook_runtime_settings and
-// editable in Admin → Developer runtime, but nothing ever read it: the squid
-// container mounts a file baked into the repo, so adding github.com in the UI
+// editable in Admin → Developer runtime, but nothing ever read it: the proxy
+// container mounted a file baked into the repo, so adding github.com in the UI
 // silently did nothing and `pip install git+https://…` kept failing. A settings
 // field that looks like it works and doesn't is worse than no field at all.
 //
-// This writes the operator's list to the file squid actually reads and restarts
+// This writes the operator's list to the files the proxy reads and restarts
 // the proxy so it takes effect. Every failure path returns a REASON rather than
 // swallowing it, so the UI can say "saved, but not applied because …" instead of
 // implying success.
@@ -22,15 +22,42 @@ import { renderEgressAllowlist, renderEgressIpAllowlist } from "./egress";
  *
  * The lakehouse object store is the case that proves the need: an ETL
  * lakehouse node reads and writes Parquet over S3 from inside a kernel, and
- * when that endpoint is a raw IP — the norm for a self-hosted MinIO — squid
- * denies it with a 403 that DuckDB reports as "Authentication Failure ...
+ * when that endpoint is a raw IP — the norm for a self-hosted MinIO — the
+ * proxy refuses it, which DuckDB reports as "Authentication Failure ...
  * credentials did not work". That message sends you hunting a credential bug
  * which does not exist, exactly the misdirection this module exists to stop.
+ *
+ * The bucket's own host too, when requests name it (vhost style, the AWS
+ * default). The proxy never stretches a rule over a public suffix, and
+ * `s3.<region>.amazonaws.com` is one, so listing it covers that host only,
+ * not `<bucket>.s3.<region>.amazonaws.com`. With no endpoint set, the store is
+ * AWS S3 in the lake's region (ECS and EKS deploy it so).
  */
-export function platformEgressHosts(): string[] {
+export function platformEgressHosts(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
   const out: string[] = [];
-  const endpoint = process.env.LAKEHOUSE_S3_ENDPOINT?.trim();
-  if (endpoint) out.push(endpoint);
+  const endpoint = env.LAKEHOUSE_S3_ENDPOINT?.trim();
+  const bucket = /^s3a?:\/\/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])(?:\/|$)/i
+    .exec(env.LAKEHOUSE_DATA_URL?.trim() ?? "")?.[1]
+    ?.toLowerCase();
+  const vhost = (env.LAKEHOUSE_S3_URL_STYLE?.trim().toLowerCase() || "vhost") === "vhost";
+  if (endpoint) {
+    out.push(endpoint);
+    let host = "";
+    try {
+      host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(endpoint) ? endpoint : `https://${endpoint}`)
+        .hostname;
+    } catch {
+      /* not a URL: the entry above is judged on its own */
+    }
+    const isAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
+    if (bucket && vhost && host && !isAddress) out.push(`${bucket}.${host}`);
+  } else if (bucket) {
+    const region = env.LAKEHOUSE_S3_REGION?.trim() || env.AWS_REGION?.trim() || "us-east-1";
+    out.push(`s3.${region}.amazonaws.com`);
+    if (vhost) out.push(`${bucket}.s3.${region}.amazonaws.com`);
+  }
   return out;
 }
 
@@ -46,12 +73,12 @@ export type EgressApplyResult = {
   hosts?: number;
 };
 
-/** Path squid reads its dstdomain list from, as mounted into THIS container. */
+/** Where the proxy's domain list is written, as mounted into THIS container. */
 function allowlistPath(): string {
   return process.env.NOTEBOOK_EGRESS_ALLOWLIST_PATH || "/etc/agentswarms/egress/allowed_domains";
 }
 
-/** Container name (or id) of the squid proxy, for the reload. */
+/** Container name (or id) of the egress proxy, for the reload. */
 function proxyContainer(): string {
   return process.env.NOTEBOOK_EGRESS_CONTAINER || "agentswarms-notebook-egress";
 }
@@ -64,11 +91,11 @@ function dockerBase(): string {
 }
 
 /**
- * Restart the proxy so it re-reads the ACL file.
+ * Restart the proxy so it re-reads the lists.
  *
- * Squid caches ACL files at (re)configure time, and the docker socket proxy
- * deliberately denies `exec` — so `squid -k reconfigure` isn't available to us.
- * A restart is the blunt option that IS permitted, and an admin settings save
+ * The proxy renders its rules from the lists when it starts, and the docker
+ * socket proxy deliberately denies `exec`, so nothing can ask it to reload in
+ * place. A restart is the option that IS permitted, and an admin settings save
  * is a fine moment to drop idle proxy connections.
  */
 async function restartProxy(): Promise<{ ok: boolean; reason?: string }> {
@@ -158,7 +185,7 @@ export async function applyEgressAllowlist(hosts: string[]): Promise<EgressApply
  *
  * The allow-list used to reach the proxy only when an administrator saved
  * the runtime settings. Configure the lakehouse afterwards and every sandbox
- * that read Parquet got a 403 from squid, which DuckDB reports as
+ * that read Parquet was refused by the proxy, which DuckDB reports as
  * "Authentication Failure ... credentials did not work" — a credential hunt
  * for a bug that is not there. Called at job start; a no-op (no write, no
  * proxy restart) when the rendered files already match, so a running job is
@@ -231,7 +258,7 @@ export function egressPullMode(env: Record<string, string | undefined> = process
 export const EGRESS_PULL_INTERVAL_S = 30;
 
 /**
- * The two files squid reads: the saved list plus this deployment's own
+ * The two files the proxy reads: the saved list plus this deployment's own
  * hosts, rendered exactly as the Compose path writes them. Throws when the
  * saved list cannot be read: an unreadable list is not an empty one, and the
  * proxy keeps what it has rather than cut every sandbox off.

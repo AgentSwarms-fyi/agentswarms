@@ -1,4 +1,5 @@
-// Squid dstdomain allow-list rendering for notebook kernel egress.
+// Allow-list rendering for notebook kernel egress: the two files the egress
+// proxy reads (docker/egress-proxy, where aclgen turns them into its rules).
 //
 // Pure module (no `.server` suffix, no imports) so the rendering and hostname
 // rules can be unit-tested — `.server.ts` files are import-protected.
@@ -8,20 +9,20 @@
  *  without the DuckDB extension registry an ETL lakehouse node cannot load
  *  `ducklake` and dies before it reads a single row. Both are platform
  *  requirements rather than operator preferences, which is why neither may be
- *  hand-written into the generated ACL file — a settings save regenerates that
+ *  hand-written into the generated list file — a settings save regenerates that
  *  file and would silently drop them. */
 export const EGRESS_BASELINE = ["pypi.org", "files.pythonhosted.org", "duckdb.org"];
 
 /**
- * Normalise one operator-entered host into a squid `dstdomain` token.
+ * Normalise one operator-entered host into an allowed_domains entry.
  *
- * Squid treats a leading dot as "this domain and all subdomains", which is
+ * A leading dot means "this domain and all subdomains", which is
  * almost always what someone means when they type `github.com` — package
  * installs routinely redirect to `codeload.github.com` or a CDN subdomain, and
  * an entry without the dot would silently fail to match those.
  *
  * Returns null for anything that isn't a usable hostname, so a typo is dropped
- * rather than written into the ACL where it would be inert.
+ * rather than written into the list where it would be inert.
  */
 export function normalizeEgressHost(raw: string): string | null {
   let h = (raw ?? "").trim().toLowerCase();
@@ -32,19 +33,19 @@ export function normalizeEgressHost(raw: string): string | null {
   h = h.split("/")[0];
   h = h.split("@").pop() ?? h;
   h = h.replace(/:\d+$/, "");
-  // A leading dot is meaningful to squid; strip it here and re-add below so
+  // A leading dot is meaningful to the proxy; strip it here and re-add below so
   // "github.com" and ".github.com" normalise to the same token.
   h = h.replace(/^\.+/, "").replace(/\.+$/, "");
   if (!h) return null;
 
-  // Wildcards are written as a leading dot in squid, not as "*".
+  // Wildcards are written as a leading dot in the list, not as "*".
   h = h.replace(/^\*\./, "");
 
   // Reject anything that isn't a plausible hostname.
   //
   // The previous test was /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, which admits digits in
   // every label and so accepted IP ADDRESSES — `10.0.0.1` became the ACL entry
-  // `.10.0.0.1`. squid matches dstdomain by DNS suffix, so that entry can never
+  // `.10.0.0.1`. The proxy matches domains by DNS suffix, so that entry can never
   // match a request to 10.0.0.1 and sits there doing nothing. An operator who
   // allow-lists an internal address then believes egress to it is permitted
   // when it is not, which is exactly the "written into the ACL where it would
@@ -65,17 +66,21 @@ export function normalizeEgressHost(raw: string): string | null {
 }
 
 /**
- * Render the full squid ACL file from the operator's list.
+ * Render the full allowed_domains file from the operator's list.
  *
  * The baseline is unioned in and the result de-duplicated, so an operator
  * cannot lock kernels out of PyPI by clearing the field.
  */
 /** Raw IPv4 (optionally with port already stripped by normalize). */
 /**
- * Does `host` match one allow-list pattern, the way squid matches dstdomain?
+ * Does `host` match one allow-list pattern, the way the proxy matches domains?
  *
  * A leading dot is a SUFFIX: `.github.com` matches `github.com` and every
- * subdomain of it. Anything else is exact.
+ * subdomain of it. Anything else is exact. One rule this does not mirror: the
+ * proxy never stretches an entry over a public suffix (`.github.io`,
+ * `.s3.eu-west-1.amazonaws.com` cover only themselves), and there is no public
+ * suffix list here to know them by. The proxy refuses such a host with a 407
+ * that names it, which explainError turns into the fix.
  *
  * Deliberately NOT routed through `normalizeEgressHost`, which is for the ACL
  * FILE and so requires a real two-label domain. The hosts a sandbox reaches
@@ -107,7 +112,7 @@ export function hostMatchesPattern(pattern: string, host: string): boolean {
  * Both lists are consulted because both make a host reachable, and a refusal
  * that ignores the second sends the reader to add something that would change
  * nothing. Written after the exact-match version refused a subdomain of an
- * allow-listed domain — squid would have let it through, so the sentence
+ * allow-listed domain — the proxy would have let it through, so the sentence
  * "not on the sandbox egress allow-list" was false.
  */
 export function egressReaches(patterns: Iterable<string>, host: string): boolean {
@@ -136,26 +141,34 @@ export function staticEgressHost(url: string | undefined | null): string[] {
 }
 
 /**
- * The ports the egress proxy admits — a MIRROR of `Safe_ports` and `SSL_ports`
- * in deploy/notebooks/egress/squid.conf, kept in step by a test that parses
- * that file.
+ * The ports the egress proxy reaches a host LISTED BY IP on — a MIRROR of
+ * `addressPorts` in docker/egress-proxy/aclgen/main.go, kept in step by a test
+ * that parses that file. A host listed by name is reached on any port, except
+ * in pull mode (ECS and EKS), where the proxy's own security group lets these
+ * ports out and no others.
  *
- * Kernels have no direct route out, so every request goes through squid, and
- * squid denies a port outside this list before it ever looks at the domain.
- * The symptom is a bare `403 Client Error: Forbidden` from inside the sandbox,
- * naming the URL as though the endpoint had refused — found live, pointing a
- * reverse-ETL target at a receiver on :8099 whose domain WAS allow-listed.
+ * The proxy refuses with 407 and a sentence naming the allow-list, but a
+ * library inside the sandbox reports it in its own words — found live, when
+ * the old proxy refused a reverse-ETL target on :8099 with a bare
+ * `403 Client Error: Forbidden` that read as the endpoint refusing.
  */
-export const EGRESS_SAFE_PORTS = [80, 443, 9000, 19000] as const;
-/** CONNECT (i.e. https) is allowed to this port only. */
-export const EGRESS_SSL_PORTS = [443] as const;
+export const EGRESS_ADDRESS_PORTS = [80, 443, 9000, 19000] as const;
+
+/** A URL's host is an address, not a name (IPv4, or IPv6 in brackets). */
+function hostIsAddress(hostname: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.startsWith("[");
+}
 
 /**
  * Why the proxy will refuse this URL on its port, in words — or null when the
- * port is fine (which says nothing about the domain; `egressReaches` answers
- * that separately).
+ * port is fine (which says nothing about the host; `egressReaches` answers
+ * that separately). `pullMode`: the deployment's proxy lets only
+ * EGRESS_ADDRESS_PORTS out, for every host (NOTEBOOK_EGRESS_MODE=pull).
  */
-export function egressPortRefusal(url: string | undefined | null): string | null {
+export function egressPortRefusal(
+  url: string | undefined | null,
+  opts: { pullMode?: boolean } = {},
+): string | null {
   const raw = (url ?? "").trim();
   // A templated URL resolves at run time; there is nothing to judge yet.
   if (!raw || raw.includes("{{")) return null;
@@ -168,19 +181,20 @@ export function egressPortRefusal(url: string | undefined | null): string | null
   const https = u.protocol === "https:";
   const port = Number(u.port || (https ? 443 : 80));
   if (!Number.isFinite(port)) return null;
-  if (https && !(EGRESS_SSL_PORTS as readonly number[]).includes(port)) {
+  if ((EGRESS_ADDRESS_PORTS as readonly number[]).includes(port)) return null;
+  const ports = EGRESS_ADDRESS_PORTS.join(", ");
+  if (opts.pullMode) {
     return (
-      `the sandbox's egress proxy only tunnels HTTPS to port ${EGRESS_SSL_PORTS.join(", ")}, ` +
-      `and this URL uses port ${port}. Use https on 443, or plain http on one of ` +
-      `${EGRESS_SAFE_PORTS.join(", ")}.`
+      `on this deployment the sandbox's egress proxy reaches ports ${ports} only, ` +
+      `and this URL uses port ${port}. The allow-list under Admin → Developer runtime ` +
+      `covers hosts, not ports: move the endpoint to one of those ports.`
     );
   }
-  if (!(EGRESS_SAFE_PORTS as readonly number[]).includes(port)) {
+  if (hostIsAddress(u.hostname)) {
     return (
-      `the sandbox's egress proxy only allows ports ${EGRESS_SAFE_PORTS.join(", ")}, ` +
-      `and this URL uses port ${port}. The allow-list under Admin → Developer runtime ` +
-      `covers hosts, not ports — a host on an unusual port is refused by the proxy with ` +
-      `a 403 that looks like it came from the endpoint.`
+      `the sandbox's egress proxy reaches an address listed by IP on ports ${ports} only, ` +
+      `and this URL uses port ${port}. Use one of those ports, or reach the host by a ` +
+      `name on the allow-list, which is not limited to them.`
     );
   }
   return null;
@@ -191,7 +205,7 @@ export function isEgressIp(token: string): boolean {
 }
 
 /**
- * Normalise one entry into a squid `dst` token, or null if it is not an
+ * Normalise one entry into an allowed_ips entry, or null if it is not an
  * address.
  *
  * The counterpart to normalizeEgressHost, and the reason both exist: an entry
@@ -201,7 +215,7 @@ export function isEgressIp(token: string): boolean {
  */
 export function normalizeEgressIp(raw: string): string | null {
   // normalizeEgressHost REJECTS addresses by design (they are inert as
-  // dstdomain entries), so strip scheme/port here and keep only clean IPv4.
+  // domain entries), so strip scheme/port here and keep only clean IPv4.
   let h = (raw ?? "").trim().toLowerCase();
   if (!h || h.startsWith("#")) return null;
   h = h.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").split("/")[0];
@@ -212,10 +226,11 @@ export function normalizeEgressIp(raw: string): string | null {
 }
 
 /**
- * The squid `dst` file for raw-IP destinations. dstdomain never matches an
- * IP-form URL, so entries like a LAN MinIO (192.168.1.10) silently did
+ * The allowed_ips file for raw-IP destinations. A domain rule never matches
+ * an IP-form URL, so entries like a LAN MinIO (192.168.1.10) silently did
  * nothing in the domains file — the exact "field that looks like it works"
- * failure this module exists to prevent.
+ * failure this module exists to prevent. The proxy reaches a listed address
+ * on EGRESS_ADDRESS_PORTS.
  */
 export function renderEgressIpAllowlist(hosts: string[]): string {
   const ips = new Set<string>();
@@ -225,7 +240,7 @@ export function renderEgressIpAllowlist(hosts: string[]): string {
   }
   return (
     "# Generated by AgentSwarms from notebook_runtime_settings.egress_allowlist.\n" +
-    "# Raw-IP destinations (squid dst); domains live in allowed_domains.\n" +
+    "# Raw-IP destinations, reached on ports 80, 443, 9000 and 19000; domains live in allowed_domains.\n" +
     [...ips].join("\n") +
     "\n"
   );

@@ -152,14 +152,15 @@ describe("images the cluster has to be able to pull", () => {
     const substituted = yaml
       .replaceAll("image: ghcr.io/agentswarms-fyi/agentswarms:local", "image: REG/app")
       .replaceAll("image: ghcr.io/agentswarms-fyi/docgen:local", "image: REG/docgen")
-      .replaceAll("image: ghcr.io/agentswarms-fyi/js-sandbox:local", "image: REG/sandbox");
+      .replaceAll("image: ghcr.io/agentswarms-fyi/js-sandbox:local", "image: REG/sandbox")
+      .replaceAll("image: ghcr.io/agentswarms-fyi/object-store:local", "image: REG/object-store");
     // Nothing of ours left pointing at a local-only name, and nothing at the
     // old Docker Hub names nobody here owns (R470).
     expect(substituted).not.toMatch(/image: ghcr\.io\/agentswarms-fyi\/[\w-]+:local/);
     expect(substituted).not.toMatch(/image: agentswarms[:/]/);
     // And all three were really present to begin with, so this cannot pass by
     // matching nothing.
-    for (const tag of ["REG/app", "REG/docgen", "REG/sandbox"]) {
+    for (const tag of ["REG/app", "REG/docgen", "REG/sandbox", "REG/object-store"]) {
       expect(substituted).toContain(`image: ${tag}`);
     }
   });

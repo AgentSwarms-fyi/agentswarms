@@ -43,4 +43,26 @@ cached=$(docker run --rm -i --entrypoint python "$IMAGE" -c \
   <"$BODY_FILE") || fail "could not read the workbook back"
 [ "$cached" = "5" ] || fail "=A2+B2 holds '$cached', not 5: Calc did not recalculate"
 ok "renders a workbook, Calc recalculates =A2+B2 to 5 and renders it"
+
+# Diagrams are rasterised by resvg, which does not use fontconfig's aliases:
+# without the font flags in raster.py every label was dropped while the shapes
+# drew, so "a picture came back" proves nothing. Render a drawing with its
+# label and without, as the app's diagrams name their font, and require a
+# difference; and a reference to a file must not reach resvg.
+docker run --rm --entrypoint python "$IMAGE" -c '
+import io, re, sys
+from PIL import Image, ImageChops
+from raster import svg_png, _local_refs_only
+svg = ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"120\" viewBox=\"0 0 400 120\">"
+       "<rect width=\"400\" height=\"120\" fill=\"#ffffff\"/>"
+       "<text x=\"20\" y=\"70\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"36\" fill=\"#0F172A\">Revenue 2026</text></svg>")
+bare = re.sub(r"<text\b.*?</text>", "", svg, flags=re.S)
+a = Image.open(io.BytesIO(svg_png(svg, 400, 120))).convert("L")
+b = Image.open(io.BytesIO(svg_png(bare, 400, 120))).convert("L")
+diff = sum(1 for v in ImageChops.difference(a, b).get_flattened_data() if v > 60)
+if diff < 300: sys.exit(f"label not drawn ({diff} pixels differ)")
+leak = _local_refs_only("<svg><image href=\"file:///etc/passwd\"/><image xlink:href=\"/app/app.py\"/><use href=\"#a\"/></svg>")
+if "passwd" in leak or "app.py" in leak or "href=\"#a\"" not in leak: sys.exit("references not filtered: " + leak)
+' || fail "diagram rasterising: see above"
+ok "draws a diagram's label in the fallback font, and drops references to files"
 echo "PASSED"

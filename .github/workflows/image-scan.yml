@@ -25,8 +25,8 @@ on:
       - docker/notebook-runtime/**
       - services/notebook-gateway/**
       - services/js-sandbox/**
-      - docker/socket-proxy/**
       - docker/db-migrate/**
+      - docker/object-store/**
       - docker/egress-proxy/**
       - .github/workflows/image-scan.yml
       - .github/scripts/grype-summary.py
@@ -70,8 +70,8 @@ jobs:
             context: docgen-service
           - name: js-sandbox
             context: services/js-sandbox
-          - name: docker-socket-proxy
-            context: docker/socket-proxy
+          - name: object-store
+            context: docker/object-store
           # Built from the repository root (the migrations live there); its
           # own ignore file keeps the rest out (R469).
           - name: db-migrate

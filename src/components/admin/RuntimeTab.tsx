@@ -258,14 +258,14 @@ export function RuntimeTab({
   const [reset, setReset] = useState<ReadonlySet<string>>(new Set());
   const [egressText, setEgressText] = useState("");
   const [fallbackText, setFallbackText] = useState("");
-  // Lines the squid ACL renderer will drop. Uses the SAME functions that do the
+  // Lines the allow-list renderer will drop. Uses the SAME functions that do the
   // dropping, so the warning cannot disagree with the behaviour.
   //
   // BOTH of them, which is the whole subtlety: the list is rendered into two
-  // ACL files — hostnames into dstdomain, addresses into dst — so an entry is
+  // files — hostnames into allowed_domains, addresses into allowed_ips — so an entry is
   // only really discarded when neither claims it. Checking normalizeEgressHost
   // alone (as this did) reported every IP as ignored, including the self-hosted
-  // MinIO address that the dst file was added to support and that the proxy was
+  // MinIO address that the address list was added to support and that the proxy was
   // already honouring. A security control that under-reports its own coverage
   // sends operators looking for a problem that is not there.
   const rejectedEgress = egressText
@@ -733,6 +733,12 @@ export function RuntimeTab({
               packages and DuckDB extensions as they run, and so is the lakehouse&apos;s object
               store.
             </p>
+            <p className="text-xs text-muted-foreground">
+              A host covers its subdomains too, except a shared domain where anyone can have a site,
+              such as github.io or s3.amazonaws.com: that covers only itself, so list each site (for
+              example my-bucket.s3.eu-west-1.amazonaws.com). An IP address is reached on ports 80,
+              443, 9000 and 19000.
+            </p>
             <Textarea
               aria-label="Egress allowlist"
               value={egressText}
@@ -742,7 +748,7 @@ export function RuntimeTab({
             />
             {/*
               SAY WHICH LINES WILL BE DISCARDED. The list is normalised into two
-              squid ACLs — hostnames into dstdomain, addresses into dst — and
+              files — hostnames into allowed_domains, addresses into allowed_ips — and
               anything neither file can take is dropped. Until this warning existed
               that happened silently: an operator typed a typo, watched it save, and
               believed egress to it was permitted. It was not, and nothing said so.

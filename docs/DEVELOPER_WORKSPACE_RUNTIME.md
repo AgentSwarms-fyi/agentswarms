@@ -152,7 +152,7 @@ spec, so bound secrets exist only in the sandbox process's memory (§5.5).
 
 Interface (`NotebookOrchestrator`): `create(session) → {ref, url}`, `stop(ref)`, `status(ref)`, `list()`.
 
-- **`DockerOrchestrator`** (dev / single host): talks to the Docker Engine API. The web app does **not** get raw `docker.sock`; instead a minimal **socket-proxy** (e.g. `tecnativa/docker-socket-proxy`) exposes only `POST /containers/create|start|stop|remove` — least privilege.
+- **`DockerOrchestrator`** (dev / single host): talks to the Docker Engine API. The web app does **not** get raw `docker.sock`; instead a minimal **socket-proxy** (socket-proxy, MIT) allows only the paths and methods the orchestrator uses (`deploy/docker-proxy/rules.env`: create, start, stop, restart, remove, inspect, logs and stats of containers; image and network reads) and refuses host bind mounts — least privilege.
 - **`K8sOrchestrator`** (enterprise): creates a **Pod/Job per session** via the K8s API using the app's own `ServiceAccount`, with RBAC scoped to the sandbox namespace (pods, pod logs and Jobs only). The namespace is `NOTEBOOK_K8S_NAMESPACE`, then the app pod's own namespace, then `agentswarms-notebooks`; the admin preflight resolves it the same way and warns when it is unset. This is cleaner and safer than the Docker socket.
 - **`EcsOrchestrator`** (AWS, `NOTEBOOK_RUNTIME_BACKEND=ecs`): one Amazon ECS task on **Fargate** per session, so each sandbox is its own Firecracker microVM. It is the backend for ECS and for VMs behind a load balancer on AWS, where the app's hosts may be shared and a task on a shared EC2 host can read its neighbours' credentials. No SDK: `RunTask`, `DescribeTasks`, `StopTask` and Logs `GetLogEvents`, signed with SigV4 under the app's own role. `deploy/aws` registers the task definition: the image, a read-only root, no task role, and subnets that route only to the egress proxy, the app and the VPC endpoints. RunTask cannot change the image, so the runtime settings' image is not used on this backend. Fargate has no GPUs: GPU training needs the Kubernetes backend.
   - **Secrets are not in the task's request.** `RunTask`'s request is recorded in CloudTrail and returned by `DescribeTasks`. The task gets only a one-time nonce. On start, `bootstrap.py` trades it at `/api/notebook/runtime/bootstrap` for the sandbox's environment, which the app keeps sealed in the session row until then and deletes as it hands it over. A nonce read later from CloudTrail opens nothing, and a large batch input stays under RunTask's 8 KB override limit.
@@ -298,7 +298,7 @@ falling back: before R249 a failed read turned `require_grant` off (so, with
 `NOTEBOOK_RUNTIME_ENABLED` keeping the runtime on, any user could start a
 kernel) and put the default idle TTL in front of the reaper.
 
-`egress_allowlist` and the session/CPU/memory limits are **database-only**: set those in **Admin → Developer runtime**. In particular there is no `NOTEBOOK_EGRESS_ALLOWLIST` env var. Several other columns on `notebook_runtime_settings` _do_ take an environment fallback — the lakehouse, ML, gateway and document-vision knobs — as the resolution table further down sets out. (`NOTEBOOK_EGRESS_ALLOWLIST_PATH` is a different thing: on Docker Compose, the path the app writes the allowlist to _inside its own container_; Compose mounts the same directory into the egress proxy, where squid reads it.)
+`egress_allowlist` and the session/CPU/memory limits are **database-only**: set those in **Admin → Developer runtime**. In particular there is no `NOTEBOOK_EGRESS_ALLOWLIST` env var. Several other columns on `notebook_runtime_settings` _do_ take an environment fallback — the lakehouse, ML, gateway and document-vision knobs — as the resolution table further down sets out. (`NOTEBOOK_EGRESS_ALLOWLIST_PATH` is a different thing: on Docker Compose, the path the app writes the allowlist to _inside its own container_; Compose mounts the same directory into the egress proxy, which reads it when it starts.)
 
 `cell_timeout_seconds` is enforced by the **websocket gateway** (`services/notebook-gateway`), which interrupts a cell's kernel when it runs longer. The gateway reads it from the settings row when a notebook connects, at most once every 30 s, so a change reaches notebooks opened after it without a restart. `NOTEBOOK_CELL_TIMEOUT_SECONDS`, when set, wins over the saved value, and the field under **Admin → Developer runtime** then says so. Until R645 the gateway read only that variable, and Compose always passed it (`120` when unset), so the saved value was never applied.
 
@@ -376,7 +376,7 @@ Adds four services to `docker-compose.yml`, all opt-in behind a compose service 
 ```
 notebook-runtime-image  # builds the kernel image, then exits
 notebook-gateway        # ws proxy
-notebook-docker-proxy   # least-privilege container control (built from tecnativa/docker-socket-proxy, docker/socket-proxy/)
+notebook-docker-proxy   # least-privilege container control (socket-proxy, rules in deploy/docker-proxy/rules.env)
 notebook-egress         # filtering forward proxy (allowlist)
 # kernel containers are created on demand by the orchestrator (not long-running)
 ```
@@ -588,14 +588,40 @@ ETL Python stack (duckdb, pandas, pyarrow all ship prebuilt `manylinux`
 aarch64 wheels — nothing compiles). No image pins an architecture. Given
 Ampere A1 pricing, it is often the better-value shape for this workload.
 
-## Raw-IP egress destinations
+## The egress proxy
 
-`dstdomain` entries in squid never match a URL that names an IP address, so
-addresses in the admin egress allow-list (a LAN MinIO, an internal service)
-are written to a second ACL file, `allowed_ips` (squid `dst`), mounted next to
-`allowed_domains`. `Safe_ports` additionally includes 9000 and 19000 for
-S3-compatible stores. Both files regenerate whenever an administrator saves
-runtime settings, and the proxy is restarted to pick them up.
+Every sandbox reaches the internet through one proxy, `docker/egress-proxy`.
+It is Smokescreen (MIT), and `aclgen`, a small program in the same image, turns
+the two allow-list files into Smokescreen's rules when the proxy starts. It
+replaced squid (GPL-2.0) so that the whole default install is under permissive
+licences. Compose, the Kubernetes manifests, the Helm chart and ECS all run
+this one image, so the rules cannot drift between them.
+
+| Entry                                                                             | What a sandbox may reach                                                                                                                                             |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A host, such as `github.com`                                                      | That host and every subdomain, on any port.                                                                                                                          |
+| A host under a public suffix, such as `github.io` or `s3.eu-west-1.amazonaws.com` | That host only. Anyone can have a site under these, so the proxy never stretches an entry over them: list each site, such as `my-bucket.s3.eu-west-1.amazonaws.com`. |
+| An IP address, such as `192.168.1.10`                                             | That address on ports 80, 443, 9000 and 19000 (S3-compatible stores), and no other port.                                                                             |
+| Anything else                                                                     | Refused with HTTP 407 and the message `Request rejected by proxy`, naming the host and saying an administrator adds it under Admin → Developer runtime.              |
+
+Addresses go to their own file, `allowed_ips`, next to `allowed_domains`: a
+domain rule never matches a URL that names an IP address. Both files
+regenerate whenever an administrator saves runtime settings, and the proxy
+restarts to read them.
+
+**Changes from squid, for an install that upgrades:**
+
+- **A domain is reachable on any port.** Squid allowed 80, 443, 9000 and 19000
+  only. In pull mode (ECS) the proxy's security group still lets only those
+  four ports out.
+- **A public suffix covers only itself.** `.github.io` or
+  `.s3.eu-west-1.amazonaws.com` used to cover every site under it; now list
+  each one. The app adds the lakehouse bucket's own host for you.
+- **A refusal is HTTP 407, not 403**, and its body names the host and the fix.
+  Over plain HTTP some clients print only the status's standard name, such as
+  Python's `HTTP Error 407: Proxy Authentication Required`. The proxy asks no
+  one for credentials, so a 407 from it always means the host or port is not
+  allowed; an ETL run's error explanation says so either way.
 
 ## Who may use a sandbox's port
 
@@ -632,11 +658,13 @@ Loopback and link-local destinations (`127.0.0.0/8`, `169.254.0.0/16`,
 `0.0.0.0/8`, `::1`, `fe80::/10`) are refused **before** either allow-list is
 consulted (R463).
 
-Squid resolves an allowed domain itself, and whoever controls that domain's DNS
-can point it anywhere. That includes `169.254.169.254`, the cloud metadata
-service that hands out the host's credentials, `169.254.170.2` (ECS task
-credentials), and squid's own loopback. No kernel has a reason to reach these,
-so no entry, IP or domain, can open them.
+The proxy resolves an allowed domain itself, and whoever controls that
+domain's DNS can point it anywhere. That includes `169.254.169.254`, the cloud
+metadata service that hands out the host's credentials, `169.254.170.2` (ECS
+task credentials), and the proxy's own loopback. No kernel has a reason to
+reach these, so no entry, IP or domain, can open them. The proxy also refuses
+`fd00:ec2::254` (the metadata service over IPv6) and `100.100.100.200` (another
+cloud's metadata service).
 
 Private LAN ranges (`10/8`, `172.16/12`, `192.168/16`) are **not** refused. A
 LAN or Docker object store, such as `192.168.1.10:19000` or the Compose
@@ -651,14 +679,18 @@ Two categories bypass the operator's list entirely:
   kernel cannot `pip install`; without the DuckDB extension registry an ETL
   **lakehouse** node cannot load `ducklake` and dies before reading a row.
 - **This deployment's own infrastructure** (`platformEgressHosts()`): the
-  lakehouse object store from `LAKEHOUSE_S3_ENDPOINT`. The platform configured
-  it, so requiring an operator to allow-list it again is a trap.
+  lakehouse object store from `LAKEHOUSE_S3_ENDPOINT`, and the lake bucket's
+  own host when requests name it (`LAKEHOUSE_S3_URL_STYLE=vhost`). With no
+  endpoint and an `s3://` lake, that is AWS S3 in the lake's region:
+  `s3.<region>.amazonaws.com` and `<bucket>.s3.<region>.amazonaws.com`. The
+  platform configured it, so requiring an operator to allow-list it again is a
+  trap.
 
-Both matter because of how the failures present. A squid denial comes back as
-HTTP 403, and DuckDB reports _any_ 403 on an S3 read as
-`Authentication Failure ... credentials did not work` — so a proxy problem
-looks exactly like a credentials problem and sends you after a bug that isn't
-there.
+Both matter because of how the failures present. DuckDB reports a refused S3
+read as `Authentication Failure ... credentials did not work`, so a proxy
+problem looks exactly like a credentials problem and sends you after a bug
+that isn't there. The ETL error explanation recognises the proxy's refusal
+and names the host instead.
 
 `allowed_domains` and `allowed_ips` are **generated**. Editing them by hand
 appears to work until the next settings save rewrites both files from the
@@ -674,11 +706,10 @@ owns it from then on. Two reasons this matters:
 - The live files contain the operator's own addresses. `allowed_ips` in
   particular holds raw IPs — a LAN object store, an internal warehouse — and
   tracking it staged a small map of somebody's private network for commit.
-- Compose mounts the **directory** (`./deploy/notebooks/egress:/etc/squid/egress:ro`),
+- Compose mounts the **directory** (`./deploy/notebooks/egress:/etc/agentswarms/egress:ro`),
   not the two files by name. Docker creates a _directory_ at a bind-mount source
   that does not exist, so naming untracked files in the mount would leave a
-  fresh clone with two directories where the ACL files should be and a squid
-  that refuses to start.
+  fresh clone with two directories where the lists should be.
 
 Change what a **new** install starts with by editing the `.default` files.
 Change what **this** install allows in Admin → Developer runtime.
@@ -687,10 +718,11 @@ Change what **this** install allows in Admin → Developer runtime.
 neither write into the proxy nor restart it. The app sets `NOTEBOOK_EGRESS_MODE=pull` and
 serves the same two files at `/api/notebook/runtime/egress/allowed_domains` and
 `…/allowed_ips`, only to a caller with `NOTEBOOK_EGRESS_PULL_TOKEN`. The proxy fetches both
-every 30 s and runs `squid -k reconfigure` when they change. A save in Admin takes effect
+every 30 s and restarts the proxy on them when they change. A save in Admin takes effect
 within a minute, and says so. The proxy starts with an empty list, which refuses everything,
 and keeps the list it has when a pull fails. This proxy also **refuses private addresses**
-(10/8, 172.16/12, 192.168/16, 100.64/10) unless they are listed by IP. In a VPC those ranges
-hold the database, the app and the other sandboxes. An allow-listed domain is resolved by
-squid, so whoever controls that domain's DNS could otherwise point it at any of them.
+(10/8, 172.16/12, 192.168/16, 100.64/10, and IPv6 `fc00::/7`) unless they are listed by
+IP. In a VPC those ranges hold the database, the app and the other sandboxes. An
+allow-listed domain is resolved by the proxy, so whoever controls that domain's DNS could
+otherwise point it at any of them.
 Compose keeps allowing them, because a LAN object store is the normal case there.

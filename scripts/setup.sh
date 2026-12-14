@@ -63,10 +63,9 @@ if [ ! -f .env ]; then say "Creating .env from .env.example"; cp .env.example .e
 
 # ── 2a. egress allow-list ────────────────────────────────────────────────────
 # The live pair is generated (the app rewrites it on every admin save) and so is
-# not tracked; the .default files are. Seed BEFORE compose runs: docker-compose
-# bind-mounts these two paths as files, and Docker silently creates a DIRECTORY
-# at a bind-mount source that does not exist — after which squid fails to start
-# with "allowed_domains: Is a directory" and the fix is no longer obvious.
+# not tracked; the .default files are. Seed BEFORE compose runs: the egress
+# proxy reads them when it starts, and with neither there it starts on an empty
+# list that refuses everything, PyPI included, until an admin saves one.
 for f in allowed_domains allowed_ips; do
   if [ ! -f "deploy/notebooks/egress/$f" ]; then
     say "Creating deploy/notebooks/egress/$f from $f.default"
@@ -306,9 +305,13 @@ if [ "$MODE" = "dev" ]; then
   # the developer's choice, not this script's.
   echo "  Notebook kernels with the app on this host: start a Docker proxy on loopback"
   echo "    (development machines only; docs/DEPLOYMENT.md says what it exposes):"
+  # Compose's rules (deploy/docker-proxy/rules.env). Published on loopback
+  # only, so it accepts any client address: the host arrives through Docker's
+  # gateway, whose address differs between machines.
   echo "    docker run -d --name agentswarms-dev-docker-proxy -p 127.0.0.1:2375:2375 \\"
   echo "      -v /var/run/docker.sock:/var/run/docker.sock:ro \\"
-  echo "      -e CONTAINERS=1 -e IMAGES=1 -e NETWORKS=1 -e POST=1 \\"
-  echo "      $REGISTRY/docker-socket-proxy:${RELEASE:-local}"
+  echo "      --env-file deploy/docker-proxy/rules.env -e SP_ALLOWFROM=0.0.0.0/0 \\"
+  echo "      --user 0:0 --cap-drop ALL --read-only --security-opt no-new-privileges:true \\"
+  echo "      wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045"
   npm run dev
 fi

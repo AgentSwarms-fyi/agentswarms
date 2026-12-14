@@ -1,16 +1,17 @@
 // The notebook kernel's egress allow-list.
 //
 // A kernel runs operator-supplied AND user-supplied Python. Its network policy
-// is a squid dstdomain ACL rendered from this module, so what this function
-// accepts is the sandbox's outbound boundary.
+// is the allow-list rendered from this module (one host per line, a leading
+// dot for "and its subdomains"; the egress proxy's aclgen turns it into its
+// rules), so what this function accepts is the sandbox's outbound boundary.
 //
 // The module's own header says it is a pure module "so the rendering and
 // hostname rules can be unit-tested". It had no tests.
 //
 // THE BUG THESE WERE WRITTEN FOR: the hostname test was
 // /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, which admits digits in every label, so IP
-// ADDRESSES passed. `10.0.0.1` became the ACL entry `.10.0.0.1`. squid matches
-// dstdomain by DNS suffix, so that entry can never match a request to that
+// ADDRESSES passed. `10.0.0.1` became the ACL entry `.10.0.0.1`. The proxy
+// (squid then) matched domains by DNS suffix, so that entry can never match a request to that
 // address — it sits in the file doing nothing while an operator believes they
 // allowed it. Fails closed, so it was never a hole; it was a control that
 // silently did not do what its configuration said.
@@ -30,7 +31,7 @@ import {
 const entries = (s: string) => s.split("\n").filter((l) => l.trim() && !l.startsWith("#"));
 
 describe("normalizeEgressHost accepts real hostnames", () => {
-  it("adds the leading dot squid needs for subdomain matching", () => {
+  it("adds the leading dot that means subdomains too", () => {
     // Without it, a package install redirecting to codeload.github.com fails.
     expect(normalizeEgressHost("github.com")).toBe(".github.com");
   });
@@ -191,12 +192,12 @@ describe("destinations the platform itself needs", () => {
 
   it("adds the lakehouse object store without the operator listing it", () => {
     const apply = readFileSync("src/utils/notebookRuntime/egressApply.server.ts", "utf8");
-    // A self-hosted MinIO endpoint is usually a raw IP, which squid can only
-    // match through the dst file — and DuckDB reports the resulting 403 as an
-    // authentication failure, sending you after a credential bug that is not
-    // there.
+    // A self-hosted MinIO endpoint is usually a raw IP, which the proxy can
+    // only match through the address list — and DuckDB reports the refusal as
+    // an authentication failure, sending you after a credential bug that is
+    // not there.
     expect(apply).toContain("LAKEHOUSE_S3_ENDPOINT");
-    expect(apply).toContain("export function platformEgressHosts()");
+    expect(apply).toContain("export function platformEgressHosts(");
     // Both files must be rendered from the combined list, not just one.
     expect(apply).toContain("const all = [...(hosts ?? []), ...platformEgressHosts()]");
     expect(apply).toContain("renderEgressAllowlist(all)");
@@ -269,7 +270,7 @@ describe("the admin warning agrees with what the proxy actually honours", () => 
 describe("the generated allow-list files stay out of git", () => {
   const gitignore = readFileSync(".gitignore", "utf8");
   const compose = readFileSync("docker-compose.yml", "utf8");
-  const squid = readFileSync("deploy/notebooks/egress/squid.conf", "utf8");
+  const entry = readFileSync("docker/egress-proxy/egress-proxy.sh", "utf8");
   const LIVE = ["allowed_domains", "allowed_ips"];
 
   it("ships a tracked template for each generated file", () => {
@@ -296,22 +297,23 @@ describe("the generated allow-list files stay out of git", () => {
     expect(entries).toEqual([]);
   });
 
-  it("mounts the DIRECTORY into squid, never the two files by name", () => {
+  it("mounts the DIRECTORY into the proxy, never the two files by name", () => {
     // Docker silently creates a directory at a bind-mount source that does not
     // exist. Mounting the generated files by name meant a fresh clone that
-    // skipped setup.sh got two directories in its working tree and a squid that
+    // skipped setup.sh got two directories in its working tree and a proxy that
     // would not start — a failure introduced by untracking them.
-    expect(compose).toContain("./deploy/notebooks/egress:/etc/squid/egress:ro");
+    expect(compose).toContain("./deploy/notebooks/egress:/etc/agentswarms/egress:ro");
     for (const f of LIVE) {
-      expect(compose).not.toContain(`./deploy/notebooks/egress/${f}:/etc/squid/${f}`);
+      expect(compose).not.toContain(`./deploy/notebooks/egress/${f}:/etc/`);
     }
   });
 
-  it("points squid's ACLs at the mounted directory", () => {
-    // Verified live: squid restarted clean, TCP_TUNNEL/200 for an allowed
-    // domain and TCP_DENIED/403 for one that is not.
-    expect(squid).toContain('dstdomain "/etc/squid/egress/allowed_domains"');
-    expect(squid).toContain('dst "/etc/squid/egress/allowed_ips"');
+  it("points the proxy at the mounted directory, and it reads both lists there", () => {
+    // Verified live on 8080: a listed domain tunnels (200), one that is not
+    // listed is refused with 407 and the allow-list hint.
+    expect(compose).toContain("EGRESS_LISTS_DIR: /etc/agentswarms/egress");
+    expect(entry).toContain('-domains "$LISTS/allowed_domains" -ips "$LISTS/allowed_ips"');
+    expect(entry).toMatch(/LISTS="\$EGRESS_LISTS_DIR"/);
   });
 
   it("seeds the live pair from the templates in both setup scripts", () => {
@@ -328,16 +330,17 @@ describe("the generated allow-list files stay out of git", () => {
   });
 });
 
-// Kubernetes ships a SECOND copy of the egress proxy config, inline in a
+// Kubernetes ships a SECOND copy of the egress allow-list, inline in a
 // ConfigMap, because there is no host directory to bind-mount there.
 //
-// THE BUG THESE WERE WRITTEN FOR: that copy had silently drifted. It was
-// missing .duckdb.org, the dst ACL for raw IPs, and the object-store
-// Safe_ports — so a notebook that worked under Compose failed on Kubernetes,
-// and failed misleadingly: DuckDB reports a squid 403 on an S3 read as
-// "Authentication Failure ... credentials did not work", which sends you after
-// a credentials bug that does not exist. Nothing caught it because a drifted
-// ConfigMap is still perfectly valid YAML.
+// THE BUG THESE WERE WRITTEN FOR: that copy — then a whole proxy config of
+// its own — had silently drifted. It was missing .duckdb.org, the rule for
+// raw IPs, and the object-store ports — so a notebook that worked under
+// Compose failed on Kubernetes, and failed misleadingly: DuckDB reports a
+// refused S3 read as "Authentication Failure ... credentials did not work",
+// which sends you after a credentials bug that does not exist. Nothing caught
+// it because a drifted ConfigMap is still perfectly valid YAML. Now the rules
+// live in one place (docker/egress-proxy) and only the lists are copied.
 describe("the Kubernetes egress config stays level with the Compose one", () => {
   const manifest = readFileSync("deploy/k8s/notebooks/notebook-runtime.yaml", "utf8");
   // The two documents this reads, as far as it reads them.
@@ -347,7 +350,14 @@ describe("the Kubernetes egress config stays level with the Compose one", () => 
     data: Record<string, string>;
     spec: {
       template: {
-        spec: { containers: { volumeMounts?: { subPath: string; mountPath: string }[] }[] };
+        spec: {
+          containers: {
+            image: string;
+            env?: { name: string; value?: string }[];
+            volumeMounts?: { name: string; mountPath: string; subPath?: string }[];
+          }[];
+          volumes?: { name: string; configMap?: { name: string } }[];
+        };
       };
     };
   };
@@ -360,17 +370,24 @@ describe("the Kubernetes egress config stays level with the Compose one", () => 
   const cm = find("ConfigMap");
   const dep = find("Deployment");
 
-  it("defines all three config keys", () => {
-    expect(Object.keys(cm.data).sort()).toEqual(["allowed_domains", "allowed_ips", "squid.conf"]);
+  it("defines the two lists and nothing else", () => {
+    expect(Object.keys(cm.data).sort()).toEqual(["allowed_domains", "allowed_ips"]);
   });
 
-  it("mounts nothing it does not define", () => {
+  it("mounts the ConfigMap whole where the proxy reads its lists", () => {
     // A subPath with no matching key mounts an EMPTY FILE rather than failing,
-    // so squid starts with an ACL that matches nothing and every kernel loses
-    // the network — with no error anywhere saying so.
-    for (const m of dep.spec.template.spec.containers[0].volumeMounts ?? []) {
-      expect(cm.data[m.subPath], `${m.mountPath} <- ${m.subPath}`).toBeDefined();
-    }
+    // so the proxy starts with a list that matches nothing and every kernel
+    // loses the network — with no error anywhere saying so. The whole map as
+    // a directory has no subPath to get wrong.
+    const pod = dep.spec.template.spec;
+    const c = pod.containers[0];
+    const dir = c.env?.find((e) => e.name === "EGRESS_LISTS_DIR")?.value;
+    expect(dir).toBe("/etc/agentswarms/egress");
+    const mount = c.volumeMounts?.find((m) => m.mountPath === dir);
+    expect(mount, "the lists directory is mounted").toBeDefined();
+    expect(mount?.subPath).toBeUndefined();
+    const vol = pod.volumes?.find((v) => v.name === mount?.name);
+    expect(vol?.configMap?.name).toBe("notebook-egress");
   });
 
   it("allows the same domains as the Compose template", () => {
@@ -381,23 +398,20 @@ describe("the Kubernetes egress config stays level with the Compose one", () => 
     expect(k8s).toEqual(compose);
   });
 
-  it("carries the raw-IP ACL and the object-store ports", () => {
-    // Verified with the real binary: `squid -k parse` against the extracted
-    // ConfigMap exits 0 and loads the domain ACL.
-    const conf = cm.data["squid.conf"] as string;
-    expect(conf).toContain('acl allowed_ips dst "/etc/squid/allowed_ips"');
-    expect(conf).toContain("http_access allow allowed_ips");
-    for (const port of [9000, 19000]) {
-      expect(conf, `Safe_ports ${port}`).toContain(`acl Safe_ports port ${port}`);
-    }
-    // Default-deny must still be the last word.
-    expect(
-      conf
-        .trimEnd()
-        .split("\n")
-        .filter((l) => l.startsWith("http_access"))
-        .pop(),
-    ).toBe("http_access deny all");
+  it("runs the same proxy as Compose, in the same mode", () => {
+    // One image, so the rules (raw IPs, object-store ports, refused metadata)
+    // cannot drift between the two; lists mode, so private addresses behave
+    // as they do under Compose.
+    const c = dep.spec.template.spec.containers[0];
+    expect(c.image).toBe("ghcr.io/agentswarms-fyi/egress-proxy:local");
+    expect(readFileSync("scripts/setup-k8s.sh", "utf8")).toContain(
+      "s#image: ghcr.io/agentswarms-fyi/egress-proxy:local#image: ${EGRESS_PROXY_IMAGE}#g",
+    );
+    expect(c.env?.some((e) => e.name === "EGRESS_PULL_URL")).toBe(false);
+    expect(manifest).not.toMatch(/squid/i);
+    // And those rules carry the object-store ports for a listed address.
+    const aclgen = readFileSync("docker/egress-proxy/aclgen/main.go", "utf8");
+    expect(aclgen).toContain('var addressPorts = []string{"80", "443", "9000", "19000"}');
   });
 
   it("starts with no raw IPs allowed", () => {

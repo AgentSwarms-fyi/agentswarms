@@ -17,9 +17,9 @@ each for `linux/amd64` and `linux/arm64`:
 | `ghcr.io/agentswarms-fyi/db-migrate` | The migrations as a one-off task (also bootstraps a plain PostgreSQL) |
 | `ghcr.io/agentswarms-fyi/notebook-runtime` | The Developer workspace sandbox |
 | `ghcr.io/agentswarms-fyi/notebook-gateway` | The notebook gateway |
-| `ghcr.io/agentswarms-fyi/docker-socket-proxy` | The least-privilege Docker API proxy |
 | `ghcr.io/agentswarms-fyi/docgen` | The Office document renderer |
 | `ghcr.io/agentswarms-fyi/js-sandbox` | The JavaScript sandbox |
+| `ghcr.io/agentswarms-fyi/object-store` | The lakehouse's S3 store on Compose and Kubernetes (SeaweedFS behind a TCP forwarder) |
 | `ghcr.io/agentswarms-fyi/egress-proxy` | The sandboxes' egress proxy for ECS and EKS, which pulls its allow-list |
 
 Tags: `1.7.0`, `1.7` and `latest` for a release. `latest` moves only to the

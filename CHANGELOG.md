@@ -86,6 +86,54 @@ development branch and may be ahead of the latest tag.
   and checks every link after them. Until it is applied, the check works as
   before.
 
+- **The bundled object store is now SeaweedFS (Apache-2.0); copy your tables
+  once.** It replaces SILO (AGPL-3.0) under the same service name (`minio`),
+  port (9000) and keys, on a new volume. An install that kept lakehouse
+  tables in the bundled store runs `bash scripts/migrate-object-store.sh`
+  once after upgrading: it starts the old store on the old volume, copies
+  every object across, checks each one byte for byte, and leaves the old
+  volume as it was. On Kubernetes, apply
+  `deploy/k8s/app/migrate-object-store.yaml`. An install whose lake is on its
+  own object store (AWS S3, a LAN MinIO) has nothing to copy. The console on
+  port 9001 is gone: the store has none.
+
+- **The sandbox egress proxy is now Smokescreen (MIT).** It replaces squid
+  (GPL-2.0) in the `notebook-egress` service, on the same port and the same
+  allow-list. Three things behave differently:
+  - A host listed by name is reached on any port; squid allowed 80, 443,
+    9000 and 19000 only. A host listed by IP address keeps those four ports.
+    On ECS and EKS the proxy's own network rules still let only those four out.
+  - An entry on a public suffix covers only itself: `.github.io` or
+    `.s3.eu-west-1.amazonaws.com` used to cover every site under it. List
+    each site. The lakehouse bucket's own host is now added for you.
+  - A refusal is HTTP 407 `Request rejected by proxy` and names the host,
+    where squid answered 403 with a page that named nothing. Over plain HTTP
+    some clients print it as `407 Proxy Authentication Required`; no
+    credentials are involved, and an ETL run's error explanation says so.
+  The Kubernetes manifest (`deploy/k8s/notebooks/notebook-runtime.yaml`) runs
+  the same image on its ConfigMap; set `EGRESS_PROXY_IMAGE` for
+  `scripts/setup-k8s.sh` if you publish images somewhere else.
+
+- **The Docker socket proxy is now socket-proxy (MIT).** It replaces the
+  HAProxy-based image (GPL-2.0). Its rules are in
+  `deploy/docker-proxy/rules.env`; `docker compose up -d` picks it up. If you
+  run the app outside Compose with a hand-started proxy, start the new one
+  with the command in DEPLOYMENT.md.
+
+### Changed
+
+- **The bundled services are under permissive licences.** The object store,
+  the sandbox egress proxy and the Docker socket proxy above, and in the
+  document-rendering image: diagrams are rasterised by resvg (Apache-2.0 OR
+  MIT) instead of CairoSVG (LGPL-3.0), and PDF pages by pypdfium2 (PDFium,
+  BSD-3-Clause) instead of poppler's `pdftoppm` (GPL-2.0). The npm package
+  `buffers`, which carries no licence, is gone: exceljs now gets unzipper
+  0.12.5, which does not need it. lightningcss (MPL-2.0), a build tool, is
+  removed from the app image after the build. One exception remains:
+  LibreOffice (MPL-2.0) in the document-rendering image, whose Debian package
+  brings the poppler library for LibreOffice's own PDF import (the renderer
+  does not call it). ACKNOWLEDGEMENTS.md lists every licence.
+
 ### Added
 
 - **SQL reference** (Lakehouse → SQL reference in the docs). Every SQL
@@ -221,6 +269,33 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **A listed LAN address was reachable on every port.** Under the egress
+  proxy's Compose rules, an address on the allow-list inside an allowed
+  private range (a LAN object store on 192.168.1.85, say) answered on any
+  port, SSH included. It is now reachable on 80, 443, 9000 and 19000 only.
+  (Found while testing the new proxy, before release.)
+
+- **The egress proxy on Kubernetes could not start under `runAsNonRoot`.**
+  The chart set it while the image named its user (`USER squid`), and
+  Kubernetes refuses a user it cannot read as a number. The proxy and the
+  object store now run as numeric users (10002 and 1000).
+
+- **On AWS, sandboxes could not reach the lake bucket through the proxy.**
+  The app added `LAKEHOUSE_S3_ENDPOINT` to the allow-list, which ECS and EKS
+  leave empty, so the bucket's host (`<bucket>.s3.<region>.amazonaws.com`)
+  was on no list. The app now adds the bucket's own host, and with no
+  endpoint set, AWS S3 in the lake's region.
+
+- **Monitoring showed the egress proxy as degraded while it worked.** It
+  checks that port 3128 accepts a connection; an HTTP request that is not
+  proxied gets a 500 from the new proxy.
+
+- **A pipeline's Runs tab showed a failed run's traceback, not its cause.**
+  It printed the traceback's last line (a bare `URLError` for a refused host)
+  while the Runs page explained the same run. The tab now shows the same
+  explanation, with the raw line on hover. A refusal printed as `407 Proxy
+  Authentication Required` is now explained as the proxy's refusal, too.
 
 - **A package installed in a notebook could not be imported until a
   restart.** `!pip install x` then `import x` failed with

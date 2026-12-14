@@ -122,38 +122,14 @@ metadata:
   name: notebook-egress
   namespace: agentswarms-notebooks
 data:
-  # Keep at parity with deploy/notebooks/egress/squid.conf and
-  # allowed_domains.default. This copy had drifted: no .duckdb.org, no dst ACL
-  # and no object-store ports, so the same notebook that worked under Compose
-  # failed here — and failed misleadingly, since DuckDB reports a squid 403 on
-  # an S3 read as "Authentication Failure ... credentials did not work".
-  squid.conf: |
-    http_port 3128
-    acl allowed_domains dstdomain "/etc/squid/allowed_domains"
-    # dstdomain never matches a raw-IP URL, so IP entries need their own dst
-    # ACL — a self-hosted MinIO on a LAN address is the common case.
-    acl allowed_ips dst "/etc/squid/allowed_ips"
-    acl SSL_ports port 443
-    acl Safe_ports port 80
-    acl Safe_ports port 443
-    # S3-compatible object stores: MinIO's conventional port and the
-    # local-dev port the docs use.
-    acl Safe_ports port 9000
-    acl Safe_ports port 19000
-    acl CONNECT method CONNECT
-    # Loopback and link-local (cloud metadata, task credentials) are refused
-    # before anything is allowed, whatever an allowed domain resolves to (R463).
-    acl blocked_dst dst 127.0.0.0/8 169.254.0.0/16 0.0.0.0/8 ::1 fe80::/10
-    http_access deny CONNECT !SSL_ports
-    http_access deny !Safe_ports
-    http_access deny blocked_dst
-    http_access allow allowed_domains
-    http_access allow allowed_ips
-    http_access deny all
-    forwarded_for delete
-    via off
-    httpd_suppress_version_string on
-    cache deny all
+  # Keep at parity with deploy/notebooks/egress/allowed_domains.default. The
+  # proxy (docker/egress-proxy: Smokescreen, with aclgen turning these lists
+  # into its rules) refuses loopback, link-local and metadata addresses
+  # whatever is listed, reaches a listed IP on 80, 443, 9000 and 19000 only,
+  # and a listed domain with its subdomains. This copy once drifted from
+  # Compose's (no .duckdb.org, no object-store ports), so the same notebook
+  # failed here, misleadingly: DuckDB reports a refused S3 read as
+  # "Authentication Failure ... credentials did not work".
   allowed_domains: |
     .pypi.org
     .pythonhosted.org
@@ -168,7 +144,7 @@ data:
     # postgres and httpfs extensions baked in, so a lakehouse ETL node no
     # longer downloads anything; this entry is only needed for an image built
     # without them, where the symptom is "Failed to download extension
-    # (HTTP 403)": squid refused it, not DuckDB.
+    # (HTTP 407)": the proxy refused it, not DuckDB.
     .duckdb.org
     .openrouter.ai
     .openai.com
@@ -176,7 +152,7 @@ data:
   # deployment there is no admin-save path that rewrites this — edit the
   # ConfigMap and restart the proxy.
   allowed_ips: |
-    # Raw-IP destinations (squid dst); domains live in allowed_domains.
+    # Raw-IP destinations, one per line; domains live in allowed_domains.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -203,14 +179,30 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: notebook-egress }
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: squid
-          image: ubuntu/squid:6.6-24.04_beta@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+        - name: egress
+          image: ghcr.io/agentswarms-fyi/egress-proxy:local
+          env:
+            # Lists mode: the ConfigMap's files, read at start (restart the
+            # Deployment after editing them). Private addresses are reachable
+            # for listed hosts, as under Compose.
+            - name: EGRESS_LISTS_DIR
+              value: /etc/agentswarms/egress
           ports: [{ containerPort: 3128 }]
+          readinessProbe:
+            tcpSocket: { port: 3128 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           volumeMounts:
-            - { name: cfg, mountPath: /etc/squid/squid.conf, subPath: squid.conf }
-            - { name: cfg, mountPath: /etc/squid/allowed_domains, subPath: allowed_domains }
-            - { name: cfg, mountPath: /etc/squid/allowed_ips, subPath: allowed_ips }
+            - { name: cfg, mountPath: /etc/agentswarms/egress, readOnly: true }
+          resources:
+            requests: { cpu: "50m", memory: "32Mi" }
+            limits: { cpu: "1", memory: "256Mi" }
       volumes:
         - name: cfg
           configMap: { name: notebook-egress }

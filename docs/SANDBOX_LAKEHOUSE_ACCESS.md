@@ -174,26 +174,26 @@ Spark query reads Parquet the app resolved before the query was planned.
 
 The store enforces the policy, so a cluster holding the credential cannot
 widen it and nothing running there has to be trusted to respect a prefix.
-Verified against this deployment's MinIO, and since R418 against SILO, the
-bundled store (`tests/unit/objectStoreLakeLive.test.ts`): a session scoped to
+Verified against MinIO, against SILO, and since the store moved to SeaweedFS
+against that, the bundled store (`tests/unit/objectStoreLakeLive.test.ts`): a session scoped to
 one prefix read and wrote inside it and was refused outside it, a sibling whose
 name only starts the same way included.
 
-Stores differ. SILO, MinIO and AWS S3 answer AssumeRole; R2 and GCS's S3 endpoint do
+Stores differ. SeaweedFS (the bundled store), MinIO and AWS S3 answer AssumeRole; R2 and GCS's S3 endpoint do
 not. A deployment whose store has no STS keeps the lakehouse's own credentials
 for the cluster and says so in the log once per process;
 `LAKEHOUSE_STS_REQUIRED=true` makes that a refusal instead. AWS also needs a
-role to assume (`LAKEHOUSE_STS_ROLE_ARN`); SILO and MinIO derive the session
+role to assume (`LAKEHOUSE_STS_ROLE_ARN`); SeaweedFS and MinIO derive the session
 from the calling key.
 
-How long the credential lasts (R465): 12 hours by default on SILO and MinIO,
+How long the credential lasts (R465): 12 hours by default on SeaweedFS and MinIO,
 one hour on AWS, where a role's maximum session is an hour unless its owner
 raised it (asking for more is refused outright, and the run fell back to the
 lakehouse's own credentials). When the app reaches the store as its own role,
 not with keys (docs/LAKEHOUSE.md, "Keys or a role"), AssumeRole is role
 chaining: the call carries the app's session token, and AWS refuses more than
 an hour, so the request is capped at one hour whatever
-`LAKEHOUSE_STS_DURATION_SECONDS` says. SILO and MinIO do not chain at all:
+`LAKEHOUSE_STS_DURATION_SECONDS` says. SeaweedFS and MinIO do not chain at all:
 there a Spark run gets the app's own temporary credentials, token included
 (`tests/unit/lakeCredentialChainLive.test.ts`). A run longer than an hour on
 AWS needs keys with a raised role maximum, or a role of its own (EKS, per run).

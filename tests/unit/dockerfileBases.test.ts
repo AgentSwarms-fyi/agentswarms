@@ -39,7 +39,7 @@ describe("first-party image bases", () => {
         "docker/db-migrate",
         "docker/egress-proxy",
         "docker/notebook-runtime",
-        "docker/socket-proxy",
+        "docker/object-store",
         "services/js-sandbox",
         "services/notebook-gateway",
       ].sort(),
@@ -106,20 +106,55 @@ describe("first-party image bases", () => {
     }
   });
 
-  it("applies Alpine's security updates on top of the socket proxy's release", () => {
-    // v0.5.0 as published still had OpenSSL 3.5.7 (4 fixable criticals);
-    // `apk upgrade` at build time is what brings it to the fixed release.
-    const lines = dockerfile("docker/socket-proxy")
+  it("runs a permissively licensed Docker API proxy, pinned, with no capabilities", () => {
+    // socket-proxy (MIT) replaced an HAProxy-based image (GPL-2.0): a static
+    // binary on an empty base, so there is nothing to patch in between.
+    const service = compose.services["notebook-docker-proxy"] as Record<string, unknown>;
+    expect(service.image).toMatch(/^wollomatic\/socket-proxy:1\.14\.0@sha256:[0-9a-f]{64}$/);
+    expect(service.build).toBeUndefined();
+    expect(service.cap_drop).toEqual(["ALL"]);
+    expect(service.read_only).toBe(true);
+    expect(service.security_opt).toEqual(["no-new-privileges:true"]);
+    expect(service.env_file).toBe("./deploy/docker-proxy/rules.env");
+    expect(service.environment).toEqual({ SP_ALLOWFROM: "agentswarms" });
+  });
+
+  it("gives the object store and the egress proxy numeric users Kubernetes can check", () => {
+    // runAsNonRoot refuses to start an image whose USER is a name ("image has
+    // non-numeric user"): the chart's egress proxy carried that flag over an
+    // image that said `USER squid`.
+    for (const [ctx, user] of [
+      ["docker/egress-proxy", "10002:10002"],
+      ["docker/object-store", "1000:1000"],
+    ] as const) {
+      const users = readFileSync(`${ctx}/Dockerfile`, "utf8").match(/^USER .+$/gm) ?? [];
+      expect(users.at(-1), ctx).toBe(`USER ${user}`);
+    }
+  });
+
+  it("ships no copyleft tool the app does not run", () => {
+    // lightningcss (MPL-2.0) is a build-time CSS compiler that a production
+    // dependency (the framework's build plugin) brings in: removed after the
+    // prune and before the import check, which then proves the server did
+    // not need it.
+    const app = readFileSync("Dockerfile", "utf8");
+    const prune = app.indexOf("npm prune --omit=dev");
+    const strip = app.indexOf("-name lightningcss -o -name 'lightningcss-*'");
+    const verify = app.indexOf("check-runtime-imports.mjs --verify");
+    expect(prune).toBeGreaterThan(-1);
+    expect(strip).toBeGreaterThan(prune);
+    expect(verify).toBeGreaterThan(strip);
+    // The document renderer rasterises with resvg and PDFium, not CairoSVG
+    // (LGPL-3.0) or poppler (GPL-2.0).
+    const docgen = readFileSync("docgen-service/Dockerfile", "utf8")
       .split("\n")
-      .filter((l) => /^[A-Z]+\s/.test(l));
-    expect(lines).toEqual([
-      expect.stringMatching(/^FROM tecnativa\/docker-socket-proxy:v[\d.]+@sha256:[0-9a-f]{64}$/),
-      "RUN apk upgrade --no-cache",
-    ]);
-    const service = compose.services["notebook-docker-proxy"];
-    expect(service.image).toBe(
-      "${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/docker-socket-proxy:${AGENTSWARMS_VERSION:-local}",
-    );
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    const reqs = readFileSync("docgen-service/requirements.txt", "utf8");
+    expect(docgen).not.toMatch(/poppler|libcairo|libpango/);
+    expect(docgen).toMatch(/\bresvg\b/);
+    expect(reqs).not.toMatch(/^(cairosvg|pdf2image)\b/im);
+    expect(reqs).toMatch(/^pypdfium2==/m);
   });
 
   it("has scan.sh scan every image compose builds, and every base", () => {

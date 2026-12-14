@@ -21,10 +21,10 @@ Two pieces of shared infrastructure, both named in `.env`:
 | --------------------------------------------- | ------------------------------------------------------------------ |
 | `LAKEHOUSE_CATALOG_URL`                       | Postgres every replica can reach (`postgres://u:p@host/db`)        |
 | `LAKEHOUSE_DATA_URL`                          | Object-storage prefix for table data (`s3://lakehouse/main`)       |
-| `LAKEHOUSE_S3_ENDPOINT`                       | `host:port` for SILO/MinIO/R2/etc.; omit for AWS S3                |
+| `LAKEHOUSE_S3_ENDPOINT`                       | `host:port` for the bundled store, MinIO, R2…; omit for AWS S3      |
 | `LAKEHOUSE_S3_KEY_ID` / `LAKEHOUSE_S3_SECRET` | Keys for that prefix; both empty on AWS: the app's role (below)    |
 | `LAKEHOUSE_S3_CREDENTIALS`                    | `chain` (the AWS credential chain, any endpoint) or `keys`; below  |
-| `LAKEHOUSE_S3_URL_STYLE`                      | `path` for SILO and MinIO, `vhost` for AWS                         |
+| `LAKEHOUSE_S3_URL_STYLE`                      | `path` for the bundled store and MinIO, `vhost` for AWS            |
 | `LAKEHOUSE_S3_USE_SSL`                        | `false` for the plain-HTTP bundled store                           |
 | `LAKEHOUSE_CATALOG_CONNECTIONS`               | Catalog sessions one app worker may hold (default 8); see Scaling  |
 | `LAKEHOUSE_SSE_KMS`                           | `auto` (default), `on` or `off`: files under customer keys (below) |
@@ -52,45 +52,77 @@ kernel**, which sits on a network with no route off it (see below). Unset
 variables leave the feature off — the page says so instead of
 half-working.
 
-### The bundled object store is SILO
+### The bundled object store is SeaweedFS
 
-Compose and the Kubernetes manifests ship [SILO](https://github.com/pgsty/silo)
-(`pgsty/silo`, with its client `pgsty/mc`), a maintained fork of the MinIO
-server, AGPL-3.0 like MinIO itself. Until R418 they shipped MinIO, and MinIO
-stopped publishing images anyone can pull: Docker Hub's `minio/minio` is gone
-and quay.io answers 401 to an anonymous pull, so a fresh install failed at the
-object store, and the cached build could never be patched (VA-2026-10-25-35).
+Compose and the Kubernetes manifests ship
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) (Apache-2.0), built here as
+the `object-store` image (`docker/object-store`). It replaced SILO, a fork of
+MinIO (AGPL-3.0), so that everything the install runs is permissively licensed.
+The service is still called `minio` on port 9000, so
+`LAKEHOUSE_S3_ENDPOINT="minio:9000"` still points at it.
 
-SILO keeps the S3 API, the `MINIO_*` settings, the `/minio/health/*` paths and
-the on-disk format, so nothing about your install changes: the service is still
-called `minio`, `LAKEHOUSE_S3_ENDPOINT="minio:9000"` still points at it, and
-`docker compose pull && docker compose up -d` (or the installer) replaces the
-container in place on the same `lake-data` volume. On Kubernetes the StatefulSet
-keeps its name and its PVC, so the new image is a rolling restart.
+Only the S3 API is reachable. SeaweedFS's own parts (master, volume, filer)
+answer without authentication, and its S3 gateway's gRPC port accepts
+`PutIdentity`: anyone who reached it could add an S3 user. So every SeaweedFS
+listener is bound to loopback inside the container, and nginx (BSD-2-Clause)
+forwards port 9000 to the S3 API at the TCP level, which passes requests
+unchanged, so S3 signatures still match. The container runs as an unprivileged
+user with no capabilities.
 
-What was measured before the switch, on a volume MinIO wrote and then SILO
-opened (`pgsty/silo:RELEASE.2026-10-26T00-00-00Z`):
+The lake's keys (`LAKEHOUSE_S3_KEY_ID`, `LAKEHOUSE_S3_SECRET`) are the store's
+one admin identity. Spark's short-lived credentials, limited to the files one
+run needs (STS AssumeRole with a session policy), are signed with a key derived
+from the lake secret, so there is no second secret to keep.
 
-- every object read back with the same size, ETag and SHA-256, including an
-  empty one, a 40 MB multipart one and a key with a space and an accent;
-- versioning, every version id, the oldest version's bytes, object tags and a
-  public-read bucket policy, all unchanged;
-- a user with a read-only policy could list and was refused a write, its
-  service account worked, a wrong password was refused, and `mc admin info`
-  answered;
-- SILO wrote new multipart objects and versions, and survived a restart;
-- going back works too: MinIO opened the volume SILO had written and read
-  SILO's objects;
-- the lakehouse's own calls, run by `tests/unit/objectStoreLakeLive.test.ts`
-  against SILO: signed PUT, HEAD, LIST (past one page) and DELETE, presigned
-  URLs refused for another method, another key or after expiry, STS AssumeRole
-  scoped to prefixes (refused outside them), and DuckDB writing and reading
-  Parquet with that scoped credential;
-- the Kubernetes pod settings (uid 1000, no capabilities): SILO started on a
-  PVC MinIO had written as uid 1000.
+**Moving tables from SILO.** SeaweedFS cannot read SILO's format, so its data
+is in a new volume, `object-data`, and the old one, `lake-data`, is kept as it
+was. An install that kept tables in the bundled store copies them across once,
+after upgrading, with the stack up:
 
-If you run your own MinIO, nothing here applies to it: point `LAKEHOUSE_S3_*`
-at it as before.
+```bash
+bash scripts/migrate-object-store.sh
+```
+
+It starts SILO once more on the old volume, copies every bucket and object with
+rclone (MIT), compares every object byte for byte (`--quick` compares sizes
+and checksums), and removes the temporary container. Running it again copies
+only what is missing. On Kubernetes, `deploy/k8s/app/migrate-object-store.yaml`
+does the same as a Job; its comment says what to run first. An install whose
+lake is in S3, R2, GCS or its own MinIO has nothing to move.
+
+What was measured on the switch, against the store running in the 8080 stack:
+
+- the lakehouse's own calls (`tests/unit/objectStoreLakeLive.test.ts`): signed
+  PUT, HEAD, LIST past one page and DELETE; presigned URLs refused for another
+  method, another key or after expiry; STS AssumeRole scoped to prefixes, and
+  refused outside them; DuckDB writing and reading Parquet with that credential;
+- the Data Catalog's reads (`tests/unit/objectStoreParquet.test.ts`, 44 tests):
+  Parquet schemas and row counts from footers, ORC, Avro and CSV;
+- a DuckLake whose files live in the store
+  (`tests/unit/objectStoreDuckLakeLive.test.ts`): created, appended to in ten
+  small commits, updated, deleted from and merged into, with the result checked
+  against the same arithmetic in memory; an earlier snapshot read as it was;
+  compaction keeping every row; cleanup deleting the files no snapshot needs;
+  an 80 MB write in many parts;
+- Spark through S3A with a scoped session credential: 2,000,000 rows written
+  and read back, an overwrite (delete and rename), and a write outside the
+  prefix refused (403 from the store);
+- the migration: five objects (an empty one, a 24 MB multipart one, a key with
+  spaces, `&` and accents, a second bucket) copied from SILO and read back with
+  the same MD5;
+- the image's own test (`deploy/release/smoke/object-store.sh`): nothing but
+  port 9000 listens beyond loopback, an unsigned or wrongly signed request is
+  refused, and a new secret takes effect on restart, the old one refused and
+  the data intact.
+
+One thing found on the way: SeaweedFS makes volumes per bucket and has as many
+as free disk divided by the volume size. With its stock 30 GB volumes, made
+seven at a time, a few buckets used every slot on a 766 GB disk and the next
+upload failed with "no free volumes left". The image uses 1 GB volumes made one
+at a time.
+
+If you run your own MinIO or any other S3 store, nothing here applies to it:
+point `LAKEHOUSE_S3_*` at it as before.
 
 If a query against an HTTPS object store fails with **"Problem with the SSL
 CA cert (path? access rights?)"**, the container running the engine has no
@@ -152,10 +184,10 @@ install too. By hand: put a new value in `.env`, then
 docker compose up -d minio agentswarms
 ```
 
-The store (SILO, as MinIO did) takes new root credentials when it starts and
-keeps its data. Measured:
-after a restart with a new password, the bucket and an object were still there,
-readable with the new pair, and the old pair was refused. Anything else that
+The store takes the new credentials when it starts and keeps its data.
+Measured (the image's smoke test): after a restart with a new secret, an object
+written before was still there, readable with the new pair, and the old pair was
+refused. Anything else that
 used the old pair needs the new one.
 
 **The catalog.** Postgres reads its password only when its volume is created,
@@ -939,8 +971,8 @@ the kernel's HOME is read-only (so DuckDB's default `~/.duckdb` extension
 directory fails) and `/tmp` is mounted `noexec` (so an extension downloaded
 there cannot be mapped) — `~/.local` is the one path that is both writable and
 executable, and that download needs `.duckdb.org` on the egress allow-list;
-without it the run fails with "Failed to download extension (HTTP 403)", which
-is squid refusing it, not DuckDB. A run that reports a download at all is on an
+without it the run fails with "Failed to download extension", which is the
+egress proxy refusing it, not DuckDB. A run that reports a download at all is on an
 old runtime image.
 
 ## Running a query on Spark

@@ -696,18 +696,25 @@ spec:
 # themselves live here. Both are installed, because a catalog with nowhere to
 # write is a lakehouse that fails on its first table.
 #
-# SILO (github.com/pgsty/silo), a maintained fork of the MinIO server, since
-# R418: MinIO no longer publishes images anyone can pull (VA-2026-10-25-35).
-# Same S3 API, MINIO_* settings, health paths and on-disk format, so the
-# StatefulSet keeps its name and its PVC, and moving the image is a rolling
-# restart onto the same data.
+# SeaweedFS (Apache-2.0) behind a TCP forwarder (docker/object-store), which
+# replaced SILO, a fork of MinIO (AGPL-3.0), so that everything the install
+# runs is permissively licensed. Only the S3 API is reachable; the store's own
+# parts listen on loopback. The Service and StatefulSet keep the name `minio`,
+# so LAKEHOUSE_S3_ENDPOINT=minio:9000 carries on.
 #
-# Replace it with the object store you already run — S3, GCS, R2, a MinIO or
-# SILO cluster — by pointing LAKEHOUSE_S3_ENDPOINT / _KEY_ID / _SECRET in the
-# agentswarms-env secret at that instead and deleting this section. One node
-# is not high availability; for that, run a distributed SILO or MinIO, or a
-# managed bucket. What it IS, is a lakehouse that works the minute the install
-# ends.
+# Its data is on a new claim, `objects-minio-0`: SeaweedFS cannot read SILO's
+# format, and a StatefulSet cannot change its volume template in place. An
+# install that ran SILO deletes the old StatefulSet without its pods' claims
+# (`kubectl -n agentswarms delete sts minio --cascade=orphan`), applies this
+# file, then copies its tables across once with migrate-object-store.yaml.
+# The old claim, `data-minio-0`, is kept until you delete it.
+#
+# Replace it with the object store you already run — S3, GCS, R2 or another
+# S3-compatible cluster — by pointing LAKEHOUSE_S3_ENDPOINT / _KEY_ID /
+# _SECRET in the agentswarms-env secret at that instead and deleting this
+# section. One node is not high availability; for that, use a managed bucket
+# or a distributed store. What it IS, is a lakehouse that works the minute the
+# install ends.
 apiVersion: v1
 kind: Service
 metadata:
@@ -725,9 +732,6 @@ spec:
     - name: s3
       port: 9000
       targetPort: s3
-    - name: console
-      port: 9001
-      targetPort: console
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -760,14 +764,13 @@ spec:
         fsGroup: 1000
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: minio
-          image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
-          args: ["server", "/data", "--console-address", ":9001"]
+        - name: object-store
+          image: ghcr.io/agentswarms-fyi/object-store:local
           env:
-            - name: MINIO_ROOT_USER
+            - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_KEY_ID }
-            - name: MINIO_ROOT_PASSWORD
+            - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_SECRET }
           securityContext:
@@ -776,22 +779,23 @@ spec:
           ports:
             - name: s3
               containerPort: 9000
-            - name: console
-              containerPort: 9001
           livenessProbe:
-            httpGet: { path: /minio/health/live, port: s3 }
-            initialDelaySeconds: 10
+            tcpSocket: { port: s3 }
+            initialDelaySeconds: 20
             periodSeconds: 20
           readinessProbe:
-            httpGet: { path: /minio/health/ready, port: s3 }
+            httpGet: { path: /healthz, port: s3 }
             initialDelaySeconds: 5
             periodSeconds: 10
           resources:
             requests: { cpu: "100m", memory: "256Mi" }
             limits: { cpu: "2", memory: "2Gi" }
+          volumeMounts:
+            - name: objects
+              mountPath: /data
   volumeClaimTemplates:
     - metadata:
-        name: data
+        name: objects
       spec:
         accessModes: ["ReadWriteOnce"]
         resources:
@@ -826,8 +830,8 @@ spec:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: mc
-          image: pgsty/mc:RELEASE.2026-10-26T00-00-00Z@sha256:ce62c9053c69ce12a527a322345b5ad9f44b5f8a7b8189f82e516f2e3f30f1d8
+        - name: create-bucket
+          image: ghcr.io/agentswarms-fyi/object-store:local
           env:
             - name: S3_KEY_ID
               valueFrom:
@@ -835,25 +839,25 @@ spec:
             - name: S3_SECRET
               valueFrom:
                 secretKeyRef: { name: agentswarms-env, key: LAKEHOUSE_S3_SECRET }
-            # mc keeps its aliases under $HOME/.mc, and uid 1000 in this image
-            # has no writable home. Measured (R418), with MinIO's client and
-            # with SILO's: `mc alias set` failed with "mkdir /.mc: permission
-            # denied", and the loop below retried it for ever, so the bucket
-            # was never made. /tmp is writable (readOnlyRootFilesystem: false).
-            - name: MC_CONFIG_DIR
-              value: /tmp/.mc
+            - name: S3_ENDPOINT
+              value: http://minio:9000
           command: ["/bin/sh", "-c"]
           args:
             - >
-              until mc alias set lake http://minio:9000 "$S3_KEY_ID" "$S3_SECRET"; do
-                echo "waiting for minio"; sleep 3;
+              until curl -sf -o /dev/null http://minio:9000/healthz; do
+                echo "waiting for the object store"; sleep 3;
               done &&
-              mc mb --ignore-existing lake/lakehouse &&
-              echo "bucket lakehouse ready"
+              exec /bin/sh /etc/agentswarms/objectstore/create-bucket.sh
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests: { cpu: "50m", memory: "64Mi" }
             limits: { cpu: "500m", memory: "256Mi" }
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -333,12 +333,14 @@ function NotebooksRunningPage() {
             name: "Egress allowlist",
             body: (
               <>
-                Hosts kernels may reach, one per line; a hostname also covers its subdomains, and an
-                IP address is matched exactly. Lines that are neither are listed as ignored before
-                you save. Saving applies the list to the egress proxy, and says so if it could not.
-                PyPI (<C>pypi.org</C>, <C>files.pythonhosted.org</C>) and <C>duckdb.org</C> are
-                always allowed, because pipelines install packages and DuckDB extensions as they
-                run, and so is the lakehouse&apos;s object store.
+                Hosts kernels may reach, one per line; a hostname also covers its subdomains, except
+                a public suffix such as <C>github.io</C> or <C>s3.eu-west-1.amazonaws.com</C>, which
+                covers only itself (list each site under it). An IP address is matched exactly and
+                reached on ports 80, 443, 9000 and 19000. Lines that are neither are listed as
+                ignored before you save. Saving applies the list to the egress proxy, and says so if
+                it could not. PyPI (<C>pypi.org</C>, <C>files.pythonhosted.org</C>) and{" "}
+                <C>duckdb.org</C> are always allowed, because pipelines install packages and DuckDB
+                extensions as they run, and so is the lakehouse&apos;s object store.
               </>
             ),
             default: "pypi.org, files.pythonhosted.org, openrouter.ai, api.openai.com",
@@ -449,6 +451,31 @@ function NotebooksRunningPage() {
         Kernels sit on an internal network with <strong>no direct internet access</strong>. Their
         only route out is a default-deny egress proxy with an allow-list, so a notebook cannot
         exfiltrate data to an arbitrary host — and a pip install only works for hosts you permit.
+      </P>
+      <Table
+        headers={["On the allow-list", "What a kernel may reach"]}
+        rows={[
+          [<C key="a">github.com</C>, "That host and every subdomain, on any port."],
+          [
+            <C key="b">s3.eu-west-1.amazonaws.com</C>,
+            "That host only. It is a public suffix (anyone can have a site under it), so list each site, such as my-bucket.s3.eu-west-1.amazonaws.com. The lakehouse bucket's own host is added for you.",
+          ],
+          [
+            <C key="c">192.168.1.10</C>,
+            "That address on ports 80, 443, 9000 and 19000, and no other port.",
+          ],
+          [
+            "Anything else",
+            "Refused with HTTP 407, Request rejected by proxy, naming the host. Over plain HTTP some clients print it as 407 Proxy Authentication Required; no credentials are involved. An ETL run's error says which host to add.",
+          ],
+        ]}
+      />
+      <P>
+        The proxy also refuses loopback, link-local and cloud metadata addresses whatever the list
+        says. On ECS and EKS it refuses private addresses unless they are listed by IP, and lets
+        only ports 80, 443, 9000 and 19000 out. The proxy is Smokescreen (MIT); it replaced squid
+        (GPL-2.0), which held every host to those four ports and let an entry such as{" "}
+        <C>.github.io</C> cover every site under it.
       </P>
 
       <H3 id="run-agent">Calling your deployed agents and swarms</H3>

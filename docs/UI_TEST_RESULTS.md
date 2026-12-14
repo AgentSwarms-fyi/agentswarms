@@ -30,6 +30,30 @@ every package layer came from the cache.
 
 The notebook cell and the server were deleted afterwards.
 
+## 2026-12-14 — Licences: the replaced services, driven from the UI
+
+Driven on the 8080 stack built with the licence swap: SeaweedFS as the object
+store, Smokescreen as the egress proxy, the MIT socket proxy, docgen on resvg
+and PDFium, and the app image without lightningcss.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Monitoring | **Monitoring** → **Refresh** | Every row Healthy, among them *Notebook egress proxy* (checked by opening its port), *Docker API proxy*, *Object store (SeaweedFS)* and *Metrics store*. The first check, while the stack was still warming up, had Qdrant at *No answer within 2.5 s*; Healthy on refresh |
+| The help text | Admin → Developer runtime → **Sandboxes** | The new paragraph: a host covers its subdomains except on a shared domain such as github.io or s3.amazonaws.com, and an IP address is reached on ports 80, 443, 9000 and 19000 |
+| Saving the allow-list | `example.com` added, **Save settings** | The proxy container restarted through the socket proxy. From a client on the kernels' network: example.com tunnelled (200), example.org refused (407), PyPI 200, the LAN store 192.168.1.85:19000 200, its port 22 refused (407). Removed again and saved: *Runtime settings saved — egress applied (9 hosts)*; example.com refused again |
+| How long a save takes | The two saves above | 25–40 s each. Smokescreen stops at once on SIGTERM (its log closes every connection in the same second); the rest is Docker stopping and starting the container on this disk, inside the 60 s the restart call allows |
+| A kernel | R406 notebook, a new cell, Shift+Enter | The kernel container was created and started through the socket proxy. First try: *kernel unavailable … aborted due to timeout*, the kernel gateway's 28 s budget spent on a cold disk just after the engine restart; second: *Kernel connect timed out*, the browser's 30 s; third: ready at once. The image, the gateway and their time limits are unchanged by the swap |
+| pip | `!pip install -q --no-cache-dir humanize` | Installed 4.17.0 through Smokescreen (its log: pypi.org:443 and files.pythonhosted.org:443 allowed). Found: `import humanize` in the same kernel then failed, because the user site is a tmpfs that is empty when the kernel starts and Python never puts it on the path. This predates the swap and is filed as its own task. With `site.addsitedir(site.getusersitepackages())` first: *pip ok: 4.17.0* |
+| Refusals seen by a kernel | urllib to `https://example.com/`, the LAN store's health URL on 19000, and the same address on port 22 | *Tunnel connection failed: 407 Request rejected by proxy*; 200; *HTTP Error 407: Proxy Authentication Required*. Found: that last wording is only the status's standard name, which the ETL error explanation did not recognise (fixed: it reads it, and names the host when the message carries the URL) |
+| An ETL run | Code pipeline `licence_egress_check` fetching `https://example.com/`, **Run now** | Failed in 3 s. The Runs page: *The egress proxy refused a host this run tried to reach: it is not on this install's allow-list. …* Found: the pipeline's own Runs tab showed only the traceback's last line (fixed: it shows the same explanation, the raw line on hover. Checked on 8080 after the next build: a run fetching `http://example.com/` over plain HTTP read *The egress proxy refused a host this run tried to reach…*, with *urllib.error.HTTPError: HTTP Error 407: Proxy Authentication Required* on hover) |
+| A deck | Agent Chat, **Deep · slow**, **PPT**: four slides with a process diagram and a funnel | *Here's your PowerPoint*, with its title slide drawn as the thumbnail (LibreOffice → PDF → PDFium) |
+| A workbook | **Excel**: the same funnel as a sheet | The thumbnail shows the sheet's table (Stage, Orders, share kept). The model wrote the shares as plain decimals and totalled them: the content, not the renderer |
+| The lakehouse | `SELECT count(*) … FROM bikeshare.bike_stations`; `CREATE TABLE live_test.licence_store_check AS …`; read back; `DROP TABLE` | 480 rows in 445 ms; 25 rows written and read back (S0001–S0025); dropped, the catalog back to 81 tables |
+| The app image | lightningcss in `/app/node_modules`, the unzipper version, `buffers` | None; 0.12.5; absent |
+
+The pipeline, the notebook cell and the table were deleted afterwards, and the
+allow-list is as it was.
+
 ## 2026-12-14 — SQL round 6 on screen: remote functions
 
 Driven on the 8080 stack built with remote functions.
@@ -4367,7 +4391,7 @@ the network rebuilt, and the app reconnected.
 
 ## 2026-10-30 — R407: kernels start and stop through the rebuilt Docker socket proxy
 
-Build: `docker compose build notebook-docker-proxy` (`docker/socket-proxy/`: v0.5.0 plus `apk upgrade`),
+Build: `docker compose build notebook-docker-proxy` (then built from its own Dockerfile, since removed: v0.5.0 plus `apk upgrade`),
 then `up -d --no-deps notebook-docker-proxy`. It came up healthy: HAProxy 3.4.2, libssl3 and libcrypto3
 3.5.9-r0, pcre2 10.49-r0, zlib 1.3.2-r1.
 

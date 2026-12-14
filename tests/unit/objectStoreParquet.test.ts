@@ -8,13 +8,9 @@
 //
 // These tests run against a real S3 server, which is the only way to prove
 // SigV4 signing, path-style addressing, a custom endpoint and DuckDB's httpfs
-// all line up. A fake would prove that the fake agrees with itself. MinIO's
-// images can no longer be pulled, so the server is SILO, its maintained fork
-// and the bundled store since R418:
-//
-//   docker run -d --name as-minio-test -p 127.0.0.1:9010:9000 \
-//     -e MINIO_ROOT_USER=probeaccesskey -e MINIO_ROOT_PASSWORD=probesecretkey123 \
-//     pgsty/silo:RELEASE.2026-10-26T00-00-00Z server /data
+// all line up. A fake would prove that the fake agrees with itself. The server
+// is the bundled store, or any S3 server, as tests/unit/liveObjectStore.ts
+// says.
 //
 // Skipped, loudly, when that is not running — a suite that silently passes
 // because its subject was absent is worse than one that fails.
@@ -44,35 +40,27 @@ import {
 } from "@/utils/catalog/objectStoreRead.server";
 
 import { eventsAvro, flatOrc, nestedOrc } from "../fixtures/orcAndAvro";
+import { LIVE_ENDPOINT, LIVE_KEY_ID, LIVE_SECRET, liveStoreAnswers } from "./liveObjectStore";
 
 const CFG: ObjectStoreConfig = {
   provider: "minio",
-  endpoint: "http://127.0.0.1:9010",
+  endpoint: `http://${LIVE_ENDPOINT}`,
   region: "us-east-1",
   bucket: "catalog-test",
   path_style: true,
-  access_key_id: "probeaccesskey",
-  secret_access_key: "probesecretkey123",
+  access_key_id: LIVE_KEY_ID,
+  secret_access_key: LIVE_SECRET,
 };
 
 // Probed at MODULE scope, not in beforeAll, so vitest can SKIP rather than
 // silently pass. Mutation testing stopped MinIO and the whole suite still
 // went green — fifteen tests reporting success with no bucket to test
 // against. Skipped shows as skipped; passed is a lie.
-const live = await (async () => {
-  try {
-    const r = await fetch(`${CFG.endpoint}/minio/health/live`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-})();
+const live = await liveStoreAnswers();
 
 if (!live) {
   console.warn(
-    "\n[objectStoreParquet] MinIO is not on 127.0.0.1:9010 — these tests are SKIPPED, " +
+    `\n[objectStoreParquet] no S3 server on ${LIVE_ENDPOINT} — these tests are SKIPPED, ` +
       "not passed. They are the only proof the Parquet path works end to end.\n",
   );
 }

@@ -108,11 +108,10 @@ describe("the smoke tests", () => {
     }
   });
 
-  it("each image but the Docker API proxy is checked not to run as root", () => {
+  it("each image is checked not to run as root", () => {
     for (const i of manifest.images) {
       const text = readFileSync(i.smoke, "utf8");
-      if (i.name === "docker-socket-proxy") expect(text).not.toMatch(/^not_root$/m);
-      else expect(text, i.name).toMatch(/^not_root$/m);
+      expect(text, i.name).toMatch(/^not_root$/m);
     }
   });
 

@@ -242,8 +242,9 @@ describe("the documentation says how", () => {
     expect(dep).toContain("#### Every service, and what it takes to make it highly available");
     expect(dep).toContain("#### The two databases are the whole game");
     expect(dep).toContain("point `LAKEHOUSE_CATALOG_URL` at managed Postgres");
-    // Single-node MinIO is a development convenience, not a production store.
-    expect(dep).toContain("**MinIO in single-node mode is not**");
+    // A single-node store (the bundled SeaweedFS) is a development
+    // convenience, not a production store.
+    expect(dep).toContain("**A single-node store is not**");
   });
 
   it("is honest that one host is not highly available", () => {

@@ -101,7 +101,7 @@ function KeysPage() {
           [
             "Lakehouse tables, model artifacts, rows a run stages",
             "The object store",
-            "The store's own encryption: AWS S3 and Cloud Storage encrypt every object; the bundled SILO and MinIO write files as they are unless their encryption is configured or their disk is encrypted",
+            "The store's own encryption: AWS S3 and Cloud Storage encrypt every object; the bundled SeaweedFS and MinIO write files as they are unless their encryption is configured or their disk is encrypted",
           ],
           [
             "What agents remember about each user: long-term memory, conversation summaries, scratchpads",

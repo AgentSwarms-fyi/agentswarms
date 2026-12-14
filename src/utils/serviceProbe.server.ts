@@ -250,9 +250,10 @@ async function attempt(entry: Entry, candidate: string): Promise<Attempt> {
             },
       };
     }
-    // any-2xx: anything that answers HTTP proves the process is alive. Squid
-    // replies 400 to a non-proxy request, which still means "running" — so a
-    // 4xx is reported as up, and only a connection failure counts as down.
+    // any-2xx: anything that answers HTTP proves the process is alive. A
+    // service may reply 400 to a request it does not serve, which still means
+    // "running" — so a 4xx is reported as up, and only a connection failure
+    // counts as down.
     return {
       kind: "answered",
       probe: {

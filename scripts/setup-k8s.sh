@@ -42,7 +42,7 @@
 # Settings, all optional: NAMESPACE, RELEASE, SUPABASE_CHART_VERSION,
 # AGENTSWARMS_VERSION, AGENTSWARMS_REGISTRY,
 # AGENTSWARMS_IMAGE, DOCGEN_IMAGE, JS_SANDBOX_IMAGE, NOTEBOOK_GATEWAY_IMAGE,
-# NOTEBOOK_RUNTIME_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD, INTERNAL_RUN_SECRET,
+# NOTEBOOK_RUNTIME_IMAGE, OBJECT_STORE_IMAGE, EGRESS_PROXY_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD, INTERNAL_RUN_SECRET,
 # PROVIDER_CREDS_SECRET, SKIP_IMAGE_CHECK, PUBLIC_SUPABASE_URL, SERVING.
 #
 # SERVING=kserve serves deployed models' warm endpoints on KServe: it installs
@@ -92,6 +92,8 @@ DOCGEN_IMAGE="${DOCGEN_IMAGE:-$REGISTRY/docgen:$RELEASE_TAG}"
 JS_SANDBOX_IMAGE="${JS_SANDBOX_IMAGE:-$REGISTRY/js-sandbox:$RELEASE_TAG}"
 NOTEBOOK_GATEWAY_IMAGE="${NOTEBOOK_GATEWAY_IMAGE:-$REGISTRY/notebook-gateway:$RELEASE_TAG}"
 NOTEBOOK_RUNTIME_IMAGE="${NOTEBOOK_RUNTIME_IMAGE:-$REGISTRY/notebook-runtime:$RELEASE_TAG}"
+OBJECT_STORE_IMAGE="${OBJECT_STORE_IMAGE:-$REGISTRY/object-store:$RELEASE_TAG}"
+EGRESS_PROXY_IMAGE="${EGRESS_PROXY_IMAGE:-$REGISTRY/egress-proxy:$RELEASE_TAG}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
 PUBLIC_SUPABASE_URL="${PUBLIC_SUPABASE_URL:-http://localhost:8000}"
@@ -407,7 +409,9 @@ with_images() {
       -e "s#image: ghcr.io/agentswarms-fyi/docgen:local#image: ${DOCGEN_IMAGE}#g" \
       -e "s#image: ghcr.io/agentswarms-fyi/js-sandbox:local#image: ${JS_SANDBOX_IMAGE}#g" \
       -e "s#image: ghcr.io/agentswarms-fyi/notebook-gateway:local#image: ${NOTEBOOK_GATEWAY_IMAGE}#g" \
-      -e "s#image: ghcr.io/agentswarms-fyi/notebook-runtime:local#image: ${NOTEBOOK_RUNTIME_IMAGE}#g" "$1"
+      -e "s#image: ghcr.io/agentswarms-fyi/notebook-runtime:local#image: ${NOTEBOOK_RUNTIME_IMAGE}#g" \
+      -e "s#image: ghcr.io/agentswarms-fyi/object-store:local#image: ${OBJECT_STORE_IMAGE}#g" \
+      -e "s#image: ghcr.io/agentswarms-fyi/egress-proxy:local#image: ${EGRESS_PROXY_IMAGE}#g" "$1"
 }
 with_images "$REPO_ROOT/deploy/k8s/app/agentswarms.yaml" | kubectl apply -f - >/dev/null
 with_images "$REPO_ROOT/deploy/k8s/app/services.yaml" | kubectl apply -f - >/dev/null

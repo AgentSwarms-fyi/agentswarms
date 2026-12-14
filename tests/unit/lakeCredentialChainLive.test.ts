@@ -9,9 +9,7 @@
 // lakeCredentials' resolver, the engine's secret (lakehouseS3SecretParts), the
 // signed requests, and the rotation five minutes before expiry.
 //
-//   docker run -d --name as-lake-test -p 127.0.0.1:9010:9000 \
-//     -e MINIO_ROOT_USER=probeaccesskey -e MINIO_ROOT_PASSWORD=probesecretkey123 \
-//     pgsty/silo:RELEASE.2026-10-26T00-00-00Z server /data
+// Where the store is, and how to start one: tests/unit/liveObjectStore.ts.
 //
 // Skipped, loudly, when nothing answers there: a suite that passes because
 // its subject was absent proves nothing.
@@ -35,9 +33,11 @@ import {
   s3PutObject,
   type S3Target,
 } from "@/utils/lakehouse/presign.server";
+
+import { LIVE_ENDPOINT, LIVE_KEY_ID, LIVE_SECRET, liveStoreAnswers } from "./liveObjectStore";
 import { assumeScopedCredentials } from "@/utils/lakehouse/sts.server";
 
-const ENDPOINT = "127.0.0.1:9010";
+const ENDPOINT = LIVE_ENDPOINT;
 const BUCKET = "lake-chain";
 const ROOT = "itest-chain";
 /** The store's root keys: used here only to set up, and by the endpoint to mint. */
@@ -47,8 +47,8 @@ const ROOT_TARGET: S3Target = {
   useSsl: false,
   urlStyle: "path",
   bucket: BUCKET,
-  accessKeyId: "probeaccesskey",
-  secretAccessKey: "probesecretkey123",
+  accessKeyId: LIVE_KEY_ID,
+  secretAccessKey: LIVE_SECRET,
 };
 const CFG: LakehouseConfig = {
   catalog: "postgres://unused",
@@ -56,16 +56,7 @@ const CFG: LakehouseConfig = {
   s3: { endpoint: ENDPOINT, region: "us-east-1", useSsl: false, urlStyle: "path" },
 };
 
-const live = await (async () => {
-  try {
-    const r = await fetch(`http://${ENDPOINT}/minio/health/live`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-})();
+const live = await liveStoreAnswers();
 if (!live) {
   console.warn(
     `\n[lakeCredentialChainLive] no S3 server on ${ENDPOINT}: these tests are SKIPPED, not passed.\n`,
@@ -276,9 +267,9 @@ describe("the lake on the app's own identity, not keys", () => {
     "AssumeRole from temporary credentials is refused here, so Spark falls back",
     async () => {
       // AWS lets a role session assume a role for up to an hour (role chaining;
-      // durationSeconds clamps to it). This store does not chain: it answers
-      // AccessDenied with the session token and without it alike, so it cannot
-      // show whether the token authenticated (the signed header is pinned in
+      // durationSeconds clamps to it). This store does not chain: it refuses
+      // with the session token and without it alike, so it cannot show
+      // whether the token authenticated (the signed header is pinned in
       // stsScopedCredentials.test.ts; AWS's side is not measured here). What it
       // does show is the fallback being reached: no scoped credential, so the
       // Spark run gets the engine's own credentials, with their token (R465).
@@ -302,7 +293,13 @@ describe("the lake on the app's own identity, not keys", () => {
       } finally {
         console.warn = warn;
       }
-      expect(codes).toEqual(["AccessDenied", "AccessDenied"]);
+      // With its token, the session may not chain: AccessDenied. Without it,
+      // the temporary key is no key at all: MinIO and SILO said AccessDenied,
+      // SeaweedFS says InvalidClientTokenId, as AWS does. Either way no scoped
+      // credential, and the run falls back.
+      expect(codes[0]).toBe("AccessDenied");
+      expect(["AccessDenied", "InvalidClientTokenId"]).toContain(codes[1]);
+      expect(codes).toHaveLength(2);
     },
   );
 });

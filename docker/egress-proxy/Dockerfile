@@ -1,29 +1,44 @@
-# AgentSwarms — egress-proxy: the sandboxes' only way out, on AWS (R478).
+# AgentSwarms — egress-proxy: the sandboxes' only way out, on Compose, ECS
+# and EKS.
 #
-# squid with an allow-list it PULLS from the app (egress-pull in
-# egress-proxy.sh), for ECS and EKS, where the app can neither write a file
-# into the proxy nor restart it. Compose keeps its own: the ubuntu/squid
-# service, whose files the app writes (deploy/notebooks/egress).
+# Smokescreen (Stripe, MIT), which replaced squid (GPL-2.0) so that everything
+# the install runs is permissively licensed. It is built for this job: an HTTP
+# and CONNECT proxy that checks each request's host against an allow-list,
+# resolves the name itself, checks every address it resolves to, and connects
+# to the address it checked, so a name cannot be re-pointed at a private or
+# metadata address between the check and the connection.
 #
-#   docker run -p 3128:3128 \
-#     -e EGRESS_PULL_URL=http://app.internal/api/notebook/runtime/egress \
-#     -e EGRESS_PULL_TOKEN=... ghcr.io/agentswarms-fyi/egress-proxy:<version>
+# aclgen (here) turns the allow-list the app writes or serves into
+# Smokescreen's ACL and address flags; egress-proxy.sh runs both:
 #
-# Alpine, pinned by digest, as db-migrate is; Alpine 3.24.3, released
-# 2026-10-23. squid from Alpine's own packages, with Alpine's security fixes
-# since the base was published (R406).
+#   Compose:  -e EGRESS_LISTS_DIR=/etc/agentswarms/egress, the app's files
+#             mounted read-only; the app restarts the container on a change.
+#   ECS, EKS: -e EGRESS_PULL_URL=http://app.internal/api/notebook/runtime/egress
+#             -e EGRESS_PULL_TOKEN=…; it pulls the list and picks up changes.
+#
+# Both Go builds come from pinned sources: Smokescreen at its v1.0.1 tag
+# (2026-11-25), on the Go its go.mod asks for. aclgen's tests run in the build.
+FROM golang:1.26.11-alpine3.24@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS build
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+RUN go install -ldflags='-s -w' github.com/stripe/smokescreen@v1.0.1
+WORKDIR /src/aclgen
+COPY aclgen/ ./
+RUN go vet ./... && go test ./... && go build -ldflags='-s -w' -o /go/bin/aclgen .
+
 FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
-
 RUN apk upgrade --no-cache \
- && apk add --no-cache squid curl ca-certificates \
- && mkdir -p /var/lib/egress /run/squid \
- && chown -R squid:squid /var/lib/egress /run/squid
+ && apk add --no-cache curl ca-certificates \
+ && addgroup -S -g 10002 egress \
+ && adduser -S -D -H -u 10002 -G egress egress \
+ && mkdir -p /var/lib/egress \
+ && chown egress:egress /var/lib/egress
 
-COPY squid.conf /etc/squid/squid.conf
+COPY --from=build /go/bin/smokescreen /go/bin/aclgen /usr/local/bin/
 COPY egress-proxy.sh /usr/local/bin/egress-proxy.sh
 
-# squid's own user from the start: it never needs root, binding 3128.
-USER squid
+# Unprivileged from the start: it binds 3128 and reads its lists, nothing else.
+# Numeric, so Kubernetes' runAsNonRoot can check it (a name it cannot).
+USER 10002:10002
 EXPOSE 3128
 
 ARG AGENTSWARMS_VERSION=dev

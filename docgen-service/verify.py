@@ -13,7 +13,7 @@ import os
 import subprocess
 import tempfile
 
-from pdf2image import convert_from_path
+from raster import pdf_pages
 
 THUMB_DPI = 90
 # Review slides go to a model inside one request, and the app's chat channel
@@ -44,7 +44,7 @@ def _to_pdf(pptx_bytes: bytes, d: str) -> str | None:
 def _pages(pdf: str, dpi: int, last: int, fmt: str) -> list[bytes]:
     try:
         # Only the pages asked for: a thumbnail needs one, not the deck.
-        pages = convert_from_path(pdf, dpi=dpi, last_page=last)
+        pages = pdf_pages(pdf, dpi=dpi, last=last)
     except Exception:
         return []
     out: list[bytes] = []

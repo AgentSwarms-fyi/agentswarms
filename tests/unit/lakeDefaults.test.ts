@@ -48,7 +48,8 @@ describe("what counts as a published default", () => {
     const compose = yaml.load(readFileSync(resolve("docker-compose.yml"), "utf-8")) as {
       services: Record<string, { environment?: Record<string, string> }>;
     };
-    expect(compose.services.minio.environment?.MINIO_ROOT_PASSWORD).toBe(
+    // The bundled store (SeaweedFS) takes its admin key from the AWS names.
+    expect(compose.services.minio.environment?.AWS_SECRET_ACCESS_KEY).toBe(
       `\${LAKEHOUSE_S3_SECRET:-${PUBLISHED_LAKE_DEFAULTS.s3Secret}}`,
     );
     expect(compose.services["lakehouse-catalog"].environment?.POSTGRES_PASSWORD).toBe(

@@ -1547,17 +1547,18 @@ describe("etl wiring", () => {
     expect(fns).toContain("validateCron");
   });
 
-  it("raw-IP egress entries reach squid as dst, not dstdomain", () => {
-    // A LAN MinIO in the admin allow-list silently did nothing before: squid's
-    // dstdomain ACL never matches an IP-form URL. Pinned end to end.
-    const conf = read("deploy/notebooks/egress/squid.conf");
-    expect(conf).toContain('acl allowed_ips dst "/etc/squid/egress/allowed_ips"');
-    expect(conf).toContain("http_access allow allowed_ips");
-    expect(conf).toContain("acl Safe_ports port 9000");
-    // The ACL files are mounted as a DIRECTORY now: they are generated, so
-    // untracked, and Docker turns a missing bind-mount source into a directory.
+  it("raw-IP egress entries reach the proxy as addresses, not domains", () => {
+    // A LAN MinIO in the admin allow-list silently did nothing before: the old
+    // proxy's domain rule never matched an IP-form URL. Pinned end to end: the
+    // address list becomes address rules, on the object-store ports too.
+    const aclgen = read("docker/egress-proxy/aclgen/main.go");
+    expect(aclgen).toContain('res.AllowAddresses = append(res.AllowAddresses, a+":"+port)');
+    expect(aclgen).toContain('var addressPorts = []string{"80", "443", "9000", "19000"}');
+    expect(read("docker/egress-proxy/egress-proxy.sh")).toContain('-ips "$LISTS/allowed_ips"');
+    // The lists are mounted as a DIRECTORY: they are generated, so untracked,
+    // and Docker turns a missing bind-mount source into a directory.
     const compose = read("docker-compose.yml");
-    expect(compose).toContain("./deploy/notebooks/egress:/etc/squid/egress:ro");
+    expect(compose).toContain("./deploy/notebooks/egress:/etc/agentswarms/egress:ro");
     const apply = read("src/utils/notebookRuntime/egressApply.server.ts");
     expect(apply).toContain("renderEgressIpAllowlist");
   });

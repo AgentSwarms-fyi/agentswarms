@@ -337,8 +337,9 @@ export const SERVICE_CATALOGUE: {
     hostPublished: false,
     label: "Notebook egress proxy",
     purpose: "The kernels' only route to the internet, default-deny with an allow-list.",
-    // Squid answers HTTP on 3128; a request it refuses to proxy still proves
-    // the process is alive, which is all this probe claims.
+    // An accepted connection on 3128 is the claim. Not an HTTP request: the
+    // proxy answers one that is not proxied with a 500 ("does not respond to
+    // non-proxy requests"), which would read as degraded while it works.
     // Both names: compose sets container_name for this one, and the service
     // name stays a network alias — try each before concluding it is down.
     candidates: [
@@ -347,7 +348,7 @@ export const SERVICE_CATALOGUE: {
       "http://127.0.0.1:3128",
     ],
     path: "/",
-    expect: "any-2xx",
+    expect: "tcp-open",
   },
   {
     id: "lakehouse-catalog",
@@ -421,15 +422,16 @@ export const SERVICE_CATALOGUE: {
     // Published on loopback so a host-run app probes the same store the
     // containerised one writes to.
     hostPublished: true,
-    // SILO, the maintained MinIO fork, since R418. The id stays `minio`: it
+    // SeaweedFS, which replaced SILO (a MinIO fork). The id stays `minio`: it
     // is the Compose service name, and saved state keys rows by it.
-    label: "Object store (SILO)",
+    label: "Object store (SeaweedFS)",
     purpose:
       "Where the lakehouse's Parquet files live. Without it the catalog has nowhere to write and every table operation fails.",
     candidates: ["http://minio:9000", "http://127.0.0.1:9000"],
-    // /ready, not /live: this page exists to tell "the process is up" from
-    // "it can serve an object".
-    path: "/minio/health/ready",
+    // The S3 gateway's readiness path, answered through the store's forwarder
+    // once the store behind it can serve an object: this page exists to tell
+    // "the process is up" from "it can serve an object".
+    path: "/healthz",
     expect: "any-2xx",
   },
 ];
