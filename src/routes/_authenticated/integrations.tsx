@@ -610,9 +610,9 @@ function IntegrationsPage() {
                 <CardDescription>
                   Route LLM traffic through a centralized gateway (LiteLLM, Portkey, Helicone, or
                   any OpenAI-compatible proxy) for logging, caching, and rate limiting. Two modes:
-                  agents can opt in individually (agent editor → &ldquo;Route through
-                  gateway&rdquo;), or flip the switch below to route <em>every</em> LLM call from
-                  every surface.
+                  agents can opt in individually (an agent&apos;s Model tab → &ldquo;Route through
+                  LLM gateway&rdquo;), or flip the switch below to route <em>every</em> LLM call
+                  from every surface.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -660,8 +660,8 @@ function IntegrationsPage() {
                   <div>
                     <Label>Enable gateway</Label>
                     <p className="text-xs text-muted-foreground">
-                      Agents with &ldquo;Route through gateway&rdquo; in their tool settings will
-                      use it. Enabling runs a live validation first.
+                      Agents with &ldquo;Route through LLM gateway&rdquo; on their Model tab use it.
+                      Enabling runs a live validation first.
                     </p>
                   </div>
                   <Switch

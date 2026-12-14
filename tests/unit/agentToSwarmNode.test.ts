@@ -192,7 +192,7 @@ describe("what cannot come across is said, not skipped", () => {
 
   it("reports the gateway preference and webhooks", () => {
     const { dropped } = agentToNodePatch(agent);
-    expect(dropped.some((d) => d.what === "Route through gateway")).toBe(true);
+    expect(dropped.some((d) => d.what === "Route through LLM gateway")).toBe(true);
     expect(dropped.some((d) => d.what === "Webhooks")).toBe(true);
   });
 

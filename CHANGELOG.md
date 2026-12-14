@@ -231,6 +231,13 @@ development branch and may be ahead of the latest tag.
   ship failed the same way, and now import. Takes effect with the new
   notebook runtime image.
 
+- **The LLM gateway tab sent people to a setting by the wrong name.** It
+  said agents opt in with "Route through gateway" in their tool settings;
+  the switch is **Route through LLM gateway**, on an agent's Model tab. The
+  tab, the Integrations docs and the note shown when an agent becomes a
+  swarm node now name it so. The docs also gained the gateway's fields one
+  by one and what each answer of its check means.
+
 - **A workflow SQL step that wrote recorded one row.** A write answers one
   row holding its count, and the step recorded the length of that answer, so
   every INSERT or CREATE TABLE … AS showed `row_count=1`. A write now records

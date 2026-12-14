@@ -4,6 +4,7 @@ import {
   Callout,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -168,8 +169,8 @@ function IntegrationsDoc() {
           [
             <strong key="a">Per-agent</strong>,
             <>
-              Only agents that switch on <em key="b">Route through gateway</em> in their tool
-              settings. Everything else talks to providers directly.
+              Only agents with <em key="b">Route through LLM gateway</em> switched on, on their
+              Model tab. Everything else talks to providers directly.
             </>,
             "Trying the gateway on one workload before committing to it.",
           ],
@@ -194,6 +195,172 @@ function IntegrationsDoc() {
         control that guarantees no traffic ever reaches a provider directly. If you need that
         guarantee, enforce it at the network, and use this for billing and observability.
       </Callout>
+
+      <H3 id="gateway-setup">Set up the gateway</H3>
+      <Prereqs
+        items={[
+          <>
+            A gateway that speaks the OpenAI API, reachable from where the app runs (not only from
+            your laptop), and its address.
+          </>,
+          <>
+            A key the gateway accepts, ideally saved first under{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>: the form picks it from there.
+          </>,
+          <>
+            For <strong>Route ALL LLM traffic</strong>, a gateway that can route every model your
+            agents, swarms and dashboards use, because each of those calls goes to it.
+          </>,
+        ]}
+      />
+      <Steps
+        items={[
+          {
+            title: "Open the tab",
+            body: (
+              <>
+                <strong>Integrations → LLM gateway</strong>.
+              </>
+            ),
+          },
+          {
+            title: "Fill in the gateway",
+            body: "Its provider, base URL and key, as the fields below describe.",
+          },
+          {
+            title: "Switch it on and save",
+            body: (
+              <>
+                Turn on <strong>Enable gateway</strong>; the button becomes{" "}
+                <strong>Validate &amp; Save</strong>. The app calls the gateway with the key before
+                anything changes, and turns the gateway on only if it answers (see below). With the
+                switch off, the button reads <strong>Save (disabled)</strong> and keeps the settings
+                without checking them or routing anything.
+              </>
+            ),
+          },
+          {
+            title: "Choose what goes through it",
+            body: (
+              <>
+                Either turn on <strong>Route ALL LLM traffic</strong> here, or leave it off and turn
+                on <strong>Route through LLM gateway</strong> on each agent&apos;s Model tab that
+                should use it.
+              </>
+            ),
+          },
+        ]}
+      />
+      <FieldList
+        items={[
+          {
+            name: "Gateway provider",
+            required: true,
+            body: (
+              <>
+                LiteLLM, Portkey, Helicone or <strong>Custom gateway</strong>. Every choice sends
+                the key as a bearer token; Portkey also gets it in its own <C>x-portkey-api-key</C>{" "}
+                header. Pick <strong>Custom gateway</strong> for any other OpenAI-compatible proxy.
+              </>
+            ),
+            default: "LiteLLM",
+          },
+          {
+            name: "Gateway base URL",
+            required: true,
+            body: (
+              <>
+                The address the gateway&apos;s OpenAI-compatible API answers at, starting{" "}
+                <C>http://</C> or <C>https://</C>. Calls go to{" "}
+                <C>&lt;base URL&gt;/chat/completions</C> and the check asks{" "}
+                <C>&lt;base URL&gt;/models</C>, so include the API&apos;s version path when the
+                gateway has one.
+              </>
+            ),
+            example: "https://gateway.example.com/v1",
+          },
+          {
+            name: "Gateway API key",
+            required: true,
+            body: (
+              <>
+                A secret holding the gateway&apos;s key. It is sent to the base URL above and
+                nowhere else, and is never shown again. Left blank on a gateway that is already
+                saved, the saved key is kept and the check uses it.
+              </>
+            ),
+            example: "LLM_GATEWAY_API_KEY",
+          },
+          {
+            name: "Enable gateway",
+            body: "On: agents that opt in, or everything with the next switch, go through the gateway, after a passing check. Off: nothing does, and the settings are kept.",
+            default: "Off",
+          },
+          {
+            name: "Route ALL LLM traffic",
+            body: (
+              <>
+                Every LLM call on the account goes through the gateway: chat, swarms, BI answers,
+                embeds, skill generation, notebooks, model listings and embeddings. It can be turned
+                on only while <strong>Enable gateway</strong> is on. Not covered: AWS Bedrock,
+                Google Vertex AI, Azure OpenAI, OCI Generative AI and Claude Platform on AWS sign
+                each request with their own credentials and are always called directly; for a
+                private path to those, set that provider&apos;s private endpoint URL instead.
+              </>
+            ),
+            default: "Off",
+          },
+        ]}
+      />
+
+      <H3 id="gateway-check">What the check says</H3>
+      <Table
+        headers={["The gateway answered", "The tab shows", "And the gateway is"]}
+        rows={[
+          [
+            <>
+              <C key="a">/models</C> with the key accepted
+            </>,
+            <>
+              <strong key="b">Gateway validated</strong>: authenticated at the address, with how
+              many models it routes
+            </>,
+            "On",
+          ],
+          [
+            <>
+              HTTP 404 or 405 on <C key="c">/models</C>
+            </>,
+            "Gateway validated: reachable, but it does not list models; chat completions should still work",
+            "On",
+          ],
+          [
+            "HTTP 401 or 403, or any other error",
+            <>
+              <strong key="d">Validation failed</strong> with the gateway&apos;s own message, and
+              the toast <em key="e">Gateway saved but left disabled</em>
+            </>,
+            "Saved, off",
+          ],
+          [
+            "Nothing: wrong address, or not reachable from the app",
+            "Validation failed: Network error reaching the address, with the reason",
+            "Saved, off",
+          ],
+          [
+            "Not asked: more than 10 checks in a minute",
+            "Too many connection tests in the last minute",
+            "Unchanged",
+          ],
+        ]}
+      />
+      <P>
+        Once saved, a gateway that starts failing shows{" "}
+        <strong>Gateway failing health checks</strong> on the tab. <strong>Remove gateway</strong>{" "}
+        asks first, then deletes the address and the stored key; no agent routes through it any
+        more. The limit of 10 checks a minute is per person and is set on the server (
+        <C>INTEGRATION_TEST_PER_MINUTE</C>).
+      </P>
 
       <H2 id="shared">Shared credentials (teams)</H2>
       <P>

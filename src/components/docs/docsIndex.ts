@@ -3299,13 +3299,17 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ":parameter",
       "BLOCK_PRIVATE_NETWORK_FETCH",
       "FIRECRAWL_API_KEY",
+      "INTEGRATION_TEST_PER_MINUTE",
       "T01AB2CD3EF",
       "X-N8N-API-KEY",
       "fc-…",
+      "http://",
+      "https://",
       "localhost",
       "user:password",
       "web_browse",
-      "web_search"
+      "web_search",
+      "x-portkey-api-key"
     ],
     "headings": [
       {
@@ -3332,6 +3336,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "gateway",
         "text": "LLM gateway",
         "level": 2
+      },
+      {
+        "id": "gateway-setup",
+        "text": "Set up the gateway",
+        "level": 3
+      },
+      {
+        "id": "gateway-check",
+        "text": "What the check says",
+        "level": 3
       },
       {
         "id": "shared",

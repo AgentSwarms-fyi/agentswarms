@@ -187,7 +187,7 @@ export function agentToNodePatch(agent: ImportableAgentRow): AgentImport {
 
   if (t.routeThroughGateway === true) {
     dropped.push({
-      what: "Route through gateway",
+      what: "Route through LLM gateway",
       why: "swarm runs resolve provider credentials per node",
     });
   }
