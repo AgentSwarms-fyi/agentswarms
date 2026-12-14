@@ -10,6 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { BacktickText } from "@/components/BacktickText";
 import { CapacityPanel } from "@/components/data/CapacityPanel";
+import { UsageHistory } from "@/components/monitoring/UsageHistory";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperadmin } from "@/hooks/use-iam";
 import { Card, CardContent } from "@/components/ui/card";
@@ -153,6 +154,8 @@ function MonitoringPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [auto, setAuto] = useState(true);
+  // Refresh asks the usage history again too; its own timer follows `auto`.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(async () => {
     if (!token) return;
@@ -228,7 +231,15 @@ function MonitoringPage() {
                 Auto-refresh
               </Label>
             </div>
-            <Button size="sm" variant="outline" onClick={() => void refresh()} disabled={loading}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setRefreshKey((k) => k + 1);
+                void refresh();
+              }}
+              disabled={loading}
+            >
               {loading ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
               ) : (
@@ -358,6 +369,12 @@ function MonitoringPage() {
           ))}
         </div>
       </Card>
+
+      {/* Usage over time: after what is broken, because history explains a
+          problem rather than announcing one; before what is stored. Unlike the
+          gauges above, it covers every container of the install, not the one
+          replica that answered. */}
+      {token && <UsageHistory token={token} auto={auto} refreshKey={refreshKey} />}
 
       {/* Capacity: what is held in columnar form, and the choice per dataset. */}
       <CapacityPanel userId={user?.id} />

@@ -250,6 +250,9 @@ const REVIEWED: Record<string, number> = {
   // R217: loads the model list once (`models.length > 0` stops a re-run).
   "src/components/agents/ModelRegistryPicker.tsx": 1,
   "src/components/bi/BiBuilderPane.tsx": 1,
+  // Observability O3: re-reads the usage charts, all read-only. The range,
+  // the view and the chart picked are their own state, which the load never sets.
+  "src/components/monitoring/UsageHistory.tsx": 1,
   "src/components/bi/BiModelSelect.tsx": 1,
   "src/components/bi/BiWorkspaceManager.tsx": 1,
   "src/components/bi/DataPrepTab.tsx": 3,

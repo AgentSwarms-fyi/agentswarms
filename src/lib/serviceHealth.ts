@@ -18,6 +18,7 @@ export type ServiceId =
   | "qdrant"
   | "valkey"
   | "minio"
+  | "metrics"
   | "scheduler";
 
 export type ServiceStatus =
@@ -432,6 +433,19 @@ export const SERVICE_CATALOGUE: {
     // once the store behind it can serve an object: this page exists to tell
     // "the process is up" from "it can serve an object".
     path: "/healthz",
+    expect: "any-2xx",
+  },
+  {
+    id: "metrics",
+    // Not published (observability O2): it holds the install's figures, and
+    // only the app reads it, on its own internal network.
+    hostPublished: false,
+    label: "Metrics store",
+    purpose:
+      "Keeps the CPU, memory and network history the Monitoring graphs draw. Without it, Monitoring shows only what is in use now.",
+    // The loopback candidate finds a store a host-run app was given.
+    candidates: ["http://metrics:8428", "http://127.0.0.1:8428"],
+    path: "/health",
     expect: "any-2xx",
   },
 ];

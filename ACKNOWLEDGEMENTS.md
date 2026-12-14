@@ -27,8 +27,8 @@ copyleft exception stated plainly: the document-rendering image installs
 LibreOffice (MPL-2.0), run unmodified as its own process, whose Debian package
 brings the poppler library (GPL-2.0) for LibreOffice's own PDF import; the
 renderer never calls it. The object store
-(SeaweedFS), the egress proxy (Smokescreen) and the Docker socket proxy are
-Apache-2.0 or MIT; they replaced SILO (AGPL-3.0), Squid
+(SeaweedFS), the egress proxy (Smokescreen), the Docker socket proxy and the
+metrics store are Apache-2.0 or MIT; they replaced SILO (AGPL-3.0), Squid
 (GPL-2.0) and an HAProxy-based image (GPL-2.0), and the document renderer's
 CairoSVG (LGPL-3.0) and poppler (GPL-2.0) gave way to resvg and PDFium. Each
 service runs as its own process or container and is invoked over a socket or
@@ -252,6 +252,7 @@ application.
 | [PostgreSQL](https://github.com/postgres/postgres) (`postgres:16`)                                                                                                                                              | PostgreSQL License                               | The lakehouse catalog                                                                                                                                                                                    |
 | [Smokescreen](https://github.com/stripe/smokescreen) and the Go modules built into it, among them [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) for the public suffix list (the `egress-proxy` image) | MIT (its modules: MIT, BSD-3-Clause, Apache-2.0) | The notebook egress proxy that enforces the allow-list                                                                                                                                                   |
 | [socket-proxy](https://github.com/wollomatic/socket-proxy) (`wollomatic/socket-proxy`)                                                                                                                          | MIT                                              | Least-privilege access to the Docker socket for the app's sandbox orchestrator                                                                                                                           |
+| [VictoriaMetrics](https://github.com/VictoriaMetrics/VictoriaMetrics) (`victoriametrics/victoria-metrics`)                                                                                                      | Apache-2.0                                       | The metrics store behind the Monitoring graphs                                                                                                                                                           |
 | [curl](https://github.com/curl/curl) (`curlimages/curl`)                                                                                                                                                        | curl license                                     | The Kubernetes cron job that fires the scheduler                                                                                                                                                         |
 | [Node.js](https://github.com/nodejs/node) (`node:22-slim`), [Python](https://github.com/python/cpython) (`python:3.12-slim`), [Debian](https://www.debian.org/)                                                 | MIT / PSF-2.0 / various                          | Base images                                                                                                                                                                                              |
 

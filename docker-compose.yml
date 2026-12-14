@@ -54,6 +54,9 @@ services:
       # (an older install's agentswarms/notebook-runtime:latest) still wins,
       # and that service builds under the same name.
       NOTEBOOK_RUNTIME_IMAGE: ${NOTEBOOK_RUNTIME_IMAGE:-${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/notebook-runtime:${AGENTSWARMS_VERSION:-local}}
+      # Where the Monitoring graphs read their history (observability O2): the
+      # metrics service below, unless .env points at another store.
+      METRICS_STORE_URL: ${METRICS_STORE_URL:-http://metrics:8428}
     ports:
       - "8080:8080"
     # The egress allow-list edited in Admin -> Developer runtime is written
@@ -70,7 +73,7 @@ services:
       - "host.docker.internal:host-gateway"
     # nb-internal lets notebook kernels call back for governed model/KB access;
     # js-internal lets the app reach the (optional) JS sandbox by service name.
-    networks: [default, nb-internal, js-internal, docker-api]
+    networks: [default, nb-internal, js-internal, docker-api, metrics]
     restart: unless-stopped
     # On `docker compose up -d` / `down` the app drains: open requests (a chat
     # reply mid-stream) get DRAIN_TIMEOUT_MS, 25 s, to finish. Compose's own
@@ -644,6 +647,39 @@ services:
 #   default     — has internet. Members: app, gateway, egress, docker-proxy.
 # Kernels sit on nb-internal ONLY: they can reach the app (callbacks) and the
 # egress proxy, but the only route off-box is the allowlisted proxy.
+  # ── Metrics store (observability) ─────────
+  # Keeps the history the Monitoring graphs draw: it reads /api/metrics and
+  # /api/metrics/containers every 15 s (deploy/metrics/scrape.yml), with
+  # METRICS_TOKEN, and keeps METRICS_RETENTION_DAYS days (15 by default).
+  # VictoriaMetrics, Apache-2.0. It publishes no port and sits on a network
+  # of its own with the app, internal, so nothing else can read the install's
+  # figures and the store itself reaches nothing outside.
+  metrics:
+    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=${METRICS_RETENTION_DAYS:-15}d
+      - -promscrape.config=/etc/agentswarms/scrape.yml
+      - -httpListenAddr=:8428
+      # A small install's store: a share of its own limit, few heavy queries.
+      - -memory.allowedPercent=40
+      - -search.maxConcurrentRequests=4
+    environment:
+      # Filled into scrape.yml's %{METRICS_TOKEN} when the store starts.
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    volumes:
+      - metrics-data:/storage
+      - ./deploy/metrics/scrape.yml:/etc/agentswarms/scrape.yml:ro
+    networks: [metrics]
+    mem_limit: 384m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8428/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 networks:
   default: {}
   # The JS sandbox sits here alone: internal:true means no internet, and the
@@ -667,6 +703,11 @@ networks:
   docker-api:
     name: agentswarms_docker-api
     internal: true
+  # The metrics store and the app, and nothing else (observability O2):
+  # internal, so the store reaches nothing outside and nothing else reads it.
+  metrics:
+    name: agentswarms_metrics
+    internal: true
 
 volumes:
   lakehouse-catalog-data:
@@ -676,3 +717,4 @@ volumes:
   object-data:
   spark-ivy:
   qdrant-data:
+  metrics-data:

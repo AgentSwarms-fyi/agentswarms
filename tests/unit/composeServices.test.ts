@@ -390,10 +390,10 @@ describe("every third-party image is pinned by digest (VA-24)", () => {
 
   it("pins every image docker compose pulls", () => {
     const thirdParty = composeImages.filter(([, image]) => !firstParty(image));
-    // Five since the object store and the egress proxy became our own images
+    // Six since the object store and the egress proxy became our own images
     // (built here from permissive sources): socket proxy, catalog Postgres,
-    // Qdrant, Valkey and Spark.
-    expect(thirdParty.length).toBeGreaterThanOrEqual(5);
+    // Qdrant, Valkey, Spark and the metrics store.
+    expect(thirdParty.length).toBeGreaterThanOrEqual(6);
     for (const [name, image] of thirdParty) {
       expect(image, `compose service ${name}`).toMatch(PINNED);
     }

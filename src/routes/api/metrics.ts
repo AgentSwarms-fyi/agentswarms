@@ -18,19 +18,11 @@
 // the DB-derived health layer.
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { metricsRefusal, PROMETHEUS_TEXT_HEADERS } from "@/utils/metricsAuth.server";
 
 const STATUSES = ["success", "error", "running", "cancelled"] as const;
 const CACHE_TTL_MS = 15_000;
 let cache: { at: number; body: string } | null = null;
-
-/** Constant-time string compare (lengths are not secret here). */
-function tokenMatches(presented: string, expected: string): boolean {
-  if (presented.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++)
-    diff |= presented.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
-}
 
 async function countSince(
   table: "execution_traces" | "swarm_runs",
@@ -215,25 +207,13 @@ export const Route = createFileRoute("/api/metrics")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const token = process.env.METRICS_TOKEN;
-        if (!token)
-          return new Response("metrics endpoint is disabled (set METRICS_TOKEN)", { status: 404 });
-        const auth = request.headers.get("authorization");
-        const presented = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-        if (!presented || !tokenMatches(presented, token)) {
-          return new Response("unauthorized", { status: 401 });
-        }
+        const refused = metricsRefusal(request);
+        if (refused) return refused;
 
         if (!cache || Date.now() - cache.at > CACHE_TTL_MS) {
           cache = { at: Date.now(), body: await buildMetrics() };
         }
-        return new Response(cache.body, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
-            "Cache-Control": "no-store",
-          },
-        });
+        return new Response(cache.body, { status: 200, headers: PROMETHEUS_TEXT_HEADERS });
       },
     },
   },

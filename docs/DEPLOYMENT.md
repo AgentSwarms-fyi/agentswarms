@@ -2655,6 +2655,49 @@ in the last day) and `agentswarms_scrape_duration_seconds` (how long this
 response took to build — it queries the database, so a rising number is a
 database getting slower, not a metrics bug).
 
+#### What each container uses
+
+`GET /api/metrics/containers`, with the same token, reports CPU, memory and
+network for every container of the install and for the sandboxes it started:
+on Compose through the read-only Docker proxy, on Kubernetes from the metrics
+API (metrics-server must be installed; the chart grants the app read access to
+`pods.metrics.k8s.io`). One series per container, labelled `service`,
+`container`, `kind` (`platform` or `sandbox`) and `source`. A sandbox is named
+by its kind and a short id, never by its owner or session.
+
+On Compose, a platform container is one Compose created for this project: it
+carries a container number. Compose also writes its project and service labels
+into every image it builds, so a container merely started from one of those
+images (every notebook kernel, or one run by hand) carries them too; it is not
+counted as a platform service, and a kernel is counted once, as a sandbox.
+
+| Metric                                               | Type    | What it is                                                                          |
+| ---------------------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `agentswarms_container_cpu_seconds_total`            | counter | CPU time used since the container started (Compose); use `rate()` for cores in use  |
+| `agentswarms_container_cpu_cores`                    | gauge   | CPU in use now, in cores (Kubernetes, which reports no counter)                     |
+| `agentswarms_container_cpu_limit_cores`              | gauge   | CPUs the container may use                                                          |
+| `agentswarms_container_memory_bytes`                 | gauge   | Memory in use, less page cache the kernel can drop                                  |
+| `agentswarms_container_memory_limit_bytes`           | gauge   | The container's memory limit (the machine's when it has none)                       |
+| `agentswarms_container_network_receive_bytes_total`  | counter | Bytes received since the container started                                          |
+| `agentswarms_container_network_transmit_bytes_total` | counter | Bytes sent since the container started                                              |
+| `agentswarms_containers_read`                        | gauge   | Containers this scrape read; 0 with a comment saying why when nothing could be read |
+
+CPU per service, in cores: `sum by (service) (rate(agentswarms_container_cpu_seconds_total[1m]))`.
+Sum per service, not per container: a sandbox that ends takes its series with it.
+
+#### The bundled metrics store
+
+The Compose install runs a metrics store, VictoriaMetrics (Apache-2.0), as the
+`metrics` service. It reads both endpoints every 15 seconds
+([`deploy/metrics/scrape.yml`](../deploy/metrics/scrape.yml)) and keeps
+`METRICS_RETENTION_DAYS` days (15 by default). It publishes no port; the app
+reads it at `METRICS_STORE_URL` (`http://metrics:8428`) for the Monitoring
+page's **Usage over time**: CPU, memory and network per service over 15
+minutes to 7 days, asked only as fixed queries (nothing a person types reaches
+the store). It needs `METRICS_TOKEN`, which the installers generate. To use your own
+Prometheus-compatible store instead, scrape the two endpoints from it and set
+`METRICS_STORE_URL` to its address.
+
 ### Distributed tracing (OpenTelemetry / OTLP)
 
 Where `/api/metrics` gives aggregate numbers, OTLP export gives per-run

@@ -15,6 +15,24 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-14 — Usage over time, on Monitoring
+
+Driven on the 8080 stack rebuilt with the metrics store's graphs and the
+collector fix. The store had kept collecting through the build; the app was
+down for about half an hour of it.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The section | **Monitoring**, under the service list | *Usage over time*: **Platform services** and **Sandboxes**, the ranges, and four tiles: CPU, Memory, Network in, Network out |
+| Right after the restart | The tiles before the app answered again | Each said *last collected 10:30 PM* rather than *now*, and every line stopped there: the half hour the stack was down is a gap, not a drop to zero |
+| Collecting again | **Refresh** a few minutes later | Memory *2.4 GB now*; after two scrapes CPU *1.60 cores now*, Network in *48.3 KB/s*, Network out *81.6 KB/s* (services busy starting) |
+| Each service | The **Memory** tile | The table became *Memory by service · busiest first*: Spark Connect 1.3 GB (peak 2.2 GB), Application server, Object store (SeaweedFS), Document renderer, Metrics store, Vector store (Qdrant), JS sandbox, Lakehouse catalog, Notebook gateway, Docker API proxy, Online feature store, Notebook egress proxy, each with its line. No row for the kernel image: the collector fix |
+| Another range | **6 hours** | The axis read 05:28 PM, 07:58 PM, 10:56 PM, the store's history starting where it was first started |
+| A running kernel | R406 notebook, **Run cell 6**; the store asked directly | The kernel's container carries the kernel image's Compose labels (`com.docker.compose.project`, `com.docker.compose.service=notebook-runtime-image`), no container number, and `agentswarms.managed=true`. The store counted it once, as `sandbox:interactive`, and nowhere among the platform services |
+| Sandboxes | **Sandboxes** | Notebook kernels, Pipeline and job runs, MCP servers and model scorers, from the day's tests. Found: with nothing running, *Sandboxes running 1, last collected 07:42 PM*, and *Pipeline and job runs 141 MB* under **Now** for a run long over (fixed: none running is 0 where the collector looked, and a kind that stopped says *last seen*; the queries were run on the live store, a 0 when none ran and a series per kind while they ran; on screen from the next build) |
+
+The notebook cell was only run, not changed.
+
 ## 2026-12-14 — A package a sandbox installs imports without a restart
 
 Driven on the 8080 stack after rebuilding the kernel image with the entrypoint

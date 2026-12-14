@@ -98,6 +98,9 @@ if ([string]::IsNullOrEmpty((Get-EnvVar "VALKEY_PASSWORD")))       { Say "Genera
 # The renderer's bearer token (R413), as setup-k8s.sh already generates: without
 # it anything on the Compose network can make LibreOffice render a document.
 if ([string]::IsNullOrEmpty((Get-EnvVar "DOCGEN_TOKEN")))          { Say "Generating DOCGEN_TOKEN"; Set-EnvVar "DOCGEN_TOKEN" (New-Secret) }
+# The scrape token (observability O2): the bundled metrics store reads
+# /api/metrics and /api/metrics/containers with it; unset, both stay off.
+if ([string]::IsNullOrEmpty((Get-EnvVar "METRICS_TOKEN")))         { Say "Generating METRICS_TOKEN"; Set-EnvVar "METRICS_TOKEN" (New-Secret) }
 if ([string]::IsNullOrEmpty((Get-EnvVar "QDRANT__SERVICE__API_KEY"))) {
   $qKey = Get-EnvVar "QDRANT_API_KEY"
   if ([string]::IsNullOrEmpty($qKey)) { $qKey = New-Secret; Set-EnvVar "QDRANT_API_KEY" $qKey }

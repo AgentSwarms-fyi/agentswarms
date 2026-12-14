@@ -270,6 +270,11 @@ bash scripts/setup.sh`}</Code>
             <C key="p7">valkey</C>,
             "Valkey, holding a feature view's latest row per key so a prediction answers in milliseconds instead of reading the lakehouse. Idle until FEATURE_STORE_URL names it; every lookup reads the lakehouse until it does, which is correct and about sixty times slower.",
           ],
+          [
+            "Metrics store",
+            <C key="p9">metrics</C>,
+            "VictoriaMetrics, keeping 15 days of CPU, memory and network per service for the Monitoring graphs (METRICS_RETENTION_DAYS). It reads the app every 15 seconds with METRICS_TOKEN, which the installers generate; without it, Monitoring shows only what is in use now.",
+          ],
         ]}
       />
       <Code lang="bash">{`docker compose up -d --build`}</Code>
@@ -288,6 +293,15 @@ bash scripts/setup.sh`}</Code>
         vector profile without setting <C>SPARK_CONNECT_URL</C> or <C>VECTOR_STORE</C> and the
         container runs while nothing uses it.
       </P>
+      <H3 id="monitoring-tools">Monitoring tools and their licences</H3>
+      <P>
+        The tools Monitoring bundles are open source under permissive licences, with no copyleft
+        terms.
+      </P>
+      <Table
+        headers={["Service", "Tool", "Version", "Licence"]}
+        rows={[[<C key="l1">metrics</C>, "VictoriaMetrics, single node", "1.157.0", "Apache-2.0"]]}
+      />
       <H3 id="checking-services">Checking what is running</H3>
       <P>
         <strong>Admin → Monitoring</strong> (superadmin) shows which of these are actually up on

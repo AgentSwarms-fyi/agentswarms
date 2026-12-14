@@ -132,6 +132,7 @@ describe("every service is documented where somebody would look", () => {
     qdrant: /qdrant|vector store/i,
     valkey: /valkey|feature store/i,
     "spark-connect": /spark/i,
+    metrics: /metrics store|victoriametrics/i,
   };
 
   it.each(SERVICES)("INSTALL.md's service table covers %s", (name) => {
@@ -201,6 +202,7 @@ describe("the sizing guide knows what each service costs", () => {
     qdrant: /[Vv]ector store|Qdrant/,
     valkey: /[Oo]nline feature store|[Vv]alkey/,
     minio: /[Oo]bject store|MinIO/,
+    metrics: /[Mm]etrics store/,
   };
 
   /**

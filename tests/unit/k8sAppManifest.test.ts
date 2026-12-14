@@ -74,6 +74,10 @@ describe("the manifest declares what it must", () => {
         // The app's own identity (R488), which the sandbox and Spark
         // RoleBindings name.
         "ServiceAccount",
+        // Read access to the metrics API's pod figures, for the per-container
+        // metrics Monitoring shows (and nothing else).
+        "Role",
+        "RoleBinding",
       ].sort(),
     );
   });

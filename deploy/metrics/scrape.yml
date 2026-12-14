@@ -1,0 +1,33 @@
+# What the bundled metrics store reads, every 15 seconds (observability
+# round O2). Mounted read-only into the `metrics` service of
+# docker-compose.yml.
+#
+# %{METRICS_TOKEN} is filled in from the store's environment when it starts,
+# so the token never sits in this file. Without it the app answers 404 and
+# the store records nothing: the installers generate one.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  # Runs, traces, spend and active users, from the app's database.
+  - job_name: agentswarms
+    metrics_path: /api/metrics
+    authorization:
+      credentials: "%{METRICS_TOKEN}"
+    static_configs:
+      - targets: ["agentswarms:8080"]
+
+  # CPU, memory and network of every container of this install, and of the
+  # sandboxes it started.
+  - job_name: containers
+    metrics_path: /api/metrics/containers
+    authorization:
+      credentials: "%{METRICS_TOKEN}"
+    static_configs:
+      - targets: ["agentswarms:8080"]
+
+  # The store itself: its disk, memory and ingestion.
+  - job_name: metrics-store
+    static_configs:
+      - targets: ["localhost:8428"]

@@ -37,7 +37,8 @@ spec:
       defaultRequest: { cpu: 250m, memory: 512Mi }
       max: { cpu: "8", memory: 32Gi }
 ---
-# The app may make, read and remove pods and Jobs here, and nothing else.
+# The app may make, read and remove pods and Jobs here, and read what the
+# pods use (Monitoring), and nothing else.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -50,6 +51,9 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]
     verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

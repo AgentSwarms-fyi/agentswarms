@@ -109,6 +109,28 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-14 — Usage over time, and what the collector counted twice
+
+**Why this round.** Monitoring gained its history: CPU, memory and network per
+service from the bundled metrics store. Before drawing it, the store's own
+series were read back on 8080.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every notebook kernel was counted twice, once as a platform service | S2 | The collector took a platform container to be any running container with the install's Compose project label. Compose writes that label, and the service's, into every image it builds, so a container merely started from one carries them: each notebook kernel (from the kernel image) and the containers the test suite runs from it, which the store held as `notebook-runtime-image` under names like `blissful_ishizaka`. Platform totals would have included every kernel. A platform container is now one Compose created, which carries a container number; a sandbox is left out of the platform list by its own label. Measured on the real Docker API through the socket proxy. |
+| A dozen coloured lines on one chart | S3 | The plan drew one line per service. An install runs a dozen services or more, against a palette of five chart colours, and the two the dark theme would have used for two series are both teal. Each chart now draws the install's total as one line, and a table under it lists every service with its own line, now and peak, busiest first. |
+| A missing stretch would read as nothing used | S3 | A step the store collected nothing for (the store or the app stopped) came back as no point at all, which a filled area joins across. The total now has a point per step, null where nothing was collected, drawn as a gap. |
+| With no sandbox running, the page claimed one | S2 | Driven on 8080 after the build: hours after the last kernel ended, the Sandboxes view read *Sandboxes running 1, last collected 07:42 PM*. For sandboxes, no series means none ran: 0, not a gap. The sandbox queries now add a 0 where the collector read Docker or the cluster (`agentswarms_containers_read > 0`), so a stopped store or app is still a gap. Checked on the live store: per-kind series while sandboxes ran, one 0 when none did. |
+| An ended sandbox's last value stood under Now | S3 | The same view's table read *Pipeline and job runs 141 MB* under **Now** for a run that ended hours before. A row whose newest point is older than two steps now says *last seen 7:42 PM* instead, with the old value on hover, and comes after the rows still reporting. |
+
+Also found while timing the suite for this round, and fixed alongside: two
+tests timed out at the 20 s default under the whole suite, each the first test
+of its file importing a large module graph in its body (the tool registry, the
+model-serving API). Tests of 5 to 10 s alone ran 3 to 4 times longer under the
+whole suite. Those imports now happen in a `beforeAll`; tests whose bodies run
+SQL on a real DuckLake, a real server or a sweep of every source file state a
+one-minute budget of their own, with why. The 20 s default is unchanged.
+
 ### 2026-12-14 — A package a sandbox installed could not be imported
 
 **Why this round.** Found while the licence swap was driven from a notebook on

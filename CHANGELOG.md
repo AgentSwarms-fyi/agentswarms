@@ -136,6 +136,19 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Usage over time** (Admin → Monitoring). CPU, memory and network of
+  every container of the install, over the last 15 minutes to 7 days, for
+  the platform's services or for the sandboxes people's code runs in. Each
+  chart is the install's total; pick one to see every service that makes it
+  up, with its own line, what it uses now and its peak. A stretch with
+  nothing collected is drawn as a gap, never as zero; with no sandbox
+  running, the sandbox charts read 0, and a kind that has stopped says when
+  it was last seen. The history comes
+  from a metrics store the Compose install now runs (VictoriaMetrics,
+  Apache-2.0, service `metrics`, 15 days by default), which reads the app's
+  `/api/metrics` and the new `/api/metrics/containers` every 15 seconds.
+  The installers generate the token it needs; `METRICS_STORE_URL` points
+  the page at your own Prometheus-compatible store instead.
 - **SQL reference** (Lakehouse → SQL reference in the docs). Every SQL
   feature the lakehouse runs, with an example each that runs as written in
   the Query tab: joins (semi, anti, as-of, lateral), GROUP BY with HAVING,

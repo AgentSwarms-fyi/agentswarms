@@ -246,3 +246,33 @@ export const systemMetrics = createServerFn({ method: "POST" })
       sampledAt: new Date().toISOString(),
     };
   });
+
+/**
+ * One chart of the Monitoring page's usage history (observability round O3):
+ * a chart, a window and platform or sandboxes, all from fixed lists, so no text
+ * a person types reaches the metrics store. Every container of the install,
+ * from the bundled store, not the one replica that answered.
+ */
+export const usageHistory = createServerFn({ method: "POST" })
+  .validator((i: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        chart: z.enum(["cpu", "memory", "network_in", "network_out", "containers"], {
+          message: "Chart: pick one of the charts on the page.",
+        }),
+        window: z.enum(["15m", "1h", "6h", "24h", "7d"], {
+          message: "Time range: pick one of the ranges on the page.",
+        }),
+        scope: z.enum(["platform", "sandbox"], {
+          message: "Show: platform services or sandboxes.",
+        }),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data }) => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) throw new Error(guard.error);
+    const { readChart } = await import("@/utils/metricsStore.server");
+    return readChart(data.chart, data.window, data.scope);
+  });

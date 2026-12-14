@@ -382,6 +382,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "AUDIT_ARCHIVE_ON_PURGE",
       "ENFORCE_BUDGET_CAP",
+      "METRICS_STORE_URL",
       "PERSIST_PROMPT_BODIES=false",
       "audit",
       "audit-archive",
@@ -421,6 +422,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "monitoring",
         "text": "Service monitoring",
         "level": 2
+      },
+      {
+        "id": "monitoring-usage",
+        "text": "Usage over time",
+        "level": 3
       },
       {
         "id": "audit-timeline",
@@ -6005,6 +6011,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "http://localhost:8080",
       "js-sandbox",
       "lakehouse-catalog",
+      "metrics",
       "minio",
       "notebook-gateway",
       "npm",
@@ -6040,6 +6047,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "services",
         "text": "The services",
         "level": 2
+      },
+      {
+        "id": "monitoring-tools",
+        "text": "Monitoring tools and their licences",
+        "level": 3
       },
       {
         "id": "checking-services",
@@ -6871,6 +6883,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "MCP_MAX_SERVERS_TOTAL",
       "MCP_RATE_LIMIT_PER_MIN",
       "MEMORY_SEAL_PER_PASS",
+      "METRICS_RETENTION_DAYS",
+      "METRICS_STORE_URL",
       "METRICS_TOKEN",
       "MIRROR_BUDGET_BYTES",
       "ML_API_RATE_LIMIT_PER_MIN",
@@ -7199,6 +7213,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "prometheus-openmetrics-scrape-endpoint",
         "text": "Prometheus / OpenMetrics scrape endpoint",
+        "level": 3
+      },
+      {
+        "id": "metrics-store",
+        "text": "Metrics store (bundled with Compose)",
         "level": 3
       },
       {

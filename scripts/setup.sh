@@ -107,6 +107,9 @@ gen_secret() {
 # The renderer's bearer token (R413), as setup-k8s.sh already generates: without
 # it anything on the Compose network can make LibreOffice render a document.
 [ -z "$(getenv DOCGEN_TOKEN)" ]          && { say "Generating DOCGEN_TOKEN"; setenv DOCGEN_TOKEN "$(gen_secret)"; }
+# The scrape token (observability O2): the bundled metrics store reads
+# /api/metrics and /api/metrics/containers with it; unset, both stay off.
+[ -z "$(getenv METRICS_TOKEN)" ]         && { say "Generating METRICS_TOKEN"; setenv METRICS_TOKEN "$(gen_secret)"; }
 if [ -z "$(getenv QDRANT__SERVICE__API_KEY)" ]; then
   Q_KEY="$(getenv QDRANT_API_KEY)"
   [ -z "$Q_KEY" ] && { Q_KEY="$(gen_secret)"; setenv QDRANT_API_KEY "$Q_KEY"; }

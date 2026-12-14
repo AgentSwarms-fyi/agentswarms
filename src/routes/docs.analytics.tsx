@@ -319,6 +319,10 @@ function AnalyticsDoc() {
             "Services",
             "One row per service — the app, Supabase, and every optional container — with its status, response time and the address that answered.",
           ],
+          [
+            "Usage over time",
+            "CPU, memory and network of every container of the install over the last 15 minutes to 7 days, from the bundled metrics store, with each service's share. See below.",
+          ],
         ]}
       />
       <Callout kind="info">
@@ -332,6 +336,50 @@ function AnalyticsDoc() {
         The view refreshes every 15 seconds while open (toggleable), and each probe reports what the
         service itself says — the document renderer&rsquo;s LibreOffice availability, for instance,
         appears alongside its status rather than being assumed from the fact that it answered.
+      </P>
+
+      <H3 id="monitoring-usage">Usage over time</H3>
+      <P>
+        The gauges at the top of the page are this moment, on the one replica that answered.{" "}
+        <strong>Usage over time</strong>, under the service list, is the history: what every
+        container of the install used, collected every 15 seconds by the bundled metrics store. Use
+        it to find which service a slow afternoon or a memory warning came from.
+      </P>
+      <Table
+        headers={["Control", "What it does"]}
+        rows={[
+          [
+            "Platform services · Sandboxes",
+            "Platform services are the containers the install runs: the app, the document renderer, the object store and the rest. Sandboxes are the ones people's code runs in: notebook kernels, pipeline and job runs, and MCP servers and model scorers. Sandboxes adds a chart of how many were running, and with none running its charts read 0.",
+          ],
+          ["15 minutes … 7 days", "How far back the charts reach."],
+          [
+            "A chart",
+            "Each chart is the install's total, one line. Pick one to list, under the charts, every service that makes it up: its line over the same range, what it uses now and its peak, busiest first. A sandbox kind that has stopped comes after the rest and says when it was last seen, never a value from then as now.",
+          ],
+        ]}
+      />
+      <P>
+        CPU is in cores, as Docker and Kubernetes count them: 1 core is one processor kept busy, and
+        a service at 0.25 cores used a quarter of one. Memory is what the container holds, less page
+        cache the system can take back. Network is bytes per second, in and out of the container.
+      </P>
+      <Callout kind="info">
+        <strong>A gap is a gap.</strong> Where the store collected nothing, because it or the app
+        was stopped, the line breaks rather than dropping to zero: zero would claim the service used
+        nothing. When the newest point is old, the chart says when it was collected instead of
+        &ldquo;now&rdquo;.
+      </Callout>
+      <P>
+        The charts follow the page&rsquo;s <strong>Auto-refresh</strong> switch and its{" "}
+        <strong>Refresh</strong> button. Without a metrics store (an install that set no{" "}
+        <C>METRICS_STORE_URL</C>), the section says so and the rest of the page works as before. The
+        store and how long it keeps history are under{" "}
+        <DocLink to="/docs/self-hosting" hash="services">
+          Install &amp; deploy → The services
+        </DocLink>
+        ; to read your own Prometheus-compatible store instead, set <C>METRICS_STORE_URL</C> to its
+        address (<DocLink to="/docs/self-hosting/settings">All settings</DocLink>).
       </P>
 
       <H2 id="audit-timeline">The audit timeline</H2>

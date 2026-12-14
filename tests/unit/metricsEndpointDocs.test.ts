@@ -17,7 +17,12 @@ import { describe, expect, it } from "vitest";
 const rd = (p: string) => readFileSync(p, "utf8");
 const NAME = /\bagentswarms_[a-z0-9_]+/g;
 
-const emitted = new Set(rd("src/routes/api/metrics.ts").match(NAME) ?? []);
+// /api/metrics, and /api/metrics/containers, whose names live with its text
+// (observability round O2).
+const emitted = new Set([
+  ...(rd("src/routes/api/metrics.ts").match(NAME) ?? []),
+  ...(rd("src/lib/containerMetrics.ts").match(NAME) ?? []),
+]);
 
 /** Everywhere else a metric name is written: prose, and the alert pack. */
 const CONSUMERS = [

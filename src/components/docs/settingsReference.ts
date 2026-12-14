@@ -1426,7 +1426,47 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "GET /api/metrics exposes fleet-level operational gauges (run/trace volume, error mix, month-to-date spend, active users) in the Prometheus text exposition format, for Prometheus / Grafana Agent / the Datadog OpenMetrics check. It aggregates ALL tenants, so it is DISABLED unless you set a token: leave this empty and the endpoint returns 404. When set, scrapers must send `Authorization: Bearer <this>`. Generate one with e.g. `openssl rand -hex 32`. The payload is cached ~15s per instance, so scrape as often as you like."
+                "text": "GET /api/metrics exposes fleet-level operational gauges (run/trace volume, error mix, month-to-date spend, active users) in the Prometheus text exposition format, for Prometheus / Grafana Agent / the Datadog OpenMetrics check. It aggregates ALL tenants, so it is DISABLED unless you set a token: leave this empty and the endpoint returns 404. When set, scrapers must send `Authorization: Bearer <this>`. Generate one with e.g. `openssl rand -hex 32`. The payload is cached ~15s per instance, so scrape as often as you like. The same token opens GET /api/metrics/containers: CPU, memory and network of every container of this install and of the sandboxes it started (Compose: through the read-only Docker proxy; Kubernetes: the metrics API). The bundled metrics store below needs it: the installers generate one."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Metrics store (bundled with Compose)",
+        "id": "metrics-store",
+        "entries": [
+          {
+            "settings": [
+              {
+                "name": "METRICS_STORE_URL",
+                "line": "# METRICS_STORE_URL=http://metrics:8428",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "The Compose install runs a metrics store (VictoriaMetrics, Apache-2.0) that reads the two endpoints above every 15 seconds and keeps the history the Monitoring graphs draw. Internal only: no published port."
+              },
+              {
+                "kind": "text",
+                "text": "Where the app reads it back. Compose sets http://metrics:8428; empty means no history (the graphs say so). Point it at your own Prometheus-compatible store if you run one: only standard PromQL is asked of it."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "METRICS_RETENTION_DAYS",
+                "line": "# METRICS_RETENTION_DAYS=15",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Days the bundled store keeps, 1–365 (default 15). Read when the store starts: `docker compose up -d metrics` after changing it."
               }
             ]
           }
