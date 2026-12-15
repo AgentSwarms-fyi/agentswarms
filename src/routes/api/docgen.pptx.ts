@@ -17,7 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import { resolveDocgenBaseUrl, docgenAuthHeaders } from "@/utils/docgenService.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
-import { applyDeckFixes, reviewNote } from "@/lib/docGen/deckReview";
+import { applyDeckFixes, reviewLabels, reviewNote, usableFixes } from "@/lib/docGen/deckReview";
 import type { PptxPlan } from "@/lib/docGen/types";
 import { reviewDeck, slideImages } from "@/utils/deckReview.server";
 import { publicConfig } from "@/lib/publicConfig";
@@ -121,13 +121,15 @@ export const Route = createFileRoute("/api/docgen/pptx")({
             title: String(plan.title ?? ""),
             images: slides.images,
             total: slides.total,
+            labels: reviewLabels(plan as PptxPlan),
           });
           if (!review.ok) {
             notes.push(`The slide review did not run: ${review.error}`);
           } else {
-            const changed = applyDeckFixes(plan, review.fixes);
+            const fixes = usableFixes(plan as PptxPlan, review.fixes);
+            const changed = applyDeckFixes(plan, fixes);
             notes.push(
-              reviewNote(review.model, review.fixes, changed, {
+              reviewNote(review.model, fixes, changed, {
                 reviewed: slides.images.length,
                 total: slides.total,
               }),

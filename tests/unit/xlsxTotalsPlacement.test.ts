@@ -162,12 +162,14 @@ describe("a column's total goes under that column", () => {
 describe("the builder applies it, and does not do it silently", () => {
   it("runs the alignment during materialization", () => {
     expect(BUILD).toContain("alignColumnAggregates(s)");
-    expect(BUILD).toContain("return { sheets: aligned, repairs };");
+    expect(BUILD).toContain("const resolved = resolveSheetPlaceholders(aligned);");
+    expect(BUILD).toContain("return { sheets: resolved.sheets, repairs };");
   });
 
-  it("tells the user a cell moved", () => {
-    expect(PLAYGROUND).toContain("materialized.repairs?.length");
-    expect(PLAYGROUND).toContain("Fixed the layout of a totals row");
+  it("tells the user a cell moved, in a toast and on the workbook's card", () => {
+    expect(PLAYGROUND).toContain("const repairs = materialized.repairs ?? [];");
+    expect(PLAYGROUND).toContain("Fixed the workbook in ${repairs.length} places");
+    expect(PLAYGROUND).toContain("notes: [...(built.notes ?? []), ...repairs]");
   });
 });
 
@@ -208,5 +210,52 @@ describe("the planner is told both rules", () => {
     // agreeing with its own line items the moment a quantity changes.
     expect(PLAN).toContain("must REFERENCE the detail sheet, never restate");
     expect(PLAN).toContain("'Bill of Quantities'!K2");
+  });
+});
+
+describe("placeholders a hand-written sheet points at another sheet with", () => {
+  // Measured on 8080 (2026-12-15): a summary sheet shipped
+  // ='Sales by Region'!B{last}, which Excel rejects as invalid.
+  it("are filled from that sheet's rows and headers", async () => {
+    const { resolveSheetPlaceholders } = await import("@/lib/docGen/xlsxRepair");
+    const { sheets, repairs } = resolveSheetPlaceholders([
+      {
+        name: "Sales by Region",
+        headers: ["Region", "Sales", "Profit"],
+        rows: [
+          ["North", 10, 2],
+          ["South", 20, 3],
+          ["Total", { formula: "SUM(B2:B3)" }, { formula: "SUM(C2:C3)" }],
+        ],
+      },
+      {
+        name: "Summary",
+        headers: ["Total sales", "Total profit", "First region"],
+        rows: [
+          [
+            { formula: "'Sales by Region'!B{last}" },
+            { formula: "'Sales by Region'!{col:Profit}{last}" },
+            { formula: "'Sales by Region'!A{first}" },
+          ],
+        ],
+      },
+    ]);
+    expect(sheets[1]!.rows[0]).toEqual([
+      { formula: "'Sales by Region'!B4" },
+      { formula: "'Sales by Region'!C4" },
+      { formula: "'Sales by Region'!A2" },
+    ]);
+    expect(repairs).toEqual([]);
+  });
+
+  it("removes a formula it cannot complete, and says so", async () => {
+    const { resolveSheetPlaceholders } = await import("@/lib/docGen/xlsxRepair");
+    const { sheets, repairs } = resolveSheetPlaceholders([
+      { name: "Summary", headers: ["x"], rows: [[{ formula: "'No such sheet'!B{last}" }]] },
+    ]);
+    expect(sheets[0]!.rows[0]).toEqual([null]);
+    expect(repairs).toEqual([
+      "Summary: removed a formula it could not complete (='No such sheet'!B{last})",
+    ]);
   });
 });

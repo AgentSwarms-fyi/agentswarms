@@ -60,6 +60,8 @@ export async function reviewDeck(args: {
   images: string[];
   /** Slides rendered; more than `images.length` when some did not fit. */
   total: number;
+  /** What each image is (reviewLabels), said before it so the model counts right. */
+  labels?: string[];
 }): Promise<DeckReview> {
   if (!args.images.length) return { ok: false, error: "the renderer returned no slide images" };
   const chosen = await chooseModel(args.userId, parseModelChoice(args.choice));
@@ -78,7 +80,10 @@ export async function reviewDeck(args: {
               ? `The deck "${args.title.slice(0, 200)}": its first ${args.images.length} of ${args.total} slides.`
               : `The deck "${args.title.slice(0, 200)}", ${args.images.length} slides rendered.`,
         },
-        ...args.images.map((url) => ({ type: "image_url" as const, image_url: { url } })),
+        ...args.images.flatMap((url, i) => [
+          ...(args.labels?.[i] ? [{ type: "text" as const, text: args.labels[i]! }] : []),
+          { type: "image_url" as const, image_url: { url } },
+        ]),
       ],
       maxTokens: 800,
       temperature: 0,

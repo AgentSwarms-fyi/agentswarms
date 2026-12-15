@@ -104,10 +104,18 @@ import {
   downloadBlob,
   type BuiltDoc,
 } from "@/lib/docGen/build";
-import { materializePptxWithBI } from "@/lib/docGen/biData";
+import { fillNotes, materializePptxWithBI, readableFailure } from "@/lib/docGen/biData";
+import { writeInsights } from "@/lib/docGen/insights";
 import { pptxThumbUri, docxThumbUri, xlsxThumbUri } from "@/lib/docGen/docThumb";
 import { planDocument } from "@/lib/docGen/plan";
 import { withComputedValues } from "@/lib/docGen/xlsxValues";
+import {
+  DEFAULT_DOC_THEME,
+  loadDocThemeChoice,
+  resolveDocTheme,
+  saveDocThemeChoice,
+  type DocThemeChoice,
+} from "@/lib/docGen/theme";
 import { encodeModelChoice, isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { gatherDocContext } from "@/utils/docGen.functions";
 import { toast } from "sonner";
@@ -306,6 +314,12 @@ function PlaygroundPage() {
   const [dataScope, setDataScope] = useState<DocScope>("sample");
   // Browser (fast, in-browser) vs Deep (slow, server renderer + AI review).
   const [docMode, setDocMode] = useState<DocGenMode>("fast");
+  // The documents' look: AgentSwarms teal until this browser chose another.
+  // Read after mount, so the server's render and the first paint agree.
+  const [docTheme, setDocTheme] = useState<DocThemeChoice>(DEFAULT_DOC_THEME);
+  useEffect(() => {
+    setDocTheme(loadDocThemeChoice());
+  }, []);
   // Probed once per mount: Deep silently degrades to the browser build when the
   // renderer isn't configured, which looks like "Deep did nothing". Knowing up
   // front lets the control say so instead.
@@ -1393,6 +1407,9 @@ function PlaygroundPage() {
         })),
       });
       setDocPhase("building");
+      // The look the person chose, resolved once, for whichever builder runs.
+      // The model no longer picks a deck's colours.
+      (plan as { theme?: unknown }).theme = resolveDocTheme(docTheme);
       const fileBase =
         prompt
           .slice(0, 40)
@@ -1404,16 +1421,24 @@ function PlaygroundPage() {
       else if (format === "docx")
         built = await buildDocxDoc(plan as DocxPlan, fileBase, token, docMode);
       else {
-        const materialized = await materializeXlsxPlan(plan as XlsxPlan, dataScope);
+        const materialized = {
+          ...(await materializeXlsxPlan(plan as XlsxPlan, dataScope, { model: docModel })),
+          theme: resolveDocTheme(docTheme),
+        };
         // A silent repair hides a defect nobody will ever fix, and the person
-        // about to send this workbook on deserves to know a cell moved.
-        if (materialized.repairs?.length) {
-          toast.info("Fixed the layout of a totals row", {
-            description: `${materialized.repairs.join("; ")}. A column total had been written under a different column.`,
-            duration: 9000,
-          });
+        // about to send this workbook on deserves to know a cell moved or a
+        // formula was left out. Said in a toast, and kept on the card.
+        const repairs = materialized.repairs ?? [];
+        if (repairs.length) {
+          toast.info(
+            repairs.length === 1
+              ? "Fixed the workbook in one place"
+              : `Fixed the workbook in ${repairs.length} places`,
+            { description: `${repairs.join("; ")}.`, duration: 9000 },
+          );
         }
         built = await buildXlsxDoc(materialized, fileBase, token, docMode);
+        if (repairs.length) built = { ...built, notes: [...(built.notes ?? []), ...repairs] };
       }
       // Show the result as a preview card in chat (thumbnail + download button)
       // instead of auto-downloading. The blob URL lives for this session; the
@@ -1444,7 +1469,13 @@ function PlaygroundPage() {
           /* server unreachable → session-only download */
         }
       }
-      const docMeta = { format, filename: built.filename, thumb: built.thumb, path };
+      const docMeta = {
+        format,
+        filename: built.filename,
+        thumb: built.thumb,
+        path,
+        ...(built.notes?.length ? { notes: built.notes } : {}),
+      };
       setMessages((prev) => [
         ...prev,
         {
@@ -2243,6 +2274,11 @@ function PlaygroundPage() {
                 onScopeChange={setDataScope}
                 mode={docMode}
                 onModeChange={setDocMode}
+                theme={docTheme}
+                onThemeChange={(next) => {
+                  setDocTheme(next);
+                  saveDocThemeChoice(next);
+                }}
                 deepAvailable={deepStatus.available}
                 deepReason={deepStatus.reason}
                 biControl={
@@ -3602,7 +3638,25 @@ async function buildPptxDoc(
   // it needs the same model, or planning succeeds and every chart still fails.
   const fill = await materializePptxWithBI(plan, { model });
   // A deck where half the queries failed looked identical to one where they all
-  // worked — the slides just quietly lost their charts.
+  // worked — the slides just quietly lost their charts. What failed, and why,
+  // goes on the document's card as well as in a toast: a toast is gone in
+  // seconds, and the deck stays.
+  const notes = fillNotes(fill);
+  // Each data slide's words, rewritten from the figures it now shows, and an
+  // executive summary of the real findings (insights.ts). The planner wrote
+  // them before any data was read.
+  const words = await writeInsights(plan, { model });
+  if (words.error) {
+    notes.push(
+      `The slide text was written before the figures were read: ${readableFailure(words.error)}.`,
+    );
+  } else if (words.dropped > 0) {
+    notes.push(
+      `${words.dropped} ${words.dropped === 1 ? "statement was" : "statements were"} left out: ${
+        words.dropped === 1 ? "its numbers" : "their numbers"
+      } could not be traced to the figures.`,
+    );
+  }
   if (fill.error) {
     // A deck built over a failed read: the charts fall back to bullets, and
     // this is the only place that says why. Before, it said nothing — the
@@ -3612,11 +3666,10 @@ async function buildPptxDoc(
         "The deck was built with its chart slides falling back to text. Check the data connection and generate it again.",
       duration: 12000,
     });
-  } else if (fill.visuals > 0 && fill.filled < fill.visuals) {
-    toast.warning(`${fill.filled} of ${fill.visuals} visuals could be filled with your data`, {
-      description:
-        "The rest could not be answered from the connected tables — those slides fall back to text or a table.",
-      duration: 9000,
+  } else if (notes.length) {
+    toast.warning(notes[0]!, {
+      description: "Those slides say so where the figure would be. The card below keeps this note.",
+      duration: 12000,
     });
   }
   attachDiagramSvgs(plan);
@@ -3643,6 +3696,7 @@ async function buildPptxDoc(
             ),
             filename: fileBase.toLowerCase().endsWith(".pptx") ? fileBase : `${fileBase}.pptx`,
             thumb: j.thumb || pptxThumbUri(plan),
+            notes: [...notes, ...(j.notes ?? [])],
           };
         }
       }
@@ -3652,7 +3706,8 @@ async function buildPptxDoc(
     }
     notifyDeepFallback();
   }
-  return buildPptx(plan, fileBase, { skipMaterialize: true });
+  const built = await buildPptx(plan, fileBase, { skipMaterialize: true });
+  return { ...built, notes };
 }
 
 // Deep mode: the server-side python-docx renderer (multi-page, real TOC,
@@ -3740,6 +3795,8 @@ type DocResultMeta = {
   url?: string;
   /** Path in the private `chat-docs` bucket — used to mint a signed URL after reload. */
   path?: string;
+  /** What the reader should know: visuals that could not be filled, the review's outcome. */
+  notes?: string[];
 };
 
 const DOC_MIME: Record<DocFormat, string> = {
@@ -3819,6 +3876,15 @@ function DocResultCard({ doc }: { doc: DocResultMeta }) {
           <span className="text-[11px] text-muted-foreground">Regenerate to download</span>
         )}
       </div>
+      {doc.notes?.length ? (
+        <ul className="space-y-1 border-t border-border/60 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
+          {doc.notes.map((n) => (
+            <li key={n} className={n.startsWith("Reviewed by") ? undefined : "text-warning"}>
+              {n}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

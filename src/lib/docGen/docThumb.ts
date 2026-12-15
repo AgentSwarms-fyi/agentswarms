@@ -1,7 +1,13 @@
 // Small SVG thumbnails of a generated document's first slide / page / sheet,
 // shown in the chat as a preview card (with a download button) instead of
 // auto-downloading the file.
+import { DEFAULT_DOC_THEME, mix, readableOn, resolveDocTheme, type DocTheme } from "./theme";
 import type { DocxPlan, MaterializedXlsxPlan, PptxPlan } from "./types";
+
+/** The plan's theme (theme.ts), so the card's picture matches the file. */
+function themeOf(plan: { theme?: DocTheme }): DocTheme {
+  return plan.theme ?? resolveDocTheme(DEFAULT_DOC_THEME);
+}
 
 const FONT = "Segoe UI, Arial, sans-serif";
 const W = 360;
@@ -51,24 +57,25 @@ function toDataUri(s: string): string {
 
 /** PowerPoint — mirrors the deep-ink cover slide (accent, title, subtitle). */
 export function pptxThumb(plan: PptxPlan): string {
-  const accent = hx(plan.accent, "4F46E5");
+  const t = themeOf(plan);
+  const accent = hx(t.cover.ring, "00BDBE");
   const title = wrap(plan.title || "Untitled", 26, 3);
   const parts: string[] = [];
-  parts.push(`<rect width="${W}" height="${H}" fill="#0B1220"/>`);
+  parts.push(`<rect width="${W}" height="${H}" fill="${hx(t.cover.bg, "0F1319")}"/>`);
   parts.push(`<circle cx="${W - 24}" cy="18" r="70" fill="${accent}" fill-opacity="0.22"/>`);
   parts.push(`<circle cx="${W - 6}" cy="40" r="44" fill="${accent}" fill-opacity="0.30"/>`);
   parts.push(`<rect x="22" y="70" width="26" height="5" rx="2.5" fill="${accent}"/>`);
   parts.push(
-    `<text x="56" y="76" font-family="${FONT}" font-size="10" font-weight="700" fill="#CBD5E1" letter-spacing="2">REPORT</text>`,
+    `<text x="56" y="76" font-family="${FONT}" font-size="10" font-weight="700" fill="${hx(t.cover.accent, "00BDBE")}" letter-spacing="2">REPORT</text>`,
   );
   title.forEach((ln, i) =>
     parts.push(
-      `<text x="22" y="${104 + i * 26}" font-family="${FONT}" font-size="21" font-weight="700" fill="#ffffff">${esc(ln)}</text>`,
+      `<text x="22" y="${104 + i * 26}" font-family="${FONT}" font-size="21" font-weight="700" fill="${hx(t.cover.ink, "FFFFFF")}">${esc(ln)}</text>`,
     ),
   );
   if (plan.subtitle)
     parts.push(
-      `<text x="22" y="${196}" font-family="${FONT}" font-size="12" fill="#94A3B8">${esc(wrap(plan.subtitle, 46, 1)[0] || "")}</text>`,
+      `<text x="22" y="${196}" font-family="${FONT}" font-size="12" fill="${hx(t.cover.sub, "AEB8C6")}">${esc(wrap(plan.subtitle, 46, 1)[0] || "")}</text>`,
     );
   return svg(parts.join(""));
 }
@@ -90,7 +97,7 @@ export function docxThumb(plan: DocxPlan): string {
     ),
   );
   parts.push(
-    `<rect x="${px + 18}" y="${54 + (title.length - 1) * 20}" width="46" height="3" rx="1.5" fill="#2563EB"/>`,
+    `<rect x="${px + 18}" y="${54 + (title.length - 1) * 20}" width="46" height="3" rx="1.5" fill="${hx(readableOn(themeOf(plan).accent, "FFFFFF"), "007B89")}"/>`,
   );
   // body text lines (represent the first paragraphs/headings)
   let y = 78 + (title.length - 1) * 20;
@@ -123,7 +130,10 @@ export function xlsxThumb(plan: MaterializedXlsxPlan): string {
   const parts: string[] = [];
   parts.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
   // green title bar
-  parts.push(`<rect x="0" y="0" width="${W}" height="34" fill="#217346"/>`);
+  const accent = themeOf(plan).accent;
+  parts.push(
+    `<rect x="0" y="0" width="${W}" height="34" fill="${hx(readableOn(accent, "FFFFFF", 3), "007B89")}"/>`,
+  );
   parts.push(
     `<text x="16" y="22" font-family="${FONT}" font-size="14" font-weight="700" fill="#ffffff">${esc(sheet?.name || "Sheet1")}</text>`,
   );
@@ -135,7 +145,7 @@ export function xlsxThumb(plan: MaterializedXlsxPlan): string {
   for (let c = 0; c < cols; c++) {
     const x = 8 + c * colW;
     parts.push(
-      `<rect x="${x}" y="${startY}" width="${colW - 2}" height="${rowH}" fill="#E8F0EA" stroke="#CFE0D4"/>`,
+      `<rect x="${x}" y="${startY}" width="${colW - 2}" height="${rowH}" fill="${hx(mix(accent, "FFFFFF", 0.88), "E6F2F3")}" stroke="${hx(mix(accent, "FFFFFF", 0.75), "CFE6E8")}"/>`,
     );
     const h = sheet?.headers?.[c];
     parts.push(

@@ -9,6 +9,8 @@ import { ExcelIcon, PptIcon, WordIcon } from "@/components/playground/FileTypeIc
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type DocFormat, type DocGenMode, type DocScope } from "@/lib/docGen/types";
+import type { DocThemeChoice } from "@/lib/docGen/theme";
+import { DocThemePicker } from "@/components/playground/DocThemePicker";
 
 export function DocGenBar({
   // The currently-armed doc format (drives the chat box into "describe the doc"
@@ -30,6 +32,9 @@ export function DocGenBar({
   deepReason = null,
   // Optional "Visual BI" toggle (wired by the playground when an agent is selected).
   biControl,
+  // The documents' look (AgentSwarms teal by default), and where a change goes.
+  theme,
+  onThemeChange,
 }: {
   armed: DocFormat | null;
   onPick: (f: DocFormat) => void;
@@ -41,6 +46,8 @@ export function DocGenBar({
   deepAvailable?: boolean;
   deepReason?: string | null;
   biControl?: { enabled: boolean; onToggle: (next: boolean) => void; disabled?: boolean };
+  theme?: DocThemeChoice;
+  onThemeChange?: (next: DocThemeChoice) => void;
 }) {
   const formatBtn = (f: DocFormat, Icon: typeof PptIcon, label: string, title: string) => (
     <Button
@@ -128,6 +135,9 @@ export function DocGenBar({
             );
           })}
         </div>
+      )}
+      {theme && onThemeChange && (
+        <DocThemePicker value={theme} onChange={onThemeChange} disabled={busy} />
       )}
       {formatBtn(
         "pptx",

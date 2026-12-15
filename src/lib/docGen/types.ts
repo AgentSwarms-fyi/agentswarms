@@ -1,3 +1,5 @@
+import type { DocTheme } from "./theme";
+
 // Shared plan schemas for AI-generated documents. An LLM plans one of these
 // (grounded in the user's prompt + connected KB/table context); the per-format
 // builders turn a plan into a real, fully-editable file.
@@ -153,20 +155,32 @@ export type PptxSlide = {
    * For a KPI slide: a single analytical question that returns ONE row of
    * headline metrics (e.g. "total revenue, number of orders and average order
    * value"). The builder runs it through the BI analyst and turns each returned
-   * column into a metric card — so every figure is real, not guessed. Any
-   * `delta`/`positive` the model set on `kpis[i]` is carried over by position.
+   * column into a metric card — so every figure is real, not guessed. A
+   * `delta` the model wrote is dropped: a change beside a real figure must be
+   * read from the data too, and the planner has no data to read it from.
    */
   kpiQuery?: string;
   /** One-line highlighted insight shown in an accent bar on data slides. */
   takeaway?: string;
   notes?: string;
+  /**
+   * Set by the fill when the slide's chart or figures could not be read from
+   * the data: a short reason, shown on the slide where the visual would be.
+   * Not authored by the model.
+   */
+  visualNote?: string;
 };
 
 export type PptxPlan = {
   title: string;
   subtitle?: string;
-  /** Deck accent colour as a hex string, no leading "#" (e.g. "4F46E5"). */
+  /**
+   * An accent the model used to pick (e.g. "4F46E5"). Ignored since documents
+   * follow the theme chosen in Agent Chat; kept so older plans still parse.
+   */
   accent?: string;
+  /** The look and colours to build with, resolved by the app (theme.ts). */
+  theme?: DocTheme;
   slides: PptxSlide[];
 };
 
@@ -176,7 +190,12 @@ export type DocxBlock =
   | { type: "paragraph"; text: string }
   | { type: "bullets"; items: string[] }
   | { type: "table"; table: DocTable };
-export type DocxPlan = { title: string; blocks: DocxBlock[] };
+export type DocxPlan = {
+  title: string;
+  blocks: DocxBlock[];
+  /** The look and colours to build with, resolved by the app (theme.ts). */
+  theme?: DocTheme;
+};
 
 // ── Excel ─────────────────────────────────────────────────────────────────────
 // A cell is a literal value or an editable formula (Excel A1 syntax, no leading
@@ -240,6 +259,8 @@ export type XlsxPlan = { sheets: XlsxSheet[] };
 
 /** After materialization every sheet is literal (formula cells preserved). */
 export type MaterializedXlsxPlan = {
+  /** The look and colours to build with, resolved by the app (theme.ts). */
+  theme?: DocTheme;
   sheets: XlsxLiteralSheet[];
   /**
    * Layout problems corrected during materialization, e.g. a column's total

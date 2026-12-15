@@ -141,7 +141,7 @@ export async function planPptx(args: PlanArgs): Promise<PptxPlan> {
     systemPrompt:
       `${COMMON}\n` +
       `You are designing a polished, executive-ready slide deck — rich with data-filled visuals, NOT walls of text.\n` +
-      `SCHEMA: { "title": string, "subtitle"?: string, "accent"?: string, "slides": [{ ` +
+      `SCHEMA: { "title": string, "subtitle"?: string, "slides": [{ ` +
       `"title": string, ` +
       `"layout"?: "section"|"kpi"|"chart"|"table"|"twoColumn"|"bullets"|"diagram", ` +
       `"subtitle"?: string, "bullets"?: string[], "paragraph"?: string, ` +
@@ -152,7 +152,7 @@ export async function planPptx(args: PlanArgs): Promise<PptxPlan> {
       `"takeaway"?: string, "notes"?: string }] }\n` +
       `HOW DATA WORKS — READ CAREFULLY. You do NOT write SQL and you do NOT invent numbers. Instead you write a plain-English analytical QUESTION for each visual, and a built-in BI analyst runs it against the user's REAL data (plan → SQL → execute) and fills the chart/metric with the actual result. This is the ONLY reliable way to get correct figures.\n` +
       `- For EVERY chart you MUST set "query": a precise question that yields a small grouped result — a category/time dimension plus one or more numeric measures. Examples: "monthly total revenue over the last 12 months", "top 8 products by units sold", "revenue share by region", "average order value by customer segment". Pick "type" to match: trend over time → line/area; comparison/ranking across categories → column/bar; part-of-whole (≤8 slices) → pie/doughnut. NEVER output "categories", "series" or "dataSql" — a chart with those but no "query" will come out EMPTY. Only "query" fills a chart.\n` +
-      `- For a "kpi" slide, set "kpiQuery": ONE question returning a single row of 3–5 headline metrics, e.g. "total revenue, number of orders, average order value and gross margin". Each returned column becomes a metric card automatically. You may still list "kpis" with a "delta"/"positive" (e.g. "+12%") — those annotations are kept, but the numeric "value" is overwritten with the real figure.\n` +
+      `- For a "kpi" slide, set "kpiQuery": ONE question returning a single row of 3–5 headline metrics, e.g. "total revenue, number of orders, average order value and gross margin". Each returned column becomes a metric card automatically, with the real figure. Do NOT write a "delta" or a change ("+12%", "vs prior year"): you have no data to read one from, and an invented change beside a real figure misleads. If a comparison matters, ask for it in the kpiQuery (e.g. "revenue this year and last year").\n` +
       `- Reference the real subject matter from CONTEXT (table + column names) inside your questions so the analyst targets the right data. If there are NO data tables, omit query/kpiQuery and write the deck from the prompt + knowledge base.\n` +
       `- Keep each chart question to a SINGLE dimension + measure(s) so it charts cleanly (≤ ~12 categories).\n` +
       `NEVER LEAVE A SLIDE THIN — every "chart" and "twoColumn" slide MUST also include 2–4 short "bullets" (the analysis/context) AND a "takeaway". That way the slide is substantive even before the chart renders. Do not create a slide whose only content is a chart.\n` +
@@ -173,7 +173,7 @@ export async function planPptx(args: PlanArgs): Promise<PptxPlan> {
       `- sketch: { "kind":"sketch", "shapes":[ { "type":"box"|"ellipse", "x","y","w"?,"h"?, "label"?, "color"? } | { "type":"arrow", "x","y","x2","y2", "label"? } | { "type":"text", "x","y","label" } ] } — a FREEFORM illustration you compose yourself (excalidraw-style) when no structured type fits. Coordinates are 0–100 (percent of the canvas, x→right, y→down); "color" is a palette index 0–5. Place boxes and connect them with arrows to explain a concept, mechanism or relationship.\n` +
       `Whenever content is a sequence, comparison, matrix, roadmap, set of features, funnel, hierarchy, cycle, board, an architecture/flow, or a concept best drawn freely, use the matching diagram INSTEAD of a bullets slide. It's good to include ONE "graph" (architecture/flow) and, where a concept needs a custom picture, one "sketch".\n` +
       `LAYOUT RULES:\n` +
-      `- ${brief.slides}. The cover is generated from title/subtitle automatically — do NOT add a cover slide. "accent" is a 6-hex-digit colour without '#', MEDIUM-to-DARK and saturated (e.g. "4F46E5", "0F766E", "B45309") — never a pale/near-white colour.\n` +
+      `- ${brief.slides}. The cover is generated from title/subtitle automatically — do NOT add a cover slide. Colours come from the theme the person chose; do not set any.\n` +
       `- MIX the layouts richly. Target roughly: ${brief.mix}.\n` +
       brief.depth +
       `- Charts varied by type — trend → line/area, comparison → column/bar, composition → pie/doughnut, ranking → bar.\n` +

@@ -24,6 +24,7 @@ import io
 from datetime import date
 from typing import Any
 
+from doc_theme import page_accent
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -33,9 +34,17 @@ from docx.shared import Inches, Pt, RGBColor
 
 # Letter, 1" margins → 6.5" of usable width for full-bleed tables.
 USABLE_WIDTH = Inches(6.5)
-HEADER_FILL = "EEF2F7"       # light blue-grey, matches the browser builder
+HEADER_FILL = "EEF2F7"       # light blue-grey, when a plan brings no theme
 BORDER_COLOR = "D9DEE5"
 ACCENT = RGBColor(0x37, 0x41, 0x51)
+SUBHEAD = RGBColor(0x1F, 0x29, 0x37)
+
+
+def _themed(plan: dict[str, Any]) -> tuple[RGBColor, str]:
+    """The accent a report's title, top headings and table headers take, and
+    its header wash (doc_theme.py). The slate above without a theme."""
+    text, wash = page_accent(plan, ("374151", HEADER_FILL))
+    return RGBColor.from_string(text), wash
 
 
 def _set_cell_shading(cell, fill: str) -> None:
@@ -88,7 +97,7 @@ def _add_toc(doc) -> None:
     run._r.append(fldEnd)
 
 
-def _cover(doc, title: str) -> None:
+def _cover(doc, title: str, accent: RGBColor = ACCENT) -> None:
     doc.add_paragraph()
     doc.add_paragraph()
     t = doc.add_paragraph()
@@ -96,7 +105,7 @@ def _cover(doc, title: str) -> None:
     run = t.add_run(title or "Untitled")
     run.bold = True
     run.font.size = Pt(30)
-    run.font.color.rgb = ACCENT
+    run.font.color.rgb = accent
     sub = doc.add_paragraph()
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     d = sub.add_run(date.today().strftime("%B %d, %Y"))
@@ -104,7 +113,8 @@ def _cover(doc, title: str) -> None:
     d.font.color.rgb = RGBColor(0x6B, 0x72, 0x80)
 
 
-def _add_table(doc, table_spec: dict[str, Any]) -> None:
+def _add_table(doc, table_spec: dict[str, Any], accent: RGBColor = ACCENT,
+               wash: str = HEADER_FILL) -> None:
     columns = [str(c) for c in (table_spec.get("columns") or [])]
     rows = table_spec.get("rows") or []
     ncols = max(1, len(columns))
@@ -119,10 +129,11 @@ def _add_table(doc, table_spec: dict[str, Any]) -> None:
     hdr = table.rows[0].cells
     for i in range(ncols):
         _set_cell_width(hdr[i], col_w)
-        _set_cell_shading(hdr[i], HEADER_FILL)
+        _set_cell_shading(hdr[i], wash)
         cell_p = hdr[i].paragraphs[0]
         run = cell_p.add_run(columns[i] if i < len(columns) else "")
         run.bold = True
+        run.font.color.rgb = accent
 
     for row in rows:
         cells = table.add_row().cells
@@ -141,7 +152,8 @@ def render_docx(plan: dict[str, Any]) -> bytes:
     normal.font.name = "Calibri"
     normal.font.size = Pt(11)
 
-    _cover(doc, str(plan.get("title") or "Untitled"))
+    accent, wash = _themed(plan)
+    _cover(doc, str(plan.get("title") or "Untitled"), accent)
 
     # TOC on its own page, then start the body on a fresh page.
     doc.add_page_break()
@@ -149,7 +161,7 @@ def render_docx(plan: dict[str, Any]) -> bytes:
     hr = heading.add_run("Contents")
     hr.bold = True
     hr.font.size = Pt(16)
-    hr.font.color.rgb = ACCENT
+    hr.font.color.rgb = accent
     _add_toc(doc)
     doc.add_page_break()
 
@@ -166,7 +178,7 @@ def render_docx(plan: dict[str, Any]) -> bytes:
                     doc.add_page_break()
                 h = doc.add_heading(str(block.get("text") or ""), level=level)
                 for run in h.runs:
-                    run.font.color.rgb = ACCENT
+                    run.font.color.rgb = accent if level == 1 else SUBHEAD
                 if level == 1:
                     seen_h1 = True
             elif btype == "paragraph":
@@ -179,7 +191,7 @@ def render_docx(plan: dict[str, Any]) -> bytes:
             elif btype == "table":
                 spec = block.get("table")
                 if isinstance(spec, dict):
-                    _add_table(doc, spec)
+                    _add_table(doc, spec, accent, wash)
         except Exception:
             # One bad block never sinks the document.
             continue

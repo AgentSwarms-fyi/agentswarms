@@ -28,13 +28,12 @@ import re
 import zipfile
 from typing import Any
 
+from doc_theme import page_accent
 from lxml import etree
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-HEADER_FILL = PatternFill("solid", fgColor="EEF2F7")
-HEADER_FONT = Font(bold=True, color="1F2937")
 THIN = Side(style="thin", color="D9DEE5")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 _BAD_SHEET = re.compile(r"[\[\]:*?/\\]")
@@ -151,6 +150,11 @@ def render_xlsx(plan: dict[str, Any]) -> bytes:
     if not sheets:
         sheets = [{"name": "Sheet1", "headers": ["Note"], "rows": [["No data"]]}]
 
+    # Header rows in the theme's accent: text readable on its light wash.
+    accent_text, wash = page_accent(plan, ("1F2937", "EEF2F7"))
+    header_fill = PatternFill("solid", fgColor=wash)
+    header_font = Font(bold=True, color=accent_text)
+
     for sheet in sheets:
         if not isinstance(sheet, dict):
             continue
@@ -163,8 +167,8 @@ def render_xlsx(plan: dict[str, Any]) -> bytes:
 
         for c in range(1, ncols + 1):
             cell = ws.cell(row=1, column=c, value=headers[c - 1] if c - 1 < len(headers) else "")
-            cell.font = HEADER_FONT
-            cell.fill = HEADER_FILL
+            cell.font = header_font
+            cell.fill = header_fill
             cell.border = BORDER
             cell.alignment = Alignment(vertical="center")
 

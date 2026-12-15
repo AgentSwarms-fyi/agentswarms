@@ -110,6 +110,21 @@ def main() -> int:
     again = [na.get("fontScale") for na in p3.slides[1].shapes._spTree.iter(f"{A}normAutofit")]
     check("fitting a fitted deck again changes nothing", again == scales)
 
+    # The theme the app sends is the one drawn: a Dark deck has dark slides and
+    # its accent on them; without a theme, AgentSwarms teal on white.
+    dark = dict(PLAN, theme={"look": "dark", "accent": "DEA143",
+                             "cover": {"bg": "0A0D11"},
+                             "slide": {"bg": "12161B", "surface": "1A1F26", "ink": "F1F5F9",
+                                       "body": "CBD5E1", "sub": "94A3B8", "border": "2A313B",
+                                       "card": "171C22", "grid": "232A33", "shadow": "000000"}})
+    page = render_slides(render_pptx(dark), 24, 4)[3].convert("RGB")
+    bg = page.getpixel((page.width - 6, page.height // 2))
+    check("draws a Dark theme's slides dark", max(bg) < 40, str(bg))
+    plain = render_slides(render_pptx(PLAN), 24, 4)[3].convert("RGB")
+    spine = plain.getpixel((1, plain.height // 2))
+    check("draws AgentSwarms teal without a theme", abs(spine[0] - 0) < 30 and spine[2] > 100,
+          str(spine))
+
     # A workbook's formulas carry the values the app computed, and Excel recalculates.
     import openpyxl
 

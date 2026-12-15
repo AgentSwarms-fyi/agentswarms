@@ -12,6 +12,8 @@ export type ChartSvgColors = {
   ink: string; // data labels / category text
   sub: string; // axis + muted text
   grid: string; // gridlines
+  /** The picture's background: the card it sits on (white when not given). */
+  bg?: string;
 };
 
 /** Compact number for axis + data labels (1_200_000 → "1.2M"). */
@@ -109,7 +111,18 @@ function cartesianSvg(
   const rawMax = Math.max(0, ...allVals);
   const rawMin = Math.min(0, ...allVals);
   const vMax = niceMax(rawMax || 1);
-  const vMin = rawMin < 0 ? -niceMax(-rawMin) : 0;
+  // A trend's axis starts near its data, as the server renderer's does
+  // (renderer.py _shape_axes): a line from 3.1 to 4.3 drawn against a zero it
+  // never approaches looks flat. Bars and columns keep zero: their length is
+  // their value.
+  const lowest = Math.min(...allVals);
+  const trendStep = niceMax((rawMax - lowest) / 4 || rawMax / 4);
+  const vMin =
+    rawMin < 0
+      ? -niceMax(-rawMin)
+      : isLine && lowest > 0 && lowest >= 0.4 * rawMax
+        ? Math.max(0, (Math.floor(lowest / trendStep) - 1) * trendStep)
+        : 0;
   const span = vMax - vMin || 1;
 
   const parts: string[] = [];
@@ -173,9 +186,9 @@ function cartesianSvg(
       );
     });
   } else if (horizontal) {
-    // Horizontal bars (single/grouped). Single series → colour PER CATEGORY so
-    // the chart is multi-colour; grouped → colour per series.
-    const single = series.length === 1;
+    // Horizontal bars (single/grouped), one colour per series. A single series
+    // in one colour per bar read as that many kinds of thing, not one measure
+    // ranked; the first category is at the top, as a ranking reads.
     const groupH = plotH / n;
     const inner = groupH * 0.68;
     const barH = inner / series.length;
@@ -186,7 +199,7 @@ function cartesianSvg(
         const w = plotW * scale(v) - plotW * scale(0);
         const x = padL + plotW * scale(0);
         const y = gy + barH * si;
-        const color = colors.palette[(single ? i : si) % colors.palette.length];
+        const color = colors.palette[si % colors.palette.length];
         parts.push(
           `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${(barH * 0.86).toFixed(1)}" rx="2" fill="${color}"/>`,
         );
@@ -196,8 +209,7 @@ function cartesianSvg(
       );
     });
   } else {
-    // Vertical columns (single/grouped). Single series → colour PER CATEGORY so
-    // the chart is multi-colour; grouped → colour per series.
+    // Vertical columns (single/grouped), one colour per series, as bars.
     const single = series.length === 1;
     const groupW = plotW / n;
     const inner = groupW * 0.66;
@@ -211,7 +223,7 @@ function cartesianSvg(
         const zeroY = padT + plotH - plotH * scale(0);
         const y = h >= 0 ? zeroY - h : zeroY;
         const x = gx + barW * si;
-        const color = colors.palette[(single ? i : si) % colors.palette.length];
+        const color = colors.palette[si % colors.palette.length];
         parts.push(
           `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW * 0.86).toFixed(1)}" height="${Math.max(0, Math.abs(h)).toFixed(1)}" rx="2.5" fill="${color}"/>`,
         );
@@ -316,6 +328,7 @@ export function chartToSvg(chart: DocChart, colors: ChartSvgColors, W = 900, H =
     ink: hx(colors.ink),
     sub: hx(colors.sub),
     grid: hx(colors.grid),
+    bg: hx(colors.bg ?? "FFFFFF"),
   };
 
   const isPie = chart.type === "pie" || chart.type === "doughnut";
@@ -323,7 +336,7 @@ export function chartToSvg(chart: DocChart, colors: ChartSvgColors, W = 900, H =
     ? pieSvg(chart, cats, series, C, W, H)
     : cartesianSvg(chart, cats, series, C, W, H);
   if (!body) return "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#ffffff"/>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${C.bg}"/>${body}</svg>`;
 }
 
 /** Base64 data URI for embedding via pptxgenjs addImage (unicode-safe). */

@@ -88,3 +88,76 @@ export function alignColumnAggregates(sheet: XlsxLiteralSheet): {
   if (moves.length === 0) return { sheet, moves };
   return { sheet: { ...sheet, rows: out }, moves };
 }
+
+/** 0 → "A", 25 → "Z", 26 → "AA". */
+function letterOf(index0: number): string {
+  let n = index0;
+  let s = "";
+  do {
+    s = String.fromCharCode(65 + (n % 26)) + s;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return s;
+}
+
+/**
+ * Fill in the placeholders a planner wrote into formulas that point at a
+ * sheet: `'Sales by Region'!B{last}`, `Summary!{col:Revenue}{first}`.
+ *
+ * A data sheet's own formulas get their {col:…}, {first} and {last} filled
+ * when it is materialized; a sheet the planner wrote out by hand did not, and
+ * shipped them as written. Measured on 8080 (2026-12-15): a summary sheet held
+ * `='Sales by Region'!B{last}`, which Excel rejects as invalid. Here {first}
+ * is a sheet's first data row (2) and {last} its last row, its totals row when
+ * it has one, which is what a summary that points at a sheet means. A formula
+ * still holding a placeholder after that is removed and reported: a blank cell
+ * the reader is told about, not a file Excel offers to repair.
+ */
+export function resolveSheetPlaceholders(sheets: XlsxLiteralSheet[]): {
+  sheets: XlsxLiteralSheet[];
+  repairs: string[];
+} {
+  const byName = new Map<string, { last: number; letters: Map<string, string> }>();
+  for (const s of sheets) {
+    const letters = new Map<string, string>();
+    s.headers.forEach((h, i) => letters.set(String(h).trim().toLowerCase(), letterOf(i)));
+    byName.set(s.name.trim().toLowerCase(), { last: 1 + s.rows.length, letters });
+  }
+  const repairs: string[] = [];
+  const REF =
+    /(?:('([^']+)'|([A-Za-z_][\w.]*))!)?(\{col:([^}]+)\}|\$?[A-Z]{1,3})\$?\{(first|last)\}/g;
+  const out = sheets.map((sheet) => ({
+    ...sheet,
+    rows: sheet.rows.map((row) =>
+      row.map((cell): XlsxCell => {
+        if (!cell || typeof cell !== "object" || !/\{[^}]*\}/.test(cell.formula)) return cell;
+        const own = byName.get(sheet.name.trim().toLowerCase());
+        const formula = cell.formula.replace(
+          REF,
+          (whole, prefix: string | undefined, quoted, bare, colPart: string, header, which) => {
+            const target = prefix
+              ? byName.get(
+                  String(quoted ?? bare)
+                    .trim()
+                    .toLowerCase(),
+                )
+              : own;
+            if (!target) return whole;
+            const col = header
+              ? target.letters.get(String(header).trim().toLowerCase())
+              : colPart.replace(/\$/g, "");
+            if (!col) return whole;
+            const rowNo = which === "first" ? 2 : target.last;
+            return `${prefix ? `${prefix}!` : ""}${col}${rowNo}`;
+          },
+        );
+        if (/\{[^}]*\}/.test(formula)) {
+          repairs.push(`${sheet.name}: removed a formula it could not complete (=${cell.formula})`);
+          return null;
+        }
+        return { ...cell, formula };
+      }),
+    ),
+  }));
+  return { sheets: out, repairs };
+}

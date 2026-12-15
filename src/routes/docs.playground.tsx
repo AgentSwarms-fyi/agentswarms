@@ -686,6 +686,85 @@ function PlaygroundDoc() {
         file. A formula that engine cannot work out is left for the spreadsheet program to fill in.
         A Fast workbook leaves all results to the spreadsheet program, as before.
       </P>
+
+      <H3 id="docgen-theme">Theme</H3>
+      <P>
+        Documents follow the AgentSwarms look unless you choose another: a deep-ink cover and
+        section dividers, light slides, and the app&apos;s teal. The <strong>Theme</strong> button
+        beside the document buttons changes it for every document you make in this browser, in Fast
+        and Deep mode alike, until you change it again. The swatch on the button is the accent in
+        use.
+      </P>
+      <Table
+        headers={["Choice", "Options", "What it changes"]}
+        rows={[
+          [
+            "Look",
+            "AgentSwarms, Light, Dark",
+            "A deck's cover, dividers and slides. AgentSwarms: deep-ink cover and dividers, light slides. Light: light throughout. Dark: dark throughout, with cards, tables, charts and shadows drawn for a dark slide.",
+          ],
+          [
+            "Accent",
+            "Teal, Blue, Purple, Rose, Amber, Green, or your colour",
+            "The colour of a deck's spine, rules, key-insight bar and first chart series; a report's title, top-level headings and table headers; a workbook's header row. Your colour is six hex digits, like #1D4ED8.",
+          ],
+        ]}
+      />
+      <P>
+        Reports and workbooks take the accent but keep white pages and grids whatever the look, so a
+        report prints and a workbook reads as a spreadsheet. Accent text is darkened where it has to
+        be to read at 4.5:1 on its background.
+      </P>
+      <P>
+        Chart colours are not the accents in a row: the six side by side are too close to tell apart
+        (teal and blue for anyone, green and rose for someone with colour blindness). Each accent
+        has its own set of eight chart colours, led by the accent, checked for colour-blind and
+        normal-vision separation on a white slide and on the Dark look&apos;s slide. A colour you
+        type in takes the place of the nearest colour in the standard set.
+      </P>
+
+      <H3 id="docgen-insights">Words written from the figures</H3>
+      <P>
+        A deck is planned before any data is read: the plan says what each chart will show, not what
+        it will find. Once the charts and scorecards hold your real figures, each data slide&apos;s
+        title, bullets and key insight are written again from what the slide now shows: a title that
+        states the finding (&ldquo;Enterprise drove 59% of revenue&rdquo;, not &ldquo;Revenue by
+        segment&rdquo;), bullets that cite its figures, and what to conclude. The deck then opens
+        with an executive summary of the findings, each with its number. This runs on the
+        chat&apos;s model, as the rest of the deck does.
+      </P>
+      <P>
+        Every number in the new words is checked against the slide&apos;s figures. It must be one of
+        them, rounded as people round, or a total, a share, an average, a change from one point to
+        the next or from first to last, or a comparison of two series. A round threshold beside a
+        word like &ldquo;above&rdquo; or &ldquo;nearly&rdquo; passes when it is within the
+        figures&apos; range. A bullet with a number that cannot be traced is left out, and the card
+        says how many were. A title or key insight with one keeps the planner&apos;s wording. If
+        this step cannot run, the planner&apos;s words stay and the card says why.
+      </P>
+
+      <H3 id="docgen-missing">When a figure cannot be read</H3>
+      <P>
+        A slide whose chart or scorecard could not be filled from your data keeps its text and says
+        so where the figure would have been: <strong>FIGURE NOT AVAILABLE</strong>, then why (no
+        rows, a question your datasets could not answer, or the model provider refusing the
+        requests, for example for lack of credits). It never shows other data in its place, and a
+        scorecard that could not be filled is left out rather than shown as dashes. A scorecard
+        shows only figures read from your data, with no change (&ldquo;+12% vs prior year&rdquo;)
+        beside them unless the data holds one.
+      </P>
+      <P>
+        What could not be done stays on the document&apos;s card, under its Download button, as well
+        as in a notice: which slides are missing their figures and why, statements left out, and the
+        review&apos;s outcome. The card keeps it after a reload.
+      </P>
+      <P>
+        A workbook is checked the same way before it is written. A summary sheet that points at
+        another sheet&apos;s last row gets the row filled in, its totals row when it has one. A
+        sheet whose query names a table that is not in your data is answered from your datasets by
+        the BI analyst instead. A formula that still cannot be completed is left out, never shipped
+        in a form Excel would offer to repair. The card lists each change.
+      </P>
       <P>
         The finished file appears as a preview card with a thumbnail and a Download button, and is
         stored in a private bucket so Download still works after a reload — until the agent's chat

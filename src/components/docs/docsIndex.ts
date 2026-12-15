@@ -5843,6 +5843,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "docgen-theme",
+        "text": "Theme",
+        "level": 3
+      },
+      {
+        "id": "docgen-insights",
+        "text": "Words written from the figures",
+        "level": 3
+      },
+      {
+        "id": "docgen-missing",
+        "text": "When a figure cannot be read",
+        "level": 3
+      },
+      {
         "id": "slack",
         "text": "Answering in Slack",
         "level": 2

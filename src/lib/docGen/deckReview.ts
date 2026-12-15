@@ -25,12 +25,32 @@ export const MAX_DECK_FIXES = 6;
 export const MAX_REVIEW_IMAGES = 10;
 
 export const DECK_REVIEW_PROMPT =
-  "You are a presentation design reviewer. These are rendered slides of a deck " +
-  "(slide 1 is the cover). Identify ONLY real problems: text overflowing its box, " +
-  "text clipped/cut off, unreadable low contrast, or an empty/blank visual area. " +
-  'Return STRICT JSON: {"fixes":[{"slide":<1-based content-slide index EXCLUDING the ' +
-  'cover>,"action":"shrink_title"|"trim_bullets"|"drop_visual","reason":"..."}]}. ' +
-  `If the deck looks good, return {"fixes":[]}. Max ${MAX_DECK_FIXES} fixes.`;
+  "You are a presentation design reviewer. These are rendered slides of a deck. Each " +
+  'image is preceded by its label: "Cover", "Contents page", or "Content slide N: <title>". ' +
+  "Identify ONLY real problems: text overflowing its box, text clipped/cut off, unreadable " +
+  "low contrast, or an empty/blank visual area. A slide reading FIGURE NOT AVAILABLE has " +
+  "no visual by design: leave it. Never drop a chart, table or diagram that is drawn. " +
+  'Return STRICT JSON: {"fixes":[{"slide":<N from the "Content slide N" label of the slide ' +
+  'you mean>,"action":"shrink_title"|"trim_bullets"|"drop_visual","reason":"..."}]}. ' +
+  `The cover and the contents page cannot be fixed. If the deck looks good, return ` +
+  `{"fixes":[]}. Max ${MAX_DECK_FIXES} fixes.`;
+
+/**
+ * What each rendered image is, in order, as the review is told: the cover,
+ * the contents page when the server renderer adds one (three or more
+ * sections, renderer.py _contents), then the plan's slides by the number a
+ * fix uses. Unlabelled, a model counted wrong: measured on 8080 (2026-12-15),
+ * it meant the slide with no figure and dropped the charts of the next two.
+ */
+export function reviewLabels(plan: PptxPlan): string[] {
+  const slides = plan.slides ?? [];
+  const sections = slides.filter((s) => s.layout === "section" && s.title).length;
+  return [
+    "Cover",
+    ...(sections >= 3 ? ["Contents page"] : []),
+    ...slides.map((s, i) => `Content slide ${i + 1}: ${String(s.title ?? "").slice(0, 120)}`),
+  ];
+}
 
 const ACTIONS: ReadonlySet<string> = new Set(["shrink_title", "trim_bullets", "drop_visual"]);
 
@@ -94,13 +114,18 @@ export function applyDeckFixes(plan: PptxPlan, fixes: DeckFix[]): boolean {
       }
     } else if (fix.action === "drop_visual" && (s.chart || s.diagram || s.diagramSvg)) {
       // On a slide whose only content IS the visual, dropping it would leave a
-      // title over white space. Promote the notes (or the takeaway) to body
-      // text so the slide still makes its point; with nothing to promote, keep
-      // the visual, since a weak one beats a blank slide.
+      // title over white space. A diagram's own points become its bullets (a
+      // timeline's steps, a matrix's quadrants); failing that the notes or the
+      // takeaway become body text. Measured on 8080 (2026-12-15): a dropped
+      // timeline left "Review milestones" with one line of notes on an empty
+      // slide, its four dated steps gone. With nothing to promote, keep the
+      // visual, since a weak one beats a blank slide.
       if (!hasText(s)) {
+        const points = diagramPoints(s.diagram);
         const body = String(s.notes ?? "").trim() || String(s.takeaway ?? "").trim();
-        if (!body) continue;
-        s.paragraph = body.slice(0, 600);
+        if (points.length >= 2) s.bullets = points;
+        else if (body) s.paragraph = body.slice(0, 600);
+        else continue;
       }
       delete s.chart;
       delete s.diagram;
@@ -112,9 +137,57 @@ export function applyDeckFixes(plan: PptxPlan, fixes: DeckFix[]): boolean {
 }
 
 /**
+ * A diagram's headline points as bullets: each step's, card's, stage's,
+ * tier's, quadrant's, phase's or node's title (with its detail), as the
+ * server renderer's no-picture fallback reads them (renderer.py _diagram_text).
+ */
+export function diagramPoints(diagram: unknown): string[] {
+  if (!diagram || typeof diagram !== "object") return [];
+  const d = diagram as Record<string, unknown>;
+  const out: string[] = [];
+  for (const key of ["steps", "cards", "stages", "tiers", "quadrants", "phases", "nodes", "sets"]) {
+    const items = Array.isArray(d[key]) ? (d[key] as unknown[]) : [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const it = item as Record<string, unknown>;
+      const label = String(it.title ?? it.label ?? "").trim();
+      const detail = String(it.detail ?? it.date ?? "").trim();
+      if (label) out.push(detail ? `${label} — ${detail}` : label);
+    }
+  }
+  for (const col of Array.isArray(d.columns) ? (d.columns as unknown[]) : []) {
+    if (col && typeof col === "object") {
+      const c = col as Record<string, unknown>;
+      const head = String(c.heading ?? c.title ?? "").trim();
+      if (head) out.push(head);
+    }
+  }
+  return out.slice(0, 6).map((t) => (t.length > 110 ? `${t.slice(0, 109)}…` : t));
+}
+
+/**
  * The note shown with the deck, saying what the review did, and how many
  * slides it saw when it could not see them all.
  */
+/**
+ * The review's fixes this deck will take. A chart or table filled from data is
+ * native to the file and drawn from figures the deck holds, so the review
+ * cannot rightly find it blank; a "drop the visual" on such a slide is left
+ * out, and only a diagram (a picture, which can fail to draw) can be dropped.
+ * Measured on 8080 (2026-12-15): a review model dropped two drawn charts as
+ * "not displaying correctly" on two runs in a row.
+ */
+export function usableFixes(plan: PptxPlan, fixes: DeckFix[]): DeckFix[] {
+  const slides = plan.slides ?? [];
+  return fixes.filter((f) => {
+    if (f.action !== "drop_visual") return true;
+    const s = slides[f.slide - 1];
+    const chart = !!s?.chart?.categories?.length && !!s.chart.series?.some((x) => x.values?.length);
+    const table = !!s?.table?.columns?.length && !!s.table.rows?.length;
+    return !chart && !table;
+  });
+}
+
 export function reviewNote(
   model: string,
   applied: DeckFix[],

@@ -14,6 +14,8 @@ export type DiagramColors = {
   card: string; // card fill
   border: string;
   accent: string;
+  /** The picture's background: the slide it sits on (white when not given). */
+  bg?: string;
 };
 
 /**
@@ -230,7 +232,7 @@ function timelineSvg(
       `<line x1="${cx.toFixed(1)}" y1="${above ? cyCard + cardH : midY}" x2="${cx.toFixed(1)}" y2="${above ? midY : cyCard}" stroke="${color}" stroke-width="2"/>`,
     );
     parts.push(
-      `<circle cx="${cx.toFixed(1)}" cy="${midY}" r="10" fill="${color}" stroke="#ffffff" stroke-width="3"/>`,
+      `<circle cx="${cx.toFixed(1)}" cy="${midY}" r="10" fill="${color}" stroke="${c.bg ?? "#ffffff"}" stroke-width="3"/>`,
     );
     parts.push(
       roundRect(cardX, cyCard, cardW, cardH, 12, c.card, { stroke: c.border, shadow: true }),
@@ -686,7 +688,10 @@ function kanbanSvg(
   cols.forEach((col, i) => {
     const x = i * (colW + gap);
     const color = c.palette[i % c.palette.length];
-    parts.push(roundRect(x, 0, colW, H, 12, "#F1F5F9", { stroke: c.border }));
+    // A board's column: a light panel on a light slide, the slide itself on a
+    // dark one (the cards inside take the card colour either way).
+    const panel = c.card.toUpperCase() === "#FFFFFF" ? "#F1F5F9" : (c.bg ?? c.card);
+    parts.push(roundRect(x, 0, colW, H, 12, panel, { stroke: c.border }));
     parts.push(
       `<rect x="${x.toFixed(1)}" y="0" width="${colW.toFixed(1)}" height="36" rx="12" fill="${grad(i, c.palette.length)}"/>`,
     );
@@ -702,7 +707,7 @@ function kanbanSvg(
       const boxH = 15 * lines.length + 16;
       if (iy + boxH > H - 6) return;
       parts.push(
-        roundRect(x + 8, iy, colW - 16, boxH, 8, "#ffffff", { stroke: c.border, shadow: true }),
+        roundRect(x + 8, iy, colW - 16, boxH, 8, c.card, { stroke: c.border, shadow: true }),
       );
       parts.push(
         `<rect x="${(x + 8).toFixed(1)}" y="${iy.toFixed(1)}" width="4" height="${boxH}" rx="2" fill="${color}"/>`,
@@ -909,6 +914,7 @@ export function diagramToSvg(
     card: hx(colors.card),
     border: hx(colors.border),
     accent: hx(colors.accent),
+    bg: hx(colors.bg ?? "FFFFFF"),
   };
   let body = "";
   switch (diagram.kind) {
@@ -956,5 +962,5 @@ export function diagramToSvg(
       break;
   }
   if (!body) return "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${SHADOW}${gradientDefs(c.palette)}</defs><rect width="${W}" height="${H}" fill="#ffffff"/>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${SHADOW}${gradientDefs(c.palette)}</defs><rect width="${W}" height="${H}" fill="${c.bg}"/>${body}</svg>`;
 }

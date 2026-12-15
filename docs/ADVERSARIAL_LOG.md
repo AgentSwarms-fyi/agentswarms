@@ -109,6 +109,32 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-15 — Generated documents: copyleft out, brand in, words from the figures
+
+**Why this round.** LibreOffice (MPL-2.0) drew the deck pictures and recalculated
+workbooks in the document-rendering image; the user wants nothing that
+restricts selling AgentSwarms, so it was replaced (the service draws slides
+itself with Pillow; the app computes workbook values). The user then asked
+that generated decks, reports and workbooks be checked for quality, follow the
+AgentSwarms theme with options to change it, and carry rich insights; decks
+were generated on 8080 and every slide looked at full size.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A failed chart showed another dataset's rows | S1 | When the analyst could not answer a chart's question, the fill put "a peek at the primary table" in its place: the first rows of the first dataset. On a sales deck every chart slide showed GitHub release records under titles like *Monthly revenue trend*. The slide now keeps its text with a FIGURE NOT AVAILABLE line and the reason; a slide that was only its figures is left out. |
+| Invented changes beside real figures | S2 | The planner was told its KPI deltas "are kept"; a scorecard showed "-" under each label beside *vs prior year*, and a filled one would have shown a made-up change. Deltas are dropped, the planner is told not to write them, and an unfilled scorecard is left out. |
+| Slide text written before the data, never checked | S2 | Titles, bullets and key insights came from the plan, written blind, and could contradict the chart. A pass now rewrites each data slide from its figures and adds an executive summary; every number must trace to the slide's own figures (a total, share, average, change or comparison); bullets that do not are left out, and a finding that names a region or product must trace to that slide (a summary said EMEA was 55% of sales; its slide shows 45.4%, and 55.7% was another slide's top-two share). |
+| The reason a deck failed was gone in nine seconds | S2 | A refused model call (402, out of credits) reached the person as a toast, if at all. The card keeps what could not be done: slides missing their figures and why (credits named as such), slides left out, statements left out, the review's outcome. |
+| The review dropped drawn charts | S2 | Two causes, both measured from the review's own answers in Traces. Its slide images were unlabelled, so it meant the slide with no figure and dropped the next two charts; and the renderer drew a chart with negative values with a stray axis label and a bar under the plot, which it then called "not displaying correctly". Images are labelled ("Content slide N: title", the contents page named), the renderer draws round ticks either side of zero, and a filled chart or table can no longer be dropped on the review's word. |
+| Shrink-to-fit text opened at full size | S3 | Text boxes were marked shrink-to-fit with no scale, which PowerPoint applies only when the text is edited. The fitted scale, worked out with the requested font's line height (Segoe UI's lines are 1.33 em, Arial's 1.12), is now written into the file. |
+| Workbooks shipped placeholders and invented tables | S3 | A summary sheet held `='Sales by Region'!B{last}`, invalid in Excel; a sheet's query named `SalesData` with saas_sales connected. Placeholders are filled from the sheet they point at; a missing table is answered by the BI analyst from the real datasets; anything left is removed and listed on the card. |
+| Off-brand, unthemable documents | S3 | The model picked each deck's accent (indigo by default). Documents now take the app's looks and accents (AgentSwarms teal by default), chosen in Agent Chat; each accent has validated chart colours. A Dark deck first showed charts and diagrams on white squares and an indigo thumbnail; both fixed. |
+| Deck design faults | S3 | Card corners nearly an inch round; a one-series bar chart in eight colours with the largest bar last; currency columns left-aligned; key insights cut mid-word ("doubled af"); a trend's axis from zero flattening it; three bullets in a corner of an empty slide. All fixed in both builders. |
+
+LibreOffice and pypdfium2 left the image (278 MB → 85 MB compressed); every
+tool in it is permissively licensed. Diagrams small in large white space are
+not fixed here: that needs the diagram layouts redrawn, and is a follow-up.
+
 ### 2026-12-15 — Monitoring's Overview, and where its items led
 
 **Why this round.** Monitoring gained an Overview tab, opened first: what

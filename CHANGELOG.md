@@ -150,6 +150,36 @@ development branch and may be ahead of the latest tag.
   the document-rendering image too (below), so no bundled service is under a
   copyleft licence. ACKNOWLEDGEMENTS.md lists every licence.
 
+- **Generated documents follow the AgentSwarms theme, and you can change it.**
+  A **Theme** button beside the document buttons in Agent Chat chooses the
+  look (AgentSwarms, Light or Dark) and the accent (teal, blue, purple, rose,
+  amber, green, or any colour typed in), remembered in this browser, for
+  decks, reports and workbooks in Fast and Deep mode. The model no longer
+  picks a deck's colours (indigo by default). Each accent has its own chart
+  colours, checked for colour-blind separation on light and dark slides.
+- **A deck's words are written from its figures.** Once the charts hold real
+  data, each data slide gets a title that states the finding, bullets that cite
+  its figures and a key insight, and the deck opens with an executive summary.
+  Every number in them is checked against the figures; a statement whose
+  number cannot be traced is left out, and the card says how many were.
+- **A slide whose figures could not be read says so.** It used to show the
+  first rows of your first dataset instead (another dataset's records under
+  "Monthly revenue trend"); scorecards showed dashes beside an invented
+  "+12% vs prior year". The slide now keeps its text with a "FIGURE NOT
+  AVAILABLE" line giving the reason (a model provider refusing for lack of
+  credits is named as such), unfilled scorecards are left out, and no change
+  appears beside a figure unless the data holds one. What could not be done
+  stays on the document's card, not only in a toast. When the deck review drops
+  a diagram, its points stay as the slide's bullets.
+- **Workbooks no longer ship placeholders or invented tables.** A summary
+  sheet's `{last}` placeholders are filled from the sheet they point at; a
+  sheet whose query names a table that is not in your data is answered from
+  your datasets by the BI analyst; a formula that still cannot be completed is
+  left out and reported on the card.
+- **Deck design.** Cards have small corners (they were nearly an inch round on
+  large cards); a one-series bar chart is one colour, largest first; a trend's
+  axis starts near its data; figures with units ("$3.0M") align right in
+  tables; a long key insight is cut at a word, with an ellipsis.
 - **The document renderer draws its own slides; LibreOffice is gone.** Deep
   mode's slide review and every deck's thumbnail come from a drawing of each
   slide made by the service itself (Pillow): text measured and wrapped as

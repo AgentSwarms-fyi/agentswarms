@@ -28,7 +28,47 @@ type BiCtx = {
   semantics: Awaited<ReturnType<typeof loadSemantics>>;
   metrics: Awaited<ReturnType<typeof loadSavedMetrics>>;
   model?: string;
+  /** Why each failed question failed, in the words the model or engine used. */
+  failures: string[];
 };
+
+/**
+ * One failure, as the reader of a deck can act on it. The provider's own
+ * message is a JSON body ("Gateway 402: {"error":{"message":"This request's
+ * maximum cost exceeds your available credits…"); what matters is that the
+ * account ran out of credits for this model, not the JSON.
+ */
+export function readableFailure(message: string): string {
+  const m = message || "";
+  if (/\b402\b/.test(m) || /credits?\b/i.test(m)) {
+    return "the model provider refused the requests: not enough credits for this model (add credits, or choose a cheaper model)";
+  }
+  if (/\b429\b/.test(m) || /rate.?limit/i.test(m)) {
+    return "the model provider limited how fast requests could be made; try again in a minute";
+  }
+  if (/\b(401|403)\b/.test(m) || /api key|unauthori[sz]ed/i.test(m)) {
+    return "the model provider did not accept the credentials for this model";
+  }
+  if (/returned 0 rows/i.test(m)) return "the questions returned no rows from your data";
+  if (/catalog error|does not exist|not found|binder error|parser error/i.test(m)) {
+    return "the questions could not be answered from your datasets";
+  }
+  const first = m.split("\n")[0]!.trim();
+  return first.length > 160
+    ? `${first.slice(0, 157)}…`
+    : first || "the questions could not be answered";
+}
+
+/** The reason most failures share, for one line on the slide and the card. */
+function mainReason(failures: string[]): string | undefined {
+  if (!failures.length) return undefined;
+  const counts = new Map<string, number>();
+  for (const f of failures) {
+    const r = readableFailure(f);
+    counts.set(r, (counts.get(r) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+}
 
 type ResultLike = { columns: string[]; rows: Record<string, unknown>[] };
 
@@ -113,6 +153,7 @@ async function analyze(question: string, ctx: BiCtx): Promise<QueryResult | null
       lastErr = (e as Error).message || "SQL execution failed";
     }
   }
+  ctx.failures.push(lastErr || "The question could not be answered.");
   return null;
 }
 
@@ -237,18 +278,6 @@ function tableHasData(t: DocTable | null | undefined): boolean {
   return !!t && (t.columns?.length ?? 0) > 0 && (t.rows?.length ?? 0) > 0;
 }
 
-async function fallbackTable(ctx: BiCtx): Promise<DocTable | null> {
-  const ds = ctx.datasets[0];
-  if (!ds) return null;
-  try {
-    const r = await runQueryUnlimited(`SELECT * FROM "${ds.name}" LIMIT 8`, 8);
-    if (!r.rows.length) return null;
-    return resultToTable({ columns: r.columns, rows: r.rows });
-  } catch {
-    return null;
-  }
-}
-
 /** Bounded-concurrency runner so we don't fire 15 LLM calls at the provider at once. */
 async function runPool(jobs: Array<() => Promise<void>>, limit: number): Promise<void> {
   let i = 0;
@@ -274,7 +303,74 @@ export type BiFillReport = {
   filled: number;
   /** Set when the datasets could not be READ. Not the same as none connected. */
   error?: string;
+  /** Why visuals or figures could not be filled, as one readable line. */
+  reason?: string;
+  /** Titles of the slides whose chart or figures could not be read. */
+  missing?: string[];
+  /**
+   * Titles of the slides left out: their figures could not be read and they
+   * had nothing else to say (no bullets, text, table or diagram).
+   */
+  removed?: string[];
 };
+
+/**
+ * One question answered from the person's datasets by the BI analyst, for a
+ * caller outside a deck: a workbook sheet whose own query named a table that
+ * does not exist. Null when it cannot be answered.
+ */
+export async function answerFromData(
+  question: string,
+  opts: { model?: string } = {},
+): Promise<ResultLike | null> {
+  try {
+    const datasets = await listDatasets();
+    if (!datasets.length) return null;
+    const [semantics, metrics] = await Promise.all([
+      loadSemantics(datasets.map((d) => d.id)),
+      loadSavedMetrics(),
+    ]);
+    const res = await analyze(question, {
+      datasets,
+      semantics,
+      metrics,
+      model: opts.model,
+      failures: [],
+    });
+    return res && res.rows.length ? { columns: res.columns, rows: res.rows } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The fill's outcome as the card says it: which visuals are missing, and why. */
+export function fillNotes(fill: BiFillReport): string[] {
+  if (fill.error) return [`Charts could not be filled: ${fill.error}.`];
+  const why = fill.reason ?? "the questions could not be answered from your data";
+  const list = (titles: string[]) =>
+    titles
+      .slice(0, 3)
+      .map((t) => `“${t}”`)
+      .join(", ") + (titles.length > 3 ? ` and ${titles.length - 3} more` : "");
+  const out: string[] = [];
+  const missing = fill.missing ?? [];
+  if (missing.length) {
+    out.push(
+      `${missing.length} ${missing.length === 1 ? "slide is" : "slides are"} missing ${
+        missing.length === 1 ? "its figures" : "their figures"
+      } (${list(missing)}): ${why}.`,
+    );
+  }
+  const removed = fill.removed ?? [];
+  if (removed.length) {
+    out.push(
+      `${removed.length} ${removed.length === 1 ? "slide was" : "slides were"} left out, ${
+        removed.length === 1 ? "its figures were all it had" : "their figures were all they had"
+      } (${list(removed)}): ${why}.`,
+    );
+  }
+  return out;
+}
 
 export async function materializePptxWithBI(
   plan: PptxPlan,
@@ -304,7 +400,8 @@ export async function materializePptxWithBI(
     loadSemantics(datasets.map((d) => d.id)),
     loadSavedMetrics(),
   ]);
-  const ctx: BiCtx = { datasets, semantics, metrics, model: opts.model };
+  const ctx: BiCtx = { datasets, semantics, metrics, model: opts.model, failures: [] };
+  const missing: PptxSlide[] = [];
 
   const jobs: Array<() => Promise<void>> = [];
   let chartIdx = 0; // drives chart-type variety across the deck
@@ -344,9 +441,8 @@ export async function materializePptxWithBI(
           return;
         }
         // No chartable data — drop the guessed/empty chart (chartHasData will
-        // skip it) and ALWAYS leave a real data table in the visual area, so the
-        // slide never has an empty gap where a chart should be (even when it
-        // already has bullets — the renderer puts the table + bullets together).
+        // skip it). The answer itself, when there is one, stays as a table: it
+        // is what the slide asked for, just not in a chartable shape.
         chart.categories = undefined;
         chart.series = undefined;
         if (!slide.table) {
@@ -356,12 +452,17 @@ export async function materializePptxWithBI(
           // counted that as a visual, so the slide shipped an empty grid where
           // a chart should have been.
           const t = res && res.rows.length ? resultToTable(res) : null;
-          if (tableHasData(t)) slide.table = t!;
-          else {
-            const fb = await fallbackTable(ctx);
-            if (tableHasData(fb)) slide.table = fb!;
+          if (tableHasData(t)) {
+            slide.table = t!;
+            return;
           }
         }
+        // Nothing answered the question. The slide keeps its text and says
+        // its figure is missing. It used to show the first rows of the first
+        // dataset instead ("a peek at the primary table"): measured on 8080
+        // 2026-12-15, every chart slide of a sales deck showed GitHub release
+        // records under titles like "Monthly revenue trend".
+        if (!slide.table) missing.push(slide);
       });
     }
 
@@ -373,12 +474,14 @@ export async function materializePptxWithBI(
         const res = await analyze(q ?? "", ctx);
         const cards = res ? kpisFromResult(res) : [];
         if (cards.length) {
-          // Carry over any deltas the model set, matched by position.
-          slide.kpis = cards.map((c, i) => ({
-            ...c,
-            delta: slide.kpis?.[i]?.delta,
-            positive: slide.kpis?.[i]?.positive,
-          }));
+          // Every figure from the data, and no change beside it: a "+12%" the
+          // planner wrote (it had no data to read one from) used to be kept
+          // next to the real value, an invented trend shown as fact.
+          slide.kpis = cards;
+        } else {
+          // No figures: the cards go, rather than showing "-" under each label.
+          slide.kpis = undefined;
+          missing.push(slide);
         }
       });
     } else if (s.kpis?.some((k) => k.sql)) {
@@ -398,5 +501,25 @@ export async function materializePptxWithBI(
   // Modest concurrency — enough to be quick, low enough to avoid provider
   // rate-limits that would fail individual chart queries.
   await runPool(jobs, 3);
+  const reason = mainReason(ctx.failures);
+  if (missing.length) {
+    const why = reason ?? "the questions could not be answered from your data";
+    // A slide whose figures were all it had is left out: a title over an empty
+    // slide and a note says nothing (measured on 8080: "Key Performance
+    // Indicators", a scorecard slide with no bullets). The rest keep their
+    // text and say what is missing.
+    const empty = (s: PptxSlide) =>
+      !s.bullets?.length && !s.paragraph?.trim() && !s.table && !s.diagram && !s.kpis?.length;
+    const removed = missing.filter(empty);
+    const kept = missing.filter((s) => !empty(s));
+    for (const slide of kept)
+      slide.visualNote = `The figures for this slide could not be read: ${why}.`;
+    if (kept.length) report.missing = kept.map((s) => s.title);
+    if (removed.length) {
+      report.removed = removed.map((s) => s.title);
+      plan.slides = slides.filter((s) => !removed.includes(s));
+    }
+  }
+  if (reason) report.reason = reason;
   return report;
 }

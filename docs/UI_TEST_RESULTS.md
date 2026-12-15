@@ -15,6 +15,36 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-15 — Documents: the service draws its own slides, the AgentSwarms theme, words from the figures
+
+Driven on 8080. The docgen image was rebuilt from this change four times
+(LibreOffice out, then the theme, the bullet sizes and the chart axes), each
+time with `python selftest.py` passing inside it; the app's `npm run build` was
+copied into its container and the app restarted after each app change. Decks
+were taken out of the page by reading the blob the card's Download button
+holds (the button itself opened a save dialog), decoded, and every slide drawn
+with the service's own renderer to look at it full size. Models: a temporary
+agent on Claude Sonnet for the first deck (moved to Trash afterwards), then
+the Orders analyst agent (gpt-4o-mini) for everything after, because the
+OpenRouter credit left would not cover Sonnet's calls.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The image | `/health`, then the self-test in the container | `{"renderer":"pillow","verify_available":true}`, no `soffice`, no `/usr/lib/libreoffice`; 278 MB → 85 MB compressed; 13 checks pass (charts drawn, overflow drawn past the box, fitted scale written, Dark slides dark, teal without a theme, workbook values stored, Excel recalculates on open) |
+| Deck 1, Deep, Sonnet | A board review of the sales orders | 32 slides, 0 charts: OpenRouter refused about 25 analyst calls with 402 (not enough credits for the request's maximum cost). Every chart slide showed GitHub release records under titles like *Monthly revenue trend*, two scorecards showed "-" beside *vs prior year*, the only notice a toast (findings below) |
+| Workbook, Deep | Sales by region and segment, a summary sheet | Before the fixes: a note sheet (the planner invented `SalesData`) and `='Sales by Region'!B{last}` in the summary. The new value step stored nothing for formulas it could not compute |
+| Report, Deep | A short report on saas_sales | Built; the card shows the app's own title-page thumbnail |
+| Theme | Agent Chat → **Theme** | Preview of cover and slide; AgentSwarms / Light / Dark; six accents and a custom colour; **Dark** + **Amber** stored as `{"look":"dark","accent":"amber"}`; the button reads *Document theme: Dark, Amber* |
+| Deck 2, Fast, Dark amber | A short deck on saas_sales | Dark slides, amber rules and insight bars; titles from the figures (*EMEA led with $318,015 in sales*), an executive summary second. Found: charts and the diagram on white squares, a slide that was only its unfilled figures, an indigo thumbnail (fixed) |
+| Deck 3, Deep, Light amber (the look set in the pane) | A board review of saas_sales | Card: *1 slide is missing its figures*, *1 slide was left out*, *Reviewed by … gpt-4o-mini: 2 fixes applied*; light thumbnail with amber rings. The review dropped two drawn charts: its images were unlabelled and it miscounted (finding below) |
+| Deck 4, Deep, labelled review | The same request | Labels in the trace (*Content slide 2: December Sales Reached Nearly $90K* …). The review still dropped two charts *not displaying correctly*: the renderer drew a stray -22.6 axis label and a bar under the plot for negative values (fixed); the summary said EMEA was 55% where its slide shows 45.4% (fixed) |
+| Deck 5, Deep | The same request | 12 slides: 8 charts (columns, a line with a loss, doughnuts, pies), a risk matrix, an executive summary whose figures match their slides; *2 statements were left out*, *Reviewed by … no problems found* |
+| Cleanup | Agent Builder → the temporary agent → Delete | *Move "Doc quality test (temporary)" to the trash? … restore it from Trash for 30 days* → moved |
+
+Not driven: PowerPoint itself (none on this machine). That a shrink-to-fit
+box opens fitted rests on the `fontScale` written into the file, checked by
+the self-test, and on PowerPoint's documented reading of it.
+
 ## 2026-12-15 — Monitoring opens on an Overview, and its items open the rows they count
 
 Driven on 8080 with this change's `npm run build` copied into the app
