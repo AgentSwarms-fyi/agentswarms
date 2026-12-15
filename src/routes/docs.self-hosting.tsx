@@ -275,6 +275,16 @@ bash scripts/setup.sh`}</Code>
             <C key="p9">metrics</C>,
             "VictoriaMetrics, keeping 15 days of CPU, memory and network per service for the Monitoring graphs (METRICS_RETENTION_DAYS). It reads the app every 15 seconds with METRICS_TOKEN, which the installers generate; without it, Monitoring shows only what is in use now.",
           ],
+          [
+            "Log store",
+            <C key="p10">logs</C>,
+            "VictoriaLogs, keeping 7 days of every platform service's output for Monitoring's Service logs (LOGS_RETENTION_DAYS). Sandboxes are not collected: their output is people's code and data. Without it, each service's lines are only in its own container log.",
+          ],
+          [
+            "Log shipper",
+            <C key="p11">log-shipper</C>,
+            "Fluent Bit, taking each service's output from Docker's log driver and handing it to the log store. It listens on the host's loopback only. Without it, new lines stop reaching the store; the services start and run as before, and docker compose logs still shows them.",
+          ],
         ]}
       />
       <Code lang="bash">{`docker compose up -d --build`}</Code>
@@ -300,7 +310,11 @@ bash scripts/setup.sh`}</Code>
       </P>
       <Table
         headers={["Service", "Tool", "Version", "Licence"]}
-        rows={[[<C key="l1">metrics</C>, "VictoriaMetrics, single node", "1.157.0", "Apache-2.0"]]}
+        rows={[
+          [<C key="l1">metrics</C>, "VictoriaMetrics, single node", "1.157.0", "Apache-2.0"],
+          [<C key="l2">logs</C>, "VictoriaLogs, single node", "1.55.0", "Apache-2.0"],
+          [<C key="l3">log-shipper</C>, "Fluent Bit", "5.2.1", "Apache-2.0"],
+        ]}
       />
       <H3 id="checking-services">Checking what is running</H3>
       <P>

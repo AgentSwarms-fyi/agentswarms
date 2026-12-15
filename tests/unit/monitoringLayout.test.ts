@@ -36,6 +36,18 @@ describe("Monitoring is ordered for triage", () => {
     );
   });
 
+  it("reads service logs after the usage they explain, before what is stored", () => {
+    // A chart jumps, then the lines from that time say why; storage settings
+    // come last, as above.
+    const usage = page.indexOf("<UsageHistory");
+    const logs = page.indexOf("<ServiceLogs");
+    expect(usage).toBeGreaterThan(-1);
+    expect(logs, "service logs must follow Usage over time").toBeGreaterThan(usage);
+    expect(logs, "service logs must come before the storage panel").toBeLessThan(
+      page.indexOf("<CapacityPanel"),
+    );
+  });
+
   it("names the instance the figures came from", () => {
     // Behind a load balancer each refresh may be answered by a different
     // replica; unlabelled, the CPU number looks like it is jumping about. On

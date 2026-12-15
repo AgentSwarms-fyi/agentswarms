@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BacktickText } from "@/components/BacktickText";
 import { CapacityPanel } from "@/components/data/CapacityPanel";
 import { UsageHistory } from "@/components/monitoring/UsageHistory";
+import { ServiceLogs } from "@/components/monitoring/ServiceLogs";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSuperadmin } from "@/hooks/use-iam";
 import { Card, CardContent } from "@/components/ui/card";
@@ -456,6 +457,9 @@ function MonitoringPage() {
       {token && (
         <UsageHistory token={token} auto={auto} refreshKey={refreshKey} onHistory={setHasHistory} />
       )}
+
+      {/* Service logs: what each platform service wrote, under its usage. */}
+      {token && <ServiceLogs token={token} refreshKey={refreshKey} />}
 
       {/* Capacity: what is held in columnar form, and the choice per dataset. */}
       <CapacityPanel userId={user?.id} />

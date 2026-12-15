@@ -42,11 +42,29 @@
 # Until R470 the images were named agentswarms/<image>:latest, which is a
 # Docker Hub name nobody here owns: a `docker compose pull` would have run
 # whatever anyone published under it.
+# How every platform service's output reaches the log store (observability
+# O4): Docker's fluentd driver hands each line to the log shipper on the
+# host's loopback, labelled with the Compose service it came from. Async, so a
+# container starts and runs while the shipper is down or not yet up, and
+# Docker keeps its own copy as well, so `docker compose logs` works as before.
+# The sandboxes people's code runs in are not shipped.
+x-ship-logs: &ship-logs
+  driver: fluentd
+  options:
+    fluentd-address: 127.0.0.1:24224
+    fluentd-async: "true"
+    # Without it a line's time is whole seconds: lines of one second would come
+    # back in any order, and the next page back could skip some.
+    fluentd-sub-second-precision: "true"
+    labels: com.docker.compose.service
+    tag: "{{.Name}}"
+
 services:
   agentswarms:
     build:
       context: .
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/agentswarms:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     env_file: .env
     environment:
       # The sandbox image the app starts kernels from: the one the
@@ -57,6 +75,8 @@ services:
       # Where the Monitoring graphs read their history (observability O2): the
       # metrics service below, unless .env points at another store.
       METRICS_STORE_URL: ${METRICS_STORE_URL:-http://metrics:8428}
+      # Where Monitoring reads the service logs (observability O4).
+      LOGS_STORE_URL: ${LOGS_STORE_URL:-http://logs:9428}
     ports:
       - "8080:8080"
     # The egress allow-list edited in Admin -> Developer runtime is written
@@ -73,7 +93,7 @@ services:
       - "host.docker.internal:host-gateway"
     # nb-internal lets notebook kernels call back for governed model/KB access;
     # js-internal lets the app reach the (optional) JS sandbox by service name.
-    networks: [default, nb-internal, js-internal, docker-api, metrics]
+    networks: [default, nb-internal, js-internal, docker-api, metrics, logs]
     restart: unless-stopped
     # On `docker compose up -d` / `down` the app drains: open requests (a chat
     # reply mid-stream) get DRAIN_TIMEOUT_MS, 25 s, to finish. Compose's own
@@ -117,6 +137,7 @@ services:
     build:
       context: ./services/notebook-gateway
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/notebook-gateway:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     environment:
       PORT: "8090"
       SUPABASE_URL: ${SUPABASE_URL}
@@ -141,6 +162,7 @@ services:
   # (GPL-2.0) so everything the install runs is permissively licensed.
   notebook-docker-proxy:
     image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
+    logging: *ship-logs
     # Its rules, shared with the loopback proxy a host-run app starts.
     env_file: ./deploy/docker-proxy/rules.env
     environment:
@@ -192,6 +214,7 @@ services:
     build:
       context: ./docker/egress-proxy
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/egress-proxy:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     # Fixed name so the app can locate and restart it when an administrator
     # saves a new egress allow-list (the proxy reads its list on start, and
     # the docker socket proxy deliberately denies `exec`).
@@ -226,6 +249,7 @@ services:
   # extra moving parts. Point LAKEHOUSE_CATALOG_URL at it (or at your own).
   lakehouse-catalog:
     image: postgres:16.15@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+    logging: *ship-logs
     # 55432, not 5432: a developer's own Postgres is usually on 5432 and a
     # port clash here reads as "the catalog is broken".
     ports:
@@ -247,6 +271,12 @@ services:
     # (deploy/k8s/notebooks: kernels-default-deny).
     networks: [default]
     restart: unless-stopped
+    # Time for Postgres to finish its shutdown checkpoint when Compose stops or
+    # recreates it. With Compose's default 10 s, a slow disk got the kill
+    # first: the next start then flushed the whole data directory and replayed
+    # its WAL, 8 minutes on a disk measured here (the upgrade that added the
+    # log shipper recreated every container at once).
+    stop_grace_period: 60s
     # An unclean stop makes Postgres replay its WAL on the next start, which on
     # a large catalog is minutes of "the database system is starting up". This
     # is what tells you the difference between still recovering and broken.
@@ -288,6 +318,7 @@ services:
     build:
       context: ./docker/object-store
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/object-store:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     restart: unless-stopped
     environment:
       AWS_ACCESS_KEY_ID: ${LAKEHOUSE_S3_KEY_ID:-agentswarms}
@@ -320,6 +351,7 @@ services:
   # table, which is a poor way to learn that a container never ran.
   minio-init:
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/object-store:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     depends_on:
       minio: { condition: service_healthy }
     environment:
@@ -353,6 +385,7 @@ services:
     # across minors needs `node scripts/upgrade-qdrant.mjs` first (the
     # installers run it), and the minor it leaves added to that script's path.
     image: qdrant/qdrant:v1.20.0@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
+    logging: *ship-logs
     # Loopback only, so `scripts/setup.sh --dev` (app on the host) reaches the
     # same service the containerised app does rather than running without it.
     ports:
@@ -412,6 +445,7 @@ services:
   # as before. Published on loopback only, for an app on the host (--dev).
   valkey:
     image: valkey/valkey:8.1.11-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+    logging: *ship-logs
     ports:
       - "127.0.0.1:6379:6379"
     command:
@@ -491,6 +525,7 @@ services:
   # deployment keeps working unchanged.
   spark-connect:
     image: apache/spark:4.1.4-python3@sha256:847f91f8bb2f28d632064dfe632d423020f8fd60b27c7704c0e5bf5b0c6432c7
+    logging: *ship-logs
     ports:
       - "127.0.0.1:15002:15002"
     # root only for the one-shot chown in the command below; the JVM runs as 185.
@@ -532,6 +567,7 @@ services:
     build:
       context: ./docgen-service
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/docgen:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     # No model key: Deep mode's slide review runs in the app, as the user, on
     # the images this service renders (R405).
     environment:
@@ -588,6 +624,7 @@ services:
     build:
       context: ./services/js-sandbox
     image: ${AGENTSWARMS_REGISTRY:-ghcr.io/agentswarms-fyi}/js-sandbox:${AGENTSWARMS_VERSION:-local}
+    logging: *ship-logs
     environment:
       PORT: "8091"
       # Shared secret with the app: INTERNAL_RUN_SECRET (setup.sh generates
@@ -641,12 +678,6 @@ services:
       retries: 3
       start_period: 20s
 
-# Network topology for the runtime (egress control):
-#   nb-internal — internal:true, so kernels have NO direct internet. Members:
-#                 app, gateway, egress proxy, and the per-session kernels.
-#   default     — has internet. Members: app, gateway, egress, docker-proxy.
-# Kernels sit on nb-internal ONLY: they can reach the app (callbacks) and the
-# egress proxy, but the only route off-box is the allowlisted proxy.
   # ── Metrics store (observability) ─────────
   # Keeps the history the Monitoring graphs draw: it reads /api/metrics and
   # /api/metrics/containers every 15 s (deploy/metrics/scrape.yml), with
@@ -656,6 +687,7 @@ services:
   # figures and the store itself reaches nothing outside.
   metrics:
     image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
+    logging: *ship-logs
     command:
       - -storageDataPath=/storage
       - -retentionPeriod=${METRICS_RETENTION_DAYS:-15}d
@@ -680,6 +712,49 @@ services:
       retries: 3
       start_period: 20s
 
+  # ── Service logs (observability O4) ─────────
+  # The log store keeps every platform service's output for LOGS_RETENTION_DAYS
+  # days (7 by default); Monitoring reads it. VictoriaLogs, Apache-2.0. No
+  # published port, on an internal network with the app and the shipper only.
+  # Its image is a single binary with no shell, so Monitoring checks it rather
+  # than a healthcheck here.
+  logs:
+    image: victoriametrics/victoria-logs:v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=${LOGS_RETENTION_DAYS:-7}d
+      - -httpListenAddr=:9428
+      - -memory.allowedPercent=40
+    volumes:
+      - logs-data:/storage
+    networks: [logs]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # The log shipper: Fluent Bit, Apache-2.0, with deploy/logs/fluent-bit.yaml.
+  # It takes the lines Docker's fluentd driver hands it on the host's loopback
+  # (127.0.0.1:24224, published nowhere else), reads JSON and "[component]"
+  # lines into fields, and writes them to the store. It sits on a network of
+  # its own for that port, so no other container can write lines into it, and
+  # on the store's internal network to reach it. Its own output is not shipped.
+  log-shipper:
+    image: fluent/fluent-bit:5.2.1@sha256:8db4e4fc1009fd6dabac7e6a3366ad006ca0c3a140ea938db79044d52964943d
+    command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.yaml"]
+    volumes:
+      - ./deploy/logs/fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+    ports:
+      - "127.0.0.1:24224:24224"
+    networks: [log-intake, logs]
+    depends_on: [logs]
+    mem_limit: 96m
+    restart: unless-stopped
+
+# Network topology for the runtime (egress control):
+#   nb-internal — internal:true, so kernels have NO direct internet. Members:
+#                 app, gateway, egress proxy, and the per-session kernels.
+#   default     — has internet. Members: app, gateway, egress, docker-proxy.
+# Kernels sit on nb-internal ONLY: they can reach the app (callbacks) and the
+# egress proxy, but the only route off-box is the allowlisted proxy.
 networks:
   default: {}
   # The JS sandbox sits here alone: internal:true means no internet, and the
@@ -708,6 +783,15 @@ networks:
   metrics:
     name: agentswarms_metrics
     internal: true
+  # The log store, the shipper and the app (observability O4): internal.
+  logs:
+    name: agentswarms_logs
+    internal: true
+  # The shipper alone, for the loopback port Docker's log driver writes to:
+  # an internal network cannot publish one, and on a shared network any
+  # container could write lines into it.
+  log-intake:
+    name: agentswarms_log-intake
 
 volumes:
   lakehouse-catalog-data:
@@ -718,3 +802,4 @@ volumes:
   spark-ivy:
   qdrant-data:
   metrics-data:
+  logs-data:

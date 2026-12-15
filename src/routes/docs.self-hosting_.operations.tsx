@@ -53,10 +53,10 @@ function SelfHostingOperationsPage() {
 
       <Shot
         src="/docs-shots/operations/monitoring.png"
-        alt="Admin → Monitoring: which node is reporting and how many workers share it, then CPU at 27% of 8 cores, memory 2.5 of 4.8 GB, disk 193 of 1007 GB, and the app process at 403 MB with its heap and uptime"
+        alt="Admin → Monitoring: one line for this replica (its name, web node, 2 workers, disk 127 GB of 1007 GB, the app process at 288 MB with its heap and 41 minutes up, and the load on 8 cores), then the Services list, starting with the Application server, healthy"
         width={768}
-        height={446}
-        caption="Admin → Monitoring. Behind a load balancer these figures describe the replica that answered, not the fleet."
+        height={338}
+        caption="Admin → Monitoring. Behind a load balancer the line at the top describes the replica that answered, not the fleet; Usage over time, further down, covers every container."
       />
 
       <H2 id="operations-prereqs">Before you begin</H2>

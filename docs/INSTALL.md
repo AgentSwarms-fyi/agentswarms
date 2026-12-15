@@ -500,7 +500,7 @@ Product documentation for every feature ships inside the app at `/docs`.
 
 ## 7. The services (all of them, on every install)
 
-Every install starts all nine services — there are no profiles and nothing to
+Every install starts all eleven services — there are no profiles and nothing to
 opt into. The table says what each one does, so you know what a stopped
 container costs you.
 
@@ -515,6 +515,8 @@ container costs you.
 | Vector store (Qdrant)           | `qdrant`            | Somewhere other than Postgres to search knowledge-base embeddings; idle until `VECTOR_STORE=qdrant` names it, and retrieval stays on pgvector until it does    |
 | Online feature store            | `valkey`            | Millisecond feature lookups for serving; idle until `FEATURE_STORE_URL` names it, and every lookup reads the lakehouse until it does — correct, ~60x slower    |
 | Metrics store (VictoriaMetrics) | `metrics`           | Keeps 15 days of CPU, memory and network per service for the Monitoring graphs (`METRICS_RETENTION_DAYS`); without it Monitoring shows only what is in use now |
+| Log store (VictoriaLogs)        | `logs`              | Keeps 7 days of every platform service's output for Monitoring's Service logs (`LOGS_RETENTION_DAYS`); without it, each service's lines are only in its own container log |
+| Log shipper (Fluent Bit)        | `log-shipper`       | Hands each service's output to the log store, on the host's loopback only; without it new lines stop reaching the store, and services start and run as before  |
 
 **Start it:**
 

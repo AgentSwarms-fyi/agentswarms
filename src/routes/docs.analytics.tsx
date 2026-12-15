@@ -315,6 +315,10 @@ function AnalyticsDoc() {
             "Usage over time",
             "CPU, memory and network of every container of the install over the last 15 minutes to 7 days, from the bundled metrics store, with each service's share. See below.",
           ],
+          [
+            "Service logs",
+            "What every platform service wrote, newest first, from the bundled log store: by service, output or errors, time range and search. See below.",
+          ],
         ]}
       />
       <Callout kind="info">
@@ -337,6 +341,13 @@ function AnalyticsDoc() {
         container of the install used, collected every 15 seconds by the bundled metrics store. Use
         it to find which service a slow afternoon or a memory warning came from.
       </P>
+      <Shot
+        src="/docs-shots/analytics/usage-over-time.png"
+        alt="Usage over time on the last hour: four charts, CPU at 0.11 cores now (peak 1.17), memory 2.2 GB, network in 9.3 KB/s and out 9.0 KB/s, each line broken where the install was being rebuilt, and under them CPU by service, busiest first, starting with the Application server"
+        width={768}
+        height={742}
+        caption="Admin → Monitoring → Usage over time. The breaks are the half hour the install was rebuilding: nothing was collected, so nothing is drawn."
+      />
       <Table
         headers={["Control", "What it does"]}
         rows={[
@@ -372,6 +383,78 @@ function AnalyticsDoc() {
         </DocLink>
         ; to read your own Prometheus-compatible store instead, set <C>METRICS_STORE_URL</C> to its
         address (<DocLink to="/docs/self-hosting/settings">All settings</DocLink>).
+      </P>
+
+      <H3 id="monitoring-logs">Service logs</H3>
+      <P>
+        <strong>Service logs</strong>, under Usage over time, is what the platform&rsquo;s services
+        wrote: the app, the document renderer, the object store and the rest, kept by the bundled
+        log store for 7 days. Use it to read what a service said around the time a chart above
+        jumped, or why a container restarted, without a shell on the host.
+      </P>
+      <Shot
+        src="/docs-shots/analytics/service-logs.png"
+        alt="Service logs for the Lakehouse catalog over the last hour, searched for recover: 32 lines, newest first, each a standard-error line from Postgres, from the database system is in recovery mode to automatic recovery in progress and the end-of-recovery checkpoint"
+        width={768}
+        height={642}
+        caption="Admin → Monitoring → Service logs, one service and part of a word: why the lakehouse catalog took minutes to come back after an update stopped it uncleanly."
+      />
+      <Table
+        headers={["Control", "What it does"]}
+        rows={[
+          [
+            "All services",
+            "Every service that wrote anything in the range, in name order; pick one to read only its lines.",
+          ],
+          [
+            "All · Output · Errors",
+            "Errors is what a service wrote to standard error, which is where most programs put warnings and failures. Output is the rest.",
+          ],
+          [
+            "Search the lines",
+            "Lines that contain what you type, in any case: part of a word is enough (catal finds Catalog). It is searched for as written: quotes, dots, colons and stars are text, not query syntax.",
+          ],
+          ["15 minutes … 7 days", "How far back to read."],
+          [
+            "Live",
+            "Reads the newest lines again every 5 seconds. Older turns it off, so the page does not jump while you read back.",
+          ],
+          [
+            "Older",
+            "The next 200 lines back, under the ones shown, never past the start of the range picked. It appears while there are more.",
+          ],
+        ]}
+      />
+      <P>
+        Each line shows its time to the second, with the day above it when the line is from an
+        earlier day (hover for the exact time), then the service and the text. A line the service
+        wrote as JSON shows its level, such as <strong>WARN</strong> or <strong>ERROR</strong>,
+        before the text, and a line written as <C>[component] message</C>, which is how the
+        app&rsquo;s own lines read, shows the component in brackets. When nothing matches, the
+        section says what it looked for: which lines, from which service, matching what, over which
+        range.
+      </P>
+      <P>
+        The app&rsquo;s <C>audit-archive</C> lines are here too, under Application server: the audit
+        events the retention purge writes out as it deletes them (<a href="#retention">Retention</a>
+        ), with who did each one. The log store keeps them as long as any other line, 7 days by
+        default, so a lasting copy of an expired audit trail still needs a log stack of your own.
+      </P>
+      <Callout kind="info">
+        <strong>Sandboxes are not collected.</strong> Notebook kernels, pipeline runs, MCP servers
+        and model scorers print people&rsquo;s code and data, so their output stays where it was: in
+        the run&rsquo;s own log, which its owner can read. Service logs are the platform&rsquo;s
+        own.
+      </Callout>
+      <P>
+        The section follows the page&rsquo;s <strong>Refresh</strong> button. Without a log store
+        (an install that set no <C>LOGS_STORE_URL</C>), it says so, and each service&rsquo;s output
+        is still in <C>docker compose logs</C>. How lines reach the store, and how to point it at a
+        log stack of your own, is under{" "}
+        <DocLink to="/docs/self-hosting" hash="services">
+          Install &amp; deploy → The services
+        </DocLink>
+        .
       </P>
 
       <H2 id="audit-timeline">The audit timeline</H2>

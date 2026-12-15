@@ -153,6 +153,23 @@ development branch and may be ahead of the latest tag.
   with less, give way to one line for the replica that answered: its disk,
   its app process and the machine's load. An install without a store keeps
   the cards.
+- **Service logs** (Admin → Monitoring). What every platform service
+  wrote, newest first, kept for 7 days: pick a service, output or errors,
+  a time range and a search, read the newest lines live, and page back
+  with Older. A search finds the text as typed, part of a word
+  included, in any case; it is never read as query syntax.
+  The Compose install now runs a log shipper (Fluent Bit, Apache-2.0,
+  service `log-shipper`, on the host's loopback only) and a log store
+  (VictoriaLogs, Apache-2.0, service `logs`); each platform service logs
+  through Docker's fluentd driver in its non-blocking mode, so
+  `docker compose logs` still works and a service starts while the
+  shipper is down. Sandboxes are not collected: their output is people's
+  code and data. `LOGS_STORE_URL` points the page at your own store, and
+  `LOGS_RETENTION_DAYS` sets how long the bundled one keeps lines.
+  The first `docker compose up -d` after updating recreates every platform
+  container once, for the logging setting; the lakehouse catalog now has
+  60 seconds to stop cleanly, where a slow disk used to get the kill first
+  and then spent minutes recovering on the next start.
 - **SQL reference** (Lakehouse → SQL reference in the docs). Every SQL
   feature the lakehouse runs, with an example each that runs as written in
   the Query tab: joins (semi, anti, as-of, lateral), GROUP BY with HAVING,

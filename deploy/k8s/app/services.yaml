@@ -10,6 +10,13 @@
 # The notebook runtime is NOT here: it needs a namespace, RBAC, a quota and a
 # NetworkPolicy of its own, and lives in deploy/k8s/notebooks/.
 #
+# NOTHING HERE CORRESPONDS TO COMPOSE'S `log-shipper` or `logs` (observability
+# O4), and that is deliberate. The shipper takes lines from Docker's fluentd
+# log driver, which only Compose sets; on a cluster, pod output is collected by
+# the cluster's own log agent (a Fluent Bit DaemonSet, or the provider's
+# logging). Point LOGS_STORE_URL at a VictoriaLogs-compatible store that agent
+# writes to, with `service` as a field, and Monitoring's Service logs read it.
+#
 # WHAT EACH ONE COSTS YOU IF IT IS ABSENT — none of them break the platform:
 #
 #   docgen           Deep-mode PowerPoint / Word / Excel export. Without it,

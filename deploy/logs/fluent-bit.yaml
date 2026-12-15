@@ -1,0 +1,73 @@
+# The log shipper's pipeline (observability round O4): every platform
+# container's output, from Docker's fluentd log driver, into the log store.
+#
+# What arrives, per line: the container's name (`container_name`, "/name"),
+# `source` (stdout or stderr), the line itself (`log`) and the Compose service
+# label the driver was told to pass (`com.docker.compose.service`).
+#
+# What goes on: `service`, `stream`, `container` and `message`, plus `level`
+# and `component` when the line says them. A JSON line is read as fields; a
+# line written as "[component] message", which is how the app's own lines
+# read, is split into the two. Anything else keeps the whole line as message.
+#
+# Sandboxes are not collected: their output is people's code and data.
+
+service:
+  flush: 1
+  log_level: warn
+
+parsers:
+  - name: json_line
+    format: json
+  - name: component_line
+    format: regex
+    regex: '^\[(?<component>[A-Za-z0-9:_.\-]{1,48})\] (?<message>.*)$'
+
+pipeline:
+  inputs:
+    - name: forward
+      listen: 0.0.0.0
+      port: 24224
+      # A line is never longer than this; a longer one is cut, not dropped.
+      buffer_chunk_size: 64K
+      buffer_max_size: 1M
+
+  filters:
+    # A JSON line becomes its fields (message, level, ...). The record keeps
+    # what the driver sent alongside it.
+    - name: parser
+      match: '*'
+      key_name: log
+      parser: json_line
+      reserve_data: on
+    # "[etl] run 42 started" becomes component=etl, message="run 42 started".
+    # A line the JSON parser took has no `log` left, so this skips it.
+    - name: parser
+      match: '*'
+      key_name: log
+      parser: component_line
+      reserve_data: on
+    - name: modify
+      match: '*'
+      rename:
+        - com.docker.compose.service service
+        - source stream
+        - container_name container
+      # A plain line, or a JSON line without a message: the line is the message.
+      copy:
+        - log message
+      remove:
+        - log
+        - container_id
+
+  outputs:
+    - name: http
+      match: '*'
+      host: logs
+      port: 9428
+      uri: /insert/jsonline?_stream_fields=service&_msg_field=message&_time_field=date
+      format: json_lines
+      json_date_key: date
+      json_date_format: iso8601
+      # The store being down for a while must not lose a burst: retry, then drop.
+      retry_limit: 5

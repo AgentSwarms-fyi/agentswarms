@@ -2698,6 +2698,50 @@ the store). It needs `METRICS_TOKEN`, which the installers generate. To use your
 Prometheus-compatible store instead, scrape the two endpoints from it and set
 `METRICS_STORE_URL` to its address.
 
+#### Service logs
+
+The Compose install also keeps what every platform service writes, so a
+problem can be read back after the container that had it has restarted:
+
+- **How lines travel.** Each platform service in `docker-compose.yml` logs
+  through Docker's `fluentd` driver (the `x-ship-logs` block) to the
+  `log-shipper` service, Fluent Bit 5.2.1 (Apache-2.0), on the host's loopback
+  port 24224 only. The shipper hands them to the `logs` service, VictoriaLogs
+  1.55.0 (Apache-2.0), on an internal network
+  ([`deploy/logs/fluent-bit.yaml`](../deploy/logs/fluent-bit.yaml)).
+- **What a line keeps.** The service it came from, whether it went to standard
+  output or standard error, the time to the microsecond, and the text. A line
+  written as JSON keeps its fields (`level`, `component` and the rest); a line
+  written as `[component] message`, which is how the app's own lines read, is
+  split into the two.
+- **What is not collected.** Sandboxes (notebooks, batch jobs, MCP servers,
+  scorers): their output is people's code and data. They keep Docker's own
+  log, as before.
+- **`docker compose logs` still works.** Docker keeps a local copy of every
+  line as well, and the driver runs in its non-blocking mode: a service starts
+  and runs while the shipper is down, and its lines wait in a small buffer.
+- **How long.** `LOGS_RETENTION_DAYS` days (7 by default), read when the store
+  starts.
+- **Audit archive lines.** The audit purge writes each audit event it deletes
+  to the app's output as an `audit-archive` line, with who did it, so those
+  lines reach the store too. Only superadmins read Service logs, and the store
+  keeps them as long as any other line: a lasting copy of an expired audit
+  trail still needs a log stack of your own.
+- **The first start after updating.** Every platform service gains the logging
+  setting, so the next `docker compose up -d` recreates all of them once. The
+  lakehouse catalog has 60 seconds to stop cleanly (`stop_grace_period`); with
+  Compose's default 10, a slow disk got the kill first, and the next start
+  spent minutes recovering the database before the lakehouse could open.
+- **Where to read them.** **Monitoring → Service logs** (superadmin): pick a
+  service, output or errors, a time range and a search; **Live** reads the
+  newest lines every 5 seconds; **Older** pages back. The search is literal
+  text: part of a word, in any case, never query syntax. The app reads the store at
+  `LOGS_STORE_URL` (`http://logs:9428`).
+- **Your own log stack.** On Kubernetes, or with a log agent of your own,
+  collect pod output with that agent and point `LOGS_STORE_URL` at a
+  VictoriaLogs-compatible store it writes to, with the service name in a
+  `service` field.
+
 ### Distributed tracing (OpenTelemetry / OTLP)
 
 Where `/api/metrics` gives aggregate numbers, OTLP export gives per-run

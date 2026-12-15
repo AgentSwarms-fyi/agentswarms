@@ -382,6 +382,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "AUDIT_ARCHIVE_ON_PURGE",
       "ENFORCE_BUDGET_CAP",
+      "LOGS_STORE_URL",
       "METRICS_STORE_URL",
       "PERSIST_PROMPT_BODIES=false",
       "audit",
@@ -426,6 +427,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "monitoring-usage",
         "text": "Usage over time",
+        "level": 3
+      },
+      {
+        "id": "monitoring-logs",
+        "text": "Service logs",
         "level": 3
       },
       {
@@ -6011,6 +6017,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "http://localhost:8080",
       "js-sandbox",
       "lakehouse-catalog",
+      "log-shipper",
+      "logs",
       "metrics",
       "minio",
       "notebook-gateway",
@@ -6878,6 +6886,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "LOCAL_ENGINE_MEMORY_MB",
       "LOCAL_ENGINE_THREADS",
       "LOCAL_ENGINE_TIMEOUT_MS",
+      "LOGS_RETENTION_DAYS",
+      "LOGS_STORE_URL",
       "MCP_MAX_CONCURRENT_PER_SERVER",
       "MCP_MAX_SERVERS_PER_USER",
       "MCP_MAX_SERVERS_TOTAL",
@@ -7218,6 +7228,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "metrics-store",
         "text": "Metrics store (bundled with Compose)",
+        "level": 3
+      },
+      {
+        "id": "log-store",
+        "text": "Log store (bundled with Compose)",
         "level": 3
       },
       {

@@ -15,6 +15,37 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-15 — Service logs, and one line for this replica, on Monitoring
+
+Driven on the 8080 stack rebuilt with the log shipper and the log store. The
+update recreated every container once (the logging setting), and the app
+answered slowly for its first quarter hour: see the adversarial log.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The replica line | **Monitoring**, top of the page | *This replica, now · 7b5e1233c431 · web node · 2 workers*, Disk *127 GB / 1007 GB*, App process *275 MB · heap 102 MB / 127 MB · up 16m*, Load *18.61 23.56 18.46 on 8 cores*, and *Behind a load balancer, the replica that answered.* The four machine cards are gone: Usage over time, below, has a store |
+| The services | The service list | **Log store** and **Log shipper** rows, both *Healthy* |
+| Service logs | The section under Usage over time | Lines from 12 services within minutes of the start, newest first |
+| One service | Service → **Application server** | Only its lines; the catalog attach messages carry a `stderr` tag and `[lakehouse]` |
+| Errors | **Errors** | *12 lines, newest first*, every one `stderr`; the engine-ready line, written to standard output, gone |
+| Part of a word, any case | Search R428_PRIV, in capitals | 3 lines, each with `r428_private` |
+| Quotes and a colon | Search `"r428_flip" did not attach: The` | 3 lines: the quotes and the colon read as text |
+| Nothing found | Search `zq.*no-such(line)` | *No lines matching "zq.\*no-such(line)" in the last 1 hour.*, with no error |
+| Ranges | **15 minutes**, then **7 days** | 200 lines each, with **Older** under them |
+| Older | **Older** on 7 days | *400 lines, newest first*. Read from the page: newest first throughout when the times are compared as numbers (the store trims trailing zeros, so as text 23 pairs looked reversed), and no line twice |
+| Live | **Live** on 15 minutes | The newest line went from 00:07:08 to 00:07:23 within 10 s |
+| Older turns Live off | **Older** with Live on | Live off; 400 lines, unchanged 8 s later |
+| Store down | `docker stop` on the log store, then **1 hour** | *The log store could not be reached (fetch failed). Is its container running?* Services: Log store *Down*, with `docker compose up -d logs`; Log shipper still *Healthy* |
+| Store back | `docker start`, then **Refresh** | Lines again. The lines services wrote while the store was down arrived after it: the shipper had held and retried its batches |
+| Sandboxes | Usage over time → **Sandboxes** | *Sandboxes running 0*, and *Nothing ran here in the last 1 hour.* |
+| The gateway label | **Integrations → LLM gateway** | *Agents with "Route through LLM gateway" on their Model tab use it.* |
+
+Changed after this round, with tests, and on 8080 at the next rebuild: the
+service list in name order (it was busiest first, which reads as no order); the
+day above the time for a line from an earlier day; an empty list that names
+the service and Output or Errors it was asked for, and never describes filters
+whose answer has not come back yet; and **Try again** beside a problem.
+
 ## 2026-12-14 — Usage over time, on Monitoring
 
 Driven on the 8080 stack rebuilt with the metrics store's graphs and the

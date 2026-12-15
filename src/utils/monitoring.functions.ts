@@ -276,3 +276,56 @@ export const usageHistory = createServerFn({ method: "POST" })
     const { readChart } = await import("@/utils/metricsStore.server");
     return readChart(data.chart, data.window, data.scope);
   });
+
+const LOG_WINDOWS = ["15m", "1h", "6h", "24h", "7d"] as const;
+
+/**
+ * One page of the platform services' logs (observability round O4), newest
+ * first. The range, the service and the stream come from fixed lists; a search
+ * is sent only as literal text (src/lib/logsQueries.ts).
+ */
+export const serviceLogs = createServerFn({ method: "POST" })
+  .validator((i: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        window: z.enum(LOG_WINDOWS, { message: "Time range: pick one of the ranges on the page." }),
+        service: z
+          .string()
+          .regex(/^[a-z0-9][a-z0-9_.-]{0,62}$/, { message: "Service: pick one from the list." })
+          .optional(),
+        stream: z.enum(["stdout", "stderr"], { message: "Show: output or errors." }).optional(),
+        search: z.string().max(200, { message: "Search: at most 200 characters." }).optional(),
+        before: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/, {
+            message: "Older: not a time.",
+          })
+          .optional(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data }) => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) throw new Error(guard.error);
+    const { readLogs } = await import("@/utils/logsStore.server");
+    const { access_token: _token, ...filters } = data;
+    return readLogs(filters);
+  });
+
+/** The services with lines in a range, for the logs' service picker. */
+export const logServices = createServerFn({ method: "POST" })
+  .validator((i: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        window: z.enum(LOG_WINDOWS, { message: "Time range: pick one of the ranges on the page." }),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data }) => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) throw new Error(guard.error);
+    const { readLogServices } = await import("@/utils/logsStore.server");
+    return readLogServices(data.window);
+  });

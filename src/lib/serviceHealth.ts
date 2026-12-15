@@ -19,6 +19,8 @@ export type ServiceId =
   | "valkey"
   | "minio"
   | "metrics"
+  | "logs"
+  | "log-shipper"
   | "scheduler";
 
 export type ServiceStatus =
@@ -447,6 +449,31 @@ export const SERVICE_CATALOGUE: {
     candidates: ["http://metrics:8428", "http://127.0.0.1:8428"],
     path: "/health",
     expect: "any-2xx",
+  },
+  {
+    id: "logs",
+    // Not published (observability O4): it holds every service's output, and
+    // only the app and the shipper reach it, on their own internal network.
+    hostPublished: false,
+    label: "Log store",
+    purpose:
+      "Keeps the platform services' logs, which Monitoring searches. Without it, each service's output is only in its own container log.",
+    candidates: ["http://logs:9428", "http://127.0.0.1:9428"],
+    path: "/health",
+    expect: "any-2xx",
+  },
+  {
+    id: "log-shipper",
+    // Published on the host's loopback only, where Docker's log driver writes;
+    // the app reaches it on the log store's network. It speaks the fluentd
+    // forward protocol, not HTTP, so an open port is the claim.
+    hostPublished: true,
+    label: "Log shipper",
+    purpose:
+      "Hands each platform service's output to the log store. Without it, new lines stop reaching the store; the services keep running.",
+    candidates: ["http://log-shipper:24224", "http://127.0.0.1:24224"],
+    path: "/",
+    expect: "tcp-open",
   },
 ];
 

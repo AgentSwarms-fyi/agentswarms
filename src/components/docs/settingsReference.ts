@@ -1473,6 +1473,46 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
         ]
       },
       {
+        "title": "Log store (bundled with Compose)",
+        "id": "log-store",
+        "entries": [
+          {
+            "settings": [
+              {
+                "name": "LOGS_STORE_URL",
+                "line": "# LOGS_STORE_URL=http://logs:9428",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "The Compose install sends every platform service's output (not the sandboxes': that is people's code and data) through a log shipper (Fluent Bit, Apache-2.0) to a log store (VictoriaLogs, Apache-2.0), which Monitoring's Service logs search. Internal only: the shipper listens on the host's loopback, where Docker's log driver writes, and the store publishes no port."
+              },
+              {
+                "kind": "text",
+                "text": "Where the app reads it back. Compose sets http://logs:9428; empty means no Service logs (the section says so). Point it at your own VictoriaLogs- compatible store if your log agent writes there with a \"service\" field."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "LOGS_RETENTION_DAYS",
+                "line": "# LOGS_RETENTION_DAYS=7",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Days the bundled store keeps, 1–365 (default 7). Read when the store starts: `docker compose up -d logs` after changing it."
+              }
+            ]
+          }
+        ]
+      },
+      {
         "title": "OpenTelemetry trace export (OTLP/HTTP)",
         "id": "opentelemetry-trace-export",
         "entries": [

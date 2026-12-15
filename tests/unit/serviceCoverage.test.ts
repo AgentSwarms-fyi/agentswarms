@@ -57,7 +57,7 @@ const k8sText = K8S_FILES.map(rd).join("\n");
  * Services with no Kubernetes workload, and why — each reason checked against
  * the code that makes it true, so an exemption cannot outlive its reason.
  *
- * Both are Compose-only by DESIGN rather than by omission: in Kubernetes the
+ * Each is Compose-only by DESIGN rather than by omission: in Kubernetes the
  * same job is done by something the cluster already provides.
  */
 const NO_K8S_WORKLOAD: Record<string, { because: string; provenBy: [string, RegExp] }> = {
@@ -75,6 +75,18 @@ const NO_K8S_WORKLOAD: Record<string, { because: string; provenBy: [string, RegE
   "spark-connect": {
     because: "Kubernetes uses the per-run Spark provider, which creates a driver pod per run",
     provenBy: ["src/utils/etl/sparkCluster.server.ts", /one cluster PER RUN/],
+  },
+  // The shipper reads Docker's fluentd log driver, which only Compose sets;
+  // a cluster collects pod output with its own log agent.
+  "log-shipper": {
+    because: "it takes lines from Docker's fluentd log driver, which only Compose configures",
+    provenBy: ["docker-compose.yml", /x-ship-logs: &ship-logs\n {2}driver: fluentd/],
+  },
+  // The log store is whatever LOGS_STORE_URL names: on a cluster, the store
+  // its own log agent writes to.
+  logs: {
+    because: "Monitoring reads any VictoriaLogs-compatible store LOGS_STORE_URL names",
+    provenBy: ["src/utils/logsStore.server.ts", /process\.env\.LOGS_STORE_URL/],
   },
 };
 
@@ -133,6 +145,8 @@ describe("every service is documented where somebody would look", () => {
     valkey: /valkey|feature store/i,
     "spark-connect": /spark/i,
     metrics: /metrics store|victoriametrics/i,
+    logs: /log store|victorialogs/i,
+    "log-shipper": /log shipper|fluent bit/i,
   };
 
   it.each(SERVICES)("INSTALL.md's service table covers %s", (name) => {
@@ -203,6 +217,8 @@ describe("the sizing guide knows what each service costs", () => {
     valkey: /[Oo]nline feature store|[Vv]alkey/,
     minio: /[Oo]bject store|MinIO/,
     metrics: /[Mm]etrics store/,
+    logs: /[Ll]og store/,
+    "log-shipper": /[Ll]og shipper/,
   };
 
   /**

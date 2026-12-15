@@ -109,6 +109,28 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-15 — Service logs, and what the update did to the catalog
+
+**Why this round.** Monitoring gained Service logs: what every platform service
+wrote, shipped by Fluent Bit to VictoriaLogs. The query forms were measured on
+the real store first; then the 8080 stack was rebuilt and the section driven.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The update left the lakehouse unavailable for a quarter hour | S2 | Adding the logging setting recreates every container on the next `docker compose up -d`. The catalog's Postgres had Compose's default 10 s to stop; on the 8080 disk its shutdown checkpoint took longer, it was killed, and the next start flushed the whole data directory and replayed its WAL: 8 minutes of *the database system is in recovery mode*, and the app's lakehouse engine was ready only after 905 s. The catalog now has `stop_grace_period: 60s`, and the CHANGELOG and DEPLOYMENT say the first start after updating recreates every service. |
+| The search missed part of a word | S2 | Measured before the page was built: LogsQL's phrase filter matches whole words, so `catal` found nothing, and its case-insensitive form takes no substring pattern. The search is a regular expression of the typed text, every metacharacter escaped, with `(?i)`: an unescaped `run.42` had matched `run 42`. |
+| Lines of the same second came back in any order | S3 | Docker's fluentd driver sends whole seconds by default. `fluentd-sub-second-precision` keeps the microseconds, so newest first is exact, and **Older** pages from the store's own time text, never a rounded one. |
+| Older read past the range picked | S3 | Paging back took a further window back from the oldest line shown, so a 15-minute view could list lines from an hour ago. It now reads from the start of the range up to the oldest line shown, and asks nothing once it reaches the start. |
+| The service list read as no order | S3 | Driven on 8080: the store answers busiest first. The list is now in name order. |
+| A line from another day showed only its time | S3 | On 24 hours and 7 days, a line from yesterday and one from today at the same time looked alike. The day now shows above the time for a line from an earlier day. |
+| An empty list described the wrong question | S3 | Driven on 8080: the empty message named only the search, and while the next answer was on its way it already described the new filters over the old, empty list. It now describes what the list shown was asked for: which lines, from which service, matching what. |
+
+The app's `audit-archive` lines, which the audit purge writes as it deletes
+expired events, now reach the store with the rest, with who did each one. Only
+superadmins read Service logs, and the store keeps them as long as any line
+(7 days by default): the docs say a lasting copy still needs a log stack of
+your own.
+
 ### 2026-12-14 — Usage over time, and what the collector counted twice
 
 **Why this round.** Monitoring gained its history: CPU, memory and network per
