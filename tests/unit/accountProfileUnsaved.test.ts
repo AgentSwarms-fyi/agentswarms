@@ -3,11 +3,11 @@
 // worse: a failed read was taken for "no profile yet", so the form opened blank
 // and Save would write the blanks over the stored profile.
 //
-// The form moved into ProfileSettingsPanel, shared by the Account page and the
-// Settings page, when the settings work (PR #77) was merged; R282's fixes moved
-// with it. The page keeps the one piece that is its own: once the account is
-// deleted, leaving does not ask about the form. Not rendered in unit tests; the
-// wiring is pinned by reading it.
+// The form moved into ProfileSettingsPanel when the settings work (PR #77) was
+// merged; R282's fixes moved with it. Settings → Account, which holds it (and
+// which the old Account page became), keeps the one piece that is its own:
+// once the account is deleted, leaving does not ask about the form. Not
+// rendered in unit tests; the wiring is pinned by reading it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const src = read("src/components/settings/ProfileSettingsPanel.tsx");
-const page = read("src/routes/_authenticated/account.tsx");
+const page = read("src/components/settings/AccountSettingsPanel.tsx");
 
 describe("the profile form", () => {
   it("records the form fields as loaded and as saved, not the avatar", () => {

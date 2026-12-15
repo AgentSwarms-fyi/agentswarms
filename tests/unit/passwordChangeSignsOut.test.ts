@@ -1,6 +1,6 @@
 // Changing a password: the current one is required, and every session ends.
 //
-// The Account page asked for the current password but Supabase Auth did not
+// The password form asked for the current password but Supabase Auth did not
 // check it (its UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD is off by default),
 // so a signed-in browser could still set a new one through the API. And after
 // a change the other browsers stayed signed in: Auth deletes their sessions,
@@ -8,7 +8,7 @@
 // app only noticed at the next refresh.
 //
 // Now every install turns that setting on (setupSelfhosted.test.ts checks
-// where); the Account page ends every session after a change, this one too;
+// where); a change ends every session, this one too (changePassword.test.ts);
 // PostgREST refuses a token whose session is gone
 // (20261225000000_reject_ended_session_tokens, run against PostgreSQL 16: see
 // the PR); and an open tab elsewhere signs out and says why.
@@ -249,44 +249,7 @@ describe("the Supabase client's fetch", () => {
 });
 
 describe("the pages", () => {
-  const account = read("src/routes/_authenticated/account.tsx");
-  const handler = account.slice(
-    account.indexOf("const handlePasswordChange"),
-    account.indexOf("const handleEmailChange"),
-  );
-  const at = (s: string) => {
-    const i = handler.indexOf(s);
-    expect(i, s).toBeGreaterThan(-1);
-    return i;
-  };
-
-  it("the Account page needs the current password, and sends it to be checked", () => {
-    expect(handler).toMatch(
-      /if \(hasPassword && !currentPassword\) \{\s+toast\.error\("Enter your current password"\);\s+return;/,
-    );
-    expect(at("current_password: currentPassword")).toBeLessThan(at("supabase.auth.signOut"));
-  });
-
-  it("after a change it ends every session, this one too, and says why on the login page", () => {
-    const update = at("await supabase.auth.updateUser(");
-    const kept = at('rememberSignedOutBecause("password_changed");');
-    const everywhere = at('await supabase.auth.signOut({ scope: "global" })');
-    const fallback = at('if (outError) await supabase.auth.signOut({ scope: "local" });');
-    const away = at('window.location.replace("/login");');
-    expect(update).toBeLessThan(kept);
-    expect(kept).toBeLessThan(everywhere);
-    expect(everywhere).toBeLessThan(fallback);
-    expect(fallback).toBeLessThan(away);
-    // Nothing is left of staying signed in here.
-    expect(handler).not.toContain("toast.success(");
-  });
-
-  it("the card says so", () => {
-    expect(account).toContain(
-      "Changing it signs you out on every device, this one too: you then sign in with the new password.",
-    );
-  });
-
+  // Settings → Account's form: changePassword.test.ts.
   it("a password reset by email link ends every session the same way", () => {
     const reset = read("src/routes/reset-password.tsx");
     expect(reset.indexOf('rememberSignedOutBecause("password_changed");')).toBeLessThan(
