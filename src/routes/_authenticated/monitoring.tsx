@@ -143,6 +143,75 @@ function ServiceRow({ s }: { s: ServiceProbe }) {
   );
 }
 
+/**
+ * This replica's machine, in one line, for when Usage over time is on the
+ * page: that section already draws CPU and memory per container across the
+ * install, so the cards above it said the same thing again with less (the
+ * user's call on 8080). What only this replica knows stays: which one
+ * answered, its disk, its app process and the machine's load.
+ */
+function ReplicaNow({ metrics }: { metrics: SystemMetrics }) {
+  const diskPct = metrics.disk ? pct(metrics.disk.usedBytes, metrics.disk.totalBytes) : null;
+  const tone = diskPct === null ? "ok" : utilisationTone(diskPct);
+  return (
+    <Card className="mb-5">
+      <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-xs">
+        <p className="text-muted-foreground">
+          <span className="font-medium text-foreground">This replica, now</span> ·{" "}
+          <span className="font-mono text-foreground">{metrics.hostname}</span> · {metrics.role}{" "}
+          node · {metrics.workers} worker{metrics.workers === 1 ? "" : "s"}
+        </p>
+        <div className="flex items-center gap-2">
+          <HardDrive className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">Disk</span>
+          {metrics.disk ? (
+            <>
+              <span className="tabular-nums">
+                {formatBytes(metrics.disk.usedBytes)} / {formatBytes(metrics.disk.totalBytes)}
+              </span>
+              <span
+                className="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
+                role="meter"
+                aria-valuenow={Math.round(diskPct ?? 0)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Disk utilisation"
+              >
+                <span
+                  className={cn("block h-full rounded-full", BAR_CLASSES[tone])}
+                  style={{ width: `${Math.max(2, Math.min(100, diskPct ?? 0))}%` }}
+                />
+              </span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">not reported on this platform</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Server className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">App process</span>
+          <span className="tabular-nums">
+            {formatBytes(metrics.process.rssBytes)} · heap{" "}
+            {formatBytes(metrics.process.heapUsedBytes)} /{" "}
+            {formatBytes(metrics.process.heapTotalBytes)} · up {formatUptime(metrics.uptimeSeconds)}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Cpu className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">Load</span>
+          <span className="tabular-nums">
+            {metrics.cpu.load.map((l) => l.toFixed(2)).join(" ")} on {metrics.cpu.cores} core
+            {metrics.cpu.cores === 1 ? "" : "s"}
+          </span>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Behind a load balancer, the replica that answered.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 function MonitoringPage() {
   const { user, session } = useAuth();
   const isSuperadmin = useIsSuperadmin();
@@ -156,6 +225,10 @@ function MonitoringPage() {
   const [auto, setAuto] = useState(true);
   // Refresh asks the usage history again too; its own timer follows `auto`.
   const [refreshKey, setRefreshKey] = useState(0);
+  // Whether Usage over time has a store to read: with it, the machine cards
+  // would repeat it, so one line stands in for them; without it (false),
+  // the cards are all the page has. Until it says, the line.
+  const [hasHistory, setHasHistory] = useState<boolean | null>(null);
 
   const refresh = useCallback(async () => {
     if (!token) return;
@@ -272,73 +345,79 @@ function MonitoringPage() {
           really several machines taking turns — the sort of thing that costs an
           hour before anyone suspects it. On Kubernetes the hostname IS the pod
           name, so this doubles as "which pod am I looking at". */}
-      {metrics && (
-        <p className="mb-3 text-[11px] text-muted-foreground">
-          Reporting from <span className="font-mono text-foreground">{metrics.hostname}</span> ·{" "}
-          {metrics.role} node · {metrics.workers} worker
-          {metrics.workers === 1 ? "" : "s"}
-          {metrics.workers > 1 && " sharing this instance's memory"}. Behind a load balancer these
-          figures describe the replica that answered, not the fleet.
-        </p>
-      )}
+      {hasHistory === false ? (
+        <>
+          {metrics && (
+            <p className="mb-3 text-[11px] text-muted-foreground">
+              Reporting from <span className="font-mono text-foreground">{metrics.hostname}</span> ·{" "}
+              {metrics.role} node · {metrics.workers} worker
+              {metrics.workers === 1 ? "" : "s"}
+              {metrics.workers > 1 && " sharing this instance's memory"}. Behind a load balancer
+              these figures describe the replica that answered, not the fleet.
+            </p>
+          )}
 
-      {/* Hardware */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Gauge
-          icon={Cpu}
-          label="CPU"
-          percent={cpuPct}
-          primary={cpuPct === null ? "—" : `${cpuPct.toFixed(0)}%`}
-          secondary={
-            metrics
-              ? `${metrics.cpu.cores} core${metrics.cpu.cores === 1 ? "" : "s"}${
-                  metrics.cpu.limitCores ? ` · limit ${metrics.cpu.limitCores.toFixed(2)}` : ""
-                } · load ${metrics.cpu.load.map((l) => l.toFixed(2)).join(" ")}`
-              : undefined
-          }
-        />
-        <Gauge
-          icon={MemoryStick}
-          label="Memory"
-          percent={memPct}
-          primary={
-            metrics
-              ? `${formatBytes(metrics.memory.usedBytes)} / ${formatBytes(metrics.memory.totalBytes)}`
-              : "—"
-          }
-          secondary={
-            metrics
-              ? metrics.memory.source === "cgroup"
-                ? "container limit"
-                : "host memory (no container limit set)"
-              : undefined
-          }
-        />
-        <Gauge
-          icon={HardDrive}
-          label="Disk"
-          percent={diskPct}
-          primary={
-            metrics?.disk
-              ? `${formatBytes(metrics.disk.usedBytes)} / ${formatBytes(metrics.disk.totalBytes)}`
-              : "—"
-          }
-          secondary={metrics?.disk ? metrics.disk.path : "not reported on this platform"}
-        />
-        <Gauge
-          icon={Server}
-          label="App process"
-          percent={null}
-          primary={metrics ? formatBytes(metrics.process.rssBytes) : "—"}
-          secondary={
-            metrics
-              ? `heap ${formatBytes(metrics.process.heapUsedBytes)} / ${formatBytes(
-                  metrics.process.heapTotalBytes,
-                )} · up ${formatUptime(metrics.uptimeSeconds)}`
-              : undefined
-          }
-        />
-      </div>
+          {/* Hardware */}
+          <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Gauge
+              icon={Cpu}
+              label="CPU"
+              percent={cpuPct}
+              primary={cpuPct === null ? "—" : `${cpuPct.toFixed(0)}%`}
+              secondary={
+                metrics
+                  ? `${metrics.cpu.cores} core${metrics.cpu.cores === 1 ? "" : "s"}${
+                      metrics.cpu.limitCores ? ` · limit ${metrics.cpu.limitCores.toFixed(2)}` : ""
+                    } · load ${metrics.cpu.load.map((l) => l.toFixed(2)).join(" ")}`
+                  : undefined
+              }
+            />
+            <Gauge
+              icon={MemoryStick}
+              label="Memory"
+              percent={memPct}
+              primary={
+                metrics
+                  ? `${formatBytes(metrics.memory.usedBytes)} / ${formatBytes(metrics.memory.totalBytes)}`
+                  : "—"
+              }
+              secondary={
+                metrics
+                  ? metrics.memory.source === "cgroup"
+                    ? "container limit"
+                    : "host memory (no container limit set)"
+                  : undefined
+              }
+            />
+            <Gauge
+              icon={HardDrive}
+              label="Disk"
+              percent={diskPct}
+              primary={
+                metrics?.disk
+                  ? `${formatBytes(metrics.disk.usedBytes)} / ${formatBytes(metrics.disk.totalBytes)}`
+                  : "—"
+              }
+              secondary={metrics?.disk ? metrics.disk.path : "not reported on this platform"}
+            />
+            <Gauge
+              icon={Server}
+              label="App process"
+              percent={null}
+              primary={metrics ? formatBytes(metrics.process.rssBytes) : "—"}
+              secondary={
+                metrics
+                  ? `heap ${formatBytes(metrics.process.heapUsedBytes)} / ${formatBytes(
+                      metrics.process.heapTotalBytes,
+                    )} · up ${formatUptime(metrics.uptimeSeconds)}`
+                  : undefined
+              }
+            />
+          </div>
+        </>
+      ) : (
+        metrics && <ReplicaNow metrics={metrics} />
+      )}
 
       {/* Services.
           ABOVE capacity, not below it. This page is opened when something looks
@@ -374,7 +453,9 @@ function MonitoringPage() {
           problem rather than announcing one; before what is stored. Unlike the
           gauges above, it covers every container of the install, not the one
           replica that answered. */}
-      {token && <UsageHistory token={token} auto={auto} refreshKey={refreshKey} />}
+      {token && (
+        <UsageHistory token={token} auto={auto} refreshKey={refreshKey} onHistory={setHasHistory} />
+      )}
 
       {/* Capacity: what is held in columnar form, and the choice per dataset. */}
       <CapacityPanel userId={user?.id} />

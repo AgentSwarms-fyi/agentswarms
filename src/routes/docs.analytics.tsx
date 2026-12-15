@@ -300,20 +300,12 @@ function AnalyticsDoc() {
         headers={["Panel", "What it shows"]}
         rows={[
           [
-            "CPU",
-            "Utilisation sampled across all cores, with the core count, the container's CPU quota when one is set, and the 1/5/15-minute load averages.",
+            "This replica, now",
+            "One line for the replica that answered: its name, its role and how many workers share it, the disk the app is installed on and how full it is, the app process (resident memory, heap, how long it has been up) and the machine's 1/5/15-minute load. CPU and memory per container are in Usage over time, so they are not repeated here.",
           ],
           [
-            "Memory",
-            "Used against the total — and it says which total: a container's cgroup LIMIT when there is one, otherwise host RAM. Showing 3 GB of 64 GB while the container dies at 4 GB would be worse than showing nothing.",
-          ],
-          [
-            "Disk",
-            "Usage of the filesystem the app is installed on, where the platform reports it.",
-          ],
-          [
-            "App process",
-            "Resident memory, heap used against heap total, and how long this process has been up.",
+            "CPU, Memory, Disk, App process",
+            "Shown instead of that line on an install without a metrics store, where they are the only figures. CPU is utilisation across all cores, with the CPU quota when one is set. Memory says which total it is measured against: a container's cgroup LIMIT when there is one, otherwise host RAM (3 GB of 64 GB while the container dies at 4 GB would be worse than nothing). Disk and App process as in the line above.",
           ],
           [
             "Services",
@@ -340,7 +332,7 @@ function AnalyticsDoc() {
 
       <H3 id="monitoring-usage">Usage over time</H3>
       <P>
-        The gauges at the top of the page are this moment, on the one replica that answered.{" "}
+        The line at the top of the page is this moment, on the one replica that answered.{" "}
         <strong>Usage over time</strong>, under the service list, is the history: what every
         container of the install used, collected every 15 seconds by the bundled metrics store. Use
         it to find which service a slow afternoon or a memory warning came from.

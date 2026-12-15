@@ -44,6 +44,28 @@ describe("Monitoring is ordered for triage", () => {
     expect(page).toContain("metrics.hostname");
     expect(page).toContain("metrics.workers");
   });
+
+  it("says this machine's figures once: one line when Usage over time has a store", () => {
+    // The CPU and memory cards repeated, for one replica, what Usage over time
+    // shows for every container. With a store they give way to one line (the
+    // replica, its disk, the app process, the load); without one, the cards are
+    // the only figures, so they stay. While the store has not answered yet
+    // (null), the line is shown, not the cards: no flash of four cards.
+    expect(page).toContain("const [hasHistory, setHasHistory] = useState<boolean | null>(null);");
+    const choice = page.slice(page.indexOf("{hasHistory === false ? ("));
+    expect(choice.indexOf("{/* Hardware */}")).toBeGreaterThan(-1);
+    expect(choice.indexOf("{/* Hardware */}")).toBeLessThan(
+      choice.indexOf("metrics && <ReplicaNow metrics={metrics} />"),
+    );
+    expect(page).toContain("onHistory={setHasHistory}");
+    const line = page.slice(
+      page.indexOf("function ReplicaNow("),
+      page.indexOf("function MonitoringPage("),
+    );
+    for (const shown of ['aria-label="Disk utilisation"', "metrics.process", "metrics.cpu.load"]) {
+      expect(line, shown).toContain(shown);
+    }
+  });
 });
 
 describe("the storage panel shows what is using something", () => {

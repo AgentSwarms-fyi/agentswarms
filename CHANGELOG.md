@@ -149,6 +149,10 @@ development branch and may be ahead of the latest tag.
   `/api/metrics` and the new `/api/metrics/containers` every 15 seconds.
   The installers generate the token it needs; `METRICS_STORE_URL` points
   the page at your own Prometheus-compatible store instead.
+  With it, the machine cards at the top of the page, which said the same
+  with less, give way to one line for the replica that answered: its disk,
+  its app process and the machine's load. An install without a store keeps
+  the cards.
 - **SQL reference** (Lakehouse → SQL reference in the docs). Every SQL
   feature the lakehouse runs, with an example each that runs as written in
   the Query tab: joins (semi, anti, as-of, lateral), GROUP BY with HAVING,

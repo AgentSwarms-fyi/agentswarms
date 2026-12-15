@@ -265,12 +265,15 @@ export function UsageHistory({
   token,
   auto,
   refreshKey,
+  onHistory,
 }: {
   token: string;
   /** The page's Auto-refresh switch. */
   auto: boolean;
   /** Changes when the page's Refresh is pressed. */
   refreshKey: number;
+  /** Told after each load whether the store answered (any chart read). */
+  onHistory?: (has: boolean) => void;
 }) {
   const [scope, setScope] = useState<MetricScope>("platform");
   const [range, setRange] = useState<MetricWindow>("1h");
@@ -300,12 +303,13 @@ export function UsageHistory({
       if (n !== ask.current) return;
       setReadings(Object.fromEntries(answers));
       setError(null);
+      onHistory?.(answers.some(([, r]) => r.ok));
     } catch (e) {
       if (n === ask.current) setError((e as Error).message);
     } finally {
       if (n === ask.current) setLoading(false);
     }
-  }, [charts, token, range, scope]);
+  }, [charts, token, range, scope, onHistory]);
 
   useEffect(() => {
     void load();
