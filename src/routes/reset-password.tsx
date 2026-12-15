@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { rememberSignedOutBecause } from "@/lib/endedSession";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -77,7 +78,10 @@ function ResetPasswordPage() {
       if (typeof window !== "undefined") {
         window.history.replaceState(null, "", window.location.pathname);
       }
-      await supabase.auth.signOut();
+      // Every device, as a change on the Account page does: whoever held a
+      // session signs in again with the new password.
+      rememberSignedOutBecause("password_changed");
+      await supabase.auth.signOut({ scope: "global" });
       navigate({ to: "/login" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update password");

@@ -99,7 +99,8 @@ describe("the pages around it stay compatible", () => {
 
   it("a password reset signs out before it opens /login, or the new password would never be tried", () => {
     const handler = reset.slice(reset.indexOf("async function handleSubmit"));
-    const signOut = handler.indexOf("await supabase.auth.signOut();");
+    // Every device signs out, this one with them (passwordChangeSignsOut.test.ts).
+    const signOut = handler.search(/await supabase\.auth\.signOut\((\{ scope: "global" \})?\);/);
     expect(signOut).toBeGreaterThan(-1);
     expect(signOut).toBeLessThan(handler.indexOf('navigate({ to: "/login" })'));
   });

@@ -1947,6 +1947,18 @@ view. A new approval is announced the same way either way. With Realtime on,
 the inbox also checks when its connection fails, and goes back to listening
 when it recovers.
 
+**Ended sessions may need one step by hand.** Migration `20261225000000`
+has PostgREST check, before each request, that the token's session still
+exists. A session ended by a password change or "Sign out of all devices"
+then stops reading data at once, not when its token expires. Turning the check
+on sets `pgrst.db_pre_request` on `authenticator`. An admin that is not a
+superuser may be refused that: measured on PostgreSQL 16,
+`permission denied to set parameter "pgrst.db_pre_request"`. The migration
+then still applies, and the runner prints a `WARNING` with the two statements
+a superuser runs to finish. Until then the app still signs such a browser out
+within a minute, but a copied token keeps working until it expires (an hour by
+default).
+
 **Measured** with `bash deploy/ci/rds-like/run.sh`. It uses PostgreSQL 17 with
 pgvector, whose admin is not a superuser, and the pinned GoTrue v2.197.0,
 storage-api v1.89.12 and PostgREST v14.18.

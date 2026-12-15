@@ -42,6 +42,7 @@ import {
   newEmailProblem,
   newPasswordProblem,
 } from "@/lib/accountSecurity";
+import { rememberSignedOutBecause } from "@/lib/endedSession";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -101,14 +102,15 @@ function AccountPage() {
         ...(hasPassword ? { current_password: currentPassword } : {}),
       });
       if (error) throw error;
-      toast.success(
-        hasPassword
-          ? "Password changed. Your other devices have been signed out."
-          : "Password set. You can now also sign in with your email and this password.",
-      );
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      // Every session ends, this one too, so whoever held one (another
+      // device, a stolen token) has to sign in again with the new password.
+      // Auth has ended the others already; this ends the rest and leaves the
+      // login page a note. If the network drops this call, this browser at
+      // least signs out.
+      rememberSignedOutBecause("password_changed");
+      const { error: outError } = await supabase.auth.signOut({ scope: "global" });
+      if (outError) await supabase.auth.signOut({ scope: "local" });
+      window.location.replace("/login");
     } catch (err) {
       toast.error(authErrorMessage(err, "Failed to update password"));
     } finally {
@@ -231,8 +233,8 @@ function AccountPage() {
             {ssoManaged
               ? "Your company's sign-in (SSO) manages your password."
               : hasPassword
-                ? "You'll stay signed in here; your other devices will be signed out."
-                : "You signed up with Google or another provider. Set a password to also sign in with your email."}
+                ? "Your current password is required. Changing it signs you out on every device, this one too: you then sign in with the new password."
+                : "You signed up with Google or another provider. Set a password to also sign in with your email; every device is then signed out."}
           </CardDescription>
         </CardHeader>
         {!ssoManaged && (

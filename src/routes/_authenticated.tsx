@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { AppLayout } from "@/components/AppLayout";
 import { usePrefetchProviderModels } from "@/hooks/use-provider-models";
+import { useEndedSessionSignOut } from "@/hooks/use-ended-session-sign-out";
 
 export const Route = createFileRoute("/_authenticated")({
   head: () => ({
@@ -26,6 +27,9 @@ function AuthenticatedLayout() {
   // free tier in particular changes continuously, so a list baked into the
   // bundle goes stale between releases.
   usePrefetchProviderModels();
+  // A session ended elsewhere (a password change, "Sign out of all devices")
+  // signs this browser out too, rather than leaving it looking signed in.
+  useEndedSessionSignOut();
 
   if (loading) {
     return (

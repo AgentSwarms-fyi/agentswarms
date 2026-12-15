@@ -141,16 +141,18 @@ describe("every Supabase client", () => {
     const loose = calls.filter(
       (c) =>
         !c.options.startsWith("withNulSafeFetch(") &&
-        !/global:\s*\{\s*fetch:\s*nulSafeFetch\s*\}/.test(c.options),
+        // The browser's client wraps it to report refused requests (endedSession.ts).
+        !/global:\s*\{\s*fetch:\s*(announcingRefusals\()?nulSafeFetch\)?\s*\}/.test(c.options),
     );
     expect(loose.map((c) => c.file)).toEqual([]);
   });
 
   it("including the two generated clients", () => {
-    for (const f of ["client.ts", "client.server.ts"]) {
-      expect(readFileSync(join("src", "integrations", "supabase", f), "utf8")).toContain(
-        "global: { fetch: nulSafeFetch },",
-      );
-    }
+    const read = (f: string) => readFileSync(join("src", "integrations", "supabase", f), "utf8");
+    // The browser's own also reports refused requests, so a session ended
+    // elsewhere is signed out (src/lib/endedSession.ts); its writes still go
+    // through here.
+    expect(read("client.ts")).toContain("global: { fetch: announcingRefusals(nulSafeFetch) },");
+    expect(read("client.server.ts")).toContain("global: { fetch: nulSafeFetch },");
   });
 });

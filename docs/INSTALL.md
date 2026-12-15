@@ -176,6 +176,10 @@ Notes worth knowing before you run it:
   org/project concept — the whole stack **is** one project. Where the hosted
   flow says "create a project and copy its keys", the script generates those
   keys and wires them in.
+- **Auth settings of the app's own** go in
+  `supabase-docker/docker/docker-compose.agentswarms.yml`, which the script
+  writes on every run and adds to `COMPOSE_FILE` (the stack's own compose file
+  passes Auth a fixed list): changing a password needs the current one.
 - **Re-running is safe.** An existing `supabase-docker/docker/.env` is reused,
   never regenerated — regenerating `JWT_SECRET` would invalidate every issued
   key. To start truly fresh: `cd supabase-docker/docker && docker compose down -v`,
@@ -279,6 +283,14 @@ confirmation and password-reset emails with no extra config, just rate-limited
 for low volume, which is fine for development. If you want production-grade
 delivery later, configure custom SMTP under **Authentication → Emails →
 SMTP Settings**.
+
+**Password changes**: under **Authentication → Providers → Email**, turn on
+the option to **require the current password when changing a password**
+(Supabase Auth's `update_password_require_current_password`). The Account
+page asks for the current password and sends it, but only this setting makes
+Supabase refuse a change without it, so a signed-in browser left open cannot
+be used to set a new password. A password-reset link still works without it.
+Every other install turns it on for you.
 
 > **Social login.** The "Continue with Google/Apple" buttons on `/login` use
 > Supabase Auth's native `signInWithOAuth`. They work as soon as you enable

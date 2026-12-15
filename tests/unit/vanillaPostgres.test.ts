@@ -15,7 +15,9 @@
 //   (PostgreSQL 16+ refuses otherwise), and creates service_role BYPASSRLS;
 // - the runner records migrations where the Supabase CLI looks.
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -159,6 +161,55 @@ describe("the migration runner", () => {
     expect(runner).toContain("supabase_migrations.schema_migrations");
     expect(runner).toContain('"${P[@]}" -1 -f "$f"');
     expect(runner).toContain("-v ON_ERROR_STOP=1");
+  });
+
+  it("shows what a migration skipped and what it warns about, and no other notice", () => {
+    // A psql that holds the lock, finds nothing applied, and answers each
+    // migration with the lines its file holds, as the server would print them.
+    const dir = mkdtempSync(join(tmpdir(), "migration-runner-"));
+    const bin = join(dir, "bin");
+    const migrations = join(dir, "migrations");
+    mkdirSync(bin);
+    mkdirSync(migrations);
+    writeFileSync(
+      join(bin, "psql"),
+      [
+        "#!/usr/bin/env bash",
+        'for a in "$@"; do',
+        '  case "$a" in',
+        "    -tA) while read -r l; do case $l in *pg_advisory_lock*) echo; echo locked;; esac; done; exit 0;;",
+        "    -tAc) exit 0;;",
+        "  esac",
+        "done",
+        'prev=""',
+        'for a in "$@"; do [ "$prev" = -f ] && { cat "$a"; exit 0; }; prev=$a; done',
+        "exit 0",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(migrations, "20990101000000_example.sql"),
+      [
+        "psql:example.sql:3: NOTICE:  pg_net not available, skipped",
+        'psql:example.sql:5: NOTICE:  relation "sessions" already exists, skipping',
+        "psql:example.sql:9: WARNING:  Pre-request check not set (permission denied). As a superuser, run: ...",
+      ].join("\n"),
+    );
+    const r = spawnSync("bash", ["docker/db-migrate/apply-migrations.sh", migrations], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, DATABASE_URL: "postgres://x" },
+      encoding: "utf8",
+      timeout: 20_000,
+    });
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(
+      [
+        "  20990101000000: pg_net not available, skipped",
+        "  20990101000000: WARNING: Pre-request check not set (permission denied). As a superuser, run: ...",
+        "applied 1 migrations (0 already applied)",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("is what the RDS-like check runs, against the repository's own migrations", () => {
