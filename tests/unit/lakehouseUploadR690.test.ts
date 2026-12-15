@@ -416,7 +416,10 @@ describe("a refusal comes before the file is sent", () => {
   });
 });
 
-describe("a file lands in the lakehouse in its own order", () => {
+// A one-minute budget: each test reads 400,000 rows into a real DuckLake, 0.7 to
+// 3 s alone (2026-12-15), 3 to 4 times that under the whole suite. A real hang
+// still fails, at a minute (see vitest.config.ts).
+describe("a file lands in the lakehouse in its own order", { timeout: 60_000 }, () => {
   // FOUND IN THE UI TEST: 10 million CSV rows opened in a table sheet at
   // order 332,298. A parallel read hands DuckLake's writer blocks of about
   // 122,880 rows in whatever order the threads finish them, and an ORDER BY

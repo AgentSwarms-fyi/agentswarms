@@ -113,7 +113,10 @@ describe("the sandbox image bakes what lakehouse pipeline nodes load", () => {
   });
 });
 
-describe("no extension loads itself into the lakehouse engine (R690)", () => {
+// A one-minute budget: the last test imports the lakehouse engine's module and
+// starts a real DuckDB, 3.5 s alone (2026-12-15), 3 to 4 times that under the
+// whole suite. A real hang still fails, at a minute (see vitest.config.ts).
+describe("no extension loads itself into the lakehouse engine (R690)", { timeout: 60_000 }, () => {
   // The write guard (assertNoTableFunctions) refuses the table functions the
   // engine has LOADED. With autoloading on, a file reader from an extension
   // installed but not loaded (read_xlsx, once excel was baked) would have
