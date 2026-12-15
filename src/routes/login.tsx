@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import { publicConfig } from "@/lib/publicConfig";
 import { loginGate } from "@/lib/loginGate";
+import { signedOutMessage, takeSignedOutBecause } from "@/lib/endedSession";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -94,6 +95,14 @@ function LoginPage() {
 
   // Instance SSO configuration (set by superadmins under /admin/iam → SSO).
   const [ssoConfig, setSsoConfig] = useState<{ enabled: boolean; enforced: boolean } | null>(null);
+  // Why the app signed this browser out, when it was a password change or a
+  // session ended elsewhere (src/lib/endedSession.ts). Read after mount: the
+  // server render has no sessionStorage.
+  const [signedOutNotice, setSignedOutNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const reason = takeSignedOutBecause();
+    if (reason) setSignedOutNotice(signedOutMessage(reason));
+  }, []);
   const [ssoOpen, setSsoOpen] = useState(false);
   const [ssoEmail, setSsoEmail] = useState("");
   const [ssoLoading, setSsoLoading] = useState(false);
@@ -305,6 +314,14 @@ function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {signedOutNotice && (
+                <p
+                  role="status"
+                  className="mb-4 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+                >
+                  {signedOutNotice}
+                </p>
+              )}
               {!formShown && (
                 <p
                   role="status"

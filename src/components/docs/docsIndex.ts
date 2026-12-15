@@ -18,7 +18,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/account",
     "title": "Account",
-    "description": "The Account page at /account covers your identity and credentials. Spend controls live separately at /budgets.",
+    "description": "Settings → Account covers your identity and credentials. Spend controls live separately at /budgets.",
     "terms": [
       "/account",
       "DELETE",

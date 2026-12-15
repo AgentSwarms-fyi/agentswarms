@@ -131,6 +131,7 @@ docker run -d --name rdslike-auth --network $NET -p 127.0.0.1:3466:9999 \
   -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
   -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_EXP=3600 \
   -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+  -e GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true \
   "$GOTRUE" >/dev/null
 auth_ready() { docker logs rdslike-auth 2>&1 | grep -q "API started"; }
 wait_for 180 auth_ready || fail "GoTrue: $(docker logs rdslike-auth 2>&1 | grep -E 'fatal|error' | tail -2 | cut -c1-240)"

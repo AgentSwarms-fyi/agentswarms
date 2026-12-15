@@ -1,11 +1,14 @@
 // This file was generated, and has since been edited on purpose (R301): the
 // client's fetch strips NUL characters from writes (see ./nulSafeFetch), and
 // (R464) the browser's URL and key come from publicConfig, which reads them at
-// runtime (PUBLIC_*) before falling back to the build-time VITE_* values.
-// Keep both if it is regenerated.
+// runtime (PUBLIC_*) before falling back to the build-time VITE_* values, and
+// its fetch reports refused requests so a browser whose session ended
+// elsewhere is signed out (src/lib/endedSession.ts). Keep all three if it is
+// regenerated.
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "@/lib/publicConfig";
 import { nulSafeFetch } from "./nulSafeFetch";
+import { announcingRefusals } from "@/lib/endedSession";
 import type { Database } from "./types";
 
 function createSupabaseClient() {
@@ -29,7 +32,7 @@ function createSupabaseClient() {
       persistSession: true,
       autoRefreshToken: true,
     },
-    global: { fetch: nulSafeFetch },
+    global: { fetch: announcingRefusals(nulSafeFetch) },
   });
 }
 

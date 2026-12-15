@@ -1,4 +1,6 @@
-// The Account page: profile fields, picture files, password, email, sign-out.
+// The account controls: profile fields, picture files, password, email,
+// sign-out. They were on an Account page at /account and are on Settings →
+// Account now (AccountSettingsPanel); /account opens that tab.
 //
 // What was wrong before:
 // - the display name was replaced with "first last" on every save, so it could
@@ -11,8 +13,9 @@
 // - "Sign out" (here and in the account menu) signed out every device, while
 //   the card said "on this device".
 //
-// The page is not rendered in unit tests; what it hands to the rules is read
-// from its source, as accountProfileUnsaved.test.ts does.
+// The panel is not rendered in unit tests; what it hands to the rules is read
+// from its source, as accountProfileUnsaved.test.ts does. The password change
+// itself is driven in changePassword.test.ts.
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,7 +55,7 @@ const {
 } = await import("@/lib/profileFields");
 
 const read = (p: string) => readFileSync(p, "utf8");
-const page = read("src/routes/_authenticated/account.tsx");
+const page = read("src/components/settings/AccountSettingsPanel.tsx");
 const panel = read("src/components/settings/ProfileSettingsPanel.tsx");
 
 describe("display name", () => {
@@ -270,15 +273,14 @@ describe("the current password", () => {
     });
   });
 
-  it("the form asks for it, checks it first, and also sends it to Supabase Auth", () => {
+  it("the form asks for it and hands it to changePassword, which checks and sends it", () => {
     const handler = page.slice(
       page.indexOf("const handlePasswordChange"),
       page.indexOf("const handleEmailChange"),
     );
-    const check = handler.indexOf("await isCurrentPassword(user.email, currentPassword)");
-    expect(check).toBeGreaterThan(-1);
-    expect(check).toBeLessThan(handler.indexOf("supabase.auth.updateUser"));
-    expect(handler).toContain("current_password: currentPassword");
+    expect(handler).toMatch(
+      /await changePassword\(\{\s*email: user\.email,\s*hasPassword,\s*currentPassword,\s*newPassword,\s*confirmPassword,\s*\}\);\s*if \(problem\) toast\.error\(problem\);\s*\} catch \(err\) \{\s*reportFailure\("change your password", err\);/,
+    );
     expect(page).toContain('autoComplete="current-password"');
     expect(page.match(/autoComplete="new-password"/g)).toHaveLength(2);
   });

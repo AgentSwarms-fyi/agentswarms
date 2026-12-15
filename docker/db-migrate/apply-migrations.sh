@@ -70,7 +70,9 @@ for f in "$DIR"/*.sql; do
     echo "$out" | grep -E "ERROR|LINE|DETAIL|HINT|CONTEXT" | head -8
     exit 1
   fi
-  echo "$out" | grep -E "NOTICE:.*(not available|skipped)" | sed -E "s/^.*NOTICE: +/  $version: /" || true
+  # What a migration skipped, and what it could not do and says how to finish.
+  echo "$out" | grep -E "NOTICE:.*(not available|skipped)|WARNING:" |
+    sed -E "s/^.*NOTICE: +/  $version: /; s/^.*WARNING: +/  $version: WARNING: /" || true
   "${P[@]}" -c "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name')" >/dev/null
   applied=$((applied + 1))
 done

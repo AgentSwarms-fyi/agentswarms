@@ -49,7 +49,7 @@ function AccountDoc() {
       <DocsHeader
         eyebrow="Getting started"
         title="Account"
-        description="The Account page at /account covers your identity and credentials. Spend controls live separately at /budgets."
+        description="Settings → Account covers your identity and credentials. Spend controls live separately at /budgets."
       />
 
       <H2 id="account-prereqs">Before you begin</H2>
@@ -57,10 +57,9 @@ function AccountDoc() {
         items={[
           <>
             Signed in. Open <strong>Settings</strong> from the account menu at the top right (your
-            initial). Its <strong>Account</strong> tab holds your profile, how you sign in, a
-            password change and this month&apos;s usage; its last link,{" "}
-            <strong>Change email or delete your account</strong>, opens the Account page itself, at{" "}
-            <C>/account</C>.
+            initial). Its <strong>Account</strong> tab holds everything on this page: your profile,
+            how you sign in, your password and email, this month&apos;s usage, signing out and
+            deleting your account. The old address <C>/account</C> opens that tab.
           </>,
           <>
             To change your email, the instance has to send mail: the confirmation link goes to the
@@ -95,16 +94,20 @@ function AccountDoc() {
           },
           {
             name: "Account",
-            body: "Your sign-in email and your user ID, read-only. Settings, Account also shows how you sign in: Email & password, or the provider's name.",
+            body: "How you sign in (Email & password, or the provider's name), your sign-in email and your user ID, read-only. A new address shows beside them until you confirm it.",
           },
           {
             name: "Change password",
             body: (
               <>
-                <strong>New password</strong> and <strong>Confirm new password</strong>: at least 6
-                characters, the same twice. <strong>Update password</strong> says{" "}
-                <em>Password changed</em>, and you stay signed in on this device. On Settings,
-                Account it appears only for an email-and-password sign-in.
+                <strong>Current password</strong>, then <strong>New password</strong> and{" "}
+                <strong>Confirm new password</strong>: at least 6 characters, the same twice.
+                Supabase Auth checks the current password too, so a browser left signed in cannot
+                change it. <strong>Update password</strong> signs you out on every device, this one
+                too, and the sign-in page says why: sign in again with the new password. An account
+                made with Google or another provider has no password yet, so it sets one with{" "}
+                <strong>Set password</strong>, without a current one. With a company sign-in (SSO),
+                the company manages the password and the email.
               </>
             ),
           },
@@ -123,7 +126,8 @@ function AccountDoc() {
             body: (
               <>
                 <strong>Sign out</strong> of AgentSwarms on this device. The account menu&apos;s{" "}
-                <strong>Sign out</strong> does the same.
+                <strong>Sign out</strong> does the same. <strong>Sign out of all devices</strong>{" "}
+                asks first, then signs you out here and on every other phone or computer.
               </>
             ),
           },
@@ -142,9 +146,9 @@ function AccountDoc() {
             name: "Usage this month",
             body: (
               <>
-                On Settings, Account: what your AI calls have cost since the first of the month,
-                against your monthly cap (<em>$12.40 spent of a $50 monthly cap</em>, or{" "}
-                <em>no monthly cap set</em>), with a link to Budgets.
+                What your AI calls have cost since the first of the month, against your monthly cap
+                (<em>$12.40 spent of a $50 monthly cap</em>, or <em>no monthly cap set</em>), with a
+                link to Budgets.
               </>
             ),
           },
@@ -154,7 +158,7 @@ function AccountDoc() {
       <H2 id="budgets">Budgets</H2>
       <P>
         Spend controls live at <DocLink to="/docs/budgets">Budgets</DocLink> (AI Budgets, in the
-        sidebar), not on the account page. They cover the AI calls <em>you</em> make:
+        sidebar), not in Settings. They cover the AI calls <em>you</em> make:
       </P>
       <FieldList
         items={[

@@ -114,6 +114,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 - { name: GOTRUE_JWT_EXP, value: "3600" }
 - { name: GOTRUE_EXTERNAL_EMAIL_ENABLED, value: "true" }
 - { name: GOTRUE_MAILER_AUTOCONFIRM, value: {{ .Values.supabase.mailerAutoconfirm | quote }} }
+- { name: GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD, value: "true" }
 {{- with .Values.supabase.smtp }}
 {{- if .host }}
 - { name: GOTRUE_SMTP_HOST, value: {{ .host | quote }} }

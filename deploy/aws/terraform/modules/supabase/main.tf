@@ -49,6 +49,9 @@ locals {
     { name = "GOTRUE_JWT_EXP", value = "3600" },
     { name = "GOTRUE_EXTERNAL_EMAIL_ENABLED", value = "true" },
     { name = "GOTRUE_MAILER_AUTOCONFIRM", value = tostring(var.mailer_autoconfirm) },
+    # A signed-in person changes their password only with the current one
+    # (src/lib/accountSecurity.ts); a reset-link session is let through.
+    { name = "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD", value = "true" },
     ], var.smtp == null ? [] : [
     { name = "GOTRUE_SMTP_HOST", value = var.smtp.host },
     { name = "GOTRUE_SMTP_PORT", value = tostring(var.smtp.port) },
