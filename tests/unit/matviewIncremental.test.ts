@@ -3,6 +3,11 @@
 // `lake`, as the app attaches its own), so what is asserted is what the engine
 // did. Only the app's own database, the audit log and Sheets are stood in for.
 //
+// Each group states a one-minute budget: its test bodies run SQL on that real
+// DuckLake, several refreshes each, and under the whole suite one of them
+// passed the 20 s default (2026-12-15, the join test; it passes alone in
+// seconds). A real hang still fails, at a minute (see vitest.config.ts).
+//
 // Every refresh is checked against the view's own query run fresh: an
 // incremental refresh that is faster but wrong would be worse than none.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -105,7 +110,7 @@ afterAll(() => {
   }
 });
 
-describe("a filtered view over one table", () => {
+describe("a filtered view over one table", { timeout: 60_000 }, () => {
   const v = view(
     "11111111-1111-1111-1111-111111111111",
     "big_eu",
@@ -167,7 +172,7 @@ describe("a filtered view over one table", () => {
   });
 });
 
-describe("a view whose literals are past what a double holds", () => {
+describe("a view whose literals are past what a double holds", { timeout: 60_000 }, () => {
   it("appends against the exact number, not its rounding", async () => {
     // 9007199254740993 rounds to ...992 as a double: printed back from a
     // rounded tree, the appended rows would be the wrong ones.
@@ -191,7 +196,7 @@ describe("a view whose literals are past what a double holds", () => {
   });
 });
 
-describe("a view that aggregates or joins", () => {
+describe("a view that aggregates or joins", { timeout: 60_000 }, () => {
   const agg = view(
     "22222222-2222-2222-2222-222222222222",
     "by_region",
@@ -220,7 +225,7 @@ describe("a view that aggregates or joins", () => {
   });
 });
 
-describe("a view whose answer can change by itself", () => {
+describe("a view whose answer can change by itself", { timeout: 60_000 }, () => {
   it("is rebuilt every time when it calls now() or random()", async () => {
     for (const [id, sql] of [
       [
