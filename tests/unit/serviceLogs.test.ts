@@ -22,7 +22,7 @@ import {
 } from "@/lib/logsQueries";
 import { METRIC_WINDOWS } from "@/lib/metricsQueries";
 import { serviceLabel } from "@/lib/metricsHistory";
-import { NO_LOGS_STORE, readLogServices, readLogs } from "@/utils/logsStore.server";
+import { NO_LOGS_STORE, readLogServices, readLogVolume, readLogs } from "@/utils/logsStore.server";
 
 const TAIL = ` | sort by (_time desc) limit ${LOG_PAGE} | fields _time, _msg, service, stream, component, level`;
 
@@ -204,6 +204,34 @@ describe("reading the store", () => {
     expect(r).toEqual({ ok: true, services: ["agentswarms", "docgen"] });
   });
 
+  it("counts each service's lines for the overview, from the same question", async () => {
+    // Every line, not "errors": most services here write no level, and some
+    // write every line to standard error (measured on 8080: 6 lines with a
+    // level in a day, and half of all lines on standard error).
+    process.env.LOGS_STORE_URL = "http://logs:9428";
+    const r = await readLogVolume("1h", {
+      fetcher: (async () =>
+        new Response(
+          JSON.stringify({
+            values: [
+              { value: "docgen", hits: 282 },
+              { value: "", hits: 9 },
+              { value: "minio", hits: 492 },
+              { value: "metrics" },
+            ],
+          }),
+        )) as unknown as typeof fetch,
+    });
+    expect(r).toEqual({
+      ok: true,
+      services: [
+        { service: "minio", lines: 492 },
+        { service: "docgen", lines: 282 },
+        { service: "metrics", lines: 0 },
+      ],
+    });
+  });
+
   it("says in words when the store is down, slow or refuses", async () => {
     process.env.LOGS_STORE_URL = "http://logs:9428";
     const down = await readLogs(
@@ -244,6 +272,10 @@ describe("the server functions behind it", () => {
   const src = readFileSync("src/utils/monitoring.functions.ts", "utf8");
   const logs = src.slice(
     src.indexOf("export const serviceLogs"),
+    src.indexOf("export const logVolume"),
+  );
+  const volume = src.slice(
+    src.indexOf("export const logVolume"),
     src.indexOf("export const logServices"),
   );
   const services = src.slice(src.indexOf("export const logServices"));
@@ -251,6 +283,7 @@ describe("the server functions behind it", () => {
   it("are for superadmins, like the rest of the page", () => {
     for (const [fn, reads] of [
       [logs, "readLogs("],
+      [volume, "readLogVolume("],
       [services, "readLogServices("],
     ] as const) {
       expect(fn).toContain("const guard = await requireSuperadmin(data.access_token);");

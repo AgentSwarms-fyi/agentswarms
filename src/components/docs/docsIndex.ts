@@ -382,7 +382,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "/analytics/observability",
       "/audit",
-      "/monitoring?tab=health",
+      "/monitoring",
+      "/monitoring?tab=overview",
       "/traces",
       "AUDIT_ARCHIVE_ON_PURGE",
       "ENFORCE_BUDGET_CAP",
@@ -394,6 +395,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "audit.retention_purge",
       "audit_events",
       "execution_traces",
+      "health",
       "logs",
       "model.call",
       "pricing_missing",
@@ -430,6 +432,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "monitoring",
         "text": "Service monitoring",
         "level": 2
+      },
+      {
+        "id": "monitoring-overview",
+        "text": "The overview",
+        "level": 3
       },
       {
         "id": "monitoring-usage",

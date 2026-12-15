@@ -65,7 +65,8 @@ function clock(t: number): string {
   return new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-function Sparkline({ points, label }: { points: [number, number][]; label: string }) {
+/** A line of one figure over time, its newest point marked. Shared with the overview. */
+export function Sparkline({ points, label }: { points: [number, number][]; label: string }) {
   const w = 120;
   const h = 28;
   if (points.length === 0) return <span className="text-xs text-muted-foreground">—</span>;

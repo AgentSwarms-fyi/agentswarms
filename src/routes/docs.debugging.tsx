@@ -347,6 +347,12 @@ returns different data today than when the answer was given`}</Code>
             body: "One model.",
           },
           {
+            name: "Status",
+            default: "All statuses",
+            limits: "Failed, Stopped or Succeeded",
+            body: "What the call ended as. A chat turn is listed when it, or any call it made using tools, ended so, with that call under it. The address carries it with the date range: /traces?status=error&range=1d lists the last day's failed calls, which is where Observability → Monitoring → Overview opens its failed AI calls, and a reload keeps what you picked.",
+          },
+          {
             name: "Date range",
             default: "Last 90 days",
             limits: "Last 24h, 7 days, 30 days or 90 days",

@@ -39,10 +39,11 @@ function tabBody(label: string): string {
 }
 
 describe("one tab per question, in triage order", () => {
-  it("has seven tabs: the machines, what ran, who did what, what is stored", () => {
+  it("has eight tabs: the overview, the machines, what ran, who did what, what is stored", () => {
     // Traces, swarm traces and the audit log were pages of the Observability
     // group until the user asked for them as tabs here (2026-12-15).
     expect(MONITORING_NAV.map((t) => t.label)).toEqual([
+      "Overview",
       "Health",
       "Usage",
       "Service logs",
@@ -51,8 +52,9 @@ describe("one tab per question, in triage order", () => {
       "Audit log",
       "Stored data",
     ]);
-    expect(MONITORING_TABS).toEqual(["health", "usage", "logs", "storage"]);
+    expect(MONITORING_TABS).toEqual(["overview", "health", "usage", "logs", "storage"]);
     expect(MONITORING_TABS.map((t) => MONITORING_TAB_LABELS[t])).toEqual([
+      "Overview",
       "Health",
       "Usage",
       "Service logs",
@@ -61,19 +63,26 @@ describe("one tab per question, in triage order", () => {
   });
 
   it("shows the machine tabs to a superadmin only; the rest to everyone", () => {
-    expect(monitoringNavFor(false).map((t) => t.id)).toEqual(["traces", "swarms", "audit"]);
-    expect(monitoringNavFor(true)).toHaveLength(7);
+    expect(monitoringNavFor(false).map((t) => t.id)).toEqual([
+      "overview",
+      "traces",
+      "swarms",
+      "audit",
+    ]);
+    expect(monitoringNavFor(true)).toHaveLength(8);
     // The three are pages at their own addresses, so every link still works.
-    expect(
-      MONITORING_NAV.filter((t) => !t.superadminOnly).map((t) => ("to" in t ? t.to : null)),
-    ).toEqual(["/traces", "/analytics/observability", "/audit"]);
+    expect(MONITORING_NAV.flatMap((t) => ("to" in t ? [t.to] : []))).toEqual([
+      "/traces",
+      "/analytics/observability",
+      "/audit",
+    ]);
   });
 
-  it("opens an unknown or missing tab on Health, never on nothing", () => {
+  it("opens an unknown or missing tab on Overview, never on nothing", () => {
     expect(monitoringTabFrom("logs")).toBe("logs");
     expect(monitoringTabFrom("storage")).toBe("storage");
     for (const bad of [undefined, null, "", "Logs", "system", "traces", 3, ["logs"]]) {
-      expect(monitoringTabFrom(bad), String(bad)).toBe("health");
+      expect(monitoringTabFrom(bad), String(bad)).toBe("overview");
     }
   });
 
@@ -116,7 +125,9 @@ describe("one tab per question, in triage order", () => {
   it("counts services needing attention on the Health tab's label, from any tab", () => {
     // Health is read whichever tab is open, so a service going down shows
     // while someone reads logs; the count has words for a screen reader.
-    expect(page).toContain("health={{ count: unhealthy.length, anyDown }}");
+    expect(page).toContain(
+      "health={isSuperadmin ? { count: unhealthy.length, anyDown } : undefined}",
+    );
     expect(header).toContain('t.id === "health" && health && health.count > 0');
     expect(header).toContain('className="sr-only"');
     expect(header).toContain("health.anyDown");

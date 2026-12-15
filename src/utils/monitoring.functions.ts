@@ -319,6 +319,23 @@ export const serviceLogs = createServerFn({ method: "POST" })
     return readLogs(filters);
   });
 
+/** Lines each service wrote in a range, for the overview's Service logs tile. */
+export const logVolume = createServerFn({ method: "POST" })
+  .validator((i: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        window: z.enum(LOG_WINDOWS, { message: "Time range: pick one of the ranges on the page." }),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data }) => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) throw new Error(guard.error);
+    const { readLogVolume } = await import("@/utils/logsStore.server");
+    return readLogVolume(data.window);
+  });
+
 /** The services with lines in a range, for the logs' service picker. */
 export const logServices = createServerFn({ method: "POST" })
   .validator((i: unknown) =>

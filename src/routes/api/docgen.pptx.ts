@@ -22,7 +22,7 @@ import type { PptxPlan } from "@/lib/docGen/types";
 import { reviewDeck, slideImages } from "@/utils/deckReview.server";
 import { publicConfig } from "@/lib/publicConfig";
 
-/** One LibreOffice render of a deck, slide images included when asked for. */
+/** One render of a deck, slide images included when asked for. */
 const RENDER_TIMEOUT_MS = 90_000;
 
 type Rendered = { pptx_base64: string; thumb?: string | null; images?: unknown };

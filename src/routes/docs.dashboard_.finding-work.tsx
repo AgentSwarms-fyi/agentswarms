@@ -138,10 +138,11 @@ function DashboardFindingDoc() {
         ]}
       />
       <P>
-        <strong>Monitoring</strong> is one page with a tab for each question: Traces, Swarm traces
-        and Audit log for everyone, and Health, Usage, Service logs and Stored data, which report on
-        the machines, for superadmins. Searching for a tab by name (&ldquo;traces&rdquo;,
-        &ldquo;audit log&rdquo;) opens it.
+        <strong>Monitoring</strong> is one page with a tab for each question. It opens on Overview,
+        what needs attention and a figure per tab; Overview, Traces, Swarm traces and Audit log are
+        for everyone, and Health, Usage, Service logs and Stored data, which report on the machines,
+        for superadmins. Searching for a tab by name (&ldquo;traces&rdquo;, &ldquo;audit log&rdquo;)
+        opens it.
       </P>
       <P>
         A group opens and closes when you press its name, and this browser remembers which ones you

@@ -171,11 +171,12 @@ describe("the builder applies it, and does not do it silently", () => {
   });
 });
 
-describe("the Deep renderer does not hand LibreOffice value-less cells", () => {
+describe("the Deep renderer writes no value-less cells", () => {
   // The client plan can be perfect and the file still come out wrong. openpyxl
-  // wrote the totals row correctly; the LibreOffice recalc round-trip then
-  // collapsed the run of styled-but-empty cells and dragged the next formula
-  // left. Measured in the container, same plan, recalc on vs off:
+  // wrote the totals row correctly; the LibreOffice recalc round-trip the
+  // service used until 2026-12-15 then collapsed the run of styled-but-empty
+  // cells and dragged the next formula left. Measured in the container, same
+  // plan, recalc on vs off:
   //
   //   recalc=False   H4 =SUM(H2:H3)      recalc=True   B4 =SUM(H2:H3)
   //

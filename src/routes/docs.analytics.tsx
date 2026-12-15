@@ -254,8 +254,12 @@ function AnalyticsDoc() {
       <H2 id="swarm-observability">Swarm observability</H2>
       <P>
         Swarm runs get their own deep-inspection view at{" "}
-        <DocLink to="/docs/debugging">Observability → Monitoring → Swarm traces</DocLink>. Opening a
-        run shows three tabs:
+        <DocLink to="/docs/debugging">Observability → Monitoring → Swarm traces</DocLink>. It lists
+        the runs begun in the last 30 days, newest first. Its <strong>Status</strong> filter
+        (Failed, Waiting for an approval, Running, Succeeded) is part of the question asked of the
+        database, so the count in the title stays exact past the 200 runs listed, and the address
+        carries it: <C>/analytics/observability?status=suspended</C> lists the runs waiting for a
+        decision. Opening a run shows three tabs:
       </P>
       <FieldList
         items={[
@@ -292,15 +296,19 @@ function AnalyticsDoc() {
       <H2 id="monitoring">Service monitoring</H2>
       <P>
         <strong>Observability → Monitoring</strong> is one page with a tab for each question, in the
-        order you would ask them in an incident: what is down, what it used, what it wrote, what
-        ran, who did what, and what is stored. Traces, Swarm traces and Audit log are
-        everyone&rsquo;s. Health, Usage, Service logs and Stored data are for superadmins only,
-        because they report hostnames, container limits and which internal services exist; anyone
-        else opening Monitoring starts on Traces.
+        order you would ask them in an incident: everything at a glance, then what is down, what it
+        used, what it wrote, what ran, who did what, and what is stored. It opens on Overview.
+        Overview, Traces, Swarm traces and Audit log are everyone&rsquo;s. Health, Usage, Service
+        logs and Stored data are for superadmins only, because they report hostnames, container
+        limits and which internal services exist; anyone else asking for one is shown Overview.
       </P>
       <Table
         headers={["Tab", "What it shows"]}
         rows={[
+          [
+            "Overview",
+            "What needs attention, then one tile per tab with the figure behind it, each opening its tab. See The overview below.",
+          ],
           [
             "Health",
             "This replica, now, then Services: one row per service (the app, Supabase and every optional container) with its status, response time and the address that answered. When services need attention, their number is on the tab's label, red when one is down and amber when one answers badly, so it shows from any tab.",
@@ -333,14 +341,15 @@ function AnalyticsDoc() {
       />
       <P>
         Each tab has its own address, so a link or a bookmark opens it and a reload stays on it: the
-        machine tabs are <C>/monitoring?tab=health</C>, <C>usage</C>, <C>logs</C> and <C>storage</C>
-        , and Traces, Swarm traces and Audit log keep the addresses they had as pages of their own (
-        <C>/traces</C>, <C>/analytics/observability</C>, <C>/audit</C>), so older links still open
-        them. Searching for a tab by name (Ctrl K, &ldquo;audit log&rdquo;) opens it, and Traces is
-        found by its old name, Traces &amp; Logs, too. Among the machine tabs, one keeps its choices
-        while you look at another: the service picked in Service logs, the lines paged back to, the
-        chart picked in Usage. A tab that is not shown asks nothing; Usage reads its charts again
-        when you come back to it, and Service logs does when Live is on.
+        page&rsquo;s own tabs are <C>/monitoring?tab=overview</C> (what <C>/monitoring</C> opens),{" "}
+        <C>health</C>, <C>usage</C>, <C>logs</C> and <C>storage</C>, and Traces, Swarm traces and
+        Audit log keep the addresses they had as pages of their own (<C>/traces</C>,{" "}
+        <C>/analytics/observability</C>, <C>/audit</C>), so older links still open them. Searching
+        for a tab by name (Ctrl K, &ldquo;audit log&rdquo;) opens it, and Traces is found by its old
+        name, Traces &amp; Logs, too. Among the machine tabs, one keeps its choices while you look
+        at another: the service picked in Service logs, the lines paged back to, the chart picked in
+        Usage. A tab that is not shown asks nothing; Usage reads its charts again when you come back
+        to it, and Service logs does when Live is on.
       </P>
       <Table
         headers={["On Health", "What it shows"]}
@@ -367,6 +376,76 @@ function AnalyticsDoc() {
         The view refreshes every 15 seconds while open (toggleable), and each probe reports what the
         service itself says — the document renderer&rsquo;s LibreOffice availability, for instance,
         appears alongside its status rather than being assumed from the fact that it answered.
+      </P>
+
+      <H3 id="monitoring-overview">The overview</H3>
+      <P>
+        <strong>Overview</strong> answers the first question anyone opening Monitoring has: is
+        anything wrong, and where do I look? It lists what needs attention first, then one tile per
+        tab with that tab&rsquo;s headline figure. Each item opens its tab on the rows it counted
+        (the failed calls of the last day, the failed runs, the runs waiting), and each tile opens
+        its tab.
+      </P>
+      <Shot
+        src="/docs-shots/analytics/monitoring-overview.png"
+        alt="Monitoring opened on its Overview tab: Needs attention lists 2 swarm runs failed in the last 24 hours and 1 AI call failed (red) and 44 swarm runs waiting for an approval (amber), each with Open; then tiles for Health (16 of 16 services healthy), Usage (0.13 cores now with the last hour as a line, 1.7 GB of memory), Service logs (1,029 lines from 6 services in the last hour) and Traces (17 AI calls in the last 24 hours, 1 failed, $0.01)"
+        width={768}
+        height={682}
+        caption="Observability → Monitoring → Overview. Each line and each tile opens the tab behind it."
+      />
+      <Table
+        headers={["Needs attention", "When it is listed"]}
+        rows={[
+          [
+            "Services down or answering badly",
+            "A service is down (red), or answers wrongly or too slowly (amber). Superadmins only, from the same checks as Health.",
+          ],
+          ["Swarm runs that failed", "Runs that ended in an error in the last 24 hours (red)."],
+          ["AI calls that failed", "Calls that ended in an error in the last 24 hours (red)."],
+          [
+            "Swarm runs waiting for an approval",
+            "Runs paused for a person's decision, begun in the last 30 days, as Swarm traces lists them (amber).",
+          ],
+        ]}
+      />
+      <P>
+        With none of these it says nothing needs attention, and it says so only once every figure it
+        rests on has been read; when one could not be read it says that instead. The volume of
+        service logs is not listed: most services here write no level, and some write every line to
+        standard error, so neither would say anything was wrong.
+      </P>
+      <Table
+        headers={["Tile", "What it counts"]}
+        rows={[
+          ["Health", "Services healthy out of all checked, now (superadmins)."],
+          [
+            "Usage",
+            "CPU of every container now, with the last hour as a line, and memory (superadmins).",
+          ],
+          [
+            "Service logs",
+            "Lines every platform service wrote in the last hour, and which wrote most (superadmins).",
+          ],
+          [
+            "Traces",
+            "AI calls in the last 24 hours, how many failed, and their cost when every call of the day was read.",
+          ],
+          [
+            "Swarm traces",
+            "Swarm runs in the last 24 hours, how many failed, and how many wait for an approval.",
+          ],
+          [
+            "Audit log",
+            "Events in the last 24 hours: everyone's for a superadmin, your own for anyone else.",
+          ],
+          ["Stored data", "What this workspace holds in columnar form (superadmins)."],
+        ]}
+      />
+      <P>
+        Each figure is read the way its own tab reads it, so the tab it opens will not contradict
+        it. One that could not be read shows a dash and the reason, never 0. The overview follows
+        the page&rsquo;s <strong>Refresh</strong> button and, with <strong>Auto-refresh</strong> on,
+        reads again every minute while it is the tab shown.
       </P>
 
       <H3 id="monitoring-usage">Usage over time</H3>

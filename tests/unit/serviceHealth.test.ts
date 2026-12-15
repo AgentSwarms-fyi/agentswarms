@@ -164,13 +164,15 @@ describe("monitoring access", () => {
     expect(src).toContain("if (!guard.ok) throw new Error(guard.error)");
   });
 
-  it("the page shows its machine tabs to superadmins only, and anyone else Traces", () => {
+  it("the page shows its machine tabs to superadmins only, and anyone else the Overview", () => {
     // Monitoring is everyone's since it moved under Observability (2026-12-15);
-    // these four tabs are not: the server functions refuse, and the page sends
-    // anyone else to Traces once their roles are read.
+    // these four tabs are not: the server functions refuse, and the page shows
+    // anyone else asking for one the Overview, once their roles are read.
     const page = readFileSync(resolve("src/routes/_authenticated/monitoring.tsx"), "utf-8");
     expect(page).toContain("const { isSuperadmin, loading: iamLoading } = useIamState();");
-    expect(page).toContain('if (!isSuperadmin) return <Navigate to="/traces" replace />;');
+    expect(page).toContain(
+      'if (!isSuperadmin && isMachineTab(tab)) return <Navigate to="/monitoring" replace />;',
+    );
   });
 });
 

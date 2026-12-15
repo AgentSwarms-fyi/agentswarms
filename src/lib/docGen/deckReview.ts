@@ -79,7 +79,7 @@ export function applyDeckFixes(plan: PptxPlan, fixes: DeckFix[]): boolean {
     const s = slides[fix.slide - 1];
     if (!s) continue;
     // A fix that leaves the slide as it was is not a change: re-rendering an
-    // identical deck only costs the caller another LibreOffice run.
+    // identical deck only costs the caller another render of its slides.
     if (fix.action === "shrink_title" && s.title) {
       const title = s.title.slice(0, 70);
       if (title !== s.title) {

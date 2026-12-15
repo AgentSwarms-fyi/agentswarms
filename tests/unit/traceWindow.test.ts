@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { runNoun } from "@/lib/statusFilters";
 import {
   runStepsCaveat,
   catalogueCaveat,
@@ -228,8 +229,11 @@ describe("the same sentence for a list that is not traces (module 22)", () => {
     // The RENDERED branch, not the mere presence of the call: a mutant that
     // put `${runs.length} swarm runs` in front of it left "countHeadline("
     // in the file and printed the bare row count anyway.
-    expect(src).toContain("            : countHeadline(");
-    expect(src).toContain('{ one: "swarm run", many: "swarm runs" }');
+    expect(src).toContain(
+      "                : countHeadline({ fetched: runs.length, total: exactTotal }, runNoun(status))}",
+    );
+    // The noun follows the Status filter; unfiltered it is plain swarm runs.
+    expect(runNoun(undefined)).toEqual({ one: "swarm run", many: "swarm runs" });
     // A failed count must not fail the page, but then the label may only claim
     // what it holds.
     expect(src).toContain("setExactTotal(countError ? rows.length : (exact ?? rows.length));");

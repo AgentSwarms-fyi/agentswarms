@@ -181,8 +181,15 @@ export type DocxPlan = { title: string; blocks: DocxBlock[] };
 // ── Excel ─────────────────────────────────────────────────────────────────────
 // A cell is a literal value or an editable formula (Excel A1 syntax, no leading
 // "="), so a totals row like { formula: "SUM(B2:B10)" } stays live in the sheet.
-// A formula cell may carry an optional Excel number-format string (e.g. currency).
-export type XlsxCell = string | number | boolean | null | { formula: string; format?: string };
+// A formula cell may carry an optional Excel number-format string (e.g. currency),
+// and the value the app's spreadsheet engine computed for it (xlsxValues.ts), which
+// the Deep renderer stores beside the formula for viewers that do not calculate.
+export type XlsxCell =
+  | string
+  | number
+  | boolean
+  | null
+  | { formula: string; format?: string; value?: number | string | boolean };
 
 /**
  * A sheet the LLM authored with literal values (used when there's no table to

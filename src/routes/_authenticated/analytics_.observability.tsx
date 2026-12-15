@@ -1,8 +1,8 @@
 import { TitleCount } from "@/components/PageHeader";
 import { MonitoringHeader } from "@/components/monitoring/MonitoringHeader";
 import { formatUsd } from "@/lib/usd";
-import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { listClaim, UNKNOWN_COUNT } from "@/lib/listClaim";
 import { countHeadline, windowComplete } from "@/lib/traceWindow";
 import { SWARM_TRACES_DESCRIPTION } from "@/lib/swarmRunsKept";
@@ -19,10 +19,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  RUN_STATUSES,
+  RUN_STATUS_LABELS,
+  runNoun,
+  runSearchFrom,
+  runsEmptyText,
+} from "@/lib/statusFilters";
 import { format } from "date-fns";
 import { QualityTrends } from "@/components/observability/QualityTrends";
 
 export const Route = createFileRoute("/_authenticated/analytics_/observability")({
+  // ?status= sets the Status filter, so Monitoring → Overview's "2 swarm runs
+  // failed" and "44 are waiting for an approval" open on those runs.
+  validateSearch: runSearchFrom,
   component: ObservabilityList,
   head: () => ({ meta: [{ title: "Swarm traces — Monitoring — AgentSwarms" }] }),
 });
@@ -50,28 +67,46 @@ function ObservabilityList() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const location = useLocation();
   const isDetailRoute = location.pathname.startsWith("/analytics/observability/");
+  const { status } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const setStatus = (v: string) =>
+    void navigate({
+      search: (prev) => ({ ...prev, status: runSearchFrom({ status: v }).status }),
+      replace: true,
+      resetScroll: false,
+    });
 
   const [exactTotal, setExactTotal] = useState(0);
+  // Which read is current: a slower answer for the filter before is dropped.
+  const asked = useRef(0);
   useEffect(() => {
     if (!user) return;
+    const ask = ++asked.current;
     void (async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString();
       // The exact count for the same window, read before the rows. Without it
       // the header presents the first page as the population — "200 swarm
       // runs" to an account that made a thousand this month, which is the
       // defect this page's sibling (/traces) already fixed.
-      const { count: exact, error: countError } = await supabase
+      // The Status filter is part of the question, not a pass over the 200
+      // rows read, so its count is exact past them too.
+      let countQuery = supabase
         .from("swarm_runs")
         .select("id", { count: "exact", head: true })
         .gte("started_at", since);
-      const { data, error } = await supabase
+      let rowsQuery = supabase
         .from("swarm_runs")
         .select(
           "id, swarm_name, status, started_at, finished_at, total_latency_ms, total_tokens_in, total_tokens_out, total_cost_usd, step_count, error_count",
         )
-        .gte("started_at", since)
-        .order("started_at", { ascending: false })
-        .limit(200);
+        .gte("started_at", since);
+      if (status) {
+        countQuery = countQuery.eq("status", status);
+        rowsQuery = rowsQuery.eq("status", status);
+      }
+      const { count: exact, error: countError } = await countQuery;
+      const { data, error } = await rowsQuery.order("started_at", { ascending: false }).limit(200);
+      if (ask !== asked.current) return; // the filter changed while this was read
       if (error) {
         setLoadError(error.message);
         setRuns([]);
@@ -84,7 +119,7 @@ function ObservabilityList() {
       // a perfect label — but then the label claims only what it holds.
       setExactTotal(countError ? rows.length : (exact ?? rows.length));
     })();
-  }, [user]);
+  }, [user, status]);
 
   if (isDetailRoute) return <Outlet />;
 
@@ -116,10 +151,7 @@ function ObservabilityList() {
             <TitleCount>
               {claim.message === "error"
                 ? `${UNKNOWN_COUNT} swarm runs`
-                : countHeadline(
-                    { fetched: runs.length, total: exactTotal },
-                    { one: "swarm run", many: "swarm runs" },
-                  )}
+                : countHeadline({ fetched: runs.length, total: exactTotal }, runNoun(status))}
             </TitleCount>
           }
         />
@@ -144,6 +176,22 @@ function ObservabilityList() {
       </div>
 
       <QualityTrends />
+
+      <div className="flex items-center gap-2">
+        <Select value={status ?? "all"} onValueChange={setStatus}>
+          <SelectTrigger aria-label="Status" className="h-9 w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {RUN_STATUSES.map((st) => (
+              <SelectItem key={st} value={st}>
+                {RUN_STATUS_LABELS[st]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <Card>
         <Table>
@@ -180,7 +228,7 @@ function ObservabilityList() {
             {claim.message === "empty" && (
               <TableRow>
                 <TableCell colSpan={8} className="text-center text-sm text-muted-foreground py-8">
-                  No swarm runs yet. Execute a swarm from the Swarms canvas to see traces here.
+                  {runsEmptyText(status)}
                 </TableCell>
               </TableRow>
             )}

@@ -53,7 +53,7 @@ function SelfHostingOperationsPage() {
 
       <Shot
         src="/docs-shots/operations/monitoring.png"
-        alt="Observability → Monitoring on its Health tab, with the Usage, Service logs, Traces, Swarm traces, Audit log and Stored data tabs beside it: one line for this replica (its name, web node, 2 workers, disk 129 GB of 1007 GB, the app process at 285 MB with its heap, and the load on 8 cores), then the Services list, starting with the Application server, healthy"
+        alt="Observability → Monitoring on its Health tab, between Overview and the Usage, Service logs, Traces, Swarm traces, Audit log and Stored data tabs: one line for this replica (its name, web node, 2 workers, disk 129 GB of 1007 GB, the app process at 309 MB with its heap, and the load on 8 cores), then the Services list, starting with the Application server, healthy"
         width={768}
         height={385}
         caption="Observability → Monitoring, the Health tab. Behind a load balancer the line at the top describes the replica that answered, not the fleet; the Usage tab covers every container."

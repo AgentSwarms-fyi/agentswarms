@@ -3004,9 +3004,10 @@ deployment complete?" a question with a checkable answer rather than a
 matter of which pieces you chose. The
 in-app **Observability → Monitoring** page answers it on its **Health** tab: one row
 per service with its status, response time and the address that answered,
-plus the machine running the app. Its other tabs are **Usage** (every
-container's CPU, memory and network over time), **Logs** (every platform
-service's output) and **Stored data**. The tab is in the address, so
+plus the machine running the app. It opens on **Overview** (what needs
+attention, and a figure per tab); its other machine tabs are **Usage** (every
+container's CPU, memory and network over time), **Service logs** (every
+platform service's output) and **Stored data**. The tab is in the address, so
 `/monitoring?tab=logs` opens the logs, and the number of services needing
 attention is on the Health tab's label whichever tab is open.
 

@@ -36,7 +36,8 @@ import {
   servicesSummary,
   stalenessNotice,
 } from "@/lib/serviceHealth";
-import { monitoringTabFrom, type MonitoringTab } from "@/lib/monitoringTabs";
+import { isMachineTab, monitoringTabFrom, type MonitoringTab } from "@/lib/monitoringTabs";
+import { MonitoringOverview } from "@/components/monitoring/MonitoringOverview";
 import { serviceHealth, systemMetrics } from "@/utils/monitoring.functions";
 
 export const Route = createFileRoute("/_authenticated/monitoring")({
@@ -52,6 +53,7 @@ const REFRESH_MS = 15_000;
 
 /** What the open tab is for, under the page's title. */
 const TAB_DESCRIPTIONS: Record<MonitoringTab, string> = {
+  overview: "Everything at a glance: what needs attention, and the figure behind each tab.",
   health: "Whether every service in this deployment is up, and the machine that answered.",
   usage: "What every container of this install used, over time.",
   logs: "What every platform service wrote, newest first.",
@@ -288,11 +290,12 @@ function MonitoringPage() {
 
   if (!user) return null;
 
-  // Traces, swarm traces and the audit log are everyone's; these four tabs
-  // report on the machines. Asked only once the roles are read, so a
-  // superadmin is never sent away while they load.
+  // Overview, traces, swarm traces and the audit log are everyone's; the four
+  // machine tabs are a superadmin's, and anyone else asking for one is shown
+  // Overview. Asked only once the roles are read, so a superadmin is never
+  // sent away while they load.
   if (iamLoading) return null;
-  if (!isSuperadmin) return <Navigate to="/traces" replace />;
+  if (!isSuperadmin && isMachineTab(tab)) return <Navigate to="/monitoring" replace />;
 
   const memPct = metrics ? pct(metrics.memory.usedBytes, metrics.memory.totalBytes) : null;
   const diskPct = metrics?.disk ? pct(metrics.disk.usedBytes, metrics.disk.totalBytes) : null;
@@ -310,7 +313,7 @@ function MonitoringPage() {
       <MonitoringHeader
         current={tab}
         description={TAB_DESCRIPTIONS[tab]}
-        health={{ count: unhealthy.length, anyDown }}
+        health={isSuperadmin ? { count: unhealthy.length, anyDown } : undefined}
         actions={
           <>
             <div className="flex items-center gap-2">
@@ -353,8 +356,26 @@ function MonitoringPage() {
           figure below it. */}
       {staleNote && <p className="mb-4 text-xs text-muted-foreground">{staleNote}</p>}
 
-      <section aria-label="Health" hidden={tab !== "health"} className="space-y-5">
-        {/* WHOSE numbers these are.
+      {/* Everyone's first tab: drawn once opened, then kept, like Usage. */}
+      <section aria-label="Overview" hidden={tab !== "overview"}>
+        {isOpened("overview") && (
+          <MonitoringOverview
+            token={token}
+            userId={user?.id}
+            isSuperadmin={isSuperadmin}
+            services={services}
+            servicesError={error !== null}
+            auto={auto}
+            refreshKey={refreshKey}
+            active={tab === "overview"}
+          />
+        )}
+      </section>
+
+      {isSuperadmin && (
+        <>
+          <section aria-label="Health" hidden={tab !== "health"} className="space-y-5">
+            {/* WHOSE numbers these are.
               Behind a load balancer or a Kubernetes Service, each refresh can be
               answered by a different replica, and the figures below belong to that
               one alone. Without naming it, CPU appears to jump about when it is
@@ -363,123 +384,126 @@ function MonitoringPage() {
               name, so this doubles as "which pod am I looking at".
               With a metrics store that answers, the Usage tab draws CPU and memory
               for every container, so one line stands in for the four cards. */}
-        {metrics && metrics.history !== "up" ? (
-          <div>
-            <p className="mb-3 text-[11px] text-muted-foreground">
-              Reporting from <span className="font-mono text-foreground">{metrics.hostname}</span> ·{" "}
-              {metrics.role} node · {metrics.workers} worker
-              {metrics.workers === 1 ? "" : "s"}
-              {metrics.workers > 1 && " sharing this instance's memory"}. Behind a load balancer
-              these figures describe the replica that answered, not the fleet.
-            </p>
+            {metrics && metrics.history !== "up" ? (
+              <div>
+                <p className="mb-3 text-[11px] text-muted-foreground">
+                  Reporting from{" "}
+                  <span className="font-mono text-foreground">{metrics.hostname}</span> ·{" "}
+                  {metrics.role} node · {metrics.workers} worker
+                  {metrics.workers === 1 ? "" : "s"}
+                  {metrics.workers > 1 && " sharing this instance's memory"}. Behind a load balancer
+                  these figures describe the replica that answered, not the fleet.
+                </p>
 
-            {/* Hardware */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Gauge
-                icon={Cpu}
-                label="CPU"
-                percent={cpuPct}
-                primary={cpuPct === null ? "—" : `${cpuPct.toFixed(0)}%`}
-                secondary={`${metrics.cpu.cores} core${metrics.cpu.cores === 1 ? "" : "s"}${
-                  metrics.cpu.limitCores ? ` · limit ${metrics.cpu.limitCores.toFixed(2)}` : ""
-                } · load ${metrics.cpu.load.map((l) => l.toFixed(2)).join(" ")}`}
-              />
-              <Gauge
-                icon={MemoryStick}
-                label="Memory"
-                percent={memPct}
-                primary={`${formatBytes(metrics.memory.usedBytes)} / ${formatBytes(metrics.memory.totalBytes)}`}
-                secondary={
-                  metrics.memory.source === "cgroup"
-                    ? "container limit"
-                    : "host memory (no container limit set)"
-                }
-              />
-              <Gauge
-                icon={HardDrive}
-                label="Disk"
-                percent={diskPct}
-                primary={
-                  metrics.disk
-                    ? `${formatBytes(metrics.disk.usedBytes)} / ${formatBytes(metrics.disk.totalBytes)}`
-                    : "—"
-                }
-                secondary={metrics.disk ? metrics.disk.path : "not reported on this platform"}
-              />
-              <Gauge
-                icon={Server}
-                label="App process"
-                percent={null}
-                primary={formatBytes(metrics.process.rssBytes)}
-                secondary={`heap ${formatBytes(metrics.process.heapUsedBytes)} / ${formatBytes(
-                  metrics.process.heapTotalBytes,
-                )} · up ${formatUptime(metrics.uptimeSeconds)}`}
-              />
-            </div>
-            {metrics.history === "down" && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                The metrics store did not answer, so Usage has no history to draw. These are this
-                replica&apos;s figures now.
-              </p>
+                {/* Hardware */}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Gauge
+                    icon={Cpu}
+                    label="CPU"
+                    percent={cpuPct}
+                    primary={cpuPct === null ? "—" : `${cpuPct.toFixed(0)}%`}
+                    secondary={`${metrics.cpu.cores} core${metrics.cpu.cores === 1 ? "" : "s"}${
+                      metrics.cpu.limitCores ? ` · limit ${metrics.cpu.limitCores.toFixed(2)}` : ""
+                    } · load ${metrics.cpu.load.map((l) => l.toFixed(2)).join(" ")}`}
+                  />
+                  <Gauge
+                    icon={MemoryStick}
+                    label="Memory"
+                    percent={memPct}
+                    primary={`${formatBytes(metrics.memory.usedBytes)} / ${formatBytes(metrics.memory.totalBytes)}`}
+                    secondary={
+                      metrics.memory.source === "cgroup"
+                        ? "container limit"
+                        : "host memory (no container limit set)"
+                    }
+                  />
+                  <Gauge
+                    icon={HardDrive}
+                    label="Disk"
+                    percent={diskPct}
+                    primary={
+                      metrics.disk
+                        ? `${formatBytes(metrics.disk.usedBytes)} / ${formatBytes(metrics.disk.totalBytes)}`
+                        : "—"
+                    }
+                    secondary={metrics.disk ? metrics.disk.path : "not reported on this platform"}
+                  />
+                  <Gauge
+                    icon={Server}
+                    label="App process"
+                    percent={null}
+                    primary={formatBytes(metrics.process.rssBytes)}
+                    secondary={`heap ${formatBytes(metrics.process.heapUsedBytes)} / ${formatBytes(
+                      metrics.process.heapTotalBytes,
+                    )} · up ${formatUptime(metrics.uptimeSeconds)}`}
+                  />
+                </div>
+                {metrics.history === "down" && (
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    The metrics store did not answer, so Usage has no history to draw. These are
+                    this replica&apos;s figures now.
+                  </p>
+                )}
+              </div>
+            ) : (
+              metrics && <ReplicaNow metrics={metrics} />
             )}
-          </div>
-        ) : (
-          metrics && <ReplicaNow metrics={metrics} />
-        )}
 
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2">
-            <p className="text-sm font-semibold">Services</p>
-            <p className="text-[11px] text-muted-foreground">
-              {servicesSummary({
-                services,
-                unhealthy: unhealthy.length,
-                errored: error !== null,
-              })}
-              {checkedAt ? ` · checked ${new Date(checkedAt).toLocaleTimeString()}` : ""}
-            </p>
-          </div>
-          <div className="divide-y">
-            {services.length === 0 && !loading && (
-              <p className="p-4 text-sm text-muted-foreground">
-                {/* "yet" belongs to a load still in flight, not to one that came
+            <Card className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2">
+                <p className="text-sm font-semibold">Services</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {servicesSummary({
+                    services,
+                    unhealthy: unhealthy.length,
+                    errored: error !== null,
+                  })}
+                  {checkedAt ? ` · checked ${new Date(checkedAt).toLocaleTimeString()}` : ""}
+                </p>
+              </div>
+              <div className="divide-y">
+                {services.length === 0 && !loading && (
+                  <p className="p-4 text-sm text-muted-foreground">
+                    {/* "yet" belongs to a load still in flight, not to one that came
                       back an error — an empty list that failed to read is absence of
                       an answer, not an answer of none. */}
-                {error ? "The probes could not be read." : "No probe results yet."}
-              </p>
-            )}
-            {services.map((s) => (
-              <ServiceRow key={s.id} s={s} />
-            ))}
-          </div>
-        </Card>
-      </section>
+                    {error ? "The probes could not be read." : "No probe results yet."}
+                  </p>
+                )}
+                {services.map((s) => (
+                  <ServiceRow key={s.id} s={s} />
+                ))}
+              </div>
+            </Card>
+          </section>
 
-      {/* Usage over time: every container of the install, from the metrics
+          {/* Usage over time: every container of the install, from the metrics
             store, not the one replica that answered. */}
-      <section aria-label="Usage" hidden={tab !== "usage"}>
-        {isOpened("usage") && token && (
-          <UsageHistory
-            token={token}
-            auto={auto}
-            refreshKey={refreshKey}
-            active={tab === "usage"}
-          />
-        )}
-      </section>
+          <section aria-label="Usage" hidden={tab !== "usage"}>
+            {isOpened("usage") && token && (
+              <UsageHistory
+                token={token}
+                auto={auto}
+                refreshKey={refreshKey}
+                active={tab === "usage"}
+              />
+            )}
+          </section>
 
-      {/* Service logs: what each platform service wrote. */}
-      <section aria-label="Service logs" hidden={tab !== "logs"}>
-        {isOpened("logs") && token && (
-          <ServiceLogs token={token} refreshKey={refreshKey} active={tab === "logs"} />
-        )}
-      </section>
+          {/* Service logs: what each platform service wrote. */}
+          <section aria-label="Service logs" hidden={tab !== "logs"}>
+            {isOpened("logs") && token && (
+              <ServiceLogs token={token} refreshKey={refreshKey} active={tab === "logs"} />
+            )}
+          </section>
 
-      {/* Stored data: what is held in columnar form, and the choice per dataset. */}
-      {tab === "storage" && (
-        <section aria-label="Stored data">
-          <CapacityPanel userId={user?.id} />
-        </section>
+          {/* Stored data: what is held in columnar form, and the choice per dataset. */}
+          {tab === "storage" && (
+            <section aria-label="Stored data">
+              <CapacityPanel userId={user?.id} />
+            </section>
+          )}
+        </>
       )}
 
       {metrics && (

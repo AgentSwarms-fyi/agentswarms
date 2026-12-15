@@ -52,6 +52,7 @@ export const PAGE_TABS = {
   // Observability → Monitoring (src/lib/monitoringTabs.ts). Traces, Swarm
   // traces and Audit log are pages at their own addresses, shown as tabs.
   Monitoring: [
+    "Overview",
     "Health",
     "Usage",
     "Service logs",

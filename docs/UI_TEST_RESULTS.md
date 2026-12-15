@@ -15,6 +15,35 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-15 — Monitoring opens on an Overview, and its items open the rows they count
+
+Driven on 8080 with this change's `npm run build` copied into the app
+container and the app restarted, three times: the Overview, then the Status
+filters, then the address fix below. Counts were checked against the
+database with read-only queries.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| Monitoring | **Observability → Monitoring** from the menu | `/monitoring`, *Overview* selected, *Everything at a glance: what needs attention, and the figure behind each tab.* |
+| Needs attention | Read | *2 swarm runs failed in the last 24 hours*, *1 AI call failed in the last 24 hours* (red), *44 swarm runs are waiting for an approval* (amber). The database: 2 runs with `status = 'error'` started in the last day, 1 call, 44 suspended runs begun in 30 days |
+| The tiles | Read | Health *16 of 16*, Usage *0.08 cores* with the last hour's line and 1.8 GB of memory, Service logs *993* lines from 6 services, Traces *17* (1 failed, $0.01), Swarm traces *7* (2 failed, 44 waiting), Audit log *425* (everyone's), Stored data *100 KB* across 2 datasets. Traces and runs match the database's 17 and 7 |
+| A tile opens its tab | **Open Service logs →** | `/monitoring?tab=logs`, Service logs selected |
+| A store down | `docker stop` on the log store, **Overview** | *1 service is down* (red) first; Health *15 of 16*, *1 needing attention*; Service logs *—* and *Could not be read: The log store could not be reached (fetch failed). Is its container running?*; every other tile as before. Store started again afterwards |
+| An item opens its rows | **1 AI call failed in the last 24 hours** | First build: `/traces` with every call of 90 days (finding below). After: `/traces?status=error&range=1d`, Status *Failed*, *Last 24h*, *1 of the 17 loaded traces match*, the one failed call (*Image test (text-only model)*) |
+| The address follows a choice | Status → **All statuses** | `/traces?range=1d`, *17 traces over the last day* |
+| Another status | `/traces?status=cancelled&range=7d` | *Stopped*, *Last 7 days*, *0 of the 77 loaded traces match*, *No traces match these filters* |
+| A bad address | `/traces?status=bogus&range=2y` | First: both menus blank, *0 of the 1,000 loaded traces match* (finding below). After the fix: the address cleaned to `/traces`, *All statuses*, *Last 90 days*, *showing the most recent 1,000 of 1,217 traces* |
+| Waiting runs | **44 swarm runs are waiting for an approval** | `/analytics/observability?status=suspended`, *Waiting for an approval*, *44 swarm runs waiting for an approval over the last 30 days*, 44 rows, every one suspended |
+| Failed runs | Status → **Failed**, then reload | `?status=error`, *20 failed swarm runs over the last 30 days* (the database: 20), the last day's two on top; the reload kept *Failed* and the 20 rows |
+| Narrow | 800 × 800, menu closed | The eight tabs, words only, fill the bar exactly (730 of 730 px); no scrollbar |
+
+Docs shots: `analytics/monitoring-overview.png` is new, and
+`operations/monitoring.png` was retaken for the eight-tab bar.
+
+Not driven: an account that is not a superadmin (there is none on this stack
+to sign in with). Its Overview (the Traces, Swarm traces and Audit log tiles
+only) and its move from a machine tab to Overview are pinned by unit tests.
+
 ## 2026-12-15 — Monitoring under Observability, with traces, swarm traces and the audit log as tabs
 
 Driven on 8080 with this change's `npm run build` copied into the app

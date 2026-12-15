@@ -1,7 +1,7 @@
 import { TitleCount } from "@/components/PageHeader";
 import { MonitoringHeader } from "@/components/monitoring/MonitoringHeader";
 import { formatUsd } from "@/lib/usd";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { traceCountHeadline, windowComplete } from "@/lib/traceWindow";
 import { useEffect, useMemo, useState } from "react";
@@ -60,12 +60,25 @@ import {
   replayDecision,
   type DecisionChain,
 } from "@/utils/provenance.functions";
+import {
+  DEFAULT_TRACE_RANGE,
+  TRACE_STATUSES,
+  TRACE_STATUS_LABELS,
+  traceSearchFrom,
+  type TraceRange,
+  type TraceSearch,
+  type TraceStatus,
+} from "@/lib/statusFilters";
 import { digestFormatOf, isDataRead, reproducibility } from "@/utils/provenance/actions";
 import { recordOf, textOf } from "@/lib/jsonRecord";
 import { traceToolCallList, turnRollup, type TurnRollup } from "@/lib/traceTurn";
 import type { ReplayResult } from "@/utils/provenance/replay.server";
 
 export const Route = createFileRoute("/_authenticated/traces")({
+  // ?status= and ?range= set the Status and Date range filters, so a link
+  // (Monitoring → Overview's "1 AI call failed in the last 24 hours") opens
+  // on the calls it counted. Picking either writes it back, so a reload keeps it.
+  validateSearch: traceSearchFrom,
   component: TracesPage,
   head: () => ({ meta: [{ title: "Traces — Monitoring — AgentSwarms" }] }),
 });
@@ -96,7 +109,16 @@ function TracesPage() {
   const [search, setSearch] = useState("");
   const [modelFilter, setModelFilter] = useState<string>("all");
   const [agentFilter, setAgentFilter] = useState<string>("all");
-  const [rangeFilter, setRangeFilter] = useState<string>("90d");
+  const address = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const rangeFilter: TraceRange = address.range ?? DEFAULT_TRACE_RANGE;
+  const statusFilter: TraceStatus | "all" = address.status ?? "all";
+  const setAddress = (next: TraceSearch) =>
+    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false });
+  const setRangeFilter = (v: string) =>
+    setAddress({ range: traceSearchFrom({ range: v }).range ?? DEFAULT_TRACE_RANGE });
+  const setStatusFilter = (v: string) =>
+    setAddress({ status: traceSearchFrom({ status: v }).status });
   const [notebooksOnly, setNotebooksOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Trace | null>(null);
@@ -235,7 +257,15 @@ function TracesPage() {
 
   const filtered = useMemo(() => {
     const s = search.toLowerCase();
-    const matches = (t: Trace) => {
+    const matches = (t: Trace, kids: Trace[]) => {
+      // A turn matches a status when it, or any call it made using tools,
+      // ended so: a failed tool round is listed under its turn, not hidden.
+      if (
+        statusFilter !== "all" &&
+        t.status !== statusFilter &&
+        !kids.some((k) => k.status === statusFilter)
+      )
+        return false;
       if (notebooksOnly && !isNotebookTrace(t.agent_name)) return false;
       if (modelFilter !== "all" && t.llm_model !== modelFilter) return false;
       if (agentFilter !== "all" && t.agent_name !== agentFilter) return false;
@@ -269,8 +299,8 @@ function TracesPage() {
     for (const t of traces) {
       const pid = (t as Trace & { parent_trace_id?: string | null }).parent_trace_id;
       if (pid && loadedIds.has(pid)) continue; // rendered under its parent
-      if (!matches(t)) continue;
       const kids = (childrenOf.get(t.id) ?? []).slice().reverse(); // oldest round first
+      if (!matches(t, kids)) continue;
       // Parent rows show the WHOLE TURN: their own usage plus every tool
       // round's. Billing-wise the split is deliberate (replayed finals keep
       // the parent's columns at zero so children carry the cost exactly
@@ -286,12 +316,16 @@ function TracesPage() {
       for (const k of kids) out.push({ ...k, isChild: true });
     }
     return out;
-  }, [traces, search, modelFilter, agentFilter, notebooksOnly]);
+  }, [traces, search, modelFilter, agentFilter, notebooksOnly, statusFilter]);
 
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const hasClientFilters =
-    search.trim() !== "" || modelFilter !== "all" || agentFilter !== "all" || notebooksOnly;
+    search.trim() !== "" ||
+    modelFilter !== "all" ||
+    agentFilter !== "all" ||
+    notebooksOnly ||
+    statusFilter !== "all";
   const rangeLabel =
     rangeFilter === "1d"
       ? "the last day"
@@ -303,7 +337,7 @@ function TracesPage() {
 
   useEffect(() => {
     setPage(0);
-  }, [search, modelFilter, agentFilter, rangeFilter, notebooksOnly]);
+  }, [search, modelFilter, agentFilter, rangeFilter, notebooksOnly, statusFilter]);
 
   if (loading && traces.length === 0) {
     return (
@@ -397,6 +431,19 @@ function TracesPage() {
               {models.map((m) => (
                 <SelectItem key={m} value={m}>
                   {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger aria-label="Status" className="h-9 w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {TRACE_STATUSES.map((st) => (
+                <SelectItem key={st} value={st}>
+                  {TRACE_STATUS_LABELS[st]}
                 </SelectItem>
               ))}
             </SelectContent>

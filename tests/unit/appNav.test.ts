@@ -280,8 +280,9 @@ describe("a group is a job", () => {
 
   it("files Monitoring under Observability, its machine tabs for superadmins only", () => {
     // The user's call (2026-12-15): traces, swarm traces and the audit log are
-    // tabs of Monitoring, which everyone opens; the tabs about the machines
-    // stay a superadmin's, and anyone else is taken to Traces.
+    // tabs of Monitoring, which everyone opens on its Overview; the tabs about
+    // the machines stay a superadmin's, and anyone else asking for one is shown
+    // the Overview.
     const obs = NAV_GROUPS.find((g) => g.label === "Observability")!;
     expect(obs.items.map((i) => i.title)).toEqual(["Analytics", "Monitoring", "AI Budgets"]);
     const monitoring = obs.items.find((i) => i.title === "Monitoring")!;
@@ -292,7 +293,9 @@ describe("a group is a job", () => {
     ]);
     const page = rd("src/routes/_authenticated/monitoring.tsx");
     expect(page).toContain("if (iamLoading) return null;");
-    expect(page).toContain('if (!isSuperadmin) return <Navigate to="/traces" replace />;');
+    expect(page).toContain(
+      'if (!isSuperadmin && isMachineTab(tab)) return <Navigate to="/monitoring" replace />;',
+    );
   });
 
   it("tells the models you pick from apart from the models you train", () => {

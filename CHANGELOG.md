@@ -131,7 +131,7 @@ development branch and may be ahead of the latest tag.
   (`/traces`, `/analytics/observability`, `/audit`), so older links and
   bookmarks still open them, and search still finds Traces by its old name,
   Traces & Logs. Health, Usage, Service logs and Stored data stay superadmin
-  only; anyone else opening Monitoring starts on Traces. Observability now
+  only; anyone else asking for one is shown the Overview. Observability now
   lists Analytics, Monitoring and AI Budgets, and Admin lists IAM and
   Developer runtime. The tab is in the address (`/monitoring?tab=logs`), and
   the number of services needing attention is on the Health tab's label
@@ -153,6 +153,21 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Monitoring opens on an Overview.** What needs attention first (a
+  service down or answering badly, swarm runs and AI calls that failed in the
+  last 24 hours, runs waiting for an approval), each opening its tab, then one
+  tile per tab with its headline figure: services healthy, CPU and memory now,
+  service log lines in the last hour, AI calls and their cost, swarm runs,
+  audit events and stored data. Each figure is read the way its tab reads it;
+  one that could not be read says so instead of showing 0, and "nothing needs
+  attention" waits for every read it rests on. Everyone sees the tiles for what
+  ran and who did what; superadmins see the machines too. It reads again every
+  minute with Auto-refresh on, and asks nothing while another tab is shown.
+  Each item opens its tab on the rows it counted: Traces and Swarm traces
+  have a Status filter (Failed, Stopped or Succeeded; Failed, Waiting for an
+  approval, Running or Succeeded), which the address sets
+  (`/traces?status=error&range=1d`) and a reload keeps. Swarm traces filters
+  in its query, so its count stays exact past the 200 runs it lists.
 - **Usage over time** (Observability → Monitoring). CPU, memory and network of
   every container of the install, over the last 15 minutes to 7 days, for
   the platform's services or for the sandboxes people's code runs in. Each

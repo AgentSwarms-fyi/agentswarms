@@ -71,10 +71,18 @@ export async function readLogs(
 }
 
 /** The services that wrote anything in the range, busiest first. */
-export async function readLogServices(
+/**
+ * How many lines each service wrote in a range, busiest first: the Monitoring
+ * overview's Service logs tile. A count of every line, not of "errors": most
+ * services here write no level, and some (Postgres) write every line to
+ * standard error, so neither would say anything was wrong.
+ */
+export async function readLogVolume(
   window: MetricWindow,
   opts: { fetcher?: typeof fetch } = {},
-): Promise<{ ok: true; services: string[] } | { ok: false; reason: string }> {
+): Promise<
+  { ok: true; services: { service: string; lines: number }[] } | { ok: false; reason: string }
+> {
   const r = await ask(
     "/select/logsql/field_values",
     new URLSearchParams({
@@ -92,10 +100,19 @@ export async function readLogServices(
       ok: true,
       services: values
         .filter((v) => typeof v.value === "string" && v.value)
-        .sort((a, b) => (b.hits ?? 0) - (a.hits ?? 0))
-        .map((v) => v.value as string),
+        .map((v) => ({ service: v.value as string, lines: Number(v.hits) || 0 }))
+        .sort((a, b) => b.lines - a.lines),
     };
   } catch {
     return { ok: false, reason: "The log store's list of services could not be read." };
   }
+}
+
+/** The services with lines in a range, busiest first, for the logs' picker. */
+export async function readLogServices(
+  window: MetricWindow,
+  opts: { fetcher?: typeof fetch } = {},
+): Promise<{ ok: true; services: string[] } | { ok: false; reason: string }> {
+  const v = await readLogVolume(window, opts);
+  return v.ok ? { ok: true, services: v.services.map((s) => s.service) } : v;
 }

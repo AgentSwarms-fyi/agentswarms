@@ -7,33 +7,14 @@
 // per tab is what lets a bookmark, a doc or another page open one.
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Activity,
-  Database,
-  FileClock,
-  LineChart,
-  Network,
-  ScrollText,
-  Server,
-} from "lucide-react";
-
 import { PageHeader } from "@/components/PageHeader";
 import { useIamState } from "@/hooks/use-iam";
 import { cn } from "@/lib/utils";
 import { monitoringNavFor, type MonitoringNavId } from "@/lib/monitoringTabs";
 
-const ICONS: Record<MonitoringNavId, typeof Activity> = {
-  health: Activity,
-  usage: LineChart,
-  logs: Server,
-  traces: ScrollText,
-  swarms: Network,
-  audit: FileClock,
-  storage: Database,
-};
-
-// Tighter than the shared tab strip (px-2, not px-3): seven tabs fit a page
-// 800 px wide with the menu closed (measured: 761 px of tabs in 730 at px-3).
+// Words only, and tighter than the shared tab strip (px-2, not px-3): eight
+// tabs fit a page 800 px wide with the menu closed. With an icon each they
+// did not (measured on 8080: seven took 761 px of the 730 there at px-3).
 const TAB_CLASS =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 const ACTIVE_CLASS = "bg-background text-foreground shadow";
@@ -67,16 +48,15 @@ export function MonitoringHeader({
         actions={actions}
         className="mb-4"
       />
-      {/* Seven tabs do not fit a phone's width: the bar scrolls on its own
+      {/* Eight tabs do not fit a phone's width: the bar scrolls on its own
           rather than pushing the page sideways. */}
       <nav aria-label="Monitoring" className="max-w-full overflow-x-auto">
         <div className="inline-flex h-9 items-center rounded-lg bg-muted p-1 text-muted-foreground">
           {tabs.map((t) => {
-            const Icon = ICONS[t.id];
             const active = t.id === current;
             const label = (
               <>
-                <Icon className="h-3.5 w-3.5" aria-hidden /> {t.label}
+                {t.label}
                 {t.id === "health" && health && health.count > 0 && (
                   <>
                     <span
@@ -106,12 +86,7 @@ export function MonitoringHeader({
                 key={t.id}
                 to="/monitoring"
                 search={{ tab: t.tab }}
-                replace={
-                  current === "health" ||
-                  current === "usage" ||
-                  current === "logs" ||
-                  current === "storage"
-                }
+                replace={current !== "traces" && current !== "swarms" && current !== "audit"}
                 aria-current={active ? "page" : undefined}
                 className={className}
               >

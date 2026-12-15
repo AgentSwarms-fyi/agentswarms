@@ -109,6 +109,22 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-15 — Monitoring's Overview, and where its items led
+
+**Why this round.** Monitoring gained an Overview tab, opened first: what
+needs attention, then one figure per tab. A page opened first is believed
+first, so each figure was checked against the database and each item
+followed to where it led.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| An attention item opened the whole list | S3 | Found driving the Overview: *1 AI call failed in the last 24 hours* opened Traces on every call of 90 days (1,000 loaded of 1,217), and *44 swarm runs are waiting for an approval* opened all 69 runs. Neither page could filter by status. Traces now has a Status filter (Failed, Stopped, Succeeded) and Swarm traces one (Failed, Waiting for an approval, Running, Succeeded), both set from the address and kept on reload, and each item opens on the rows it counted. Swarm traces filters in its query, so its count stays exact past the 200 runs it lists; a Traces turn whose tool call failed is listed, with that call under it. |
+| An unknown filter in the address listed nothing | S3 | Found in the same round, before it shipped: `/traces?status=bogus` left both menus blank over *0 of the 1,000 loaded traces match*. The router lays what `validateSearch` returns over the raw address, so a key the validator leaves out keeps its raw value. The validators now return every key, `undefined` when unknown. The other routes that leave keys out compare the value again where they use it, and `/ml?tab=bogus` and `/monitoring?tab=1` fall back correctly. |
+
+The volume of service logs is deliberately not an attention item: on 8080, six
+lines in a day carried a level, and about half of all lines are on standard
+error, so neither says anything is wrong.
+
 ### 2026-12-15 — Monitoring in tabs, and what Agent Chat did with attachments
 
 **Why this round.** The Monitoring page had grown to four sections that took
