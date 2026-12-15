@@ -27,6 +27,7 @@ import { metricQueryTool, runMetricQuery, semanticCatalogForCtx } from "./metric
 import { ontologyCatalogForCtx, ontologyQueryTool, runOntologyTool } from "./ontology.server";
 import { auditEvent } from "@/utils/audit.server";
 import { resultDigest } from "@/utils/provenance/canonical";
+import { ASK_LIMITS, ASK_USER_RULE, ASK_USER_TOOL, readAsk } from "@/lib/askUser";
 
 /**
  * Rows the warehouse tool retrieves per query. Named because the result digest
@@ -993,6 +994,52 @@ export const calculatorTool: ToolDef = {
   },
 };
 
+/**
+ * One clarifying question for the person reading Agent Chat. The handler only
+ * checks the question; the loop ends the turn on a question that passed
+ * (loop.server.ts) and the page shows it as a card with the answers.
+ */
+export const askUserTool: ToolDef = {
+  type: "function",
+  function: {
+    name: ASK_USER_TOOL,
+    description:
+      "Ask the person reading this chat ONE clarifying question and wait for their answer; " +
+      "the only way to ask them anything, so never write a question in your reply. " +
+      "Only when the request could reasonably mean different things and the answer changes " +
+      "the result, or before costly or hard-to-undo work — never for what the conversation, " +
+      "memory or your tools can tell you. Your turn ends with the question.",
+    parameters: {
+      type: "object",
+      properties: {
+        question: {
+          type: "string",
+          description: `The question, short and specific (at most ${ASK_LIMITS.question} characters).`,
+        },
+        options: {
+          type: "array",
+          items: { type: "string" },
+          minItems: ASK_LIMITS.minOptions,
+          maxItems: ASK_LIMITS.maxOptions,
+          description: `${ASK_LIMITS.minOptions} to ${ASK_LIMITS.maxOptions} suggested answers, a few words each, that the person can pick.`,
+        },
+        assumption: {
+          type: "string",
+          description:
+            "The concrete reading you will act on if the person tells you to go ahead, usually " +
+            "one of the suggested answers, as one plain statement; never the question restated.",
+        },
+      },
+      required: ["question", "options", "assumption"],
+    },
+  },
+};
+
+export async function runAskUser(_ctx: AgentToolContext, args: unknown): Promise<string> {
+  const read = readAsk(args);
+  return JSON.stringify(read.ok ? { asked: read.ask } : { error: read.error });
+}
+
 export async function runCalculator(
   _ctx: AgentToolContext,
   args: { expression: string },
@@ -1952,6 +1999,12 @@ export async function resolveAgentTools(
     // the handler closes over these objects and touches no storage, which is
     // also why it is safe on headless runs.
     deferredSkills?: Array<{ name: string; body: string }> | null;
+    /**
+     * Offer ask_user: one clarifying question, after which the turn waits on
+     * the person (src/lib/askUser.ts). Only Agent Chat asks for it, for a
+     * signed-in person reading the chat; never a headless run.
+     */
+    askUser?: boolean;
   },
 ): Promise<ResolvedTools> {
   const tools: ToolDef[] = [];
@@ -2096,6 +2149,11 @@ export async function resolveAgentTools(
       await import("@/utils/assistant/describe.server");
     tools.push(describeMyThingTool);
     handlers.set("describe_my_thing", runDescribeMyThing);
+  }
+  // A question for the person reading: the loop ends the turn on it.
+  if (overrides?.askUser && ctx.authToken && !ctx.scopeUserId) {
+    tools.push(askUserTool);
+    handlers.set(ASK_USER_TOOL, runAskUser);
   }
   // Proposes only: what it files waits in the reader's own approvals inbox.
   if (allow?.includes("propose_action") && ctx.authToken && !ctx.scopeUserId) {
@@ -2898,6 +2956,12 @@ function intFrom(raw: string | undefined, fallback: number): number {
 }
 
 function buildRoutingGuidance(enabled: ResolvedTools["enabled"], tools: ToolDef[]): string {
+  const routing = buildSourceRouting(enabled, tools);
+  const asking = tools.some((t) => t.function.name === ASK_USER_TOOL) ? ASK_USER_RULE : "";
+  return [routing, asking].filter(Boolean).join("\n\n");
+}
+
+function buildSourceRouting(enabled: ResolvedTools["enabled"], tools: ToolDef[]): string {
   const has = (name: string) => tools.some((t) => t.function.name === name);
   const lines: string[] = [];
   if (enabled.sql) {

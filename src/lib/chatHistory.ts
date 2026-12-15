@@ -9,6 +9,7 @@ import {
   listMessages,
   saveMessage as saveMessageFn,
   setConversationTitle,
+  setConversationWaiting,
   startConversation as startConversationFn,
   type ConversationView,
   type MessageView,
@@ -54,6 +55,17 @@ export async function setTitle(
   title: string,
 ): Promise<{ error: { message: string } | null }> {
   const r = await withToken((t) => setConversationTitle({ data: { access_token: t, id, title } }));
+  return { error: r.error };
+}
+
+/** Say whether a conversation waits on its person (the chat list's mark). */
+export async function setWaiting(
+  id: string,
+  waiting: boolean,
+): Promise<{ error: { message: string } | null }> {
+  const r = await withToken((t) =>
+    setConversationWaiting({ data: { access_token: t, id, waiting } }),
+  );
   return { error: r.error };
 }
 

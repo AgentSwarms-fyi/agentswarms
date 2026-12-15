@@ -180,8 +180,10 @@ describe("the chat page uses it", () => {
 
   it("a saved message, a saved document and a rename move the chat to the top", () => {
     const persist = page.slice(page.indexOf("async function persistMessage("));
-    expect(persist.slice(0, persist.indexOf("\n  }\n"))).toContain(
-      "noteChatUsed(row.conversation_id)",
+    // …and says whether it now waits on its person: a reply that asked a
+    // question does, anything else after it does not (src/lib/askUser.ts).
+    expect(persist.slice(0, persist.indexOf("\n  }\n"))).toMatch(
+      /noteChatUsed\(\s*row\.conversation_id,\s*row\.role === "system" \? undefined : askOf\(row\.metadata\) !== null,?\s*\)/,
     );
     expect(page).toMatch(
       /dbIdMap\.current\.set\(docId, savedDoc\.id\);\s*noteChatUsed\(activeConvo\)/,

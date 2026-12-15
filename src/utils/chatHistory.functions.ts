@@ -17,6 +17,7 @@ import {
   sealMessage,
   sealTitle,
 } from "@/utils/chat/sealedChat.server";
+import { askOf } from "@/lib/askUser";
 
 type Fail = { ok: false; error: string };
 
@@ -38,6 +39,8 @@ export type ConversationView = {
   unreadable: string | null;
   created_at: string;
   updated_at: string;
+  /** Its agent's latest reply asked a question the person has not answered. */
+  waiting_on_user: boolean;
 };
 
 export type MessageView = {
@@ -52,16 +55,40 @@ export type MessageView = {
   created_at: string;
 };
 
-async function openConversation(row: {
+type ListedRow = {
   id: string;
   user_id: string;
   agent_id: string;
   title: string;
   created_at: string;
   updated_at: string;
-}): Promise<ConversationView> {
+  /** Absent where migration 20261230000000 is not applied. */
+  waiting_on_user?: boolean | null;
+};
+
+async function openConversation(row: ListedRow): Promise<ConversationView> {
   const t = await openTitle(row);
-  return { ...row, title: t.title, unreadable: t.unreadable };
+  return {
+    ...row,
+    title: t.title,
+    unreadable: t.unreadable,
+    waiting_on_user: row.waiting_on_user === true,
+  };
+}
+
+const LISTED = "id, user_id, agent_id, title, created_at, updated_at";
+
+/**
+ * The column a database without migration 20261230000000 lacks. Read without
+ * it there: the list loses only its "Waiting on you" marks.
+ */
+function lacksWaiting(error: { code?: string; message?: string } | null): boolean {
+  return (
+    !!error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /waiting_on_user/.test(error.message ?? ""))
+  );
 }
 
 /** The caller's conversations with one agent, last used first, titles opened. */
@@ -70,12 +97,17 @@ export const listConversations = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true; conversations: ConversationView[] } | Fail> => {
     const user = await callerId(data.access_token);
     if (typeof user !== "string") return user;
-    const { data: rows, error } = await supabaseAdmin
-      .from("conversations")
-      .select("id, user_id, agent_id, title, created_at, updated_at")
-      .eq("user_id", user)
-      .eq("agent_id", data.agent_id)
-      .order("updated_at", { ascending: false });
+    const read = async (columns: string) => {
+      const r = await supabaseAdmin
+        .from("conversations")
+        .select(columns)
+        .eq("user_id", user)
+        .eq("agent_id", data.agent_id)
+        .order("updated_at", { ascending: false });
+      return { rows: r.data as unknown as ListedRow[] | null, error: r.error };
+    };
+    let { rows, error } = await read(`${LISTED}, waiting_on_user`);
+    if (lacksWaiting(error)) ({ rows, error } = await read(LISTED));
     if (error) return { ok: false, error: error.message };
     return { ok: true, conversations: await Promise.all((rows ?? []).map(openConversation)) };
   });
@@ -89,7 +121,7 @@ export const startConversation = createServerFn({ method: "POST" })
     const { data: row, error } = await supabaseAdmin
       .from("conversations")
       .insert({ user_id: user, agent_id: data.agent_id, title: DEFAULT_TITLE })
-      .select("id, user_id, agent_id, title, created_at, updated_at")
+      .select(LISTED)
       .single();
     if (error || !row) return { ok: false, error: error?.message ?? "no conversation came back" };
     return { ok: true, conversation: await openConversation(row) };
@@ -115,6 +147,29 @@ export const setConversationTitle = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", user)
       .select("id");
+    if (error) return { ok: false, error: error.message };
+    if (!moved?.length) return { ok: false, error: "There is no such conversation of yours" };
+    return { ok: true };
+  });
+
+/**
+ * Whether one of the caller's conversations waits on them. Saving a message
+ * sets it; this puts it right when a message is deleted (the question itself,
+ * or the reply after one), as the chat list's mark follows the latest message.
+ */
+export const setConversationWaiting = createServerFn({ method: "POST" })
+  .validator((v: unknown) => z.object({ access_token: token, id, waiting: z.boolean() }).parse(v))
+  .handler(async ({ data }): Promise<{ ok: true } | Fail> => {
+    const user = await callerId(data.access_token);
+    if (typeof user !== "string") return user;
+    const { data: moved, error } = await supabaseAdmin
+      .from("conversations")
+      .update({ waiting_on_user: data.waiting })
+      .eq("id", data.id)
+      .eq("user_id", user)
+      .select("id");
+    // Before migration 20261230000000 there is no mark to put right.
+    if (lacksWaiting(error)) return { ok: true };
     if (error) return { ok: false, error: error.message };
     if (!moved?.length) return { ok: false, error: "There is no such conversation of yours" };
     return { ok: true };
@@ -192,12 +247,24 @@ export const saveMessage = createServerFn({ method: "POST" })
     if (error) return { ok: false, error: error.message };
     // The chat list is ordered and grouped by when a chat was last used
     // (src/lib/chatList.ts), so a new message marks its conversation used now.
-    // If this fails, only the chat's place in the list is stale: the message
+    // It also says whether the conversation now waits on its person: a reply
+    // that asked a question does, anything after it does not. If this fails,
+    // only the chat's place and mark in the list are stale: the message
     // itself is saved, so it is not reported as a failure.
-    await supabaseAdmin
+    const used = { updated_at: new Date().toISOString() };
+    const waiting =
+      data.role === "system" ? {} : { waiting_on_user: askOf(data.metadata) !== null };
+    const { error: markError } = await supabaseAdmin
       .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
+      .update({ ...used, ...waiting })
       .eq("id", data.conversation_id)
       .eq("user_id", user);
+    if (lacksWaiting(markError)) {
+      await supabaseAdmin
+        .from("conversations")
+        .update(used)
+        .eq("id", data.conversation_id)
+        .eq("user_id", user);
+    }
     return { ok: true, id: messageId };
   });

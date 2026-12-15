@@ -71,8 +71,11 @@ describe("the loop badges by it", () => {
     // A failed call read nothing, so it lists nothing under the answer.
     expect(event).toMatch(/sources: succeeded\s*\?\s*extractToolSources/);
     // The transcript still carries the result: the model learns what failed.
+    // (The raw result and the badge ride along for a question, which ends
+    // the turn only when it passed its checks: src/lib/askUser.ts.)
     expect(LOOP).toContain(
-      "return { tc, result: capToolResult(frameUntrustedResult(tc.function.name, result)) };",
+      "result: capToolResult(frameUntrustedResult(tc.function.name, result)),",
     );
+    expect(LOOP).toContain("ok: succeeded,\n          result: capToolResult(");
   });
 });

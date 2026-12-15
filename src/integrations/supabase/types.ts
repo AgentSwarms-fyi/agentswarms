@@ -2177,6 +2177,7 @@ export type Database = {
           title: string;
           updated_at: string;
           user_id: string;
+          waiting_on_user: boolean;
         };
         Insert: {
           agent_id: string;
@@ -2185,6 +2186,7 @@ export type Database = {
           title?: string;
           updated_at?: string;
           user_id: string;
+          waiting_on_user?: boolean;
         };
         Update: {
           agent_id?: string;
@@ -2193,6 +2195,7 @@ export type Database = {
           title?: string;
           updated_at?: string;
           user_id?: string;
+          waiting_on_user?: boolean;
         };
         Relationships: [
           {

@@ -5773,6 +5773,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Lakehouse",
       "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "app_mention",
+      "ask_user",
       "chat:write",
       "datasets",
       "message.im",
@@ -5820,6 +5821,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "sources",
         "text": "Sources under an answer",
+        "level": 2
+      },
+      {
+        "id": "clarifying-questions",
+        "text": "Clarifying questions",
         "level": 2
       },
       {

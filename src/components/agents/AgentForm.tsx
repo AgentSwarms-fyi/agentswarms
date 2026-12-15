@@ -61,6 +61,7 @@ import {
   HeartPulse,
   Network,
   Lock,
+  HelpCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Json } from "@/integrations/supabase/types";
@@ -580,6 +581,8 @@ type StoredTools = {
   mcpServerNames?: unknown[];
   routeThroughGateway?: boolean;
   biVisuals?: boolean;
+  /** Agent Chat may ask a clarifying question; absent means on. */
+  clarifyingQuestions?: boolean;
   knowledgeBaseIds?: unknown;
   reranker?: { provider?: string; model?: string } | null;
 };
@@ -714,6 +717,8 @@ type AgentDraft = {
   mcpServerNames: string[];
   routeThroughGateway: boolean;
   biVisuals: boolean;
+  /** Optional: drafts saved before clarifying questions have none (on). */
+  clarifyingQuestions?: boolean;
   sqlTableNames: string[];
   /** Optional: drafts saved before R613 have none. */
   sqlConnectionNames?: string[];
@@ -826,6 +831,13 @@ export function AgentForm({
   // in embeds, /api/embed/chat calls generateEmbedWidget server-side and emits
   // an SSE `event: widget` that only src/lib/embedClient consumes.
   const [biVisuals, setBiVisuals] = useState<boolean>(!!existingTools.biVisuals);
+  // Clarifying questions: in Agent Chat the agent may stop and ask one question
+  // when a request could mean different things (src/lib/askUser.ts). Saved
+  // under tools.clarifyingQuestions; on unless turned off, so agents saved
+  // before the setting existed ask too.
+  const [clarifyingQuestions, setClarifyingQuestions] = useState<boolean>(
+    existingTools.clarifyingQuestions !== false,
+  );
   const [gatewayConnected, setGatewayConnected] = useState<{
     connected: boolean;
     provider?: string;
@@ -1193,6 +1205,7 @@ export function AgentForm({
     setMcpServerNames(draft.mcpServerNames);
     setRouteThroughGateway(draft.routeThroughGateway);
     setBiVisuals(draft.biVisuals);
+    setClarifyingQuestions(draft.clarifyingQuestions !== false);
     setSqlTableNames(draft.sqlTableNames);
     setSqlConnectionNames(draft.sqlConnectionNames ?? []);
     setMetricModelNames(draft.metricModelNames);
@@ -1242,6 +1255,7 @@ export function AgentForm({
       mcpServerNames,
       routeThroughGateway,
       biVisuals,
+      clarifyingQuestions,
       sqlTableNames,
       sqlConnectionNames,
       metricModelNames,
@@ -1272,6 +1286,7 @@ export function AgentForm({
     mcpServerNames,
     routeThroughGateway,
     biVisuals,
+    clarifyingQuestions,
     sqlTableNames,
     sqlConnectionNames,
     metricModelNames,
@@ -1308,6 +1323,7 @@ export function AgentForm({
     setMcpServerNames([]);
     setRouteThroughGateway(false);
     setBiVisuals(false);
+    setClarifyingQuestions(true);
     setSqlTableNames([]);
     setSqlConnectionNames([]);
     setMetricModelNames([]);
@@ -1446,6 +1462,7 @@ export function AgentForm({
       skillIds,
       routeThroughGateway,
       biVisuals,
+      clarifyingQuestions,
       webhooks: useN8n && n8nWebhook ? [{ type: "n8n_webhook", url: n8nWebhook }] : [],
     };
 
@@ -1788,6 +1805,29 @@ export function AgentForm({
                 aria-label="Visual BI answers"
                 checked={biVisuals}
                 onCheckedChange={setBiVisuals}
+              />
+            </div>
+          </div>
+
+          {/* Clarifying questions — saved under tools.clarifyingQuestions and
+              read by /api/chat; only Agent Chat offers the question. */}
+          <div className="rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Label className="text-xs font-medium flex items-center gap-1">
+                  <HelpCircle className="h-3 w-3 text-primary" /> Clarifying questions
+                </Label>
+                <p className="text-muted-foreground mt-0.5">
+                  When on, in Agent Chat this agent may stop and ask you one question when a request
+                  could mean different things, with suggested answers and the assumption it would
+                  otherwise make. Never two in a row. Off, it answers as it always has. Scheduled
+                  runs, swarm steps, the API and channels never ask.
+                </p>
+              </div>
+              <Switch
+                aria-label="Clarifying questions"
+                checked={clarifyingQuestions}
+                onCheckedChange={setClarifyingQuestions}
               />
             </div>
           </div>

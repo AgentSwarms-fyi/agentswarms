@@ -47,6 +47,11 @@ development branch and may be ahead of the latest tag.
   the current one to them. Until the migration is applied, the trace and
   audit purges skip and say which migration is missing.
 
+- **Apply migration `20261230000000_conversation_waiting_on_user.sql`**
+  (Agent Chat). It adds the flag behind the chat list's **Waiting on you**
+  mark. Until it is applied, agents still ask their questions and no chat is
+  marked.
+
 - **Apply migration `20261229000000_lakehouse_remote_functions.sql`**
   (Lakehouse). It adds remote functions and the two admin settings for
   them. Until it is applied, the Remote tab says the migration is missing,
@@ -121,6 +126,19 @@ development branch and may be ahead of the latest tag.
   with the command in DEPLOYMENT.md.
 
 ### Changed
+
+- **Agents in Agent Chat ask before they guess.** When a request could
+  reasonably mean different things and the answer would change the result,
+  or before costly or hard-to-undo work, an agent may stop and ask one
+  question, on a card with two to four suggested answers and the assumption
+  it would otherwise make. Pick an answer, write your own, or tell it to go
+  ahead; it never asks twice in a row, and never what the conversation, its
+  memory or its tools can tell it. A chat waiting on an answer is marked
+  **Waiting on you** in the list. Agent Builder → Model → **Clarifying
+  questions** turns it off per agent. Only Agent Chat asks: scheduled runs,
+  swarm steps, the API, Slack, Teams and embeds never do. An agent with no
+  other tools still streams its answers as written, and a model without
+  tool calling answers without asking.
 
 - **Monitoring is under Observability, with a tab for each question.**
   Health (this replica and every service), Usage, Service logs, Traces,

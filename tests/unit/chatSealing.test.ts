@@ -78,6 +78,7 @@ import {
   listMessages,
   saveMessage,
   setConversationTitle,
+  setConversationWaiting,
   startConversation,
 } from "@/utils/chatHistory.functions";
 import { summarizeIfNeeded } from "@/utils/memory/summarize.server";
@@ -310,6 +311,102 @@ describe("the chat page's server functions", () => {
       await listConversations({ data: { access_token: "bob-token", agent_id: AGENT } }),
     );
     expect(bobList.conversations).toEqual([]);
+  });
+
+  // A reply that asked a clarifying question leaves its conversation
+  // waiting on its person (src/lib/askUser.ts); the chat list marks it.
+  const ask = {
+    question: "Which regions should the report cover?",
+    options: ["EMEA", "All regions"],
+    assumption: "All regions.",
+  };
+  const waitingOf = async (convo: string) =>
+    ok(
+      await listConversations({ data: { access_token: "alice-token", agent_id: AGENT } }),
+    ).conversations.find((c) => c.id === convo)!.waiting_on_user;
+  const say = (convo: string, role: "user" | "assistant", metadata?: Record<string, unknown>) =>
+    saveMessage({
+      data: { access_token: "alice-token", conversation_id: convo, role, content: "…", metadata },
+    });
+
+  it("say a conversation waits on its person from a question until the next message", async () => {
+    const convo = await aliceConversation();
+    expect(await waitingOf(convo)).toBe(false);
+    ok(await say(convo, "assistant", { ask }));
+    expect(await waitingOf(convo)).toBe(true);
+    ok(await say(convo, "user"));
+    expect(await waitingOf(convo)).toBe(false);
+    ok(await say(convo, "assistant", { ask }));
+    ok(await say(convo, "assistant", { citations: [] }));
+    expect(await waitingOf(convo)).toBe(false);
+    // A question the card could not show does not mark it.
+    ok(await say(convo, "assistant", { ask: { question: "Which?" } }));
+    expect(await waitingOf(convo)).toBe(false);
+  });
+
+  it("put the mark right for its owner only, as a deleted message leaves it", async () => {
+    const convo = await aliceConversation();
+    ok(
+      await setConversationWaiting({
+        data: { access_token: "alice-token", id: convo, waiting: true },
+      }),
+    );
+    expect(await waitingOf(convo)).toBe(true);
+    const bob = await setConversationWaiting({
+      data: { access_token: "bob-token", id: convo, waiting: false },
+    });
+    expect(bob).toEqual({ ok: false, error: "There is no such conversation of yours" });
+    expect(await waitingOf(convo)).toBe(true);
+  });
+
+  it("keep listing and saving on a database without the mark's column", async () => {
+    const convo = await aliceConversation();
+    // As before migration 20261230000000: Postgres refuses the column.
+    const refused = {
+      data: null,
+      error: { code: "42703", message: "column conversations.waiting_on_user does not exist" },
+    };
+    const refusing = (): unknown =>
+      new Proxy(
+        {},
+        {
+          get: (_t, k) =>
+            k === "then" ? (done: (v: unknown) => void) => done(refused) : () => refusing(),
+        },
+      );
+    const real = fake.client;
+    h.db = {
+      from: (t: string) => {
+        const b = real.from(t) as Record<string, (...a: unknown[]) => unknown>;
+        if (t !== "conversations") return b;
+        return new Proxy(b, {
+          get: (target, k) => {
+            if (k === "select")
+              return (cols?: string, ...rest: unknown[]) =>
+                String(cols ?? "").includes("waiting_on_user")
+                  ? refusing()
+                  : target.select(cols, ...rest);
+            if (k === "update")
+              return (row: Record<string, unknown>) =>
+                "waiting_on_user" in row ? refusing() : target.update(row);
+            const v = target[k as string];
+            return typeof v === "function" ? v.bind(target) : v;
+          },
+        });
+      },
+    };
+    const row = () => fake.tables.conversations.find((c) => c.id === convo)!;
+    row().updated_at = "2020-01-01T10:00:00.000Z";
+    ok(await say(convo, "assistant", { ask }));
+    // The message is saved and the chat moves to the top; only the mark is missing.
+    expect(fake.tables.messages).toHaveLength(1);
+    expect(Date.parse(row().updated_at as string)).toBeGreaterThan(Date.parse("2021-01-01"));
+    expect(await waitingOf(convo)).toBe(false);
+    ok(
+      await setConversationWaiting({
+        data: { access_token: "alice-token", id: convo, waiting: true },
+      }),
+    );
   });
 
   it("say why a message cannot be read, and still load the conversation", async () => {

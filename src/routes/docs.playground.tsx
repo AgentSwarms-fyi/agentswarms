@@ -358,6 +358,90 @@ function PlaygroundDoc() {
         a table, the agent answered from prose it half-remembered instead of counting.
       </Callout>
 
+      <H2 id="clarifying-questions">Clarifying questions</H2>
+      <P>
+        An agent in Agent Chat may stop and ask you one question before it does the work: when your
+        request could reasonably mean different things and the answer would change what it produces,
+        or before work that is costly or hard to undo. It does not ask what the conversation, its
+        memory, its knowledge base or its tools can tell it. When a question is not worth asking, it
+        does the work on the most reasonable reading and says in a sentence what it assumed.
+      </P>
+      <P>The question comes on a card in the agent&apos;s reply, and you answer it there:</P>
+      <Shot
+        src="/docs-shots/playground/clarifying-question.png"
+        alt="Asked to prepare next year's budget, the agent asks which department's budget it should prepare, with the answers Marketing, Sales, Operations and HR, a box to answer in your own words, the assumption it would otherwise make (the Marketing department) and a Go with this assumption button"
+        width={544}
+        height={326}
+        caption="A question on its card: pick an answer, write your own, or let the agent go ahead."
+      />
+      <FieldList
+        items={[
+          {
+            name: "Suggested answers",
+            body: "Two to four short answers the agent offers. Selecting one sends it as your next message, word for word.",
+          },
+          {
+            name: "Or answer in your own words",
+            body: "Type an answer and press Enter or Answer. It is sent as your next message, as typed. Whatever you were writing in the composer stays there.",
+          },
+          {
+            name: "Go with this assumption",
+            body: "Sends “Go ahead with your assumption:” followed by the assumption the card shows under Otherwise it will assume, so the agent works on the reading it proposed.",
+          },
+        ]}
+      />
+      <P>
+        You can also leave the card and type something else in the composer: the agent reads
+        whatever you send next. On the turn after a question it never asks another; it acts on your
+        reply and says what it assumed for anything still open. Once the conversation has moved on,
+        the card stays as a record: its buttons are put away, the answer you picked is marked, and a
+        go-ahead reads <em>You told it to go ahead and assume</em>.
+      </P>
+      <P>
+        A conversation waiting on your answer is marked <strong>Waiting on you</strong> in the chat
+        list until you reply, after a reload too. The card is saved with the message, so it comes
+        back with the conversation; deleting the question clears the mark.
+      </P>
+      <Callout kind="info" title="Where agents ask, and where they never do">
+        Only Agent Chat offers the question: it is the one place a person reads the reply and can
+        answer it. Scheduled runs, swarm steps, the API, Slack, Teams and embeds of the agent never
+        ask, whatever the agent&apos;s setting; there the agent works on its own reading. To stop
+        one agent asking in Agent Chat too, turn off{" "}
+        <DocLink to="/docs/agents/general-and-model" hash="model">
+          Clarifying questions
+        </DocLink>{" "}
+        on its Model tab; it then answers as it always has.
+      </Callout>
+      <UL>
+        <li>
+          The question is a tool call, <C>ask_user</C>, so it needs a provider and model that can
+          call tools. With one that cannot, the agent answers without asking. An agent with no other
+          tools still streams its answer as it is written.
+        </li>
+        <li>
+          The Inspector&apos;s Tools tab and the message&apos;s trace show the call, with the
+          question, its suggested answers and the assumption. A question the agent got wrong (one
+          suggested answer, say) is refused and goes back to it, and the agent asks properly or
+          answers instead.
+        </li>
+        <li>
+          Some models, small ones especially, write the question into their reply instead of asking
+          it on the card. A short reply that reads as a question is read once more by the same model
+          for its question, answers and assumption, and the card is shown in its place; that reading
+          is one small extra call, listed in Usage as <em>Chat: question card</em>. A reply that
+          does any of the work is left as written.
+        </li>
+        <li>
+          An output guardrail that changes or flags the reply wins: the reply is shown as its
+          guarded text, without the card.
+        </li>
+        <li>
+          On a self-hosted install the chat list&apos;s mark needs the database migration that adds
+          it (<C>20261230000000_conversation_waiting_on_user</C>). Until it is applied, questions
+          work and no chat is marked.
+        </li>
+      </UL>
+
       <H2 id="visual-bi">Who answers with Visual BI on</H2>
       <P>
         In Agent Chat, Visual BI does not add a chart to the agent&apos;s answer: it answers in the

@@ -109,6 +109,29 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-16 — Clarifying questions in Agent Chat, and a chip that never showed
+
+**Why this round.** The user asked for Agent Chat to ask clarifying questions
+instead of only doing the work. An agent may now end its turn on one
+question (`ask_user`), shown on a card with suggested answers and the
+assumption it would otherwise make. A question is only worth having if it
+comes when it should, on the card, and never gets in the way, so each answer
+path, the setting and several models were driven on 8080.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Questions written as prose | S2 | Given the tool and the rule, gpt-4o-mini wrote about half its clarifying questions as text ("What type of launch are you referring to? - Product launch - …"), with no card, no go-ahead, and nothing to stop it asking again. A worked example in the rule helped and then made it write the tool's name as a word ("…for the sales report? ask_user"). A short reply that reads as a question is now read once more by the same model for its question, answers and assumption, and shown as the card; a reply that does any of the work is left as written; the stray name is dropped. |
+| Assumptions that assumed nothing | S3 | "Otherwise it will assume: The user needs to specify a time frame", "…the selected time period", "…one of the specified departments". A go-ahead on those goes nowhere. An assumption that leaves the choice to the person is replaced by the first suggested answer. |
+| Offering the tool would have stopped live answers | S2 | Found in review, not on screen: tool rounds are not streamed, so an agent with no other tools would have lost its token-by-token answer the moment the question was offered. Such an agent gets one streamed call; the answer passes through as written and a question is caught at the end. A model that refuses tool definitions is asked again without them. |
+| A question at the end of a stream missed the trace | S3 | The route copied tool events into the trace only when there were some as the loop returned; a streamed question comes later. The trace now follows every event. |
+| Squeezed answer box | S3 | At 800 px with the chat list open the own-answer box was a sliver showing "Or answ". The Answer button now wraps below it. |
+| The memory chip never showed | S2 | The route sends what an agent recalled as `{ recalled, summaryUsed }`; Agent Chat read `items` and `summary_used`, so "Memory: N items recalled" never appeared under an answer, though the guide promised it. The page now reads the route's names (the swarm canvas and the API keep the payload whole). The guide said every reply shows it; it is the latest reply only and is not kept, and now says so. |
+
+Not fixed here, seen in passing: long-term memory stored the one-off request
+"Prepare next year's budget." as a standing *instruction*, twice, and a fact
+twice; and gpt-4o-mini counted 350 days to the end of the year on 15
+December after reading the date. Both are follow-ups outside this change.
+
 ### 2026-12-15 — Generated documents: copyleft out, brand in, words from the figures
 
 **Why this round.** LibreOffice (MPL-2.0) drew the deck pictures and recalculated

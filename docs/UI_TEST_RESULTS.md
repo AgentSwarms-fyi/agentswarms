@@ -15,6 +15,41 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-16 — Agent Chat asks before it guesses; the memory chip shows
+
+Driven on 8080, hot-deployed six times as findings were fixed, with a
+temporary agent, *Clarifying questions test (temporary)*, on
+openai/gpt-4o-mini unless a row says otherwise, in an 800 px pane. Until
+migration 20261230000000 was applied (by the user, during the round) the chat
+list read without the column, as designed, and showed no mark; the last four
+rows were driven after it.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| New agent → Model | A **Clarifying questions** switch, on | On; saved off, reopened off, saved on again |
+| "Make me a sales report for the board." (no tools) | A question card | First build: the question came as prose with no card (finding 1). After the fixes: "What time period should the report cover?", four answers, "Otherwise it will assume: The report should cover the last quarter." |
+| Pick a suggested answer | Sent as my message; no second question | "Last quarter" sent; the request carried `askUser: false`; the card kept it pressed with the box and the go-ahead put away; the list's mark went |
+| Answer in my own words | Sent as typed | "The last six months, EMEA only"; the report followed for EMEA over six months |
+| Go with this assumption | The go-ahead, in my name | "Go ahead with your assumption: The change is related to new store hours."; the card read "You told it to go ahead and assume" |
+| Ignore the card, ask something else | No second question; the card closes | "Actually, write a welcome note for the new starters instead." was answered at once; the card stayed as a record with nothing marked |
+| Reload with a question waiting | The card back, still open | Open, every answer enabled; "Last year" picked after the reload and the agent went on |
+| Reload after answering | The card back as a record | One card, the answer pressed, every control disabled |
+| Clear requests | No card | A haiku; "What is 17% of 2,340?" answered 397.8 with the calculator |
+| A question the tools answer ("days until the end of this year") | No question | Date & time called, no card (its arithmetic, 350 days, was the model's, not this change's) |
+| Setting off | The same vague request answered | An email template, no card; the page still sent `askUser: true` and the route declined |
+| Tool rounds (calculator and date tools on) | A card | Before the fixes, prose ending with the word *ask_user*; after, a card through the reading of the reply |
+| Other models | A card or a plain answer, never a fault of this change | nvidia/nemotron-3-ultra-550b-a55b:free called the tool itself ("A company-wide operating budget for the next fiscal year"); liquid/lfm-3-1.7b:free asked on a card; z-ai/glm-5.3:free and google/gemma-4-31b-it:free were refused upstream (429, provider rate limit) |
+| Traces | The question and the reading visible | `ask_user` and `ask_user · result` on the turn; the reading as **↳ Chat: question card** under it, about 1.8 s and $0.00006 |
+| 800 px, chat list open | The card usable | The own-answer box was squeezed to "Or answ" (finding 5); the Answer button now wraps under a 186 px box |
+| A question asked (migration applied) | **Waiting on you** in the chat list, from the server | Marked as the reply landed; the first turn reloads the list from the server, so the mark is the stored flag |
+| Reload, then open another chat | The mark stays until answered | Still marked after a reload and while another chat was open; the card still open on return |
+| Answer from the chat list | The mark goes, for good | Opened the marked chat from the list, picked "Capital budget": the mark went, and stayed gone after a reload |
+| Delete the question | The mark goes, for good | Deleting the reply that asked removed the card and the mark; gone after a reload too |
+| Memory chip | What the agent recalled, under the answer | Never shown before (finding 6). After: "Memory: 2 items recalled", listing "fact: The board meets on the first Thursday of each month." and "preference: All figures should be presented in euros." |
+
+The test agent was moved to Trash afterwards (restorable for 30 days), with
+its conversations.
+
 ## 2026-12-15 — Documents: the service draws its own slides, the AgentSwarms theme, words from the figures
 
 Driven on 8080. The docgen image was rebuilt from this change four times

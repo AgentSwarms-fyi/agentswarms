@@ -62,6 +62,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { parseFileToText } from "@/lib/fileParsers";
+import { AskCard } from "@/components/playground/AskCard";
+import { askOf, askText, askedLastTurn, type AskUser } from "@/lib/askUser";
 import { memoryRecallFrom } from "@/lib/memoryRecall";
 import {
   dataUrlBytes,
@@ -180,6 +182,8 @@ type Conversation = {
   updated_at?: string;
   /** Why its title cannot be read, when its key is gone (R446). */
   unreadable?: string | null;
+  /** Its agent's latest reply asked a question the person has not answered. */
+  waiting_on_user?: boolean;
 };
 type Citation = {
   index: number;
@@ -399,14 +403,22 @@ function PlaygroundPage() {
       return null;
     }
     dbIdMap.current.set(localId, data.id);
-    noteChatUsed(row.conversation_id);
+    noteChatUsed(
+      row.conversation_id,
+      row.role === "system" ? undefined : askOf(row.metadata) !== null,
+    );
     return data.id;
   }
 
-  // The server marked the conversation used when it saved the message; the
-  // list moves it to the top as well, rather than only after a reload.
-  function noteChatUsed(id: string) {
-    setConversations((cs) => markChatUsed(cs, id, new Date().toISOString()));
+  // The server marked the conversation used when it saved the message, and
+  // whether it now waits on its person; the list follows at once, rather
+  // than only after a reload.
+  function noteChatUsed(id: string, waiting?: boolean) {
+    setConversations((cs) =>
+      markChatUsed(cs, id, new Date().toISOString()).map((c) =>
+        c.id === id && waiting !== undefined ? { ...c, waiting_on_user: waiting } : c,
+      ),
+    );
   }
 
   // Aborts the in-flight /api/chat stream when the user hits "Stop".
@@ -753,6 +765,8 @@ function PlaygroundPage() {
     // What the agent's output guardrails said about this answer (a missing
     // citation, a redaction), shown under it and kept with it.
     let guardrailWarnings: string[] = [];
+    // The clarifying question this reply ended on, if it asked one.
+    let ask: AskUser | null = null;
 
     const startedAt = Date.now();
     // Ad-hoc tools for THIS conversation. The diagram "tool" is client-side
@@ -771,6 +785,9 @@ function PlaygroundPage() {
       conversationId: activeConvo || undefined,
       provider,
       model,
+      // A question card can be answered here, so the agent may ask one; never
+      // twice in a row (src/lib/askUser.ts).
+      askUser: !askedLastTurn(opts.historySnapshot),
       systemPrompt: diagramArmed
         ? [baseSystemPrompt, DIAGRAM_SYSTEM_NOTE].filter(Boolean).join("\n\n")
         : baseSystemPrompt,
@@ -1023,7 +1040,10 @@ function PlaygroundPage() {
               role: "assistant",
               content: assistantContent,
               created_at: new Date().toISOString(),
-              metadata: citations.length > 0 ? { citations } : undefined,
+              metadata:
+                citations.length > 0 || ask
+                  ? { ...(citations.length > 0 ? { citations } : {}), ...(ask ? { ask } : {}) }
+                  : undefined,
             },
           ]);
         } else {
@@ -1121,6 +1141,22 @@ function PlaygroundPage() {
               }
               continue;
             }
+            if (currentEvent === "ask") {
+              // The question this reply ends on; its words follow as text.
+              // Words the model wrote first already have their message.
+              const asked = askOf({ ask: parsed });
+              ask = asked;
+              if (asked) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, metadata: { ...(m.metadata || {}), ask: asked } }
+                      : m,
+                  ),
+                );
+              }
+              continue;
+            }
             if (currentEvent === "tool") {
               // Real-time tool execution event from the server-side loop.
               setToolEvents((prev) => [...prev, parsed as ToolUiEvent]);
@@ -1168,6 +1204,20 @@ function PlaygroundPage() {
           reason: "error",
         };
       }
+      // An output guardrail that changed or flagged the reply speaks for its
+      // words; the card, built from the question as asked, would not. Such a
+      // reply is shown as its guarded text alone.
+      if (ask && guardrailWarnings.length > 0) {
+        ask = null;
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== assistantId || !m.metadata) return m;
+            const rest = { ...m.metadata };
+            delete rest.ask;
+            return { ...m, metadata: rest };
+          }),
+        );
+      }
 
       await persistMessage(assistantId, {
         conversation_id: activeConvo,
@@ -1178,6 +1228,7 @@ function PlaygroundPage() {
           ...(citations.length > 0 ? { citations } : {}),
           ...(sources.length > 0 ? { sources } : {}),
           ...(guardrailWarnings.length > 0 ? { guardrailWarnings } : {}),
+          ...(ask ? { ask } : {}),
         } as unknown as Json,
       });
 
@@ -1578,6 +1629,18 @@ function PlaygroundPage() {
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     setAttachments([]);
+    await sendTurn(userMsg, turnAttachments);
+  }
+
+  // An answer picked on a question card is the person's next message. What
+  // they were typing in the composer stays there.
+  async function sendAnswer(text: string) {
+    if (thinking || !text.trim() || !activeConvo || !user) return;
+    await sendTurn(text.trim(), []);
+  }
+
+  async function sendTurn(userMsg: string, turnAttachments: PendingAttachment[]) {
+    if (!activeConvo || !user) return;
     setToolEvents([]);
     setMemoryUsed(null);
 
@@ -1718,6 +1781,20 @@ function PlaygroundPage() {
       toast.error("Could not delete the message", {
         description: `${error.message}. It is still in the conversation.`,
       });
+      return;
+    }
+    // The chat list's "Waiting on you" follows the latest message: deleting
+    // a question, or the reply after one, changes it. Only the mark is
+    // stale if this fails, so it is not reported.
+    const left = before.filter((m) => m.id !== id);
+    const last = left[left.length - 1];
+    const waiting = last?.role === "assistant" && askOf(last.metadata) !== null;
+    const convo = activeConvo;
+    if (convo && !!conversations.find((c) => c.id === convo)?.waiting_on_user !== waiting) {
+      setConversations((cs) =>
+        cs.map((c) => (c.id === convo ? { ...c, waiting_on_user: waiting } : c)),
+      );
+      void chatHistory.setWaiting(convo, waiting);
     }
   }
 
@@ -2058,18 +2135,24 @@ function PlaygroundPage() {
                 </div>
               )}
 
-              {messages.map((msg) => (
-                <MessageBubble
-                  key={msg.id}
-                  message={msg}
-                  memoryUsed={memoryUsed && memoryUsed.messageId === msg.id ? memoryUsed : null}
-                  disabled={thinking}
-                  isLastAssistant={!!lastAssistant && msg.id === lastAssistant.id}
-                  onEdit={editAndResend}
-                  onRegenerate={regenerateResponse}
-                  onDelete={deleteMessage}
-                />
-              ))}
+              {messages.map((msg, i) => {
+                const next = messages[i + 1];
+                return (
+                  <MessageBubble
+                    key={msg.id}
+                    message={msg}
+                    memoryUsed={memoryUsed && memoryUsed.messageId === msg.id ? memoryUsed : null}
+                    disabled={thinking}
+                    isLastAssistant={!!lastAssistant && msg.id === lastAssistant.id}
+                    onEdit={editAndResend}
+                    onRegenerate={regenerateResponse}
+                    onDelete={deleteMessage}
+                    askOpen={!next && !thinking}
+                    askAnswer={next?.role === "user" ? next.content : null}
+                    onAnswer={sendAnswer}
+                  />
+                );
+              })}
 
               {thinking && <ThinkingIndicator agent={currentAgent} />}
             </div>
@@ -3326,6 +3409,12 @@ function ChatSidebar({
                         <span className="min-w-0 truncate" title={c.title}>
                           {c.title}
                         </span>
+                        {c.waiting_on_user ? (
+                          // Its agent asked a question and waits for the answer.
+                          <span className="ml-2 shrink-0 rounded-full bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                            Waiting on you
+                          </span>
+                        ) : null}
                       </button>
                     )}
                     {editingId !== c.id && (
@@ -3380,6 +3469,9 @@ function MessageBubble({
   onEdit,
   onRegenerate,
   onDelete,
+  askOpen,
+  askAnswer,
+  onAnswer,
 }: {
   message: Message;
   memoryUsed?: {
@@ -3391,8 +3483,19 @@ function MessageBubble({
   onEdit?: (id: string, newContent: string) => void;
   onRegenerate?: (id: string) => void;
   onDelete?: (id: string) => void;
+  /** A question this reply asked can be answered now. */
+  askOpen?: boolean;
+  /** What the person sent after this reply, if anything. */
+  askAnswer?: string | null;
+  onAnswer?: (text: string) => void;
 }) {
   const isUser = message.role === "user";
+  const ask = isUser ? null : askOf(message.metadata);
+  // Words the model wrote before its question, kept above the card.
+  const askLead =
+    ask && message.content.endsWith(askText(ask))
+      ? message.content.slice(0, -askText(ask).length).trim()
+      : "";
   const citations: Citation[] = Array.isArray(message.metadata?.citations)
     ? (message.metadata.citations as Citation[])
     : [];
@@ -3559,6 +3662,16 @@ function MessageBubble({
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
             {message.content}
           </p>
+        ) : ask ? (
+          <div className="min-w-0 space-y-2 overflow-hidden">
+            {askLead ? <MarkdownMessage content={askLead} /> : null}
+            <AskCard
+              ask={ask}
+              open={!!askOpen && !!onAnswer}
+              answer={askAnswer ?? null}
+              onAnswer={(text) => onAnswer?.(text)}
+            />
+          </div>
         ) : (
           <div className="min-w-0 overflow-hidden">
             <MarkdownMessage content={message.content} />

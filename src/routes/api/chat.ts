@@ -19,6 +19,7 @@ import { enabledToolsFromToggles } from "@/utils/tools/agentToggles";
 import { streamChatWithTools, type ToolEvent } from "@/utils/tools/loop.server";
 import { buildSources, type RawSource, type Source } from "@/utils/tools/sources";
 import { mergeExtraTools } from "@/lib/adhocTools";
+import { NO_SECOND_ASK_RULE } from "@/lib/askUser";
 import {
   type Guardrails,
   parseGuardrails,
@@ -1071,6 +1072,12 @@ async function chatPost(request: Request): Promise<Response> {
       // Internal channel only: keep image_url parts for a vision-capable
       // model (document OCR). Everything else flattens them to text.
       vision?: boolean;
+      // Agent Chat only, where a person reads the reply and can answer a
+      // question card: true offers ask_user this turn; false says the last
+      // reply was a question, so this one must not ask again. Any other
+      // caller leaves it out and is never offered the tool
+      // (src/lib/askUser.ts).
+      askUser?: boolean;
     };
 
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -1268,6 +1275,8 @@ async function chatPost(request: Request): Promise<Response> {
     // The agent's saved Temperature and Max tokens; the request's own values
     // win over them (see effectiveSampling).
     let agentSampling: { temperature?: unknown; max_tokens?: unknown } | null = null;
+    // Agent Builder → Clarifying questions; on unless the owner turned it off.
+    let agentAsks = true;
     if (body.agentId && authToken) {
       const sb = getServerSupabase(authToken);
       let read: AgentConfigRead = null;
@@ -1307,7 +1316,9 @@ async function chatPost(request: Request): Promise<Response> {
         mcpServerNames?: unknown;
         guardrails?: unknown;
         skillIds?: unknown;
+        clarifyingQuestions?: unknown;
       };
+      agentAsks = tools.clarifyingQuestions !== false;
       if (Array.isArray(tools.skillIds)) {
         agentSkillIds = tools.skillIds.filter(
           (s): s is string => typeof s === "string" && s.length > 0,
@@ -2084,6 +2095,15 @@ async function chatPost(request: Request): Promise<Response> {
       const allowList = isInternalRun
         ? (rawAllowList ?? []).filter((t) => HEADLESS_AGENT_TOOL_ALLOW.has(t))
         : rawAllowList;
+      // A question for the person reading: Agent Chat, signed in, the
+      // agent's setting on. Never on the internal channel, whatever it sends.
+      const personReading = !isInternalRun && !!authToken && agentAsks;
+      const offerAsk = personReading && body.askUser === true;
+      if (personReading && body.askUser === false) {
+        effectiveSystemPrompt = [effectiveSystemPrompt, NO_SECOND_ASK_RULE]
+          .filter((s): s is string => Boolean(s && s.trim()))
+          .join("\n\n");
+      }
       // Owner-scope tool data access on headless runs (RLS is off there).
       const toolScopeUserId = isInternalRun && userId ? userId : undefined;
       const transport = await resolveOpenAICompatTransport({
@@ -2359,7 +2379,8 @@ async function chatPost(request: Request): Promise<Response> {
       // other tools: the prompt's skill index promises use_skill, and
       // the only way to keep that promise is to run the loop that can
       // serve it.
-      const wantsToolLoop = (allowList && allowList.length > 0) || deferredSkills.length > 0;
+      const wantsToolLoop =
+        (allowList && allowList.length > 0) || deferredSkills.length > 0 || offerAsk;
       if (transport && transport.apiKey && sbForTools && wantsToolLoop) {
         const mergedConfigs = resolveToolConfigs();
         const resolved = await resolveAgentTools(
@@ -2376,6 +2397,7 @@ async function chatPost(request: Request): Promise<Response> {
             toolConfigs: mergedConfigs,
             extraKbIds,
             deferredSkills,
+            askUser: offerAsk,
           },
         );
         if (resolved.tools.length > 0) {
@@ -2409,7 +2431,10 @@ async function chatPost(request: Request): Promise<Response> {
               endpointUrl: tr.endpointUrl,
               extraHeaders: tr.extraHeaders,
               organizationId: tr.organizationId,
-              onToolEvent: (e) => toolEvents.push(e),
+              onToolEvent: (e) => {
+                toolEvents.push(e);
+                if (trace.requestPayload) trace.requestPayload.toolEvents = toolEvents;
+              },
               userId: userId ?? null,
               parentTraceId: trace?.traceId ?? null,
               // Client abort must stop the loop server-side too — without

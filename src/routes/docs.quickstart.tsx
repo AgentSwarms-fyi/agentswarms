@@ -92,9 +92,9 @@ function QuickstartPage() {
       </Callout>
       <Shot
         src="/docs-shots/quickstart/agent-model.png"
-        alt="The Model tab of the Create agent form: LLM provider OpenRouter, the model openai/gpt-4o-mini, and a row of free models to pick from"
+        alt="The Model tab of the Create agent form: LLM provider OpenRouter, the gateway, Visual BI answers and Clarifying questions switches, the model openai/gpt-4o-mini, and a row of free models to pick from"
         width={672}
-        height={592}
+        height={596}
         caption="Build → Agent Builder → New agent → Model. A provider and a list of models means the key works."
       />
 

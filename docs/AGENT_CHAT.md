@@ -61,6 +61,58 @@ They are listed when the answer cites them by number (`[1]`), or when nothing
 else grounded the answer — never as a tail of unrelated documents under a web
 result.
 
+## Clarifying questions
+
+An agent in Agent Chat may end its turn on one clarifying question instead of guessing. The
+question is a tool call, `ask_user`, with three arguments: the question, two to four suggested
+answers, and the assumption the agent would otherwise make. `src/lib/askUser.ts` holds the rules
+both sides read: what a call must contain to be shown (`readAsk`), the words the turn is saved
+with (`askText`), the go-ahead message (`goAheadText`) and the standing rule the agent is given.
+
+**Who is offered it.** Agent Chat sends `askUser` on `/api/chat`: `true` normally, `false` when
+the conversation's latest reply was itself a question. The route offers the tool only when the
+caller is signed in, is not the internal channel, sent `askUser: true`, and the agent's
+`tools.clarifyingQuestions` is not `false` (Agent Builder → Model → Clarifying questions; absent
+means on). `ask_user` is not in `TOOLABLE_IDS` or `HEADLESS_AGENT_TOOL_ALLOW`, so no request can
+name it, and scheduled runs, swarm steps, the OpenAI-compatible API, Slack, Teams and embeds never
+see it. With `askUser: false` the route instead tells the model not to ask again and to say what
+it assumed. The tool needs the OpenAI-compatible tool path; a provider without it answers
+without asking.
+
+**How the turn ends.** In tool rounds (`src/utils/tools/loop.server.ts`), a question that passes
+`readAsk` ends the turn at once: the stream carries an `event: ask` frame with the question, then
+the question as text, then `[DONE]`. A question that fails the checks goes back to the model as
+the tool's error, like any tool failure. An agent whose only tool is the question does not go
+through the rounds, which are not streamed: one streamed call passes the answer through as it is
+written, collects any tool-call pieces, and sends the question at the end. If that model refuses
+tool definitions, the call is made again without them; if it produced only a question that
+cannot be shown, it is asked again without the tool and told to go ahead.
+
+Some models write the question into their reply instead of calling the tool (gpt-4o-mini did
+for about half its questions on 8080, once ending with the tool's name as a word). On a turn
+that offered the tool, a short reply that reads as a question (`looksLikeAQuestion`: at most
+700 characters, no code, a question mark in its first 400) is read once more by the same model
+with `ASK_FROM_REPLY_PROMPT`, which returns the question, answers and assumption, or nothing for
+a reply that does any of the work. A question it finds is sent as the card: after the words in
+the streamed path, in place of them (as `askText`) in tool rounds. The reading is recorded as a
+tool round, surface `Chat: question card`.
+
+**What is saved.** The page saves the reply with `metadata.ask`, and its text carries the
+question, the suggested answers and the assumption, because the model reads a conversation back
+as text only. The message bubble shows the card in place of the text. When an output guardrail
+changed or flagged the reply, the card is dropped and the guarded text stands. Saving a message
+sets `conversations.waiting_on_user` (migration `20261230000000`): true for a reply that asked,
+false otherwise; deleting a message sets it from the new latest message. The chat list shows
+**Waiting on you** from it. Before the migration is applied, the list reads without the column
+and messages save as before.
+
+**Where it shows.** The call and its result appear in the Inspector's Tools tab and in the
+trace's tool calls, as for any tool.
+
+Tests: `tests/unit/askUser.test.ts` (the checks, the words, never twice in a row) and
+`tests/unit/askUserLoop.test.ts` (the loop and the streamed path against a stand-in gateway, and
+who is offered the tool).
+
 ## Visual BI answers
 
 Turn on **Visual BI** to get a chart generated from your connected tables
