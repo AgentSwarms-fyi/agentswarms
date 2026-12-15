@@ -62,21 +62,21 @@ function DebuggingDoc() {
         alt="Traces & Logs: a note that only the most recent 1,000 of 1,147 traces are loaded, the search, source, model and date filters, and the trace list with timestamp, source, model, latency, tokens in and out, status and cost"
         width={784}
         height={696}
-        caption="Observability → Traces & Logs. Click a row for its full detail; narrow the date range when the note says not every trace is loaded."
+        caption="Observability → Monitoring → Traces. Click a row for its full detail; narrow the date range when the note says not every trace is loaded."
       />
 
       <H2 id="debugging-prereqs">Before you begin</H2>
       <Prereqs
         items={[
           <>
-            A signed-in account. <strong>Traces &amp; Logs</strong> shows your own calls; nothing
-            needs turning on, because every model call is recorded as it happens.
+            A signed-in account. The <strong>Traces</strong> tab of Monitoring shows your own calls;
+            nothing needs turning on, because every model call is recorded as it happens.
           </>,
           <>
             At least one call to read: send a message in{" "}
             <DocLink to="/docs/playground">Agent Chat</DocLink>, or run a swarm. Swarm runs are
-            listed under <strong>Swarm Traces</strong> (see <a href="#swarm-traces">Swarm traces</a>{" "}
-            below).
+            listed under <strong>Monitoring → Swarm traces</strong> (see{" "}
+            <a href="#swarm-traces">Swarm traces</a> below).
           </>,
         ]}
       />
@@ -180,11 +180,12 @@ FROM tutorial.orders GROUP BY customer;`}</Code>
             ),
           },
           {
-            title: "Find the answer in Traces & Logs",
+            title: "Find the answer in Traces",
             body: (
               <>
-                Open <strong>Observability</strong>, then <strong>Traces &amp; Logs</strong>. The
-                newest rows are the turn and the three model calls it made:
+                Open <strong>Observability</strong>, then <strong>Monitoring</strong>, then the{" "}
+                <strong>Traces</strong> tab. The newest rows are the turn and the three model calls
+                it made:
                 <Table
                   headers={["Source", "Latency", "Tokens", "Cost"]}
                   rows={[
@@ -298,11 +299,11 @@ returns different data today than when the answer was given`}</Code>
 
       <H2 id="traces-table">The traces table</H2>
       <P>
-        <DocLink to="/traces">Traces &amp; Logs</DocLink> lists your calls newest first, 25 to a
-        page. It loads the most recent 1,000 in the chosen date range; when there are more, a line
-        under the title says so, and the filters and counts cover only the loaded ones. Scan for the
-        rows that look wrong (an error status, a latency outlier, a call that cost ten times its
-        neighbours) and click one to open it.
+        <DocLink to="/traces">Traces</DocLink> lists your calls newest first, 25 to a page. It loads
+        the most recent 1,000 in the chosen date range; when there are more, a line under the title
+        says so, and the filters and counts cover only the loaded ones. Scan for the rows that look
+        wrong (an error status, a latency outlier, a call that cost ten times its neighbours) and
+        click one to open it.
       </P>
       <Table
         headers={["Column", "What it shows"]}
@@ -657,9 +658,9 @@ returns different data today than when the answer was given`}</Code>
 
       <H3 id="swarm-inspector">Reading a run: three views, then one step</H3>
       <P>
-        Open a run from <strong>Observability → Swarm Traces</strong>. The run itself has three
-        views, and they answer different questions — reaching for the wrong one is why a trace can
-        feel unreadable.
+        Open a run from <strong>Observability → Monitoring → Swarm traces</strong>. The run itself
+        has three views, and they answer different questions — reaching for the wrong one is why a
+        trace can feel unreadable.
       </P>
       <P>
         The list holds your runs from the last 30 days, newest first, up to 200; its headline says

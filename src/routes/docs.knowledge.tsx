@@ -229,12 +229,12 @@ function KnowledgePage() {
             title: "See what the model was given",
             body: (
               <>
-                Open <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink>. Each question made
-                two calls: <strong>KB: Query Embedding</strong>, which turned the question into a
-                vector (20 tokens, a fraction of a cent), then <strong>Billing helper</strong>. Open
-                the Billing helper call for the refund question. Under Provenance, the read is
-                listed: <C>kb.search</C>, <C>Billing policies</C>, via <C>auto_rag</C>. Under
-                Request payload, the system prompt ends with <C>=== SOURCES ===</C> and{" "}
+                Open <DocLink to="/docs/debugging">Traces</DocLink>. Each question made two calls:{" "}
+                <strong>KB: Query Embedding</strong>, which turned the question into a vector (20
+                tokens, a fraction of a cent), then <strong>Billing helper</strong>. Open the
+                Billing helper call for the refund question. Under Provenance, the read is listed:{" "}
+                <C>kb.search</C>, <C>Billing policies</C>, via <C>auto_rag</C>. Under Request
+                payload, the system prompt ends with <C>=== SOURCES ===</C> and{" "}
                 <C>[1] Refund policy 2026 (collection: Billing policies)</C>, followed by the
                 passage. The model had the right words in front of it, so the fault is in the
                 reading, not the retrieval. The student-discount call is about 120 tokens shorter

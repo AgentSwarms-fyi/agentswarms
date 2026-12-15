@@ -86,8 +86,14 @@ export function paletteResults(args: {
   const { query, entries, navGroups } = args;
   const marks: MarkMap = args.marks ?? new Map();
   const limit = args.objectLimit ?? PALETTE_OBJECT_LIMIT;
+  // A page's tabs at their own addresses are pages to search too: "traces"
+  // still finds Traces after it became a tab of Monitoring. Their group says
+  // where they are: "Observability → Monitoring".
   const pagesAll: PalettePage[] = navGroups.flatMap((g) =>
-    g.items.map((item) => ({ ...item, group: g.label })),
+    g.items.flatMap((item) => [
+      { ...item, group: g.label },
+      ...(item.tabs ?? []).map((tab) => ({ ...tab, group: `${g.label} → ${item.title}` })),
+    ]),
   );
   const actions = createActions();
 

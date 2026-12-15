@@ -2,7 +2,7 @@
 // src/utils/metricsStore.server.ts.
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NO_METRICS_STORE, readChart } from "@/utils/metricsStore.server";
+import { NO_METRICS_STORE, metricsStoreHealth, readChart } from "@/utils/metricsStore.server";
 
 afterEach(() => {
   delete process.env.METRICS_STORE_URL;
@@ -79,5 +79,38 @@ describe("reading a chart", () => {
       ok: false,
       reason: "The metrics store refused the question (422: parse error).",
     });
+  });
+});
+
+describe("whether the store answers, for the Health tab", () => {
+  // Health shows four cards for this replica unless the store answers: then
+  // the Usage tab has the same figures for every container.
+  it("is none without a store, and asks nothing", async () => {
+    let asked = 0;
+    const fetcher = (async () => {
+      asked++;
+      return new Response("OK");
+    }) as typeof fetch;
+    expect(await metricsStoreHealth(fetcher)).toBe("none");
+    expect(asked).toBe(0);
+  });
+
+  it("asks the store's health path, and reads up, refused and unreachable", async () => {
+    process.env.METRICS_STORE_URL = "http://metrics:8428/";
+    let url = "";
+    const ok = (async (u: string) => {
+      url = u;
+      return new Response("OK");
+    }) as unknown as typeof fetch;
+    expect(await metricsStoreHealth(ok)).toBe("up");
+    expect(url).toBe("http://metrics:8428/health");
+
+    const refused = (async () => new Response("no", { status: 503 })) as typeof fetch;
+    expect(await metricsStoreHealth(refused)).toBe("down");
+
+    const unreachable = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    expect(await metricsStoreHealth(unreachable)).toBe("down");
   });
 });

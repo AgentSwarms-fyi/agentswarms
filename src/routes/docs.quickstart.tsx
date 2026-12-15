@@ -407,7 +407,7 @@ Always state which source you used.`}</Code>
             title: "Find the turn",
             body: (
               <>
-                Open <strong>Observability → Traces &amp; Logs</strong> and pick your agent under{" "}
+                Open <strong>Observability → Monitoring → Traces</strong> and pick your agent under{" "}
                 <strong>Source</strong>: Agent Chat records each turn under the agent that answered.
                 The newest row is your question.
               </>
@@ -460,7 +460,7 @@ Always state which source you used.`}</Code>
         alt="The Traces & Logs page: filters for source, model and time, and a table of AI calls with timestamp, source, model, latency, tokens in and out, status and cost"
         width={784}
         height={680}
-        caption="Observability → Traces & Logs. One row per AI call; click a row for the resolved prompt, each tool call and its result."
+        caption="Observability → Monitoring → Traces. One row per AI call; click a row for the resolved prompt, each tool call and its result."
       />
       <P>
         When an agent misbehaves, the answer is almost always visible here — a tool that returned an
@@ -509,7 +509,7 @@ Always state which source you used.`}</Code>
       />
       <Callout kind="info" title="Read the trace before changing anything">
         It is tempting to start rewriting the prompt. Open the run in{" "}
-        <strong>Traces &amp; Logs</strong> first: it shows whether retrieval returned nothing,
+        <strong>Monitoring → Traces</strong> first: it shows whether retrieval returned nothing,
         whether a tool errored, and what the prompt actually contained. Most "the prompt is wrong"
         theories die there in about ten seconds.
       </Callout>

@@ -2955,7 +2955,7 @@ function RealExecutionTrace({
         <p className="text-sm font-medium text-muted-foreground">Answered by Visual BI</p>
         <p className="text-xs text-muted-foreground/70 mt-1 max-w-xs">
           The BI analyst answered this from your datasets, so the agent made no turn to trace. Its
-          model calls are on Traces &amp; Logs, one row per step, each named BI Agent.
+          model calls are on Monitoring&apos;s Traces tab, one row per step, each named BI Agent.
         </p>
       </div>
     );

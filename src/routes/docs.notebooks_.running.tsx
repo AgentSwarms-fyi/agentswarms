@@ -532,7 +532,7 @@ print(result)`}</Code>
       </Callout>
       <P>
         <C>inputs</C> fills the swarm&apos;s start form by field name, as the Run panel does. The
-        run appears on <DocLink to="/docs/debugging">Swarm Traces</DocLink>, named after the swarm
+        run appears on <DocLink to="/docs/debugging">Swarm traces</DocLink>, named after the swarm
         with <em>(notebook)</em>, and a failed run&apos;s error ends with its id, for example{" "}
         <em>(run 5f1c0f0e-…)</em>.
       </P>

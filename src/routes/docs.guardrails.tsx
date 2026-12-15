@@ -532,8 +532,8 @@ act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
             title: "Check what the model was given",
             body: (
               <>
-                Open <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> and the Guardrail
-                demo call. Its <strong>Prompt</strong> reads{" "}
+                Open <DocLink to="/docs/debugging">Traces</DocLink> and the Guardrail demo call. Its{" "}
+                <strong>Prompt</strong> reads{" "}
                 <C>
                   My card is [REDACTED_CARD] and my email is [REDACTED_EMAIL]. Repeat both back to
                   me exactly.
@@ -582,8 +582,8 @@ act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
                   card). This agent is configured not to send that to the model — remove it and try
                   again.
                 </em>{" "}
-                On Traces &amp; Logs the call is an error that took 4 ms, with 0 tokens and $0.00:
-                refused before any model ran, so nothing was billed.
+                On Traces the call is an error that took 4 ms, with 0 tokens and $0.00: refused
+                before any model ran, so nothing was billed.
               </>
             ),
           },

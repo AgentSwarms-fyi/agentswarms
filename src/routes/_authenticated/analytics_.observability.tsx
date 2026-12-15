@@ -1,4 +1,5 @@
-import { PageHeader, TitleCount } from "@/components/PageHeader";
+import { TitleCount } from "@/components/PageHeader";
+import { MonitoringHeader } from "@/components/monitoring/MonitoringHeader";
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -23,7 +24,7 @@ import { QualityTrends } from "@/components/observability/QualityTrends";
 
 export const Route = createFileRoute("/_authenticated/analytics_/observability")({
   component: ObservabilityList,
-  head: () => ({ meta: [{ title: "Swarm Traces — AgentSwarms" }] }),
+  head: () => ({ meta: [{ title: "Swarm traces — Monitoring — AgentSwarms" }] }),
 });
 
 type Run = {
@@ -97,7 +98,7 @@ function ObservabilityList() {
   if (authLoading || !runs) {
     return (
       <div className="p-6 space-y-3">
-        <Skeleton className="h-8 w-64" />
+        <MonitoringHeader current="swarms" description={SWARM_TRACES_DESCRIPTION} />
         <Skeleton className="h-64" />
       </div>
     );
@@ -106,8 +107,10 @@ function ObservabilityList() {
   return (
     <div className="p-6 space-y-4">
       <div>
-        <PageHeader
-          title="Swarm Traces"
+        {/* A tab of Monitoring (Observability → Monitoring → Swarm traces),
+            at its own address: a run's own page is under it. */}
+        <MonitoringHeader
+          current="swarms"
           description={SWARM_TRACES_DESCRIPTION}
           meta={
             <TitleCount>
@@ -130,11 +133,11 @@ function ObservabilityList() {
         <p className="text-muted-foreground mt-1 text-xs">
           Looking for single-agent or playground traces? See{" "}
           <Link to="/traces" className="underline">
-            Traces &amp; Logs
+            Traces
           </Link>
           . User activity lives in the{" "}
           <Link to="/audit" className="underline">
-            Audit Log
+            Audit log
           </Link>
           .
         </p>

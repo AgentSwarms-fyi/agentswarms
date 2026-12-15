@@ -109,6 +109,32 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-15 — Monitoring in tabs, and what Agent Chat did with attachments
+
+**Why this round.** The Monitoring page had grown to four sections that took
+scrolling past two screens of charts to reach the logs (the user's call on
+8080): each became a tab. Two tasks from the last round came with it: Agent
+Chat's attachment limits, found checking its docs against the code, and the
+real-DuckLake tests that state no time budget.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A photo refused the whole chat turn, with advice that did not help | S2 | Agent Chat kept an attached image as the file's own data URL and sent it again with every later turn; /api/chat measured the conversation, images included, against its 500k-character text ceiling. Any photo over about 375 KB answered 413 *Start a new chat, or trim the history*, and a new chat refused it again. Images are now made smaller in the browser (longer edge 1,568 px, JPEG) unless small already, and count against their own ceiling (about 730 KB each, 20 images and 4.3 MB a chat), checked at attach time with the file named; the server counts the same way, and its text ceiling no longer includes them. |
+| The Image Playground promised 8 MB inputs and failed past 375 KB | S2 | Found fixing the first: it posts its input images to /api/chat as well, checked only against 8 MB, so any input over about 375 KB failed the run with the chat's text-ceiling message. Its inputs now go by the same rules, and **Edit this** on a result, which said *Added as input* with four inputs already there and added nothing, says no instead. |
+| A long document was cut without a word | S3 | Each attached document reached the model as its first 12,000 characters, and nothing told the person or the model. The chip now says *first 12,000 of 48,213 characters sent*, the persisted summary says so, and the model's text says the rest was not sent. |
+| Attached images never reached an ordinary chat model | S2 | Found reading /api/chat for the first finding: outside an image-generation model (and the internal OCR channel), every chat model's messages were flattened to text, so the model was sent `[image: data:image/jpeg;base64,…]` and not the picture, while the docs said images went to vision-capable models. Now an image goes to a model that reads images, judged by OpenRouter's catalogue (`input_modalities`) or, for other providers, by the model's name; OpenAI-compatible adapters send the parts as they are, Anthropic and Gemini get their own blocks, and the text-only adapters (Bedrock, Vertex, Azure OpenAI, OCI, Claude on AWS, vLLM) get a note in its place. A model that does not read images, or one the app cannot tell about, is told an image was there and why, and the response header `X-Images-Not-Sent` makes the chat say so. On the way: Gemini's own adapter wrapped every message as one text field, so the OCR channel's page images there threw before any call. |
+| Full data gave a Visual BI chart fewer rows than Sample | S3 | Found writing the composer table: Sample is the dashboards' snapshot cap (`PUBLIC_BI_SNAPSHOT_ROWS_CAP`, up to 100,000), Full was a fixed 50,000. Full is now 50,000 or the cap, whichever is higher. |
+| Seven tabs did not fit an 800 px page | S3 | Found taking the docs shot after Traces, Swarm traces and Audit log became tabs of Monitoring: at 800 px with the menu closed the bar was 761 px wide in 730, so *Stored data* was cut off behind a scrollbar. Tab padding is 8 px a side instead of 12; on a phone the bar still scrolls on its own instead of pushing the page sideways. |
+| Health showed one line for a store that was not answering | S3 | The four machine cards gave way to one line once Usage over time reported a store, but with tabs Usage may never be opened. `systemMetrics` now asks the store's health itself: with no store or one not answering, Health shows the cards, and says which. |
+
+The DuckLake timing audit: of the 41 test files that open a real DuckDB and
+state no `timeout: 60_000`, each was run alone with per-test times. Only two
+groups take over about 2.5 s a test with no budget of their own: the lakehouse
+engine's extension guard (3.5 s, a cold engine import) and an upload's file
+order (up to 3 s a test, 400,000 rows each). They now state a minute. The two
+slowest files already had per-test budgets the search missed (120 s and
+180 s); every other test is under 1.9 s alone.
+
 ### 2026-12-15 — Service logs, and what the update did to the catalog
 
 **Why this round.** Monitoring gained Service logs: what every platform service

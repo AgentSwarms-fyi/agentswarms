@@ -92,13 +92,37 @@ export type NavItem = {
    * it once above the first page of each step.
    */
   stage?: string;
+  /**
+   * Tabs of this page that are pages at their own addresses. The rail shows
+   * only the page; search finds each tab by name, and a path under a tab's
+   * address is this page's (the rail highlights it, the title's eyebrow names
+   * its group).
+   */
+  tabs?: NavTab[];
 };
+/** A tab at its own address: found by search, and highlighted as its page. */
+export type NavTab = Pick<NavItem, "title" | "url" | "icon" | "formerly">;
 export type NavGroup = {
   label: string;
   /** The job this group is for, in a few words: shown when a group is pointed at. */
   hint: string;
   items: NavItem[];
 };
+
+/**
+ * Monitoring's tabs that are pages at their own addresses (lib/monitoringTabs
+ * has all seven). They were the Observability group's own entries until
+ * 2026-12-15, when the user asked for them as tabs of Monitoring; their
+ * addresses stayed, so every link to them still works.
+ *
+ * Kept above NAV_GROUPS on purpose: scripts/lib/navPaths.mjs reads every
+ * title from NAV_GROUPS down as a rail item, and these are not rail items.
+ */
+const MONITORING_PAGE_TABS: NavTab[] = [
+  { title: "Traces", url: "/traces", icon: ScrollText, formerly: "Traces & Logs" },
+  { title: "Swarm traces", url: "/analytics/observability", icon: Network },
+  { title: "Audit log", url: "/audit", icon: FileClock },
+];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -262,17 +286,14 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Observability",
     hint: "See what ran, what it cost and who did what",
-    // Widening out: one run, then all runs, then the money, then the record.
-    // Analytics leads because it is the summary everyone opens first and the
-    // place the other pages are reached from.
+    // Analytics leads because it is the summary everyone opens first.
+    // Monitoring is everything that ran and who did it, one tab each: the
+    // machines (superadmins), traces, swarm traces and the audit log. Then the
+    // money.
     items: [
       { title: "Analytics", url: "/analytics", icon: BarChart3 },
-      // The two trace pages are adjacent on purpose: same question, one for
-      // a single turn and one for a swarm.
-      { title: "Traces & Logs", url: "/traces", icon: ScrollText },
-      { title: "Swarm Traces", url: "/analytics/observability", icon: Network },
+      { title: "Monitoring", url: "/monitoring", icon: Activity, tabs: MONITORING_PAGE_TABS },
       { title: "AI Budgets", url: "/budgets", icon: Settings },
-      { title: "Audit Log", url: "/audit", icon: FileClock },
     ],
   },
 ];
@@ -291,8 +312,8 @@ export const ADMIN_GROUP: NavGroup = {
   hint: "People, access and the machines this runs on",
   items: [
     { title: "IAM", url: "/admin/iam", icon: ShieldCheck },
-    // The machine, after the people: which services are up, which release.
-    { title: "Monitoring", url: "/monitoring", icon: Activity },
+    // Monitoring moved to Observability (2026-12-15); its machine tabs are
+    // still shown to superadmins only.
     { title: "Developer runtime", url: "/admin/runtime", icon: Server },
   ],
 };
@@ -317,10 +338,17 @@ export const MAX_GROUP_ITEMS = 8;
 export function navItemForPath(path: string, groups: NavGroup[] = NAV_GROUPS): NavItem | undefined {
   const pathname = path.split("?")[0].split("#")[0];
   let best: NavItem | undefined;
+  let bestLength = 0;
+  const under = (url: string) => pathname === url || pathname.startsWith(`${url}/`);
   for (const group of groups) {
     for (const item of group.items) {
-      const hit = pathname === item.url || pathname.startsWith(`${item.url}/`);
-      if (hit && (!best || item.url.length > best.url.length)) best = item;
+      // A tab at its own address is its page's: /traces is Monitoring.
+      for (const url of [item.url, ...(item.tabs ?? []).map((t) => t.url)]) {
+        if (under(url) && url.length > bestLength) {
+          best = item;
+          bestLength = url.length;
+        }
+      }
     }
   }
   return best;

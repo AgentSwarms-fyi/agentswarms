@@ -1,4 +1,5 @@
-import { PageHeader, TitleCount } from "@/components/PageHeader";
+import { TitleCount } from "@/components/PageHeader";
+import { MonitoringHeader } from "@/components/monitoring/MonitoringHeader";
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -66,7 +67,7 @@ import type { ReplayResult } from "@/utils/provenance/replay.server";
 
 export const Route = createFileRoute("/_authenticated/traces")({
   component: TracesPage,
-  head: () => ({ meta: [{ title: "Traces & Logs — AgentSwarms" }] }),
+  head: () => ({ meta: [{ title: "Traces — Monitoring — AgentSwarms" }] }),
 });
 
 // "Source", not "Agent": a row is any AI call, and most are not an agent's:
@@ -307,7 +308,7 @@ function TracesPage() {
   if (loading && traces.length === 0) {
     return (
       <div className="p-6 space-y-4">
-        <Skeleton className="h-10 w-64" />
+        <MonitoringHeader current="traces" description={TRACES_DESCRIPTION} />
         <Skeleton className="h-12" />
         <Skeleton className="h-96" />
       </div>
@@ -317,14 +318,14 @@ function TracesPage() {
   if (!loading && traces.length === 0) {
     return (
       <div className="p-6">
-        <PageHeader title="Traces & Logs" description={TRACES_DESCRIPTION} className="mb-6" />
+        <MonitoringHeader current="traces" description={TRACES_DESCRIPTION} />
         <EmptyState
           icon={ScrollText}
           title={loadError ? "Couldn’t load traces" : "No traces yet"}
           description={
             loadError
               ? loadError
-              : "Traces are captured automatically when you run agents in the Playground. Swarm runs are in Swarm Traces."
+              : "Traces are captured automatically when you run agents in the Playground. Swarm runs are on the Swarm traces tab."
           }
           action={
             <Button variant="outline" onClick={load} disabled={loading}>
@@ -339,8 +340,10 @@ function TracesPage() {
   return (
     <div className="p-6 space-y-4">
       <div>
-        <PageHeader
-          title="Traces & Logs"
+        {/* A tab of Monitoring (Observability → Monitoring → Traces), at its
+            own address so every link here still works. */}
+        <MonitoringHeader
+          current="traces"
           description={`${TRACES_DESCRIPTION} Click a row for details.`}
           meta={
             <TitleCount>

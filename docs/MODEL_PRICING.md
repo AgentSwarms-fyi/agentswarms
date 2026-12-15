@@ -106,7 +106,7 @@ model's first call).
 The call is recorded with real tokens, `cost_usd = 0`, and
 `request_payload.pricing_missing = true`.
 
-- **Rows** render as `unpriced` rather than `$0.0000` (Traces & Logs).
+- **Rows** render as `unpriced` rather than `$0.0000` (Monitoring → Traces).
 - **Totals** carry a `+?` suffix and explain themselves — see
   `src/lib/spendCompleteness.ts`. A total built from incomplete inputs says so
   where it is displayed, not only on the rows underneath it.

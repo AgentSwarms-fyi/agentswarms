@@ -268,8 +268,8 @@ function ConceptsPage() {
                 cost, the model, and the tool calls. The answer with tools took 18.8 seconds and
                 three calls to the model, 4,973 tokens in and 391 out, $0.0063; a line under the
                 figures says how many calls it made. More calls is the price of an answer you can
-                check. <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> lists the same turn
-                with each call under it.
+                check. <DocLink to="/docs/debugging">Traces</DocLink> lists the same turn with each
+                call under it.
               </>
             ),
           },

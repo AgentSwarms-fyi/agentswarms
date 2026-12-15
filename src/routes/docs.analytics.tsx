@@ -70,8 +70,8 @@ function AnalyticsDoc() {
         items={[
           <>
             A signed-in account. <strong>Analytics</strong> sums the same calls{" "}
-            <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink> lists, so it fills in by
-            itself once agents run.
+            <DocLink to="/docs/debugging">Traces</DocLink> lists, so it fills in by itself once
+            agents run.
           </>,
           <>
             Nothing run yet? The empty page offers <strong>Generate sample data</strong>, which
@@ -171,7 +171,7 @@ function AnalyticsDoc() {
             ),
           },
           {
-            title: "Open that agent's runs in Traces & Logs",
+            title: "Open that agent's runs in Traces",
             body: (
               <>
                 Sort by cost. You are looking for whether the spend is many ordinary runs or a few
@@ -254,8 +254,8 @@ function AnalyticsDoc() {
       <H2 id="swarm-observability">Swarm observability</H2>
       <P>
         Swarm runs get their own deep-inspection view at{" "}
-        <DocLink to="/docs/debugging">Observability → Swarm Traces</DocLink>. Opening a run shows
-        three tabs:
+        <DocLink to="/docs/debugging">Observability → Monitoring → Swarm traces</DocLink>. Opening a
+        run shows three tabs:
       </P>
       <FieldList
         items={[
@@ -291,34 +291,69 @@ function AnalyticsDoc() {
 
       <H2 id="monitoring">Service monitoring</H2>
       <P>
-        <strong>Admin → Monitoring</strong> answers the operator&rsquo;s question rather than the
-        analyst&rsquo;s: is every piece of this deployment actually running, and what is the machine
-        doing right now? It is superadmin-only, because it reports hostnames, container limits and
-        which internal services exist.
+        <strong>Observability → Monitoring</strong> is one page with a tab for each question, in the
+        order you would ask them in an incident: what is down, what it used, what it wrote, what
+        ran, who did what, and what is stored. Traces, Swarm traces and Audit log are
+        everyone&rsquo;s. Health, Usage, Service logs and Stored data are for superadmins only,
+        because they report hostnames, container limits and which internal services exist; anyone
+        else opening Monitoring starts on Traces.
       </P>
       <Table
-        headers={["Panel", "What it shows"]}
+        headers={["Tab", "What it shows"]}
         rows={[
           [
-            "This replica, now",
-            "One line for the replica that answered: its name, its role and how many workers share it, the disk the app is installed on and how full it is, the app process (resident memory, heap, how long it has been up) and the machine's 1/5/15-minute load. CPU and memory per container are in Usage over time, so they are not repeated here.",
+            "Health",
+            "This replica, now, then Services: one row per service (the app, Supabase and every optional container) with its status, response time and the address that answered. When services need attention, their number is on the tab's label, red when one is down and amber when one answers badly, so it shows from any tab.",
           ],
           [
-            "CPU, Memory, Disk, App process",
-            "Shown instead of that line on an install without a metrics store, where they are the only figures. CPU is utilisation across all cores, with the CPU quota when one is set. Memory says which total it is measured against: a container's cgroup LIMIT when there is one, otherwise host RAM (3 GB of 64 GB while the container dies at 4 GB would be worse than nothing). Disk and App process as in the line above.",
-          ],
-          [
-            "Services",
-            "One row per service — the app, Supabase, and every optional container — with its status, response time and the address that answered.",
-          ],
-          [
-            "Usage over time",
-            "CPU, memory and network of every container of the install over the last 15 minutes to 7 days, from the bundled metrics store, with each service's share. See below.",
+            "Usage",
+            "CPU, memory and network of every container of the install over the last 15 minutes to 7 days, from the bundled metrics store, with each service's share. See Usage over time below.",
           ],
           [
             "Service logs",
-            "What every platform service wrote, newest first, from the bundled log store: by service, output or errors, time range and search. See below.",
+            "What every platform service wrote, newest first, from the bundled log store: by service, output or errors, time range and search. See Service logs below.",
           ],
+          [
+            "Traces",
+            "Every AI call, with its source, model, tokens, time and cost; each row opens the call's full trace. The Logs & traces guide walks through one.",
+          ],
+          [
+            "Swarm traces",
+            "Every swarm run of the last 30 days, and each run's timeline: see Swarm observability above.",
+          ],
+          [
+            "Audit log",
+            "Who did what and when; administrators see everyone's activity, everyone else their own. See The audit timeline below.",
+          ],
+          [
+            "Stored data",
+            "What this workspace holds in columnar form, dataset by dataset, and how each is stored.",
+          ],
+        ]}
+      />
+      <P>
+        Each tab has its own address, so a link or a bookmark opens it and a reload stays on it: the
+        machine tabs are <C>/monitoring?tab=health</C>, <C>usage</C>, <C>logs</C> and <C>storage</C>
+        , and Traces, Swarm traces and Audit log keep the addresses they had as pages of their own (
+        <C>/traces</C>, <C>/analytics/observability</C>, <C>/audit</C>), so older links still open
+        them. Searching for a tab by name (Ctrl K, &ldquo;audit log&rdquo;) opens it, and Traces is
+        found by its old name, Traces &amp; Logs, too. Among the machine tabs, one keeps its choices
+        while you look at another: the service picked in Service logs, the lines paged back to, the
+        chart picked in Usage. A tab that is not shown asks nothing; Usage reads its charts again
+        when you come back to it, and Service logs does when Live is on.
+      </P>
+      <Table
+        headers={["On Health", "What it shows"]}
+        rows={[
+          [
+            "This replica, now",
+            "One line for the replica that answered: its name, its role and how many workers share it, the disk the app is installed on and how full it is, the app process (resident memory, heap, how long it has been up) and the machine's 1/5/15-minute load. CPU and memory per container are on the Usage tab, so they are not repeated here.",
+          ],
+          [
+            "CPU, Memory, Disk, App process",
+            "Shown instead of that line when no metrics store answers, where they are the only figures: an install without one, or one whose store is stopped (the cards then say so). CPU is utilisation across all cores, with the CPU quota when one is set. Memory says which total it is measured against: a container's cgroup LIMIT when there is one, otherwise host RAM (3 GB of 64 GB while the container dies at 4 GB would be worse than nothing). Disk and App process as in the line above.",
+          ],
+          ["Services", "Every service, as above. Optional services you never started are grey."],
         ]}
       />
       <Callout kind="info">
@@ -336,17 +371,17 @@ function AnalyticsDoc() {
 
       <H3 id="monitoring-usage">Usage over time</H3>
       <P>
-        The line at the top of the page is this moment, on the one replica that answered.{" "}
-        <strong>Usage over time</strong>, under the service list, is the history: what every
-        container of the install used, collected every 15 seconds by the bundled metrics store. Use
-        it to find which service a slow afternoon or a memory warning came from.
+        The line on the Health tab is this moment, on the one replica that answered. The{" "}
+        <strong>Usage</strong> tab is the history: what every container of the install used,
+        collected every 15 seconds by the bundled metrics store. Use it to find which service a slow
+        afternoon or a memory warning came from.
       </P>
       <Shot
         src="/docs-shots/analytics/usage-over-time.png"
         alt="Usage over time on the last hour: four charts, CPU at 0.11 cores now (peak 1.17), memory 2.2 GB, network in 9.3 KB/s and out 9.0 KB/s, each line broken where the install was being rebuilt, and under them CPU by service, busiest first, starting with the Application server"
         width={768}
         height={742}
-        caption="Admin → Monitoring → Usage over time. The breaks are the half hour the install was rebuilding: nothing was collected, so nothing is drawn."
+        caption="Observability → Monitoring → Usage. The breaks are the half hour the install was rebuilding: nothing was collected, so nothing is drawn."
       />
       <Table
         headers={["Control", "What it does"]}
@@ -376,7 +411,7 @@ function AnalyticsDoc() {
       <P>
         The charts follow the page&rsquo;s <strong>Auto-refresh</strong> switch and its{" "}
         <strong>Refresh</strong> button. Without a metrics store (an install that set no{" "}
-        <C>METRICS_STORE_URL</C>), the section says so and the rest of the page works as before. The
+        <C>METRICS_STORE_URL</C>), the tab says so and the rest of the page works as before. The
         store and how long it keeps history are under{" "}
         <DocLink to="/docs/self-hosting" hash="services">
           Install &amp; deploy → The services
@@ -387,17 +422,17 @@ function AnalyticsDoc() {
 
       <H3 id="monitoring-logs">Service logs</H3>
       <P>
-        <strong>Service logs</strong>, under Usage over time, is what the platform&rsquo;s services
-        wrote: the app, the document renderer, the object store and the rest, kept by the bundled
-        log store for 7 days. Use it to read what a service said around the time a chart above
-        jumped, or why a container restarted, without a shell on the host.
+        The <strong>Logs</strong> tab is what the platform&rsquo;s services wrote: the app, the
+        document renderer, the object store and the rest, kept by the bundled log store for 7 days.
+        Use it to read what a service said around the time a chart on the Usage tab jumped, or why a
+        container restarted, without a shell on the host.
       </P>
       <Shot
         src="/docs-shots/analytics/service-logs.png"
         alt="Service logs for the Lakehouse catalog over the last hour, searched for recover: 32 lines, newest first, each a standard-error line from Postgres, from the database system is in recovery mode to automatic recovery in progress and the end-of-recovery checkpoint"
         width={768}
         height={642}
-        caption="Admin → Monitoring → Service logs, one service and part of a word: why the lakehouse catalog took minutes to come back after an update stopped it uncleanly."
+        caption="Observability → Monitoring → Service logs, one service and part of a word: why the lakehouse catalog took minutes to come back after an update stopped it uncleanly."
       />
       <Table
         headers={["Control", "What it does"]}
@@ -430,9 +465,8 @@ function AnalyticsDoc() {
         earlier day (hover for the exact time), then the service and the text. A line the service
         wrote as JSON shows its level, such as <strong>WARN</strong> or <strong>ERROR</strong>,
         before the text, and a line written as <C>[component] message</C>, which is how the
-        app&rsquo;s own lines read, shows the component in brackets. When nothing matches, the
-        section says what it looked for: which lines, from which service, matching what, over which
-        range.
+        app&rsquo;s own lines read, shows the component in brackets. When nothing matches, the tab
+        says what it looked for: which lines, from which service, matching what, over which range.
       </P>
       <P>
         The app&rsquo;s <C>audit-archive</C> lines are here too, under Application server: the audit
@@ -447,10 +481,10 @@ function AnalyticsDoc() {
         own.
       </Callout>
       <P>
-        The section follows the page&rsquo;s <strong>Refresh</strong> button. Without a log store
-        (an install that set no <C>LOGS_STORE_URL</C>), it says so, and each service&rsquo;s output
-        is still in <C>docker compose logs</C>. How lines reach the store, and how to point it at a
-        log stack of your own, is under{" "}
+        The tab follows the page&rsquo;s <strong>Refresh</strong> button. Without a log store (an
+        install that set no <C>LOGS_STORE_URL</C>), it says so, and each service&rsquo;s output is
+        still in <C>docker compose logs</C>. How lines reach the store, and how to point it at a log
+        stack of your own, is under{" "}
         <DocLink to="/docs/self-hosting" hash="services">
           Install &amp; deploy → The services
         </DocLink>
@@ -487,7 +521,7 @@ function AnalyticsDoc() {
         Non-administrators see only their own rows — the scoping is done by row-level security, not
         by the query — while a superadmin sees the whole workspace.
       </P>
-      <H3 id="audit-page">On the Audit Log page</H3>
+      <H3 id="audit-page">On the Audit log tab</H3>
       <FieldList
         items={[
           {
@@ -629,7 +663,7 @@ function AnalyticsDoc() {
         expire while events from before an upgrade are kept, and evidence outlives its neighbours.
         So each removal writes one <C>audit.retention_purge</C> event into the chain, in the same
         transaction, listing the sequence numbers it removed and the hash before each gap.{" "}
-        <strong>Verify integrity</strong> on the Audit Log page crosses a gap only on that record,
+        <strong>Verify integrity</strong> on the Audit log tab crosses a gap only on that record,
         and says how many it crossed; a gap with no record is still reported as a removed event.
       </P>
 

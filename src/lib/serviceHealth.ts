@@ -529,6 +529,13 @@ export type SystemMetrics = {
   memory: MemoryUsage;
   process: { rssBytes: number; heapUsedBytes: number; heapTotalBytes: number };
   disk: { usedBytes: number; totalBytes: number; path: string } | null;
+  /**
+   * Whether the Usage tab has history to draw: no store configured, a store
+   * that answered its health check, or one that did not. Health shows the
+   * four machine cards unless the store answers, because then Usage already
+   * shows the same figures for every container, with their history.
+   */
+  history: "none" | "up" | "down";
   sampledAt: string;
 };
 

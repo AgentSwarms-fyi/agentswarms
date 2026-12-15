@@ -15,6 +15,65 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-15 — Monitoring under Observability, with traces, swarm traces and the audit log as tabs
+
+Driven on 8080 with this change's `npm run build` copied into the app
+container and the app restarted, as in the round below.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The menu | The sidebar | Observability: *Analytics*, *Monitoring*, *AI Budgets*; Admin: *IAM*, *Developer runtime*. No Traces & Logs, Swarm Traces or Audit Log entries |
+| Monitoring | **Observability → Monitoring** | *Observability* above the title *Monitoring*; the tabs *Health*, *Usage*, *Service logs*, *Traces*, *Swarm traces*, *Audit log*, *Stored data*; Health open, Monitoring highlighted in the menu |
+| Traces | **Traces** | `/traces`, the title *Traces — Monitoring*; *Monitoring* with *showing the most recent 1,000 of 1,217 traces from the last 90 days*, Traces selected, the filters and today's calls; Monitoring still highlighted |
+| Swarm traces | **Swarm traces** | `/analytics/observability`, *69 swarm runs over the last 30 days*, Swarm traces selected |
+| A run | The newest run | Its own page as before (*All runs*, the canvas), Monitoring highlighted; Back returns to the list |
+| Audit log | **Audit log** | `/audit`, the events table with *Verify integrity*, Audit log selected |
+| Back to a machine tab | **Service logs** from Audit log | `/monitoring?tab=logs`, the Service logs section |
+| Search by the old name | Ctrl K, `traces & logs` | One page: *Traces*, *Observability → Monitoring*; Enter opened `/traces` with Traces selected |
+| Narrow | 800 × 800, menu closed | The seven tabs overflowed by 31 px (*Stored da…* cut, a scrollbar): tab padding narrowed from 12 to 8 px, and the bar fits |
+
+Not driven: an account that is not a superadmin (there is none on this stack
+to sign in with). Its tabs (Traces, Swarm traces, Audit log) and the move to
+Traces from `/monitoring` are pinned by unit tests.
+
+## 2026-12-15 — Monitoring in tabs, attachments that fit, and images the model sees
+
+Driven on the 8080 stack rebuilt with the Monitoring tabs and the attachment
+limits. The vision change, the Image Playground's inputs and the Visual BI row
+cap came after that build's copy: a `npm run build` of the same tree was copied
+into the running app container (`/app/dist`) and the app restarted, so every
+row below ran on the code in this change. The composer's file input was handed
+generated files from page script: the operating system's file picker cannot be
+driven from the browser pane.
+
+| Step | What was driven | Result |
+| --- | --- | --- |
+| The tabs | **Monitoring** | **Health**, **Usage**, **Logs**, **Stored data**; Health open, with the replica line and the service list, and nothing else below them |
+| Usage | **Usage** | The charts and the per-service table; the address reads `?tab=usage` |
+| Logs | **Logs** → Lakehouse catalog, search `fsync` | 50 lines from the catalog's restart; the service list in name order |
+| A tab keeps what it showed | **Health**, then **Logs** again | Lakehouse catalog, `fsync` and the 50 lines still there |
+| Live pauses while hidden | **Live** on, 10 s on Logs, 13 s on Health, back to Logs | 2 log reads on Logs, none while hidden, one 0.23 s after coming back (counted in the page) |
+| The address | Reload on `?tab=logs`; open `?tab=system` | Logs again; Health, and the address corrected to `?tab=health` |
+| A store down | `docker stop` on the metrics store, **Refresh** | The Health label: a red **1** (*1 service needs attention* to a screen reader), shown on Logs too; the four machine cards, and *The metrics store did not answer, so Usage has no history to draw* |
+| Store back | `docker start`, **Refresh** | No count; the one-line replica view again |
+| Stored data | **Stored data** | *Materialised data*, 2 datasets holding 100 KB |
+| An empty search | Logs → Errors, 7 days, `zzqqxx` | *No error lines matching "zzqqxx" in the last 7 days.* |
+| A large photo | Agent Chat, a 4032 × 3024 JPEG of 5.1 MB | Chip: *made smaller: 1568 × 1176, 215 KB (was 5.1 MB)* |
+| A long document | A 48,213-character text file | Amber chip line *first 12,000 of 48,213 characters sent*, and the toast *only the first 12,000 of 48,213 characters are sent to the model* |
+| The chat's image limit | 19 small images more, then one more | 20 attached; the 21st refused: *swatch-20.png was not attached: this chat already carries 20 images (221 KB) … Start a new chat to attach it.* |
+| A model that reads images | Settings probe (`openai/gpt-4o-mini`), a sign reading ZEBRA by a red circle, *what word is written, and what colour is the circle?* | *The word written is "ZEBRA," and the circle is red.* The request carried `[Attached image: sign.png]` and the image part; no not-sent header |
+| An alias | Demo · Friendly Assistant (`~anthropic/claude-haiku-latest`) | *"ZEBRA," next to a red circle*: OpenRouter's catalogue lists the alias as taking images |
+| Another family | R293 budget probe 2 (`google/gemini-3-flash-preview`) | *The word written in the image is ZEBRA.* |
+| A model that does not | A test agent on `meta-llama/llama-3.1-8b-instruct` (text only in the catalogue) | Toast *The images were not sent to the model: meta-llama/llama-3.1-8b-instruct does not read images.*; the answer *I'm a text-based AI and cannot view or read the attached image "sign.png"*; header `x-images-not-sent` present |
+| Image Playground | The same 5.1 MB photo as an input | *harbour.jpg was made smaller to send: 1568 × 1176, 203 KB (was 5.1 MB).* |
+| Its input limit | Four more inputs at once | Four kept, *Up to 4 images* |
+
+On the way: the test agent's first model, `liquid/lfm-3-1.7b:free`, was
+rate-limited upstream (429), so it was switched to the paid text-only model
+above. The test agent was moved to Trash afterwards. `minio-init`, a setup job,
+showed by its bare name in the Logs list: it now reads *Object store setup*. The
+Monitoring docs shot was retaken with the tab bar.
+
 ## 2026-12-15 — Service logs, and one line for this replica, on Monitoring
 
 Driven on the 8080 stack rebuilt with the log shipper and the log store. The

@@ -345,7 +345,7 @@ feature lookups in milliseconds, and the **object store** the lakehouse writes
 its Parquet files to. Nothing is opt-in and nothing is left unwired: `.env`
 points at every one of them, so the features that need them work the minute
 the install ends. It costs about 5 GB of images and roughly 8 GB of RAM
-(docs/SYSTEM_REQUIREMENTS.md). Once up, **Admin →
+(docs/SYSTEM_REQUIREMENTS.md). Once up, **Observability →
 Monitoring** shows every service's health in one place.
 
 First time? Follow **[the full installation guide](./docs/INSTALL.md)** — it

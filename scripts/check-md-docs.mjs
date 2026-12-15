@@ -358,7 +358,14 @@ for (const file of FILES) {
   //    findings that were all correct paths split across two lines. A prefix
   //    match ignores the trailing sentence and still catches the thing this is
   //    for: an item that was renamed and left behind in the docs.
-  const flowed = prose.replace(/[*_`]/g, " ").replace(/\s+/g, " ");
+  //
+  //    Not in UI_TEST_RESULTS.md: like the adversarial log (left out of this
+  //    whole check), it is a record of what each screen said on the day it was
+  //    driven. When Traces, Swarm traces and the Audit log became tabs of
+  //    Monitoring (2026-12-15), its older rounds still walked the rail of their
+  //    day, and rewriting them would make the record say what nobody saw.
+  const flowed =
+    name === "UI_TEST_RESULTS.md" ? "" : prose.replace(/[*_`]/g, " ").replace(/\s+/g, " ");
   for (const m of flowed.matchAll(/([A-Za-z0-9&/ -]{1,60}?)\s*→\s*([A-Za-z0-9&/ -]{1,60})/g)) {
     const words = m[1].trim().split(" ");
     const parent = [4, 3, 2, 1]

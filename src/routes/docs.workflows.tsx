@@ -143,7 +143,7 @@ function WorkflowsDocs() {
                 <strong>Input</strong> is what the run starts with, and <C>{"{{ params.name }}"}</C>{" "}
                 works in it; left empty, the swarm is sent <em>Run this swarm.</em> The step keeps
                 the run&apos;s id and the first 500 characters of its answer; the whole run is on
-                Swarm Traces, named after the swarm with <C>(workflow)</C>.
+                Swarm traces, named after the swarm with <C>(workflow)</C>.
               </>
             ),
           },

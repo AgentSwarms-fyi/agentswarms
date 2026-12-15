@@ -173,7 +173,7 @@ function SkillsDoc() {
       <P>
         A skill id that names somebody else&apos;s skill, or one deleted since, is left out
         everywhere. To check what an Agent Chat or swarm turn was given, open it under{" "}
-        <DocLink to="/docs/debugging">Traces &amp; Logs</DocLink>: the request payload&apos;s{" "}
+        <DocLink to="/docs/debugging">Traces</DocLink>: the request payload&apos;s{" "}
         <C>effectiveSystemPrompt</C> starts with the <em>Skills available to you</em> block. An
         embed&apos;s trace records the visitor&apos;s message, not the prompt.
       </P>
@@ -255,7 +255,7 @@ function SkillsDoc() {
         other with per-panel latency, token counts, and real cost. Preset experiments are included —
         constraint-following, JSON-only output, and similar discriminating tasks — each with a note
         on what to watch for. The tokens and cost are the ones the server records for each call, so
-        they match the rows on the Traces &amp; Logs page. Latency is measured in the browser and
+        they match the rows on Monitoring&apos;s Traces tab. Latency is measured in the browser and
         includes the network, so it reads a little higher there. A model that did not answer is left
         out of the ranking.
       </P>

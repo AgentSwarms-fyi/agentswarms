@@ -1551,7 +1551,7 @@ What it does not cover:
 
 ### Model call traces
 
-Every call to a model leaves a row on **Traces & Logs**. Since R448 what it
+Every call to a model leaves a row on **Monitoring → Traces**. Since R448 what it
 keeps of what was said is encrypted by the app under its owner's user key, so
 erasing that key, destroying the customer key over it, or the customer revoking
 it, leaves that text unreadable too:
@@ -1623,7 +1623,7 @@ What it does not cover:
 
 ### Swarm run traces
 
-Every run of a swarm leaves a record on **Swarm Traces**, from the canvas, a
+Every run of a swarm leaves a record on **Monitoring → Swarm traces**, from the canvas, a
 deployed API, a schedule or a chat. Since R449 what it keeps of what was said is
 encrypted by the app under its owner's user key:
 
@@ -1635,14 +1635,14 @@ encrypted by the app under its owner's user key:
 - the reply kept for an `Idempotency-Key`, so a retried API call can be answered
   without running again (kept for a day).
 
-**Nothing to set up, and nothing stops working.** Swarm Traces and Quality trends
+**Nothing to set up, and nothing stops working.** Swarm traces and Quality trends
 read through the server, which opens them. Quality trends gets the scores alone:
 what a step wrote around them stays on the server.
 
 What stays readable, because the platform runs on it:
 
 - the status, times, tokens and cost of a run and each step, which models and
-  which nodes ran, and the error message, which Swarm Traces, Analytics and the
+  which nodes ran, and the error message, which Swarm traces, Analytics and the
   OpenTelemetry export read;
 - the **graph snapshot** each run keeps. It is the swarm's own definition (its
   nodes and links), which is stored readable with the swarm, and a resume needs it.

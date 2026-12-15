@@ -380,6 +380,10 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Analytics",
     "description": "Two views built on the same telemetry: workspace-level cost analytics at /analytics, and per-run swarm observability that replays a swarm execution node by node.",
     "terms": [
+      "/analytics/observability",
+      "/audit",
+      "/monitoring?tab=health",
+      "/traces",
       "AUDIT_ARCHIVE_ON_PURGE",
       "ENFORCE_BUDGET_CAP",
       "LOGS_STORE_URL",
@@ -390,13 +394,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "audit.retention_purge",
       "audit_events",
       "execution_traces",
+      "logs",
       "model.call",
       "pricing_missing",
       "runs",
+      "storage",
       "swarm.run",
       "swarm_runs",
       "tokens_estimated",
-      "traces"
+      "traces",
+      "usage"
     ],
     "headings": [
       {
@@ -441,7 +448,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "audit-page",
-        "text": "On the Audit Log page",
+        "text": "On the Audit log tab",
         "level": 3
       },
       {

@@ -21,6 +21,9 @@ import {
 import { createTitle, FEATURED_CREATE, paletteResults, SECTION_ORDER } from "@/lib/paletteSearch";
 import { readPageIntent, withoutPageIntent } from "@/lib/pageIntent";
 
+/** Every page the palette lists: the rail's, and tabs at their own addresses. */
+const EVERY_PAGE = NAV_GROUPS.flatMap((g) => g.items.flatMap((i) => [i, ...(i.tabs ?? [])]));
+
 const entry = (over: Partial<ObjectEntry> & Pick<ObjectEntry, "kind" | "name">): ObjectEntry => ({
   id: over.name,
   mine: true,
@@ -134,7 +137,8 @@ describe("the palette's contents", () => {
     const r = paletteResults({ query: "", entries, navGroups: NAV_GROUPS });
     expect(r.searching).toBe(false);
     expect(r.objects).toEqual([]);
-    expect(r.pages).toHaveLength(NAV_GROUPS.flatMap((g) => g.items).length);
+    // Every page, and the tabs that are pages at their own addresses.
+    expect(r.pages).toHaveLength(EVERY_PAGE.length);
     expect(r.create.map((a) => a.kind)).toEqual([...FEATURED_CREATE]);
   });
 
@@ -166,7 +170,14 @@ describe("the palette's contents", () => {
     const pages = paletteResults({ query: "lake", entries: [], navGroups: NAV_GROUPS }).pages;
     expect(pages.map((p) => p.title)).toContain("Lakehouse");
     const byGroup = paletteResults({ query: "observability", entries: [], navGroups: NAV_GROUPS });
-    expect(byGroup.pages.map((p) => p.title)).toContain("Audit Log");
+    expect(byGroup.pages.map((p) => p.title)).toContain("Audit log");
+    // A tab of Monitoring is found by its name, and Traces by its old one.
+    const tab = paletteResults({ query: "traces & logs", entries: [], navGroups: NAV_GROUPS });
+    expect(tab.pages[0]).toMatchObject({
+      title: "Traces",
+      url: "/traces",
+      group: "Observability → Monitoring",
+    });
   });
 });
 
@@ -268,7 +279,7 @@ describe("the palette and what you starred or opened (R515)", () => {
     // Newest opening first; the favourite is not listed twice.
     expect(r.recent.map((e) => e.name)).toEqual(["Support", "orders"]);
     // Still a menu: every page is there under it.
-    expect(r.pages).toHaveLength(NAV_GROUPS.flatMap((g) => g.items).length);
+    expect(r.pages).toHaveLength(EVERY_PAGE.length);
   });
 
   it("offers neither to someone with no marks, and neither once something is typed", () => {

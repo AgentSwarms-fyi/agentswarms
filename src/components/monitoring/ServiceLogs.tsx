@@ -86,7 +86,20 @@ function LogLine({ e }: { e: LogEntry }) {
   );
 }
 
-export function ServiceLogs({ token, refreshKey }: { token: string; refreshKey: number }) {
+export function ServiceLogs({
+  token,
+  refreshKey,
+  active = true,
+}: {
+  token: string;
+  refreshKey: number;
+  /**
+   * Whether its tab is the one shown. Hidden, Live stops asking; shown again
+   * with Live on, the newest page is read at once. The lines and filters stay
+   * as they were, older pages included.
+   */
+  active?: boolean;
+}) {
   const [range, setRange] = useState<MetricWindow>("1h");
   const [service, setService] = useState<string>(ALL);
   const [stream, setStream] = useState<LogStream | undefined>(undefined);
@@ -166,12 +179,21 @@ export function ServiceLogs({ token, refreshKey }: { token: string; refreshKey: 
     if (signedIn) void load();
   }, [signedIn, load, refreshKey]);
 
-  // Live: the newest page again every few seconds, while no older page is open.
+  // Live: the newest page again every few seconds, while no older page is
+  // open and the tab is shown.
   useEffect(() => {
-    if (!live) return;
+    if (!live || !active) return;
     const id = setInterval(() => void load(), LIVE_MS);
     return () => clearInterval(id);
-  }, [live, load]);
+  }, [live, active, load]);
+
+  // Back on the tab with Live on: now, not in five seconds. Without Live the
+  // lines are left as they were, so older pages someone was reading stay.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current && live) void load();
+    wasActive.current = active;
+  }, [active, live, load]);
 
   const oldest = entries.length ? entries[entries.length - 1]!.time : null;
   // In name order: the store answers busiest first, which reads as no order.
@@ -182,7 +204,7 @@ export function ServiceLogs({ token, refreshKey }: { token: string; refreshKey: 
     .sort((a, b) => a.label.localeCompare(b.label));
 
   return (
-    <Card className="mb-5 overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
         <div>
           <p className="text-sm font-semibold">Service logs</p>

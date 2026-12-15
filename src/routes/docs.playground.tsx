@@ -387,7 +387,7 @@ function PlaygroundDoc() {
           ],
           [
             "Trace",
-            "No agent turn, so the inspector's Trace tab says Answered by Visual BI. The analyst's model calls are on Traces & Logs, one row per step, named for the step: BI Agent: Plan, SQL, Chart and Narrative, with BI Agent: Question first for a follow-up.",
+            "No agent turn, so the inspector's Trace tab says Answered by Visual BI. The analyst's model calls are on Monitoring's Traces tab, one row per step, named for the step: BI Agent: Plan, SQL, Chart and Narrative, with BI Agent: Question first for a follow-up.",
           ],
         ]}
       />
@@ -499,12 +499,12 @@ function PlaygroundDoc() {
             ),
           },
           {
-            title: "Count the steps in Traces & Logs",
+            title: "Count the steps in Traces",
             body: (
               <>
-                Open <strong>Observability</strong>, then <strong>Traces &amp; Logs</strong>. The
-                chart answer is four rows, one per model call, and the <strong>Source</strong>{" "}
-                column names the step each one was:
+                Open <strong>Observability</strong>, then <strong>Monitoring</strong>, then the{" "}
+                <strong>Traces</strong> tab. The chart answer is four rows, one per model call, and
+                the <strong>Source</strong> column names the step each one was:
                 <Shot
                   src="/docs-shots/playground/traces-bi-steps.png"
                   width={800}
@@ -553,8 +553,8 @@ function PlaygroundDoc() {
                 <p className="mt-3">
                   The pie is titled <em>Total sales by region in saas_sales as a pie chart</em>.
                   Visual BI first rewrote the follow-up into that question from the turns before it:
-                  a fifth row in Traces &amp; Logs, <em>BI Agent: Question</em>, 223 tokens in,
-                  ahead of the same four steps.
+                  a fifth row in Traces, <em>BI Agent: Question</em>, 223 tokens in, ahead of the
+                  same four steps.
                 </p>
               </>
             ),
@@ -581,10 +581,10 @@ function PlaygroundDoc() {
                     agent is configured not to send that to the model — remove it and try again.
                   </em>{" "}
                   The Request tab shows <em>POST /api/chat</em>, <em>ERROR</em>, code{" "}
-                  <C>GUARDRAIL_INPUT_BLOCKED</C>, and Traces &amp; Logs one row: Sales helper,
-                  error, 0 tokens. There is no <em>BI Agent</em> row. Visual BI checks the question
-                  against the agent&apos;s guardrails before its first model call and, when they
-                  refuse it, hands the turn to the agent, which refuses it in its own words. With{" "}
+                  <C>GUARDRAIL_INPUT_BLOCKED</C>, and Traces one row: Sales helper, error, 0 tokens.
+                  There is no <em>BI Agent</em> row. Visual BI checks the question against the
+                  agent&apos;s guardrails before its first model call and, when they refuse it,
+                  hands the turn to the agent, which refuses it in its own words. With{" "}
                   <strong>Redact</strong> instead of Block, the analyst would be asked the question
                   with the address masked, and the chart&apos;s labels masked too.
                 </p>
@@ -667,8 +667,8 @@ function PlaygroundDoc() {
         drop it only if the slide&apos;s notes can take its place. The deck is then rendered again
         with those fixes. The review runs as you, on the chat&apos;s model or else the instance
         default, within your model rules and budget. It appears in{" "}
-        <strong>Traces &amp; Logs</strong> as <C>Deck review</C>, and a notice says what it did. If
-        it cannot run, the notice gives the reason and the deck is delivered as first rendered.
+        <strong>Monitoring → Traces</strong> as <C>Deck review</C>, and a notice says what it did.
+        If it cannot run, the notice gives the reason and the deck is delivered as first rendered.
       </P>
       <P>
         The finished file appears as a preview card with a thumbnail and a Download button, and is

@@ -122,6 +122,23 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **Monitoring is under Observability, with a tab for each question.**
+  Health (this replica and every service), Usage, Service logs, Traces,
+  Swarm traces, Audit log and Stored data, in the order an incident asks
+  them, instead of an Admin page that took scrolling past two screens of
+  charts to reach the logs, and three more pages in the Observability group.
+  Traces, Swarm traces and Audit log are everyone's and keep their addresses
+  (`/traces`, `/analytics/observability`, `/audit`), so older links and
+  bookmarks still open them, and search still finds Traces by its old name,
+  Traces & Logs. Health, Usage, Service logs and Stored data stay superadmin
+  only; anyone else opening Monitoring starts on Traces. Observability now
+  lists Analytics, Monitoring and AI Budgets, and Admin lists IAM and
+  Developer runtime. The tab is in the address (`/monitoring?tab=logs`), and
+  the number of services needing attention is on the Health tab's label
+  whichever machine tab is open. A machine tab keeps its filters, and the log
+  lines paged back to, while another is looked at, and asks nothing while
+  hidden. Health shows the four machine cards whenever the metrics store does
+  not answer, not only on an install without one.
 - **The bundled services are under permissive licences.** The object store,
   the sandbox egress proxy and the Docker socket proxy above, and in the
   document-rendering image: diagrams are rasterised by resvg (Apache-2.0 OR
@@ -136,7 +153,7 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
-- **Usage over time** (Admin → Monitoring). CPU, memory and network of
+- **Usage over time** (Observability → Monitoring). CPU, memory and network of
   every container of the install, over the last 15 minutes to 7 days, for
   the platform's services or for the sandboxes people's code runs in. Each
   chart is the install's total; pick one to see every service that makes it
@@ -153,7 +170,7 @@ development branch and may be ahead of the latest tag.
   with less, give way to one line for the replica that answered: its disk,
   its app process and the machine's load. An install without a store keeps
   the cards.
-- **Service logs** (Admin → Monitoring). What every platform service
+- **Service logs** (Observability → Monitoring). What every platform service
   wrote, newest first, kept for 7 days: pick a service, output or errors,
   a time range and a search, read the newest lines live, and page back
   with Older. A search finds the text as typed, part of a word

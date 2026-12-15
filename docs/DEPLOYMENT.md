@@ -2692,7 +2692,7 @@ The Compose install runs a metrics store, VictoriaMetrics (Apache-2.0), as the
 ([`deploy/metrics/scrape.yml`](../deploy/metrics/scrape.yml)) and keeps
 `METRICS_RETENTION_DAYS` days (15 by default). It publishes no port; the app
 reads it at `METRICS_STORE_URL` (`http://metrics:8428`) for the Monitoring
-page's **Usage over time**: CPU, memory and network per service over 15
+page's **Usage** tab: CPU, memory and network per service over 15
 minutes to 7 days, asked only as fixed queries (nothing a person types reaches
 the store). It needs `METRICS_TOKEN`, which the installers generate. To use your own
 Prometheus-compatible store instead, scrape the two endpoints from it and set
@@ -2997,14 +2997,18 @@ the same `.env` works whether you run the app in Compose or with `npm run dev`
 browser build, producing a file identical to Fast. The UI disables the Deep
 option and states the reason rather than leaving a control that does nothing.
 
-### Checking what is running (Admin → Monitoring)
+### Checking what is running (Observability → Monitoring)
 
 Every service below is started by every install, which makes "is this
 deployment complete?" a question with a checkable answer rather than a
 matter of which pieces you chose. The
-in-app **Admin → Monitoring** page answers it: one row per service
-with its status, response time and the address that answered, plus live CPU,
-memory and disk for the machine running the app.
+in-app **Observability → Monitoring** page answers it on its **Health** tab: one row
+per service with its status, response time and the address that answered,
+plus the machine running the app. Its other tabs are **Usage** (every
+container's CPU, memory and network over time), **Logs** (every platform
+service's output) and **Stored data**. The tab is in the address, so
+`/monitoring?tab=logs` opens the logs, and the number of services needing
+attention is on the Health tab's label whichever tab is open.
 
 Two behaviours worth knowing before you rely on it:
 
@@ -3161,7 +3165,7 @@ logged `ha_stuck_warning` and answered nothing on either address while
 `docker ps` still said `Up`. The proxy now is socket-proxy, whose watchdog
 stops it when the Docker daemon stops answering, so Compose restarts it. The
 compose service also carries a health check, so a wedge shows as `unhealthy`
-in `docker compose ps` and on Admin → Monitoring; the fix is a restart:
+in `docker compose ps` and on Observability → Monitoring; the fix is a restart:
 
 ```bash
 docker compose restart notebook-docker-proxy
@@ -3209,7 +3213,7 @@ docker compose pull && docker compose up -d --no-build
 ```
 
 Never add `--build` while a version is set: that builds the checkout and tags
-it as the release. Admin → Monitoring says which release each
+it as the release. Observability → Monitoring says which release each
 instance runs, or "built from source".
 
 **Roll back one release:** set the previous version in `.env` and run the
@@ -3321,7 +3325,7 @@ are absent (a value already there, `VECTOR_STORE="pgvector"` included, is
 kept), and the app then copies the existing vectors from Postgres into Qdrant
 by itself, searching Postgres until it has (R417; see
 [KNOWLEDGE_BASES.md](./KNOWLEDGE_BASES.md#the-index-keeps-itself-in-step)).
-Admin → Monitoring flags an install that is still unwired.
+Observability → Monitoring flags an install that is still unwired.
 
 **Rebuild everything, not just the app.** Several things the app orchestrates
 run inside OTHER images built by the same compose file — notably the

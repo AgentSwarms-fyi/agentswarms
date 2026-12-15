@@ -58,8 +58,8 @@ function EtlOperatingPage() {
             Alerts card sends to it too.
           </>,
           <>
-            The <strong>Audit Log</strong> shows your own pipelines&apos; events; an administrator
-            sees everyone&apos;s.
+            The <strong>Monitoring → Audit log</strong> tab shows your own pipelines&apos; events;
+            an administrator sees everyone&apos;s.
           </>,
           <>
             The memory a run gets and the runtime backend it runs on are a superadmin&apos;s to

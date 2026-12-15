@@ -157,7 +157,7 @@ bash scripts/setup.sh`}</Code>
         A version that cannot be pulled stops the setup rather than building your checkout under the
         release&apos;s name, and for the same reason never pass <C>--build</C> to Docker Compose
         while a version is set. <C>AGENTSWARMS_REGISTRY</C> points at your own mirror for an
-        air-gapped install. Admin → Monitoring shows which release each instance runs, or
+        air-gapped install. Observability → Monitoring shows which release each instance runs, or
         &ldquo;built from source&rdquo;. To check a signature:
       </P>
       <Code lang="bash">{`cosign verify ghcr.io/agentswarms-fyi/agentswarms:1.8.0 \\
@@ -278,7 +278,7 @@ bash scripts/setup.sh`}</Code>
           [
             "Log store",
             <C key="p10">logs</C>,
-            "VictoriaLogs, keeping 7 days of every platform service's output for Monitoring's Service logs (LOGS_RETENTION_DAYS). Sandboxes are not collected: their output is people's code and data. Without it, each service's lines are only in its own container log.",
+            "VictoriaLogs, keeping 7 days of every platform service's output for Monitoring's Logs tab (LOGS_RETENTION_DAYS). Sandboxes are not collected: their output is people's code and data. Without it, each service's lines are only in its own container log.",
           ],
           [
             "Log shipper",
@@ -318,11 +318,11 @@ bash scripts/setup.sh`}</Code>
       />
       <H3 id="checking-services">Checking what is running</H3>
       <P>
-        <strong>Admin → Monitoring</strong> (superadmin) shows which of these are actually up on
-        this deployment, with the address that answered and live CPU, memory and disk. Every service
-        ships, so a stopped one reads Down and says what to run; one that is there but does not
-        answer in time reads Degraded. &ldquo;Can&apos;t check from here&rdquo; appears only when
-        the app runs outside the Compose network.
+        <strong>Observability → Monitoring</strong> (superadmin) shows which of these are actually
+        up on this deployment, with the address that answered and live CPU, memory and disk. Every
+        service ships, so a stopped one reads Down and says what to run; one that is there but does
+        not answer in time reads Degraded. &ldquo;Can&apos;t check from here&rdquo; appears only
+        when the app runs outside the Compose network.
       </P>
       <H2 id="deploy-targets">Deployment targets</H2>
       <FieldList

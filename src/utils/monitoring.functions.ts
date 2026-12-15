@@ -229,6 +229,11 @@ export const systemMetrics = createServerFn({ method: "POST" })
       /* no statfs on this platform */
     }
 
+    // Asked here, not left to the Usage tab: Health is drawn before anyone
+    // opens Usage, and has to know whether the cards would repeat it.
+    const { metricsStoreHealth } = await import("@/utils/metricsStore.server");
+    const history = await metricsStoreHealth();
+
     const mem = process.memoryUsage();
     const load = os.loadavg() as [number, number, number];
     return {
@@ -243,6 +248,7 @@ export const systemMetrics = createServerFn({ method: "POST" })
       memory,
       process: { rssBytes: mem.rss, heapUsedBytes: mem.heapUsed, heapTotalBytes: mem.heapTotal },
       disk,
+      history,
       sampledAt: new Date().toISOString(),
     };
   });

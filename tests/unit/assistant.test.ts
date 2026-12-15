@@ -90,6 +90,12 @@ describe("reading the open object from the address", () => {
     });
     expect(assistantPage("/account").title).toBeNull();
     expect(assistantPage("/admin/iam").group).toBe("Admin");
+    // A tab at its own address is named with its page.
+    expect(assistantPage("/traces")).toMatchObject({
+      title: "Monitoring → Traces",
+      group: "Observability",
+    });
+    expect(assistantPage("/monitoring").title).toBe("Monitoring");
   });
 });
 
@@ -150,7 +156,12 @@ describe("what the assistant is told", () => {
   it("lists every menu page with its path, so a link to a page is a real one", () => {
     const menu = menuLines();
     for (const g of NAV_GROUPS)
-      for (const i of g.items) expect(menu).toContain(`${i.title} (${i.url})`);
+      for (const i of g.items) {
+        expect(menu).toContain(`${i.title} (${i.url})`);
+        // And a page's tabs at their own addresses: /traces is Monitoring's.
+        for (const t of i.tabs ?? []) expect(menu).toContain(`${t.title} (${t.url})`);
+      }
+    expect(menu).toContain("Monitoring (/monitoring) [tabs: Traces (/traces),");
     expect(prompt).toContain(menu);
   });
 

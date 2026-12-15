@@ -361,13 +361,13 @@ function SwarmsRunningPage() {
         base and re-ranker, timeout and retries) applies wherever it runs.
       </P>
       <P>
-        To tell the runs apart afterwards, read the name. On Swarm Traces, Recent runs and the Runs
+        To tell the runs apart afterwards, read the name. On Swarm traces, Recent runs and the Runs
         page, a run on the server carries the swarm&apos;s name and what started it, such as{" "}
         <code>Refund triage (workflow)</code>. The word is <code>api</code>, <code>schedule</code>,{" "}
         <code>workflow</code>, <code>evaluation</code> or <code>notebook</code>. A canvas run
         carries the name alone. An embed adds no run to those lists: each node&apos;s call is in
-        Traces &amp; Logs as <code>Embed: Refund triage · Classify</code>, the swarm&apos;s name and
-        the node&apos;s.
+        Traces as <code>Embed: Refund triage · Classify</code>, the swarm&apos;s name and the
+        node&apos;s.
       </P>
 
       <H2 id="file-inputs">File inputs</H2>
@@ -575,7 +575,7 @@ function SwarmsRunningPage() {
         A case whose swarm reaches an approval step ends as an error that names the step: a batch
         has nobody to approve it, and an evaluation never leaves a request in Pending approvals.
         Remove the approval step from a swarm you mean to evaluate. Each result&apos;s{" "}
-        <strong>Open trace</strong> shows that case&apos;s run on Swarm Traces, where it is named
+        <strong>Open trace</strong> shows that case&apos;s run on Swarm traces, where it is named
         after the swarm with <C>(evaluation)</C>. A result outlives its run: once the run is older
         than the trace retention an admin sets, the link is replaced by{" "}
         <em>This case&apos;s trace is no longer kept</em>, and the score, output and judge scorecard

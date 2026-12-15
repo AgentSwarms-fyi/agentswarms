@@ -141,6 +141,7 @@ describe("the table under the chart", () => {
 
   it("names services as the Monitoring page does, and sandboxes by what they run", () => {
     expect(serviceLabel("metrics")).toBe("Metrics store");
+    expect(serviceLabel("minio-init")).toBe("Object store setup");
     expect(serviceLabel("sandbox:interactive")).toBe("Notebook kernels");
     expect(serviceLabel("sandbox:batch")).toBe("Pipeline and job runs");
     expect(serviceLabel("sandbox:service")).toBe("MCP servers and model scorers");

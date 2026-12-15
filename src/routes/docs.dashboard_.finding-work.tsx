@@ -128,15 +128,21 @@ function DashboardFindingDoc() {
           [
             "Observability",
             "See what ran, what it cost and who did what",
-            "Analytics, Traces & Logs, Swarm Traces, AI Budgets, Audit Log",
+            "Analytics, Monitoring, AI Budgets",
           ],
           [
             "Admin (superadmins only)",
             "People, access and the machines this runs on",
-            "IAM, Monitoring, Developer runtime",
+            "IAM, Developer runtime",
           ],
         ]}
       />
+      <P>
+        <strong>Monitoring</strong> is one page with a tab for each question: Traces, Swarm traces
+        and Audit log for everyone, and Health, Usage, Service logs and Stored data, which report on
+        the machines, for superadmins. Searching for a tab by name (&ldquo;traces&rdquo;,
+        &ldquo;audit log&rdquo;) opens it.
+      </P>
       <P>
         A group opens and closes when you press its name, and this browser remembers which ones you
         left open. A closed group shows how many pages it holds, and pointing at it says what it is

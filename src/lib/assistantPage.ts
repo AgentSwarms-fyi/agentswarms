@@ -117,9 +117,11 @@ export function assistantPage(
   const path = pathname.split("?")[0].split("#")[0];
   const item = navItemForPath(path, ALL_NAV_GROUPS);
   const group = navGroupForPath(path, ALL_NAV_GROUPS);
+  // On a tab at its own address, name the tab too: "Monitoring → Traces".
+  const tab = item?.tabs?.find((t) => path === t.url || path.startsWith(`${t.url}/`));
   return {
     path,
-    title: item?.title ?? null,
+    title: item ? (tab ? `${item.title} → ${tab.title}` : item.title) : null,
     group: group?.label ?? null,
     object: objectFromLocation(path, search),
   };

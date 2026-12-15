@@ -54,7 +54,11 @@ describe("the nav map", () => {
     expect(navItemForPath("/lakehouse")?.title).toBe("Lakehouse");
     // /analytics is a prefix of /analytics/observability, and the longer one
     // is the honest answer — the shorter one used to win by declaration order.
-    expect(navItemForPath("/analytics/observability")?.title).toBe("Swarm Traces");
+    expect(navItemForPath("/analytics/observability")?.title).toBe("Monitoring");
+    // Monitoring's tabs at their own addresses are Monitoring's (2026-12-15).
+    expect(navItemForPath("/traces")?.title).toBe("Monitoring");
+    expect(navItemForPath("/audit")?.title).toBe("Monitoring");
+    expect(navItemForPath("/analytics/observability/run-1")?.title).toBe("Monitoring");
     expect(navItemForPath("/analytics")?.title).toBe("Analytics");
     // A query string or a hash names the same page.
     expect(navItemForPath("/agents?new=1")?.title).toBe("Agent Builder");
@@ -63,9 +67,9 @@ describe("the nav map", () => {
     // what the sidebar does for a superadmin.
     expect(navItemForPath("/admin/iam")).toBeUndefined();
     expect(navItemForPath("/admin/iam", ALL_GROUPS)?.title).toBe("IAM");
-    // Monitoring is a superadmin's page, so it is found the same way.
-    expect(navItemForPath("/monitoring")).toBeUndefined();
-    expect(navItemForPath("/monitoring", ALL_GROUPS)?.title).toBe("Monitoring");
+    // Monitoring is everyone's now (Observability), so it is found without.
+    expect(navItemForPath("/monitoring")?.title).toBe("Monitoring");
+    expect(navItemForPath("/admin/runtime")).toBeUndefined();
     expect(navItemForPath("/nowhere")).toBeUndefined();
     // A near miss is not a match: /metrics-foo is not /metrics.
     expect(navItemForPath("/metrics-foo")).toBeUndefined();
@@ -269,17 +273,26 @@ describe("a group is a job", () => {
   });
 
   it("puts every page only a superadmin can use in Admin, and nowhere else", () => {
-    expect(ADMIN_GROUP.items.map((i) => i.url)).toEqual([
-      "/admin/iam",
-      "/monitoring",
-      "/admin/runtime",
-    ]);
+    expect(ADMIN_GROUP.items.map((i) => i.url)).toEqual(["/admin/iam", "/admin/runtime"]);
     const everyone = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.url));
     for (const item of ADMIN_GROUP.items) expect(everyone, item.title).not.toContain(item.url);
-    // The page itself still says who it is for: the link is courtesy.
-    expect(rd("src/routes/_authenticated/monitoring.tsx")).toContain(
-      "Service monitoring is only available to superadmins.",
-    );
+  });
+
+  it("files Monitoring under Observability, its machine tabs for superadmins only", () => {
+    // The user's call (2026-12-15): traces, swarm traces and the audit log are
+    // tabs of Monitoring, which everyone opens; the tabs about the machines
+    // stay a superadmin's, and anyone else is taken to Traces.
+    const obs = NAV_GROUPS.find((g) => g.label === "Observability")!;
+    expect(obs.items.map((i) => i.title)).toEqual(["Analytics", "Monitoring", "AI Budgets"]);
+    const monitoring = obs.items.find((i) => i.title === "Monitoring")!;
+    expect(monitoring.tabs?.map((t) => t.url)).toEqual([
+      "/traces",
+      "/analytics/observability",
+      "/audit",
+    ]);
+    const page = rd("src/routes/_authenticated/monitoring.tsx");
+    expect(page).toContain("if (iamLoading) return null;");
+    expect(page).toContain('if (!isSuperadmin) return <Navigate to="/traces" replace />;');
   });
 
   it("tells the models you pick from apart from the models you train", () => {
@@ -375,7 +388,8 @@ describe("the group a page says it is in", () => {
     // been under Build, because its label was written on the page.
     expect(navGroupForPath("/knowledge")?.label).toBe("Build");
     expect(navGroupForPath("/analytics/observability/run-1")?.label).toBe("Observability");
-    expect(navGroupForPath("/monitoring")?.label).toBe("Admin");
+    expect(navGroupForPath("/monitoring")?.label).toBe("Observability");
+    expect(navGroupForPath("/traces")?.label).toBe("Observability");
     // Not in the rail: nothing to say, so the page says its own words.
     expect(navGroupForPath("/settings")).toBeUndefined();
     expect(navGroupForPath("/account")).toBeUndefined();

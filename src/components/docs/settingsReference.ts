@@ -1487,11 +1487,11 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "The Compose install sends every platform service's output (not the sandboxes': that is people's code and data) through a log shipper (Fluent Bit, Apache-2.0) to a log store (VictoriaLogs, Apache-2.0), which Monitoring's Service logs search. Internal only: the shipper listens on the host's loopback, where Docker's log driver writes, and the store publishes no port."
+                "text": "The Compose install sends every platform service's output (not the sandboxes': that is people's code and data) through a log shipper (Fluent Bit, Apache-2.0) to a log store (VictoriaLogs, Apache-2.0), which Monitoring's Logs tab searches. Internal only: the shipper listens on the host's loopback, where Docker's log driver writes, and the store publishes no port."
               },
               {
                 "kind": "text",
-                "text": "Where the app reads it back. Compose sets http://logs:9428; empty means no Service logs (the section says so). Point it at your own VictoriaLogs- compatible store if your log agent writes there with a \"service\" field."
+                "text": "Where the app reads it back. Compose sets http://logs:9428; empty means no logs on Monitoring (its Logs tab says so). Point it at your own VictoriaLogs- compatible store if your log agent writes there with a \"service\" field."
               }
             ]
           },

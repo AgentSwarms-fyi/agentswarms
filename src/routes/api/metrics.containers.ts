@@ -1,6 +1,6 @@
 // GET /api/metrics/containers — what every container of this install uses,
 // in the Prometheus text format (observability round O2). The bundled metrics
-// store scrapes it every 15 seconds; Monitoring → System draws it.
+// store scrapes it every 15 seconds; Monitoring → Usage draws it.
 //
 // Same token as /api/metrics (METRICS_TOKEN; unset = off). When nothing can be
 // read here (no container runtime this app can see, no metrics API), the

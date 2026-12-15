@@ -265,15 +265,18 @@ export function UsageHistory({
   token,
   auto,
   refreshKey,
-  onHistory,
+  active = true,
 }: {
   token: string;
   /** The page's Auto-refresh switch. */
   auto: boolean;
   /** Changes when the page's Refresh is pressed. */
   refreshKey: number;
-  /** Told after each load whether the store answered (any chart read). */
-  onHistory?: (has: boolean) => void;
+  /**
+   * Whether its tab is the one shown. A hidden tab keeps its choices but asks
+   * the store nothing; shown again, it reads now at once.
+   */
+  active?: boolean;
 }) {
   const [scope, setScope] = useState<MetricScope>("platform");
   const [range, setRange] = useState<MetricWindow>("1h");
@@ -303,23 +306,24 @@ export function UsageHistory({
       if (n !== ask.current) return;
       setReadings(Object.fromEntries(answers));
       setError(null);
-      onHistory?.(answers.some(([, r]) => r.ok));
     } catch (e) {
       if (n === ask.current) setError((e as Error).message);
     } finally {
       if (n === ask.current) setLoading(false);
     }
-  }, [charts, token, range, scope, onHistory]);
+  }, [charts, token, range, scope]);
+
+  // Charts end at now, so coming back to the tab reads them again; Refresh
+  // pressed on another tab is picked up the same way.
+  useEffect(() => {
+    if (active) void load();
+  }, [load, refreshKey, active]);
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
-
-  useEffect(() => {
-    if (!auto) return;
+    if (!auto || !active) return;
     const id = setInterval(() => void load(), REFRESH_MS);
     return () => clearInterval(id);
-  }, [auto, load]);
+  }, [auto, active, load]);
 
   const totals = useMemo(() => {
     const out: Partial<Record<MetricChart, TotalPoint[]>> = {};
@@ -340,7 +344,7 @@ export function UsageHistory({
   const firstLoad = Object.keys(readings).length === 0 && !error;
 
   return (
-    <Card className="mb-5 overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
         <div>
           <p className="text-sm font-semibold">Usage over time</p>

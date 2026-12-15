@@ -50,11 +50,16 @@ const clean = (s: string | null | undefined, max = NAME_MAX): string =>
     .trim()
     .slice(0, max);
 
-/** The menu as the assistant links to it: "Agent Builder (/agents)". */
+/**
+ * The menu as the assistant links to it: "Agent Builder (/agents)". A page's
+ * tabs at their own addresses follow it, so "where are my traces" is answered
+ * with /traces, which is a tab of Monitoring and no longer in the rail.
+ */
 export function menuLines(groups: readonly NavGroup[] = NAV_GROUPS): string {
-  return groups
-    .map((g) => `${g.label}: ${g.items.map((i) => `${i.title} (${i.url})`).join(", ")}`)
-    .join("\n");
+  const page = (i: NavGroup["items"][number]) =>
+    `${i.title} (${i.url})` +
+    (i.tabs?.length ? ` [tabs: ${i.tabs.map((t) => `${t.title} (${t.url})`).join(", ")}]` : "");
+  return groups.map((g) => `${g.label}: ${g.items.map(page).join(", ")}`).join("\n");
 }
 
 /** The paragraph that says where the reader is. */

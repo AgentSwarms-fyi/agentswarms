@@ -91,9 +91,19 @@ const SANDBOX_LABELS: Record<string, string> = {
   service: "MCP servers and model scorers",
 };
 
+/**
+ * One-off setup jobs that run and stop, which the service catalogue does not
+ * list: their lines and usage still show under a name (seen on 8080 as a bare
+ * "minio-init" in the Logs tab's list).
+ */
+const SETUP_LABELS: Record<string, string> = {
+  "minio-init": "Object store setup",
+};
+
 /** What a person calls a service: the Monitoring page's own names where it has one. */
 export function serviceLabel(service: string): string {
   if (service === "agentswarms") return "Application server";
+  if (SETUP_LABELS[service]) return SETUP_LABELS[service];
   const sandbox = /^sandbox:(.+)$/.exec(service);
   if (sandbox) return SANDBOX_LABELS[sandbox[1]!] ?? `Other sandboxes (${sandbox[1]})`;
   return SERVICE_CATALOGUE.find((s) => s.id === service)?.label ?? service;

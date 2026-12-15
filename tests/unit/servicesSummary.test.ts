@@ -101,7 +101,9 @@ describe("what /monitoring actually renders", () => {
   const src = readFileSync("src/routes/_authenticated/monitoring.tsx", "utf8");
 
   it("tells the summary whether the read failed", () => {
-    expect(src).toContain(
+    // Layout aside: the formatter wraps the call, with a trailing comma, as the
+    // page around it changes.
+    expect(src.replace(/\s+/g, " ").replace(/, \}/g, " }")).toContain(
       "servicesSummary({ services, unhealthy: unhealthy.length, errored: error !== null })",
     );
   });

@@ -112,8 +112,8 @@ function ApiPage() {
             title: "Read the run",
             body: (
               <>
-                Every run the key starts is on <strong>Swarm Traces</strong>, named after the swarm
-                with <C>(api)</C>; see{" "}
+                Every run the key starts is on <strong>Monitoring → Swarm traces</strong>, named
+                after the swarm with <C>(api)</C>; see{" "}
                 <DocLink to="/docs/api" hash="observability">
                   Seeing what happened
                 </DocLink>
@@ -162,7 +162,7 @@ function ApiPage() {
           [
             "The key is enabled",
             "401 Invalid or disabled API key",
-            "Audited as key_disabled, so a disabled key still in use shows in the Audit Log.",
+            "Audited as key_disabled, so a disabled key still in use shows in the Audit log.",
           ],
           [
             "The key has not expired",
@@ -319,7 +319,7 @@ function ApiPage() {
         ends there as an error. With it off, the run parks and waits for a person, and your caller
         is answered at once, synchronously or by callback, with <C>status: suspended</C> and the run
         id. The text waiting for approval is never sent, and neither is what the run produces after
-        the decision: read that on Swarm Traces. See{" "}
+        the decision: read that on Swarm traces. See{" "}
         <DocLink to="/docs/api" hash="approvals">
           Runs that hit an approval node
         </DocLink>
@@ -402,7 +402,7 @@ function ApiPage() {
             "202",
             "The run parked at an approval step (sync)",
             "status: suspended, runId, error",
-            "A person decides it in Pending approvals; read the outcome on Swarm Traces.",
+            "A person decides it in Pending approvals; read the outcome on Swarm traces.",
           ],
           [
             "400",
@@ -572,7 +572,7 @@ function ApiPage() {
           ],
           [
             <C key="d">runId</C>,
-            "The run on Swarm Traces. null only when the run could not be started at all.",
+            "The run on Swarm traces. null only when the run could not be started at all.",
           ],
           [<C key="f">swarmId</C>, "The swarm the key belongs to."],
         ]}
@@ -602,7 +602,7 @@ function ApiPage() {
         Delivery is tried up to 3 times, 2 and then 4 seconds apart, with a 15-second timeout per
         attempt. A <C>2xx</C> answer ends it, and so does a <C>4xx</C>: your endpoint refused it,
         and sending it again would not help. A delivery that never lands does not change the run,
-        which stays on Swarm Traces.
+        which stays on Swarm traces.
       </P>
 
       <H3 id="verify">Verifying the signature</H3>
@@ -669,10 +669,10 @@ function verify(rawBody, headers, secret) {
       />
       <P>
         Nothing is sent when the parked run is decided. Its outcome, and what it produced after the
-        approval, are on <strong>Swarm Traces</strong>. A retry with the same <C>Idempotency-Key</C>{" "}
-        answers the same <C>suspended</C> reply rather than starting a second run. For an
-        integration that needs an answer in every call, keep Reject approvals on, or take the
-        approval step out of the swarm it calls.
+        approval, are on <strong>Monitoring → Swarm traces</strong>. A retry with the same{" "}
+        <C>Idempotency-Key</C> answers the same <C>suspended</C> reply rather than starting a second
+        run. For an integration that needs an answer in every call, keep Reject approvals on, or
+        take the approval step out of the swarm it calls.
       </P>
       <Callout kind="why" title="Why the waiting text is not returned">
         An approval step exists so that a person reads something before it goes further. Returned to
@@ -682,8 +682,8 @@ function verify(rawBody, headers, secret) {
 
       <H2 id="observability">Seeing what happened</H2>
       <P>
-        Every run a key starts has a full trace on <strong>Swarm Traces</strong>, named after the
-        swarm with <C>(api)</C>, under the id your call was given; see{" "}
+        Every run a key starts has a full trace on <strong>Monitoring → Swarm traces</strong>, named
+        after the swarm with <C>(api)</C>, under the id your call was given; see{" "}
         <DocLink to="/docs/debugging" hash="swarm-traces">
           Swarm traces
         </DocLink>

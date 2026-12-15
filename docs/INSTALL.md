@@ -515,7 +515,7 @@ container costs you.
 | Vector store (Qdrant)           | `qdrant`            | Somewhere other than Postgres to search knowledge-base embeddings; idle until `VECTOR_STORE=qdrant` names it, and retrieval stays on pgvector until it does    |
 | Online feature store            | `valkey`            | Millisecond feature lookups for serving; idle until `FEATURE_STORE_URL` names it, and every lookup reads the lakehouse until it does — correct, ~60x slower    |
 | Metrics store (VictoriaMetrics) | `metrics`           | Keeps 15 days of CPU, memory and network per service for the Monitoring graphs (`METRICS_RETENTION_DAYS`); without it Monitoring shows only what is in use now |
-| Log store (VictoriaLogs)        | `logs`              | Keeps 7 days of every platform service's output for Monitoring's Service logs (`LOGS_RETENTION_DAYS`); without it, each service's lines are only in its own container log |
+| Log store (VictoriaLogs)        | `logs`              | Keeps 7 days of every platform service's output for Monitoring's Logs tab (`LOGS_RETENTION_DAYS`); without it, each service's lines are only in its own container log |
 | Log shipper (Fluent Bit)        | `log-shipper`       | Hands each service's output to the log store, on the host's loopback only; without it new lines stop reaching the store, and services start and run as before  |
 
 **Start it:**
@@ -550,7 +550,7 @@ least-privilege proxy so it can start kernel containers. Neither is wrong to
 run — both ship hardened — but they should be a decision, not a surprise.
 
 **Confirm what is actually running:** sign in as the admin and open
-**Admin → Monitoring**. It lists every service with its status and
+**Observability → Monitoring**. It lists every service with its status and
 response time. Optional services you chose not to start appear as "Not running"
 in grey rather than as failures.
 
@@ -620,6 +620,23 @@ repository), `backups`, `supabase-docker`, Terraform's files and test output.
 its `transferring context` line; move anything else large out of the checkout,
 or add it to `.dockerignore`. A build that sent the context once sends only what
 changed the next time.
+
+**The lakehouse takes minutes to open after Docker Desktop restarted.** Quitting
+Docker Desktop, or `wsl --shutdown` on Windows, ends every container at once:
+nothing gets its stop time. The lakehouse catalog's Postgres, ended in the
+middle of writing, checks its whole data directory on the next start, and its
+log reads *syncing data directory (fsync)* then *the database system is in
+recovery mode* for as long as that takes (9 minutes and more on a slow disk);
+Monitoring shows the catalog unhealthy meanwhile. Let it finish. Next time,
+stop the stack first, then restart Docker:
+
+```bash
+docker compose stop
+```
+
+`docker compose up -d` afterwards starts it again. `docker compose stop` gives
+each service its stop time (the catalog has 60 seconds), so it shuts down
+cleanly and starts at once.
 
 **"Invalid API key" when signing up or logging in.** The publishable and
 secret keys are swapped (or one was truncated when copying) in `.env`.

@@ -49,6 +49,17 @@ export function readAppNav() {
  * sometimes expressions, and a parser for it would be guessing.
  */
 export const PAGE_TABS = {
+  // Observability → Monitoring (src/lib/monitoringTabs.ts). Traces, Swarm
+  // traces and Audit log are pages at their own addresses, shown as tabs.
+  Monitoring: [
+    "Health",
+    "Usage",
+    "Service logs",
+    "Traces",
+    "Swarm traces",
+    "Audit log",
+    "Stored data",
+  ],
   Integrations: [
     "LLM Providers",
     "Data Sources",

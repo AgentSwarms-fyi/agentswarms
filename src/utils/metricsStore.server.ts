@@ -25,6 +25,28 @@ export function metricsStoreUrl(): string | null {
   return raw ? raw.replace(/\/+$/, "") : null;
 }
 
+const HEALTH_TIMEOUT_MS = 1_500;
+
+/**
+ * Whether the store answers its health check, or "none" without one. Short:
+ * it is asked on every Monitoring refresh, and a store that takes longer than
+ * this to say it is healthy will not draw a chart either.
+ */
+export async function metricsStoreHealth(
+  fetcher: typeof fetch = fetch,
+): Promise<"none" | "up" | "down"> {
+  const base = metricsStoreUrl();
+  if (!base) return "none";
+  try {
+    const res = await fetcher(`${base}/health`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
+    return res.ok ? "up" : "down";
+  } catch {
+    return "down";
+  }
+}
+
 export const NO_METRICS_STORE =
   "No metrics store is configured (METRICS_STORE_URL), so there is no history to draw. The Compose install runs one; see Self-hosting → Configuration.";
 
