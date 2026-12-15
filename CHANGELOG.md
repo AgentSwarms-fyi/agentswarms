@@ -304,6 +304,11 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Full data could give a Visual BI chart fewer rows than Sample.** Sample
+  is the dashboards' snapshot cap (`PUBLIC_BI_SNAPSHOT_ROWS_CAP`, up to
+  100,000) and Full was a fixed 50,000, so an install that raised the cap
+  past 50,000 got less for asking for all of it. Full is now 50,000 or the
+  cap, whichever is higher.
 - **A listed LAN address was reachable on every port.** Under the egress
   proxy's Compose rules, an address on the allow-list inside an allowed
   private range (a LAN object store on 192.168.1.85, say) answered on any

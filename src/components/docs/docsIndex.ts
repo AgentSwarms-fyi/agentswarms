@@ -5757,6 +5757,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/support",
       "GUARDRAIL_INPUT_BLOCKED",
       "Lakehouse",
+      "PUBLIC_BI_SNAPSHOT_ROWS_CAP",
       "app_mention",
       "chat:write",
       "datasets",
@@ -5791,6 +5792,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "composer",
         "text": "Composer controls — every button",
         "level": 2
+      },
+      {
+        "id": "composer-tools",
+        "text": "Tools for this chat",
+        "level": 3
       },
       {
         "id": "sources",

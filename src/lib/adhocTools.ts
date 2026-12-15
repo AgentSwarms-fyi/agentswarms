@@ -37,7 +37,7 @@ export const ADHOC_SERVER_TOOLS: ReadonlyArray<{
     id: "web_browse",
     label: "Read a web page",
     description:
-      "Fetch a specific URL and read it as clean text. Needs Firecrawl (Integrations → Web search) — without it the model cannot browse and will say so.",
+      "Read one web page as clean text. Without a Firecrawl key (Integrations → Web search), a built-in reader is used: it cannot run JavaScript, so a page that builds its text in the browser comes back nearly empty, and the result says so.",
   },
   {
     id: "calculator",

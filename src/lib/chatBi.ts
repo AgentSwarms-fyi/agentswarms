@@ -19,7 +19,13 @@ import {
 // The chat widget's row snapshot. `full` lets the visual cover the whole result
 // (up to a safety cap); `sample` keeps it light for a quick answer-side visual.
 // Resolved per call, not at module load, so the configured cap applies.
-const scopeRowCap = (scope: DocScope): number => (scope === "full" ? 50_000 : widgetRowCap());
+//
+// Full is never fewer rows than Sample: Sample is the dashboards' snapshot cap
+// (PUBLIC_BI_SNAPSHOT_ROWS_CAP, up to 100,000), and with that set above 50,000
+// a fixed 50,000 for Full gave the person who asked for all of it less.
+export const FULL_SCOPE_ROWS = 50_000;
+export const scopeRowCap = (scope: DocScope): number =>
+  scope === "full" ? Math.max(FULL_SCOPE_ROWS, widgetRowCap()) : widgetRowCap();
 
 /**
  * The outcome of a Visual BI attempt for a chat turn:

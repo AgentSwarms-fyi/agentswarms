@@ -5,6 +5,7 @@ import {
   Code,
   DocLink,
   DocsHeader,
+  FieldList,
   H2,
   H3,
   NextPrev,
@@ -198,10 +199,39 @@ function PlaygroundDoc() {
               industry as a treemap&rdquo;) gives each question the visual named for it.
             </>,
           ],
-          ["PPT / Word / Excel", "Generate a real, editable Office file from a prompt. See below."],
+          [
+            "PPT / Word / Excel",
+            <>
+              Generate a real, editable Office file from a prompt. See{" "}
+              <a key="d" href="#docgen">
+                Generating documents
+              </a>
+              .
+            </>,
+          ],
           [
             "Sample / Full data",
-            "How much data is pulled in — applies to Excel generation and the Visual BI row snapshot.",
+            <>
+              How many rows reach an Excel workbook and a Visual BI chart.{" "}
+              <strong key="s">Sample</strong>: up to 100 rows in each data sheet of a workbook, and
+              a chart&apos;s rows up to the dashboards&apos; snapshot cap (500 unless{" "}
+              <C key="c">PUBLIC_BI_SNAPSHOT_ROWS_CAP</C> says otherwise).{" "}
+              <strong key="f">Full data</strong>: up to 100,000 rows a sheet, and 50,000 for a
+              chart, or the snapshot cap when that is higher. PowerPoint and Word decks are planned
+              from the same table samples either way.
+            </>,
+          ],
+          [
+            "Browser · fast / Deep · slow",
+            <>
+              Where a generated file is built: in your browser at once, or by the document renderer
+              with a review pass. Deep is greyed out, with the reason on hover, when the renderer
+              cannot be reached. See{" "}
+              <a key="m" href="#docgen-modes">
+                Browser vs Deep
+              </a>
+              .
+            </>,
           ],
           [
             "Using a different model",
@@ -216,6 +246,68 @@ function PlaygroundDoc() {
           ],
         ]}
       />
+
+      <H3 id="composer-tools">Tools for this chat</H3>
+      <P>
+        <strong>Tools</strong> opens a list of six tools you can switch on for the conversation you
+        are in, without changing the agent. Each one works with nothing to set up. The button shows
+        how many you have added; to give the agent a tool in every chat, switch it on in the
+        agent&apos;s <DocLink to="/docs/agents/tools">Tools tab</DocLink> instead.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Web search",
+            body: "Searches the live web and cites what it found. It uses the web search connected under Integrations → Web search, and with none, a free search that returns short instant answers rather than full results.",
+          },
+          {
+            name: "Read a web page",
+            body: (
+              <>
+                Reads one page the model names, as clean text. With no page reader connected, a
+                built-in reader is used: it does not run JavaScript, so a page that builds its text
+                in the browser comes back nearly empty, and the result says so rather than passing
+                it off as the page.
+              </>
+            ),
+            limits: "The first 12,000 characters of the page; 20 seconds for the built-in reader.",
+          },
+          { name: "Calculator", body: "Exact arithmetic, rather than a number the model guesses." },
+          {
+            name: "Date & time",
+            body: "The date and time now, in the time zone you ask about (UTC when none is named), and conversions between time zones.",
+          },
+          { name: "Weather", body: "Current conditions and a 3-day forecast for any place." },
+          {
+            name: "Diagrams",
+            body: (
+              <>
+                Ask for a flowchart, sequence, architecture, state or timeline diagram and it is
+                drawn in the answer, with buttons to copy its source and download it as SVG or PNG
+                (on a solid background, so it pastes cleanly). A diagram that cannot be drawn shows
+                its source and the reason instead. Unlike the others, it is not a tool the model
+                calls: switching it on asks the model to answer diagram questions with one.
+              </>
+            ),
+          },
+        ]}
+      />
+      <UL>
+        <li>
+          <strong>On for this agent</strong> next to a tool means the agent already has it in every
+          chat; its switch stays on and cannot be turned off here. It is not counted on the button.
+        </li>
+        <li>
+          Your picks belong to the conversation: switch to another and back and they are still on.
+          They live only in this page, so reloading it, or opening the chat in another tab, starts
+          with none.
+        </li>
+        <li>
+          Only these six can be added for a chat. Tools that read your data (knowledge bases, SQL,
+          metrics, memory) or reach other systems (MCP servers, workflows) need settings on the
+          agent, such as which tables it may read, so they are switched on there.
+        </li>
+      </UL>
 
       <H2 id="sources">Sources under an answer</H2>
       <P>
