@@ -558,9 +558,9 @@ services:
     restart: unless-stopped
 
   # ── Server-side Office renderer ───────────────────
-  # python-pptx (native editable charts/tables, slides rendered by LibreOffice
+  # python-pptx (native editable charts/tables, slides drawn by the service with Pillow
   # for Deep mode's review), python-docx (multi-page Word) and openpyxl (Excel
-  # with LibreOffice formula recalc). No env wiring needed — the app probes `docgen:8099` (in-network) and
+  # with each formula's value stored beside it). No env wiring needed — the app probes `docgen:8099` (in-network) and
   # `localhost:8099` (published below) and uses whichever answers, falling back
   # to the in-browser generators when neither does.
   docgen:
@@ -584,7 +584,7 @@ services:
     ports:
       - "127.0.0.1:8099:8099"
     restart: unless-stopped
-    # LibreOffice can wedge on a bad render; the process stays up and stops
+    # A render can wedge on a bad input; the process stays up and stops
     # answering, which is exactly what `restart` cannot see.
     healthcheck:
       test:

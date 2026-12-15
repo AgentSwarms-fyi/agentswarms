@@ -211,7 +211,7 @@ async function attempt(entry: Entry, candidate: string): Promise<Attempt> {
       const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
       if (res.ok && body?.ok === true) {
         // Surface whatever extra facts the service volunteers (docgen's
-        // soffice availability, for instance) rather than only up/down.
+        // slide renderer, for instance) rather than only up/down.
         const detail: Record<string, string | number | boolean> = {};
         for (const [k, v] of Object.entries(body)) {
           if (k === "ok") continue;

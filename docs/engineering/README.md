@@ -52,7 +52,7 @@ flowchart TB
     subgraph side["Sidecars — profiled, off by default"]
         SANDBOX["js-sandbox<br/>deployed function nodes"]
         NB["notebook-runtime<br/>Python kernels · MCP servers"]
-        DOCGEN["docgen<br/>LibreOffice render"]
+        DOCGEN["docgen<br/>Office files · slide drawing"]
     end
 
     EXT["Model providers ·<br/>warehouses · MCP servers"]
@@ -97,8 +97,8 @@ reasonable default.
 
 **Everything optional is off by default.** Eight of the nine Compose services sit
 behind profiles. A notebook runtime that mounts a Docker socket, or a renderer
-image carrying LibreOffice, should be a decision someone made rather than
-something that arrived with a `docker compose up`.
+that parses documents built from user content, should be a decision someone
+made rather than something that arrived with a `docker compose up`.
 
 ---
 

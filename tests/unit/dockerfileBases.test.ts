@@ -144,17 +144,17 @@ describe("first-party image bases", () => {
     expect(prune).toBeGreaterThan(-1);
     expect(strip).toBeGreaterThan(prune);
     expect(verify).toBeGreaterThan(strip);
-    // The document renderer rasterises with resvg and PDFium, not CairoSVG
-    // (LGPL-3.0) or poppler (GPL-2.0).
+    // The document renderer draws slides with Pillow and diagrams with resvg:
+    // not CairoSVG (LGPL-3.0), poppler (GPL-2.0) or LibreOffice (MPL-2.0).
     const docgen = readFileSync("docgen-service/Dockerfile", "utf8")
       .split("\n")
       .filter((l) => !/^\s*#/.test(l))
       .join("\n");
     const reqs = readFileSync("docgen-service/requirements.txt", "utf8");
-    expect(docgen).not.toMatch(/poppler|libcairo|libpango/);
+    expect(docgen).not.toMatch(/poppler|libcairo|libpango|libreoffice/i);
     expect(docgen).toMatch(/\bresvg\b/);
-    expect(reqs).not.toMatch(/^(cairosvg|pdf2image)\b/im);
-    expect(reqs).toMatch(/^pypdfium2==/m);
+    expect(reqs).not.toMatch(/^(cairosvg|pdf2image|pypdfium2)\b/im);
+    expect(reqs).toMatch(/^pillow==/m);
   });
 
   it("has scan.sh scan every image compose builds, and every base", () => {

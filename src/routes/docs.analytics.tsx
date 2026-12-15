@@ -374,8 +374,9 @@ function AnalyticsDoc() {
       </Callout>
       <P>
         The view refreshes every 15 seconds while open (toggleable), and each probe reports what the
-        service itself says — the document renderer&rsquo;s LibreOffice availability, for instance,
-        appears alongside its status rather than being assumed from the fact that it answered.
+        service itself says — the document renderer names what draws its slides, for instance, and
+        whether Deep mode&rsquo;s review can run — alongside its status rather than being assumed
+        from the fact that it answered.
       </P>
 
       <H3 id="monitoring-overview">The overview</H3>

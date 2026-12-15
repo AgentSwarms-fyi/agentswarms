@@ -152,8 +152,9 @@ deploy. You can also run
 the optional **[doc-gen service](../docgen-service/README.md)** (`--docgen`),
 which renders server-side with the native Office toolchains — **python-pptx**
 (editable charts, with the slides reviewed; see below), **python-docx** (cover +
-updatable table of contents + fixed-width tables), and **openpyxl** (formulas
-recalculated by LibreOffice so values show immediately). The browser fills the
+updatable table of contents + fixed-width tables), and **openpyxl** (each
+formula stored with the value the app's spreadsheet engine computed for it, so
+a preview shows numbers, and Excel recalculates on open). The browser fills the
 numbers first, then posts the plan to `/api/docgen/{pptx,docx,xlsx}`; if the
 service is unreachable it **falls back** to the browser build.
 

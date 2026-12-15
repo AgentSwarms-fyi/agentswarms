@@ -6,9 +6,7 @@ uvicorn[standard]==0.34.0
 python-pptx==1.0.2
 python-docx==1.2.0
 openpyxl==3.1.5
-# PDF pages to images (PDFium; BSD-3-Clause / Apache-2.0). It replaced
-# pdf2image, which needs poppler (GPL-2.0). SVG is resvg, from apt.
-pypdfium2==5.15.2
+# Slides are drawn with Pillow (slides.py); SVG diagrams by resvg, from apt.
 pillow==13.0.0
 pydantic==2.10.4
 # No HTTP client: the service calls nothing outside itself. Deep mode's slide

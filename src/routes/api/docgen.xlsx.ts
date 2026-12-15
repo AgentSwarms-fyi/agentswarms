@@ -2,9 +2,9 @@
 // Optional server-side Excel renderer. Forwards a MATERIALIZED xlsx plan (each
 // data sheet's SQL already run client-side into literal rows + live formula
 // cells) to the self-hosted openpyxl doc-gen service (DOCGEN_SERVICE_URL). The
-// service writes the workbook and round-trips it through LibreOffice so formula
-// results are cached (open shows values, not blank cells). Returns
-// { xlsx_base64, thumb }.
+// service writes the workbook with each formula's value (computed by the app,
+// src/lib/docGen/xlsxValues.ts) stored beside it, so a preview shows values,
+// not blank cells. Returns { xlsx_base64, thumb: null }.
 //
 // When no service can be reached (e.g. Cloudflare Workers, or the container
 // isn't running) this returns 501 { error: "not_configured" } and the browser
@@ -69,7 +69,7 @@ export const Route = createFileRoute("/api/docgen/xlsx")({
         if (!body.plan) return json({ error: "plan required" }, 400);
 
         const ctrl = new AbortController();
-        // LibreOffice recalc can take a moment on a large workbook.
+        // A large workbook can take a moment to write.
         const timer = setTimeout(() => ctrl.abort(), 90_000);
         try {
           const resp = await fetch(`${serviceUrl}/render/xlsx`, {

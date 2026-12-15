@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The Office renderer image: it renders a deck, and LibreOffice (which makes
-# the thumbnail) runs as the image's own unprivileged user (R469).
+# The Office renderer image: it renders a deck, a report and a workbook as its
+# own unprivileged user (R469), and draws the deck's slides itself (slides.py,
+# Pillow): LibreOffice left the image on 2026-12-15 (MPL-2.0).
 . "$(dirname "$0")/lib.sh"
 PORT=18099
 
@@ -9,40 +10,45 @@ not_root
 
 start -p 127.0.0.1:$PORT:8099 "$IMAGE"
 wait_for_status "http://127.0.0.1:$PORT/health" 120
-grep -q '"soffice":true' "$BODY_FILE" || fail "LibreOffice is missing: $(head -c 200 "$BODY_FILE")"
-ok "/health: LibreOffice present"
+grep -q '"renderer":"pillow"' "$BODY_FILE" || fail "/health does not name the slide renderer: $(head -c 200 "$BODY_FILE")"
+grep -q '"verify_available":true' "$BODY_FILE" || fail "/health says the review cannot run: $(head -c 200 "$BODY_FILE")"
+ok "/health: slides drawn by the service, review available"
+docker run --rm --entrypoint sh "$IMAGE" -c 'command -v soffice || ls /usr/lib/libreoffice' >/dev/null 2>&1 \
+  && fail "LibreOffice is in the image"
+ok "no LibreOffice in the image"
 
-# LibreOffice's first start in a fresh container takes a while.
-code=$(MAX_TIME=180 status_of -X POST -H "Content-Type: application/json" \
-  --data '{"plan":{"title":"Release smoke test","slides":[{"title":"One","bullets":["a","b"]}]}}' \
+code=$(MAX_TIME=120 status_of -X POST -H "Content-Type: application/json" \
+  --data '{"plan":{"title":"Release smoke test","slides":[{"title":"One","bullets":["a","b"]}]},"images":true}' \
   "http://127.0.0.1:$PORT/render")
 [ "$code" = "200" ] || fail "/render answered $code: $(head -c 200 "$BODY_FILE")"
 grep -q '"pptx_base64":"UEsDB' "$BODY_FILE" || fail "/render returned no .pptx"
-grep -q '"thumb":"data:image/png;base64,' "$BODY_FILE" || fail "no thumbnail: LibreOffice did not render"
-ok "renders a deck, and LibreOffice renders its thumbnail"
+grep -q '"thumb":"data:image/png;base64,' "$BODY_FILE" || fail "no thumbnail"
+grep -q '"images":\["data:image/jpeg;base64,' "$BODY_FILE" || fail "no review images"
+ok "renders a deck, its thumbnail and its review images"
 
-# Writer and Calc are separate LibreOffice paths; Calc also recalculates the
-# workbook's formulas through a profile of its own.
-code=$(MAX_TIME=180 status_of -X POST -H "Content-Type: application/json" \
+code=$(MAX_TIME=120 status_of -X POST -H "Content-Type: application/json" \
   --data '{"plan":{"title":"Release smoke test","blocks":[{"type":"paragraph","text":"One."}]}}' \
   "http://127.0.0.1:$PORT/render/docx")
 [ "$code" = "200" ] || fail "/render/docx answered $code: $(head -c 200 "$BODY_FILE")"
 grep -q '"docx_base64":"UEsDB' "$BODY_FILE" || fail "/render/docx returned no .docx"
-grep -q '"thumb":"data:image/png;base64,' "$BODY_FILE" || fail "no .docx thumbnail: Writer did not render"
-ok "renders a document, and Writer its thumbnail"
-code=$(MAX_TIME=180 status_of -X POST -H "Content-Type: application/json" \
-  --data '{"plan":{"sheets":[{"name":"S","headers":["a","b","sum"],"rows":[[2,3,"=A2+B2"]]}]}}' \
+ok "renders a document (the app draws its thumbnail)"
+code=$(MAX_TIME=120 status_of -X POST -H "Content-Type: application/json" \
+  --data '{"plan":{"sheets":[{"name":"S","headers":["a","b","sum"],"rows":[[2,3,{"formula":"A2+B2","value":5}]]}]}}' \
   "http://127.0.0.1:$PORT/render/xlsx")
 [ "$code" = "200" ] || fail "/render/xlsx answered $code: $(head -c 200 "$BODY_FILE")"
 grep -q '"xlsx_base64":"UEsDB' "$BODY_FILE" || fail "/render/xlsx returned no .xlsx"
-grep -q '"thumb":"data:image/png;base64,' "$BODY_FILE" || fail "no .xlsx thumbnail: Calc did not render"
-# The recalc is best-effort and silent when it fails: read the formula's
-# cached value back, with the image's own openpyxl.
+# The value the app computed must be stored beside the formula, for viewers
+# that do not calculate: read it back with the image's own openpyxl.
 cached=$(docker run --rm -i --entrypoint python "$IMAGE" -c \
   "import sys,json,base64,io,openpyxl; d=json.load(sys.stdin); wb=openpyxl.load_workbook(io.BytesIO(base64.b64decode(d['xlsx_base64'])), data_only=True); print(wb['S']['C2'].value)" \
   <"$BODY_FILE") || fail "could not read the workbook back"
-[ "$cached" = "5" ] || fail "=A2+B2 holds '$cached', not 5: Calc did not recalculate"
-ok "renders a workbook, Calc recalculates =A2+B2 to 5 and renders it"
+[ "$cached" = "5" ] || fail "=A2+B2 holds '$cached', not the 5 it was sent with"
+ok "renders a workbook, with =A2+B2 stored as 5"
+
+# The slide drawing itself: charts drawn, overflow visible, decks fitted,
+# workbook values stored (docgen-service/selftest.py compares pixels).
+docker run --rm --entrypoint python "$IMAGE" selftest.py || fail "the service's self-test: see above"
+ok "self-test: slides, charts, overflow, fitting and workbook values"
 
 # Diagrams are rasterised by resvg, which does not use fontconfig's aliases:
 # without the font flags in raster.py every label was dropped while the shapes

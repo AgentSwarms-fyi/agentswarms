@@ -233,7 +233,7 @@ bash scripts/setup.sh`}</Code>
           [
             "Doc-gen renderer",
             <C key="p1">docgen</C>,
-            'Server-side PowerPoint/Word/Excel via python-pptx, python-docx, openpyxl and LibreOffice — the "Deep" generation mode.',
+            'Server-side PowerPoint/Word/Excel via python-pptx, python-docx and openpyxl, with each deck\'s slides drawn by the service for its thumbnail and review — the "Deep" generation mode.',
           ],
           [
             "Notebook runtime",

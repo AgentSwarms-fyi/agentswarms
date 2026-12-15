@@ -102,7 +102,7 @@ spec:
             - name: http
               containerPort: 8099
           env:
-            # LibreOffice renders into a temp directory, so no read-only root
+            # resvg renders diagrams into a temp directory, so no read-only root
             # filesystem here without mapping every path it uses.
             - name: DOCGEN_TOKEN
               valueFrom:

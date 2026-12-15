@@ -22,15 +22,12 @@ through an old unzipper and which declares none, is gone since unzipper 0.12.5.
 Apache-2.0 dependencies require their license and notice files to travel with
 their source, which `npm install` preserves inside `node_modules`.
 
-The service containers are under permissive licenses too, with one weak
-copyleft exception stated plainly: the document-rendering image installs
-LibreOffice (MPL-2.0), run unmodified as its own process, whose Debian package
-brings the poppler library (GPL-2.0) for LibreOffice's own PDF import; the
-renderer never calls it. The object store
+The service containers are under permissive licenses too. The object store
 (SeaweedFS), the egress proxy (Smokescreen), the Docker socket proxy and the
 metrics store are Apache-2.0 or MIT; they replaced SILO (AGPL-3.0), Squid
-(GPL-2.0) and an HAProxy-based image (GPL-2.0), and the document renderer's
-CairoSVG (LGPL-3.0) and poppler (GPL-2.0) gave way to resvg and PDFium. Each
+(GPL-2.0) and an HAProxy-based image (GPL-2.0). The document renderer draws
+its slides itself with Pillow, and its diagrams with resvg: CairoSVG
+(LGPL-3.0), poppler (GPL-2.0) and LibreOffice (MPL-2.0) are no longer in it. Each
 service runs as its own process or container and is invoked over a socket or
 as an executable; none is linked into AgentSwarms' code, and none ships in the
 application bundle. Every image is built on a Linux distribution base (Debian
@@ -188,19 +185,18 @@ application bundle.
 ## Document rendering service (optional)
 
 The `agentswarms/docgen` image (`docgen-service/`) renders native PowerPoint,
-Word and Excel files server-side and verifies them by rasterising. It is an
+Word and Excel files server-side and draws each deck's slides for its
+thumbnail and Deep mode's review. It is an
 optional container behind `--profile docgen`; the browser renderer above needs
 none of it.
 
-| Project                                                                                                                                                                     | License                                                                                                | Used for                                                                                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| [FastAPI](https://github.com/fastapi/fastapi) + [Uvicorn](https://github.com/Kludex/uvicorn)                                                                                | MIT / BSD-3-Clause                                                                                     | The service                                                                                                              |
-| [python-pptx](https://github.com/scanny/python-pptx), [python-docx](https://github.com/python-openxml/python-docx), [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) | MIT                                                                                                    | Native Office output                                                                                                     |
-| [Pillow](https://github.com/python-pillow/Pillow)                                                                                                                           | MIT-CMU                                                                                                | Image handling                                                                                                           |
-| [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) → [PDFium](https://pdfium.googlesource.com/pdfium/)                                                                | Apache-2.0 / BSD-3-Clause → BSD-3-Clause                                                               | PDF pages to images for thumbnails and the visual review loop                                                            |
-| [resvg](https://github.com/linebender/resvg) (the Debian command-line build)                                                                                                | Apache-2.0 OR MIT                                                                                      | Diagram SVG to PNG, run as a separate executable                                                                         |
-| [LibreOffice](https://www.libreoffice.org/) Impress, Writer and Calc, as Debian packages them                                                                               | MPL-2.0 (its Debian dependencies include the poppler library, GPL-2.0, and cairo, LGPL-2.1 or MPL-1.1) | Converts the generated files to PDF for review, invoked as a separate process; the renderer itself calls neither library |
-| [DejaVu](https://dejavu-fonts.github.io/) and [Liberation](https://github.com/liberationfonts/liberation-fonts) fonts                                                       | Bitstream Vera / OFL 1.1                                                                               | Fonts available to LibreOffice inside the image                                                                          |
+| Project                                                                                                                                                                     | License                  | Used for                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------- |
+| [FastAPI](https://github.com/fastapi/fastapi) + [Uvicorn](https://github.com/Kludex/uvicorn)                                                                                | MIT / BSD-3-Clause       | The service                                                                      |
+| [python-pptx](https://github.com/scanny/python-pptx), [python-docx](https://github.com/python-openxml/python-docx), [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) | MIT                      | Native Office output                                                             |
+| [Pillow](https://github.com/python-pillow/Pillow)                                                                                                                           | MIT-CMU                  | Draws each slide (shapes, text, tables, charts) for the thumbnail and the review |
+| [resvg](https://github.com/linebender/resvg) (the Debian command-line build)                                                                                                | Apache-2.0 OR MIT        | Diagram SVG to PNG, run as a separate executable                                 |
+| [DejaVu](https://dejavu-fonts.github.io/) and [Liberation](https://github.com/liberationfonts/liberation-fonts) fonts                                                       | Bitstream Vera / OFL 1.1 | The fonts slides and diagrams are drawn with (Liberation has Arial's metrics)    |
 
 ## Tooling
 

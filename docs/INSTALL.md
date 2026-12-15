@@ -504,19 +504,19 @@ Every install starts all eleven services — there are no profiles and nothing t
 opt into. The table says what each one does, so you know what a stopped
 container costs you.
 
-| Service                         | Container           | What you lose without it                                                                                                                                       |
-| ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Document renderer               | `docgen`            | Deep-mode exports fall back to the in-browser builder (no native charts/tables)                                                                                |
-| JS sandbox                      | `js-sandbox`        | Function and custom-component nodes work on the canvas but fail in deployed / scheduled swarm runs                                                             |
-| Developer-workspace runtime     | `notebook-*`        | **Notebooks cannot run at all** — the editor shows a panel asking an admin to enable the runtime. ETL runs, ML training and MCP servers need it too            |
-| Lakehouse catalog               | `lakehouse-catalog` | A Postgres for the lakehouse's catalog; without one (this, or your own in `LAKEHOUSE_CATALOG_URL`) the lakehouse, SQL models and ML stay off                   |
-| Object store (SeaweedFS)        | `minio`             | Where lakehouse Parquet files live; without one (this, or your own in `LAKEHOUSE_S3_*`) a table has nowhere to write                                           |
-| Spark cluster                   | `spark-connect`     | A Spark Connect endpoint for the ETL Spark engine and lakehouse queries on Spark; idle until `SPARK_CONNECT_URL` names it, ~1 GB image, jars on first use      |
-| Vector store (Qdrant)           | `qdrant`            | Somewhere other than Postgres to search knowledge-base embeddings; idle until `VECTOR_STORE=qdrant` names it, and retrieval stays on pgvector until it does    |
-| Online feature store            | `valkey`            | Millisecond feature lookups for serving; idle until `FEATURE_STORE_URL` names it, and every lookup reads the lakehouse until it does — correct, ~60x slower    |
-| Metrics store (VictoriaMetrics) | `metrics`           | Keeps 15 days of CPU, memory and network per service for the Monitoring graphs (`METRICS_RETENTION_DAYS`); without it Monitoring shows only what is in use now |
+| Service                         | Container           | What you lose without it                                                                                                                                              |
+| ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document renderer               | `docgen`            | Deep-mode exports fall back to the in-browser builder (no native charts/tables)                                                                                       |
+| JS sandbox                      | `js-sandbox`        | Function and custom-component nodes work on the canvas but fail in deployed / scheduled swarm runs                                                                    |
+| Developer-workspace runtime     | `notebook-*`        | **Notebooks cannot run at all** — the editor shows a panel asking an admin to enable the runtime. ETL runs, ML training and MCP servers need it too                   |
+| Lakehouse catalog               | `lakehouse-catalog` | A Postgres for the lakehouse's catalog; without one (this, or your own in `LAKEHOUSE_CATALOG_URL`) the lakehouse, SQL models and ML stay off                          |
+| Object store (SeaweedFS)        | `minio`             | Where lakehouse Parquet files live; without one (this, or your own in `LAKEHOUSE_S3_*`) a table has nowhere to write                                                  |
+| Spark cluster                   | `spark-connect`     | A Spark Connect endpoint for the ETL Spark engine and lakehouse queries on Spark; idle until `SPARK_CONNECT_URL` names it, ~1 GB image, jars on first use             |
+| Vector store (Qdrant)           | `qdrant`            | Somewhere other than Postgres to search knowledge-base embeddings; idle until `VECTOR_STORE=qdrant` names it, and retrieval stays on pgvector until it does           |
+| Online feature store            | `valkey`            | Millisecond feature lookups for serving; idle until `FEATURE_STORE_URL` names it, and every lookup reads the lakehouse until it does — correct, ~60x slower           |
+| Metrics store (VictoriaMetrics) | `metrics`           | Keeps 15 days of CPU, memory and network per service for the Monitoring graphs (`METRICS_RETENTION_DAYS`); without it Monitoring shows only what is in use now        |
 | Log store (VictoriaLogs)        | `logs`              | Keeps 7 days of every platform service's output for Monitoring's Logs tab (`LOGS_RETENTION_DAYS`); without it, each service's lines are only in its own container log |
-| Log shipper (Fluent Bit)        | `log-shipper`       | Hands each service's output to the log store, on the host's loopback only; without it new lines stop reaching the store, and services start and run as before  |
+| Log shipper (Fluent Bit)        | `log-shipper`       | Hands each service's output to the log store, on the host's loopback only; without it new lines stop reaching the store, and services start and run as before         |
 
 **Start it:**
 
@@ -544,8 +544,8 @@ Upgrading and rolling back are then a version change
 docker compose pull && docker compose up -d --no-build
 ```
 
-Why they are opt-in rather than always on: the renderer image carries
-LibreOffice (large), and the notebook runtime mounts the Docker socket into a
+Why they are opt-in rather than always on: the renderer is one more image to
+pull and keep updated, and the notebook runtime mounts the Docker socket into a
 least-privilege proxy so it can start kernel containers. Neither is wrong to
 run — both ship hardened — but they should be a decision, not a surprise.
 
@@ -625,8 +625,8 @@ changed the next time.
 Docker Desktop, or `wsl --shutdown` on Windows, ends every container at once:
 nothing gets its stop time. The lakehouse catalog's Postgres, ended in the
 middle of writing, checks its whole data directory on the next start, and its
-log reads *syncing data directory (fsync)* then *the database system is in
-recovery mode* for as long as that takes (9 minutes and more on a slow disk);
+log reads _syncing data directory (fsync)_ then _the database system is in
+recovery mode_ for as long as that takes (9 minutes and more on a slow disk);
 Monitoring shows the catalog unhealthy meanwhile. Let it finish. Next time,
 stop the stack first, then restart Docker:
 

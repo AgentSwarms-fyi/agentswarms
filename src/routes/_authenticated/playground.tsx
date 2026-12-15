@@ -107,6 +107,7 @@ import {
 import { materializePptxWithBI } from "@/lib/docGen/biData";
 import { pptxThumbUri, docxThumbUri, xlsxThumbUri } from "@/lib/docGen/docThumb";
 import { planDocument } from "@/lib/docGen/plan";
+import { withComputedValues } from "@/lib/docGen/xlsxValues";
 import { encodeModelChoice, isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { gatherDocContext } from "@/utils/docGen.functions";
 import { toast } from "sonner";
@@ -3690,8 +3691,8 @@ async function buildDocxDoc(
   return buildDocx(plan, fileBase);
 }
 
-// Deep mode: the server-side openpyxl renderer (formulas recalculated by
-// LibreOffice so values are cached); falls back to the in-browser
+// Deep mode: the server-side openpyxl renderer (each formula stored with the
+// value the app computed for it, xlsxValues.ts); falls back to the in-browser
 // write-excel-file builder. The plan is already materialized (data-bound
 // sheets → literal rows + formula cells), so both paths get identical inputs.
 async function buildXlsxDoc(
@@ -3702,10 +3703,13 @@ async function buildXlsxDoc(
 ): Promise<BuiltDoc> {
   if (mode === "deep") {
     try {
+      // Each formula's value, from the app's own engine, so the file shows
+      // numbers even where it is previewed rather than opened (xlsxValues.ts).
+      const { plan: valued } = withComputedValues(plan);
       const resp = await fetch("/api/docgen/xlsx", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan: valued }),
       });
       if (resp.ok) {
         const j = (await resp.json()) as { xlsx_base64?: string; thumb?: string };

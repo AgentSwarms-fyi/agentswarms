@@ -252,6 +252,11 @@ class Deck:
                 self._takeaway(slide, s["takeaway"])
             if s.get("notes"):
                 slide.notes_slide.notes_text_frame.text = s["notes"]
+        # Shrink-to-fit boxes get their fitted scale written in, so PowerPoint
+        # opens them fitted rather than at full size until someone edits them.
+        from slides import fit_text_frames
+
+        fit_text_frames(self.prs)
         out = io.BytesIO()
         self.prs.save(out)
         return out.getvalue()

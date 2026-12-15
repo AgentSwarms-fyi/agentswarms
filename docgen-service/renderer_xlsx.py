@@ -1,16 +1,22 @@
 """
-Server-side Excel renderer (openpyxl) + LibreOffice recalc.
+Server-side Excel renderer (openpyxl).
 
 Consumes a MATERIALIZED plan (the client already ran each data sheet's SQL over
 the user's real rows, so every sheet is literal here):
   { "sheets": [ { "name": str, "headers": [str],
                   "rows": [[ cell ]] } ] }
 where a cell is a literal (str/number/bool/null) or a live formula
-  { "formula": "SUM(B2:B10)", "format"?: "$#,##0.00" }   # A1 syntax, no leading "="
+  { "formula": "SUM(B2:B10)", "format"?: "$#,##0.00", "value"?: 42 }
+in A1 syntax with no leading "=". `value` is the formula's result, computed by
+the app with its own spreadsheet engine (src/lib/docGen/xlsxValues.ts).
 
-Applies the Anthropic xlsx-skill guidance:
-  • formulas written as strings, then recalculated by LibreOffice so the file
-    opens showing cached VALUES (not blank cells) in any viewer,
+  • Formulas are written live, each with the value the app computed for it, so
+    a viewer that does not calculate (a mail or file preview) shows numbers,
+    not blank cells; and the workbook asks Excel to recalculate everything on
+    open, so a stored value is never trusted over its formula. LibreOffice did
+    this by round-tripping the file until it was taken out of the image
+    (2026-12-15: MPL-2.0). A formula the app could not compute has no stored
+    value until the file is opened in a spreadsheet program.
   • number formats applied per formula cell,
   • bold shaded header row, frozen header, sensible auto column widths,
   • sheet names sanitised to Excel's constraints.
@@ -18,12 +24,11 @@ Applies the Anthropic xlsx-skill guidance:
 from __future__ import annotations
 
 import io
-import os
 import re
-import subprocess
-import tempfile
+import zipfile
 from typing import Any
 
+from lxml import etree
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -46,25 +51,17 @@ def _sheet_name(raw: str, used: set[str]) -> str:
     return name
 
 
-def _write_cell(ws, r: int, c: int, value: Any) -> int:
+def _write_cell(ws, r: int, c: int, value: Any, cached: dict[str, Any]) -> int:
     """Write one cell; return its display length for column-width sizing.
 
     A cell with no value is not written AT ALL — not even for its border.
+    A styled value-less cell (`<c r="B4" s="5"/>`) is correct, but LibreOffice's
+    recalc round-trip, which this service used until 2026-12-15, collapsed a
+    run of them and dragged the next formula left into the gap (a totals row's
+    H4 =SUM(H2:H3) landed in B4). Nothing reads such cells now; they still add
+    nothing, so they stay unwritten.
 
-    openpyxl was previously asked to materialise every blank as a styled,
-    value-less cell (`<c r="B4" s="5"/>`). Written that way the file is
-    correct, but the LibreOffice recalc round-trip below then collapses a run
-    of value-less cells and drags the next formula left into the gap. Measured
-    on a totals row `["Total", None x6, SUM(H2:H3), SUM(I2:I3)]`:
-
-        openpyxl only          H4 =SUM(H2:H3)     correct
-        after LibreOffice      B4 =SUM(H2:H3)     moved to the first blank
-
-    which lands a column's total under an unrelated heading and empties the
-    cell every roll-up sheet references. Padding with "" behaves identically;
-    padding with 0 keeps the position, which is what identified value-less
-    cells as the trigger. Omitting them entirely is the fix, at the cost of no
-    grid border on genuinely empty cells.
+    A formula's computed value goes into `cached`, by cell, for `_cache_values`.
     """
     if value is None:
         return 0
@@ -76,6 +73,8 @@ def _write_cell(ws, r: int, c: int, value: Any) -> int:
         fmt = value.get("format")
         if fmt:
             cell.number_format = str(fmt)
+        if isinstance(value.get("value"), (int, float, str, bool)):
+            cached[cell.coordinate] = value["value"]
         return min(len(formula) + 2, 24)
     if isinstance(value, bool):
         cell.value = value
@@ -90,60 +89,63 @@ def _write_cell(ws, r: int, c: int, value: Any) -> int:
     return len(str(value))
 
 
-# LibreOffice does NOT recalculate foreign-format (xlsx) formulas on load unless
-# told to — so a plain `--convert-to` round-trip saves the formulas with no
-# cached value and viewers that don't recalc show blank cells. This profile
-# fragment forces "Always recalculate" for both ODF and OOXML on load.
-_RECALC_XCU = """<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
- <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="ODFRecalcMode" oor:op="fuse"><value>0</value></prop></item>
- <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item>
-</oor:items>
-"""
+_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
-def _recalc(xlsx_bytes: bytes) -> bytes:
-    """Round-trip through LibreOffice so formula results are cached in the file.
+def _cache_values(xlsx: bytes, cached: dict[str, dict[str, Any]]) -> bytes:
+    """Put each formula's computed value into its cell (`<v>`), sheet by sheet.
 
-    With the recalc-on-load profile below, LibreOffice recomputes every formula
-    when it opens the workbook and stores the values on save, so
-    Excel/Sheets/Numbers show numbers immediately instead of blank formula
-    cells. Best-effort: returns the input unchanged if soffice is unavailable.
+    openpyxl writes a formula with no value; Excel, LibreOffice and Google
+    Sheets calculate on open, but a preview that does not calculate shows the
+    cell blank. `cached` maps a sheet's title to {cell: value}.
     """
-    with tempfile.TemporaryDirectory() as d:
-        src = os.path.join(d, "book.xlsx")
-        with open(src, "wb") as f:
-            f.write(xlsx_bytes)
-        # Convert into a SEPARATE dir — LibreOffice silently refuses to overwrite
-        # the source file it is reading, so outdir must not equal the src's dir.
-        out_dir = os.path.join(d, "out")
-        os.makedirs(out_dir, exist_ok=True)
-        # Pre-seed the profile with the "always recalc on load" setting.
-        profile = os.path.join(d, "lo")
-        user_dir = os.path.join(profile, "user")
-        os.makedirs(user_dir, exist_ok=True)
-        with open(os.path.join(user_dir, "registrymodifications.xcu"), "w") as f:
-            f.write(_RECALC_XCU)
-        try:
-            subprocess.run(
-                ["soffice", f"-env:UserInstallation=file://{profile}",
-                 "--headless", "--calc", "--convert-to",
-                 "xlsx:Calc MS Excel 2007 XML", "--outdir", out_dir, src],
-                check=True, timeout=120, capture_output=True,
-            )
-        except Exception:
-            return xlsx_bytes
-        out = os.path.join(out_dir, "book.xlsx")
-        if not os.path.exists(out):
-            return xlsx_bytes
-        with open(out, "rb") as f:
-            return f.read()
+    if not any(cached.values()):
+        return xlsx
+    src = zipfile.ZipFile(io.BytesIO(xlsx))
+    book = etree.fromstring(src.read("xl/workbook.xml"))
+    rels = etree.fromstring(src.read("xl/_rels/workbook.xml.rels"))
+    target = {r.get("Id"): r.get("Target") for r in rels}
+    path_of: dict[str, str] = {}
+    for sh in book.iter(f"{{{_NS}}}sheet"):
+        t = (target.get(sh.get(f"{{{_REL_NS}}}id")) or "").lstrip("/")
+        path_of[sh.get("name")] = t if t.startswith("xl/") else "xl/" + t
+    edits: dict[str, bytes] = {}
+    for title, values in cached.items():
+        path = path_of.get(title)
+        if not values or not path:
+            continue
+        root = etree.fromstring(src.read(path))
+        for c in root.iter(f"{{{_NS}}}c"):
+            ref = c.get("r")
+            if ref not in values or c.find(f"{{{_NS}}}f") is None:
+                continue
+            v = values[ref]
+            for old in c.findall(f"{{{_NS}}}v"):
+                c.remove(old)
+            ve = etree.SubElement(c, f"{{{_NS}}}v")
+            if isinstance(v, bool):
+                c.set("t", "b")
+                ve.text = "1" if v else "0"
+            elif isinstance(v, (int, float)):
+                c.attrib.pop("t", None)
+                ve.text = repr(float(v)) if isinstance(v, float) else str(v)
+            else:
+                c.set("t", "str")
+                ve.text = str(v)
+        edits[path] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            dst.writestr(item, edits.get(item.filename, src.read(item.filename)))
+    return out.getvalue()
 
 
-def render_xlsx(plan: dict[str, Any], recalc: bool = True) -> bytes:
+def render_xlsx(plan: dict[str, Any]) -> bytes:
     wb = Workbook()
     wb.remove(wb.active)
     used: set[str] = set()
+    cached: dict[str, dict[str, Any]] = {}
 
     sheets = plan.get("sheets") or []
     if not sheets:
@@ -153,6 +155,7 @@ def render_xlsx(plan: dict[str, Any], recalc: bool = True) -> bytes:
         if not isinstance(sheet, dict):
             continue
         ws = wb.create_sheet(_sheet_name(sheet.get("name", "Sheet"), used))
+        values = cached.setdefault(ws.title, {})
         headers = [str(h) for h in (sheet.get("headers") or [])]
         rows = sheet.get("rows") or []
         ncols = max(len(headers), max((len(r) for r in rows if isinstance(r, list)), default=0), 1)
@@ -170,7 +173,7 @@ def render_xlsx(plan: dict[str, Any], recalc: bool = True) -> bytes:
                 continue
             for ci in range(1, ncols + 1):
                 val = row[ci - 1] if ci - 1 < len(row) else None
-                w = _write_cell(ws, ri, ci, val)
+                w = _write_cell(ws, ri, ci, val, values)
                 widths[ci - 1] = max(widths[ci - 1], w)
 
         for i in range(ncols):
@@ -180,7 +183,9 @@ def render_xlsx(plan: dict[str, Any], recalc: bool = True) -> bytes:
     if not wb.sheetnames:
         wb.create_sheet("Sheet1")
 
+    # Excel recalculates every formula on open: the values written below are
+    # for viewers that do not calculate, never a substitute for the formula.
+    wb.calculation.fullCalcOnLoad = True
     buf = io.BytesIO()
     wb.save(buf)
-    data = buf.getvalue()
-    return _recalc(data) if recalc else data
+    return _cache_values(buf.getvalue(), cached)

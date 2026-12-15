@@ -146,10 +146,21 @@ development branch and may be ahead of the latest tag.
   BSD-3-Clause) instead of poppler's `pdftoppm` (GPL-2.0). The npm package
   `buffers`, which carries no licence, is gone: exceljs now gets unzipper
   0.12.5, which does not need it. lightningcss (MPL-2.0), a build tool, is
-  removed from the app image after the build. One exception remains:
-  LibreOffice (MPL-2.0) in the document-rendering image, whose Debian package
-  brings the poppler library for LibreOffice's own PDF import (the renderer
-  does not call it). ACKNOWLEDGEMENTS.md lists every licence.
+  removed from the app image after the build. LibreOffice (MPL-2.0) has left
+  the document-rendering image too (below), so no bundled service is under a
+  copyleft licence. ACKNOWLEDGEMENTS.md lists every licence.
+
+- **The document renderer draws its own slides; LibreOffice is gone.** Deep
+  mode's slide review and every deck's thumbnail come from a drawing of each
+  slide made by the service itself (Pillow): text measured and wrapped as
+  PowerPoint wraps it, shapes, pictures, tables and every chart type the
+  renderer writes. Text that overflows its box is drawn past it, where the
+  review can see it. A shrink-to-fit text box now carries its fitted size in
+  the file, so PowerPoint opens it fitted instead of at full size until
+  someone edits it. Workbooks keep each formula's value beside it, computed by
+  the app's own spreadsheet engine, and ask Excel to recalculate on open. A
+  report's and a workbook's thumbnail is the one the app draws from the plan.
+  The image no longer carries LibreOffice (MPL-2.0) or pypdfium2.
 
 ### Added
 

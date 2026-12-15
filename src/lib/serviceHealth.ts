@@ -280,7 +280,7 @@ export type ServiceProbe = {
   latencyMs: number | null;
   /** Endpoint that answered (or the last one tried). */
   endpoint: string | null;
-  /** Extra facts the service itself reported (docgen's soffice flag, etc). */
+  /** Extra facts the service itself reported (docgen's slide renderer, etc). */
   detail?: Record<string, string | number | boolean>;
   message?: string;
 };

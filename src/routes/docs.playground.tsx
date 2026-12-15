@@ -671,6 +671,22 @@ function PlaygroundDoc() {
         If it cannot run, the notice gives the reason and the deck is delivered as first rendered.
       </P>
       <P>
+        The slides the review looks at are drawn by the renderer itself. Text is measured and
+        wrapped the way PowerPoint wraps it, so text that runs past its box is drawn past it, where
+        the model sees it. A box set to shrink its text is shown at the size PowerPoint opens it at,
+        and that size is written into the file too, so the deck does not open with text spilling out
+        until someone clicks into it. Charts, tables and pictures are drawn from the deck&apos;s own
+        data. The first slide is also the deck&apos;s thumbnail; a report&apos;s and a
+        workbook&apos;s thumbnail is drawn from the plan.
+      </P>
+      <P>
+        A Deep workbook stores each formula&apos;s result beside it, worked out by the same
+        spreadsheet engine as <strong>Sheets</strong>, so a preview in mail or a file browser shows
+        numbers rather than blank cells; Excel still recalculates every formula when it opens the
+        file. A formula that engine cannot work out is left for the spreadsheet program to fill in.
+        A Fast workbook leaves all results to the spreadsheet program, as before.
+      </P>
+      <P>
         The finished file appears as a preview card with a thumbnail and a Download button, and is
         stored in a private bucket so Download still works after a reload — until the agent's chat
         retention window purges it. The app stores it encrypted under your own key (a customer key

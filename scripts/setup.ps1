@@ -96,7 +96,7 @@ if ([string]::IsNullOrEmpty((Get-EnvVar "SPARK_CONNECT_TOKEN")))   { Say "Genera
 # second), so the bundled one gets the same value in both.
 if ([string]::IsNullOrEmpty((Get-EnvVar "VALKEY_PASSWORD")))       { Say "Generating VALKEY_PASSWORD"; Set-EnvVar "VALKEY_PASSWORD" (New-Secret) }
 # The renderer's bearer token (R413), as setup-k8s.sh already generates: without
-# it anything on the Compose network can make LibreOffice render a document.
+# it anything on the Compose network can make the service render a document.
 if ([string]::IsNullOrEmpty((Get-EnvVar "DOCGEN_TOKEN")))          { Say "Generating DOCGEN_TOKEN"; Set-EnvVar "DOCGEN_TOKEN" (New-Secret) }
 # The scrape token (observability O2): the bundled metrics store reads
 # /api/metrics and /api/metrics/containers with it; unset, both stay off.

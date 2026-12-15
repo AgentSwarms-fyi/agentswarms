@@ -1,11 +1,10 @@
 """
-Pictures from documents and drawings, with permissively licensed tools only.
-
-PDF pages: pypdfium2 (Apache-2.0 / BSD-3-Clause), the PDFium engine. It
-replaced pdf2image, which drives poppler's pdftoppm (GPL-2.0).
+Pictures of drawings, with permissively licensed tools only.
 
 SVG: resvg (Apache-2.0 OR MIT), the command-line build Debian packages. It
-replaced CairoSVG (LGPL-3.0).
+replaced CairoSVG (LGPL-3.0). Slides are drawn by slides.py (Pillow); the PDF
+pages LibreOffice made of them went through pypdfium2 until LibreOffice left
+the image (2026-12-15), and pypdfium2 left with it.
 """
 from __future__ import annotations
 
@@ -13,41 +12,6 @@ import os
 import re
 import subprocess
 import tempfile
-import threading
-
-import pypdfium2 as pdfium
-from PIL import Image
-
-# PDFium is not thread-safe, and FastAPI runs these handlers on a thread pool:
-# one document at a time per process (uvicorn runs two processes).
-_PDFIUM = threading.Lock()
-
-
-def pdf_pages(path: str, dpi: int, last: int) -> list[Image.Image]:
-    """The first `last` pages of the PDF at `path`, as RGB images at `dpi`,
-    on white, as pdf2image gave them."""
-    out: list[Image.Image] = []
-    if last <= 0:
-        return out
-    with _PDFIUM:
-        pdf = pdfium.PdfDocument(path)
-        try:
-            for i in range(min(last, len(pdf))):
-                page = pdf[i]
-                try:
-                    bitmap = page.render(scale=dpi / 72)
-                    try:
-                        # A copy: the image would otherwise share the bitmap's
-                        # memory, which closing the bitmap frees.
-                        out.append(bitmap.to_pil().convert("RGB").copy())
-                    finally:
-                        bitmap.close()
-                finally:
-                    page.close()
-        finally:
-            pdf.close()
-    return out
-
 
 # href / xlink:href values a drawing may keep: a reference inside the document
 # or an inline image. Anything else (a file path, a URL) is dropped, so a

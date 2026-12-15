@@ -105,7 +105,7 @@ gen_secret() {
 # second), so the bundled one gets the same value in both.
 [ -z "$(getenv VALKEY_PASSWORD)" ]       && { say "Generating VALKEY_PASSWORD"; setenv VALKEY_PASSWORD "$(gen_secret)"; }
 # The renderer's bearer token (R413), as setup-k8s.sh already generates: without
-# it anything on the Compose network can make LibreOffice render a document.
+# it anything on the Compose network can make the service render a document.
 [ -z "$(getenv DOCGEN_TOKEN)" ]          && { say "Generating DOCGEN_TOKEN"; setenv DOCGEN_TOKEN "$(gen_secret)"; }
 # The scrape token (observability O2): the bundled metrics store reads
 # /api/metrics and /api/metrics/containers with it; unset, both stay off.

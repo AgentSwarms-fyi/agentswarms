@@ -1,4 +1,5 @@
-# AgentSwarms doc-gen service: python-pptx renderer + LibreOffice render-verify.
+# AgentSwarms doc-gen service: python-pptx, python-docx and openpyxl renderers,
+# and a Pillow drawing of each deck's slides for its thumbnail and review.
 # Optional, self-hosted (Node/Docker deploys only) — the app falls back to the
 # in-browser pptxgenjs generator when this service isn't configured.
 # The base is pinned by digest (R406, VA-25). The bare tag had frozen on
@@ -7,15 +8,15 @@
 # reads what it brings.
 FROM python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159
 
-# LibreOffice components: Impress (pptx→pdf for the verify loop), Writer
-# (docx→pdf thumbnails) and Calc (xlsx formula recalc + thumbnails). Without
-# Writer/Calc, soffice loads .pptx but reports "source file could not be loaded"
-# for .docx/.xlsx. Plus resvg (diagram SVG to PNG; Apache-2.0 OR MIT) and
-# fonts. PDF pages become images through pypdfium2 (requirements.txt). Both
-# replaced copyleft tools: CairoSVG (LGPL-3.0) and poppler (GPL-2.0).
+# resvg draws diagram SVGs (Apache-2.0 OR MIT); the fonts are what slides,
+# diagrams and thumbnails are drawn with: Liberation (SIL OFL 1.1, Arial's
+# metrics) and DejaVu (Bitstream Vera licence). Every tool here is under a
+# permissive licence. LibreOffice (MPL-2.0) drew the slides and recalculated
+# workbooks until 2026-12-15; slides.py draws the slides now, and the app
+# computes workbook values (src/lib/docGen/xlsxValues.ts). Earlier swaps:
+# CairoSVG (LGPL-3.0) for resvg, poppler (GPL-2.0) for pypdfium2.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libreoffice-impress libreoffice-writer libreoffice-calc libreoffice-core \
-      resvg fonts-dejavu fonts-liberation fontconfig \
+      resvg fonts-dejavu-core fonts-liberation fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -26,10 +27,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
-# Drop root (R469). Until then every render, LibreOffice included, ran as root
-# on documents built from user content. The service writes only temporary
-# directories (each render passes LibreOffice its own profile under one), and
-# HOME=/tmp covers anything LibreOffice writes there by itself. Numeric, so
+# Drop root (R469). Until then every render ran as root on documents built
+# from user content. The service writes only temporary directories (resvg's,
+# per diagram), and HOME=/tmp covers anything a library writes there. Numeric, so
 # Kubernetes can enforce runAsNonRoot on it (a user NAME cannot be checked, and
 # the pod would stop at CreateContainerConfigError; R470).
 RUN groupadd --system --gid 10001 docgen \
@@ -37,6 +37,6 @@ RUN groupadd --system --gid 10001 docgen \
 USER 10001:10001
 
 EXPOSE 8099
-# HOME is needed so LibreOffice can create its profile dir.
+# A writable HOME for any library that keeps a cache there (fontconfig's).
 ENV HOME=/tmp
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8099", "--workers", "2"]
