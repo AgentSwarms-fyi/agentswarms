@@ -377,6 +377,13 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Agent Chat's memory chip shows what the agent recalled.** The chat
+  route says what long-term memory recalled for a turn as `recalled` and
+  `summaryUsed`; the page read `items` and `summary_used`, so the "Memory: N
+  items recalled" chip under an answer never appeared. The page now reads
+  the route's names, the chip's toggle says whether it is open, and the
+  Agent Chat guide says the chip is on the latest reply only.
+
 - **A photo refused the whole Agent Chat turn.** An attached image was sent
   as the file was, again with every later turn, and counted against the
   chat's 500k-character text ceiling: any photo over about 375 KB was refused

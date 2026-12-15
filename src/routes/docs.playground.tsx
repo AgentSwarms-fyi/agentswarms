@@ -99,9 +99,12 @@ function PlaygroundDoc() {
           carries the source chunks it used, so grounded answers are visibly grounded.
         </li>
         <li>
-          <strong>Memory chip</strong> — when long-term memory is enabled, each reply shows how many
-          memory items were recalled (with a preview), so you can see exactly what the agent
-          "remembered" rather than guessing.
+          <strong>Memory chip</strong> — when long-term memory is enabled and the agent recalled
+          something for the turn, the reply shows how many memory items it recalled, with{" "}
+          <em>+ summary</em> when the conversation&apos;s rolling summary was used too; select the
+          chip to see each item. You see exactly what the agent &quot;remembered&quot; rather than
+          guessing. It is shown on the latest reply only and is not kept with the message, so it is
+          gone after a reload.
         </li>
         <li>
           <strong>Guardrail notes</strong> — when the agent&apos;s{" "}

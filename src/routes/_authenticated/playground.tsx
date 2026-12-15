@@ -62,6 +62,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { parseFileToText } from "@/lib/fileParsers";
+import { memoryRecallFrom } from "@/lib/memoryRecall";
 import {
   dataUrlBytes,
   docCutNote,
@@ -1127,13 +1128,9 @@ function PlaygroundPage() {
             }
             if (currentEvent === "memory_used") {
               // Memory recall preamble from the chat route — chip rendered on
-              // the assistant message we're about to stream.
-              const items = Array.isArray(parsed?.items) ? parsed.items : [];
-              setMemoryUsed({
-                messageId: assistantId,
-                items,
-                summaryUsed: !!parsed?.summary_used,
-              });
+              // the assistant message we're about to stream. Read in the
+              // route's own field names (memoryRecall.ts).
+              setMemoryUsed({ messageId: assistantId, ...memoryRecallFrom(parsed) });
               continue;
             }
             const content = parsed.choices?.[0]?.delta?.content as string | undefined;
@@ -3903,6 +3900,7 @@ function MemoryChip({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={count > 0 ? open : undefined}
         className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10 transition-colors w-fit"
         title="What the agent remembered for this turn"
       >
