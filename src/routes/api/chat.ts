@@ -509,9 +509,8 @@ import { sealTraceRow } from "@/utils/observability/sealedTraces.server";
 import { traceToolCalls } from "@/lib/traceToolCalls";
 import { tapStream } from "@/lib/tapStream";
 import {
-  MAX_BODY_CHARS,
-  MAX_MESSAGES,
-  isConversationTooLarge,
+  conversationLimitMessage,
+  conversationOverLimit,
   sanitizeTraceValue,
 } from "@/utils/observability/traceSanitize";
 
@@ -1099,12 +1098,14 @@ async function chatPost(request: Request): Promise<Response> {
     // that spends the operator's provider credits — had no cap at all.
     // The asymmetry was backwards: an embed visitor is anonymous but
     // rate-limited and reading a fixed agent, while any signed-in account
-    // could post an unbounded body straight to the model.
-    if (isConversationTooLarge(body.messages)) {
+    // could post an unbounded body straight to the model. Attached images
+    // have a ceiling of their own, which Agent Chat checks at attach time.
+    const overLimit = conversationOverLimit(body.messages);
+    if (overLimit) {
       return new Response(
         JSON.stringify({
           error: "conversation_too_large",
-          message: `Conversations are limited to ${MAX_MESSAGES} messages and ${MAX_BODY_CHARS / 1000}k characters. Start a new chat, or trim the history.`,
+          message: conversationLimitMessage(overLimit),
         }),
         { status: 413, headers: { "Content-Type": "application/json", ...corsHeaders } },
       );

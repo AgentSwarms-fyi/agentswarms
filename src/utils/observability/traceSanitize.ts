@@ -4,6 +4,7 @@
 // structure. A chat message's `content` is typed
 // `string | Array<Record<string, unknown>>`, so the nesting depth and the key
 // count are both chosen by whoever sent the request.
+import { MAX_IMAGES, MAX_IMAGE_CHARS, formatSize } from "@/lib/chatAttachments";
 
 /** Longest string kept in a trace before it is elided. */
 export const MAX_TRACE_STRING = 4000;
@@ -53,9 +54,42 @@ export const MAX_TRACE_ENTRIES = 200;
 export const MAX_MESSAGES = 200;
 export const MAX_BODY_CHARS = 500_000;
 
+/**
+ * What a conversation is over, or null: too many messages, too much text, or
+ * too many images. Images count against their own ceiling (MAX_IMAGES,
+ * MAX_IMAGE_CHARS in chatAttachments.ts), not the text one: one photo is
+ * hundreds of thousands of characters of base64, and counting it as text
+ * refused any turn carrying a photo over about 375 KB, telling the person to
+ * trim a history that was not the problem.
+ */
+export function conversationOverLimit(messages: unknown[]): "messages" | "text" | "images" | null {
+  if (messages.length > MAX_MESSAGES) return "messages";
+  let images = 0;
+  let imageChars = 0;
+  const text = JSON.stringify(messages, (key, value: unknown) => {
+    if (key === "image_url" && value && typeof value === "object") {
+      const url = (value as { url?: unknown }).url;
+      images++;
+      imageChars += typeof url === "string" ? url.length : 0;
+      return undefined;
+    }
+    return value;
+  });
+  if (text.length > MAX_BODY_CHARS) return "text";
+  if (images > MAX_IMAGES || imageChars > MAX_IMAGE_CHARS) return "images";
+  return null;
+}
+
 export function isConversationTooLarge(messages: unknown[]): boolean {
-  if (messages.length > MAX_MESSAGES) return true;
-  return JSON.stringify(messages).length > MAX_BODY_CHARS;
+  return conversationOverLimit(messages) !== null;
+}
+
+/** The sentence /api/chat refuses with, for each ceiling. */
+export function conversationLimitMessage(over: "messages" | "text" | "images"): string {
+  if (over === "images") {
+    return `A chat can carry ${MAX_IMAGES} images and ${formatSize(Math.floor((MAX_IMAGE_CHARS * 3) / 4))} of them, and every image attached so far is sent again with each turn. Start a new chat to attach more.`;
+  }
+  return `Conversations are limited to ${MAX_MESSAGES} messages and ${MAX_BODY_CHARS / 1000}k characters of text. Start a new chat, or trim the history.`;
 }
 
 /**

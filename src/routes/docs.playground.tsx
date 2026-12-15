@@ -90,8 +90,9 @@ function PlaygroundDoc() {
       </P>
       <UL>
         <li>
-          <strong>Attachments</strong> — drop images (sent to vision-capable models as image input)
-          or documents (parsed and added to the conversation context) directly into a message.
+          <strong>Attachments</strong> — add images or documents to a message. A document&apos;s
+          text is added to the conversation; an image goes to an image model, which can edit it.
+          What each may be is under <em>Attach</em> below.
         </li>
         <li>
           <strong>Citations</strong> — when the agent answers from a knowledge base, the message
@@ -168,7 +169,7 @@ function PlaygroundDoc() {
         rows={[
           [
             "Attach",
-            "Attach images or documents to the turn. Text is extracted and included in the prompt; a summary is saved with the message so the history stays readable.",
+            "Attach images (PNG, JPEG, WebP, GIF) or documents (PDF, Word .docx, text, Markdown, JSON, CSV) to the turn; an old Word .doc is refused, so save it as .docx first. A document's text is included in the prompt up to its first 12,000 characters: a longer one says so on its chip, and the model is told the rest was not sent. An image is made smaller before it is attached (its longer edge to 1,568 pixels, as a JPEG) unless it is small already, and its chip says so; one still over about 730 KB is refused, naming the file. Every image attached so far is sent again with each turn, so a chat carries up to 20 images and 4.3 MB of them; past that, start a new chat. Images reach image models, which can edit them; other models are told an image was there but are not sent it. A summary is saved with the message so the history stays readable.",
           ],
           [
             "Tools",
@@ -680,8 +681,11 @@ function PlaygroundDoc() {
       <P>
         <strong>Experiment → Image Playground</strong> is the same idea for images: generate, edit
         or blend them with whatever image models your connected providers expose. Pick a provider,
-        pick a model, write a prompt. Uploads for editing are capped at <strong>8 MB</strong>, and
-        results download straight from the result card.
+        pick a model, write a prompt. Add up to <strong>four input images</strong> to edit one or
+        blend several; each is made smaller before it is sent, as in Agent Chat (its longer edge to
+        1,568 pixels, as a JPEG, unless it is small already), and one still over about 730 KB is
+        refused, naming the file. <strong>Edit this</strong> on a result adds it as an input the
+        same way. Results download straight from the result card.
       </P>
       <Callout kind="why" title="Every run is independent">
         There is no conversation history here, and that is the difference from Agent Chat rather

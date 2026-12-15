@@ -62,6 +62,14 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { parseFileToText } from "@/lib/fileParsers";
+import {
+  dataUrlBytes,
+  docCutNote,
+  docForModel,
+  formatSize,
+  imageRefusal,
+} from "@/lib/chatAttachments";
+import { prepareChatImage } from "@/lib/chatImage";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import { ChatRail } from "@/components/playground/ChatRail";
 import { ExcelIcon, PptIcon, WordIcon } from "@/components/playground/FileTypeIcons";
@@ -207,7 +215,13 @@ type Message = {
 
 // Hoisted to module scope so helper components (AttachmentChips, ToolEventsPanel)
 // can share the exact same shape as the playground component's state.
-type PendingImage = { kind: "image"; name: string; dataUrl: string };
+type PendingImage = {
+  kind: "image";
+  name: string;
+  dataUrl: string;
+  /** How it was made smaller to send, shown on its chip; absent when sent as picked. */
+  note?: string;
+};
 type PendingDoc = { kind: "doc"; name: string; text: string };
 type PendingAttachment = PendingImage | PendingDoc;
 type ToolUiEvent =
@@ -760,10 +774,8 @@ function PlaygroundPage() {
         > = [];
         const docs = att.filter((a): a is PendingDoc => a.kind === "doc");
         for (const d of docs) {
-          parts.push({
-            type: "text",
-            text: `[Attached document: ${d.name}]\n${d.text.slice(0, 12000)}`,
-          });
+          // Cut to what is sent, and saying so, so the answer can say so too.
+          parts.push({ type: "text", text: docForModel(d.name, d.text) });
         }
         if (m.content?.trim()) parts.push({ type: "text", text: m.content });
         for (const a of att) {
@@ -1215,23 +1227,56 @@ function PlaygroundPage() {
   async function handleFilesPicked(files: File[]) {
     setParsingFiles(true);
     const next: PendingAttachment[] = [];
+    // Every image this chat will send with its next turn: the ones in the
+    // history so far (each turn sends them all again), the ones waiting in
+    // the composer, and the ones picked just now. The same count /api/chat
+    // refuses on, so a refusal comes here, naming the file, not at Send.
+    const held = { images: 0, chars: 0 };
+    for (const m of messages) {
+      const att = Array.isArray(m.metadata?.attachments)
+        ? (m.metadata!.attachments as PendingAttachment[])
+        : [];
+      for (const a of att) {
+        if (a.kind === "image") {
+          held.images++;
+          held.chars += a.dataUrl.length;
+        }
+      }
+    }
+    for (const a of attachments) {
+      if (a.kind === "image") {
+        held.images++;
+        held.chars += a.dataUrl.length;
+      }
+    }
     for (const f of files) {
       const isImage = f.type.startsWith("image/");
       try {
         if (isImage) {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result || ""));
-            r.onerror = () => reject(new Error("Failed to read image"));
-            r.readAsDataURL(f);
+          const { dataUrl, resized } = await prepareChatImage(f);
+          const refusal = imageRefusal(f.name, dataUrl.length, held);
+          if (refusal) {
+            toast.error(refusal, { duration: 12000 });
+            continue;
+          }
+          held.images++;
+          held.chars += dataUrl.length;
+          next.push({
+            kind: "image",
+            name: f.name,
+            dataUrl,
+            note: resized
+              ? `made smaller: ${resized.width} × ${resized.height}, ${formatSize(dataUrlBytes(dataUrl))} (was ${formatSize(f.size)})`
+              : undefined,
           });
-          next.push({ kind: "image", name: f.name, dataUrl });
         } else {
           const text = await parseFileToText(f);
           if (!text.trim()) {
             toast.warning(`${f.name}: no text extracted`);
             continue;
           }
+          const cut = docCutNote(text);
+          if (cut) toast.info(`${f.name}: only the ${cut} are sent to the model.`);
           next.push({ kind: "doc", name: f.name, text });
         }
       } catch (err) {
@@ -1512,7 +1557,11 @@ function PlaygroundPage() {
       turnAttachments.length > 0
         ? "\n\n" +
           turnAttachments
-            .map((a) => (a.kind === "image" ? `📎 image: ${a.name}` : `📎 document: ${a.name}`))
+            .map((a) => {
+              if (a.kind === "image") return `📎 image: ${a.name}`;
+              const cut = docCutNote(a.text);
+              return `📎 document: ${a.name}${cut ? ` (${cut} sent)` : ""}`;
+            })
             .join("\n")
         : "";
     await persistMessage(tempUserMsg.id, {
@@ -2638,27 +2687,47 @@ function AttachmentChips({
 }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {attachments.map((a, i) => (
-        <div
-          key={i}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2 py-1 text-xs max-w-[220px]"
-        >
-          {a.kind === "image" ? (
-            <ImageIcon className="h-3 w-3 text-primary shrink-0" />
-          ) : (
-            <FileText className="h-3 w-3 text-primary shrink-0" />
-          )}
-          <span className="truncate">{a.name}</span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-destructive shrink-0"
-            onClick={() => onRemove(i)}
-            aria-label={`Remove ${a.name}`}
+      {attachments.map((a, i) => {
+        // What reaches the model, when it is not the whole file: a document
+        // cut to its first characters, or an image made smaller.
+        const note = a.kind === "doc" ? docCutNote(a.text) : (a.note ?? null);
+        return (
+          <div
+            key={i}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2 py-1 text-xs max-w-[280px]"
+            title={note ? `${a.name}: ${note}` : a.name}
           >
-            <X className="h-3 w-3" />
-          </button>
-        </div>
-      ))}
+            {a.kind === "image" ? (
+              <ImageIcon className="h-3 w-3 text-primary shrink-0" />
+            ) : (
+              <FileText className="h-3 w-3 text-primary shrink-0" />
+            )}
+            <span className="min-w-0">
+              <span className="block truncate">{a.name}</span>
+              {note && (
+                <span
+                  className={cn(
+                    "block truncate text-[10px]",
+                    a.kind === "doc"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {a.kind === "doc" ? `${note} sent` : note}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-destructive shrink-0"
+              onClick={() => onRemove(i)}
+              aria-label={`Remove ${a.name}`}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

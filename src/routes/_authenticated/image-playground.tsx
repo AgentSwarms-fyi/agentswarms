@@ -36,6 +36,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { dataUrlBytes, formatSize, imageRefusal } from "@/lib/chatAttachments";
+import { dataUrlToFile, prepareChatImage } from "@/lib/chatImage";
 
 export const Route = createFileRoute("/_authenticated/image-playground")({
   component: ImagePlaygroundPage,
@@ -193,10 +195,45 @@ function ImagePlaygroundPage() {
     })();
   }, [provider, listImageModelsFn]);
 
+  // The images already added, as /api/chat will count them (chatAttachments).
+  function heldImages(): { images: number; chars: number } {
+    return {
+      images: inputImages.length,
+      chars: inputImages.reduce((n, i) => n + i.dataUrl.length, 0),
+    };
+  }
+
+  // An image made small enough to send, or null after saying why not. The
+  // page promised 8 MB uploads while /api/chat refused any request over 500k
+  // characters, so an input image over about 375 KB failed the run; images
+  // now go as Agent Chat's do, made smaller first (lib/chatImage).
+  async function prepared(
+    file: File,
+    held: { images: number; chars: number },
+  ): Promise<{ name: string; dataUrl: string } | null> {
+    try {
+      const { dataUrl, resized } = await prepareChatImage(file);
+      const refusal = imageRefusal(file.name, dataUrl.length, held);
+      if (refusal) {
+        toast.error(refusal, { duration: 12000 });
+        return null;
+      }
+      if (resized) {
+        toast.info(
+          `${file.name} was made smaller to send: ${resized.width} × ${resized.height}, ${formatSize(dataUrlBytes(dataUrl))} (was ${formatSize(file.size)}).`,
+        );
+      }
+      return { name: file.name, dataUrl };
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : `${file.name} could not be read`);
+      return null;
+    }
+  }
+
   async function handleFiles(files: File[] | FileList) {
-    const incoming = [...files];
-    for (const file of incoming) {
-      if (inputImages.length + incoming.indexOf(file) >= MAX_INPUT_IMAGES) {
+    const held = heldImages();
+    for (const file of [...files]) {
+      if (held.images >= MAX_INPUT_IMAGES) {
         toast.error(`Up to ${MAX_INPUT_IMAGES} images`);
         break;
       }
@@ -204,19 +241,11 @@ function ImagePlaygroundPage() {
         toast.error(`"${file.name}" is not an image file`);
         continue;
       }
-      if (file.size > 8 * 1024 * 1024) {
-        toast.error(`"${file.name}" is over 8MB — pick a smaller one`);
-        continue;
-      }
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      setInputImages((prev) =>
-        prev.length >= MAX_INPUT_IMAGES ? prev : [...prev, { name: file.name, dataUrl }],
-      );
+      const added = await prepared(file, held);
+      if (!added) continue;
+      held.images++;
+      held.chars += added.dataUrl.length;
+      setInputImages((prev) => (prev.length >= MAX_INPUT_IMAGES ? prev : [...prev, added]));
     }
   }
 
@@ -440,12 +469,16 @@ function ImagePlaygroundPage() {
     }
   }
 
-  function reuseAsInput(img: GeneratedImage) {
-    setInputImages((prev) =>
-      prev.length >= MAX_INPUT_IMAGES
-        ? prev
-        : [...prev, { name: "previous-result.png", dataUrl: img.dataUrl }],
-    );
+  async function reuseAsInput(img: GeneratedImage) {
+    // It said "Added as input" with four inputs already there, adding nothing.
+    if (inputImages.length >= MAX_INPUT_IMAGES) {
+      toast.error(`Up to ${MAX_INPUT_IMAGES} images`);
+      return;
+    }
+    // A result is often a large PNG: the same rule as an upload.
+    const added = await prepared(dataUrlToFile(img.dataUrl, "previous-result.png"), heldImages());
+    if (!added) return;
+    setInputImages((prev) => (prev.length >= MAX_INPUT_IMAGES ? prev : [...prev, added]));
     toast.info("Added as input — describe the edit or blend you want");
   }
 
@@ -721,7 +754,7 @@ function ImagePlaygroundPage() {
                       size="sm"
                       variant="outline"
                       className="gap-1.5"
-                      onClick={() => reuseAsInput(img)}
+                      onClick={() => void reuseAsInput(img)}
                     >
                       <Wand2 className="h-3.5 w-3.5" /> Edit this
                     </Button>

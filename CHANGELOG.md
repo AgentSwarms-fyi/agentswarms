@@ -304,11 +304,25 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A photo refused the whole Agent Chat turn.** An attached image was sent
+  as the file was, again with every later turn, and counted against the
+  chat's 500k-character text ceiling: any photo over about 375 KB was refused
+  with "Start a new chat, or trim the history", which did not help. Images
+  are now made smaller in the browser before they are attached (longer edge
+  1,568 pixels, as a JPEG) unless they are small already, and count against
+  a ceiling of their own: up to about 730 KB each, and 20 images and 4.3 MB
+  in a chat. One that would not fit is refused when it is attached, naming
+  the file. The Image Playground, which promised 8 MB inputs and failed the
+  run past the same 375 KB, sends its inputs by the same rules, and
+  **Edit this** no longer says it added a fifth input when four were there.
 - **Full data could give a Visual BI chart fewer rows than Sample.** Sample
   is the dashboards' snapshot cap (`PUBLIC_BI_SNAPSHOT_ROWS_CAP`, up to
   100,000) and Full was a fixed 50,000, so an install that raised the cap
   past 50,000 got less for asking for all of it. Full is now 50,000 or the
   cap, whichever is higher.
+- **A long attached document was cut without a word.** Only its first
+  12,000 characters reach the model, as before, but its chip now says how
+  much of it is sent, and the model is told the rest was not.
 - **A listed LAN address was reachable on every port.** Under the egress
   proxy's Compose rules, an address on the allow-list inside an allowed
   private range (a LAN object store on 192.168.1.85, say) answered on any

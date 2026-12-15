@@ -137,7 +137,8 @@ describe("the endpoint that spends money bounds its input", () => {
   it("is wired into the route", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const chat = require("node:fs").readFileSync("src/routes/api/chat.ts", "utf8") as string;
-    expect(chat).toContain("isConversationTooLarge(body.messages)");
+    expect(chat).toContain("const overLimit = conversationOverLimit(body.messages);");
+    expect(chat).toContain("message: conversationLimitMessage(overLimit),");
     expect(chat).toContain('from "@/utils/observability/traceSanitize"');
     expect(chat, "an inline sanitiser is back").not.toContain("function sanitizeTraceValue(");
   });
