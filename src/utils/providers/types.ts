@@ -22,6 +22,20 @@ export type ChatMessage = {
   content: string;
 };
 
+/** One part of a message that carries an image, in the OpenAI shape /api/chat receives. */
+export type ChatContentPart =
+  { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
+/**
+ * A message that may carry images. Only the adapters that can send an image
+ * take these (see imageParts.ts and IMAGE_PROVIDERS); every other adapter is
+ * given text, with a note where each image was.
+ */
+export type RichChatMessage = {
+  role: ChatMessage["role"];
+  content: string | ChatContentPart[];
+};
+
 export type ProviderModel = {
   id: string;
   label: string;

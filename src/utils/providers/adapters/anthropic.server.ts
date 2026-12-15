@@ -1,5 +1,6 @@
 // Anthropic API (direct) streaming adapter -> OpenAI-style SSE.
-import type { AnthropicCreds, ChatMessage } from "../types";
+import type { AnthropicCreds, RichChatMessage } from "../types";
+import { toAnthropicContent } from "../imageParts";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 
 function toOpenAIChunk(content: string): string {
@@ -15,7 +16,8 @@ export async function anthropicChatStream(args: {
   creds: AnthropicCreds;
   modelId: string;
   systemPrompt?: string;
-  messages: ChatMessage[];
+  /** Image parts become Anthropic image blocks. */
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
   baseUrl?: string;
@@ -47,7 +49,7 @@ export async function anthropicChatStream(args: {
       ...(systemPrompt ? { system: systemPrompt } : {}),
       messages: messages.map((m) => ({
         role: m.role === "assistant" ? "assistant" : "user",
-        content: m.content,
+        content: toAnthropicContent(m.content),
       })),
       stream: true,
     }),

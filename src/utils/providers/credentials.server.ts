@@ -32,7 +32,28 @@ import type {
   VLLMCreds,
   VertexConfig,
   VertexCreds,
+  RichChatMessage,
 } from "./types";
+import { textOnly } from "./imageParts";
+
+/**
+ * Providers whose chat adapter can send an image: the OpenAI-compatible ones
+ * send image parts as they are, and Anthropic's and Gemini's own APIs get
+ * them converted (imageParts.ts). Every other adapter rebuilds the request
+ * from text and is given a note where each image was. /api/chat sends images
+ * only to a provider listed here, and only for a model that reads them.
+ */
+export const IMAGE_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>([
+  "openai",
+  "openrouter",
+  "anthropic",
+  "gemini",
+  "grok",
+  "groq",
+  "ollama",
+  "nvidia",
+  "qwen",
+]);
 
 // Providers whose credentials live in the legacy `integrations` table
 // (plaintext `config`) instead of the encrypted `provider_credentials` table.
@@ -470,7 +491,7 @@ async function streamLegacyProvider(args: {
   provider: ProviderId;
   modelId: string;
   systemPrompt?: string;
-  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
   gateway?: GatewayOverride;
@@ -732,7 +753,7 @@ async function streamLegacyProvider(args: {
         config: { baseUrl, servedModelName } as VLLMConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: textOnly(messages),
         temperature,
         maxTokens,
       });
@@ -819,7 +840,7 @@ async function streamWithProviderScoped(
     provider: ProviderId;
     modelId: string;
     systemPrompt?: string;
-    messages: { role: "system" | "user" | "assistant"; content: string }[];
+    messages: RichChatMessage[];
     temperature?: number;
     maxTokens?: number;
     gateway?: GatewayOverride;
@@ -893,6 +914,8 @@ async function streamWithProviderScoped(
   );
   const config = row.config as Record<string, unknown>;
   markPrivatePath(policy, userId, provider, config);
+  // These adapters rebuild the request from text: an image becomes a note.
+  const text = textOnly(messages);
 
   switch (provider) {
     case "bedrock":
@@ -901,7 +924,7 @@ async function streamWithProviderScoped(
         config: config as BedrockConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: text,
         temperature,
         maxTokens,
       });
@@ -911,7 +934,7 @@ async function streamWithProviderScoped(
         config: config as VertexConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: text,
         temperature,
         maxTokens,
       });
@@ -930,7 +953,7 @@ async function streamWithProviderScoped(
         config: config as AzureConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: text,
         temperature,
         maxTokens,
       });
@@ -940,7 +963,7 @@ async function streamWithProviderScoped(
         config: config as OCIConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: text,
         temperature,
         maxTokens,
       });
@@ -960,7 +983,7 @@ async function streamWithProviderScoped(
         config: config as ClaudeAwsConfig,
         modelId,
         systemPrompt,
-        messages,
+        messages: text,
         temperature,
         maxTokens,
       });

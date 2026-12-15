@@ -780,6 +780,9 @@ function PlaygroundPage() {
         if (m.content?.trim()) parts.push({ type: "text", text: m.content });
         for (const a of att) {
           if (a.kind === "image") {
+            // Named, so the model can say which picture it means, and a
+            // model not sent it can say which one it did not see.
+            parts.push({ type: "text", text: `[Attached image: ${a.name}]` });
             parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
           }
         }
@@ -941,6 +944,16 @@ function PlaygroundPage() {
         respHeaders[k] = v;
       });
       traceId = resp.headers.get("x-trace-id");
+      // The chat's model was not sent the attached images, and why: it does
+      // not read them, or this app cannot tell, or the provider is one this
+      // app does not send images to. The model is told too, in their place.
+      const imagesNotSent = resp.headers.get("x-images-not-sent");
+      if (resp.ok && imagesNotSent) {
+        toast.warning("The images were not sent to the model", {
+          description: `${safeDecode(imagesNotSent)}. Pick a model that reads images to ask about them.`,
+          duration: 12000,
+        });
+      }
 
       if (!resp.ok || !resp.body) {
         const errText = await resp.text();
@@ -2676,6 +2689,15 @@ function ToolEventsPanel({ events, thinking }: { events: ToolUiEvent[]; thinking
       </ScrollArea>
     </div>
   );
+}
+
+/** A header value the server URI-encoded, as text; as it came if it is not. */
+function safeDecode(v: string): string {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
 }
 
 function AttachmentChips({

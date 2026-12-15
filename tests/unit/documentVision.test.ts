@@ -86,21 +86,25 @@ describe("the wiring", () => {
     expect(cap).toBeLessThan(call);
   });
 
-  it("the chat route keeps image parts only for an internal vision run on an OpenAI-compatible provider", () => {
-    const chat = rd("src/routes/api/chat.ts");
+  it("the chat route sends an internal vision run's pages to any provider whose adapter takes images", () => {
+    // Agent Chat's images are sent only to a model that reads them; a vision
+    // run on the internal channel chose its model for reading pages.
+    const chat = rd("src/routes/api/chat.ts").replace(/\s+/g, " ");
     expect(chat).toContain("vision?: boolean;");
-    expect(chat.replace(/\s+/g, " ")).toContain(
-      "isInternalRun && body.vision === true && VISION_PASSTHROUGH_PROVIDERS.has(",
+    expect(chat).toContain(
+      "if (!IMAGE_PROVIDERS.has(provider as ProviderId)) { imagesNotSent = `this app does not send images to ${label}`; } else if (isInternalRun && body.vision === true) { sendImages = true; }",
     );
-    const m = chat.match(/VISION_PASSTHROUGH_PROVIDERS = new Set<ProviderId>\(\[([\s\S]*?)\]\)/);
+    const creds = rd("src/utils/providers/credentials.server.ts");
+    const m = creds.match(
+      /IMAGE_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>\(\[([\s\S]*?)\]\)/,
+    );
     expect(m).not.toBeNull();
     const set = [...(m?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
-    expect(set).toContain("openrouter");
-    expect(set).toContain("openai");
-    // Adapters that rebuild the request from plain text never see parts.
-    expect(set).not.toContain("anthropic");
-    expect(set).not.toContain("bedrock");
-    expect(set).not.toContain("vertex");
+    expect(set).toEqual(expect.arrayContaining(["openrouter", "openai", "anthropic", "gemini"]));
+    // Adapters that rebuild the request from plain text are given notes, not parts.
+    for (const text of ["bedrock", "vertex", "azure_openai", "oci_genai", "claude_aws", "vllm"]) {
+      expect(set, text).not.toContain(text);
+    }
   });
 
   it("the helper sends parts as parts and flags the run", () => {

@@ -5,11 +5,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  IMAGE_PROVIDERS,
   streamWithProvider,
   resolveOpenAICompatTransport,
   type GatewayOverride,
 } from "@/utils/providers/credentials.server";
-import type { ProviderId } from "@/utils/providers/types";
+import { PROVIDER_LABELS, type ProviderId, type RichChatMessage } from "@/utils/providers/types";
+import { imagePartCount, textOnly } from "@/utils/providers/imageParts";
+import { imageSupport } from "@/utils/providers/visionSupport.server";
 import { notifyN8nWebhook } from "@/utils/integrations.functions";
 import { resolveAgentTools, TOOLABLE_IDS, type ToolableId } from "@/utils/tools/registry.server";
 import { enabledToolsFromToggles } from "@/utils/tools/agentToggles";
@@ -63,24 +66,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   // Allow the browser to read X-Trace-Id from the response so the Playground
   // can deep-link the user to the real execution_traces row.
-  "Access-Control-Expose-Headers": "X-Trace-Id",
+  "Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent",
 };
-
-/**
- * Providers whose adapter sends the OpenAI-shaped request through unchanged,
- * so a multi-part user message (text + image_url) reaches a vision-capable
- * model. Anthropic, Bedrock, Vertex, OCI and Azure rebuild the request from
- * plain text and are deliberately absent.
- */
-const VISION_PASSTHROUGH_PROVIDERS = new Set<ProviderId>([
-  "openrouter",
-  "openai",
-  "gemini",
-  "grok",
-  "ollama",
-  "groq",
-  "nvidia",
-]);
 
 type ChatMessage = {
   role: "system" | "user" | "assistant";
@@ -1997,25 +1984,43 @@ async function chatPost(request: Request): Promise<Response> {
     }
 
     try {
-      // Providers don't all accept multi-part image_url content in the
-      // plain-text path. Flatten to text — vision uploads only work
-      // through the image-generation branch below.
-      const flatMessages = body.messages.map((m) => ({
-        role: m.role,
-        content: messageText(m.content),
-      }));
-      // A vision run on the internal channel (document OCR) keeps its
-      // image parts for the providers whose adapter forwards the
-      // request as it is; every other adapter rebuilds the request from
-      // text and never sees a part. Never on the tool loop, which
-      // speaks text only.
-      const keepImageParts =
-        isInternalRun &&
-        body.vision === true &&
-        VISION_PASSTHROUGH_PROVIDERS.has(provider as ProviderId);
-      const providerMessages = keepImageParts
-        ? (body.messages as unknown as typeof flatMessages)
-        : flatMessages;
+      // ATTACHED IMAGES reach the model only when its provider's adapter can
+      // send one (IMAGE_PROVIDERS) and the model reads them (visionSupport):
+      // a model that cannot fails the whole turn at most providers. Otherwise
+      // each image becomes a note saying why, which the model can relay, and
+      // the response says so too (X-Images-Not-Sent) for the page to show.
+      // FOUND 2026-12-15: every chat model was sent the image flattened to
+      // sixty characters of base64, so a photo asked about was never seen.
+      // A vision run on the internal channel (document OCR) chose its model
+      // for reading pages, and is not second-guessed.
+      let sendImages = false;
+      let imagesNotSent: string | null = null;
+      if (imagePartCount(body.messages) > 0) {
+        const label = PROVIDER_LABELS[provider as ProviderId] ?? provider;
+        if (!IMAGE_PROVIDERS.has(provider as ProviderId)) {
+          imagesNotSent = `this app does not send images to ${label}`;
+        } else if (isInternalRun && body.vision === true) {
+          sendImages = true;
+        } else {
+          const reads = await imageSupport({ userId, provider: provider as ProviderId, model });
+          if (reads === true) sendImages = true;
+          else
+            imagesNotSent =
+              reads === false
+                ? `${model} does not read images`
+                : `this app cannot tell whether ${model} reads images`;
+        }
+      }
+      const flatMessages = textOnly(
+        body.messages,
+        imagesNotSent
+          ? `An image was attached here; it was not sent: ${imagesNotSent}.`
+          : undefined,
+      );
+      const providerMessages: RichChatMessage[] = sendImages ? body.messages : flatMessages;
+      const imagesHeader: Record<string, string> = imagesNotSent
+        ? { "X-Images-Not-Sent": encodeURIComponent(imagesNotSent) }
+        : {};
 
       // If the agent asked for tools (web_search/web_browse/kb_search/
       // n8n/mcp) AND the provider speaks OpenAI Chat Completions, run
@@ -2386,7 +2391,7 @@ async function chatPost(request: Request): Promise<Response> {
               apiKey: tr.apiKey,
               model: m,
               systemPrompt: systemWithRouting || undefined,
-              userMessages: flatMessages,
+              userMessages: providerMessages,
               tools: resolved.tools,
               handlers: resolved.handlers,
               toolCtx: {
@@ -2501,6 +2506,7 @@ async function chatPost(request: Request): Promise<Response> {
               "Cache-Control": "no-cache",
               Connection: "keep-alive",
               "X-Trace-Id": trace.traceId,
+              ...imagesHeader,
               ...corsHeaders,
             },
           });
@@ -2540,6 +2546,7 @@ async function chatPost(request: Request): Promise<Response> {
           "Cache-Control": "no-cache",
           Connection: "keep-alive",
           "X-Trace-Id": trace.traceId,
+          ...imagesHeader,
           ...corsHeaders,
         },
       });

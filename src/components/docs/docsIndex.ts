@@ -5794,6 +5794,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "composer-images",
+        "text": "Images and the model",
+        "level": 3
+      },
+      {
         "id": "composer-tools",
         "text": "Tools for this chat",
         "level": 3

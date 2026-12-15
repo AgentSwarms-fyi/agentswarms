@@ -3,14 +3,15 @@
 // (OpenAI itself, Google Gemini OpenAI-compat layer, Grok, Ollama, etc.).
 import { usageReportingBody } from "@/utils/observability/providerCost";
 import { providerFetch } from "@/utils/ssrfGuard.server";
-import type { ChatMessage } from "../types";
+import type { RichChatMessage } from "../types";
 
 export async function openAICompatChatStream(args: {
   baseUrl: string; // e.g. https://api.openai.com/v1
   apiKey?: string; // optional (Ollama doesn't need it)
   modelId: string;
   systemPrompt?: string;
-  messages: ChatMessage[];
+  /** Image parts go as they are: this is the shape they arrive in. */
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
   organizationId?: string; // OpenAI only
@@ -32,7 +33,7 @@ export async function openAICompatChatStream(args: {
 
   const url = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
 
-  const fullMessages: ChatMessage[] = [];
+  const fullMessages: RichChatMessage[] = [];
   if (systemPrompt?.trim()) fullMessages.push({ role: "system", content: systemPrompt });
   fullMessages.push(...messages);
 

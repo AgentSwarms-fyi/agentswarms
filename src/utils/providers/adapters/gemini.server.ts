@@ -1,4 +1,5 @@
-import type { ChatMessage } from "../types";
+import type { RichChatMessage } from "../types";
+import { toGeminiParts } from "../imageParts";
 
 type GeminiStreamPart = {
   text?: string;
@@ -21,20 +22,22 @@ function normalizeGeminiApiKey(apiKey: string): string {
     .replace(/^["']+|["']+$/g, "");
 }
 
-function toGeminiContents(messages: ChatMessage[]) {
+// An image part becomes inline data: Gemini's own API has no image_url. It
+// used to be put in a text field whole, so an image sent here failed the call.
+function toGeminiContents(messages: RichChatMessage[]) {
   return messages
     .map((message) => ({
       role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.content }],
+      parts: toGeminiParts(message.content),
     }))
-    .filter((message) => message.parts[0].text.trim().length > 0);
+    .filter((message) => message.parts.some((p) => !("text" in p) || p.text.trim().length > 0));
 }
 
 export async function geminiChatStream(args: {
   apiKey: string;
   modelId: string;
   systemPrompt?: string;
-  messages: ChatMessage[];
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
 }): Promise<Response> {

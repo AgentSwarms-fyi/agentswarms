@@ -1,7 +1,7 @@
 // Qwen (Alibaba DashScope) streaming adapter.
 // Uses the OpenAI-compatible endpoint so we can forward the SSE stream untouched.
 // Docs: https://help.aliyun.com/zh/model-studio/developer-reference/compatibility-of-openai-with-dashscope
-import type { ChatMessage, QwenConfig, QwenCreds } from "../types";
+import type { RichChatMessage, QwenConfig, QwenCreds } from "../types";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 
 const DEFAULT_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
@@ -11,7 +11,8 @@ export async function qwenChatStream(args: {
   config: QwenConfig;
   modelId: string;
   systemPrompt?: string;
-  messages: ChatMessage[];
+  /** OpenAI-compatible: image parts go as they are. */
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
 }): Promise<Response> {
@@ -20,7 +21,7 @@ export async function qwenChatStream(args: {
   const baseUrl = (config.baseUrl?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const url = `${baseUrl}/chat/completions`;
 
-  const fullMessages: ChatMessage[] = [];
+  const fullMessages: RichChatMessage[] = [];
   if (systemPrompt?.trim()) fullMessages.push({ role: "system", content: systemPrompt });
   fullMessages.push(...messages);
 

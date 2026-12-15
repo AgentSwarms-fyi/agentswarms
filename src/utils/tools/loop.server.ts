@@ -12,6 +12,7 @@
 // so the playground inspector can show what's happening in real time.
 
 import type { ToolDef, ToolHandler, AgentToolContext } from "./registry.server";
+import type { ChatContentPart, RichChatMessage } from "@/utils/providers/types";
 import { SsrfRefusedError, providerFetch } from "@/utils/ssrfGuard.server";
 import { extractToolSources, type RawSource } from "./sources";
 import { mlToolData, type MlToolData } from "@/lib/mlToolResult";
@@ -21,7 +22,8 @@ import { providerReportedCost, usageReportingBody } from "@/utils/observability/
 
 type GatewayMessage = {
   role: "system" | "user" | "assistant" | "tool";
-  content?: string | null;
+  /** A user message may carry image parts, for a model that reads them (/api/chat decides). */
+  content?: string | ChatContentPart[] | null;
   tool_calls?: {
     id: string;
     type: "function";
@@ -361,7 +363,7 @@ export async function streamChatWithTools(opts: {
   apiKey: string;
   model: string;
   systemPrompt?: string;
-  userMessages: { role: "system" | "user" | "assistant"; content: string }[];
+  userMessages: RichChatMessage[];
   tools: ToolDef[];
   handlers: Map<string, ToolHandler>;
   toolCtx: AgentToolContext;

@@ -322,8 +322,10 @@ describe("wiring", () => {
 
   it("an encrypted credential marks the scope too, once its config is read", () => {
     // (legacy rows are covered by the chat-call tests above)
+    // Before the switch that calls the adapter; the line between turns any
+    // images into notes for these text-only adapters.
     expect(server).toMatch(
-      /const config = row\.config as Record<string, unknown>;\s*markPrivatePath\(policy, userId, provider, config\);\s*switch \(provider\)/,
+      /const config = row\.config as Record<string, unknown>;\s*markPrivatePath\(policy, userId, provider, config\);\s*(?:\/\/[^\n]*\n\s*)*const text = textOnly\(messages\);\s*switch \(provider\)/,
     );
   });
 

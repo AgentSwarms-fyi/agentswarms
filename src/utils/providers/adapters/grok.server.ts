@@ -1,6 +1,6 @@
 // xAI Grok streaming adapter. Grok exposes an OpenAI-compatible Chat
 // Completions endpoint, so we can pass the SSE stream straight through.
-import type { ChatMessage, GrokConfig, GrokCreds } from "../types";
+import type { RichChatMessage, GrokConfig, GrokCreds } from "../types";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 
 export async function grokChatStream(args: {
@@ -8,14 +8,15 @@ export async function grokChatStream(args: {
   config?: GrokConfig;
   modelId: string;
   systemPrompt?: string;
-  messages: ChatMessage[];
+  /** OpenAI-compatible: image parts go as they are. */
+  messages: RichChatMessage[];
   temperature?: number;
   maxTokens?: number;
 }): Promise<Response> {
   const { creds, config, modelId, systemPrompt, messages, temperature, maxTokens } = args;
   const baseUrl = (config?.baseUrl || "https://api.x.ai/v1").replace(/\/+$/, "");
 
-  const fullMessages: ChatMessage[] = [];
+  const fullMessages: RichChatMessage[] = [];
   if (systemPrompt?.trim()) fullMessages.push({ role: "system", content: systemPrompt });
   fullMessages.push(...messages);
 

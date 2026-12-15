@@ -320,6 +320,18 @@ development branch and may be ahead of the latest tag.
   100,000) and Full was a fixed 50,000, so an install that raised the cap
   past 50,000 got less for asking for all of it. Full is now 50,000 or the
   cap, whichever is higher.
+- **Agent Chat's models never saw an attached image.** The chat route
+  flattened every chat model's messages to text, so a photo reached the
+  model as sixty characters of its base64, not as a picture; only image
+  models were ever sent one. An image is now sent to a model that reads
+  images (OpenRouter's model list says which; for other providers the
+  model's name does), through OpenAI-compatible providers as it is and to
+  Anthropic and Gemini in their own formats. A model that does not, or one
+  the app cannot tell about, is told an image was there and why it was not
+  sent, and the chat shows the reason. Each image is named for the model.
+  A document-reading run on Gemini's own API, which failed as soon as it
+  sent page images (the adapter read every message as text), now sends them
+  as images.
 - **A long attached document was cut without a word.** Only its first
   12,000 characters reach the model, as before, but its chip now says how
   much of it is sent, and the model is told the rest was not.

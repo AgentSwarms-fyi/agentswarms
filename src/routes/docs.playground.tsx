@@ -91,8 +91,8 @@ function PlaygroundDoc() {
       <UL>
         <li>
           <strong>Attachments</strong> — add images or documents to a message. A document&apos;s
-          text is added to the conversation; an image goes to an image model, which can edit it.
-          What each may be is under <em>Attach</em> below.
+          text is added to the conversation; an image goes to a model that reads images, or to an
+          image model to edit it. What each may be is under <em>Attach</em> below.
         </li>
         <li>
           <strong>Citations</strong> — when the agent answers from a knowledge base, the message
@@ -169,7 +169,7 @@ function PlaygroundDoc() {
         rows={[
           [
             "Attach",
-            "Attach images (PNG, JPEG, WebP, GIF) or documents (PDF, Word .docx, text, Markdown, JSON, CSV) to the turn; an old Word .doc is refused, so save it as .docx first. A document's text is included in the prompt up to its first 12,000 characters: a longer one says so on its chip, and the model is told the rest was not sent. An image is made smaller before it is attached (its longer edge to 1,568 pixels, as a JPEG) unless it is small already, and its chip says so; one still over about 730 KB is refused, naming the file. Every image attached so far is sent again with each turn, so a chat carries up to 20 images and 4.3 MB of them; past that, start a new chat. Images reach image models, which can edit them; other models are told an image was there but are not sent it. A summary is saved with the message so the history stays readable.",
+            "Attach images (PNG, JPEG, WebP, GIF) or documents (PDF, Word .docx, text, Markdown, JSON, CSV) to the turn; an old Word .doc is refused, so save it as .docx first. A document's text is included in the prompt up to its first 12,000 characters: a longer one says so on its chip, and the model is told the rest was not sent. An image is made smaller before it is attached (its longer edge to 1,568 pixels, as a JPEG) unless it is small already, and its chip says so; one still over about 730 KB is refused, naming the file. Every image attached so far is sent again with each turn, so a chat carries up to 20 images and 4.3 MB of them; past that, start a new chat. An image is sent to the chat's model when that model reads images; an image model gets it to edit. See Images and the model below. A summary is saved with the message so the history stays readable.",
           ],
           [
             "Tools",
@@ -244,6 +244,36 @@ function PlaygroundDoc() {
           [
             "Inspector",
             "Live thinking, tool calls, and the full request/response for the last turn. A tool call shows its arguments and a result preview; the ML tools show their result as a person reads it — a prediction table (key columns first, model and version, keys not found, where the features came from) or the model list — and an error as the error.",
+          ],
+        ]}
+      />
+
+      <H3 id="composer-images">Images and the model</H3>
+      <P>
+        An attached image is sent to the chat&apos;s model only when that model reads images, named
+        (<C>[Attached image: harbour.jpg]</C>) so its answer can say which picture it means. Which
+        models do: for OpenRouter, its own model list says; for the other providers, the
+        model&apos;s name does (GPT-4o and later, Claude 3 and later, Gemini 1.5 and later, Grok 4,
+        Llama 4, Qwen VL, and Ollama&apos;s LLaVA, Gemma 3 and other vision models).
+      </P>
+      <P>
+        A model that does not read images, or one this app cannot tell about, is not sent them: a
+        model sent an image it cannot read fails the whole turn. It is told instead that an image
+        was there and why it was not sent, so it can say so, and the chat shows{" "}
+        <em>The images were not sent to the model</em> with the reason. To ask about an image, chat
+        with an agent whose model reads images, or change the agent&apos;s model in{" "}
+        <DocLink to="/docs/agents">Agent Builder</DocLink>.
+      </P>
+      <Table
+        headers={["Provider", "Sent images"]}
+        rows={[
+          [
+            "OpenAI, OpenRouter, Anthropic, Gemini, Grok, Groq, Ollama, NVIDIA, Qwen",
+            "Yes, for a model that reads them",
+          ],
+          [
+            "AWS Bedrock, Google Vertex AI, Azure OpenAI, OCI Generative AI, Claude Platform on AWS, vLLM",
+            "No: their requests are built from text, and the model is told an image was there",
           ],
         ]}
       />
