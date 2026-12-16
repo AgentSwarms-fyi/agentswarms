@@ -66,8 +66,9 @@ function NotebooksDoc() {
         groups={[
           {
             title: "Start",
-            body: "Framework samples to run as they are, or copy and change.",
+            body: "Samples to run as they are, or copy and change.",
             links: [
+              { to: "/docs/notebooks/data", hash: "tour", label: "Take the data notebook tour" },
               { to: "/docs/notebooks", hash: "samples", label: "Open a framework sample" },
               { to: "/docs/notebooks", hash: "fork", label: "Make a sample your own" },
               {
@@ -91,7 +92,29 @@ function NotebooksDoc() {
                 hash: "helper",
                 label: "Reach your data and models from code",
               },
+              {
+                to: "/docs/notebooks/running",
+                hash: "libraries-cell",
+                label: "Pick the libraries a notebook imports",
+              },
               { to: "/docs/notebooks/running", hash: "libraries", label: "Install a library" },
+              { to: "/docs/notebooks/running", hash: "outputs", label: "See tables and charts" },
+              { to: "/docs/notebooks/data", hash: "sql-cells", label: "Write a SQL cell" },
+              {
+                to: "/docs/notebooks/data",
+                hash: "reading",
+                label: "Read and write the lakehouse and connections",
+              },
+              {
+                to: "/docs/notebooks/running",
+                hash: "streamlit",
+                label: "Draw a Streamlit app in a cell",
+              },
+              {
+                to: "/docs/notebooks/data",
+                hash: "assistant",
+                label: "Build cells with the assistant",
+              },
               {
                 to: "/docs/notebooks/running",
                 hash: "run-agent",
@@ -106,8 +129,13 @@ function NotebooksDoc() {
           },
           {
             title: "Put it to work",
-            body: "A notebook behind an endpoint, and notebooks kept in Git.",
+            body: "A notebook as a workflow step, behind an endpoint, and in Git.",
             links: [
+              {
+                to: "/docs/notebooks/data",
+                hash: "in-workflows",
+                label: "Run a notebook as a workflow step",
+              },
               {
                 to: "/docs/notebooks/publishing",
                 hash: "publish",

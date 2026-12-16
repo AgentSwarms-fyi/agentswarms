@@ -285,6 +285,11 @@ const REVIEWED: Record<string, number> = {
   "src/components/ml/ModelCardDialog.tsx": 1,
   "src/components/ml/PredictionsPanel.tsx": 2,
   "src/components/ml/SchedulesPanel.tsx": 2,
+  // Ask AI reads the data estate (tables, connections) once, when the panel
+  // first opens; `token` is a getter, and the load stops once it has an
+  // answer or an error. It sets only that read-only estate: the question
+  // being typed and the replies are their own state.
+  "src/components/notebooks/NotebookAssistant.tsx": 1,
   "src/components/notebooks/NotebookGitDialog.tsx": 1,
   "src/components/notebooks/RunningKernels.tsx": 1,
   "src/components/observability/TeamSpend.tsx": 1,

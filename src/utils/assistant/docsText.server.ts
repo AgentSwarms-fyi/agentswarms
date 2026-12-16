@@ -5110,7 +5110,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Developer workspace",
   "id": "guide",
   "heading": "What you can do here",
-  "text": "Start: Framework samples to run as they are, or copy and change. Open a framework sample; Make a sample your own; Choose a notebook, an agent or a swarm. Write and run code: Cells run on a sandboxed server kernel that can reach your work. Understand how cells run; Reach your data and models from code; Install a library; Call your deployed agents and swarms; Know what the kernel can reach. Put it to work: A notebook behind an endpoint, and notebooks kept in Git. Publish a notebook as an API; Keep notebooks in Git; Open notebooks from your repository. Run the runtime (administrators): The sandboxed runtime is off until an administrator turns it on. Turn on the runtime; Keep the kernel image patched."
+  "text": "Start: Samples to run as they are, or copy and change. Take the data notebook tour; Open a framework sample; Make a sample your own; Choose a notebook, an agent or a swarm. Write and run code: Cells run on a sandboxed server kernel that can reach your work. Understand how cells run; Reach your data and models from code; Pick the libraries a notebook imports; Install a library; See tables and charts; Write a SQL cell; Read and write the lakehouse and connections; Draw a Streamlit app in a cell; Build cells with the assistant; Call your deployed agents and swarms; Know what the kernel can reach. Put it to work: A notebook as a workflow step, behind an endpoint, and in Git. Run a notebook as a workflow step; Publish a notebook as an API; Keep notebooks in Git; Open notebooks from your repository. Run the runtime (administrators): The sandboxed runtime is off until an administrator turns it on. Turn on the runtime; Keep the kernel image patched."
  },
  {
   "route": "/docs/notebooks",
@@ -5153,6 +5153,69 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "which-surface",
   "heading": "Notebook, agent, or swarm?",
   "text": "All three call the same models against the same knowledge bases under the same governance, so the choice is not about capability. It is about what you want to exist afterwards. Reach for When What you end up with: A notebook — You are working something out — does this retrieval strategy help, does this prompt hold up on twenty real inputs, what does this API actually return. — Code and its output, kept as a record. Nothing runs unless you press run. An agent — The thing works and someone other than you should be able to use it, by typing at it. — A durable, governed surface with tools, retrieval, guardrails and traces. A swarm — The work has stages that need different tools, a checkpoint before something irreversible, or branches that can run at once. — A graph that survives restarts, parks at approvals, and can be triggered by API or schedule. A notebook is deliberately the least durable of the three: it holds no conversation state, applies no guardrails of its own, and does exactly what its cells say in the order you ran them. That is what makes it good for figuring something out and wrong as the thing your colleagues depend on. The usual arc is to prove a pattern here against real data, then rebuild it as an agent or a swarm — and publishing a notebook as an API is for the case where the Python is the product, not a shortcut past that rebuild. The one thing a notebook can do that the others cannot is arbitrary Python — a library with no tool wrapper, a bespoke transformation, a chart nobody has built a widget for. When that is the actual requirement, the notebook is the answer rather than the sketch."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "",
+  "heading": "Developer workspace · SQL cells and data",
+  "text": "SQL cells on the lakehouse, a connection or the notebook's own frames, and reading and writing the lakehouse and your connections from Python, as you. Part of the Developer workspace guide. A notebook reaches your data the way you do in the Lakehouse editor and the SQL workbench: as you, with your grants and the owners' policies. The kernel holds no lakehouse or connection credential; it asks the app for each read and write."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "data-prereqs",
+  "heading": "Before you begin",
+  "text": "The runtime on (see Running code). For the lakehouse: the lakehouse set up on this deployment, and the schemas you mean to read or write granted to you (see Lakehouse). For a connection: a connection under Data Catalog & SQL, yours or shared with you."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "sql-cells",
+  "heading": "SQL cells",
+  "text": "Add one with SQL under any cell, or SQL cell at the bottom. A new notebook has one already. Write the SQL, and run it like any cell (Shift+Enter). Its result is a pandas frame under the cell's name, shown as a table, for the cells after it. Result: The name the result takes: df1 by default, any Python name you choose (orders, daily_sales). Names Python or the notebook's libraries use, such as pd or class, are refused as you type. Runs on: Lakehouse (the default): your lakehouse, as you. Notebook data: DuckDB over this notebook's own frames, each by its name, so SELECT region, sum(sales) FROM orders GROUP BY 1 works on a frame called orders. Or one of your connections, read-only. Python values: {{name}} puts a Python variable in as a value: text quoted and escaped, numbers and dates as they are, a list as (a, b, c) for an IN, None as NULL. {{name | ident}} puts it in as a quoted name, such as a table chosen in code. A value can never become SQL of its own. Statements: On the lakehouse a SQL cell runs anything the Lakehouse editor runs: a SELECT, and CREATE TABLE … AS, INSERT, MERGE, UPDATE, DELETE, DESCRIBE, under the editor's read and write time limits. A write's result is its count. On a connection, reads only. Rows: A lakehouse read brings at most 1,000,000 rows into the kernel, and says so when it stops there. In Python, lake.sql(..., max_rows=None) reads them all. A connection read stops at the connection's row cap, as in the workbench. A SQL cell runs in the kernel as Python, so it runs the same way on the page, in a workflow step and in a published call, and a committed.py or a.ipynb holds it as code. The cell above runs as:"
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "reading",
+  "heading": "Reading from Python",
+  "text": "With AgentSwarms picked in the Libraries cell (it is, in a new notebook): {{name}} works in each of these as it does in a SQL cell, with the calling cell's variables, quoted. Prefer it to an f-string: a value with a quote in it (“O'Brien”) cannot end the string early. lake.sql reads the lakehouse only; the notebook's own frames are read with sql(..., source=\"notebook\") or a SQL cell on Notebook data."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "writing",
+  "heading": "Writing",
+  "text": "The lakehouse: the frame goes up as Parquet and the app loads it in one transaction: append adds rows, replace makes the table exactly these rows, and upsert replaces the rows whose key columns match and adds the rest. A connection: Postgres, MySQL and SQL Server families, with append or replace, and only a connection you own. Its credential comes into your kernel for the write, as it does for an ETL target you own, and the write is in the audit log; the driver installs from PyPI the first time. A connection shared with you can be queried, never written from a notebook. For a warehouse such as BigQuery or Databricks, load it with an ETL pipeline."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "rules",
+  "heading": "What a notebook may reach",
+  "text": "Read Write: Lakehouse — The schemas granted to you, with the owners' row and column policies applied, as in the Lakehouse editor — Schemas you may write; never a mounted lake or catalog, a table under another owner's policy, or a table a Sheets workbook holds. Checked again as the load lands. Your connections — Read-only queries, through the app; the credential stays on the server — Postgres, MySQL and SQL Server families, the credential in your kernel for the write. Connections shared with you — Read-only queries, through the app — Refused. The notebook's own frames — SQL cells on Notebook data, with DuckDB — Python. Every lakehouse read and write from a notebook is in the audit log, and its queries are in Query history under Notebook. A write fails with the same message it would in the Lakehouse editor, in the cell that made it."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "assistant",
+  "heading": "The notebook assistant",
+  "text": "Ask AI, in the notebook's toolbar, opens a panel beside the cells (the top bar's Assistant is the app-wide one; this one knows the notebook). On a wide screen the cells move left to keep clear of it. Ask for what the next cells should do (“monthly revenue by region as a line chart”, “clean df1 and write it to a lakehouse table”) and it answers with the cells: SQL cells with a result name and where they run, Python cells, notes. What it knows: The lakehouse tables you may read, with their columns; your connections; this notebook's cells, the libraries it picks and each cell's last error; and, with the kernel running, the frames in it with their columns. It is told to use only those names and to say when something it needs is not there. It may look at your data with read-only queries, as an agent can. What it does: Each proposed cell has Insert and Insert and run; Insert all adds every cell of an answer. Nothing it writes runs until you click. Fix with AI: Under a cell that failed, Fix with AI sends it the cell and its error; its answer offers Replace and run. Which model: The instance's default model, under your model rules and budget, and every call is in Traces like any agent's."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "in-workflows",
+  "heading": "In workflows and published calls",
+  "text": "A workflow step or a published call runs the notebook the same way, as its owner: the Libraries cell first, then its SQL cells, its reads and writes and its Streamlit cells (each widget at its default). That is how a notebook does ETL: read raw tables, shape them in pandas, write the result with lake.write, on a schedule (see Workflows). Parameters: A Python cell that begins # parameters holds the notebook's parameters with their defaults, and is marked Parameters. In a workflow step the workflow's parameters replace them, right after that cell runs; in a published call, the call's inputs. A value that arrives as text becomes the type of the default it replaces (\"10\" for a number, \"true\" for True). A name the cell does not define is left out, and the run's log says so. On the page the defaults stay. Outputs: agentswarms.output(rows=1200, table=\"analytics.daily\") records the run's outputs: they are the step's output in the workflow's run view, and a published call's result when the notebook has no entrypoint. Values are JSON: numbers, text, lists and dicts. Logs: Logs, under the step in the workflow's run view, opens the run's logs. What the cells print goes there, and so does what display() shows, as text: a table prints as its rows, and a chart, with no page to draw on, as its description.!pip install and %pip lines run as they do on the page. %matplotlib, %config, %load_ext and %autoreload do nothing in a run; any other % command stops the run and says which one, since it only means something on the page."
+ },
+ {
+  "route": "/docs/notebooks/data",
+  "page": "Developer workspace · SQL cells and data",
+  "id": "tour",
+  "heading": "The data notebook tour",
+  "text": "Data notebook tour, first among the samples, is all of this in one notebook: picked libraries, SQL cells over the notebook's frames and the lakehouse with {{name}} values, tables, a matplotlib figure, altair and plotly charts, polars, a lakehouse write and read-back, a Streamlit cell, and a parameters cell with outputs. Run it, or fork it to change it. It is examples/notebooks/data-notebook-tour.ipynb in the repository, the notebook this work was tested with, and it opens in Jupyter too."
  },
  {
   "route": "/docs/notebooks/publishing",
@@ -5208,7 +5271,28 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Developer workspace · Running code",
   "id": "how-cells-run",
   "heading": "How cells run",
-  "text": "Each code cell is a real editor (CodeMirror) — run it with the play button or Shift+Enter. stdout, the last expression's value, errors, and run duration appear under the cell. Shift+Enter only runs: it adds no line to the cell. A cell runs once at a time, so a second Shift+Enter while it runs waits for that run instead of starting another, and a run while the kernel is starting waits for the start. Cells execute on a sandboxed container kernel — non-root, read-only root filesystem, capabilities dropped, network egress restricted to an allowlist. The kernel starts on your first run and is stopped when it has been idle for a while (see Limits on a session). All cells share one interpreter, Jupyter-style: variables defined in one cell are visible in the next, and top-level await is supported. LangChain, LangGraph, LlamaIndex, pandas and numpy are pre-installed; anything else is a!pip install away (writes land in a per-session writable layer)."
+  "text": "Each code cell is a real editor (CodeMirror) — run it with the play button or Shift+Enter. stdout, the last expression's value, errors, and run duration appear under the cell. Shift+Enter only runs: it adds no line to the cell. A cell runs once at a time, so a second Shift+Enter while it runs waits for that run instead of starting another, and a run while the kernel is starting waits for the start. Cells execute on a sandboxed container kernel — non-root, read-only root filesystem, capabilities dropped, network egress restricted to an allowlist. The kernel starts on your first run and is stopped when it has been idle for a while (see Limits on a session). All cells share one interpreter, Jupyter-style: variables defined in one cell are visible in the next, and top-level await is supported. Pre-installed: LangChain, LangGraph and LlamaIndex; pandas, numpy, polars, DuckDB and pyarrow; matplotlib, seaborn, altair and plotly; scikit-learn, scipy and statsmodels; and Streamlit. Anything else is a!pip install away (writes land in a per-session writable layer). While the kernel starts, the cell and the toolbar say how far it has got: Starting a sandbox, Loading the kernel (12 s), Connecting to the kernel. A first start takes up to a minute; later runs use the same kernel."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "streamlit",
+  "heading": "Streamlit in a cell",
+  "text": "With Streamlit picked in the Libraries cell, a Python cell that calls st.* runs as a Streamlit script, through Streamlit's own runner in the kernel, and draws in the notebook: no server, no port, no second tab. What draws: Text (title, header, markdown, caption, code, json, write), metric, dataframe and table, the alerts (success, info, warning, error), the charts (line_chart, bar_chart, area_chart, scatter_chart, altair_chart, vega_lite_chart, plotly_chart, pyplot, image), and the layout (columns, tabs, expander, sidebar, drawn as a panel above). Widgets: slider, select_slider, selectbox, radio, multiselect, checkbox, toggle, text_input, text_area, number_input, date_input, color_picker and button. Change one and the cell's script runs again with the new value, as a Streamlit app does; the others keep theirs. A slider sends its value when you let go of it, a text box when you leave it. Variables: The script reads the notebook's variables (sales above), and what it sets (n, top) is there for the cells after it, with the widget's latest value. In batch runs: A workflow step or a published call runs the cell the same way, with each widget at its default. Multipage apps, custom components, forms, chat input, file upload and callbacks across cells. An element the page does not draw says so in the cell, by name. The first Streamlit cell in a kernel takes several seconds while Streamlit loads; a widget change after that takes well under a second."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "libraries-cell",
+  "heading": "Picking libraries",
+  "text": "A notebook's first cell is its Libraries cell. Click a library to pick it; what you pick is imported when the kernel starts, before any other cell, so every cell can use pd, alt or st without importing it. A new notebook starts with pandas, NumPy and the AgentSwarms helper picked. The libraries: Data: pandas, NumPy, Polars, DuckDB, PyArrow. Charts: Matplotlib, seaborn, Altair, Plotly. Apps: Streamlit. Machine learning: scikit-learn, SciPy, statsmodels, LightGBM, XGBoost. AI: LangChain, LangGraph, LlamaIndex. Platform: the agentswarms helper. All are in the kernel image, so picking one downloads nothing. Hover a chip for the lines it adds. While the kernel runs: Turning a library on imports it there and then. Turning one off cannot unload it: it stays loaded until the kernel restarts, and the cell says so. Packages: Any other package from PyPI, by name with an optional version (rich==13.9.4, pandas-gbq[tqdm]>=0.20), installed as the kernel starts; that adds a few seconds. A URL, a path or a pip option is refused. The code it runs: Open The code this runs to see the exact lines. A workflow step or a published API call runs them first too, and the cell keeps its chips through a commit to Git and through a.ipynb, where Jupyter runs it as an ordinary code cell. A notebook made before the Libraries cell existed shows Pick libraries above its cells; its own imports keep working either way."
+ },
+ {
+  "route": "/docs/notebooks/running",
+  "page": "Developer workspace · Running code",
+  "id": "outputs",
+  "heading": "What a cell shows",
+  "text": "A cell shows what it printed, what it displayed and the value of its last line, in the order it produced them, and its error if it raised one. What a library displays is drawn, not printed as text: Tables: A pandas or polars frame or series is a table: its columns with their types, the first 1,000 rows and how many there were. Click a column to sort the rows shown (the frame in the kernel is not changed). A meaningful index, named or not 0..n-1, is shown as the first columns; empty values read null. Figures: matplotlib, and seaborn, which draws with it, appear as images under the cell, sharp on a high-density screen. No plt.show() needed. Charts: An altair chart is drawn from its Vega-Lite spec, with tooltips, in the page's light or dark theme. A plotly figure is drawn from its JSON, with zoom and hover. HTML and Markdown: IPython.display.HTML and HTML a library writes appear in a frame that runs no script and reaches nothing on the page. Markdown(...) is rendered. Redraws: A display handle's update() redraws its output in place, and clear_output() clears the cell's, as in Jupyter. A long cell shows its output as it comes, not only when it ends. No script from a cell runs in the page: JavaScript output and interactive widgets (ipywidgets) are not drawn, and an HTML chart that needs its own scripts shows as text. One output larger than 4 MB, or a cell's outputs past 16 MB in all, are left out, and the cell says which."
  },
  {
   "route": "/docs/notebooks/running",

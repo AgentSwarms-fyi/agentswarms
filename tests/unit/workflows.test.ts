@@ -750,6 +750,17 @@ describe("audit, IAM and logs", () => {
     expect(stepRunLink("pipeline", "abc")?.href).toBe("/etl");
     expect(stepRunLink("sql_models", "abc")?.href).toBe("/sql-models");
     expect(stepRunLink("ml_schedule", "retrain:abc")?.href).toBe("/ml");
+    // A notebook run's logs open in the run view itself, not on /notebooks,
+    // which never showed them (found on 8080).
+    expect(stepRunLink("notebook", "abc")).toBeNull();
+    const ui = rd("src/routes/_authenticated/workflows.tsx");
+    expect(ui).toMatch(
+      /n\.kind === "notebook" && n\.target_run_id \?[\s\S]{0,40}<NotebookRunLogsButton/,
+    );
+    const fn = rd("src/utils/notebookRunLogs.functions.ts");
+    // Only the caller's own batch run.
+    expect(fn).toMatch(/\.eq\("user_id", who\.user\.id\)/);
+    expect(fn).toMatch(/\.eq\("kind", "batch"\)/);
     // Detached work never had a run row, so there is nothing to link.
     expect(stepRunLink("sql", "detached")).toBeNull();
     expect(stepRunLink("dashboard_refresh", "detached")).toBeNull();

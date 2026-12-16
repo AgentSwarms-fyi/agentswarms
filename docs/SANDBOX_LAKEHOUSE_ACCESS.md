@@ -126,6 +126,38 @@ so they reach the lake the same way (`src/utils/ml/lakeManifest.ts`):
   prediction and a warm scorer read the version they were asked for. A run
   cannot reach another model's artifact with a URI it made up.
 
+## Notebooks
+
+A notebook's kernel is a sandbox too, and holds no lakehouse or connection
+credential. Unlike a pipeline it declares nothing in advance: its owner types
+the query as they go. So each call it makes (`part: "nb_*"`, served by
+`src/utils/notebookRuntime/notebookData.server.ts`) carries one read or one
+write, and the app builds a one-off manifest from it and the owner's rights:
+
+- **`nb_lake_query`**: a SELECT goes through `lakeRead` exactly as a
+  pipeline's declared read does (governSelect, the owners' policies, Parquet
+  behind a presigned GET), bounded at 1,000,000 rows unless the call asks for
+  another bound or none. Any other statement runs through
+  `runLakehouseStatement`, as from the Lakehouse editor, under its read and
+  write time limits.
+- **`nb_lake_stage` and `nb_lake_commit`**: one write to one named table, in
+  `append`, `replace` or `upsert`. `writeRefusal` applies at stage and again at
+  commit, as for a pipeline's target.
+- **`nb_lake_tables`**: the tables in the schemas the owner may read, with
+  their columns.
+- **`nb_conn_list` and `nb_conn_query`**: the owner's connections and those
+  shared with them through an IAM grant; a query is read-only and runs on the
+  server, so the credential never reaches the kernel.
+- **`nb_conn_url`**: a SQLAlchemy URL for a write, for a connection the owner
+  OWNS only, of the Postgres, MySQL or SQL Server family, with only secrets the
+  owner owns resolved: the rule ETL targets follow. It is audited as
+  `warehouse.credential_to_sandbox`.
+
+Only a notebook's kernel is answered: an interactive or batch session that no
+ETL run, ML job, query or MCP server owns. Those sessions are served by their
+own branches first, so none of them can reach past what it declared through
+these calls.
+
 ## Status
 
 | Path                                                                 | Credentials in the sandbox                                                                             |

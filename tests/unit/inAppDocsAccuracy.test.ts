@@ -364,9 +364,10 @@ describe("the notebooks page does not demonstrate a call that always fails", () 
     const called = [...new Set([...prose.matchAll(/agentswarms\.([a-z_]+)/g)].map((m) => m[1]))];
     expect(called.length).toBeGreaterThan(3);
     for (const fn of called) {
-      // Attribute access, so __all__ membership is not the test — definition is.
+      // Attribute access, so __all__ membership is not the test — definition is:
+      // a function, or a module-level object such as `lake = _Lake()`.
       expect(helper, `agentswarms.${fn} is not defined in the helper`).toMatch(
-        new RegExp(`^(async )?def ${fn}\\(`, "m"),
+        new RegExp(`^((async )?def ${fn}\\(|${fn} = )`, "m"),
       );
     }
   });

@@ -1,0 +1,13 @@
+# Charts, data frames and apps for notebooks, installed after requirements.txt
+# in a layer of their own, so adding one does not download the layers above
+# again. The Dockerfile installs them with --uploaded-prior-to, so what they
+# bring in is held to the same two-week age as these pins.
+#
+# A notebook imports only the ones its owner picks (Libraries, above the
+# cells); being here makes them ready without a download when it does.
+matplotlib==3.11.2
+seaborn==0.13.2
+altair==6.3.0
+plotly==7.2.0
+polars==2.2.0
+streamlit==1.68.0

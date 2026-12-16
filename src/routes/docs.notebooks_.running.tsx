@@ -98,10 +98,209 @@ function NotebooksRunningPage() {
           in the next, and top-level <code>await</code> is supported.
         </li>
         <li>
-          LangChain, LangGraph, LlamaIndex, pandas and numpy are pre-installed; anything else is a{" "}
-          <code>!pip install</code> away (writes land in a per-session writable layer).
+          Pre-installed: LangChain, LangGraph and LlamaIndex; pandas, numpy, polars, DuckDB and
+          pyarrow; matplotlib, seaborn, altair and plotly; scikit-learn, scipy and statsmodels; and
+          Streamlit. Anything else is a <code>!pip install</code> away (writes land in a per-session
+          writable layer).
+        </li>
+        <li>
+          While the kernel starts, the cell and the toolbar say how far it has got:{" "}
+          <em>Starting a sandbox</em>, <em>Loading the kernel (12 s)</em>,{" "}
+          <em>Connecting to the kernel</em>. A first start takes up to a minute; later runs use the
+          same kernel.
         </li>
       </UL>
+
+      <H2 id="streamlit">Streamlit in a cell</H2>
+      <P>
+        With <strong>Streamlit</strong> picked in the Libraries cell, a Python cell that calls{" "}
+        <C>st.*</C> runs as a Streamlit script, through Streamlit&apos;s own runner in the kernel,
+        and draws in the notebook: no server, no port, no second tab.
+      </P>
+      <Code lang="python">{`n = st.slider("Top regions", 1, 10, 5)
+top = sales.nlargest(n, "amount")
+st.metric("Their total", f"{top.amount.sum():,.0f}")
+st.bar_chart(top, x="region", y="amount")
+st.dataframe(top)`}</Code>
+      <FieldList
+        items={[
+          {
+            name: "What draws",
+            body: (
+              <>
+                Text (<C>title</C>, <C>header</C>, <C>markdown</C>, <C>caption</C>, <C>code</C>,{" "}
+                <C>json</C>, <C>write</C>), <C>metric</C>, <C>dataframe</C> and <C>table</C>, the
+                alerts (<C>success</C>, <C>info</C>, <C>warning</C>, <C>error</C>), the charts (
+                <C>line_chart</C>, <C>bar_chart</C>, <C>area_chart</C>, <C>scatter_chart</C>,{" "}
+                <C>altair_chart</C>, <C>vega_lite_chart</C>, <C>plotly_chart</C>, <C>pyplot</C>,{" "}
+                <C>image</C>), and the layout (<C>columns</C>, <C>tabs</C>, <C>expander</C>,{" "}
+                <C>sidebar</C>, drawn as a panel above).
+              </>
+            ),
+          },
+          {
+            name: "Widgets",
+            body: (
+              <>
+                <C>slider</C>, <C>select_slider</C>, <C>selectbox</C>, <C>radio</C>,{" "}
+                <C>multiselect</C>, <C>checkbox</C>, <C>toggle</C>, <C>text_input</C>,{" "}
+                <C>text_area</C>, <C>number_input</C>, <C>date_input</C>, <C>color_picker</C> and{" "}
+                <C>button</C>. Change one and the cell&apos;s script runs again with the new value,
+                as a Streamlit app does; the others keep theirs. A slider sends its value when you
+                let go of it, a text box when you leave it.
+              </>
+            ),
+          },
+          {
+            name: "Variables",
+            body: (
+              <>
+                The script reads the notebook&apos;s variables (<C>sales</C> above), and what it
+                sets (<C>n</C>, <C>top</C>) is there for the cells after it, with the widget&apos;s
+                latest value.
+              </>
+            ),
+          },
+          {
+            name: "In batch runs",
+            body: (
+              <>
+                A workflow step or a published call runs the cell the same way, with each widget at
+                its default.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info" title="Not in a cell">
+        Multipage apps, custom components, forms, chat input, file upload and callbacks across
+        cells. An element the page does not draw says so in the cell, by name. The first Streamlit
+        cell in a kernel takes several seconds while Streamlit loads; a widget change after that
+        takes well under a second.
+      </Callout>
+
+      <H2 id="libraries-cell">Picking libraries</H2>
+      <P>
+        A notebook&apos;s first cell is its <strong>Libraries</strong> cell. Click a library to pick
+        it; what you pick is imported when the kernel starts, before any other cell, so every cell
+        can use <C>pd</C>, <C>alt</C> or <C>st</C> without importing it. A new notebook starts with
+        pandas, NumPy and the AgentSwarms helper picked.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "The libraries",
+            body: (
+              <>
+                Data: pandas, NumPy, Polars, DuckDB, PyArrow. Charts: Matplotlib, seaborn, Altair,
+                Plotly. Apps: Streamlit. Machine learning: scikit-learn, SciPy, statsmodels,
+                LightGBM, XGBoost. AI: LangChain, LangGraph, LlamaIndex. Platform: the{" "}
+                <C>agentswarms</C> helper. All are in the kernel image, so picking one downloads
+                nothing. Hover a chip for the lines it adds.
+              </>
+            ),
+          },
+          {
+            name: "While the kernel runs",
+            body: (
+              <>
+                Turning a library on imports it there and then. Turning one off cannot unload it: it
+                stays loaded until the kernel restarts, and the cell says so.
+              </>
+            ),
+          },
+          {
+            name: "Packages",
+            body: (
+              <>
+                Any other package from PyPI, by name with an optional version (<C>rich==13.9.4</C>,{" "}
+                <C>pandas-gbq[tqdm]&gt;=0.20</C>), installed as the kernel starts; that adds a few
+                seconds. A URL, a path or a pip option is refused.
+              </>
+            ),
+          },
+          {
+            name: "The code it runs",
+            body: (
+              <>
+                Open <strong>The code this runs</strong> to see the exact lines. A workflow step or
+                a published API call runs them first too, and the cell keeps its chips through a
+                commit to Git and through a <C>.ipynb</C>, where Jupyter runs it as an ordinary code
+                cell.
+              </>
+            ),
+          },
+        ]}
+      />
+      <P>
+        A notebook made before the Libraries cell existed shows <strong>Pick libraries</strong>{" "}
+        above its cells; its own imports keep working either way.
+      </P>
+
+      <H2 id="outputs">What a cell shows</H2>
+      <P>
+        A cell shows what it printed, what it displayed and the value of its last line, in the order
+        it produced them, and its error if it raised one. What a library displays is drawn, not
+        printed as text:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Tables",
+            body: (
+              <>
+                A pandas or polars frame or series is a table: its columns with their types, the
+                first 1,000 rows and how many there were. Click a column to sort the rows shown (the
+                frame in the kernel is not changed). A meaningful index, named or not 0..n-1, is
+                shown as the first columns; empty values read <em>null</em>.
+              </>
+            ),
+          },
+          {
+            name: "Figures",
+            body: (
+              <>
+                matplotlib, and seaborn, which draws with it, appear as images under the cell, sharp
+                on a high-density screen. No <C>plt.show()</C> needed.
+              </>
+            ),
+          },
+          {
+            name: "Charts",
+            body: (
+              <>
+                An altair chart is drawn from its Vega-Lite spec, with tooltips, in the page&apos;s
+                light or dark theme. A plotly figure is drawn from its JSON, with zoom and hover.
+              </>
+            ),
+          },
+          {
+            name: "HTML and Markdown",
+            body: (
+              <>
+                <C>IPython.display.HTML</C> and HTML a library writes appear in a frame that runs no
+                script and reaches nothing on the page. <C>Markdown(...)</C> is rendered.
+              </>
+            ),
+          },
+          {
+            name: "Redraws",
+            body: (
+              <>
+                A display handle&apos;s <C>update()</C> redraws its output in place, and{" "}
+                <C>clear_output()</C> clears the cell&apos;s, as in Jupyter. A long cell shows its
+                output as it comes, not only when it ends.
+              </>
+            ),
+          },
+        ]}
+      />
+      <Callout kind="info" title="What a cell cannot show">
+        No script from a cell runs in the page: JavaScript output and interactive widgets (
+        <C>ipywidgets</C>) are not drawn, and an HTML chart that needs its own scripts shows as
+        text. One output larger than 4 MB, or a cell&apos;s outputs past 16 MB in all, are left out,
+        and the cell says which.
+      </Callout>
 
       <H2 id="helper">The agentswarms helper</H2>
       <P>

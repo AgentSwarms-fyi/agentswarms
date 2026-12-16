@@ -119,6 +119,14 @@ development branch and may be ahead of the latest tag.
   the same image on its ConfigMap; set `EGRESS_PROXY_IMAGE` for
   `scripts/setup-k8s.sh` if you publish images somewhere else.
 
+- **Rebuild the notebook kernel and gateway images** (notebooks draw what
+  they show). The kernel image gains matplotlib, seaborn, altair, plotly,
+  polars and Streamlit, and starts kernels with `agentswarms_display`; the
+  gateway passes the page tables, charts and figures. Pull the release's
+  `notebook-runtime` and `notebook-gateway`, or rebuild them from
+  `docker/notebook-runtime` and `services/notebook-gateway`. An older
+  gateway still works with the new app, showing text only.
+
 - **The Docker socket proxy is now socket-proxy (MIT).** It replaces the
   HAProxy-based image (GPL-2.0). Its rules are in
   `deploy/docker-proxy/rules.env`; `docker compose up -d` picks it up. If you
@@ -126,6 +134,17 @@ development branch and may be ahead of the latest tag.
   with the command in DEPLOYMENT.md.
 
 ### Changed
+
+- **Notebooks draw what a cell shows.** Until now a cell's output was its
+  text: a matplotlib figure read `<Figure size 640x480 with 1 Axes>`, an
+  altair chart its repr, a DataFrame its printout. Now a pandas or polars
+  frame is a sortable table with its row count, matplotlib and seaborn
+  figures are images, altair charts are drawn from their Vega-Lite spec
+  and plotly figures from their JSON, HTML appears in a frame that runs no
+  script, and a cell's outputs keep the order it produced them, updating
+  as a long cell runs. The kernel image now has matplotlib, seaborn,
+  altair, plotly, polars and Streamlit ready, and a starting kernel says
+  what it is waiting for instead of showing a bare spinner.
 
 - **The AWS guide draws each deployment.** An architecture diagram per
   target (one machine, VMs, ECS, EKS), in AWS's own Architecture Icons and
@@ -220,6 +239,69 @@ development branch and may be ahead of the latest tag.
   The image no longer carries LibreOffice (MPL-2.0) or pypdfium2.
 
 ### Added
+
+- **Notebooks: an assistant that knows your data.** Ask AI, in a
+  notebook's toolbar, opens a panel that knows the lakehouse tables you may
+  read and their columns, your connections, the notebook's cells and
+  errors, and the frames in the running kernel. Ask for what the next cells
+  should do and it answers with them, SQL, Python or notes, each with
+  Insert and Insert and run; Fix with AI under a failed cell proposes the
+  corrected cell. It runs on the instance's default model under your model
+  rules and budget, and nothing it writes runs until you click.
+
+- **Notebooks as workflow steps: parameters in, outputs out.** A cell that
+  begins `# parameters` is replaced, in a workflow step, by the workflow's
+  parameters (and in a published call by its inputs), typed like the
+  defaults. `agentswarms.output(...)` records the run's outputs, which now
+  show as the step's output in the run view. A run has what a cell has on
+  the page: `display()` prints into the run's logs, and `!pip install`,
+  `!cmd` and `%pip` lines run, where before they stopped a workflow step
+  with a NameError or a SyntaxError. A `%` command that only means
+  something on the page stops the run and names itself. The step's
+  behaviour has tests of its own at last, run through the image's own
+  batch runner.
+
+- **The data notebook tour.** A sample notebook with all of the above, read
+  from `examples/notebooks/data-notebook-tour.ipynb` in the repository: the
+  notebook the work was tested with, run end to end in the kernel image by
+  its test.
+
+- **Notebooks: Streamlit in a cell.** With Streamlit picked, a Python cell
+  that calls `st.*` runs as a Streamlit script through Streamlit's own
+  runner in the kernel and draws in the notebook: text, metrics, tables,
+  alerts, its charts (and altair, plotly and matplotlib ones), columns, tabs,
+  expanders and a sidebar, with live widgets. Change a slider, a select or a
+  text box and the script runs again with it, as an app does. The script
+  reads the notebook's variables and leaves what it sets for later cells.
+  A failed cell whose name a library defines (`pl` with Polars off) now says
+  which library, with a button that picks it.
+
+- **Notebooks: SQL cells, and the lakehouse and your connections from
+  Python.** A SQL cell runs on the lakehouse, on one of your connections, or
+  with DuckDB over the notebook's own frames; its result is a pandas frame
+  under the cell's name, shown as a table, and `{{name}}` brings in a Python
+  value, quoted so it cannot become SQL. From Python, `lake.sql`,
+  `lake.table` and `lake.tables` read the lakehouse, `lake.write` appends,
+  replaces or upserts a frame into a table, `connection(name).sql` queries a
+  connection, and `.write` loads a frame into a Postgres, MySQL or SQL Server
+  connection you own. All of it runs as you, with the Lakehouse editor's and
+  the workbench's rules: the kernel holds no credential (a connection you own
+  lends its credential for a write, as an ETL target does), and a notebook's
+  queries show in Query history under Notebook. Workflow steps and published
+  calls run a notebook's SQL cells and data calls the same way.
+
+- **Notebooks: pick libraries by clicking.** A notebook's first cell is
+  now its Libraries cell: chips for pandas, NumPy, Polars, DuckDB, PyArrow,
+  Matplotlib, seaborn, Altair, Plotly, Streamlit, scikit-learn, SciPy,
+  statsmodels, LightGBM, XGBoost, LangChain, LangGraph, LlamaIndex and the
+  AgentSwarms helper, plus any other PyPI package by name and version. What
+  is picked is imported when the kernel starts, before any other cell, and
+  by every workflow step and published call of the notebook; a library
+  turned on while the kernel runs is imported at once. New notebooks open
+  with pandas, NumPy and the helper picked and an empty cell, instead of a
+  page of framework examples (those are the samples). The cell commits to
+  Git and exports to `.ipynb` as ordinary import code and reads back with
+  its chips.
 
 - **Monitoring opens on an Overview.** What needs attention first (a
   service down or answering badly, swarm runs and AI calls that failed in the

@@ -124,7 +124,13 @@ Key property: **provider API keys and the service-role key never enter the sandb
 - Base: `python:3.12-slim` (or `jupyter/base-notebook`).
 - Runs **[Jupyter Kernel Gateway](https://jupyter-kernel-gateway.readthedocs.io/) in websocket mode** — a battle-tested server that exposes one IPython kernel over HTTP/WebSocket. This is the "robust, headache-free" choice: we don't hand-roll a kernel protocol.
 - Pre-installs the common heavy frameworks (`langchain`, `langchain-openai`, `langgraph`, `llama-index`, `pydantic`, `httpx`, `pandas`, `numpy`) so the frequent case needs no install and is deterministic. Additional `pip install`s work at runtime through the egress proxy.
-- Ships the `agentswarms` Python helper (`chat`, `kb_search`, `list_knowledge_bases`, `format_context`, plus the framework adapters `chat_model`, `llama_llm`, `kb_retriever`, and the experiment client `start_run` / `Run.log_param(s)` / `log_metric(s)` / `finish`) pointed at the **in-cluster app URL** and authenticating with the injected session token. `chat_model()` returns a real LangChain `BaseChatModel` and supports **tool-calling** via `bind_tools([...])`, so LangGraph's `create_react_agent` / `ToolNode` work — the model's `tool_calls` are brokered through `/api/python-chat` and stay governed. Because the helper is baked into the image (`COPY agentswarms_helper.py → agentswarms.py`), **rebuild `agentswarms/notebook-runtime:latest` whenever the helper changes** for running deployments to pick it up.
+- Pre-installs the data and chart libraries a notebook offers, in a layer of their own after the frameworks (`requirements-notebook.txt`): `matplotlib`, `seaborn`, `altair`, `plotly`, `polars` and `streamlit`, beside `duckdb`, `pyarrow`, `scikit-learn`, `scipy` and `statsmodels` from `requirements.txt`. They are installed with pip's `--uploaded-prior-to`, so what they pull in is held to the same two-week age as their pins. A new library goes in that file; moving the date moves it for all of them.
+- Starts every interactive kernel with `ipython_kernel_config.py`, read from IPython's system directory (`/usr/local/etc/ipython`):
+  - it loads `agentswarms_display`, which shows a pandas or polars frame or series as table data (`application/vnd.agentswarms.table+json`): typed columns, the first 1,000 rows and the row count, values made safe for JavaScript (NaN and NaT empty, integers past 2^53 as text);
+  - it draws matplotlib (and seaborn) figures inline as PNGs at twice the pixel density, sized to half.
+- Runs a Python cell that calls `st.*` (in a notebook that picks Streamlit) as a Streamlit script through `agentswarms_streamlit.run`, Streamlit's in-process runner (`streamlit.testing.v1.AppTest`): no server, no port. The script reads the kernel's namespace and writes back what it sets; one runner per cell keeps its widgets' values, and the page sends a changed widget as `widgets={id: value}`. What it drew is one display, `application/vnd.agentswarms.streamlit+json`: an element tree with charts' Arrow datasets inlined into their Vega-Lite specs, plotly figures as JSON and images as base64 from Streamlit's in-memory media store. `STREAMLIT_LOGGER_LEVEL=error` keeps its bare-mode warnings out of cells.
+- Sets `PLOTLY_RENDERER=plotly_mimetype`, so a plotly figure leaves the kernel as its JSON rather than HTML with scripts, and `MPLCONFIGDIR` under the writable `~/.local`. matplotlib's font list is built into the image and copied there by the entrypoint, so the first figure does not wait for a font scan.
+- Ships the `agentswarms` Python helper: the notebook's data (`lake.sql`, `lake.table`, `lake.tables`, `lake.write`, `connection(name).sql` and `.write`, `connections`, and `sql`, which SQL cells run as; see docs/SANDBOX_LAKEHOUSE_ACCESS.md, Notebooks), `install` for the Libraries cell's packages, `chat`, `kb_search`, `list_knowledge_bases`, `format_context`, plus the framework adapters `chat_model`, `llama_llm`, `kb_retriever`, and the experiment client `start_run` / `Run.log_param(s)` / `log_metric(s)` / `finish`) pointed at the **in-cluster app URL** and authenticating with the injected session token. `chat_model()` returns a real LangChain `BaseChatModel` and supports **tool-calling** via `bind_tools([...])`, so LangGraph's `create_react_agent` / `ToolNode` work — the model's `tool_calls` are brokered through `/api/python-chat` and stay governed. Because the helper is baked into the image (`COPY agentswarms_helper.py → agentswarms.py`), **rebuild `agentswarms/notebook-runtime:latest` whenever the helper changes** for running deployments to pick it up.
 - Non-root user baked in; no build tools that require root at runtime.
 
 **Four modes, selected by `NB_MODE`** (see `docker/notebook-runtime/entrypoint.sh`):
@@ -161,6 +167,17 @@ Interface (`NotebookOrchestrator`): `create(session) → {ref, url}`, `stop(ref)
 ### 4.3 Runtime gateway
 
 A small stateless service (Node or Python) that: authenticates the **session token**, verifies the caller owns that session, and proxies the WebSocket to the correct kernel pod (cluster-internal DNS). Keeps live-kernel websockets out of the vinxi app and scales independently. On single-host Docker it's a tiny container; on K8s it's a Deployment behind the ingress.
+
+**What it passes to the page** (`services/notebook-gateway/output.mjs`). The browser speaks a small protocol: it sends `{type: "run", id, code}` and receives `stream`, `display`, `clear`, `error` and `done` for that id. A `display` carries the representations of one displayed value, chosen from what the kernel sent:
+
+| Passed on, richest first                                                                                                         | Left out                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| a Streamlit cell's tree, table data, Vega-Lite (v4–v6), plotly JSON, PNG, JPEG, SVG, HTML, Markdown, plain text (no ANSI colour) | JavaScript, widget models, LaTeX and anything else the page cannot draw |
+
+- One representation over 4 MB, or one that would take the cell past 16 MB in all, is left out, and the `display` says which and why. Plain text is always kept, shortened past 64 KB.
+- `update_display_data` (a handle's `update()`) arrives as a `display` with `update: true` and the display id, and the page redraws that output in place. `clear_output` arrives as `clear`, with `wait` when the cell asked to clear only once something replaces it.
+
+The page draws each `display` from its data, never by running script from the kernel (`src/components/notebooks/CellOutput.tsx`): tables natively, Vega-Lite with vega-embed in its CSP-safe mode (an expression interpreter in place of `eval`), plotly with plotly.js, images as images (an SVG too, so its scripts never run), and HTML in a frame with every sandbox permission withheld. A renderer that fails falls back to the next representation, with a line saying why.
 
 ### 4.4 Egress proxy
 
@@ -347,7 +364,18 @@ Reuse the existing pieces: `getEffectiveModelRules`/`isModelAllowed` (IAM gate),
   kernel start is shared the same way, so a run that arrives while the kernel
   starts waits for it instead of failing with "Server runtime not connected"
   (R213).
-- **Packages**: `!pip install …` in a cell just works, and the package imports in the same cell (see §5.4); optionally a small "Packages" panel that shows installed versions and lets users add from the allowlist.
+- **The Libraries cell** is a notebook's first cell, pinned there (`src/components/notebooks/LibrariesCell.tsx`). Its owner clicks chips (pandas, Polars, DuckDB, Matplotlib, Altair, Plotly, Streamlit, scikit-learn, LangChain, the `agentswarms` helper and more, all in the image) and may list extra PyPI packages. The cell is stored as the code its chips stand for (`src/lib/notebookLibraries.ts`): the helper's `agentswarms.install("rich==13.9.4")` for packages, then the import lines. So:
+  - it runs as the kernel starts, before the cell that started it, and Run all does not run it twice;
+  - a chip turned on while the kernel runs is imported at once; one turned off stays loaded until the next start, and the cell says so;
+  - batch runs (`notebookCode`) execute it first, so a workflow step or a published call has the same libraries;
+  - it commits as `# %% [libraries]` and exports to `.ipynb` as an ordinary code cell marked `{"agentswarms": {"kind": "libraries"}}`, and both read back as the Libraries cell with its chips;
+  - a package is a PyPI name with an optional version and extras, nothing else: no URL, path, `-e` or pip option. The page checks it as it is typed and `install()` checks it again in the kernel.
+- **Packages** beyond those: `!pip install …` in a cell still works, and the package imports in the same cell (see §5.4).
+- **In a batch run** (a workflow step, a published call) `batch_runner.py` runs the notebook as plain Python, given what a kernel gives every cell:
+  - `display()`, IPython's own, which prints outside a kernel, so a table lands in the run's logs as text;
+  - `!cmd` and `%pip` lines, rewritten by IPython's input transformer as the kernel rewrites them, and run by a small `get_ipython()` that keeps their output in the logs;
+  - `%matplotlib`, `%config`, `%load_ext` and `%autoreload` do nothing there; any other `%` or `%%` command stops the run and names itself, rather than doing something other than what the page did.
+  - Found on 8080: the tour notebook, with a scratch schema named, failed as a workflow step with `NameError: name 'display' is not defined`, and a cell with `!pip install` could not run in a workflow at all (a SyntaxError before the first cell).
 - The four framework **samples** need the server runtime like everything else.
   (Originally they were to stay runnable in Lite for teaching; with Pyodide gone
   there is nowhere else for them to run.)

@@ -20,7 +20,13 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
-import { ServerRuntime, type CellRunResult } from "@/lib/serverRuntime";
+import { ServerRuntime, failedRun, type CellRunResult } from "@/lib/serverRuntime";
+import { CellOutputView } from "@/components/notebooks/CellOutput";
+import { LibrariesCell } from "@/components/notebooks/LibrariesCell";
+import { sql as sqlLanguage, PostgreSQL } from "@codemirror/lang-sql";
+import { cellCode, isParametersCell, picksStreamlit } from "@/lib/notebookEntrypoint";
+import { describeSqlSource } from "@/lib/notebookSqlCell";
+import { streamlitCellCode } from "@/lib/notebookStreamlit";
 import { RuntimeRequired } from "@/components/notebooks/RuntimeRequired";
 import { getSampleNotebook } from "@/lib/sampleNotebooks";
 import type { PyCell } from "@/lib/pythonNotebookTemplate";
@@ -61,6 +67,8 @@ function SampleNotebookPage() {
 
   const sample = getSampleNotebook(sampleSlug);
   const [outputs, setOutputs] = useState<Record<string, CellOutput>>({});
+  // A Streamlit cell running again for a widget the reader changed.
+  const [widgetBusy, setWidgetBusy] = useState<Record<string, boolean>>({});
   const [runningAll, setRunningAll] = useState(false);
   const [forking, setForking] = useState(false);
   const [runtimeEnabled, setRuntimeEnabled] = useState<boolean | null>(null);
@@ -92,31 +100,48 @@ function SampleNotebookPage() {
         kernelRef.current = rt;
         try {
           await rt.start();
+          // The Libraries cell first, as in a notebook of your own.
+          const libs = sample?.cells.find((c) => c.type === "libraries");
+          if (libs && libs.id !== cell.id) {
+            setOutputs((o) => ({ ...o, [libs.id]: "running" }));
+            const imported = await rt.run(libs.source);
+            setOutputs((o) => ({ ...o, [libs.id]: imported }));
+          }
         } catch (e) {
           kernelRef.current = null;
-          const res = {
-            stdout: "",
-            result: null,
-            error: e instanceof Error ? e.message : "Failed to start the kernel",
-            durationMs: 0,
-          };
+          const res = failedRun(e instanceof Error ? e.message : "Failed to start the kernel");
           setOutputs((o) => ({ ...o, [cell.id]: res }));
           return res;
         }
       }
-      const res = await kernelRef.current.run(cell.source);
+      const res = await kernelRef.current.run(
+        cellCode(cell, { streamlit: picksStreamlit(sample?.cells ?? []) }),
+      );
       setOutputs((o) => ({ ...o, [cell.id]: res }));
       return res;
     },
-    [tokenRef],
+    [tokenRef, sample],
   );
+
+  const rerunStreamlit = async (cell: PyCell, widgets: Record<string, unknown>) => {
+    const rt = kernelRef.current;
+    if (!rt || widgetBusy[cell.id]) return;
+    setWidgetBusy((b) => ({ ...b, [cell.id]: true }));
+    try {
+      const res = await rt.run(streamlitCellCode(cell, widgets));
+      setOutputs((o) => ({ ...o, [cell.id]: res }));
+    } finally {
+      setWidgetBusy((b) => ({ ...b, [cell.id]: false }));
+    }
+  };
 
   const runAll = async () => {
     if (!sample) return;
     setRunningAll(true);
     try {
       for (const c of sample.cells) {
-        if (c.type !== "code") continue;
+        // The Libraries cell runs as the kernel starts.
+        if (c.type === "markdown" || c.type === "libraries") continue;
         const res = await runCell(c);
         if (res.error) break;
       }
@@ -224,13 +249,53 @@ function SampleNotebookPage() {
               </div>
             );
           }
+          if (cell.type === "libraries") {
+            return (
+              <div key={cell.id} className="rounded-lg border border-border bg-card/50">
+                <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1">
+                  <Badge variant="secondary" className="text-[10px] uppercase">
+                    Libraries
+                  </Badge>
+                  <span className="text-[10px] text-muted-foreground">#{idx + 1}</span>
+                </div>
+                <LibrariesCell
+                  source={cell.source}
+                  onChange={() => {}}
+                  kernelRunning={false}
+                  running={output === "running"}
+                  readOnly
+                />
+                {output && output !== "running" ? (
+                  output.outputs.length ? (
+                    <CellOutputView items={output.outputs} durationMs={output.durationMs} />
+                  ) : (
+                    <p className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
+                      Imported in {(output.durationMs / 1000).toFixed(1)} s.
+                    </p>
+                  )
+                ) : null}
+              </div>
+            );
+          }
+          const isSql = cell.type === "sql";
           return (
             <div key={cell.id} className="group rounded-lg border border-border bg-card/50">
               <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1">
                 <Badge variant="secondary" className="text-[10px] uppercase">
-                  Python
+                  {isSql ? "SQL" : "Python"}
                 </Badge>
                 <span className="text-[10px] text-muted-foreground">#{idx + 1}</span>
+                {isParametersCell(cell) ? (
+                  <Badge variant="outline" className="text-[10px]">
+                    Parameters
+                  </Badge>
+                ) : null}
+                {isSql ? (
+                  <span className="ml-1 text-[11px] text-muted-foreground">
+                    Result <code className="font-mono">{cell.name}</code> · runs on{" "}
+                    {describeSqlSource(cell.dataSource)}
+                  </span>
+                ) : null}
               </div>
               <div className="flex items-start gap-1 px-2 py-1">
                 <Button
@@ -253,10 +318,12 @@ function SampleNotebookPage() {
                     value={cell.source}
                     editable={false}
                     extensions={[
-                      python(),
+                      isSql
+                        ? sqlLanguage({ dialect: PostgreSQL, upperCaseKeywords: true })
+                        : python(),
                       editorTheme,
                       EditorView.lineWrapping,
-                      editorName(`Cell ${idx + 1} code`),
+                      editorName(`Cell ${idx + 1} ${isSql ? "SQL" : "code"}`),
                     ]}
                     theme={isDark ? vscodeDark : vscodeLight}
                     basicSetup={{ lineNumbers: true, foldGutter: false }}
@@ -264,29 +331,14 @@ function SampleNotebookPage() {
                 </div>
               </div>
               {output && output !== "running" ? (
-                <div className="border-t border-border/60 px-4 py-2.5 text-xs">
-                  {output.stdout ? (
-                    <pre className="whitespace-pre-wrap font-mono text-foreground/90">
-                      {output.stdout}
-                    </pre>
-                  ) : null}
-                  {output.result ? (
-                    <pre className="whitespace-pre-wrap font-mono text-primary">
-                      {output.result}
-                    </pre>
-                  ) : null}
-                  {output.error ? (
-                    <pre className="whitespace-pre-wrap font-mono text-destructive">
-                      {output.error}
-                    </pre>
-                  ) : null}
-                  {!output.stdout && !output.result && !output.error ? (
-                    <span className="text-muted-foreground">No output.</span>
-                  ) : null}
-                  <div className="mt-1 text-[10px] text-muted-foreground">
-                    {output.durationMs} ms
-                  </div>
-                </div>
+                <CellOutputView
+                  items={output.outputs}
+                  durationMs={output.durationMs}
+                  streamlit={{
+                    onWidget: (id, value) => void rerunStreamlit(cell, { [id]: value }),
+                    busy: !!widgetBusy[cell.id],
+                  }}
+                />
               ) : null}
             </div>
           );

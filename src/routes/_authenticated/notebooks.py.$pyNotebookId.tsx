@@ -24,6 +24,7 @@ import {
   Play,
   Plus,
   Server,
+  Sparkles,
   Trash2,
   Type,
 } from "lucide-react";
@@ -43,7 +44,26 @@ import { useRecordOpened } from "@/hooks/use-object-marks";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
-import { ServerRuntime, type CellRunResult, type ServerStatus } from "@/lib/serverRuntime";
+import {
+  ServerRuntime,
+  failedRun,
+  type CellRunResult,
+  type ServerStatus,
+} from "@/lib/serverRuntime";
+import type { CellOutputItem } from "@/lib/notebookOutput";
+import { CellOutputView } from "@/components/notebooks/CellOutput";
+import { LibrariesCell, MissingLibraryHint } from "@/components/notebooks/LibrariesCell";
+import {
+  DEFAULT_LIBRARIES,
+  librariesCode,
+  libraryByKey,
+  missingLibraryFor,
+  parseLibrariesCode,
+  undefinedName,
+} from "@/lib/notebookLibraries";
+import { SqlCell, type SqlConnectionChoice } from "@/components/notebooks/SqlCell";
+import { nextSqlName, sqlNameProblem } from "@/lib/notebookSqlCell";
+import { librariesCell } from "@/lib/pythonNotebookTemplate";
 import { RuntimeRequired } from "@/components/notebooks/RuntimeRequired";
 import { PublishNotebookDialog } from "@/components/notebooks/PublishNotebookDialog";
 import { NotebookGitDialog } from "@/components/notebooks/NotebookGitDialog";
@@ -53,7 +73,16 @@ import { useSharedFlight } from "@/lib/singleFlight";
 import { cellRunKey } from "@/lib/cellRunKey";
 import { useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { makeSaveQueue, readGuardedSave } from "@/lib/guardedSave";
-import { notebookCode } from "@/lib/notebookEntrypoint";
+import { cellCode, isParametersCell, notebookCode, picksStreamlit } from "@/lib/notebookEntrypoint";
+import { streamlitCellCode } from "@/lib/notebookStreamlit";
+import { NotebookAssistant, type AssistantSeed } from "@/components/notebooks/NotebookAssistant";
+import {
+  FRAMES_PROBE,
+  fixPrompt,
+  parseFramesProbe,
+  type CellForPrompt,
+  type ProposedCell,
+} from "@/lib/notebookAssistant";
 import { NAME_MAX_LENGTH } from "@/lib/visibleName";
 
 export const Route = createFileRoute("/_authenticated/notebooks/py/$pyNotebookId")({
@@ -89,7 +118,9 @@ function parseCells(raw: Json): PyCell[] {
       !Array.isArray(c) &&
       typeof (c as { id?: unknown }).id === "string" &&
       ((c as { type?: unknown }).type === "markdown" ||
-        (c as { type?: unknown }).type === "code") &&
+        (c as { type?: unknown }).type === "code" ||
+        (c as { type?: unknown }).type === "libraries" ||
+        (c as { type?: unknown }).type === "sql") &&
       typeof (c as { source?: unknown }).source === "string",
   );
 }
@@ -128,6 +159,14 @@ function PyNotebookPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [outputs, setOutputs] = useState<Record<string, CellOutput>>({});
+  // What a running cell has shown so far: a long cell's printed lines, or a
+  // chart drawn before its last line, appear as they come.
+  const [live, setLive] = useState<Record<string, CellOutputItem[]>>({});
+  // A Streamlit cell running again for a widget the reader changed: its last
+  // drawing stays, its widgets wait.
+  const [widgetBusy, setWidgetBusy] = useState<Record<string, boolean>>({});
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantSeed, setAssistantSeed] = useState<AssistantSeed | null>(null);
   const [editingMd, setEditingMd] = useState<Record<string, boolean>>({});
   const [runningAll, setRunningAll] = useState(false);
   const loadedRef = useRef(false);
@@ -135,8 +174,27 @@ function PyNotebookPage() {
   // The server kernel is the only runtime. It starts lazily on first run.
   const [runtimeEnabled, setRuntimeEnabled] = useState<boolean | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus>("idle");
+  /** Where a starting kernel is: "Starting a sandbox", "Loading the kernel (12 s)". */
+  const [startPhase, setStartPhase] = useState<string | null>(null);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const serverRef = useRef<ServerRuntime | null>(null);
+  // The cells as they are now, for the kernel's start, which outlives renders.
+  const cellsRef = useRef<PyCell[] | null>(null);
+  cellsRef.current = cells;
+  // The kernel the Libraries cell last ran in: Run all does not import twice.
+  const preludeRanRef = useRef<ServerRuntime | null>(null);
+
+  // The owner's connections, for a SQL cell's "Runs on". Shared ones are not
+  // listed here, but a cell naming one still runs (the kernel resolves names).
+  const [connections, setConnections] = useState<SqlConnectionChoice[]>([]);
+  useEffect(() => {
+    supabase
+      .from("data_warehouse_connections")
+      .select("id, name, provider")
+      .eq("is_active", true)
+      .order("name")
+      .then(({ data }) => setConnections((data ?? []) as SqlConnectionChoice[]));
+  }, []);
 
   useEffect(() => {
     supabase
@@ -164,12 +222,28 @@ function PyNotebookPage() {
       const rt = new ServerRuntime(() => tokenRef.current || null, pyNotebookId);
       rt.onStatus = (s, msg) => {
         setServerStatus(s);
+        setStartPhase(s === "starting" ? (msg ?? null) : null);
         if (s === "error" && msg) setRuntimeError(msg);
       };
       serverRef.current = rt;
       setRuntimeError(null);
       try {
         await rt.start();
+        // The Libraries cell first, before the cell that started the kernel:
+        // what it imports is there for every cell after it.
+        const libs = cellsRef.current?.find((c) => c.type === "libraries");
+        if (libs?.source.trim()) {
+          setOutputs((o) => ({ ...o, [libs.id]: "running" }));
+          const res = await rt.run(libs.source, (items) =>
+            setLive((l) => ({ ...l, [libs.id]: items })),
+          );
+          setOutputs((o) => ({ ...o, [libs.id]: res }));
+          setLive((l) => {
+            const { [libs.id]: _done, ...rest } = l;
+            return rest;
+          });
+        }
+        preludeRanRef.current = rt;
         return rt;
       } catch (e) {
         serverRef.current = null;
@@ -279,12 +353,28 @@ function PyNotebookPage() {
     setCells((prev) => prev?.map((c) => (c.id === id ? { ...c, source } : c)) ?? prev);
   }, []);
 
+  const patchCell = useCallback(
+    (id: string, patch: { source?: string; name?: string; dataSource?: string }) => {
+      setCells((prev) => prev?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? prev);
+    },
+    [],
+  );
+
   const addCell = (type: PyCell["type"], afterId?: string) => {
-    const fresh: PyCell = {
-      id: crypto.randomUUID(),
-      type,
-      source: type === "code" ? "" : "## Notes\n",
-    };
+    const fresh: PyCell =
+      type === "sql"
+        ? {
+            id: crypto.randomUUID(),
+            type,
+            source: "",
+            name: nextSqlName((cells ?? []).flatMap((c) => (c.name ? [c.name] : []))),
+            dataSource: "lakehouse",
+          }
+        : {
+            id: crypto.randomUUID(),
+            type,
+            source: type === "code" ? "" : "## Notes\n",
+          };
     setCells((prev) => {
       if (!prev) return prev;
       if (!afterId) return [...prev, fresh];
@@ -293,6 +383,168 @@ function PyNotebookPage() {
     });
     if (type === "markdown") setEditingMd((s) => ({ ...s, [fresh.id]: true }));
   };
+
+  const addLibraries = () =>
+    setCells((prev) =>
+      prev && !prev.some((c) => c.type === "libraries") ? [librariesCell(), ...prev] : prev,
+    );
+
+  /** Run lines in the kernel and show what they did under a cell (a library turned on). */
+  const runInCell = async (cellId: string, code: string) => {
+    const rt = serverRef.current;
+    if (!rt) return;
+    setOutputs((o) => ({ ...o, [cellId]: "running" }));
+    const res = await rt.run(code);
+    setOutputs((o) => ({ ...o, [cellId]: res }));
+  };
+
+  /** The libraries the notebook picks now (its Libraries cell's chips). */
+  const pickedLibraries = (): string[] => {
+    const libs = cells?.find((c) => c.type === "libraries");
+    return libs ? parseLibrariesCode(libs.source).libraries : [];
+  };
+
+  /** Pick a library from a failed cell's hint, and import it now if the kernel runs. */
+  const turnOnLibrary = (key: string) => {
+    const lib = libraryByKey(key);
+    if (!lib || !cells) return;
+    const existing = cells.find((c) => c.type === "libraries");
+    let target = existing;
+    if (existing) {
+      const { libraries, packages } = parseLibrariesCode(existing.source);
+      if (!libraries.includes(key)) {
+        updateCell(existing.id, librariesCode([...libraries, key], packages));
+      }
+    } else {
+      target = librariesCell([...DEFAULT_LIBRARIES, key]);
+      const fresh = target;
+      setCells((prev) => (prev ? [fresh, ...prev] : prev));
+    }
+    if (target && serverRef.current && serverStatus === "ready") {
+      void runInCell(target.id, lib.imports.join("\n"));
+    }
+  };
+
+  const missingHint = (output: CellRunResult) => {
+    const lib = missingLibraryFor(output.error, pickedLibraries());
+    const name = undefinedName(output.error);
+    return lib && name ? (
+      <MissingLibraryHint name={name} label={lib.label} onTurnOn={() => turnOnLibrary(lib.key)} />
+    ) : null;
+  };
+
+  /** Run a Streamlit cell's script again with the widget the reader changed. */
+  const rerunStreamlit = async (cell: PyCell, widgets: Record<string, unknown>) => {
+    const rt = serverRef.current;
+    if (!rt || widgetBusy[cell.id]) return;
+    setWidgetBusy((b) => ({ ...b, [cell.id]: true }));
+    try {
+      const res = await rt.run(streamlitCellCode(cell, widgets));
+      setOutputs((o) => ({ ...o, [cell.id]: res }));
+    } finally {
+      setWidgetBusy((b) => ({ ...b, [cell.id]: false }));
+    }
+  };
+
+  // ── Assistant ─────────────────────────────────────────────────────────────
+  /** The cells as the assistant reads them, each with its last error. */
+  const cellsForAssistant = (): CellForPrompt[] =>
+    (cellsRef.current ?? []).map((c) => {
+      const out = outputs[c.id];
+      return {
+        type: c.type,
+        source: c.source,
+        name: c.name,
+        dataSource: c.dataSource,
+        error: out && out !== "running" ? out.error : null,
+      };
+    });
+
+  /** The kernel's frames, read quietly; null when no kernel runs. */
+  const kernelFrames = async () => {
+    const rt = serverRef.current;
+    if (!rt || serverStatus !== "ready") return null;
+    const res = await rt.run(FRAMES_PROBE);
+    return parseFramesProbe(res.stdout);
+  };
+
+  const toPyCell = (p: ProposedCell): PyCell =>
+    p.type === "sql"
+      ? {
+          id: crypto.randomUUID(),
+          type: "sql",
+          source: p.source,
+          name: p.name,
+          dataSource: p.dataSource,
+        }
+      : { id: crypto.randomUUID(), type: p.type, source: p.source };
+
+  /** Cells the assistant proposed, after `afterId` (else at the end); run them if asked. */
+  const insertProposed = async (
+    proposed: ProposedCell[],
+    opts: { run: boolean; afterId: string | null },
+  ) => {
+    const fresh = proposed.map(toPyCell);
+    setCells((prev) => {
+      if (!prev) return prev;
+      const idx = opts.afterId ? prev.findIndex((c) => c.id === opts.afterId) : -1;
+      return idx < 0
+        ? [...prev, ...fresh]
+        : [...prev.slice(0, idx + 1), ...fresh, ...prev.slice(idx + 1)];
+    });
+    if (opts.run) {
+      for (const c of fresh) {
+        if (c.type === "markdown") continue;
+        const res = await runCell(c);
+        if (res.error) break;
+      }
+    }
+  };
+
+  /** A failed cell, replaced by the assistant's fix; run it if asked. */
+  const replaceWithProposal = (targetId: string, p: ProposedCell, opts: { run: boolean }) => {
+    const target = cells?.find((c) => c.id === targetId);
+    if (!target) return;
+    const next: PyCell =
+      p.type === "sql"
+        ? { ...target, type: "sql", source: p.source, name: p.name, dataSource: p.dataSource }
+        : { ...target, type: p.type, source: p.source };
+    setCells((prev) => prev?.map((c) => (c.id === targetId ? next : c)) ?? prev);
+    if (opts.run && next.type !== "markdown") void runCell(next);
+  };
+
+  const fixWithAssistant = (cell: PyCell, idx: number) => {
+    const out = outputs[cell.id];
+    setAssistantSeed({
+      prompt: fixPrompt(
+        {
+          type: cell.type,
+          source: cell.source,
+          name: cell.name,
+          dataSource: cell.dataSource,
+          error: out && out !== "running" ? out.error : null,
+        },
+        idx,
+      ),
+      targetId: cell.id,
+      nonce: Date.now(),
+    });
+    setAssistantOpen(true);
+  };
+
+  const fixButton = (cell: PyCell, idx: number, output: CellRunResult) =>
+    output.error ? (
+      <div className="flex justify-end border-t border-border/60 px-3 py-1.5">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 gap-1 text-xs"
+          onClick={() => fixWithAssistant(cell, idx)}
+        >
+          <Sparkles className="h-3 w-3" /> Fix with AI
+        </Button>
+      </div>
+    ) : null;
 
   const deleteCell = (id: string) =>
     setCells((prev) => (prev && prev.length > 1 ? prev.filter((c) => c.id !== id) : prev));
@@ -303,6 +555,8 @@ function PyNotebookPage() {
       const idx = prev.findIndex((c) => c.id === id);
       const target = idx + dir;
       if (idx < 0 || target < 0 || target >= prev.length) return prev;
+      // The Libraries cell is first, always: its imports come before everything.
+      if (prev[idx].type === "libraries" || prev[target].type === "libraries") return prev;
       const next = [...prev];
       [next[idx], next[target]] = [next[target], next[idx]];
       return next;
@@ -317,12 +571,25 @@ function PyNotebookPage() {
     (cell: PyCell) => cell.id,
     async (cell: PyCell): Promise<CellRunResult> => {
       setOutputs((o) => ({ ...o, [cell.id]: "running" }));
+      setLive((l) => ({ ...l, [cell.id]: [] }));
+      const nameProblem = cell.type === "sql" ? sqlNameProblem(cell.name ?? "") : null;
+      if (nameProblem) {
+        const res = failedRun(nameProblem);
+        setOutputs((o) => ({ ...o, [cell.id]: res }));
+        return res;
+      }
       const rt = await ensureKernel();
       const res =
         typeof rt === "string"
-          ? { stdout: "", result: null, error: rt, durationMs: 0 }
-          : await rt.run(cell.source);
+          ? failedRun(rt)
+          : await rt.run(cellCode(cell, { streamlit: picksStreamlit(cellsRef.current) }), (items) =>
+              setLive((l) => ({ ...l, [cell.id]: items })),
+            );
       setOutputs((o) => ({ ...o, [cell.id]: res }));
+      setLive((l) => {
+        const { [cell.id]: _done, ...rest } = l;
+        return rest;
+      });
       return res;
     },
   );
@@ -331,8 +598,11 @@ function PyNotebookPage() {
     if (!cells) return;
     setRunningAll(true);
     try {
+      const rt = await ensureKernel();
       for (const c of cells) {
-        if (c.type !== "code") continue;
+        if (c.type === "markdown") continue;
+        if (c.type === "libraries" && typeof rt !== "string" && preludeRanRef.current === rt)
+          continue;
         const res = await runCell(c);
         if (res.error) break; // stop the cascade on first failure, like Jupyter
       }
@@ -387,7 +657,14 @@ function PyNotebookPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 lg:p-6">
+    <div
+      // With the assistant open, the cells keep clear of its panel on a wide
+      // screen instead of running under it (found on 8080: it hid Fix with AI).
+      className={cn(
+        "w-full p-4 lg:p-6",
+        assistantOpen ? "max-w-4xl lg:max-w-none lg:pr-[28rem]" : "mx-auto max-w-4xl",
+      )}
+    >
       {stale && (
         <div
           className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
@@ -416,7 +693,9 @@ function PyNotebookPage() {
           onChange={(e) => setTitle(e.target.value)}
           // The table holds at most this many (20261218000000_notebook_title_max_length).
           maxLength={NAME_MAX_LENGTH}
-          className="h-9 max-w-md flex-1 text-base font-semibold"
+          // At least wide enough to read: the row wraps rather than squeezing
+          // the title to "My P" beside a starting kernel's badge (found on 8080).
+          className="h-9 min-w-[14rem] max-w-md flex-1 text-base font-semibold"
           aria-label="Notebook title"
         />
         {loadedId && <StarButton kind="notebook" id={loadedId} name={title} />}
@@ -451,7 +730,7 @@ function PyNotebookPage() {
                 </>
               ) : serverStatus === "starting" ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin" /> Starting kernel…
+                  <Loader2 className="h-3 w-3 animate-spin" /> {startPhase ?? "Starting kernel"}…
                 </>
               ) : (
                 <>
@@ -461,6 +740,17 @@ function PyNotebookPage() {
               )}
             </span>
           )}
+          <Button
+            size="sm"
+            variant={assistantOpen ? "secondary" : "outline"}
+            className="gap-1.5"
+            aria-pressed={assistantOpen}
+            // "Assistant" is the app-wide one in the top bar; this one is the notebook's.
+            title="Notebook assistant: knows your data and this notebook, and writes cells"
+            onClick={() => setAssistantOpen((o) => !o)}
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Ask AI
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -501,15 +791,30 @@ function PyNotebookPage() {
         </div>
       </div>
       <p className="mb-5 text-xs text-muted-foreground">
-        Cells run on a sandboxed server kernel — full CPython with <code>pip install</code> and the
-        real frameworks (LangChain, LangGraph, LlamaIndex). The kernel starts on your first run and
-        keeps state between cells; model and knowledge-base calls stay governed by your IAM rules,
-        budgets, and Traces.
+        Cells run on a sandboxed server kernel: full CPython with the libraries you pick in the
+        Libraries cell, and <code>pip install</code> for anything else. The kernel starts on your
+        first run and keeps state between cells; model and knowledge-base calls stay governed by
+        your IAM rules, budgets, and Traces.
       </p>
 
       {runtimeError ? (
         <div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs">
           <strong>Kernel error:</strong> {runtimeError}
+        </div>
+      ) : null}
+
+      {!cells.some((c) => c.type === "libraries") ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span>No libraries picked for this notebook.</span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1.5 text-xs"
+            onClick={addLibraries}
+          >
+            <Plus className="h-3 w-3" /> Pick libraries
+          </Button>
+          <span>They are imported when the kernel starts.</span>
         </div>
       ) : null}
 
@@ -522,9 +827,24 @@ function PyNotebookPage() {
               {/* Cell toolbar */}
               <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1">
                 <Badge variant="secondary" className="text-[10px] uppercase">
-                  {cell.type === "code" ? "Python" : "Markdown"}
+                  {cell.type === "code"
+                    ? "Python"
+                    : cell.type === "libraries"
+                      ? "Libraries"
+                      : cell.type === "sql"
+                        ? "SQL"
+                        : "Markdown"}
                 </Badge>
                 <span className="text-[10px] text-muted-foreground">#{idx + 1}</span>
+                {isParametersCell(cell) ? (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px]"
+                    title="A workflow step's parameters, or a published call's inputs, replace these values when the notebook runs as a batch"
+                  >
+                    Parameters
+                  </Badge>
+                ) : null}
                 <div className="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100">
                   {cell.type === "markdown" && (
                     <Button
@@ -538,26 +858,30 @@ function PyNotebookPage() {
                       <Pencil className="h-3 w-3" />
                     </Button>
                   )}
-                  <Button
-                    aria-label={`Move cell ${idx + 1} up`}
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 w-6 p-0"
-                    title="Move up"
-                    onClick={() => moveCell(cell.id, -1)}
-                  >
-                    <ArrowUp className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    aria-label={`Move cell ${idx + 1} down`}
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 w-6 p-0"
-                    title="Move down"
-                    onClick={() => moveCell(cell.id, 1)}
-                  >
-                    <ArrowDown className="h-3 w-3" />
-                  </Button>
+                  {cell.type !== "libraries" && (
+                    <>
+                      <Button
+                        aria-label={`Move cell ${idx + 1} up`}
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        title="Move up"
+                        onClick={() => moveCell(cell.id, -1)}
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        aria-label={`Move cell ${idx + 1} down`}
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        title="Move down"
+                        onClick={() => moveCell(cell.id, 1)}
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </Button>
+                    </>
+                  )}
                   <Button
                     aria-label={`Delete cell ${idx + 1}`}
                     size="sm"
@@ -572,7 +896,62 @@ function PyNotebookPage() {
               </div>
 
               {/* Cell body */}
-              {cell.type === "markdown" ? (
+              {cell.type === "libraries" ? (
+                <>
+                  <LibrariesCell
+                    source={cell.source}
+                    onChange={(source) => updateCell(cell.id, source)}
+                    onImport={(code) => void runInCell(cell.id, code)}
+                    kernelRunning={serverStatus === "ready"}
+                    running={output === "running"}
+                  />
+                  {output && output !== "running" ? (
+                    output.outputs.length ? (
+                      <CellOutputView items={output.outputs} durationMs={output.durationMs} />
+                    ) : (
+                      // Imports print nothing; a minute of silence at a first
+                      // start read as nothing having happened (found on 8080).
+                      <p className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
+                        Imported in {(output.durationMs / 1000).toFixed(1)} s.
+                      </p>
+                    )
+                  ) : null}
+                </>
+              ) : cell.type === "sql" ? (
+                <>
+                  <SqlCell
+                    index={idx}
+                    source={cell.source}
+                    name={cell.name ?? ""}
+                    dataSource={cell.dataSource ?? "lakehouse"}
+                    connections={connections}
+                    running={output === "running"}
+                    isDark={isDark}
+                    extensions={[cellRunKey(() => void runCell(cell)), editorTheme]}
+                    onChange={(patch) => patchCell(cell.id, patch)}
+                    onRun={() => void runCell(cell)}
+                  />
+                  {output === "running" ? (
+                    live[cell.id]?.length ? (
+                      <CellOutputView items={live[cell.id]} />
+                    ) : serverStatus === "starting" ? (
+                      <p
+                        className="flex items-center gap-1.5 border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground"
+                        role="status"
+                      >
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                        {startPhase ?? "Starting the kernel"}… A first start takes up to a minute.
+                      </p>
+                    ) : null
+                  ) : output ? (
+                    <>
+                      <CellOutputView items={output.outputs} durationMs={output.durationMs} />
+                      {missingHint(output)}
+                      {fixButton(cell, idx, output)}
+                    </>
+                  ) : null}
+                </>
+              ) : cell.type === "markdown" ? (
                 editingMd[cell.id] ? (
                   <Textarea
                     aria-label={`Markdown cell ${idx + 1}`}
@@ -626,30 +1005,32 @@ function PyNotebookPage() {
                       />
                     </div>
                   </div>
-                  {output && output !== "running" ? (
-                    <div className="border-t border-border/60 px-4 py-2.5 text-xs">
-                      {output.stdout ? (
-                        <pre className="whitespace-pre-wrap font-mono text-foreground/90">
-                          {output.stdout}
-                        </pre>
-                      ) : null}
-                      {output.result ? (
-                        <pre className="whitespace-pre-wrap font-mono text-primary">
-                          {output.result}
-                        </pre>
-                      ) : null}
-                      {output.error ? (
-                        <pre className="whitespace-pre-wrap font-mono text-destructive">
-                          {output.error}
-                        </pre>
-                      ) : null}
-                      {!output.stdout && !output.result && !output.error ? (
-                        <span className="text-muted-foreground">No output.</span>
-                      ) : null}
-                      <div className="mt-1 text-[10px] text-muted-foreground">
-                        {output.durationMs} ms
-                      </div>
-                    </div>
+                  {output === "running" ? (
+                    live[cell.id]?.length ? (
+                      <CellOutputView items={live[cell.id]} />
+                    ) : serverStatus === "starting" ? (
+                      // The first run waits for the kernel; say for what.
+                      <p
+                        className="flex items-center gap-1.5 border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground"
+                        role="status"
+                      >
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                        {startPhase ?? "Starting the kernel"}… A first start takes up to a minute.
+                      </p>
+                    ) : null
+                  ) : output ? (
+                    <>
+                      <CellOutputView
+                        items={output.outputs}
+                        durationMs={output.durationMs}
+                        streamlit={{
+                          onWidget: (id, value) => void rerunStreamlit(cell, { [id]: value }),
+                          busy: !!widgetBusy[cell.id] || serverStatus !== "ready",
+                        }}
+                      />
+                      {missingHint(output)}
+                      {fixButton(cell, idx, output)}
+                    </>
                   ) : null}
                 </>
               )}
@@ -663,6 +1044,14 @@ function PyNotebookPage() {
                   onClick={() => addCell("code", cell.id)}
                 >
                   <Plus className="h-3 w-3" /> Code
+                </button>
+                <button
+                  aria-label={`Add SQL below cell ${idx + 1}`}
+                  type="button"
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  onClick={() => addCell("sql", cell.id)}
+                >
+                  <Plus className="h-3 w-3" /> SQL
                 </button>
                 <button
                   aria-label={`Add Markdown below cell ${idx + 1}`}
@@ -682,11 +1071,29 @@ function PyNotebookPage() {
         <Button size="sm" variant="outline" className="gap-1.5" onClick={() => addCell("code")}>
           <Plus className="h-3.5 w-3.5" /> Code cell
         </Button>
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => addCell("sql")}>
+          <Plus className="h-3.5 w-3.5" /> SQL cell
+        </Button>
         <Button size="sm" variant="outline" className="gap-1.5" onClick={() => addCell("markdown")}>
           <Type className="h-3.5 w-3.5" /> Markdown cell
         </Button>
       </div>
 
+      <NotebookAssistant
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        token={() => tokenRef.current || null}
+        cells={cellsForAssistant}
+        takenNames={(targetId) =>
+          (cells ?? []).flatMap((c) =>
+            c.type === "sql" && c.id !== targetId && c.name ? [c.name] : [],
+          )
+        }
+        getFrames={kernelFrames}
+        onInsert={(proposed, opts) => void insertProposed(proposed, opts)}
+        onReplace={replaceWithProposal}
+        seed={assistantSeed}
+      />
       <PublishNotebookDialog
         open={publishOpen}
         onOpenChange={setPublishOpen}

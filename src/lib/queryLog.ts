@@ -22,6 +22,7 @@ export const QUERY_VIAS = [
   "ml",
   "replay",
   "lakehouse",
+  "notebook",
   "app",
 ] as const;
 export type QueryVia = (typeof QUERY_VIAS)[number];
@@ -38,6 +39,7 @@ export const VIA_LABEL: Record<QueryVia, string> = {
   metric: "Metric",
   data_prep: "Data prep",
   pipeline: "Pipeline",
+  notebook: "Notebook",
   sql_model: "SQL model",
   ml: "ML model",
   replay: "Replay",

@@ -35,7 +35,9 @@ import { resolveInternalOrigin } from "@/utils/internalOrigin.server";
 
 /** What a step's underlying work has come to. */
 export type StepOutcome =
-  { done: false } | { done: true; ok: true } | { done: true; ok: false; error: string };
+  | { done: false }
+  | { done: true; ok: true; output?: Record<string, unknown> }
+  | { done: true; ok: false; error: string };
 
 export type Settled = { done: true; ok: true } | { done: true; ok: false; error: string };
 
@@ -825,7 +827,7 @@ export async function pollNode(args: {
     case "notebook": {
       const { data, error } = await supabaseAdmin
         .from("notebook_runtime_sessions")
-        .select("status, error")
+        .select("status, error, result")
         .eq("id", targetRunId)
         .eq("user_id", userId)
         .maybeSingle();
@@ -834,7 +836,13 @@ export async function pollNode(args: {
       // The sandbox's own vocabulary: `error`, not `failed`, and `stopped`
       // for a session that was reaped or killed.
       if (["queued", "starting", "ready", "running"].includes(data.status)) return { done: false };
-      if (data.status === "succeeded") return { done: true, ok: true };
+      // What the notebook recorded with agentswarms.output(...), or its
+      // entrypoint's return, beside the step (2026-12-16).
+      if (data.status === "succeeded") {
+        return data.result === null || data.result === undefined
+          ? { done: true, ok: true }
+          : { done: true, ok: true, output: { result: data.result } };
+      }
       return {
         done: true,
         ok: false,

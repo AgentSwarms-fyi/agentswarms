@@ -109,6 +109,58 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-16 — Notebooks: an assistant that knows the data, notebooks as workflow steps
+
+**Why this round.** The rest of the user's ask: the rest of a notebook built
+by an assistant that knows the data and the estate, notebooks doing ETL as
+workflow steps, and the test notebook kept in the repository as an example.
+The tour notebook was driven on 8080 by hand, through the assistant, and as a
+workflow step with parameters.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A notebook step failed on `display()` | S2 | A workflow runs the notebook through `batch_runner.py`, as plain Python, so a cell's `display(df)`, which IPython gives every cell on the page, raised NameError. The runner now gives a run IPython's `display()`, which prints, so a table lands in the run's logs. |
+| `!pip install` could not run in a workflow | S2 | Found reading the runner after the above: the page tells people to `!pip install` what the image lacks, and plain Python stops at that line with a SyntaxError before the first cell. `!cmd` and `%` lines are now rewritten by IPython's own transformer, as the kernel does, and answered by a small `get_ipython()`; `%pip` installs, the display-only commands do nothing, any other `%` command stops the run and names itself. |
+| A notebook run's Logs went nowhere | S3 | The step linked to /notebooks, the workspace's front page, where no run's logs are shown; the logs were stored on the run's session and nothing read them. **Logs** now opens them in the run view, for the run's owner only. |
+| A Streamlit cell's log was a page of JSON | S3 | In a run IPython's `display(bundle, raw=True)` printed the whole bundle. The Streamlit cell prints "<Streamlit: 3 elements>", and any raw bundle prints its plain text. |
+| `lake.sql` ignored `{{name}}` | S2 | The assistant's fix sent `WHERE region = {{region_filter}}` to the engine: "syntax error at or near "{"". `lake.sql` and `connection(...).sql` now fill `{{name}}` from the calling cell, quoted, once, as a SQL cell does. |
+| The assistant read the notebook's frames from the lakehouse | S3 | It did not know `lake.sql` runs on the lakehouse only. The prompt says so, says a SQL cell's result is a frame under its name, and gives a worked example. |
+| Proposed cells changed names | S3 | The cards were read again on every render, so a SQL cell's fallback name moved (df1, then df2) as the notebook changed under it. A reply's cells are read once, when it lands. |
+| A name lost to a comma | S3 | `name=monthly,` read as `monthly,`, not a Python name, so the cell fell back to `df1`. The reader drops trailing punctuation and takes `result=` and `on=` too. |
+| The panel covered the cells | S3 | On a wide screen the fixed panel sat over the cells' right side, Fix with AI under it. With the panel open the cells keep clear of it. |
+| Two buttons named Assistant | S3 | The top bar's app-wide Assistant and the notebook's. The notebook's is **Ask AI** now. |
+| The test imitated the runner | S3 | The tour's batch test ran the code with `python -c`, which is why the NameError got through. It now runs the image's own `batch_runner.py` with only its network calls swapped. |
+
+### 2026-12-16 — Notebooks: charts, picked libraries, SQL cells, data, Streamlit
+
+**Why this round.** The user asked whether the Developer workspace notebooks
+come with numpy, pandas, matplotlib, altair and Streamlit, whether every
+library works, whether a notebook can read and write the lakehouse and data
+sources, and for SQL cells, libraries picked by clicking and Streamlit in a
+cell. Measured first, on 8080: matplotlib, altair, Streamlit, plotly,
+seaborn and polars were not in the kernel image, a cell showed text only
+(a figure read `<Figure size 640x480 with 1 Axes>`), and a notebook had no
+way to reach the lakehouse or a connection.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| Every output was text | S2 | The gateway forwarded only a display's `text/plain`. It now forwards the representations the page draws (tables, Vega-Lite, plotly, images, HTML, Markdown), capped at 4 MB each and 16 MB a cell, and says what it left out. |
+| A bare spinner for a minute | S3 | A first kernel start took 56 s with nothing said. The cell and the toolbar now say "Starting a sandbox", "Loading the kernel (12 s)", "Connecting to the kernel". |
+| pandas frames fell through to HTML | S2 | Found running the image: pandas 3 reports its classes as `pandas`, not `pandas.core.frame`, so the table formatter registered by the old name never ran. Registered under both. |
+| altair drew nothing | S2 | Outside JupyterLab altair sends only HTML that loads Vega from a CDN, which the page does not run. The kernel now adds the chart's Vega-Lite spec, which the page draws itself. |
+| NaT printed as "NaT" | S3 | pandas' NaT is a `datetime`, so it took the date branch. Empty now. |
+| The Libraries cell said nothing | S3 | A first start's imports took a minute with no word when they finished. It now says "Imported in 10.8 s." |
+| A completion list stayed open | S3 | Shift+Enter in a SQL cell ran it and left the keyword list over the output. The run key closes it. |
+| A DROP read as an empty table | S3 | "Success · 0 rows · 1 column". A statement now says "Done." or "Changed 2 rows." |
+| Chips named by their tooltip | S3 | A screen reader heard "Your lakehouse, connections, models…" for the AgentSwarms chip. Each chip now has its label as its name. |
+| A squeezed title | S3 | Beside a starting kernel's badge the title box shrank to "My P". It keeps 14 rem and the row wraps. |
+| A missing library read as a bare NameError | S3 | With Polars off, `pl` failed with no word of why. The cell now says "`pl` comes from Polars, which this notebook does not pick", with a button that picks it. |
+| Package round trip | S2 | Found in the tests: with a package listed and the helper chip off, the install line read back as the helper picked, so it could not be turned off. The install comes under its own name now. |
+
+Not fixed here, measured: the first lakehouse read after the app restarts took
+29.6 s (the engine warming up; 1.8 s warm), and a lakehouse write takes
+several seconds on this machine's disk.
+
 ### 2026-12-16 — Clarifying questions in Agent Chat, and a chip that never showed
 
 **Why this round.** The user asked for Agent Chat to ask clarifying questions

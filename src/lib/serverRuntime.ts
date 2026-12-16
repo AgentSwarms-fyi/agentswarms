@@ -7,14 +7,42 @@
 // agentic systems, and a WebAssembly interpreter cannot run LangChain et al.
 
 import { publicConfig } from "@/lib/publicConfig";
+import {
+  applyOutputMessage,
+  displayText,
+  emptyOutput,
+  errorText,
+  streamText,
+  type CellOutputItem,
+  type OutputMessage,
+  type OutputState,
+} from "@/lib/notebookOutput";
 
 /** Output of one executed cell, rendered by the notebook editor. */
 export type CellRunResult = {
+  /** Everything the cell showed, in order: printed text, tables, charts, figures, errors. */
+  outputs: CellOutputItem[];
+  /** The same, as text, for the places that want text only. */
   stdout: string;
   result: string | null;
   error: string | null;
   durationMs: number;
 };
+
+/** A run that never reached the kernel: the reason, as the cell's one output. */
+export function failedRun(error: string, durationMs = 0): CellRunResult {
+  return { outputs: [{ kind: "error", text: error }], stdout: "", result: null, error, durationMs };
+}
+
+function finished(state: OutputState, started: number): CellRunResult {
+  return {
+    outputs: state.items,
+    stdout: streamText(state.items),
+    result: displayText(state.items),
+    error: errorText(state.items),
+    durationMs: Date.now() - started,
+  };
+}
 
 export type ServerStatus = "idle" | "starting" | "ready" | "error" | "stopped";
 
@@ -28,11 +56,11 @@ type StartResp = {
 };
 
 type PendingRun = {
-  stdout: string;
-  result: string | null;
-  error: string | null;
+  state: OutputState;
   started: number;
   resolve: (r: CellRunResult) => void;
+  /** Called as outputs arrive, so a long cell shows them before it finishes. */
+  onOutput?: (items: CellOutputItem[]) => void;
 };
 
 export class ServerRuntime {
@@ -77,13 +105,17 @@ export class ServerRuntime {
   }
 
   async start(): Promise<void> {
-    this.onStatus?.("starting");
+    // Said in phases: a first start takes up to a minute (a sandbox to
+    // create, a kernel to load), and a bare spinner for that long reads as
+    // stuck (found on 8080, 2026-12-16: 56 s, no word).
+    this.onStatus?.("starting", "Starting a sandbox");
     try {
       const data = await this.call({ action: "start", notebookId: this.notebookId });
       this.sessionId = data.sessionId ?? null;
       this.token = data.sessionToken ?? null;
       this.gatewayUrl = data.gatewayUrl ?? null;
       await this.waitReady();
+      this.onStatus?.("starting", "Connecting to the kernel");
       await this.connect();
     } catch (e) {
       this.abandon();
@@ -117,7 +149,8 @@ export class ServerRuntime {
   }
 
   private async waitReady(timeoutMs = 120_000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
+    const began = Date.now();
+    const deadline = began + timeoutMs;
     while (Date.now() < deadline) {
       const data = await this.call({ action: "status", sessionId: this.sessionId });
       if (data.status === "ready") {
@@ -128,6 +161,8 @@ export class ServerRuntime {
       if (data.status === "error" || data.status === "stopped") {
         throw new Error("The runtime failed to start");
       }
+      const waited = Math.round((Date.now() - began) / 1000);
+      this.onStatus?.("starting", `Loading the kernel (${waited} s)`);
       await new Promise((r) => setTimeout(r, 1500));
     }
     throw new Error("The runtime took too long to start");
@@ -188,7 +223,7 @@ export class ServerRuntime {
   }
 
   private onMessage(ev: MessageEvent) {
-    let m: { type?: string; id?: string; text?: string; reason?: string };
+    let m: { type?: string; id?: string; reason?: string; text?: string };
     try {
       m = JSON.parse(typeof ev.data === "string" ? ev.data : "");
     } catch {
@@ -212,47 +247,45 @@ export class ServerRuntime {
     }
     const run = m.id ? this.runs.get(m.id) : undefined;
     if (!run) return;
-    if (m.type === "stream") {
-      run.stdout += m.text ?? "";
-    } else if (m.type === "result") {
-      run.result = (run.result ?? "") + (m.text ?? "");
-    } else if (m.type === "error") {
-      run.error = (run.error ? run.error + "\n" : "") + (m.text ?? "");
-    } else if (m.type === "done") {
-      run.resolve({
-        stdout: run.stdout,
-        result: run.result,
-        error: run.error,
-        durationMs: Date.now() - run.started,
-      });
+    if (m.type === "done") {
+      run.resolve(finished(run.state, run.started));
       this.runs.delete(m.id!);
+      return;
+    }
+    if (
+      m.type === "stream" ||
+      m.type === "display" ||
+      m.type === "result" ||
+      m.type === "clear" ||
+      m.type === "error"
+    ) {
+      run.state = applyOutputMessage(run.state, m as OutputMessage);
+      run.onOutput?.(run.state.items);
     }
   }
 
   private failAll(message: string) {
     for (const [id, run] of this.runs) {
-      run.resolve({
-        stdout: run.stdout,
-        result: run.result,
-        error: message,
-        durationMs: Date.now() - run.started,
-      });
+      // What the cell showed before the connection went stays, with the reason after it.
+      run.resolve(
+        finished(applyOutputMessage(run.state, { type: "error", text: message }), run.started),
+      );
       this.runs.delete(id);
     }
   }
 
-  run(code: string): Promise<CellRunResult> {
+  /**
+   * Run code on the kernel. `onOutput` sees the outputs as they arrive (a long
+   * cell's printed lines, a chart before the cell ends); the promise resolves
+   * with all of them once the kernel is idle again.
+   */
+  run(code: string, onOutput?: (items: CellOutputItem[]) => void): Promise<CellRunResult> {
     return new Promise((resolve) => {
       if (!this.ws || !this.ready || this.ws.readyState !== WebSocket.OPEN) {
-        return resolve({
-          stdout: "",
-          result: null,
-          error: "Server runtime not connected",
-          durationMs: 0,
-        });
+        return resolve(failedRun("Server runtime not connected"));
       }
       const id = crypto.randomUUID();
-      this.runs.set(id, { stdout: "", result: null, error: null, started: Date.now(), resolve });
+      this.runs.set(id, { state: emptyOutput(), started: Date.now(), resolve, onOutput });
       this.ws.send(JSON.stringify({ type: "run", id, code }));
     });
   }

@@ -1,3 +1,4 @@
+import { closeCompletion } from "@codemirror/autocomplete";
 import { Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 
@@ -16,7 +17,10 @@ export function cellRunKey(run: () => void) {
     keymap.of([
       {
         key: "Shift-Enter",
-        run: () => {
+        // A completion list open as the cell runs stayed open over its output
+        // (a SQL cell's keywords, found on 8080, 2026-12-16).
+        run: (view) => {
+          closeCompletion(view);
           run();
           return true;
         },

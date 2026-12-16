@@ -9,12 +9,13 @@
 // the platform — so IAM model rules, budgets and Traces still apply and no
 // provider key ever exists inside the sandbox.
 
+import { parseNotebookFile } from "@/lib/notebookFiles";
 import type { PyCell } from "@/lib/pythonNotebookTemplate";
 
 export type SampleNotebook = {
   slug: string;
   title: string;
-  framework: "LangChain" | "LangGraph" | "LlamaIndex" | "Agentic stack";
+  framework: "Data" | "LangChain" | "LangGraph" | "LlamaIndex" | "Agentic stack";
   description: string;
   /** ~1-line tag shown on the card. */
   tag: string;
@@ -830,7 +831,41 @@ Either way, model and knowledge access stays governed by IAM, capped by budgets,
   ]),
 };
 
-export const SAMPLE_NOTEBOOKS: SampleNotebook[] = [langchain, langgraph, llamaindex, agenticStack];
+// ─────────────────────────────────────────────────────────────────────────────
+// 0) The data notebook tour, from the repository's own example file
+// ─────────────────────────────────────────────────────────────────────────────
+// examples/notebooks/data-notebook-tour.ipynb is the notebook the notebooks'
+// SQL cells, charts, lakehouse access, Streamlit and workflow parameters were
+// tested with; read from that file, so the sample and the file are one.
+const TOUR_FILES = import.meta.glob<string>("/examples/notebooks/data-notebook-tour.ipynb", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+function tourCells(): PyCell[] {
+  const text = Object.values(TOUR_FILES)[0] ?? "";
+  const parsed = parseNotebookFile("data-notebook-tour.ipynb", text);
+  return parsed.ok ? parsed.cells.map((c, i) => ({ ...c, id: `data-tour-${i + 1}` })) : [];
+}
+
+const dataTour: SampleNotebook = {
+  slug: "data-tour",
+  title: "Data notebook tour",
+  framework: "Data",
+  description:
+    "Picked libraries, SQL cells over the notebook's frames and the lakehouse, tables and charts drawn in the page, a lakehouse write, Streamlit with live widgets, and a workflow step's parameters and outputs.",
+  tag: "SQL cells · charts · lakehouse · Streamlit",
+  cells: tourCells(),
+};
+
+export const SAMPLE_NOTEBOOKS: SampleNotebook[] = [
+  dataTour,
+  langchain,
+  langgraph,
+  llamaindex,
+  agenticStack,
+];
 
 export function getSampleNotebook(slug: string): SampleNotebook | undefined {
   return SAMPLE_NOTEBOOKS.find((n) => n.slug === slug);

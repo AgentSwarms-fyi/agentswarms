@@ -1,7 +1,7 @@
 // AgentSwarms notebook runtime gateway.
 //
 // A small, stateless websocket bridge: the browser speaks a simple JSON
-// protocol ({type:'run', id, code} → stream/result/error/done), and the gateway
+// protocol ({type:'run', id, code} → stream/display/clear/error/done), and the gateway
 // translates that to the Jupyter Kernel Gateway websocket protocol against the
 // per-session kernel. Auth is the session token (same HMAC secret as the app);
 // the kernel endpoint is looked up from the DB and ownership is enforced. Cell
@@ -14,7 +14,7 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { deriveSandboxToken, ensureKernel } from "./kernels.mjs";
 import { cellTimeoutResolver } from "./cellTimeout.mjs";
-import { errorText, plainText } from "./output.mjs";
+import { CELL_MAX_BYTES, displayBundle, errorText, plainText } from "./output.mjs";
 
 const PORT = Number(process.env.PORT || 8090);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -253,7 +253,8 @@ wss.on("connection", async (browser, req) => {
         send({ type: "done", id: m.id });
         pending.delete(msgId);
       }, limit.seconds * 1000);
-      pending.set(msgId, { browserId: m.id, timer });
+      // bytes: what the cell has shown so far, against CELL_MAX_BYTES.
+      pending.set(msgId, { browserId: m.id, timer, bytes: 0 });
       if (kernel.readyState === WebSocket.OPEN)
         kernel.send(executeRequest(msgId, jsession, m.code));
     }
@@ -273,8 +274,23 @@ wss.on("connection", async (browser, req) => {
     const c = m.content || {};
     if (t === "stream") {
       send({ type: "stream", id: p.browserId, text: plainText(c.text) });
-    } else if (t === "execute_result" || t === "display_data") {
-      send({ type: "result", id: p.browserId, text: (c.data && c.data["text/plain"]) || "" });
+    } else if (t === "execute_result" || t === "display_data" || t === "update_display_data") {
+      // What the page can draw, within the cell's budget (output.mjs).
+      const shown = displayBundle(c, CELL_MAX_BYTES - p.bytes);
+      if (shown) {
+        p.bytes += shown.bytes;
+        send({
+          type: "display",
+          id: p.browserId,
+          bundle: shown.bundle,
+          metadata: shown.metadata,
+          displayId: shown.displayId,
+          update: t === "update_display_data",
+          trimmed: shown.trimmed,
+        });
+      }
+    } else if (t === "clear_output") {
+      send({ type: "clear", id: p.browserId, wait: !!c.wait });
     } else if (t === "error") {
       // Without the terminal colour codes IPython puts in a traceback (R649).
       send({ type: "error", id: p.browserId, text: errorText(c) });

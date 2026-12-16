@@ -15,6 +15,68 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-16 — Notebooks: an assistant that knows the data, notebooks as workflow steps, the tour
+
+Driven on 8080 in an 800 px pane, hot-deployed, with the kernel image rebuilt
+as each fix landed (`notebook-runtime:notebooks-r9` at the end, tagged
+`:local`). The tour sample was forked to "Data notebook tour" and its
+parameters cell given `scratch_schema = "live_test"`, so its write cell wrote,
+read back and dropped a real table. A new workflow, "Notebook tour as a step
+(test)", was kept for review. The image's own runs: tests/unit/notebookTour.test.ts,
+tests/unit/notebookBatchRun.test.ts and tests/unit/notebookKernelLibraries.test.ts.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Developer workspace samples | The tour first | "Data notebook tour", tagged Data, first of five |
+| Tour sample, Run all | Every cell, every kind of output | 12 cells, no error: 5 tables (one the lake check, today/answer), a matplotlib image, 2 Vega-Lite charts, a plotly chart, a Streamlit cell; outputs `{'regions': 4, 'top_region': 'LATAM', 'revenue': 436681.69}` |
+| Fork, `scratch_schema = "live_test"`, Run all | Write, read back, drop | "Wrote 4 rows to live_test.notebook_tour_by_region (replace)", the 4 rows back, the table dropped |
+| Open the notebook assistant | Says what it knows | "Knows your 81 lakehouse tables, 6 connections, this notebook's cells and the kernel's frames" |
+| Ask for a SQL cell (monthly total for `region_filter`) and an altair line chart, first build | Two cells that work together | Two cards; the SQL card fell back to `df1` while the chart used `total_amount_per_month`, and turned to `df2` as cells were added (findings) |
+| Run them; Fix with AI under the failed chart | A working fix | The button sat under the open panel (finding). Closed the panel, clicked: the fix read the notebook frame with `agentswarms.lake.sql` and `{{region_filter}}`, and failed with "SQL parse error: syntax error at or near "{"" (findings) |
+| After the fixes: the same ask, kernel not started | Named cells, no clash | Toolbar button **Ask AI**; the cells sit left of the panel; SQL card "→ total_amount_per_month on Notebook data"; Insert all 2 cells, Run all: 22 cells, no error, the line chart drawn |
+| New workflow, one Notebook step on the tour; parameters `region_filter` = APJ, `top_n` = 3; Save | Saved | "Saved"; the step "Data notebook tour" on the canvas |
+| Run now, region changed to LATAM | Pinned, run | "Run with parameters" showed both; "Run started" |
+| The run, first image | Succeeds | **Failed**: `NameError: name 'display' is not defined`, in the step card (finding) |
+| Re-run, image with the fix | Succeeds with outputs | Succeeded in about 90 s; step output `result={"regions":4,"revenue":436681.69,"top_region":"LATAM"}` |
+| The step's Logs, first build | The run's logs | Opened /notebooks, the workspace's front page, with no logs on it (finding) |
+| The step's Logs, after the fix | A dialog with the run's logs | "Data notebook tour: logs": "Parameters: top_n=3, region_filter='LATAM'", "Wrote 4 rows to live_test.notebook_tour_by_region (replace).", the 4-row table `display()` printed; the Streamlit cell printed its whole JSON bundle (finding) |
+| Re-run, image r9; Logs | Readable logs | Succeeded; the logs read the parameters line, "Wrote 4 rows…", the 4-row table, "Done." (the drop) and "<Streamlit: 3 elements>", no JSON |
+
+## 2026-12-16 — Notebooks: charts, picked libraries, SQL cells, data, Streamlit
+
+Driven on 8080 in an 800 px pane, hot-deployed (the app's dist copied in) with
+the kernel image rebuilt (`notebook-runtime:notebooks-r4`, tagged `:local`)
+and the gateway rebuilt. A new notebook, "My Python notebook", was built cell
+by cell; its test tables were made in `live_test` and dropped again. The
+library matrix also ran in the image itself (tests/unit/notebookKernelLibraries.test.ts, 11 pass).
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Library check, before | What the kernel has | numpy 2.5.5, pandas 3.1.1, DuckDB, pyarrow, scikit-learn, scipy, Spark Connect, SQLAlchemy; **no** matplotlib, altair, Streamlit, plotly, seaborn, polars |
+| New notebook | Lean, libraries picked | Libraries cell (AgentSwarms, pandas, NumPy on), title, SQL cell `df1` on Lakehouse, empty Python cell |
+| Pick Altair, Matplotlib, Plotly, Polars | The import lines | "The code this runs" lists them in order |
+| Run the SQL cell (first run) | Kernel start said; a table | "Starting a sandbox…", then "Loading the kernel (2 s)"; table answer/region 42 EMEA, 7 APJ, "2 rows · 2 columns" (29.6 s cold) |
+| Same read, warm | Fast | 1.21 s in the app, 0.62 s download |
+| matplotlib | An image | 870×591 PNG shown at 435×296, after `Text(...)` |
+| altair | Drawn in the page | Bar chart via vega-embed, tooltip "region EMEA, answer 42", no CSP error |
+| plotly | Drawn in the page | Bar chart with zoom and hover; plotly.js ran under the page's CSP |
+| polars | A table | 2 rows · 2 columns |
+| SQL on Notebook data with `{{factor}}`, `{{threshold}}`, `{{region_name}}` | Values quoted | `df2`: EMEA 420 / APJ 70, label "O'Brien's region" |
+| `lake.tables()` | Readable tables | 81 tables in 8 schemas, with columns |
+| `lake.write` replace, then upsert on `region`, read back | Upsert right | AMER 5 new, APJ 71 updated, EMEA 420 kept; 3 rows |
+| Write to `no_such_schema.t`; to `live_test.t; DROP TABLE x` | Refused | "No access to schema … it doesn't exist, or nobody shared it with you"; "not a lakehouse table name" |
+| `connections()`; SQL cell on connection Lakehouse | Brokered query | 6 connections listed; `df3` EMEA 420, APJ 71 |
+| `connection("Lakehouse").write(...)` | Refused | "A notebook writes to Postgres, MySQL and SQL Server family connections; "Lakehouse" is lakehouse…" |
+| SQL cell `DROP TABLE` | Runs | First build: "Success · 0 rows" (finding); now "Done." |
+| Seaborn on with the kernel running; Polars off | Import now; off noted | Imported at once; "Polars stays loaded in the running kernel until it restarts." |
+| Package `--index-url https://evil.example/simple` | Refused, nothing installed | "A package is a PyPI name with an optional version…" |
+| Reload | Everything kept | 15 cells, SQL names df1–df4 and their sources, the picks |
+| Run all, fresh kernel, Polars off | Stops at the first error | Stopped at `pl.from_pandas` (NameError), as designed; with Polars on again 13 cells ran, the Libraries cell not twice |
+| Streamlit cell (slider, metric, columns with chart and table, select, success) | Drawn inline | All drawn, 2.5 s; "Imported in 10.8 s." on the Libraries cell |
+| Select green | Script runs again | "You picked green" |
+| Slider to 7 | Script runs again, others kept | 175 ms; Sum of squares 140, "+4", 7 rows, select still green |
+| Next cell reads `n`, `data`; CREATE/INSERT/DROP; `sm` | Variables, statements, hint | "n … 7 - rows: 7", "Done." "Changed 2 rows." "Done."; "`sm` comes from statsmodels…", Turn on → picked, the re-run returned the array |
+
 ## 2026-12-16 — The AWS guide draws each deployment
 
 Driven on 8080 after a build, on Install & deploy → AWS, in an 800 px pane.

@@ -104,7 +104,8 @@ function graphOf(value: unknown): WorkflowGraph {
 const stepTimeoutMs = (node: WorkflowNode | undefined) =>
   node?.timeoutMinutes ? node.timeoutMinutes * 60_000 : defaultStepTimeoutMs();
 
-type StepOutcomeLike = { done: false } | { done: true; ok: true } | Settled;
+type StepOutcomeLike =
+  { done: false } | { done: true; ok: true; output?: Record<string, unknown> } | Settled;
 
 // ── Starting a run ──────────────────────────────────────────────────────────
 
@@ -311,7 +312,7 @@ export async function advanceWorkflowRun(runId: string): Promise<void> {
       continue;
     }
     if (outcome.ok) {
-      await finishNode(row.id, "succeeded", null);
+      await finishNode(row.id, "succeeded", null, "output" in outcome ? outcome.output : undefined);
       byNodeId.set(row.node_id, { ...row, state: "succeeded" });
       continue;
     }
@@ -496,10 +497,21 @@ async function settleStep(
   return "failed";
 }
 
-async function finishNode(id: string, state: WorkflowNodeState, error: string | null) {
+async function finishNode(
+  id: string,
+  state: WorkflowNodeState,
+  error: string | null,
+  /** What the finished work produced, when the poll read it (a notebook's outputs). */
+  output?: Record<string, unknown>,
+) {
   const { error: writeErr } = await supabaseAdmin
     .from("workflow_node_runs")
-    .update({ state, error, finished_at: new Date().toISOString() })
+    .update({
+      state,
+      error,
+      finished_at: new Date().toISOString(),
+      ...(output ? { output: output as Json } : {}),
+    })
     .eq("id", id);
   if (writeErr) {
     // The step is over; its record is not. Left silent, the node shows as

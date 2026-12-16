@@ -138,6 +138,12 @@ export const DOCS_GROUPS: DocGroup[] = [
         parent: "/docs/notebooks",
       },
       {
+        to: "/docs/notebooks/data",
+        label: "SQL cells and data",
+        icon: Notebook,
+        parent: "/docs/notebooks",
+      },
+      {
         to: "/docs/notebooks/publishing",
         label: "Publishing and version control",
         icon: Notebook,

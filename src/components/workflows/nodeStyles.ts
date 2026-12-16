@@ -234,7 +234,9 @@ export function stepRunLink(
     case "ml_schedule":
       return { href: "/ml", label: "Logs" };
     case "notebook":
-      return { href: "/notebooks", label: "Logs" };
+      // The run view opens a notebook run's own logs in place
+      // (NotebookRunLogs.tsx); a link to /notebooks showed none of them.
+      return null;
     case "sub_workflow":
       return { href: "/workflows", label: "Run" };
     default:

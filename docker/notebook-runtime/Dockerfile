@@ -36,6 +36,17 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY requirements-nodeps.txt .
 RUN pip install --no-cache-dir --no-deps -r requirements-nodeps.txt \
     && python -c "import xgboost; assert xgboost.build_info()['USE_CUDA']; print('xgboost', xgboost.__version__, 'CUDA', xgboost.build_info().get('CUDA_VERSION'))"
+# Charts, polars and Streamlit for notebooks, in a layer of their own: adding
+# them did not download the 2.5 GB above again. --uploaded-prior-to holds what
+# they bring in to the same two-week age as the pins (move it with them).
+COPY requirements-notebook.txt .
+RUN pip install --no-cache-dir --uploaded-prior-to=2026-12-02T00:00:00Z -r requirements-notebook.txt \
+    && python -c "import matplotlib, seaborn, altair, plotly, polars, streamlit; print('notebook libraries', matplotlib.__version__, seaborn.__version__, altair.__version__, plotly.__version__, polars.__version__, streamlit.__version__)"
+# matplotlib's font list, built once here rather than at every kernel's first
+# figure (several seconds); the entrypoint copies it into the session's
+# writable config directory, which is where matplotlib looks.
+RUN MPLCONFIGDIR=/opt/agentswarms/mplconfig python -c "import matplotlib.font_manager" \
+    && chmod -R a+rX /opt/agentswarms/mplconfig
 
 # DuckDB extensions for lakehouse pipeline nodes, installed at build time into
 # a read-only directory the generated code prefers. Without this every run
@@ -50,6 +61,9 @@ COPY batch_runner.py /opt/agentswarms/batch_runner.py
 COPY mcp_runner.py /opt/agentswarms/mcp_runner.py
 COPY score_server.py /opt/agentswarms/score_server.py
 COPY bootstrap.py /opt/agentswarms/bootstrap.py
+COPY agentswarms_display.py /opt/agentswarms/agentswarms_display.py
+COPY agentswarms_streamlit.py /opt/agentswarms/agentswarms_streamlit.py
+COPY ipython_kernel_config.py /usr/local/etc/ipython/ipython_kernel_config.py
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
@@ -63,7 +77,17 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 # default runtime is NVIDIA's that hands every GPU on the node to any
 # container from the image, whether or not it asked for one. Here only the
 # device plugin, or Docker's own GPU request, decides which GPUs a sandbox gets.
+#
+# MPLCONFIGDIR: matplotlib's config and font cache, in the writable ~/.local;
+# its default, ~/.config, is on the read-only root. PLOTLY_RENDERER: a plotly
+# figure goes to the page as its JSON, which the page draws; the default would
+# send HTML whose scripts the page does not run. STREAMLIT_*: a cell's `st.*`
+# runs in the kernel, never as a server, and reports nothing home.
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    MPLCONFIGDIR=/home/runner/.local/matplotlib \
+    PLOTLY_RENDERER=plotly_mimetype \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    STREAMLIT_LOGGER_LEVEL=error \
     PYTHONPATH=/opt/agentswarms \
     PYTHONUNBUFFERED=1 \
     PIP_USER=1 \

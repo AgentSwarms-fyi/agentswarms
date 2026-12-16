@@ -11,7 +11,8 @@
 // hold the data it ran on.
 //
 // Pure: no network, no database.
-import type { NotebookCell } from "@/utils/git/notebookSource";
+import { notebookCellOf, type NotebookCell } from "@/utils/git/notebookSource";
+import { sqlCellCode } from "@/lib/notebookSqlCell";
 
 /** A notebook file over this is refused before it is parsed. */
 export const NOTEBOOK_FILE_MAX_BYTES = 2 * 1024 * 1024;
@@ -82,7 +83,7 @@ function parsePercent(path: string, text: string): ParsedNotebookFile {
   }
   let title: string | null = null;
   const cells: NotebookCell[] = [];
-  let current: { type: "markdown" | "code"; lines: string[] } | null = null;
+  let current: { type: NotebookCell["type"]; lines: string[] } | null = null;
   const flush = () => {
     if (!current) return;
     const raw = current.lines.join("\n");
@@ -94,7 +95,7 @@ function parsePercent(path: string, text: string): ParsedNotebookFile {
             .join("\n")
         : raw;
     const source = text.replace(/^\n+|\s+$/g, "");
-    if (source.trim() !== "") cells.push({ type: current.type, source });
+    if (source.trim() !== "") cells.push(notebookCellOf(current.type, source));
     current = null;
   };
   for (const line of lines) {
@@ -102,7 +103,16 @@ function parsePercent(path: string, text: string): ParsedNotebookFile {
     if (m) {
       flush();
       const rest = (m[1] ?? "").trim();
-      current = { type: /^\[(markdown|md)\]/i.test(rest) ? "markdown" : "code", lines: [] };
+      current = {
+        type: /^\[(markdown|md)\]/i.test(rest)
+          ? "markdown"
+          : /^\[libraries\]/i.test(rest)
+            ? "libraries"
+            : /^\[sql\]/i.test(rest)
+              ? "sql"
+              : "code",
+        lines: [],
+      };
       continue;
     }
     if (current) current.lines.push(line);
@@ -117,7 +127,14 @@ function parsePercent(path: string, text: string): ParsedNotebookFile {
 
 // ── Jupyter ─────────────────────────────────────────────────────────────
 
-type IpynbCell = { cell_type?: unknown; source?: unknown };
+type IpynbCell = {
+  cell_type?: unknown;
+  source?: unknown;
+  metadata?: { agentswarms?: { kind?: unknown } };
+};
+
+/** A notebook's own cell kinds, kept in a Jupyter cell's metadata. */
+const IPYNB_KINDS = new Set(["libraries", "sql"]);
 
 function parseIpynb(path: string, text: string): ParsedNotebookFile {
   let nb: { nbformat?: unknown; cells?: unknown; metadata?: { title?: unknown } };
@@ -142,7 +159,13 @@ function parseIpynb(path: string, text: string): ParsedNotebookFile {
     const trimmed = source.replace(/\s+$/, "");
     if (!trimmed.trim()) continue;
     // A raw cell is text nobody runs: kept, as markdown.
-    cells.push({ type: c.cell_type === "code" ? "code" : "markdown", source: trimmed });
+    const kind = c.metadata?.agentswarms?.kind;
+    const own = c.cell_type === "code" && typeof kind === "string" && IPYNB_KINDS.has(kind);
+    cells.push(
+      own
+        ? notebookCellOf(kind as NotebookCell["type"], trimmed)
+        : { type: c.cell_type === "code" ? "code" : "markdown", source: trimmed },
+    );
   }
   const metaTitle = typeof nb.metadata?.title === "string" ? nb.metadata.title.trim() : "";
   const heading = cells.find((c) => c.type === "markdown")?.source.match(/^#\s+(.+)$/m)?.[1];
@@ -167,17 +190,19 @@ export function cellsToIpynb(cells: NotebookCell[], meta: { title: string }): st
     return parts.map((l, i) => (i < parts.length - 1 ? `${l}\n` : l)).filter((l) => l !== "");
   };
   const doc = {
+    // A Libraries cell is an ordinary code cell to Jupyter (its import
+    // lines run there as they do here), marked so it reads back as one.
     cells: cells.map((c, i) =>
-      c.type === "code"
-        ? {
+      c.type === "markdown"
+        ? { cell_type: "markdown", id: `cell-${i + 1}`, metadata: {}, source: lines(c.source) }
+        : {
             cell_type: "code",
             execution_count: null,
             id: `cell-${i + 1}`,
-            metadata: {},
+            metadata: c.type === "code" ? {} : { agentswarms: { kind: c.type } },
             outputs: [],
-            source: lines(c.source),
-          }
-        : { cell_type: "markdown", id: `cell-${i + 1}`, metadata: {}, source: lines(c.source) },
+            source: lines(c.type === "sql" ? sqlCellCode(c) : c.source),
+          },
     ),
     metadata: {
       kernelspec: { display_name: "Python 3", language: "python", name: "python3" },

@@ -26,6 +26,14 @@ user_site="$(python -P -c 'import site; print(site.getusersitepackages())' 2>/de
   && [ -n "$user_site" ] && mkdir -p "$user_site" 2>/dev/null || true
 unset user_site
 
+# matplotlib's font list, built into the image, put where matplotlib looks
+# (MPLCONFIGDIR, under the writable ~/.local), so a session's first figure
+# does not spend seconds scanning fonts. Best effort, like the user site.
+if [ -n "${MPLCONFIGDIR:-}" ] && [ -d /opt/agentswarms/mplconfig ]; then
+  mkdir -p "$MPLCONFIGDIR" 2>/dev/null \
+    && cp /opt/agentswarms/mplconfig/fontlist-*.json "$MPLCONFIGDIR"/ 2>/dev/null || true
+fi
+
 if [ "${NB_MODE:-interactive}" = "batch" ]; then
   exec python /opt/agentswarms/batch_runner.py
 fi

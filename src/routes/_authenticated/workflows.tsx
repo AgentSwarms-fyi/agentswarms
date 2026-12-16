@@ -85,6 +85,7 @@ import { feedTriggerOf, type FeedNote, type FeedTrigger } from "@/lib/workflowFe
 import { StepInspector } from "@/components/workflows/StepInspector";
 import { WorkflowPalette } from "@/components/workflows/WorkflowPalette";
 import { KIND_STYLE, stepRunLink } from "@/components/workflows/nodeStyles";
+import { NotebookRunLogsButton } from "@/components/workflows/NotebookRunLogs";
 import { useAuth } from "@/hooks/use-auth";
 import { recordOpened } from "@/hooks/use-object-marks";
 import { usePageIntent } from "@/hooks/use-page-intent";
@@ -1008,6 +1009,7 @@ function WorkflowsPage() {
                 {openRun ? (
                   <RunDetail
                     detail={openRun}
+                    getToken={() => tokenRef.current}
                     onCancel={async () => {
                       const res = await cancelFn({
                         data: { accessToken: token, runId: openRun.run.id },
@@ -1639,10 +1641,12 @@ function SettingsDialog({
 
 function RunDetail({
   detail,
+  getToken,
   onCancel,
   onRerun,
 }: {
   detail: { run: WorkflowRunDto; nodes: WorkflowNodeRunDto[] };
+  getToken: () => string;
   onCancel: () => void;
   onRerun: (fromFailed: boolean) => void;
 }) {
@@ -1718,6 +1722,13 @@ function RunDetail({
               </p>
             ) : null}
             {n.error ? <p className="mt-0.5 text-destructive">{n.error}</p> : null}
+            {n.kind === "notebook" && n.target_run_id ? (
+              <NotebookRunLogsButton
+                sessionId={String(n.target_run_id)}
+                stepLabel={n.label}
+                getToken={getToken}
+              />
+            ) : null}
             {link ? (
               <a
                 href={link.href}

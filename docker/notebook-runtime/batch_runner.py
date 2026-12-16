@@ -101,6 +101,114 @@ def _jsonable(v):
         return str(v)
 
 
+# Line magics that only shape what the page shows: in a run they do nothing.
+_QUIET_MAGICS = {"matplotlib", "config", "load_ext", "autoreload"}
+
+
+def _expand(cmd, depth=2):
+    """`!echo {name}` with the cell's variables filled in, as IPython does it."""
+    try:
+        from IPython.utils.text import DollarFormatter
+
+        frame = sys._getframe(depth)
+        ns = dict(frame.f_globals)
+        ns.update(frame.f_locals)
+        return DollarFormatter().vformat(cmd, args=[], kwargs=ns)
+    except Exception:  # noqa: BLE001 — IPython falls back to the raw text too
+        return cmd
+
+
+class _RunShell:
+    """get_ipython() in a batch run: enough for the !cmd and %pip lines notebooks use.
+
+    FOUND ON 8080 (notebooks, as a workflow step): the page tells people to
+    `!pip install` what the image lacks, and this runner compiled the notebook
+    as plain Python, so such a notebook stopped with a SyntaxError before its
+    first cell. _ipython_syntax() rewrites those lines as the kernel does
+    (`get_ipython().system(...)`, `.getoutput(...)`, `.run_line_magic(...)`),
+    and this answers them, with their output in the run's logs.
+    """
+
+    def system(self, cmd):
+        import subprocess
+
+        done = subprocess.run(_expand(cmd), shell=True, capture_output=True, text=True)
+        sys.stdout.write(done.stdout)
+        sys.stdout.write(done.stderr)
+
+    def getoutput(self, cmd, split=True, depth=0):
+        import subprocess
+
+        done = subprocess.run(_expand(cmd), shell=True, capture_output=True, text=True)
+        text = done.stdout + done.stderr
+        return text.splitlines() if split else text
+
+    def run_line_magic(self, magic_name, line, _stack_depth=1):
+        if magic_name == "pip":
+            import shlex
+
+            return self.system(f"{shlex.quote(sys.executable)} -m pip {line}")
+        if magic_name in _QUIET_MAGICS:
+            return None
+        raise RuntimeError(
+            f"%{magic_name} works only on the notebook's page, not in a workflow or API run. "
+            "Take it out of the notebook, or do the same in Python."
+        )
+
+    def run_cell_magic(self, magic_name, line, cell):
+        raise RuntimeError(
+            f"%%{magic_name} works only on the notebook's page, not in a workflow or API run. "
+            "Take it out of the notebook, or do the same in Python."
+        )
+
+
+def _ipython_syntax(code):
+    """The notebook's !cmd and %magic lines as calls, rewritten as the kernel rewrites them.
+
+    IPython's transformer reads tokens, so a `%` or `!` inside a string (a SQL
+    cell's text) is left alone, exactly as on the page.
+    """
+    try:
+        from IPython.core.inputtransformer2 import TransformerManager
+
+        return TransformerManager().transform_cell(code)
+    except Exception:  # noqa: BLE001 — plain Python compiles as it is
+        return code
+
+
+def _namespace():
+    """The names a notebook's cells may use without importing them.
+
+    FOUND ON 8080 (notebooks, as a workflow step): `display(df)` ran in the
+    editor, where IPython gives every cell `display`, and the same notebook
+    failed as a workflow step with NameError, since this runner is plain
+    Python. Outside a kernel IPython's own display() prints what it is given,
+    so the table lands in the run's logs.
+    """
+    ns = {"__name__": "__main__"}
+    try:
+        from IPython.display import display as _ipython_display
+    except Exception:  # noqa: BLE001 — an image without IPython still runs
+
+        def _ipython_display(*objs, **_kwargs):
+            print(*objs)
+
+    def display(*objs, raw=False, **kwargs):
+        # display(bundle, raw=True) hands over a dict of representations;
+        # printed whole it is a page of JSON. Its plain-text form is what a
+        # log can show.
+        if raw:
+            objs = tuple(
+                o.get("text/plain", "") if isinstance(o, dict) else o for o in objs
+            )
+        return _ipython_display(*objs, **kwargs)
+
+    ns["display"] = display
+    shell = _RunShell()
+    ns["get_ipython"] = lambda: shell
+    return ns
+
+
 async def _run(compiled, ns):
     coro = eval(compiled, ns)  # exec-mode code object; returns a coroutine if it awaits
     if inspect.isawaitable(coro):
@@ -161,10 +269,17 @@ def main():
         streamer = threading.Thread(target=_stream_logs, args=(buf, stop), daemon=True)
         streamer.start()
     try:
-        code = fetch_source()
-        ns = {"__name__": "__main__"}
+        code = _ipython_syntax(fetch_source())
+        ns = _namespace()
         compiled = compile(code, "<notebook>", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
         result = asyncio.run(_run(compiled, ns))
+        # With no entrypoint answering, the run's result is what it recorded
+        # with agentswarms.output(...): a workflow step shows it.
+        if result is None:
+            helper = sys.modules.get("agentswarms")
+            recorded = getattr(helper, "_OUTPUTS", None) if helper else None
+            if recorded:
+                result = dict(recorded)
         stop.set()
         sys.stdout, sys.stderr = real_stdout, real_stderr
         post_result("succeeded", result=_jsonable(result), logs=buf.getvalue())

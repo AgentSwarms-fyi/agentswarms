@@ -33,19 +33,19 @@ because it is about the graph rather than about any one system.
 
 ### Work
 
-| Kind                | What it starts                                                                                    | How it is watched                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `pipeline`          | `startEtlRun(pipeline, "chain", params)`                                                          | polls `etl_runs.status`                                                                          |
-| `sql_models`        | `buildSqlModels({ selected, trigger: "chain" })`                                                  | polls `sql_model_runs.status`                                                                    |
-| `sql`               | `runLakehouseStatement(userId, sql)`                                                              | detached; settles its own step                                                                   |
-| `prep_flow`         | `refreshPrepFlowServer(flowId)`                                                                   | detached                                                                                         |
-| `ml_schedule`       | `runMlSchedule(schedule, "workflow")`                                                             | polls `ml_training_jobs` or `ml_predictions`, by the schedule's `kind`                           |
-| `ml_promote`        | the model's newest ready version into production, through its approval gate (R542)                | at once on a model without approvers; else polls the request until the version **is** production |
-| `ml_deploy`         | `ensureDeployment` on the production version, or `setCandidate` (canary or shadow) for the newest | detached; settles when the endpoint can score                                                    |
-| `notebook`          | `startSession({ kind: "batch" })`                                                                 | polls `notebook_runtime_sessions.status`                                                         |
-| `swarm`             | `executeSwarmServer(...)` on the **published** graph                                              | detached                                                                                         |
-| `dashboard_refresh` | `refreshDashboardServer(dashboardId)`                                                             | detached                                                                                         |
-| `data_monitor`      | `runDataMonitor(monitor, "pipeline")`                                                             | detached                                                                                         |
+| Kind                | What it starts                                                                                    | How it is watched                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline`          | `startEtlRun(pipeline, "chain", params)`                                                          | polls `etl_runs.status`                                                                                                                                       |
+| `sql_models`        | `buildSqlModels({ selected, trigger: "chain" })`                                                  | polls `sql_model_runs.status`                                                                                                                                 |
+| `sql`               | `runLakehouseStatement(userId, sql)`                                                              | detached; settles its own step                                                                                                                                |
+| `prep_flow`         | `refreshPrepFlowServer(flowId)`                                                                   | detached                                                                                                                                                      |
+| `ml_schedule`       | `runMlSchedule(schedule, "workflow")`                                                             | polls `ml_training_jobs` or `ml_predictions`, by the schedule's `kind`                                                                                        |
+| `ml_promote`        | the model's newest ready version into production, through its approval gate (R542)                | at once on a model without approvers; else polls the request until the version **is** production                                                              |
+| `ml_deploy`         | `ensureDeployment` on the production version, or `setCandidate` (canary or shadow) for the newest | detached; settles when the endpoint can score                                                                                                                 |
+| `notebook`          | `startSession({ kind: "batch" })`, the run's parameters in `inputs.params`                        | polls `notebook_runtime_sessions.status`; on success the run's `result` (what the notebook recorded with `agentswarms.output(...)`) becomes the step's output |
+| `swarm`             | `executeSwarmServer(...)` on the **published** graph                                              | detached                                                                                                                                                      |
+| `dashboard_refresh` | `refreshDashboardServer(dashboardId)`                                                             | detached                                                                                                                                                      |
+| `data_monitor`      | `runDataMonitor(monitor, "pipeline")`                                                             | detached                                                                                                                                                      |
 
 ### Reaching outside
 
@@ -395,11 +395,15 @@ characters of the run id to correlate against.
 | `pipeline`     | `/etl`                                                     |
 | `sql_models`   | `/sql-models`                                              |
 | `ml_schedule`  | `/ml`                                                      |
-| `notebook`     | `/notebooks`                                               |
+| `notebook`     | **Logs** opens the run's own logs in the run view          |
 | `sub_workflow` | `/workflows`                                               |
 
-Only a swarm run has a page of its own today; the rest link to the page that
-owns the run rather than to a route that would 404. Detached work (a SQL
+Only a swarm run has a page of its own today, and a notebook run's logs open
+in place: what its cells printed and what `display()` showed, and its error,
+read from the run's session for its owner only
+(`src/utils/notebookRunLogs.functions.ts`). Until then the step linked to
+`/notebooks`, where no run's logs are shown (found on 8080). The rest link to
+the page that owns the run rather than to a route that would 404. Detached work (a SQL
 statement, a prep flow, a dashboard refresh, a data monitor) never had a run
 row to point at, so those steps show their output inline instead.
 

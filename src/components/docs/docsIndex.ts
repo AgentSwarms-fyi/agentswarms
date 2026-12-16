@@ -5339,6 +5339,77 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ]
   },
   {
+    "route": "/docs/notebooks/data",
+    "title": "Developer workspace · SQL cells and data",
+    "description": "SQL cells on the lakehouse, a connection or the notebook's own frames, and reading and writing the lakehouse and your connections from Python, as you.",
+    "terms": [
+      "\"10\"",
+      "\"true\"",
+      "%autoreload",
+      "%config",
+      "%load_ext",
+      "%matplotlib",
+      "%pip",
+      ".ipynb",
+      ".py",
+      "append",
+      "class",
+      "daily_sales",
+      "df1",
+      "display()",
+      "inputs",
+      "key",
+      "lake.sql",
+      "lake.write",
+      "orders",
+      "pd",
+      "replace",
+      "upsert"
+    ],
+    "headings": [
+      {
+        "id": "data-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "sql-cells",
+        "text": "SQL cells",
+        "level": 2
+      },
+      {
+        "id": "reading",
+        "text": "Reading from Python",
+        "level": 2
+      },
+      {
+        "id": "writing",
+        "text": "Writing",
+        "level": 2
+      },
+      {
+        "id": "rules",
+        "text": "What a notebook may reach",
+        "level": 2
+      },
+      {
+        "id": "assistant",
+        "text": "The notebook assistant",
+        "level": 2
+      },
+      {
+        "id": "in-workflows",
+        "text": "In workflows and published calls",
+        "level": 2
+      },
+      {
+        "id": "tour",
+        "text": "The data notebook tour",
+        "level": 2
+      }
+    ]
+  },
+  {
     "route": "/docs/notebooks/publishing",
     "title": "Developer workspace · Publishing and version control",
     "description": "Publishing a notebook as an API that your own systems call, and keeping notebooks in Git: committing, and opening notebooks from your repository.",
@@ -5397,8 +5468,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       ".env.example",
       ".github.io",
+      ".ipynb",
       ".pth",
       "192.168.1.10",
+      "IPython.display.HTML",
+      "Markdown(...)",
       "NOTEBOOK_CELL_TIMEOUT_SECONDS",
       "NOTEBOOK_CRON_TOKEN",
       "NOTEBOOK_GATEWAY_URL",
@@ -5408,25 +5482,78 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "NOTEBOOK_RUNTIME_SECRET",
       "PIP_USER=1",
       "SWARM_RUN_TIMEOUT_MS",
+      "agentswarms",
+      "alt",
+      "altair_chart",
+      "area_chart",
+      "bar_chart",
       "build-essential",
+      "button",
+      "caption",
       "chat",
+      "checkbox",
+      "clear_output()",
+      "code",
+      "color_picker",
+      "columns",
+      "dataframe",
+      "date_input",
       "deploy/aws",
       "docker/notebook-runtime/requirements.txt",
       "duckdb.org",
+      "error",
+      "expander",
       "false",
       "files.pythonhosted.org",
       "github.com",
       "github.io",
+      "header",
+      "image",
+      "info",
       "inputs",
+      "ipywidgets",
+      "json",
       "kb_ids=[…]",
+      "line_chart",
+      "markdown",
       "max_tokens=",
       "messages=",
+      "metric",
+      "multiselect",
+      "number_input",
+      "pandas-gbq[tqdm]>=0.20",
+      "pd",
+      "plotly_chart",
+      "plt.show()",
       "pypi.org",
+      "pyplot",
+      "radio",
+      "rich==13.9.4",
       "run_swarm",
       "s3.eu-west-1.amazonaws.com",
+      "sales",
+      "scatter_chart",
+      "select_slider",
+      "selectbox",
+      "sidebar",
+      "slider",
+      "st",
+      "st.*",
+      "success",
       "system=",
+      "table",
+      "tabs",
       "temperature=",
+      "text_area",
+      "text_input",
+      "title",
+      "toggle",
+      "top",
       "true",
+      "update()",
+      "vega_lite_chart",
+      "warning",
+      "write",
       "~/.local"
     ],
     "headings": [
@@ -5438,6 +5565,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "how-cells-run",
         "text": "How cells run",
+        "level": 2
+      },
+      {
+        "id": "streamlit",
+        "text": "Streamlit in a cell",
+        "level": 2
+      },
+      {
+        "id": "libraries-cell",
+        "text": "Picking libraries",
+        "level": 2
+      },
+      {
+        "id": "outputs",
+        "text": "What a cell shows",
         "level": 2
       },
       {

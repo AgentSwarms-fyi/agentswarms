@@ -1,3 +1,7 @@
+import { parseLibrariesCode } from "@/lib/notebookLibraries";
+import { sqlCellCode } from "@/lib/notebookSqlCell";
+import { streamlitCellCode, usesStreamlit } from "@/lib/notebookStreamlit";
+
 /**
  * Whether a notebook defines the function a published key calls (R675).
  *
@@ -14,18 +18,66 @@
  * exec) is let through, and the run behaves as it always did.
  */
 
-/** The code the runner executes: every code cell, in order. */
+/**
+ * A notebook's parameters cell: a Python cell that begins `# parameters`,
+ * holding the parameters with their defaults. In a batch run the caller's
+ * values replace them right after it (agentswarms.apply_parameters).
+ */
+export function isParametersCell(cell: { type: string; source: string }): boolean {
+  return cell.type === "code" && /^\s*#\s*parameters\b/i.test(cell.source);
+}
+
+const APPLY_PARAMETERS = "import agentswarms as _as_params\n_as_params.apply_parameters(globals())";
+
+/** Cell kinds whose source is Python the runner executes. */
+const RUNS_AS_CODE = new Set(["code", "libraries"]);
+
+/**
+ * The Python one cell runs as: its own source, a SQL cell's call, or a
+ * Streamlit cell's run through the in-kernel runner (`streamlit`: the
+ * notebook picks Streamlit in its Libraries cell).
+ */
+export function cellCode(
+  cell: { id?: string; type: string; source: string; name?: string; dataSource?: string },
+  opts: { streamlit?: boolean } = {},
+): string {
+  if (cell.type === "sql") return sqlCellCode(cell);
+  if (cell.type === "code" && usesStreamlit(cell.source, !!opts.streamlit)) {
+    return streamlitCellCode(cell);
+  }
+  // Interactive runs have no inputs, so this changes nothing there.
+  if (isParametersCell(cell)) return `${cell.source}\n${APPLY_PARAMETERS}`;
+  return cell.source;
+}
+
+/** Whether a notebook's Libraries cell picks Streamlit. */
+export function picksStreamlit(cells: unknown): boolean {
+  if (!Array.isArray(cells)) return false;
+  const libs = cells.find(
+    (c): c is { type: string; source: string } =>
+      !!c && typeof c === "object" && (c as { type?: unknown }).type === "libraries",
+  );
+  return !!libs && parseLibrariesCode(String(libs.source ?? "")).libraries.includes("streamlit");
+}
+
+/**
+ * The code the runner executes: the Libraries cell's imports and every code
+ * cell, in order, so a batch run (a workflow step, a published call) starts
+ * with the same libraries as the notebook does on the page.
+ */
 export function notebookCode(cells: unknown): string {
   if (!Array.isArray(cells)) return "";
+  const streamlit = picksStreamlit(cells);
   return cells
     .filter(
       (c): c is { type: string; source: string } =>
         !!c &&
         typeof c === "object" &&
-        (c as { type?: unknown }).type === "code" &&
+        (RUNS_AS_CODE.has(String((c as { type?: unknown }).type)) ||
+          (c as { type?: unknown }).type === "sql") &&
         typeof (c as { source?: unknown }).source === "string",
     )
-    .map((c) => c.source)
+    .map((c) => cellCode(c, { streamlit }))
     .join("\n\n");
 }
 

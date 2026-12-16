@@ -7,13 +7,43 @@
 // Jupytext, VS Code and PyCharm use) — a reviewer sees a real Python diff, and
 // the file still round-trips back into cells for a restore.
 //
-// Pure module (no `.server` suffix, no imports) so the format rules are
-// unit-testable — `.server.ts` files are import-protected.
+// Pure module (no `.server` suffix, only pure imports) so the format rules
+// are unit-testable — `.server.ts` files are import-protected.
+import { parseSqlCellCode, sqlCellCode } from "@/lib/notebookSqlCell";
 
-export type NotebookCell = { id?: string; type: "markdown" | "code"; source: string };
+/**
+ * A cell's kind. `libraries` is the notebook's Libraries cell: its source is
+ * the import lines its chips stand for (src/lib/notebookLibraries.ts), so it
+ * runs as code anywhere code runs. `sql` is a SQL cell: its source is the SQL,
+ * `name` the variable its result takes and `dataSource` where it runs
+ * (src/lib/notebookSqlCell.ts); in a file it is the Python it runs as.
+ */
+export type NotebookCellKind = "markdown" | "code" | "libraries" | "sql";
+
+export type NotebookCell = {
+  id?: string;
+  type: NotebookCellKind;
+  source: string;
+  /** A SQL cell's result name. */
+  name?: string;
+  /** Where a SQL cell runs: lakehouse, notebook or connection:<name>. */
+  dataSource?: string;
+};
 
 const CODE_MARKER = "# %%";
 const MD_MARKER = "# %% [markdown]";
+const LIBRARIES_MARKER = "# %% [libraries]";
+const SQL_MARKER = "# %% [sql]";
+
+/**
+ * A cell read from a file as the kind its marker says. A SQL cell whose code
+ * is not the Python a SQL cell runs as (edited by hand) is kept as code.
+ */
+function cellOf(type: NotebookCellKind, source: string): NotebookCell {
+  if (type !== "sql") return { type, source };
+  const sql = parseSqlCellCode(source);
+  return sql ? { type: "sql", ...sql } : { type: "code", source };
+}
 
 /** Filesystem-safe component built from a notebook title. */
 export function notebookSlug(title: string): string {
@@ -72,9 +102,10 @@ export function notebookToScript(
   // which is what keeps "uncommitted changes" honest right after a restore.
   const body = cells.map((c) => {
     const source = c.source.replace(/\s+$/, "");
-    return c.type === "markdown"
-      ? `${MD_MARKER}\n${commentBlock(source)}`
-      : `${CODE_MARKER}\n${source}`;
+    if (c.type === "markdown") return `${MD_MARKER}\n${commentBlock(source)}`;
+    if (c.type === "libraries") return `${LIBRARIES_MARKER}\n${source}`;
+    if (c.type === "sql") return `${SQL_MARKER}\n${sqlCellCode({ ...c, source })}`;
+    return `${CODE_MARKER}\n${source}`;
   });
 
   return `${[header, ...body].join("\n\n").replace(/\s+$/, "")}\n`;
@@ -87,7 +118,7 @@ export function notebookToScript(
 export function scriptToCells(script: string): NotebookCell[] {
   const lines = script.replace(/\r\n/g, "\n").split("\n");
   const cells: NotebookCell[] = [];
-  let current: { type: "markdown" | "code"; lines: string[] } | null = null;
+  let current: { type: NotebookCellKind; lines: string[] } | null = null;
 
   const flush = () => {
     if (!current) return;
@@ -99,7 +130,7 @@ export function scriptToCells(script: string): NotebookCell[] {
       "",
     );
     // A trailing marker with nothing after it is not a cell.
-    if (text.trim() !== "") cells.push({ type: current.type, source: text });
+    if (text.trim() !== "") cells.push(cellOf(current.type, text));
     current = null;
   };
 
@@ -108,6 +139,12 @@ export function scriptToCells(script: string): NotebookCell[] {
     if (trimmed === MD_MARKER) {
       flush();
       current = { type: "markdown", lines: [] };
+    } else if (trimmed === LIBRARIES_MARKER) {
+      flush();
+      current = { type: "libraries", lines: [] };
+    } else if (trimmed === SQL_MARKER) {
+      flush();
+      current = { type: "sql", lines: [] };
     } else if (trimmed === CODE_MARKER) {
       flush();
       current = { type: "code", lines: [] };
@@ -118,6 +155,8 @@ export function scriptToCells(script: string): NotebookCell[] {
   flush();
   return cells;
 }
+
+export { cellOf as notebookCellOf };
 
 /**
  * FNV-1a over the rendered script — a cheap "has this changed since the last

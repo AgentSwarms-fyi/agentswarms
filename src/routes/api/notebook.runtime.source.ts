@@ -225,7 +225,7 @@ async function handle(request: Request): Promise<Response> {
 
   const { data: session } = await supabaseAdmin
     .from("notebook_runtime_sessions")
-    .select("notebook_id, mcp_app_id, etl_run_id, entrypoint, inputs")
+    .select("notebook_id, mcp_app_id, etl_run_id, entrypoint, inputs, kind")
     .eq("id", claims.sid)
     .eq("user_id", claims.sub)
     .maybeSingle();
@@ -450,6 +450,36 @@ async function handle(request: Request): Promise<Response> {
         return json(503, { error: (e as Error).message });
       }
       return "error" in out ? json(404, out) : json(200, out);
+    }
+  }
+
+  // A notebook's own data calls (nb_*): its lakehouse and connections, as its
+  // owner (notebookRuntime/notebookData.server). Only a notebook's kernel
+  // asks: an interactive or batch session that no ETL run, ML job, query or
+  // MCP server owns. Those returned above, or are refused here, so none of
+  // them can reach past what it declared.
+  if (
+    session &&
+    !session.mcp_app_id &&
+    (session.kind === "interactive" || session.kind === "batch")
+  ) {
+    let body: Record<string, unknown> = {};
+    try {
+      const raw = (await request.json()) as unknown;
+      if (raw && typeof raw === "object" && !Array.isArray(raw))
+        body = raw as Record<string, unknown>;
+    } catch {
+      /* no body: the notebook's code, below */
+    }
+    const part = typeof body.part === "string" ? body.part : "";
+    if (part.startsWith("nb_")) {
+      const nb = await import("@/utils/notebookRuntime/notebookData.server");
+      if (!nb.NOTEBOOK_DATA_PARTS.has(part)) return json(400, { error: `Unknown part ${part}` });
+      const out = await nb.notebookDataPart(part, body, {
+        sessionId: claims.sid,
+        userId: claims.sub,
+      });
+      return json(out.status, out.body);
     }
   }
 
