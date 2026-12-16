@@ -166,8 +166,10 @@ function sourceFiles(dir: string): string[] {
 
 describe("where a password is changed", () => {
   it("nowhere but changePassword, and the reset link that proves who it is", () => {
+    // Forward slashes on every platform: join() gives backslashes on Windows.
     const changing = sourceFiles("src")
       .filter((f) => /\.auth\.updateUser\(\{[^}]*\bpassword\b/.test(read(f)))
+      .map((f) => f.split("\\").join("/"))
       .sort();
     expect(changing).toEqual(["src/lib/changePassword.ts", "src/routes/reset-password.tsx"]);
   });
