@@ -1,15 +1,42 @@
-import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { deleteMyAccount } from "@/lib/account.functions";
+import { EMAIL_MAX_LENGTH, authErrorMessage, newEmailProblem } from "@/lib/accountSecurity";
 import { monthStartIso, mySpendSince } from "@/lib/budgetSpendClient";
+import { PASSWORD_CHANGE_NOTE, changePassword } from "@/lib/changePassword";
+import { reportFailure } from "@/lib/silentFailureNet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { KeyRound, Mail, ShieldCheck, DollarSign, ArrowRight } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { confirmAsk } from "@/components/ui/confirm-dialog";
+import {
+  AlertTriangle,
+  ArrowRight,
+  DollarSign,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ProfileSettingsPanel } from "@/components/settings/ProfileSettingsPanel";
 
@@ -93,47 +120,113 @@ function UsageSummaryCard() {
 }
 
 /**
- * Account tab: profile (delegated to ProfileSettingsPanel), password,
- * sign-in method, and a usage snapshot. Email change and full account
- * deletion stay on /account — rarer, higher-stakes actions that deserve
- * their own page rather than living in this quick-access panel.
+ * Settings → Account: everything about your own account, in one place. The
+ * profile (ProfileSettingsPanel), how you sign in, the password and the email,
+ * this month's usage, signing out, and deleting the account. (There was an
+ * Account page at /account with the same controls; it now opens this tab.)
  */
 export function AccountSettingsPanel() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  // Set once the account is deleted, so the way out does not ask about the
+  // profile form's unsaved edits (R282).
+  const accountGoneRef = useRef(false);
+  const callDelete = useServerFn(deleteMyAccount);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
 
   const providerLabel = authProviderLabel(user);
-  const isEmailAuth = providerLabel === "Email & password";
+  // A company's sign-in (SSO) owns the password and the email: Supabase Auth
+  // refuses to change either. An account made with Google or GitHub has no
+  // password yet, so there is no current one to ask for.
+  const ssoManaged = !!user?.is_sso_user;
+  const hasPassword = !!user?.identities?.some((i) => i.provider === "email");
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match");
-      return;
-    }
+    if (!user?.email || pwLoading) return;
     setPwLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
-      toast.success("Password changed");
-      setNewPassword("");
-      setConfirmPassword("");
+      const problem = await changePassword({
+        email: user.email,
+        hasPassword,
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      });
+      if (problem) toast.error(problem);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update password");
+      reportFailure("change your password", err);
     } finally {
       setPwLoading(false);
     }
   };
 
+  const handleEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (emailLoading) return;
+    const problem = newEmailProblem(newEmail, user?.email);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    const email = newEmail.trim();
+    setEmailLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ email });
+      if (error) throw error;
+      // Supabase Auth's "secure email change" (on by default) also mails the
+      // current address, and the change waits for both links.
+      toast.success(
+        `Open the link we sent to ${email} to finish. If your current address gets one too, open that as well.`,
+      );
+      setNewEmail("");
+    } catch (err) {
+      toast.error(authErrorMessage(err, "Failed to update email"));
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
+  const signOutEverywhere = async () => {
+    const ok = await confirmAsk({
+      title: "Sign out of all devices?",
+      body: "You will be signed out here and on every other phone or computer, and will need to sign in again on each.",
+      actionLabel: "Sign out everywhere",
+    });
+    if (!ok) return;
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) toast.error(authErrorMessage(error, "Failed to sign out"));
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirm !== "DELETE") {
+      toast.error("Type DELETE to confirm");
+      return;
+    }
+    setDeleting(true);
+    try {
+      await callDelete();
+      toast.success("Your account has been deleted");
+      await supabase.auth.signOut();
+      accountGoneRef.current = true;
+      navigate({ to: "/" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete account");
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <ProfileSettingsPanel />
+      <ProfileSettingsPanel goneRef={accountGoneRef} />
 
       <Separator />
 
@@ -141,20 +234,60 @@ export function AccountSettingsPanel() {
         <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
           <ShieldCheck className="h-4 w-4 text-primary" /> Sign-in
         </h3>
-        <div className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Mail className="h-3.5 w-3.5" /> {user?.email ?? "—"}
+        <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <Mail className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{user?.email ?? "—"}</span>
+            </div>
+            <Badge variant="outline">{providerLabel}</Badge>
           </div>
-          <Badge variant="outline">{providerLabel}</Badge>
+          {user?.new_email && (
+            <div
+              className="flex items-center justify-between gap-2 text-xs"
+              data-testid="pending-email"
+            >
+              <span className="text-muted-foreground">Waiting to confirm</span>
+              <span className="truncate font-medium">{user.new_email}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">User ID</span>
+            <span className="truncate font-mono text-muted-foreground">{user?.id ?? "—"}</span>
+          </div>
         </div>
       </div>
 
-      {isEmailAuth && (
-        <div className="space-y-2">
-          <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <KeyRound className="h-4 w-4 text-primary" /> Change password
-          </h3>
-          <form onSubmit={handlePasswordChange} className="space-y-3">
+      <div className="space-y-2">
+        <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <KeyRound className="h-4 w-4 text-primary" /> Change password
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          {ssoManaged
+            ? "Your company's sign-in (SSO) manages your password."
+            : hasPassword
+              ? PASSWORD_CHANGE_NOTE
+              : "You signed up with Google or another provider. Set a password to also sign in with your email; every device is then signed out."}
+        </p>
+        {!ssoManaged && (
+          <form onSubmit={handlePasswordChange} className="space-y-3" noValidate>
+            {hasPassword && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="settings-current-password" className="text-xs">
+                    Current password
+                  </Label>
+                  <Input
+                    id="settings-current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="settings-new-password" className="text-xs">
@@ -163,11 +296,10 @@ export function AccountSettingsPanel() {
                 <Input
                   id="settings-new-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  minLength={6}
-                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -177,31 +309,141 @@ export function AccountSettingsPanel() {
                 <Input
                   id="settings-confirm-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  minLength={6}
-                  required
                 />
               </div>
             </div>
             <Button type="submit" size="sm" disabled={pwLoading}>
-              {pwLoading ? "Updating…" : "Update password"}
+              {pwLoading ? "Updating…" : hasPassword ? "Update password" : "Set password"}
             </Button>
           </form>
-        </div>
-      )}
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <Mail className="h-4 w-4 text-primary" /> Change email
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          {ssoManaged
+            ? "Your company's sign-in (SSO) manages your email."
+            : "We'll send a confirmation link to your new email address."}
+        </p>
+        {!ssoManaged && (
+          <form onSubmit={handleEmailChange} className="space-y-3" noValidate>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-new-email" className="text-xs">
+                  New email
+                </Label>
+                <Input
+                  id="settings-new-email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={EMAIL_MAX_LENGTH}
+                  placeholder="you@example.com"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                />
+              </div>
+            </div>
+            <Button type="submit" size="sm" variant="outline" disabled={emailLoading}>
+              {emailLoading ? "Sending…" : "Send confirmation"}
+            </Button>
+          </form>
+        )}
+      </div>
 
       <Separator />
 
       <UsageSummaryCard />
 
-      <Link
-        to="/account"
-        className="flex items-center gap-2 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        Change email or delete your account <ArrowRight className="h-3 w-3" />
-      </Link>
+      <Separator />
+
+      <div className="space-y-2">
+        <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <LogOut className="h-4 w-4 text-muted-foreground" /> Session
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Sign out of AgentSwarms on this device, or on every device at once (for example if you
+          lost one).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={signOut}>
+            <LogOut className="mr-2 h-4 w-4" /> Sign out
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void signOutEverywhere()}>
+            Sign out of all devices
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-lg border border-destructive/60 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-medium text-destructive">
+          <AlertTriangle className="h-4 w-4" /> Delete account
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Permanently delete your account and all associated data — agents, swarms, knowledge bases,
+          chats, traces, and credentials. This action cannot be undone.
+        </p>
+        <AlertDialog
+          onOpenChange={(open) => {
+            if (!open) setDeleteConfirm("");
+          }}
+        >
+          <AlertDialogTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete my account
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete your account and all data associated with it. You will
+                be signed out immediately. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="confirm-delete">
+                Type <span className="font-mono font-semibold">DELETE</span> to confirm
+              </Label>
+              <Input
+                id="confirm-delete"
+                value={deleteConfirm}
+                onChange={(e) => setDeleteConfirm(e.target.value)}
+                placeholder="DELETE"
+                autoComplete="off"
+              />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={deleting || deleteConfirm !== "DELETE"}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void handleDeleteAccount();
+                }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-4 w-4" />
+                )}
+                Permanently delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </div>
   );
 }

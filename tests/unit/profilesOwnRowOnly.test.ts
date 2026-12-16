@@ -87,7 +87,9 @@ describe("no browser code reads another user's profile", () => {
     expect(userSelects.map((r) => r.file).sort()).toEqual(
       [
         "src/components/OnboardingDialog.tsx",
-        "src/components/UserMenu.tsx",
+        // The avatar's name and picture, read once per tab for the app's
+        // account menu and the home page alike (was UserMenu.tsx's own read).
+        "src/hooks/use-profile.ts",
         "src/components/settings/ProfileSettingsPanel.tsx",
         "src/routes/_authenticated/dashboard.tsx",
       ].sort(),

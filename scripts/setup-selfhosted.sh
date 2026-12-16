@@ -205,6 +205,34 @@ if [ -f "$OVERRIDE" ]; then
     || printf 'COMPOSE_PATH_SEPARATOR=:\n' >> "$SB_DIR/docker/.env"
 fi
 
+# ── 3c. the Auth settings the app needs ─────────────────────────────────────
+# The stack's compose file hands Auth a fixed list of settings, so the app's own
+# go in a compose file of its own, written again on every run: a signed-in
+# person changes their password only with the current one (the Account page
+# sends it; a password-reset link still works without it). Terraform and Helm
+# set the same (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD).
+APP_COMPOSE="$SB_DIR/docker/docker-compose.agentswarms.yml"
+cat > "$APP_COMPOSE" <<'YAML'
+# Written by scripts/setup-selfhosted.sh on every run: edits here are replaced.
+services:
+  auth:
+    environment:
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
+YAML
+compose_files="$(sb_get COMPOSE_FILE)"
+case ":$compose_files:" in
+  *:docker-compose.agentswarms.yml:*) : ;;
+  ::)
+    # Unset: Compose was reading docker-compose.yml and, when present, the
+    # override file by itself; naming files turns that off, so name them all.
+    compose_files="docker-compose.yml"
+    [ -f "$OVERRIDE" ] && compose_files="$compose_files:docker-compose.override.yml"
+    sb_set COMPOSE_FILE "$compose_files:docker-compose.agentswarms.yml" ;;
+  *) sb_set COMPOSE_FILE "$compose_files:docker-compose.agentswarms.yml" ;;
+esac
+grep -qE '^COMPOSE_PATH_SEPARATOR=' "$SB_DIR/docker/.env" \
+  || printf 'COMPOSE_PATH_SEPARATOR=:\n' >> "$SB_DIR/docker/.env"
+
 # ── 4. start the stack and wait until it is REALLY ready ────────────────────
 say "Starting Supabase (docker compose up -d) — first pull downloads ~2 GB of images"
 # First boot initialises Postgres (bootstrap migrations, the extra databases,

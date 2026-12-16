@@ -22,7 +22,7 @@ const TABS = [
     id: "account",
     label: "Account",
     icon: UserCircle2,
-    description: "Your profile, sign-in method, and usage.",
+    description: "Your profile, sign-in, password and email, usage, and sign-out.",
     Panel: AccountSettingsPanel,
   },
   {

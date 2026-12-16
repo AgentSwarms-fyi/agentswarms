@@ -190,7 +190,11 @@ function PrivacyPage() {
               access, correct, port, restrict, or delete their personal data and to withdraw
               consent. For data held by a <em>self-hosted</em> instance, exercise those rights with
               that instance's operator — most are available directly from{" "}
-              <Link to="/account" className="text-primary hover:underline">
+              <Link
+                to="/settings"
+                search={{ tab: "account" }}
+                className="text-primary hover:underline"
+              >
                 account settings
               </Link>
               , and account deletion is permanent and immediate. For the limited data the project

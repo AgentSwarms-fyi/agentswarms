@@ -122,6 +122,7 @@ docker run -d --name sbimg-auth --network $NET -p 127.0.0.1:3469:9999 \
   -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
   -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_EXP=3600 \
   -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+  -e GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true \
   "$GOTRUE" >/dev/null
 ANON=$(node "$LIB/jwt.mjs" "$JWT_SECRET" anon)
 SERVICE=$(node "$LIB/jwt.mjs" "$JWT_SECRET" service_role)

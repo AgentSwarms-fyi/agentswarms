@@ -40,6 +40,8 @@ const STUBS: Record<string, string> = {
 echo "docker $*" >> "$STUB_DIR/log"
 case "$*" in
   "compose up -d")
+    grep -h '^COMPOSE_FILE=' .env 2>/dev/null | sed 's/^/  at start: /' >> "$STUB_DIR/log"
+    [ -f docker-compose.agentswarms.yml ] && echo "  at start: app compose present" >> "$STUB_DIR/log"
     n=$(( $(cat "$STUB_DIR/ups" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STUB_DIR/ups"
     [ "$n" -gt "\${UP_FAILS:-0}" ]; exit $? ;;
   "compose ps --format"*)
@@ -97,6 +99,7 @@ type Options = {
   args?: string[];
   fresh?: boolean;
   pgVersion?: boolean;
+  /** The stack's COMPOSE_FILE; "" leaves it unset. */
   composeFile?: string;
   /** Keys the stack's .env.example does not have (an older or newer stack). */
   stackEnvWithout?: string[];
@@ -124,7 +127,9 @@ function sandbox(options: Options = {}) {
   mkdirSync(`${stack}/volumes/db/data`, { recursive: true });
   writeFileSync(`${stack}/docker-compose.yml`, "services: {}\n");
   const stackEnv = (
-    options.composeFile ? STACK_ENV.replace("docker-compose.yml", options.composeFile) : STACK_ENV
+    options.composeFile !== undefined
+      ? STACK_ENV.replace("docker-compose.yml", options.composeFile)
+      : STACK_ENV
   )
     .split("\n")
     .filter((l) => !(options.stackEnvWithout ?? []).some((k) => l.startsWith(`${k}=`)))
@@ -168,6 +173,7 @@ function sandbox(options: Options = {}) {
         .filter((l) => l.startsWith(prefix)),
     stackEnv: () => readFileSync(`${root}/supabase-docker/docker/.env`, "utf8"),
     override: `${root}/supabase-docker/docker/docker-compose.override.yml`,
+    appCompose: `${root}/supabase-docker/docker/docker-compose.agentswarms.yml`,
     stubDir,
   };
 }
@@ -183,7 +189,7 @@ describe.skipIf(!hasBash)("setup-selfhosted.sh", { timeout: 180_000 }, () => {
       expect(s.run().status).toBe(0);
       expect(readFileSync(s.override, "utf8")).toContain("db-data:/var/lib/postgresql/data");
       expect(s.stackEnv()).toMatch(
-        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.override\.yml$/m,
+        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.override\.yml:docker-compose\.agentswarms\.yml$/m,
       );
       expect(s.stackEnv()).toMatch(/^COMPOSE_PATH_SEPARATOR=:$/m);
     });
@@ -208,7 +214,7 @@ describe.skipIf(!hasBash)("setup-selfhosted.sh", { timeout: 180_000 }, () => {
       });
       expect(s.run().status).toBe(0);
       expect(s.stackEnv()).toMatch(
-        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.pg17\.yml:docker-compose\.override\.yml$/m,
+        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.pg17\.yml:docker-compose\.override\.yml:docker-compose\.agentswarms\.yml$/m,
       );
     });
 
@@ -216,8 +222,7 @@ describe.skipIf(!hasBash)("setup-selfhosted.sh", { timeout: 180_000 }, () => {
       const s = sandbox({ env: NOTHING_PENDING });
       expect(s.run().status).toBe(0);
       expect(existsSync(s.override)).toBe(false);
-      expect(s.stackEnv()).toMatch(/^COMPOSE_FILE=docker-compose\.yml$/m);
-      expect(s.stackEnv()).not.toContain("COMPOSE_PATH_SEPARATOR");
+      expect(s.stackEnv()).not.toContain("docker-compose.override.yml");
     });
 
     it("never moves a database that already has data: that would swap it for an empty one", () => {
@@ -226,6 +231,76 @@ describe.skipIf(!hasBash)("setup-selfhosted.sh", { timeout: 180_000 }, () => {
       expect(status).toBe(0);
       expect(existsSync(s.override)).toBe(false);
       expect(output).toContain("leaving it there");
+    });
+  });
+
+  // Auth takes a fixed list of settings from the stack's compose file; the app's
+  // own go in docker-compose.agentswarms.yml, which Compose must be told to read.
+  describe("the Auth settings the app needs", () => {
+    it("requires the current password to change one, from the first start", () => {
+      const s = sandbox({ env: NOTHING_PENDING });
+      expect(s.run().status).toBe(0);
+      expect(readFileSync(s.appCompose, "utf8")).toMatch(
+        /services:\n {2}auth:\n {4}environment:\n {6}GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"\n/,
+      );
+      expect(s.stackEnv()).toMatch(
+        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.agentswarms\.yml$/m,
+      );
+      expect(s.stackEnv()).toMatch(/^COMPOSE_PATH_SEPARATOR=:$/m);
+      // Compose reads it when the stack starts, so Auth starts with it.
+      const atStart = s
+        .log()
+        .split("\n")
+        .filter((l) => l.startsWith("  at start: "));
+      expect(atStart[0]).toBe(
+        "  at start: COMPOSE_FILE=docker-compose.yml:docker-compose.agentswarms.yml",
+      );
+      expect(atStart).toContain("  at start: app compose present");
+    });
+
+    it("writes the file again on every run, and lists it once", () => {
+      const s = sandbox({ env: NOTHING_PENDING });
+      expect(s.run().status).toBe(0);
+      writeFileSync(s.appCompose, "services: {}\n");
+      expect(s.run().status).toBe(0);
+      expect(readFileSync(s.appCompose, "utf8")).toContain(
+        'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"',
+      );
+      expect(s.stackEnv().match(/docker-compose\.agentswarms\.yml/g)).toHaveLength(1);
+      expect(s.stackEnv().match(/^COMPOSE_PATH_SEPARATOR=/gm)).toHaveLength(1);
+    });
+
+    it("with COMPOSE_FILE unset, names the files Compose was reading by itself", () => {
+      const s = sandbox({ env: NOTHING_PENDING, composeFile: "" });
+      expect(s.run().status).toBe(0);
+      expect(s.stackEnv()).toMatch(
+        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.agentswarms\.yml$/m,
+      );
+    });
+
+    it("with COMPOSE_FILE unset, keeps an override file in the list", () => {
+      const s = sandbox({ env: { ...WINDOWS, ...NOTHING_PENDING }, composeFile: "" });
+      expect(s.run().status).toBe(0);
+      expect(existsSync(s.override)).toBe(true);
+      expect(s.stackEnv()).toMatch(
+        /^COMPOSE_FILE=docker-compose\.yml:docker-compose\.override\.yml:docker-compose\.agentswarms\.yml$/m,
+      );
+    });
+
+    it("sets what Terraform and Helm set, and CI runs Auth the same way", () => {
+      const setting = "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD";
+      for (const [file, line] of [
+        ["deploy/aws/terraform/modules/app-vm/boot.sh.tftpl", `${setting}=true`],
+        [
+          "deploy/aws/terraform/modules/supabase/main.tf",
+          `{ name = "${setting}", value = "true" }`,
+        ],
+        ["deploy/helm/agentswarms/templates/_helpers.tpl", `- { name: ${setting}, value: "true" }`],
+        ["deploy/ci/rds-like/run.sh", `-e ${setting}=true`],
+        ["deploy/ci/supabase-image/run.sh", `-e ${setting}=true`],
+      ]) {
+        expect(readFileSync(file, "utf8"), file).toContain(line);
+      }
     });
   });
 
