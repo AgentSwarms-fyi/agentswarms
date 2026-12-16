@@ -398,7 +398,7 @@ export const auditChainVerify = createServerFn({ method: "POST" })
           retentionGaps: number;
           /**
            * Gaps with no record among events written before retention began
-           * recording (20261223000000): counted, and the walk restarted after
+           * recording (20261223010000): counted, and the walk restarted after
            * each, since their links cannot be checked.
            */
           earlierGaps: number;
@@ -459,7 +459,7 @@ export const auditChainVerify = createServerFn({ method: "POST" })
         ok: true,
         checked: Number(row.checked),
         firstBrokenSeq,
-        // Absent before migrations 20261222000000 / 20261223000000.
+        // Absent before migrations 20261222000000 / 20261223010000.
         retentionGaps: Number(row.retention_gaps ?? 0),
         earlierGaps: Number(row.earlier_gaps ?? 0),
         recordingSince: await recordingSince(),

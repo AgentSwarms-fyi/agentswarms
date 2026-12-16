@@ -463,7 +463,7 @@ Driven on the 8080 stack built with round 5's functions (migration 2026122700000
 
 ## 2026-12-13 — SQL rounds 3–4 on screen: models that keep their table, keep fresh, and a workflow a change feed starts
 
-Driven on the 8080 stack built with rounds 3 and 4, after migrations 20261225000000, 20261226000000 and 20261227000000 were applied (checked read-only in `information_schema`). Source: `sql_rounds.orders` from the rounds 1–2 test. Kept: models `orders_inc` (keep fresh, 5 minutes) and `orders_hist`; workflow *Copy orders on change* (its trigger switched off at the end).
+Driven on the 8080 stack built with rounds 3 and 4, after migrations 20261225010000, 20261226000000 and 20261227000000 were applied (checked read-only in `information_schema`). Source: `sql_rounds.orders` from the rounds 1–2 test. Kept: models `orders_inc` (keep fresh, 5 minutes) and `orders_hist`; workflow *Copy orders on change* (its trigger switched off at the end).
 
 | Step | What was driven | Result |
 | --- | --- | --- |
@@ -508,7 +508,7 @@ Driven on the 8080 stack built with rounds 1 and 2 (migration 20261224000000 app
 
 Every fix is in the build that follows, with rounds 3 and 4.
 
-Then on that build (rounds 3 and 4 in it; their migrations 20261225000000 and 20261226000000 not yet applied):
+Then on that build (rounds 3 and 4 in it; their migrations 20261225010000 and 20261226000000 not yet applied):
 
 | Step | What was driven | Result |
 | --- | --- | --- |
@@ -516,7 +516,7 @@ Then on that build (rounds 3 and 4 in it; their migrations 20261225000000 and 20
 | A MERGE with two matched actions | `… WHEN MATCHED AND … THEN DELETE WHEN MATCHED THEN UPDATE …` | *A MERGE into a lakehouse table takes one WHEN MATCHED action, an UPDATE or a DELETE, beside any WHEN NOT MATCHED … INSERT. … Nothing was applied.* |
 | A keyword as a name, in the browser engine | `SELECT race, round AS update FROM gp_schedule`, then `AS "update"` | *Only read-only queries are allowed — found "UPDATE". A column with that name goes in double quotes: "update".*; quoted: 2 rows, a column `update` |
 | SQL Models list | SQL Models | Loads, 6 models |
-| An Incremental model before its migration | **New model** `orders_inc` in `sql_rounds`, Stored as *Incremental*: the Unique key, Updated-at column and Lookback fields appear; key `id`, updated-at `updated_at`; **Create** | **Failed**: *Could not find the 'fresh_within_minutes' column of 'sql_models' in the schema cache*. Every save wrote the round's columns, so no model at all could be saved on a database without the migration; every successful build also stamped one, and the scheduled pass named another. Fixed: a model using none of them saves without them, one that does says *need migration 20261225000000*, the snapshot is stamped only for a model kept fresh, and the scheduler reads every column |
+| An Incremental model before its migration | **New model** `orders_inc` in `sql_rounds`, Stored as *Incremental*: the Unique key, Updated-at column and Lookback fields appear; key `id`, updated-at `updated_at`; **Create** | **Failed**: *Could not find the 'fresh_within_minutes' column of 'sql_models' in the schema cache*. Every save wrote the round's columns, so no model at all could be saved on a database without the migration; every successful build also stamped one, and the scheduled pass named another. Fixed: a model using none of them saves without them, one that does says *need migration 20261225010000*, the snapshot is stamped only for a model kept fresh, and the scheduler reads every column |
 
 ## 2026-12-13 — Observability, retention in one place: the Data retention card, the Audit Log line and Verify integrity
 
@@ -531,11 +531,11 @@ Driven on the 8080 stack after migration 20261222000000 was applied, signed in a
 | A shorter window | Audit log back to 7, **Save** | *Delete records past the shorter window?* — *Audit log: 30 days → 7 days. Records older than the new window are deleted on the next pass, starting now. This can't be undone.* **Save and delete**: saved, the audit note gone. The owner's own 7-day setting, restored |
 | Applying to earlier traces | **Apply 7 days to them** | *Apply 7 days to earlier traces?* — *The traces, runs and query-log rows written before 13 Dec 2026 that are older than 7 days are deleted, starting now. This can't be undone.* Cancelled: nothing deleted |
 | The Audit Log page | **Audit Log** | *Events kept 7 days · Change* and **Verify integrity** in the header; both saves listed as `retention.settings.update`; the purge after them as `audit.retention_purge`, *17 events past retention* (seq 22864–22880, one run, recorded at seq 25351), its user shown as **deleted account** — fixed: now *Retention* |
-| Verify integrity | **Verify integrity** | **Chain BROKEN at sequence 821**. Read-only query: unrecorded gaps from 2026-09-03 on, every row after one carrying a decision id: the old purge removed ordinary events at the 7-day window while holding answer evidence 183 days. The check stopped at the first, so nothing since was being checked. Fixed by migration 20261223000000, to check on the next build |
+| Verify integrity | **Verify integrity** | **Chain BROKEN at sequence 821**. Read-only query: unrecorded gaps from 2026-09-03 on, every row after one carrying a decision id: the old purge removed ordinary events at the 7-day window while holding answer evidence 183 days. The check stopped at the first, so nothing since was being checked. Fixed by migration 20261223010000, to check on the next build |
 
 The SQL of both migrations was also run against Postgres 16, in a temporary database inside the 8080 stack's catalog server, dropped afterwards: recorded gaps, two records covering one gap, retention's records removed as the head, a forged record, unrecorded deletes old and new, an edit, and the grants.
 
-Then on the build with the fixes, after migration 20261223000000 was applied:
+Then on the build with the fixes, after migration 20261223010000 was applied:
 
 | Step | What was driven | Result |
 | --- | --- | --- |

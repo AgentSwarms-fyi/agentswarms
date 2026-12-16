@@ -24,7 +24,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: () => ({
       insert: (row: Record<string, unknown>) => {
         inserts.push(row);
-        // A database without migration 20261221000000 knows only ok and error.
+        // A database without migration 20261221010000 knows only ok and error.
         if (refuseStopped && (row.status === "cancelled" || row.status === "timeout")) {
           return Promise.resolve({
             error: { code: "23514", message: 'violates check constraint "query_log_status_check"' },
@@ -122,7 +122,7 @@ describe("where statements are recorded", () => {
   });
 
   it("the migration allows the two new endings and nothing else", () => {
-    const mig = readFileSync("supabase/migrations/20261221000000_query_log_stopped.sql", "utf8");
+    const mig = readFileSync("supabase/migrations/20261221010000_query_log_stopped.sql", "utf8");
     expect(mig).toContain("DROP CONSTRAINT IF EXISTS query_log_status_check;");
     expect(mig).toContain("CHECK (status IN ('ok', 'error', 'cancelled', 'timeout'))");
   });

@@ -247,7 +247,7 @@ describe("saving", () => {
   });
 });
 
-describe("before migration 20261225000000 (found in the UI test)", () => {
+describe("before migration 20261225010000 (found in the UI test)", () => {
   // Every save wrote the round's four columns and the scheduler named one, so
   // on a database without the migration no model could be saved, every
   // successful build failed its stamp, and the scheduled pass read nothing.
@@ -269,7 +269,7 @@ describe("before migration 20261225000000 (found in the UI test)", () => {
     expect(fns).toMatch(
       /if \(error && MISSING_COLUMN\.test\(error\.message\)\) \{\s*if \(usesKept\) \{/,
     );
-    expect(fns).toContain("need migration 20261225000000. Apply it, then save again.");
+    expect(fns).toContain("need migration 20261225010000. Apply it, then save again.");
     expect(fns).toMatch(
       /\(\{ data: row, error \} = await write\(patch\)\.select\("id"\)\.maybeSingle\(\)\);/,
     );

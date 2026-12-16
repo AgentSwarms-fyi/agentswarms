@@ -135,7 +135,7 @@ function recordedRuns(events: ChainEvent[]): RecordedRun[] {
  * unless `recordingSince` is given and the event after the gap was written
  * before it: retention then removed rows without recording them (before
  * migration 20261222000000), so the gap is counted in `earlierGaps` and the
- * walk restarts at that event, as audit_chain_verify() does (20261223000000).
+ * walk restarts at that event, as audit_chain_verify() does (20261223010000).
  */
 export function verifyChain(
   events: ChainEvent[],

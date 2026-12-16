@@ -403,7 +403,7 @@ async function buildOne(
       ms,
       model.definition_changed_at,
       // Only a model kept fresh reads it; writing it for every model failed
-      // every stamp on a database without migration 20261225000000.
+      // every stamp on a database without migration 20261225010000.
       outcome === "built" && model.schedule === "fresh" ? builtAt : undefined,
     );
     const said = [error, stampErr].filter(Boolean).join(" ");
@@ -588,7 +588,7 @@ export async function processDueSqlModels(force = false): Promise<number> {
   let query = supabaseAdmin
     .from("sql_models")
     // Every column: fresh_within_minutes only exists after migration
-    // 20261225000000, and naming it failed the whole pass before it.
+    // 20261225010000, and naming it failed the whole pass before it.
     .select("*")
     .eq("is_active", true)
     .neq("schedule", "manual")

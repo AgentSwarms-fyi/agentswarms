@@ -27,7 +27,7 @@ export function recordQueryRun(run: QueryRun): void {
     const insert = (r: typeof row) => Promise.resolve(supabaseAdmin.from("query_log").insert(r));
     void insert(row)
       .then(({ error }) => {
-        // 23514: a database without migration 20261221000000 knows only ok
+        // 23514: a database without migration 20261221010000 knows only ok
         // and error. A stopped statement is still a record worth keeping.
         if (error?.code === "23514" && isStoppedStatus(row.status)) {
           return insert({ ...row, status: "error" });

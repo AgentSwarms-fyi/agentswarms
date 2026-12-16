@@ -387,7 +387,7 @@ export const sqlModelSave = createServerFn({ method: "POST" })
         ),
         updated_at: new Date().toISOString(),
       };
-      // The columns of SQL round 3 (migration 20261225000000). Written with
+      // The columns of SQL round 3 (migration 20261225010000). Written with
       // every save, so switching a model back to a plain table clears them.
       const kept = {
         unique_key: keepsTable(data.materialization) ? (data.unique_key ?? []) : [],
@@ -420,7 +420,7 @@ export const sqlModelSave = createServerFn({ method: "POST" })
           return {
             ok: false,
             error:
-              "Incremental and History models, and the keep-fresh schedule, need migration 20261225000000. Apply it, then save again.",
+              "Incremental and History models, and the keep-fresh schedule, need migration 20261225010000. Apply it, then save again.",
           };
         }
         ({ data: row, error } = await write(patch).select("id").maybeSingle());

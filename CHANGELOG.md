@@ -33,7 +33,7 @@ development branch and may be ahead of the latest tag.
   the two editor time limits under Admin → Developer runtime. Until it is
   applied, the Query tab runs each statement inside the request as before.
 
-- **Apply migration `20261221000000_query_log_stopped.sql`** (R701). The
+- **Apply migration `20261221010000_query_log_stopped.sql`** (R701). The
   query log may now record a statement as `cancelled` or `timeout`. Until
   it is applied, those are recorded as `error`, as before.
 
@@ -72,7 +72,7 @@ development branch and may be ahead of the latest tag.
   is applied, switching the trigger on says the migration is missing, and
   every other save works.
 
-- **Apply migration `20261225000000_sql_models_kept_tables.sql`** (SQL
+- **Apply migration `20261225010000_sql_models_kept_tables.sql`** (SQL
   Models). It allows the Incremental and History materializations and the
   keep-fresh schedule, and adds the columns they use. Existing models are
   unchanged. Until it is applied, saving a model with one of them is
@@ -83,7 +83,7 @@ development branch and may be ahead of the latest tag.
   table. Until it is applied, `changes()` over a table works and a feed
   says the migration is missing.
 
-- **Apply migration `20261223000000_audit_chain_earlier_gaps.sql`**. On an
+- **Apply migration `20261223010000_audit_chain_earlier_gaps.sql`**. On an
   install that ran a short audit window, retention used to remove events
   between the answer evidence it held longer without recording them, and
   *Verify integrity* stopped at the first such gap: nothing written since was

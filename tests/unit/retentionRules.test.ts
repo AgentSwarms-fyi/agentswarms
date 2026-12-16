@@ -307,8 +307,8 @@ describe("the chain across what retention removes", () => {
 // 7-day window while holding answer evidence 183 days, so gaps sat between
 // evidence rows from September on, and the check stopped at the first one:
 // nothing written since was checked at all.
-describe("an install whose old retention already left gaps (20261223000000)", () => {
-  const followUp = read("supabase/migrations/20261223000000_audit_chain_earlier_gaps.sql");
+describe("an install whose old retention already left gaps (20261223010000)", () => {
+  const followUp = read("supabase/migrations/20261223010000_audit_chain_earlier_gaps.sql");
   const SINCE = "2026-12-13T07:56:38Z";
 
   function datedChain(n: number, writtenAt: (i: number) => string): ChainEvent[] {
