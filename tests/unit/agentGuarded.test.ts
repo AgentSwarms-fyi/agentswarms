@@ -51,9 +51,9 @@ describe("an agent's guardrails, as the card reads them", () => {
     }
   });
 
-  it("the agents page asks agentIsGuarded", () => {
-    const page = readFileSync("src/routes/_authenticated/agents.tsx", "utf8");
-    expect(page).toContain("return agentIsGuarded(agent.tools);");
+  it("the agents list asks agentIsGuarded", () => {
+    const page = readFileSync("src/components/agents/AgentListTable.tsx", "utf8");
+    expect(page).toContain("agentIsGuarded(a.tools)");
     expect(page).not.toContain('g.contentSafetyLevel !== "off"');
   });
 });

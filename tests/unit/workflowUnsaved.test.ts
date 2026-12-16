@@ -60,7 +60,8 @@ describe("the editor", () => {
   });
 
   it("asks before picking another workflow or creating one over unsaved edits", () => {
-    expect(src).toContain("onClick={() => void pick(w.id)}");
+    // The list is its own page now (2026-12-17): opening from it goes through pick.
+    expect(src).toContain("onOpen={(id) => void pick(id)}");
     expect(src).not.toContain("onClick={() => setSelectedId(w.id)}");
     expect(src).toMatch(
       /await mayDiscard\("Creating a workflow[^"]*"\)[^\n]*\n\s*const res = await createFn/,

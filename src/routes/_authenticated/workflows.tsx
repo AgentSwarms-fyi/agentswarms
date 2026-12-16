@@ -46,13 +46,14 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Search,
   Settings2,
   Trash2,
   XCircle,
+  ArrowLeft,
 } from "lucide-react";
 
-import { PageHeader } from "@/components/PageHeader";
+import { WorkflowList } from "@/components/workflows/WorkflowList";
+import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,7 +79,6 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { chooseAsk, confirmAsk } from "@/components/ui/confirm-dialog";
-import { StarButton } from "@/components/StarButton";
 import { AlertTriggerFields } from "@/components/workflows/AlertTriggerFields";
 import { FeedTriggerFields } from "@/components/workflows/FeedTriggerFields";
 import { feedTriggerOf, type FeedNote, type FeedTrigger } from "@/lib/workflowFeeds";
@@ -141,9 +141,6 @@ import {
   type WorkflowRowDto,
 } from "@/utils/workflows.functions";
 import { reportFailure } from "@/lib/silentFailureNet";
-
-/** Below this many saved workflows, a search box is furniture rather than help. */
-const WORKFLOW_SEARCH_FROM = 5;
 
 export const Route = createFileRoute("/_authenticated/workflows")({
   head: () => ({
@@ -318,7 +315,8 @@ function WorkflowsPage() {
     else {
       setListed(true);
       setWorkflows(res.workflows);
-      setSelectedId((cur) => cur ?? res.workflows[0]?.id ?? null);
+      // Nothing opens by itself: the list is the landing page (2026-12-17),
+      // and a workflow opens when it is picked, created or linked to.
     }
     setLoading(false);
   }, [listFn, token]);
@@ -432,23 +430,23 @@ function WorkflowsPage() {
   }, [openRun]);
 
   const selected = workflows.find((w) => w.id === selectedId) ?? null;
-  // The search box only appears once the list is long enough to need it, so
-  // the filter must only APPLY while it is on screen.
-  //
-  // FOUND FROM THE UI. Deleting workflows until the list dropped back below
-  // the threshold took the box away and left its text still filtering: "0 of
-  // 4", no rows, and nothing left to clear it with.
-  const searchable = workflows.length > WORKFLOW_SEARCH_FROM;
+  // The list's search is always on screen now, so the filter always applies.
+  const favourites = useFavouritesFilter(
+    "workflow",
+    workflows.map((w) => w.id),
+  );
   const shownWorkflows = useMemo(() => {
-    const q = searchable ? listQuery.trim().toLowerCase() : "";
-    if (!q) return workflows;
+    const q = listQuery.trim().toLowerCase();
     return workflows.filter(
       (w) =>
-        w.name.toLowerCase().includes(q) ||
-        w.schedule.toLowerCase().includes(q) ||
-        (w.cron_expr ?? "").toLowerCase().includes(q),
+        favourites.keep(w.id) &&
+        (!q ||
+          w.name.toLowerCase().includes(q) ||
+          (w.description ?? "").toLowerCase().includes(q) ||
+          w.schedule.toLowerCase().includes(q) ||
+          (w.cron_expr ?? "").toLowerCase().includes(q)),
     );
-  }, [workflows, listQuery, searchable]);
+  }, [workflows, listQuery, favourites]);
   const node = graph.nodes.find((n) => n.id === nodeId) ?? null;
   const declared = graph.params ?? [];
   const undeclared = referencedParams(graph).filter((p) => !declared.some((d) => d.name === p));
@@ -609,6 +607,17 @@ function WorkflowsPage() {
     disabled: !unsaved,
   });
 
+  async function backToList() {
+    if (!(await mayDiscard("Going back to the list drops them."))) return;
+    setSelectedId(null);
+    setRuns([]);
+    setOpenRun(null);
+    setGraph({ nodes: [], edges: [], params: [] });
+    setNodeId(null);
+    setSavedAs(null);
+    void reload();
+  }
+
   async function pick(id: string) {
     if (id === selectedId) return;
     if (!(await mayDiscard("Opening another workflow replaces them."))) return;
@@ -677,371 +686,296 @@ function WorkflowsPage() {
     // toolbar — was the one that gave way: 0px tall at an 800px window, so
     // the page showed a toolbar and no graph. Narrow now scrolls the page,
     // and the graph keeps a height of its own; lg and up is unchanged.
-    <div className="flex h-canvas w-full min-h-0 flex-col gap-3 overflow-y-auto p-4 lg:overflow-hidden">
-      <PageHeader
-        title="Workflows"
-        description="Join your pipelines, models, retrains, notebooks and swarms into one graph, with branches, retries and approval steps."
-        actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> New workflow
+    <div
+      className={cn(
+        "flex h-canvas w-full min-h-0 flex-col",
+        selected ? "gap-3 overflow-y-auto p-4 lg:overflow-hidden" : "gap-5 overflow-y-auto p-6",
+      )}
+    >
+      {selected ? (
+        <div className="flex shrink-0 items-center gap-2 text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 h-8 gap-1 text-muted-foreground"
+            onClick={() => void backToList()}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> All workflows
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <WorkflowList
+          workflows={workflows}
+          shown={shownWorkflows}
+          query={listQuery}
+          onQuery={setListQuery}
+          favourites={favourites}
+          onNew={() => setCreateOpen(true)}
+          onOpen={(id) => void pick(id)}
+          onDelete={(w) => void removeWorkflow(w)}
+        />
+      )}
 
-      <div className="grid shrink-0 gap-3 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-[248px_1fr_300px]">
-        {/* Left: the saved workflows, then the palette.
-            The list is deliberately CAPPED rather than allowed to grow: an
-            unbounded list pushes the palette off the bottom of the card, so
-            the twentieth workflow you save is the one that hides the buttons
-            you need to edit it. Five rows and a search box instead. */}
-        <Card className="flex max-h-[26rem] min-h-0 flex-col overflow-hidden lg:max-h-none">
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-2">
-            <div className="flex shrink-0 flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  Workflows
-                </p>
-                <span className="text-[10px] tabular-nums text-muted-foreground">
-                  {shownWorkflows.length === workflows.length
-                    ? workflows.length || ""
-                    : `${shownWorkflows.length} of ${workflows.length}`}
-                </span>
-              </div>
-
-              {/* The search appears once the list is long enough to need it —
-                  a filter box above two rows is furniture, not help. */}
-              {searchable ? (
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={listQuery}
-                    onChange={(e) => setListQuery(e.target.value)}
-                    placeholder="Search workflows"
-                    aria-label="Search workflows"
-                    className="h-7 pl-7 text-xs"
-                  />
-                </div>
-              ) : null}
-
-              {workflows.length === 0 ? (
-                <p className="p-2 text-xs text-muted-foreground">
-                  No workflows yet. Create one and drop in the work you already run.
-                </p>
-              ) : null}
-              {workflows.length > 0 && shownWorkflows.length === 0 ? (
-                <p className="p-2 text-xs text-muted-foreground">
-                  No workflow is called anything like that.
-                </p>
-              ) : null}
-
-              <div className="max-h-[218px] space-y-1 overflow-y-auto overflow-x-hidden">
-                {shownWorkflows.map((w) => (
-                  <div
-                    key={w.id}
-                    className={cn(
-                      "group/star flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs",
-                      selectedId === w.id && "border-primary bg-primary/5",
-                    )}
-                  >
-                    <button className="min-w-0 flex-1 text-left" onClick={() => void pick(w.id)}>
-                      <span className="block truncate font-medium">{w.name}</span>
-                      <span className="block truncate text-[10px] text-muted-foreground">
-                        {w.schedule === "cron" ? w.cron_expr : w.schedule}
-                        {w.last_run_at
-                          ? ` · ${formatDistanceToNow(new Date(w.last_run_at), { addSuffix: true })}`
-                          : " · never run"}
-                      </span>
-                      {/* FOUND IN R184: the status outlived the graph it vouched for. */}
-                      {w.changed_since_last_run && (
-                        <span
-                          className="block truncate text-[10px] text-amber-600 dark:text-amber-400"
-                          title="The steps changed after this run: the next run executes something this status never checked."
-                        >
-                          changed since this run
-                        </span>
-                      )}
-                    </button>
-                    {w.last_run_status ? (
-                      <Badge
-                        variant={w.last_run_status === "failed" ? "destructive" : "outline"}
-                        className="shrink-0 text-[9px]"
-                      >
-                        {w.last_run_status}
-                      </Badge>
-                    ) : null}
-                    <StarButton
-                      kind="workflow"
-                      id={w.id}
-                      name={w.name}
-                      quiet="collapse"
-                      className="h-6 w-6"
-                    />
-                    <button
-                      aria-label={`Delete workflow ${w.name}`}
-                      title="Delete workflow"
-                      className="shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => void removeWorkflow(w)}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+      {selected ? (
+        <div className="grid shrink-0 gap-3 lg:min-h-0 lg:flex-1 lg:shrink lg:grid-cols-[248px_1fr_300px]">
+          {/* Left: the steps to add. The saved workflows are the page's own
+            list now, one click back (2026-12-17). */}
+          <Card className="flex max-h-[26rem] min-h-0 flex-col overflow-hidden lg:max-h-none">
+            <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+              {selected ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <p className="shrink-0 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    Add a step
+                  </p>
+                  <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                    <WorkflowPalette onAdd={addNode} />
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {selected ? (
-              <div className="flex min-h-0 flex-1 flex-col border-t pt-2">
-                <p className="shrink-0 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  Add a step
-                </p>
-                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                  <WorkflowPalette onAdd={addNode} />
                 </div>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+              ) : null}
+            </CardContent>
+          </Card>
 
-        {/* Centre: the graph. Stacked (narrow), it takes most of a window
+          {/* Centre: the graph. Stacked (narrow), it takes most of a window
             of its own; side by side, the row's height. */}
-        <div className="flex h-[max(24rem,70dvh)] min-h-0 flex-col gap-2 lg:h-auto">
-          {selected ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  aria-label="Workflow name"
-                  className="h-8 w-52 font-medium"
-                  value={settings.name}
-                  onChange={(e) => setSettings((s) => ({ ...s, name: e.target.value }))}
-                />
-                <Badge variant="outline" className="text-[10px]">
-                  {settings.schedule === "cron" ? settings.cronExpr || "cron" : settings.schedule}
-                </Badge>
-                {settings.hasToken ? (
-                  <Badge variant="secondary" className="gap-1 text-[10px]">
-                    <KeyRound className="h-3 w-3" /> API
+          <div className="flex h-[max(24rem,70dvh)] min-h-0 flex-col gap-2 lg:h-auto">
+            {selected ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    aria-label="Workflow name"
+                    className="h-8 w-52 font-medium"
+                    value={settings.name}
+                    onChange={(e) => setSettings((s) => ({ ...s, name: e.target.value }))}
+                  />
+                  <Badge variant="outline" className="text-[10px]">
+                    {settings.schedule === "cron" ? settings.cronExpr || "cron" : settings.schedule}
                   </Badge>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8"
-                  onClick={() => setSettingsOpen(true)}
-                >
-                  <Settings2 className="mr-1 h-3.5 w-3.5" /> Settings
-                </Button>
-                <div className="ml-auto flex gap-2">
+                  {settings.hasToken ? (
+                    <Badge variant="secondary" className="gap-1 text-[10px]">
+                      <KeyRound className="h-3 w-3" /> API
+                    </Badge>
+                  ) : null}
                   <Button
                     size="sm"
-                    variant="outline"
-                    disabled={running}
-                    onClick={() => {
-                      if (declared.length) {
-                        setRunParams(
-                          Object.fromEntries(declared.map((p) => [p.name, p.default ?? ""])),
-                        );
-                        setRunOpen(true);
-                      } else {
-                        void startRun({});
-                      }
-                    }}
+                    variant="ghost"
+                    className="h-8"
+                    onClick={() => setSettingsOpen(true)}
                   >
-                    {running ? (
-                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Play className="mr-1 h-3.5 w-3.5" />
-                    )}
-                    Run now
+                    <Settings2 className="mr-1 h-3.5 w-3.5" /> Settings
                   </Button>
-                  {stale && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs"
-                      title="This workflow was changed in another tab or session, so Save did not write over it."
-                      data-testid="workflow-stale"
+                  <div className="ml-auto flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={running}
+                      onClick={() => {
+                        if (declared.length) {
+                          setRunParams(
+                            Object.fromEntries(declared.map((p) => [p.name, p.default ?? ""])),
+                          );
+                          setRunOpen(true);
+                        } else {
+                          void startRun({});
+                        }
+                      }}
                     >
-                      Changed elsewhere, not saved
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-1.5 text-xs"
-                        disabled={saving}
-                        onClick={() => setLoadNonce((n) => n + 1)}
+                      {running ? (
+                        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Play className="mr-1 h-3.5 w-3.5" />
+                      )}
+                      Run now
+                    </Button>
+                    {stale && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs"
+                        title="This workflow was changed in another tab or session, so Save did not write over it."
+                        data-testid="workflow-stale"
                       >
-                        Reload
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-1.5 text-xs"
-                        disabled={saving}
-                        onClick={() => void save(true)}
-                      >
-                        Overwrite with mine
-                      </Button>
-                    </span>
-                  )}
-                  {unsaved && (
-                    <span
-                      className="text-xs text-amber-600 dark:text-amber-400"
-                      title="Save to keep them. Run now runs the saved version."
-                      data-testid="workflow-unsaved"
-                    >
-                      Unsaved changes
-                    </span>
-                  )}
-                  <Button size="sm" disabled={saving} onClick={() => void save()}>
-                    {saving ? (
-                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="mr-1 h-3.5 w-3.5" />
+                        Changed elsewhere, not saved
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-1.5 text-xs"
+                          disabled={saving}
+                          onClick={() => setLoadNonce((n) => n + 1)}
+                        >
+                          Reload
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-1.5 text-xs"
+                          disabled={saving}
+                          onClick={() => void save(true)}
+                        >
+                          Overwrite with mine
+                        </Button>
+                      </span>
                     )}
-                    Save
-                  </Button>
+                    {unsaved && (
+                      <span
+                        className="text-xs text-amber-600 dark:text-amber-400"
+                        title="Save to keep them. Run now runs the saved version."
+                        data-testid="workflow-unsaved"
+                      >
+                        Unsaved changes
+                      </span>
+                    )}
+                    <Button size="sm" disabled={saving} onClick={() => void save()}>
+                      {saving ? (
+                        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="mr-1 h-3.5 w-3.5" />
+                      )}
+                      Save
+                    </Button>
+                  </div>
                 </div>
-              </div>
 
-              {undeclared.length ? (
-                <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
-                  Used but not declared: {undeclared.join(", ")}. Add them under Settings →
-                  Parameters, or they stay as written.
-                </p>
-              ) : null}
-
-              <WorkflowCanvas
-                graph={graph}
-                onChange={setGraph}
-                selectedId={nodeId}
-                onSelect={setNodeId}
-                states={statesByNode}
-                showingRun={openRun?.run.state ?? null}
-                placeNewStep={placeNewStep}
-              />
-            </>
-          ) : (
-            <Card className="flex flex-1 items-center justify-center">
-              <CardContent className="py-16 text-center text-sm text-muted-foreground">
-                Pick a workflow, or create one.
-              </CardContent>
-            </Card>
-          )}
-        </div>
-
-        {/* Right: the step, and the runs. */}
-        <Card className="min-h-0 overflow-y-auto">
-          <CardContent className="p-3">
-            <Tabs defaultValue="step">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="step" className="text-xs">
-                  Step
-                </TabsTrigger>
-                <TabsTrigger value="runs" className="text-xs">
-                  Runs
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="step" className="mt-3">
-                {node ? (
-                  <StepInspector
-                    node={node}
-                    candidates={candidates}
-                    params={graph.params ?? []}
-                    hasParents={parentsOf(graph, node.id).length > 0}
-                    onChange={patchNode}
-                    onDelete={() => {
-                      setGraph((g) => ({
-                        ...g,
-                        nodes: g.nodes.filter((n) => n.id !== node.id),
-                        edges: g.edges.filter((e) => e.from !== node.id && e.to !== node.id),
-                      }));
-                      setNodeId(null);
-                    }}
-                  />
-                ) : (
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Add a step from the palette, then drag from its right edge to another
-                    step&apos;s left edge to say &ldquo;after&rdquo;. Double-click an arrow to
-                    remove it. A step with two arrows into it waits for both, unless you change its
-                    trigger rule.
+                {undeclared.length ? (
+                  <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+                    Used but not declared: {undeclared.join(", ")}. Add them under Settings →
+                    Parameters, or they stay as written.
                   </p>
-                )}
-              </TabsContent>
-
-              <TabsContent value="runs" className="mt-3 space-y-2">
-                {runs.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No runs yet.</p>
                 ) : null}
-                {runs.map((r) => (
-                  <button
-                    aria-pressed={openRun?.run.id === r.id}
-                    key={r.id}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[11px]",
-                      openRun?.run.id === r.id && "border-primary bg-primary/5",
-                    )}
-                    onClick={() =>
-                      void runGetFn({ data: { accessToken: token, runId: r.id } }).then((res) => {
-                        if (res.ok) setOpenRun({ run: res.run, nodes: res.nodes });
-                        else toast.error(res.error);
-                      })
-                    }
-                  >
-                    <Badge
-                      variant={
-                        r.state === "failed"
-                          ? "destructive"
-                          : r.state === "succeeded"
-                            ? "default"
-                            : "outline"
+
+                <WorkflowCanvas
+                  graph={graph}
+                  onChange={setGraph}
+                  selectedId={nodeId}
+                  onSelect={setNodeId}
+                  states={statesByNode}
+                  showingRun={openRun?.run.state ?? null}
+                  placeNewStep={placeNewStep}
+                />
+              </>
+            ) : (
+              <Card className="flex flex-1 items-center justify-center">
+                <CardContent className="py-16 text-center text-sm text-muted-foreground">
+                  Pick a workflow, or create one.
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Right: the step, and the runs. */}
+          <Card className="min-h-0 overflow-y-auto">
+            <CardContent className="p-3">
+              <Tabs defaultValue="step">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="step" className="text-xs">
+                    Step
+                  </TabsTrigger>
+                  <TabsTrigger value="runs" className="text-xs">
+                    Runs
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="step" className="mt-3">
+                  {node ? (
+                    <StepInspector
+                      node={node}
+                      candidates={candidates}
+                      params={graph.params ?? []}
+                      hasParents={parentsOf(graph, node.id).length > 0}
+                      onChange={patchNode}
+                      onDelete={() => {
+                        setGraph((g) => ({
+                          ...g,
+                          nodes: g.nodes.filter((n) => n.id !== node.id),
+                          edges: g.edges.filter((e) => e.from !== node.id && e.to !== node.id),
+                        }));
+                        setNodeId(null);
+                      }}
+                    />
+                  ) : (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      Add a step from the palette, then drag from its right edge to another
+                      step&apos;s left edge to say &ldquo;after&rdquo;. Double-click an arrow to
+                      remove it. A step with two arrows into it waits for both, unless you change
+                      its trigger rule.
+                    </p>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="runs" className="mt-3 space-y-2">
+                  {runs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No runs yet.</p>
+                  ) : null}
+                  {runs.map((r) => (
+                    <button
+                      aria-pressed={openRun?.run.id === r.id}
+                      key={r.id}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[11px]",
+                        openRun?.run.id === r.id && "border-primary bg-primary/5",
+                      )}
+                      onClick={() =>
+                        void runGetFn({ data: { accessToken: token, runId: r.id } }).then((res) => {
+                          if (res.ok) setOpenRun({ run: res.run, nodes: res.nodes });
+                          else toast.error(res.error);
+                        })
                       }
-                      className="text-[9px]"
                     >
-                      {r.state}
-                    </Badge>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {formatDistanceToNow(new Date(r.started_at), { addSuffix: true })} ·{" "}
-                      {r.trigger === "alert"
-                        ? alertRunLine(r.trigger_detail as Parameters<typeof alertRunLine>[0])
-                        : TRIGGER_LABEL[normalizeTrigger(r.trigger) ?? "manual"]}
-                    </span>
-                  </button>
-                ))}
+                      <Badge
+                        variant={
+                          r.state === "failed"
+                            ? "destructive"
+                            : r.state === "succeeded"
+                              ? "default"
+                              : "outline"
+                        }
+                        className="text-[9px]"
+                      >
+                        {r.state}
+                      </Badge>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {formatDistanceToNow(new Date(r.started_at), { addSuffix: true })} ·{" "}
+                        {r.trigger === "alert"
+                          ? alertRunLine(r.trigger_detail as Parameters<typeof alertRunLine>[0])
+                          : TRIGGER_LABEL[normalizeTrigger(r.trigger) ?? "manual"]}
+                      </span>
+                    </button>
+                  ))}
 
-                {openRun ? (
-                  <RunDetail
-                    detail={openRun}
-                    getToken={() => tokenRef.current}
-                    onCancel={async () => {
-                      const res = await cancelFn({
-                        data: { accessToken: token, runId: openRun.run.id },
-                      });
-                      if (!res.ok) return toast.error(res.error);
-                      toast.success("Run cancelled");
-                      const again = await runGetFn({
-                        data: { accessToken: token, runId: openRun.run.id },
-                      });
-                      if (again.ok) setOpenRun({ run: again.run, nodes: again.nodes });
-                      if (selectedId) void loadRuns(selectedId);
-                      void reload();
-                    }}
-                    onRerun={async (fromFailed) => {
-                      const res = await rerunFn({
-                        data: { accessToken: token, runId: openRun.run.id, fromFailed },
-                      });
-                      if (!res.ok) return toast.error(res.error);
-                      toast.success(fromFailed ? "Re-running the failed steps" : "Re-running");
-                      const detail = await runGetFn({
-                        data: { accessToken: token, runId: res.runId },
-                      });
-                      if (detail.ok) setOpenRun({ run: detail.run, nodes: detail.nodes });
-                      if (selectedId) void loadRuns(selectedId);
-                    }}
-                  />
-                ) : null}
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+                  {openRun ? (
+                    <RunDetail
+                      detail={openRun}
+                      getToken={() => tokenRef.current}
+                      onCancel={async () => {
+                        const res = await cancelFn({
+                          data: { accessToken: token, runId: openRun.run.id },
+                        });
+                        if (!res.ok) return toast.error(res.error);
+                        toast.success("Run cancelled");
+                        const again = await runGetFn({
+                          data: { accessToken: token, runId: openRun.run.id },
+                        });
+                        if (again.ok) setOpenRun({ run: again.run, nodes: again.nodes });
+                        if (selectedId) void loadRuns(selectedId);
+                        void reload();
+                      }}
+                      onRerun={async (fromFailed) => {
+                        const res = await rerunFn({
+                          data: { accessToken: token, runId: openRun.run.id, fromFailed },
+                        });
+                        if (!res.ok) return toast.error(res.error);
+                        toast.success(fromFailed ? "Re-running the failed steps" : "Re-running");
+                        const detail = await runGetFn({
+                          data: { accessToken: token, runId: res.runId },
+                        });
+                        if (detail.ok) setOpenRun({ run: detail.run, nodes: detail.nodes });
+                        if (selectedId) void loadRuns(selectedId);
+                      }}
+                    />
+                  ) : null}
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-md">

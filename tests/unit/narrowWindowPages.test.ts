@@ -57,9 +57,9 @@ describe("the Lakehouse object explorer in a narrow window", () => {
 
 describe("the Workflows page in a narrow window", () => {
   it("scrolls the page when the columns stack, and clips only side by side", () => {
-    expect(PAGE).toContain(
-      '<div className="flex h-canvas w-full min-h-0 flex-col gap-3 overflow-y-auto p-4 lg:overflow-hidden">',
-    );
+    // The builder's classes; the list (2026-12-17) is an ordinary scrolling page.
+    expect(PAGE).toContain('"flex h-canvas w-full min-h-0 flex-col"');
+    expect(PAGE).toContain('selected ? "gap-3 overflow-y-auto p-4 lg:overflow-hidden"');
     expect(PAGE).not.toContain('"flex h-canvas w-full min-h-0 flex-col gap-3 overflow-hidden p-4"');
   });
 

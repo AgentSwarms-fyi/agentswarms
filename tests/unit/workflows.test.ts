@@ -572,16 +572,23 @@ describe("nothing in the inspector asks for a notation", () => {
   });
 
   it("cannot strand a filter with no box left to clear it", () => {
-    // FOUND FROM THE UI. The search appears only past a threshold; deleting
-    // workflows back below it took the box away and left its text filtering,
-    // so the list said "0 of 4" with nothing on screen able to undo it. One
-    // flag now gates both the box and the filter.
+    // FOUND FROM THE UI. The search used to appear only past a threshold;
+    // deleting workflows back below it took the box away and left its text
+    // filtering, "0 of 4" with nothing on screen able to undo it. The list is
+    // its own page now (2026-12-17) and its search box is always there, so
+    // the filter it applies always has its box.
     const src = rd("src/routes/_authenticated/workflows.tsx");
-    expect(src).toContain("const searchable = workflows.length > WORKFLOW_SEARCH_FROM;");
-    expect(src).toContain('const q = searchable ? listQuery.trim().toLowerCase() : "";');
-    expect(src).toContain("{searchable ? (");
-    // And the threshold is not applied anywhere else, which is how they drift.
-    expect(src.match(/WORKFLOW_SEARCH_FROM/g)?.length).toBe(2); // the declaration, and one use
+    expect(src).not.toContain("WORKFLOW_SEARCH_FROM");
+    expect(src).toContain("const q = listQuery.trim().toLowerCase();");
+    const list = rd("src/components/workflows/WorkflowList.tsx");
+    expect(list).toMatch(/<ListToolbar\s+search=\{query\}\s+onSearch=\{onQuery\}/);
+  });
+
+  it("opens on the list; the builder only for a workflow picked, created or linked to", () => {
+    const src = rd("src/routes/_authenticated/workflows.tsx");
+    expect(src).not.toContain("res.workflows[0]?.id");
+    expect(src).toContain('if (!(await mayDiscard("Going back to the list drops them."))) return;');
+    expect(src).toMatch(/\{selected \? \(\s*<div className="grid shrink-0 gap-3/);
   });
 
   it("never offers the open workflow as its own sub-workflow", () => {

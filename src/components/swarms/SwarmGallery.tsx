@@ -5,12 +5,18 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageHeader } from "@/components/PageHeader";
+import { PageHeader, TitleCount } from "@/components/PageHeader";
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+import { ago } from "@/lib/listFormat";
+import { EmptyState } from "@/components/ui/empty-state";
 import { RecentRunsPanel } from "@/components/swarms/RecentRunsPanel";
 import { subscribe as subscribeRuns, getSnapshot as getRunsSnapshot } from "@/lib/swarmRunManager";
 import { liveSwarmIds } from "@/lib/swarmDeployment";
@@ -31,16 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Network,
-  Plus,
-  Trash2,
-  Loader2,
-  Search,
-  Play,
-  LayoutTemplate,
-  MoreVertical,
-} from "lucide-react";
+import { Network, Plus, Trash2, Loader2, Play, LayoutTemplate, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import { moveToTrash } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
@@ -63,95 +60,8 @@ type SwarmRow = {
   updated_at: string;
 };
 
-// Same accent hues the canvas uses per node kind, so the thumbnail reads as a
-// miniature of what you'll see when you open it.
-const THUMB_KIND_COLOR: Record<string, string> = {
-  input: "text-sky-400",
-  agent: "text-primary",
-  condition: "text-violet-400",
-  router: "text-indigo-400",
-  loop: "text-orange-400",
-  approval: "text-amber-400",
-  a2a_remote: "text-fuchsia-400",
-  function: "text-zinc-400",
-  evaluate: "text-teal-400",
-  output: "text-emerald-400",
-};
-
-// Mini SVG preview of a swarm's real graph: node positions are scaled into a
-// fixed viewBox, edges drawn as hairlines, nodes as kind-colored pills.
-// Pure render from the data we already have — no layout lib, no extra queries.
-function SwarmGraphThumb({ nodes, edges }: { nodes: unknown; edges: unknown }) {
-  const nodeList = (Array.isArray(nodes) ? nodes : []) as Node<SwarmNodeData>[];
-  const edgeList = (Array.isArray(edges) ? edges : []) as Edge[];
-  // A draft with no nodes used to render nothing, which made the card look
-  // broken. An empty canvas is a real state — draw it as one.
-  if (nodeList.length === 0)
-    return (
-      <div className="dot-matrix-bg grid h-20 place-items-center rounded-md border border-dashed border-border/70 text-[11px] text-muted-foreground">
-        Empty canvas — open to start wiring
-      </div>
-    );
-
-  const W = 280;
-  const H = 88;
-  const PAD = 18;
-  const xs = nodeList.map((n) => n.position?.x ?? 0);
-  const ys = nodeList.map((n) => n.position?.y ?? 0);
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  const spanX = Math.max(Math.max(...xs) - minX, 1);
-  const spanY = Math.max(Math.max(...ys) - minY, 1);
-  const pos = new Map(
-    nodeList.map((n) => [
-      n.id,
-      {
-        x: PAD + (((n.position?.x ?? 0) - minX) / spanX) * (W - PAD * 2),
-        y: PAD + (((n.position?.y ?? 0) - minY) / spanY) * (H - PAD * 2),
-      },
-    ]),
-  );
-
-  return (
-    <div className="rounded-md border border-border/60 bg-muted/30 px-1.5 py-1">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" aria-hidden="true">
-        {edgeList.map((e) => {
-          const a = pos.get(e.source);
-          const b = pos.get(e.target);
-          if (!a || !b) return null;
-          return (
-            <line
-              key={e.id}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              className="stroke-border"
-              strokeWidth={1.2}
-            />
-          );
-        })}
-        {nodeList.map((n) => {
-          const p = pos.get(n.id);
-          if (!p) return null;
-          const color = THUMB_KIND_COLOR[n.data?.kind ?? ""] ?? "text-muted-foreground";
-          return (
-            <rect
-              key={n.id}
-              x={p.x - 9}
-              y={p.y - 5}
-              width={18}
-              height={10}
-              rx={3}
-              className={`${color} fill-current`}
-              opacity={0.9}
-            />
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
+type GalleryTab = "library" | "templates" | "runs";
+const countOf = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
 export function SwarmGallery() {
   const { user } = useAuth();
@@ -162,7 +72,7 @@ export function SwarmGallery() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<"library" | "runs">("library");
+  const [tab, setTab] = useState<GalleryTab>("library");
   useLangChainExportAnnouncement();
 
   // Live count of in-flight runs, for the Recent runs tab badge.
@@ -265,11 +175,117 @@ export function SwarmGallery() {
     [q],
   );
 
+  const mineColumns: ListColumn<SwarmRow>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "46%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (sw) => (
+        <NameCell
+          icon={<Network />}
+          name={sw.name}
+          description={sw.description}
+          badge={
+            liveKeySwarmIds.has(sw.id) ? (
+              <span title="An API key for this swarm is active, so it can be run from outside the app.">
+                <Chip>Deployed</Chip>
+              </span>
+            ) : null
+          }
+          link={(children) => (
+            <button
+              type="button"
+              className="min-w-0 truncate text-left"
+              aria-label={`Open ${sw.name}`}
+              onClick={() => openSwarm(sw.id)}
+            >
+              {children}
+            </button>
+          )}
+        />
+      ),
+    },
+    {
+      id: "steps",
+      header: "Steps",
+      width: "12%",
+      align: "right",
+      hideBelow: "sm",
+      sort: (a, b) => countOf(a.nodes) - countOf(b.nodes),
+      cell: (sw) => countOf(sw.nodes),
+    },
+    {
+      id: "links",
+      header: "Links",
+      width: "12%",
+      align: "right",
+      hideBelow: "md",
+      cell: (sw) => countOf(sw.edges),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "14%",
+      hideBelow: "md",
+      sort: (a, b) => (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
+      cell: (sw) => <span className="text-muted-foreground">{ago(sw.updated_at)}</span>,
+    },
+  ];
+  const templateColumns: ListColumn<(typeof SWARM_TEMPLATES)[number]>[] = [
+    {
+      id: "name",
+      header: "Template",
+      width: "56%",
+      sort: (a, b) => a.title.localeCompare(b.title),
+      cell: (t) => (
+        <NameCell
+          icon={<LayoutTemplate />}
+          name={t.title}
+          description={t.tagline}
+          link={(children) => (
+            <button
+              type="button"
+              className="min-w-0 truncate text-left"
+              aria-label={`Load template ${t.title}`}
+              onClick={() => openTemplate(t.id)}
+            >
+              {children}
+            </button>
+          )}
+        />
+      ),
+    },
+    {
+      id: "category",
+      header: "Category",
+      width: "20%",
+      hideBelow: "sm",
+      sort: (a, b) => a.category.localeCompare(b.category),
+      cell: (t) => <Chip>{t.category}</Chip>,
+    },
+    {
+      id: "steps",
+      header: "Steps",
+      width: "10%",
+      align: "right",
+      hideBelow: "md",
+      cell: (t) => t.nodes.length,
+    },
+  ];
+
   return (
-    <div className="p-6 space-y-8 max-w-7xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-5 p-6">
       <PageHeader
         title="Agent Swarms"
         description="Your multi-agent swarms and ready-made templates. Open one in the canvas to edit and run it."
+        meta={
+          !loading && mySwarms.length > 0 ? (
+            <TitleCount>
+              {mySwarms.length} {mySwarms.length === 1 ? "swarm" : "swarms"}
+            </TitleCount>
+          ) : null
+        }
         actions={
           <Button onClick={handleNewSwarm} disabled={creating}>
             {creating ? (
@@ -282,236 +298,141 @@ export function SwarmGallery() {
         }
       />
 
-      <Tabs
+      <ListTabs
+        label="Swarms, templates or runs"
         value={tab}
-        onValueChange={(v) => setTab(v as "library" | "runs")}
-        className="space-y-6"
-      >
-        <TabsList>
-          <TabsTrigger value="library">Library</TabsTrigger>
-          <TabsTrigger value="runs" className="gap-1.5">
-            Recent runs
-            {activeRunCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/20 px-1 text-[10px] font-semibold text-amber-500">
-                {activeRunCount}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+        onChange={(t) => setTab(t as GalleryTab)}
+        tabs={[
+          { id: "library", label: "My swarms", count: loading ? undefined : mySwarms.length },
+          { id: "templates", label: "Templates", count: SWARM_TEMPLATES.length },
+          {
+            id: "runs",
+            label: activeRunCount > 0 ? `Recent runs · ${activeRunCount} running` : "Recent runs",
+          },
+        ]}
+      />
 
-        <TabsContent value="library" className="space-y-8">
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 max-w-md flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                aria-label="Search your swarms and templates"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search your swarms and templates…"
-                className="pl-8"
-              />
-            </div>
-            <FavouritesFilter filter={favourites} />
-          </div>
-
-          {/* My swarms */}
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-xl font-semibold flex items-center gap-2">
-                <Network className="h-5 w-5 text-primary" /> My swarms
-                <Badge variant="outline" className="ml-1 text-[10px]">
-                  {mySwarms.length}
-                </Badge>
-              </h2>
-            </div>
-
-            {loading ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground py-8">
-                <Loader2 className="h-4 w-4 animate-spin" /> Loading your swarms…
-              </div>
-            ) : filteredMine.length === 0 ? (
-              <Card className="border-dashed border-2 border-border/50">
-                <CardContent className="flex flex-col items-center justify-center py-12">
-                  <Network className="h-12 w-12 text-muted-foreground mb-3" />
-                  <p className="text-muted-foreground mb-4 text-center max-w-sm">
-                    {mySwarms.length === 0
-                      ? "You haven't built any swarms yet. Start fresh or remix a template below."
-                      : "No swarms match your search."}
-                  </p>
-                  {mySwarms.length === 0 && (
+      {tab === "runs" ? (
+        <RecentRunsPanel />
+      ) : (
+        <div className="space-y-3">
+          <ListToolbar
+            search={search}
+            onSearch={setSearch}
+            placeholder={tab === "library" ? "Search your swarms" : "Search templates"}
+            filters={tab === "library" ? <FavouritesFilter filter={favourites} /> : null}
+          />
+          {tab === "library" ? (
+            !loading && mySwarms.length === 0 ? (
+              <EmptyState
+                icon={Network}
+                title="No swarms yet"
+                description="Start one from scratch, or open a template and save your own copy."
+                action={
+                  <div className="flex gap-2">
                     <Button onClick={handleNewSwarm} disabled={creating}>
-                      <Plus className="h-4 w-4 mr-2" /> Create your first swarm
+                      <Plus className="h-4 w-4 mr-2" /> New swarm
                     </Button>
-                  )}
-                </CardContent>
-              </Card>
+                    <Button variant="outline" onClick={() => setTab("templates")}>
+                      Browse templates
+                    </Button>
+                  </div>
+                }
+              />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredMine.map((s) => {
-                  const nodeCount = Array.isArray(s.nodes) ? s.nodes.length : 0;
-                  const edgeCount = Array.isArray(s.edges) ? s.edges.length : 0;
-                  return (
-                    <Card key={s.id} className="group hover:border-primary/50 transition-colors">
-                      <CardHeader className="p-4 pb-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <CardTitle className="text-sm truncate flex-1" title={s.name}>
-                            {s.name}
-                          </CardTitle>
-                          <StarButton
-                            kind="swarm"
-                            id={s.id}
-                            name={s.name}
-                            className="-my-1 -mr-1.5"
-                          />
-                        </div>
-                        {s.description && (
-                          <p className="text-xs text-muted-foreground line-clamp-1">
-                            {s.description}
-                          </p>
-                        )}
-                      </CardHeader>
-                      <CardContent className="space-y-2.5 p-4 pt-0">
-                        <SwarmGraphThumb nodes={s.nodes} edges={s.edges} />
-                        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                          <span>{nodeCount} nodes</span>
-                          <span>·</span>
-                          <span>{edgeCount} edges</span>
-                          {liveKeySwarmIds.has(s.id) && (
-                            <>
-                              <span>·</span>
-                              <Badge
-                                variant="outline"
-                                className="h-4 px-1.5 text-[10px]"
-                                title="An API key for this swarm is active, so it can be run from outside the app."
-                              >
-                                deployed
-                              </Badge>
-                            </>
-                          )}
-                        </div>
-                        <div className="flex gap-1.5">
+              <ListTable
+                label="My swarms"
+                rows={filteredMine}
+                columns={mineColumns}
+                rowKey={(sw) => sw.id}
+                loading={loading}
+                empty={null}
+                noMatch={
+                  <p className="text-center text-sm text-muted-foreground">
+                    No swarms match your search.
+                  </p>
+                }
+                footer={`${filteredMine.length} of ${mySwarms.length} ${mySwarms.length === 1 ? "swarm" : "swarms"}`}
+                actions={(s) => (
+                  <>
+                    <ExportSwarmDropdown
+                      name={s.name}
+                      description={s.description ?? undefined}
+                      nodes={s.nodes as Node<SwarmNodeData>[]}
+                      edges={s.edges as Edge[]}
+                    />
+                    <StarButton kind="swarm" id={s.id} name={s.name} />
+                    <AlertDialog>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                           <Button
-                            aria-label={`Open ${s.name}`}
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openSwarm(s.id)}
-                            className="h-7 flex-1 text-xs"
+                            aria-label={`More for ${s.name}`}
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
                           >
-                            <Play className="h-3 w-3 mr-1" /> Open
+                            <MoreVertical className="h-3.5 w-3.5" />
                           </Button>
-                          <ExportSwarmDropdown
-                            name={s.name}
-                            description={s.description ?? undefined}
-                            nodes={s.nodes as Node<SwarmNodeData>[]}
-                            edges={s.edges as Edge[]}
-                          />
-                          {/* Secondary actions live in a kebab so "Open" stays the
-                          one obvious thing to click. */}
-                          <AlertDialog>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  aria-label={`More for ${s.name}`}
-                                  size="sm"
-                                  variant="outline"
-                                  className="px-2"
-                                  title="More"
-                                >
-                                  <MoreVertical className="h-3.5 w-3.5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-48">
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem className="text-destructive focus:text-destructive">
-                                    <Trash2 className="h-4 w-4 mr-2" /> Delete
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Move “{s.name}” to the trash?</AlertDialogTitle>
-                                <AlertDialogDescription>{RESTORE_HINT}</AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleDelete(s.id, s.name)}
-                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                >
-                                  Move to trash
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Templates */}
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-xl font-semibold flex items-center gap-2">
-                <LayoutTemplate className="h-5 w-5 text-primary" /> Templates
-                <Badge variant="outline" className="ml-1 text-[10px]">
-                  {SWARM_TEMPLATES.length}
-                </Badge>
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Runnable example swarms. Open one to load it into the canvas.
-              </p>
-            </div>
-
-            {filteredTemplates.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4">No templates match your search.</p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredTemplates.map((t) => (
-                  <Card key={t.id} className="group hover:border-primary/50 transition-colors">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base flex-1" title={t.title}>
-                          {t.title}
-                        </CardTitle>
-                        <Badge variant="outline" className="text-[10px] shrink-0">
-                          {t.category}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2">{t.tagline}</p>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <SwarmGraphThumb nodes={t.nodes} edges={t.edges} />
-                      <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                        <span>{t.nodes.length} nodes</span>
-                        <span>·</span>
-                        <span>{t.edges.length} edges</span>
-                      </div>
-                      <Button
-                        aria-label={`Load template ${t.title}`}
-                        size="sm"
-                        onClick={() => openTemplate(t.id)}
-                        className="w-full"
-                        variant="outline"
-                      >
-                        <Play className="h-3.5 w-3.5 mr-1.5" /> Load template
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </section>
-        </TabsContent>
-
-        <TabsContent value="runs">
-          <RecentRunsPanel />
-        </TabsContent>
-      </Tabs>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onSelect={() => openSwarm(s.id)}>
+                            <Play className="h-4 w-4 mr-2" /> Open in the canvas
+                          </DropdownMenuItem>
+                          <AlertDialogTrigger asChild>
+                            <DropdownMenuItem className="text-destructive focus:text-destructive">
+                              <Trash2 className="h-4 w-4 mr-2" /> Delete
+                            </DropdownMenuItem>
+                          </AlertDialogTrigger>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Move “{s.name}” to the trash?</AlertDialogTitle>
+                          <AlertDialogDescription>{RESTORE_HINT}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDelete(s.id, s.name)}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            Move to trash
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </>
+                )}
+              />
+            )
+          ) : (
+            <ListTable
+              label="Templates"
+              rows={filteredTemplates}
+              columns={templateColumns}
+              rowKey={(t) => t.id}
+              empty={null}
+              noMatch={
+                <p className="text-center text-sm text-muted-foreground">
+                  No templates match your search.
+                </p>
+              }
+              footer="Runnable example swarms. Open one to load it into the canvas, then save your own copy."
+              actions={(t) => (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  aria-label={`Load ${t.title} into the canvas`}
+                  onClick={() => openTemplate(t.id)}
+                >
+                  Load
+                </Button>
+              )}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

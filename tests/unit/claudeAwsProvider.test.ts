@@ -234,7 +234,7 @@ describe("registered everywhere a provider must be", () => {
     for (const f of [
       "src/components/agents/AgentForm.tsx",
       "src/components/swarms/NodeInspector.tsx",
-      "src/routes/_authenticated/agents.tsx",
+      "src/lib/agentListFacts.ts",
     ]) {
       expect(readFileSync(f, "utf8"), f).toMatch(/value: "claude_aws"/);
     }

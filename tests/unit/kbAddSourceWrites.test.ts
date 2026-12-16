@@ -98,9 +98,11 @@ describe("the knowledge base list", () => {
     expect(PAGE).toContain(
       "const basesState = listState({ loaded: basesLoaded, error: basesError, count: bases.length });",
     );
-    const at = PAGE.indexOf(') : basesState === "loading" ? (');
-    expect(at).toBeGreaterThan(0);
-    expect(PAGE.slice(at, at + 200)).toContain("Loading your knowledge bases…");
-    expect(PAGE.indexOf('basesState === "empty"', at)).toBeGreaterThan(at);
+    // The list (2026-12-17) shows the table's loading rows while the read is
+    // out; the empty state needs the verdict "empty", which only a read gives.
+    expect(PAGE).toContain('loading={basesState === "loading"}');
+    const empty = PAGE.indexOf(') : basesState === "empty" ? (');
+    expect(empty).toBeGreaterThan(0);
+    expect(PAGE.slice(empty, empty + 200)).toContain('title="No knowledge bases yet."');
   });
 });

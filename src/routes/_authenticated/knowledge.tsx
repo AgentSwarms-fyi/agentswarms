@@ -1,4 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
+import { Chip, ListTable, NameCell, type ListColumn } from "@/components/list/ListPage";
+import { ago } from "@/lib/listFormat";
+import { EmptyState } from "@/components/ui/empty-state";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
@@ -64,6 +67,7 @@ import {
   Clock,
   Lock,
   AlertTriangle,
+  ArrowLeft,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -345,6 +349,51 @@ function KnowledgePage() {
   // looks exactly like a document with no chunks.
   const [chunkCountsWhole, setChunkCountsWhole] = useState(true);
   const basesState = listState({ loaded: basesLoaded, error: basesError, count: bases.length });
+  const kbColumns: ListColumn<KnowledgeBase>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "52%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (base) => (
+        <NameCell
+          icon={<BookOpen />}
+          name={base.name}
+          description={base.description}
+          badge={base.is_sample ? <Chip>Sample</Chip> : null}
+          link={(children) => (
+            <button
+              type="button"
+              className="min-w-0 truncate text-left"
+              aria-label={`Knowledge base ${base.name}`}
+              onClick={() => setSelectedBase(base)}
+            >
+              {children}
+            </button>
+          )}
+        />
+      ),
+    },
+    {
+      id: "owner",
+      header: "Owner",
+      width: "16%",
+      hideBelow: "sm",
+      cell: (base) => (
+        <span className="text-muted-foreground">
+          {base.is_sample ? "Sample" : base.user_id === user?.id ? "You" : "Shared with you"}
+        </span>
+      ),
+    },
+    {
+      id: "created",
+      header: "Created",
+      width: "16%",
+      hideBelow: "md",
+      sort: (a, b) => a.created_at.localeCompare(b.created_at),
+      cell: (base) => <span className="text-muted-foreground">{ago(base.created_at)}</span>,
+    },
+  ];
   const docsState = listState({ loaded: docsLoaded, error: docsError, count: docs.length });
   const sourcesState = listState({
     loaded: sourcesLoaded,
@@ -1872,780 +1921,719 @@ function KnowledgePage() {
           }
         />
 
-        {/* Active Retrieval Banner */}
-        <Card className="border-primary/20 bg-primary/5">
-          <CardContent className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <Database className="h-5 w-5 text-primary" />
-              <div>
-                <p className="text-sm font-medium">
-                  Retrieval:{" "}
-                  {storeBrief?.external
-                    ? `vectors searched in ${storeBrief.kind}`
-                    : "vectors searched in Postgres (pgvector)"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Semantic search over {storeBrief?.dims ?? 1536}-dimensional embeddings, cosine
-                  distance. The chunk text and its permissions are always in Postgres, so a document
-                  that has not been embedded yet still answers by keyword.
-                </p>
-              </div>
-            </div>
-            <Badge variant="outline" className="border-primary/30 text-primary">
-              {storeBrief?.external ? storeBrief.kind : "Built-in"}
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-6 lg:grid-cols-3">
+        {/* The knowledge bases, in the shared list pattern (2026-12-17). A base
+            opens full width; "All knowledge bases" comes back. */}
+        {!selectedBase ? (
           <div className="space-y-3">
-            <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Knowledge bases
-            </h2>
-            {bases.map((base) => (
-              <Card
-                key={base.id}
-                className={`cursor-pointer border-border/50 transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedBase?.id === base.id ? "border-primary bg-primary/5" : ""}`}
-                aria-pressed={selectedBase?.id === base.id}
-                {...clickable(() => setSelectedBase(base), `Knowledge base ${base.name}`)}
-              >
-                <CardHeader className="p-4 pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset ring-border/50 transition-colors ${
-                          selectedBase?.id === base.id
-                            ? "bg-primary/15 text-primary"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        <BookOpen className="h-4 w-4" />
-                      </div>
-                      <CardTitle className="text-sm truncate">{base.name}</CardTitle>
-                      {base.is_sample && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 shrink-0">
-                          Sample
-                        </Badge>
-                      )}
-                      {!base.is_sample && base.user_id !== user?.id && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
-                          Shared
-                        </Badge>
-                      )}
-                    </div>
-                    {/* ml-auto keeps it at the right edge, beside the delete button. */}
-                    <StarButton
-                      kind="knowledge_base"
-                      id={base.id}
-                      name={base.name}
-                      className="ml-auto h-6 w-6"
-                    />
-                    {!base.is_sample && base.user_id === user?.id && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
-                        aria-label={`Delete ${base.name}`}
-                        title="Delete"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteBase(base.id);
-                        }}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    )}
-                  </div>
-                </CardHeader>
-                {base.description && (
-                  <CardContent className="px-4 pb-3 pt-0">
-                    <p
-                      className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere"
-                      title={base.description}
-                    >
-                      {base.description}
-                    </p>
-                  </CardContent>
-                )}
-              </Card>
-            ))}
+            <p className="text-xs text-muted-foreground">
+              Searched as{" "}
+              {storeBrief?.external
+                ? `vectors in ${storeBrief.kind}`
+                : "vectors in Postgres (pgvector)"}
+              , {storeBrief?.dims ?? 1536}-dimensional, by cosine distance. The text and its
+              permissions are always in Postgres, so a document not embedded yet still answers by
+              keyword. RAG settings changes how.
+            </p>
             {basesState === "error" ? (
               <p className="text-sm text-destructive py-8 text-center" role="alert">
                 <AlertTriangle className="inline h-4 w-4 mr-1 align-text-bottom" />
                 Could not load your knowledge bases: {basesError}
               </p>
-            ) : basesState === "loading" ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
-                Loading your knowledge bases…
-              </p>
             ) : basesState === "empty" ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
-                No knowledge bases yet.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="lg:col-span-2 space-y-4">
-            {selectedBase ? (
-              <>
-                {/* A long name takes its own line and is cut there; the buttons wrap below it. */}
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                  <div className="flex min-w-0 flex-auto items-center gap-2">
-                    <h2
-                      className="min-w-0 truncate text-lg font-semibold"
-                      title={selectedBase.name}
-                    >
-                      {selectedBase.name}
-                    </h2>
-                    {selectedBase.is_sample && (
-                      <Badge variant="secondary" className="shrink-0">
-                        Sample
-                      </Badge>
-                    )}
-                    {!selectedBase.is_sample && selectedBase.user_id !== user?.id && (
-                      <Badge variant="outline" className="shrink-0">
-                        Shared
-                      </Badge>
-                    )}
-                  </div>
-                  {selectedBase.is_sample ? (
-                    <div className="flex items-center gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        Sample content is read-only — indexing is not
-                      </p>
-                      {indexButton}
-                    </div>
-                  ) : selectedBase.user_id !== user?.id ? (
-                    <p className="text-xs text-muted-foreground">
-                      Shared with you (read-only) by an administrator
-                    </p>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      {indexButton}
-                      <Button size="sm" variant="outline" onClick={() => setAddSourceOpen(true)}>
-                        <Plus className="h-3 w-3 mr-1" /> Add source
-                      </Button>
+              <EmptyState
+                icon={BookOpen}
+                title="No knowledge bases yet."
+                description="A knowledge base holds the documents an agent answers from: files, pages, and connected sources kept in sync."
+                action={
+                  <Button onClick={() => setCreateOpen(true)}>
+                    <Plus className="h-4 w-4 mr-2" /> New knowledge base
+                  </Button>
+                }
+              />
+            ) : (
+              <ListTable
+                label="Knowledge bases"
+                rows={bases}
+                columns={kbColumns}
+                rowKey={(b) => b.id}
+                loading={basesState === "loading"}
+                empty={null}
+                footer={`${bases.length} ${bases.length === 1 ? "knowledge base" : "knowledge bases"}`}
+                actions={(base) => (
+                  <>
+                    <StarButton kind="knowledge_base" id={base.id} name={base.name} />
+                    {!base.is_sample && base.user_id === user?.id ? (
                       <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditingConnector(null);
-                          setConnectOpen(true);
-                        }}
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        aria-label={`Delete ${base.name}`}
+                        title="Delete"
+                        onClick={() => deleteBase(base.id)}
                       >
-                        <Cloud className="h-3 w-3 mr-1" /> Connect
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Dialog open={docOpen} onOpenChange={setDocOpen}>
-                        <DialogTrigger asChild>
-                          <Button size="sm">
-                            <Plus className="h-3 w-3 mr-1" /> Add document
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-                          <DialogHeader>
-                            <DialogTitle>Add documents</DialogTitle>
-                          </DialogHeader>
-                          <div className="space-y-4">
-                            {/* Multi-file upload */}
-                            <div className="space-y-2">
-                              <Label>Upload files</Label>
-                              <div
-                                {...(getRootProps() as React.HTMLAttributes<HTMLDivElement>)}
-                                className={cn(
-                                  "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-all",
-                                  isDragActive
-                                    ? "border-primary bg-primary/5"
-                                    : "border-border hover:border-primary/50",
-                                )}
-                              >
-                                <input
-                                  {...(getInputProps() as React.InputHTMLAttributes<HTMLInputElement>)}
-                                />
-                                <UploadCloud className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                                <p className="text-sm font-medium">
-                                  Drop files here or click to browse
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  PDF, DOCX, TXT, MD, CSV, JSON, HTML, XML, YAML — up to 50MB each
-                                </p>
-                              </div>
-                              {uploadFiles.length > 0 && (
-                                <div className="space-y-1 max-h-40 overflow-y-auto">
-                                  {uploadFiles.map((f, i) => (
-                                    <div
-                                      key={i}
-                                      className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2 py-1.5 text-xs"
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
-                                        <span className="truncate">{f.name}</span>
-                                        <span className="text-muted-foreground shrink-0">
-                                          ({(f.size / 1024).toFixed(1)} KB)
-                                        </span>
-                                      </div>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-6 w-6 p-0"
-                                        aria-label={`Remove ${f.name}`}
-                                        title="Remove"
-                                        onClick={() =>
-                                          setUploadFiles((prev) =>
-                                            prev.filter((_, idx) => idx !== i),
-                                          )
-                                        }
-                                      >
-                                        <X className="h-3 w-3" />
-                                      </Button>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                    ) : null}
+                  </>
+                )}
+              />
+            )}
+          </div>
+        ) : null}
 
-                            <div className="relative">
-                              <div className="absolute inset-0 flex items-center">
-                                <span className="w-full border-t border-border" />
-                              </div>
-                              <div className="relative flex justify-center text-xs">
-                                <span className="bg-background px-2 text-muted-foreground">
-                                  or paste content
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label>Document name (optional)</Label>
-                              <Input
-                                aria-label="Document name (optional)"
-                                value={docName}
-                                onChange={(e) => setDocName(e.target.value)}
-                                placeholder="e.g. Product FAQ"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label>Content (optional)</Label>
-                              <Textarea
-                                aria-label="Content (optional)"
-                                rows={5}
-                                value={docContent}
-                                onChange={(e) => setDocContent(e.target.value)}
-                                placeholder="Paste document content here..."
-                              />
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              <Layers className="h-3 w-3" />
-                              Will be chunked using{" "}
-                              {
-                                CHUNK_STRATEGY_CHOICES.find(
-                                  (s) => s.value === savedChunking.strategy,
-                                )?.label
-                              }{" "}
-                              ({savedChunking.chunkSize} tokens
-                              {savedChunking.mode === "parent_child"
-                                ? `, in parents of ${savedChunking.parentSize}`
-                                : savedChunking.mode === "qa"
-                                  ? ", as questions and answers"
-                                  : ""}
-                              ) and embedded with {currentEmbeddingDef?.label || embeddingModel}
-                            </div>
-                            <Button onClick={addDoc} disabled={adding !== null} className="w-full">
-                              {adding ? (
-                                <>
-                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                  {adding === "saving" ? "Adding…" : "Indexing…"}
-                                </>
-                              ) : (
-                                `Add ${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) || ""} document${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) === 1 ? "" : "s"} & process`
-                              )}
-                            </Button>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
-                    </div>
+        <div className="space-y-4">
+          {selectedBase ? (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2 h-8 gap-1 text-muted-foreground"
+                onClick={() => setSelectedBase(null)}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> All knowledge bases
+              </Button>
+              {/* A long name takes its own line and is cut there; the buttons wrap below it. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div className="flex min-w-0 flex-auto items-center gap-2">
+                  <h2 className="min-w-0 truncate text-lg font-semibold" title={selectedBase.name}>
+                    {selectedBase.name}
+                  </h2>
+                  {selectedBase.is_sample && (
+                    <Badge variant="secondary" className="shrink-0">
+                      Sample
+                    </Badge>
+                  )}
+                  {!selectedBase.is_sample && selectedBase.user_id !== user?.id && (
+                    <Badge variant="outline" className="shrink-0">
+                      Shared
+                    </Badge>
                   )}
                 </div>
-
-                <Tabs defaultValue="documents" className="w-full">
-                  <TabsList>
-                    <TabsTrigger value="documents">
-                      Documents ({listCountLabel(docsState, docs.length)})
-                    </TabsTrigger>
-                    <TabsTrigger value="sources">
-                      Sources ({listCountLabel(sourcesState, sources.length)})
-                    </TabsTrigger>
-                    <TabsTrigger value="graph" className="gap-1">
-                      <GitBranch className="h-3 w-3" /> Graph
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="documents" className="mt-3">
-                    {docs.length > 0 &&
-                      indexCoverage.total > 0 &&
-                      (() => {
-                        const { indexed, total } = indexCoverage;
-                        // At zero, "Indexed 0/19 documents" beside an empty
-                        // grey bar reads as a progress indicator that has not
-                        // filled in yet — the same shape as a loading state.
-                        // It is a resting state, and it means semantic search
-                        // is off, so say that instead of implying it is coming.
-                        const none = indexed === 0;
-                        if (!chunkCountsWhole) {
-                          // A bar drawn from a prefix is a measurement, and this
-                          // one would read low. Nothing is a truer picture than
-                          // a wrong fraction.
-                          return (
-                            <p className="mb-3 text-xs text-muted-foreground">
-                              Index coverage could not be read in full for this collection.
-                            </p>
-                          );
-                        }
-                        return (
-                          <div className="mb-3 flex items-center gap-3">
-                            <Progress value={(indexed / total) * 100} className="h-1.5 flex-1" />
-                            <span
-                              className={`shrink-0 text-xs tabular-nums ${
-                                none
-                                  ? "text-amber-600 dark:text-amber-400"
-                                  : "text-muted-foreground"
-                              }`}
+                {selectedBase.is_sample ? (
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      Sample content is read-only — indexing is not
+                    </p>
+                    {indexButton}
+                  </div>
+                ) : selectedBase.user_id !== user?.id ? (
+                  <p className="text-xs text-muted-foreground">
+                    Shared with you (read-only) by an administrator
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {indexButton}
+                    <Button size="sm" variant="outline" onClick={() => setAddSourceOpen(true)}>
+                      <Plus className="h-3 w-3 mr-1" /> Add source
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingConnector(null);
+                        setConnectOpen(true);
+                      }}
+                    >
+                      <Cloud className="h-3 w-3 mr-1" /> Connect
+                    </Button>
+                    <Dialog open={docOpen} onOpenChange={setDocOpen}>
+                      <DialogTrigger asChild>
+                        <Button size="sm">
+                          <Plus className="h-3 w-3 mr-1" /> Add document
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle>Add documents</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          {/* Multi-file upload */}
+                          <div className="space-y-2">
+                            <Label>Upload files</Label>
+                            <div
+                              {...(getRootProps() as React.HTMLAttributes<HTMLDivElement>)}
+                              className={cn(
+                                "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-all",
+                                isDragActive
+                                  ? "border-primary bg-primary/5"
+                                  : "border-border hover:border-primary/50",
+                              )}
                             >
-                              {none
-                                ? `Not indexed — ${total} document${total === 1 ? "" : "s"}, keyword search only`
-                                : `Indexed ${indexed}/${total} documents`}
-                            </span>
-                          </div>
-                        );
-                      })()}
-                    {docsState === "error" ? (
-                      <p className="text-sm text-destructive py-8 text-center" role="alert">
-                        Could not load the documents: {docsError}
-                      </p>
-                    ) : docsState === "loading" ? (
-                      <p className="text-sm text-muted-foreground py-8 text-center" role="status">
-                        Loading documents…
-                      </p>
-                    ) : docs.length === 0 ? (
-                      <p className="text-sm text-muted-foreground py-8 text-center">
-                        No documents in this knowledge base.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {docs.map((doc) => {
-                          const sourceForDoc = sources.find((s) => s.id === doc.source_id);
-                          const sourceBadge = kbSourceBadge(sourceForDoc);
-                          return (
-                            <Card
-                              key={doc.id}
-                              className="border-border/50 transition-colors hover:border-primary/30"
-                            >
-                              <CardContent className="flex items-center justify-between p-3.5">
-                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <input
+                                {...(getInputProps() as React.InputHTMLAttributes<HTMLInputElement>)}
+                              />
+                              <UploadCloud className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                              <p className="text-sm font-medium">
+                                Drop files here or click to browse
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                PDF, DOCX, TXT, MD, CSV, JSON, HTML, XML, YAML — up to 50MB each
+                              </p>
+                            </div>
+                            {uploadFiles.length > 0 && (
+                              <div className="space-y-1 max-h-40 overflow-y-auto">
+                                {uploadFiles.map((f, i) => (
                                   <div
-                                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset ring-border/50 ${
-                                      sourceBadge === "PDF"
-                                        ? "bg-rose-500/10 text-rose-500 dark:text-rose-400"
-                                        : sourceBadge === "CSV"
-                                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                          : sourceBadge === "URL"
-                                            ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                                            : "bg-muted text-muted-foreground"
-                                    }`}
+                                    key={i}
+                                    className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2 py-1.5 text-xs"
                                   >
-                                    <FileText className="h-4 w-4" />
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium truncate">{doc.name}</p>
-                                    <p className="text-xs text-muted-foreground line-clamp-1">
-                                      {doc.content?.slice(0, 100)}
-                                    </p>
-                                    <div className="flex flex-wrap gap-1 mt-1">
-                                      <Badge variant="outline" className="text-[10px] px-1 py-0">
-                                        {sourceBadge}
-                                      </Badge>
-                                      {(() => {
-                                        const n = chunkCounts.get(doc.id) ?? 0;
-                                        const hasContent = (doc.content?.trim().length ?? 0) > 0;
-                                        if (n > 0) {
-                                          return (
-                                            <Badge className="text-[10px] px-1 py-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/15">
-                                              Indexed · {n} chunk{n === 1 ? "" : "s"}
-                                            </Badge>
-                                          );
-                                        }
-                                        if (!hasContent) {
-                                          return (
-                                            <Badge
-                                              variant="outline"
-                                              className="text-[10px] px-1 py-0 text-muted-foreground"
-                                            >
-                                              No text
-                                            </Badge>
-                                          );
-                                        }
-                                        if (!chunkCountsWhole) {
-                                          // "Pending embedding" on a document
-                                          // that is indexed is the whole defect.
-                                          // Absent from a partial scan is not
-                                          // absent from the table.
-                                          return (
-                                            <Badge
-                                              variant="outline"
-                                              className="text-[10px] px-1 py-0 text-muted-foreground"
-                                            >
-                                              Index status unknown
-                                            </Badge>
-                                          );
-                                        }
-                                        return (
-                                          <Badge className="text-[10px] px-1 py-0 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/15">
-                                            Pending embedding
-                                          </Badge>
-                                        );
-                                      })()}
-                                      {embeddingModelOf(doc.metadata) && (
-                                        <Badge variant="outline" className="text-[10px] px-1 py-0">
-                                          {embeddingModelOf(doc.metadata)}
-                                        </Badge>
-                                      )}
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                      <span className="truncate">{f.name}</span>
+                                      <span className="text-muted-foreground shrink-0">
+                                        ({(f.size / 1024).toFixed(1)} KB)
+                                      </span>
                                     </div>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <Button
-                                    aria-label={`View content of ${doc.name}`}
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 w-7 p-0"
-                                    title="View content"
-                                    onClick={() => setViewDoc(doc)}
-                                  >
-                                    <Eye className="h-3 w-3" />
-                                  </Button>
-                                  <Button
-                                    aria-label={`Download ${doc.name}`}
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 w-7 p-0"
-                                    title="Download"
-                                    onClick={() => downloadDoc(doc)}
-                                  >
-                                    <Download className="h-3 w-3" />
-                                  </Button>
-                                  {!selectedBase.is_sample && (
                                     <Button
-                                      aria-label={`Delete ${doc.name}`}
                                       variant="ghost"
                                       size="sm"
-                                      className="h-7 w-7 p-0 text-destructive"
-                                      title="Delete"
-                                      onClick={() => deleteDoc(doc.id)}
+                                      className="h-6 w-6 p-0"
+                                      aria-label={`Remove ${f.name}`}
+                                      title="Remove"
+                                      onClick={() =>
+                                        setUploadFiles((prev) => prev.filter((_, idx) => idx !== i))
+                                      }
                                     >
-                                      <Trash2 className="h-3 w-3" />
+                                      <X className="h-3 w-3" />
                                     </Button>
-                                  )}
-                                </div>
-                              </CardContent>
-                            </Card>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </TabsContent>
-
-                  <TabsContent value="sources" className="mt-3">
-                    {sourcesState === "error" ? (
-                      <p className="text-sm text-destructive py-8 text-center" role="alert">
-                        Could not load the sources: {sourcesError}
-                      </p>
-                    ) : sourcesState === "loading" ? (
-                      <p className="text-sm text-muted-foreground py-8 text-center" role="status">
-                        Loading sources…
-                      </p>
-                    ) : sources.length === 0 ? (
-                      <div className="text-center py-8 space-y-3">
-                        <p className="text-sm text-muted-foreground">
-                          No sources yet — add a URL or GitHub repo, upload a file, or connect
-                          Google Drive, Notion, SharePoint or Dropbox.
-                        </p>
-                        {!selectedBase.is_sample && (
-                          <div className="flex items-center justify-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setAddSourceOpen(true)}
-                            >
-                              <Plus className="h-3 w-3 mr-1" /> Add your first source
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setEditingConnector(null);
-                                setConnectOpen(true);
-                              }}
-                            >
-                              <Cloud className="h-3 w-3 mr-1" /> Connect a service
-                            </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {sources.map((src) => {
-                          const isConnector = CONNECTOR_KINDS.has(src.kind);
-                          const Icon =
-                            src.kind === "url"
-                              ? Globe
-                              : src.kind === "github"
-                                ? GitBranch
-                                : isConnector
-                                  ? Cloud
-                                  : src.kind === "pdf" || src.kind === "csv"
-                                    ? FileText
-                                    : Edit3;
-                          const cfg = src.config as {
-                            url?: string;
-                            repo?: string;
-                            branch?: string;
-                            folder_id?: string;
-                            path?: string;
-                            folder_path?: string;
-                            site_id?: string;
-                            page_ids?: string[];
-                            database_ids?: string[];
-                          };
-                          const subtitle =
-                            src.kind === "url"
-                              ? cfg.url
-                              : src.kind === "github"
-                                ? `${cfg.repo}${cfg.branch ? `@${cfg.branch}` : ""}`
-                                : src.kind === "gdrive"
-                                  ? `Folder ${cfg.folder_id ?? "?"}`
-                                  : src.kind === "notion"
-                                    ? `${(cfg.page_ids?.length ?? 0) + (cfg.database_ids?.length ?? 0)} page/database id(s)`
-                                    : src.kind === "sharepoint"
-                                      ? cfg.folder_path || cfg.site_id || "Document library"
-                                      : src.kind === "confluence"
-                                        ? (
-                                            (cfg as { space_keys?: string[] }).space_keys ?? []
-                                          ).join(", ") || "Confluence"
-                                        : src.kind === "web"
-                                          ? ((cfg as { start_urls?: string[] }).start_urls?.[0] ??
-                                            "Website")
-                                          : src.kind === "dropbox"
-                                            ? cfg.path || "Entire Dropbox"
-                                            : isUploadedFile(src)
-                                              ? "Uploaded file"
-                                              : "Manual paste";
-                          const docCount = docs.filter((d) => d.source_id === src.id).length;
-                          return (
-                            <Card key={src.id} className="border-border/50">
-                              <CardContent className="flex items-center justify-between p-4 gap-3">
-                                <div className="flex items-center gap-3 min-w-0 flex-1">
-                                  <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <p className="text-sm font-medium truncate">
-                                        {src.label || subtitle}
-                                      </p>
-                                      <Badge
-                                        variant="outline"
-                                        className="text-[10px] px-1 py-0 uppercase"
-                                      >
-                                        {isConnector
-                                          ? CONNECTOR_LABELS[src.kind as ConnectorKind]
-                                          : kbSourceBadge(src)}
+
+                          <div className="relative">
+                            <div className="absolute inset-0 flex items-center">
+                              <span className="w-full border-t border-border" />
+                            </div>
+                            <div className="relative flex justify-center text-xs">
+                              <span className="bg-background px-2 text-muted-foreground">
+                                or paste content
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>Document name (optional)</Label>
+                            <Input
+                              aria-label="Document name (optional)"
+                              value={docName}
+                              onChange={(e) => setDocName(e.target.value)}
+                              placeholder="e.g. Product FAQ"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Content (optional)</Label>
+                            <Textarea
+                              aria-label="Content (optional)"
+                              rows={5}
+                              value={docContent}
+                              onChange={(e) => setDocContent(e.target.value)}
+                              placeholder="Paste document content here..."
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Layers className="h-3 w-3" />
+                            Will be chunked using{" "}
+                            {
+                              CHUNK_STRATEGY_CHOICES.find((s) => s.value === savedChunking.strategy)
+                                ?.label
+                            }{" "}
+                            ({savedChunking.chunkSize} tokens
+                            {savedChunking.mode === "parent_child"
+                              ? `, in parents of ${savedChunking.parentSize}`
+                              : savedChunking.mode === "qa"
+                                ? ", as questions and answers"
+                                : ""}
+                            ) and embedded with {currentEmbeddingDef?.label || embeddingModel}
+                          </div>
+                          <Button onClick={addDoc} disabled={adding !== null} className="w-full">
+                            {adding ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                {adding === "saving" ? "Adding…" : "Indexing…"}
+                              </>
+                            ) : (
+                              `Add ${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) || ""} document${uploadFiles.length + (docName.trim() && docContent.trim() ? 1 : 0) === 1 ? "" : "s"} & process`
+                            )}
+                          </Button>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                )}
+              </div>
+
+              <Tabs defaultValue="documents" className="w-full">
+                <TabsList>
+                  <TabsTrigger value="documents">
+                    Documents ({listCountLabel(docsState, docs.length)})
+                  </TabsTrigger>
+                  <TabsTrigger value="sources">
+                    Sources ({listCountLabel(sourcesState, sources.length)})
+                  </TabsTrigger>
+                  <TabsTrigger value="graph" className="gap-1">
+                    <GitBranch className="h-3 w-3" /> Graph
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="documents" className="mt-3">
+                  {docs.length > 0 &&
+                    indexCoverage.total > 0 &&
+                    (() => {
+                      const { indexed, total } = indexCoverage;
+                      // At zero, "Indexed 0/19 documents" beside an empty
+                      // grey bar reads as a progress indicator that has not
+                      // filled in yet — the same shape as a loading state.
+                      // It is a resting state, and it means semantic search
+                      // is off, so say that instead of implying it is coming.
+                      const none = indexed === 0;
+                      if (!chunkCountsWhole) {
+                        // A bar drawn from a prefix is a measurement, and this
+                        // one would read low. Nothing is a truer picture than
+                        // a wrong fraction.
+                        return (
+                          <p className="mb-3 text-xs text-muted-foreground">
+                            Index coverage could not be read in full for this collection.
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="mb-3 flex items-center gap-3">
+                          <Progress value={(indexed / total) * 100} className="h-1.5 flex-1" />
+                          <span
+                            className={`shrink-0 text-xs tabular-nums ${
+                              none ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"
+                            }`}
+                          >
+                            {none
+                              ? `Not indexed — ${total} document${total === 1 ? "" : "s"}, keyword search only`
+                              : `Indexed ${indexed}/${total} documents`}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  {docsState === "error" ? (
+                    <p className="text-sm text-destructive py-8 text-center" role="alert">
+                      Could not load the documents: {docsError}
+                    </p>
+                  ) : docsState === "loading" ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center" role="status">
+                      Loading documents…
+                    </p>
+                  ) : docs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center">
+                      No documents in this knowledge base.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {docs.map((doc) => {
+                        const sourceForDoc = sources.find((s) => s.id === doc.source_id);
+                        const sourceBadge = kbSourceBadge(sourceForDoc);
+                        return (
+                          <Card
+                            key={doc.id}
+                            className="border-border/50 transition-colors hover:border-primary/30"
+                          >
+                            <CardContent className="flex items-center justify-between p-3.5">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div
+                                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset ring-border/50 ${
+                                    sourceBadge === "PDF"
+                                      ? "bg-rose-500/10 text-rose-500 dark:text-rose-400"
+                                      : sourceBadge === "CSV"
+                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                        : sourceBadge === "URL"
+                                          ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                                          : "bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  <FileText className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium truncate">{doc.name}</p>
+                                  <p className="text-xs text-muted-foreground line-clamp-1">
+                                    {doc.content?.slice(0, 100)}
+                                  </p>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    <Badge variant="outline" className="text-[10px] px-1 py-0">
+                                      {sourceBadge}
+                                    </Badge>
+                                    {(() => {
+                                      const n = chunkCounts.get(doc.id) ?? 0;
+                                      const hasContent = (doc.content?.trim().length ?? 0) > 0;
+                                      if (n > 0) {
+                                        return (
+                                          <Badge className="text-[10px] px-1 py-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/15">
+                                            Indexed · {n} chunk{n === 1 ? "" : "s"}
+                                          </Badge>
+                                        );
+                                      }
+                                      if (!hasContent) {
+                                        return (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[10px] px-1 py-0 text-muted-foreground"
+                                          >
+                                            No text
+                                          </Badge>
+                                        );
+                                      }
+                                      if (!chunkCountsWhole) {
+                                        // "Pending embedding" on a document
+                                        // that is indexed is the whole defect.
+                                        // Absent from a partial scan is not
+                                        // absent from the table.
+                                        return (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[10px] px-1 py-0 text-muted-foreground"
+                                          >
+                                            Index status unknown
+                                          </Badge>
+                                        );
+                                      }
+                                      return (
+                                        <Badge className="text-[10px] px-1 py-0 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/15">
+                                          Pending embedding
+                                        </Badge>
+                                      );
+                                    })()}
+                                    {embeddingModelOf(doc.metadata) && (
+                                      <Badge variant="outline" className="text-[10px] px-1 py-0">
+                                        {embeddingModelOf(doc.metadata)}
                                       </Badge>
-                                      {isConnector && src.sync_schedule !== "manual" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 gap-0.5"
-                                          title={
-                                            src.next_sync_at
-                                              ? `Next sync ${formatDistanceToNow(new Date(src.next_sync_at), { addSuffix: true })}`
-                                              : undefined
-                                          }
-                                        >
-                                          <Clock className="h-2.5 w-2.5" />
-                                          {src.sync_schedule}
-                                        </Badge>
-                                      )}
-                                      {isConnector && src.access_scope !== "inherit" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 gap-0.5 border-sky-500/40 text-sky-600 dark:text-sky-400"
-                                          title={
-                                            src.access_scope === "private"
-                                              ? "Only you can retrieve these documents"
-                                              : "Visibility mirrors the provider's sharing settings"
-                                          }
-                                        >
-                                          <Lock className="h-2.5 w-2.5" />
-                                          {src.access_scope === "private"
-                                            ? "private"
-                                            : "source ACL"}
-                                        </Badge>
-                                      )}
-                                      {src.status === "ok" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 border-emerald-500/40 text-emerald-500"
-                                        >
-                                          ok
-                                        </Badge>
-                                      )}
-                                      {src.status === "syncing" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 border-amber-500/40 text-amber-500"
-                                        >
-                                          syncing
-                                        </Badge>
-                                      )}
-                                      {src.status === "error" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 border-destructive/40 text-destructive"
-                                        >
-                                          error
-                                        </Badge>
-                                      )}
-                                      {src.status === "embedding_failed" && (
-                                        <Badge
-                                          variant="outline"
-                                          className="text-[10px] px-1 py-0 border-amber-500/40 text-amber-500"
-                                          title={
-                                            src.error ||
-                                            "Embedding failed — re-sync to retry. Chat will fall back to keyword search until embeddings exist."
-                                          }
-                                        >
-                                          embed failed
-                                        </Badge>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground truncate">
-                                      {subtitle}
-                                    </p>
-                                    <p className="text-[10px] text-muted-foreground mt-0.5">
-                                      {docCount} doc{docCount === 1 ? "" : "s"}
-                                      {src.last_synced_at
-                                        ? ` · synced ${formatDistanceToNow(new Date(src.last_synced_at), { addSuffix: true })}`
-                                        : ""}
-                                      {isConnector && src.last_sync_stats
-                                        ? ` · +${src.last_sync_stats.added ?? 0} ~${src.last_sync_stats.updated ?? 0} =${src.last_sync_stats.unchanged ?? 0} −${src.last_sync_stats.removed ?? 0}` +
-                                          ((src.last_sync_stats.skipped?.length ?? 0) > 0
-                                            ? ` · ${src.last_sync_stats.skipped!.length} skipped`
-                                            : "")
-                                        : ""}
-                                    </p>
-                                    {isConnector && src.last_sync_stats?.incomplete ? (
-                                      <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">
-                                        Nothing was removed this sync
-                                        {src.last_sync_stats.kept
-                                          ? ` (${src.last_sync_stats.kept} not seen, kept)`
-                                          : ""}
-                                        : {src.last_sync_stats.incomplete}.
-                                      </p>
-                                    ) : null}
-                                    {isConnector &&
-                                      (src.last_sync_stats?.skipped?.length ?? 0) > 0 && (
-                                        <p
-                                          className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1"
-                                          title={src
-                                            .last_sync_stats!.skipped!.map(
-                                              (s) => `${s.name}: ${s.reason}`,
-                                            )
-                                            .join("\n")}
-                                        >
-                                          Skipped:{" "}
-                                          {src
-                                            .last_sync_stats!.skipped!.slice(0, 3)
-                                            .map((s) => s.name)
-                                            .join(", ")}
-                                          {src.last_sync_stats!.skipped!.length > 3 ? "…" : ""}
-                                        </p>
-                                      )}
-                                    {src.error && (
-                                      <p className="text-[10px] text-destructive mt-0.5 line-clamp-2">
-                                        {src.error}
-                                      </p>
                                     )}
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {(src.kind === "url" ||
-                                    src.kind === "github" ||
-                                    CONNECTOR_KINDS.has(src.kind)) &&
-                                    !src.is_sample && (
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 w-7 p-0"
-                                        title="Sync now"
-                                        aria-label={`Sync now: ${src.label || subtitle}`}
-                                        disabled={resyncingId === src.id}
-                                        onClick={() => resyncSource(src)}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  aria-label={`View content of ${doc.name}`}
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 w-7 p-0"
+                                  title="View content"
+                                  onClick={() => setViewDoc(doc)}
+                                >
+                                  <Eye className="h-3 w-3" />
+                                </Button>
+                                <Button
+                                  aria-label={`Download ${doc.name}`}
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 w-7 p-0"
+                                  title="Download"
+                                  onClick={() => downloadDoc(doc)}
+                                >
+                                  <Download className="h-3 w-3" />
+                                </Button>
+                                {!selectedBase.is_sample && (
+                                  <Button
+                                    aria-label={`Delete ${doc.name}`}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0 text-destructive"
+                                    title="Delete"
+                                    onClick={() => deleteDoc(doc.id)}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="sources" className="mt-3">
+                  {sourcesState === "error" ? (
+                    <p className="text-sm text-destructive py-8 text-center" role="alert">
+                      Could not load the sources: {sourcesError}
+                    </p>
+                  ) : sourcesState === "loading" ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center" role="status">
+                      Loading sources…
+                    </p>
+                  ) : sources.length === 0 ? (
+                    <div className="text-center py-8 space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        No sources yet — add a URL or GitHub repo, upload a file, or connect Google
+                        Drive, Notion, SharePoint or Dropbox.
+                      </p>
+                      {!selectedBase.is_sample && (
+                        <div className="flex items-center justify-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setAddSourceOpen(true)}
+                          >
+                            <Plus className="h-3 w-3 mr-1" /> Add your first source
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingConnector(null);
+                              setConnectOpen(true);
+                            }}
+                          >
+                            <Cloud className="h-3 w-3 mr-1" /> Connect a service
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {sources.map((src) => {
+                        const isConnector = CONNECTOR_KINDS.has(src.kind);
+                        const Icon =
+                          src.kind === "url"
+                            ? Globe
+                            : src.kind === "github"
+                              ? GitBranch
+                              : isConnector
+                                ? Cloud
+                                : src.kind === "pdf" || src.kind === "csv"
+                                  ? FileText
+                                  : Edit3;
+                        const cfg = src.config as {
+                          url?: string;
+                          repo?: string;
+                          branch?: string;
+                          folder_id?: string;
+                          path?: string;
+                          folder_path?: string;
+                          site_id?: string;
+                          page_ids?: string[];
+                          database_ids?: string[];
+                        };
+                        const subtitle =
+                          src.kind === "url"
+                            ? cfg.url
+                            : src.kind === "github"
+                              ? `${cfg.repo}${cfg.branch ? `@${cfg.branch}` : ""}`
+                              : src.kind === "gdrive"
+                                ? `Folder ${cfg.folder_id ?? "?"}`
+                                : src.kind === "notion"
+                                  ? `${(cfg.page_ids?.length ?? 0) + (cfg.database_ids?.length ?? 0)} page/database id(s)`
+                                  : src.kind === "sharepoint"
+                                    ? cfg.folder_path || cfg.site_id || "Document library"
+                                    : src.kind === "confluence"
+                                      ? ((cfg as { space_keys?: string[] }).space_keys ?? []).join(
+                                          ", ",
+                                        ) || "Confluence"
+                                      : src.kind === "web"
+                                        ? ((cfg as { start_urls?: string[] }).start_urls?.[0] ??
+                                          "Website")
+                                        : src.kind === "dropbox"
+                                          ? cfg.path || "Entire Dropbox"
+                                          : isUploadedFile(src)
+                                            ? "Uploaded file"
+                                            : "Manual paste";
+                        const docCount = docs.filter((d) => d.source_id === src.id).length;
+                        return (
+                          <Card key={src.id} className="border-border/50">
+                            <CardContent className="flex items-center justify-between p-4 gap-3">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <p className="text-sm font-medium truncate">
+                                      {src.label || subtitle}
+                                    </p>
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] px-1 py-0 uppercase"
+                                    >
+                                      {isConnector
+                                        ? CONNECTOR_LABELS[src.kind as ConnectorKind]
+                                        : kbSourceBadge(src)}
+                                    </Badge>
+                                    {isConnector && src.sync_schedule !== "manual" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 gap-0.5"
+                                        title={
+                                          src.next_sync_at
+                                            ? `Next sync ${formatDistanceToNow(new Date(src.next_sync_at), { addSuffix: true })}`
+                                            : undefined
+                                        }
                                       >
-                                        {resyncingId === src.id ? (
-                                          <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : (
-                                          <RefreshCw className="h-3 w-3" />
-                                        )}
-                                      </Button>
+                                        <Clock className="h-2.5 w-2.5" />
+                                        {src.sync_schedule}
+                                      </Badge>
                                     )}
-                                  {CONNECTOR_KINDS.has(src.kind) && !src.is_sample && (
+                                    {isConnector && src.access_scope !== "inherit" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 gap-0.5 border-sky-500/40 text-sky-600 dark:text-sky-400"
+                                        title={
+                                          src.access_scope === "private"
+                                            ? "Only you can retrieve these documents"
+                                            : "Visibility mirrors the provider's sharing settings"
+                                        }
+                                      >
+                                        <Lock className="h-2.5 w-2.5" />
+                                        {src.access_scope === "private" ? "private" : "source ACL"}
+                                      </Badge>
+                                    )}
+                                    {src.status === "ok" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 border-emerald-500/40 text-emerald-500"
+                                      >
+                                        ok
+                                      </Badge>
+                                    )}
+                                    {src.status === "syncing" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 border-amber-500/40 text-amber-500"
+                                      >
+                                        syncing
+                                      </Badge>
+                                    )}
+                                    {src.status === "error" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 border-destructive/40 text-destructive"
+                                      >
+                                        error
+                                      </Badge>
+                                    )}
+                                    {src.status === "embedding_failed" && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-1 py-0 border-amber-500/40 text-amber-500"
+                                        title={
+                                          src.error ||
+                                          "Embedding failed — re-sync to retry. Chat will fall back to keyword search until embeddings exist."
+                                        }
+                                      >
+                                        embed failed
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-muted-foreground truncate">
+                                    {subtitle}
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                                    {docCount} doc{docCount === 1 ? "" : "s"}
+                                    {src.last_synced_at
+                                      ? ` · synced ${formatDistanceToNow(new Date(src.last_synced_at), { addSuffix: true })}`
+                                      : ""}
+                                    {isConnector && src.last_sync_stats
+                                      ? ` · +${src.last_sync_stats.added ?? 0} ~${src.last_sync_stats.updated ?? 0} =${src.last_sync_stats.unchanged ?? 0} −${src.last_sync_stats.removed ?? 0}` +
+                                        ((src.last_sync_stats.skipped?.length ?? 0) > 0
+                                          ? ` · ${src.last_sync_stats.skipped!.length} skipped`
+                                          : "")
+                                      : ""}
+                                  </p>
+                                  {isConnector && src.last_sync_stats?.incomplete ? (
+                                    <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">
+                                      Nothing was removed this sync
+                                      {src.last_sync_stats.kept
+                                        ? ` (${src.last_sync_stats.kept} not seen, kept)`
+                                        : ""}
+                                      : {src.last_sync_stats.incomplete}.
+                                    </p>
+                                  ) : null}
+                                  {isConnector &&
+                                    (src.last_sync_stats?.skipped?.length ?? 0) > 0 && (
+                                      <p
+                                        className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1"
+                                        title={src
+                                          .last_sync_stats!.skipped!.map(
+                                            (s) => `${s.name}: ${s.reason}`,
+                                          )
+                                          .join("\n")}
+                                      >
+                                        Skipped:{" "}
+                                        {src
+                                          .last_sync_stats!.skipped!.slice(0, 3)
+                                          .map((s) => s.name)
+                                          .join(", ")}
+                                        {src.last_sync_stats!.skipped!.length > 3 ? "…" : ""}
+                                      </p>
+                                    )}
+                                  {src.error && (
+                                    <p className="text-[10px] text-destructive mt-0.5 line-clamp-2">
+                                      {src.error}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {(src.kind === "url" ||
+                                  src.kind === "github" ||
+                                  CONNECTOR_KINDS.has(src.kind)) &&
+                                  !src.is_sample && (
                                     <Button
-                                      aria-label={`Edit connection ${src.label}`}
                                       variant="ghost"
                                       size="sm"
                                       className="h-7 w-7 p-0"
-                                      title="Edit connection"
-                                      onClick={() => {
-                                        setEditingConnector(src);
-                                        setConnectOpen(true);
-                                      }}
+                                      title="Sync now"
+                                      aria-label={`Sync now: ${src.label || subtitle}`}
+                                      disabled={resyncingId === src.id}
+                                      onClick={() => resyncSource(src)}
                                     >
-                                      <Edit3 className="h-3 w-3" />
+                                      {resyncingId === src.id ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <RefreshCw className="h-3 w-3" />
+                                      )}
                                     </Button>
                                   )}
-                                  {!src.is_sample && (
-                                    <Button
-                                      aria-label={`Remove source ${src.label}`}
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 w-7 p-0 text-destructive"
-                                      title="Remove source"
-                                      onClick={() => deleteSource(src)}
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                  )}
-                                </div>
-                              </CardContent>
-                            </Card>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </TabsContent>
+                                {CONNECTOR_KINDS.has(src.kind) && !src.is_sample && (
+                                  <Button
+                                    aria-label={`Edit connection ${src.label}`}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0"
+                                    title="Edit connection"
+                                    onClick={() => {
+                                      setEditingConnector(src);
+                                      setConnectOpen(true);
+                                    }}
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                                {!src.is_sample && (
+                                  <Button
+                                    aria-label={`Remove source ${src.label}`}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0 text-destructive"
+                                    title="Remove source"
+                                    onClick={() => deleteSource(src)}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </TabsContent>
 
-                  <TabsContent value="graph">
-                    <KnowledgeGraphTab
-                      knowledgeBaseId={selectedBase.id}
-                      isSample={!!selectedBase.is_sample}
-                    />
-                  </TabsContent>
-                </Tabs>
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-16">
-                <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">Select a knowledge base to view documents.</p>
-              </div>
-            )}
-          </div>
+                <TabsContent value="graph">
+                  <KnowledgeGraphTab
+                    knowledgeBaseId={selectedBase.id}
+                    isSample={!!selectedBase.is_sample}
+                  />
+                </TabsContent>
+              </Tabs>
+            </>
+          ) : null}
         </div>
       </div>
       {selectedBase && user && (
