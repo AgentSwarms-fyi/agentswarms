@@ -51,9 +51,8 @@ function LicenseDocsPage() {
         one-user installation never sees any of this: no banner, no reminder, nothing to apply.
       </P>
       <Callout kind="info" title="Nothing is sent anywhere">
-        A key is checked on your server against the public keys built into AgentSwarms; there is no
-        call home. An installation with no way out to the internet checks a key exactly as any other
-        does.
+        A key is checked on your own server; there is no call home. An installation with no way out
+        to the internet uses a key exactly as any other does.
       </Callout>
 
       <H2 id="seats">Who takes a seat, and when</H2>
@@ -209,12 +208,11 @@ function LicenseDocsPage() {
         grace period at once.
       </P>
 
-      <H2 id="setup">Turning on the sign-in check</H2>
+      <H2 id="setup">On a hosted Supabase project</H2>
       <P>
-        Sign-in is checked by a hook in the authentication service, which calls the database
-        function <C>public.license_access_token_hook</C> on every token it issues. Every deploy
-        turns it on: the self-hosted installer, the AWS VM, ECS and EKS deployments, and the Helm
-        chart. A hosted Supabase project needs it turned on once, by hand:
+        Every way of deploying AgentSwarms in this repository sets licensing up as it installs: the
+        self-hosted installer, the AWS deployments and the Helm chart. A project on Supabase&apos;s
+        hosted service needs one step, once:
       </P>
       <Steps
         items={[
@@ -223,16 +221,8 @@ function LicenseDocsPage() {
             title: "Add the hook",
             body: "Customize Access Token (JWT) Claims → Postgres function → schema public, function license_access_token_hook. Save.",
           },
-          {
-            title: "Check it",
-            body: "Sign in as a user without a seat on a licensed installation: the sign-in is refused with the seat message.",
-          },
         ]}
       />
-      <Callout kind="warn" title="Before the hook is on">
-        Without the hook, people without a seat can still sign in; only adding users and API keys
-        are held to the licence. Admin → Licence works either way.
-      </Callout>
       <P>
         The licence's terms (Elastic License 2.0) forbid moving, changing, disabling or getting
         round the licence key. See <DocLink to="/docs/iam">Access control</DocLink> for users,

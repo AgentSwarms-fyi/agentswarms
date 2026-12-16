@@ -2007,60 +2007,31 @@ migrations, the bootstrap or the runner:
 
 ## Seat licensing
 
-AgentSwarms is free for one user: the root admin, the `ADMIN_EMAIL` account
-the install was made with. A licence or trial key adds users (Admin → Licence;
-the in-app handbook page _Licence & seats_ explains it for administrators).
-This section is what a deploy needs.
+AgentSwarms is free for one user: the root admin, the `ADMIN_EMAIL` account the
+installation was made with. A licence or a trial key adds users. Admin → Licence
+shows where the installation stands, the install ID to send with a request for
+a key, and where to apply one; the in-app handbook page _Licence & seats_
+explains it for administrators.
 
-**The sign-in check is a GoTrue hook.** Migration `20261231000000` adds the
-database function `public.license_access_token_hook`, and GoTrue calls it on
-every token it issues, sign-in and the hourly refresh alike. A refusal reaches
-the person as the function's sentence ("There is no free seat for you…", "This
-workspace's licence has ended…"). Each deploy turns it on:
+**Every deploy sets it up.** The self-hosted installer, the AWS deployments (one
+VM, VMs behind a load balancer, ECS, EKS) and the Helm chart switch licensing on
+as they install, and this release's migration does the rest. There is nothing
+to do by hand.
 
-| Deploy                  | Where                                                                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Self-hosted Supabase    | `scripts/setup-selfhosted.sh` writes it into `docker-compose.agentswarms.yml` on every run                                                |
-| AWS VM and Auto Scaling | `deploy/aws/terraform/modules/app-vm/boot.sh.tftpl`, with the other GoTrue settings                                                       |
-| AWS ECS                 | `deploy/aws/terraform/modules/supabase/main.tf`, the auth container's environment                                                         |
-| Kubernetes (Helm, EKS)  | `deploy/helm/agentswarms/templates/_helpers.tpl`, `as.gotrueEnv`                                                                          |
-| Hosted Supabase project | By hand, once: Authentication → Hooks → Customize Access Token → Postgres function, schema `public`, function `license_access_token_hook` |
+**A project on Supabase's hosted service** needs one step, once: in its
+dashboard, Authentication → Hooks → Customize Access Token (JWT) Claims →
+Postgres function, schema `public`, function `license_access_token_hook`.
 
-The two settings are `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED=true` and
-`GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI=pg-functions://postgres/public/license_access_token_hook`.
-The migration grants the function to `supabase_auth_admin`, the role GoTrue
-calls it as. Without the hook, people without a seat can still sign in; adding
-users and API keys still follow the licence, since the app checks those itself.
-
-**Upgrading an installation that has users.** The migration gives it two
-months' grace from when it runs: everyone keeps signing in, and the admins see
-the date in a banner and on Admin → Licence. Applying a key ends the grace at
-once. A fresh installation, with only its admin, has none and needs none.
+**Upgrading an installation that already has users.** Everyone keeps signing in
+for two months from the upgrade, to give time to get a key; Admin → Licence and
+a banner for the admins show the date. Applying a key ends the grace period.
 
 **A key at deploy time.** Set `AGENTSWARMS_LICENSE_KEY` for the app: in `.env`
 with Docker Compose, in `app_env` with the AWS Terraform roots, in `extraEnv`
-with the Helm chart. The scheduler applies it within a minute of start when it
-is newer than the key in use; a newer key pasted on the page wins. A refused
-key is reported on Admin → Licence and changes nothing else. Keys are not
-secrets in the sense passwords are (each is signed and bound to one install
-ID), but they name the customer.
-
-**What the database enforces.** Seats are rows in `public.license_seats`. An
-admin-added or invited user takes one when created (a trigger refuses the
-creation at the limit; the IAM page says why first); anyone else takes one in
-the hook at their first sign-in. Deactivating (a ban) frees the seat, deleting
-the user frees it by cascade, and the root admin never holds one. Nothing the
-licence does deletes or changes anyone's work.
-
-**Measured** with `bash deploy/ci/licensing/run.sh`: PostgreSQL 17 set up as
-the rds-like rig does it, the pinned GoTrue v2.197.0 with the hook on, and the
-migration. 24 checks: a one-user install, a key with one seat, the next person
-refused, an admin-added user refused at creation and not created, a ban
-freeing a seat, a reactivated user refused until one is free with their
-profile intact, a SCIM-made user taking a seat only at sign-in, deletion
-freeing one, a refresh refused after the end while the root admin still signs
-in, and grace. The other CI rigs (rds-like, supabase-image) leave the hook off:
-they check the schema with two users and no licence.
+with the Helm chart. It is applied within a minute of start when it is newer
+than the key in use; a newer key pasted on Admin → Licence wins. A key that
+cannot be used is reported on that page, with the reason, and changes nothing
+else.
 
 ## Production checklist (cross-cutting)
 

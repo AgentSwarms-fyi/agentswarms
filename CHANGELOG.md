@@ -16,18 +16,16 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
-- **Apply migration `20261231000000_seat_licensing.sql`, and turn on the
-  sign-in hook** (seat licensing). AgentSwarms is now free for one user, the
-  root admin who installed it; a licence or a trial key adds users, on
-  Admin → Licence. An installation that already has other users keeps
-  working as before for two months from this migration, to get a key. Every
-  deploy in this repository turns the hook on
-  (`GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED` and `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI`);
-  a hosted Supabase project needs it turned on once, in its dashboard:
-  Authentication → Hooks → Customize Access Token → Postgres function
-  `public.license_access_token_hook`. Until it is on, people without a seat
-  can still sign in; adding users and API keys follow the licence either
-  way. See docs/DEPLOYMENT.md, "Seat licensing".
+- **Apply migration `20261231000000_seat_licensing.sql`** (seat licensing).
+  AgentSwarms is now free for one user, the root admin who installed it; a
+  licence or a trial key adds users, on Admin → Licence. An installation that
+  already has other users keeps working as before for two months from the
+  upgrade, to get a key. Re-run the self-hosted installer, or re-apply the
+  AWS Terraform or the Helm chart, so the deploy switches licensing on. A
+  project on Supabase's hosted service needs one step, once: Authentication →
+  Hooks → Customize Access Token (JWT) Claims → Postgres function, schema
+  `public`, function `license_access_token_hook`. See docs/DEPLOYMENT.md,
+  "Seat licensing".
 
 - **Apply migration `20261218000000_notebook_title_max_length.sql`**. A
   notebook title is now at most 120 characters, as agent and swarm names
@@ -263,20 +261,19 @@ development branch and may be ahead of the latest tag.
   `ADMIN_EMAIL` account, is free for good and never a seat; everyone else
   takes one, from when an admin adds them, or at their first sign-in through
   single sign-on, SCIM, Google, Apple or sign-up. A licence or 30-day trial
-  key says how many seats and until when. It is signed by the vendor's key
-  tool and checked offline here against public keys built into the app,
-  bound to the installation's install ID, so an air-gapped installation
-  works the same. Admin → Licence shows where the installation stands, who
-  holds a seat, the install ID (with a request ready to send), and takes a
-  pasted key; `AGENTSWARMS_LICENSE_KEY` applies one at deploy time. At the
-  limit adding someone is refused with what to do; a new person's first
-  sign-in, and sign-up, say there is no free seat. When a key ends everyone
-  but the root admin is refused within the hour, and the admins are warned
-  by a banner and a weekly email from 60 days before. Nothing is ever
-  deleted or revoked: a renewal, a freed seat or a reactivation lets people
-  straight back in to everything they had. Admin → IAM marks each user Root
-  admin, Seat or No seat. Measured on a real GoTrue and PostgreSQL with
-  `deploy/ci/licensing/run.sh` (24 checks).
+  key says how many seats and until when, and is made for one installation
+  (its install ID). Keys are checked on your own server, with no call home,
+  so an installation with no way out to the internet works the same.
+  Admin → Licence shows where the installation stands, who holds a seat, the
+  install ID with a request ready to send, and takes a pasted key;
+  `AGENTSWARMS_LICENSE_KEY` applies one at deploy time. At the limit, adding
+  someone is refused with what to do, and a new person's first sign-in and
+  sign-up say there is no free seat. When a key ends, everyone but the root
+  admin is refused within the hour; the admins are warned by a banner and a
+  weekly email from 60 days before. Nothing is ever deleted or revoked: a
+  renewal, a freed seat or a reactivation lets people straight back in to
+  everything they had. Admin → IAM marks each user Root admin, Seat or No
+  seat.
 
 - **Notebooks: an assistant that knows your data.** Ask AI, in a
   notebook's toolbar, opens a panel that knows the lakehouse tables you may

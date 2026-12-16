@@ -4263,7 +4263,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Licence & seats",
   "id": "",
   "heading": "Licence & seats",
-  "text": "AgentSwarms is free for one user, the administrator who installed it. A licence or a trial key adds users, and is checked offline, on your own server. One person can use AgentSwarms for good without a key: the root admin, the account set as ADMIN_EMAIL when it was installed. Everyone else who signs in takes a seat, and a licence key says how many seats there are and until when. A one-user installation never sees any of this: no banner, no reminder, nothing to apply. A key is checked on your server against the public keys built into AgentSwarms; there is no call home. An installation with no way out to the internet checks a key exactly as any other does."
+  "text": "AgentSwarms is free for one user, the administrator who installed it. A licence or a trial key adds users, and is checked offline, on your own server. One person can use AgentSwarms for good without a key: the root admin, the account set as ADMIN_EMAIL when it was installed. Everyone else who signs in takes a seat, and a licence key says how many seats there are and until when. A one-user installation never sees any of this: no banner, no reminder, nothing to apply. A key is checked on your own server; there is no call home. An installation with no way out to the internet uses a key exactly as any other does."
  },
  {
   "route": "/docs/license",
@@ -4325,8 +4325,8 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "route": "/docs/license",
   "page": "Licence & seats",
   "id": "setup",
-  "heading": "Turning on the sign-in check",
-  "text": "Sign-in is checked by a hook in the authentication service, which calls the database function public.license_access_token_hook on every token it issues. Every deploy turns it on: the self-hosted installer, the AWS VM, ECS and EKS deployments, and the Helm chart. A hosted Supabase project needs it turned on once, by hand: 1. Open the project. In Supabase's dashboard: Authentication → Hooks. 2. Add the hook. Customize Access Token (JWT) Claims → Postgres function → schema public, function license_access_token_hook. Save. 3. Check it. Sign in as a user without a seat on a licensed installation: the sign-in is refused with the seat message. Without the hook, people without a seat can still sign in; only adding users and API keys are held to the licence. Admin → Licence works either way. The licence's terms (Elastic License 2.0) forbid moving, changing, disabling or getting round the licence key. See Access control for users, groups and single sign-on."
+  "heading": "On a hosted Supabase project",
+  "text": "Every way of deploying AgentSwarms in this repository sets licensing up as it installs: the self-hosted installer, the AWS deployments and the Helm chart. A project on Supabase's hosted service needs one step, once: 1. Open the project. In Supabase's dashboard: Authentication → Hooks. 2. Add the hook. Customize Access Token (JWT) Claims → Postgres function → schema public, function license_access_token_hook. Save. The licence's terms (Elastic License 2.0) forbid moving, changing, disabling or getting round the licence key. See Access control for users, groups and single sign-on."
  },
  {
   "route": "/docs/mcp",

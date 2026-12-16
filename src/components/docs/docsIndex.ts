@@ -4355,8 +4355,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "AGS1.",
       "app_env",
       "extraEnv",
-      "license_required",
-      "public.license_access_token_hook"
+      "license_required"
     ],
     "headings": [
       {
@@ -4401,7 +4400,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "setup",
-        "text": "Turning on the sign-in check",
+        "text": "On a hosted Supabase project",
         "level": 2
       }
     ]
