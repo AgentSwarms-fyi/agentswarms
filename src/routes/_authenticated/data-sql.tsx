@@ -75,7 +75,6 @@ import {
   runQuery,
   runQueryUnlimited,
   deleteDataset,
-  PLAYGROUND_ROW_CAP,
   type DatasetMeta,
   type QueryResult,
 } from "@/lib/sqlEngine";
@@ -93,6 +92,8 @@ import { CsvUploadDialog } from "@/components/data-sql/CsvUploadDialog";
 import { QueryHistoryPanel } from "@/components/data-sql/QueryHistoryPanel";
 import { recordQuery } from "@/lib/queryHistory";
 import { recordBrowserQuery } from "@/utils/queryLog.functions";
+import { lakehouseUploadInfo } from "@/utils/lakehouseUpload.functions";
+import { fileSizeText } from "@/lib/lakehouseUpload";
 import { useSingleFlight } from "@/lib/singleFlight";
 import { readChatStream } from "@/lib/chatStream";
 import { settledToolCalls, withToolEvent, type ChatToolCall } from "@/lib/chatToolCalls";
@@ -408,6 +409,11 @@ const IS_MAC =
 const FLOATING_PANEL =
   "absolute inset-y-0 z-30 max-w-[calc(100%-3rem)] shadow-xl shadow-slate-900/10 dark:shadow-black/40";
 
+/** "1 GB", "100 MB": a size limit in megabytes, the way people say it. */
+function sizeWords(mb: number): string {
+  return fileSizeText(mb * 1024 * 1024).replace(/\.0 /, " ");
+}
+
 function highlightSql(src: string): string {
   // Escape HTML first
   const esc = src.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -480,6 +486,30 @@ function DataSqlPage({
   useEffect(() => {
     if (uploadAsk > 0) setUploadOpen(true);
   }, [uploadAsk]);
+  // What Upload data takes, from the server's own settings, for the line
+  // under the button: it said "in-memory tables, capped at 50 rows" when a
+  // file can go into a lakehouse table up to LAKEHOUSE_UPLOAD_MAX_MB.
+  const uploadInfoFn = useServerFn(lakehouseUploadInfo);
+  const [uploadLimits, setUploadLimits] = useState<{
+    lakehouse: boolean;
+    maxMb: number;
+    datasetMaxMb: number;
+  } | null>(null);
+  useEffect(() => {
+    const token = tokenRef.current;
+    if (!user?.id || !token) return;
+    let cancelled = false;
+    uploadInfoFn({ data: { access_token: token } })
+      .then((r) => {
+        if (!cancelled && r.ok)
+          setUploadLimits({ lakehouse: r.enabled, maxMb: r.maxMb, datasetMaxMb: r.datasetMaxMb });
+      })
+      // The line then names the formats only; the dialog says the rest.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, uploadInfoFn, tokenRef]);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
@@ -1687,7 +1717,11 @@ function DataSqlPage({
             <Upload className="h-3 w-3 mr-1.5" /> Upload data
           </Button>
           <p className="text-[9px] text-slate-400 dark:text-muted-foreground px-1 pt-1 leading-snug">
-            In-memory tables · read-only SELECT · capped at {PLAYGROUND_ROW_CAP} rows
+            {uploadLimits === null
+              ? "CSV, Excel, JSON or Parquet"
+              : uploadLimits.lakehouse
+                ? `CSV, Excel, JSON or Parquet · up to ${sizeWords(uploadLimits.maxMb)} as a lakehouse table`
+                : `CSV, Excel or JSON · up to ${sizeWords(uploadLimits.datasetMaxMb)} as a dataset`}
           </p>
         </div>
       </aside>

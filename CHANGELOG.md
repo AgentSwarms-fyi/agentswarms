@@ -486,6 +486,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The SQL workbench says what Upload data takes.** The line under the
+  button read "In-memory tables · read-only SELECT · capped at 50 rows",
+  from before uploads could go into the lakehouse. It now gives the
+  server's own limit, "up to 1 GB as a lakehouse table" unless
+  configured otherwise, or the dataset limit where there is no lakehouse.
+  The 50 rows were only ever how many rows a browser query shows on
+  screen; the results still say so when they cut, and Export writes them all.
+
 - **AWS: the lakehouse catalog is created on the VM and ECS targets.** The
   app is configured to use a `lakehouse_catalog` database and role on RDS,
   but only the EKS deploy Job created them: the VM and ECS deploy task never

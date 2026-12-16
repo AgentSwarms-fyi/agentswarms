@@ -185,7 +185,9 @@ ORDER  BY 1;`}</Code>
             body: (
               <>
                 <strong>Upload data</strong> at the bottom of the <strong>Database explorer</strong>{" "}
-                opens <em>Upload data</em>.
+                opens <em>Upload data</em>. The line under the button says what this server takes:
+                up to 1 GB as a lakehouse table unless your administrator set another limit, or the
+                smaller dataset limit where the lakehouse is not set up.
               </>
             ),
           },
