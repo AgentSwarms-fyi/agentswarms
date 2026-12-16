@@ -18,10 +18,67 @@ The other three share:
 - RDS PostgreSQL 17 (Multi-AZ from the `xsmall` size up);
 - two S3 buckets (the lake, and Supabase Storage), versioned, KMS-encrypted and TLS-only;
 - one KMS key;
-- one Secrets Manager secret;
+- one Secrets Manager secret for the app's keys (RDS keeps its master password in
+  one of its own, and ECS a second for Valkey's address when it has Valkey);
 - the load balancer, with HTTPS from your domain's certificate, or from CloudFront's own name without one.
 
 Supabase's services (GoTrue, PostgREST, storage-api) run beside the app. Realtime stays off on RDS, which has no true superuser to give it, and the app polls instead.
+
+## Architecture
+
+One drawing per target, of what its Terraform builds. The colour of a line says
+what it carries:
+
+- **blue**: people's requests, in through Route 53 or CloudFront and the load
+  balancer;
+- **green**: the app's and Supabase's reads and writes, to RDS, Valkey and the
+  S3 buckets (through the VPC's S3 gateway endpoint);
+- **red**: people's code, the sandboxes, and their only way out, the egress
+  proxy;
+- **grey, dashed**: deploying, images, secrets and logs.
+
+The icons are AWS's own Architecture Icons. The drawings are made by
+[`deploy/aws/diagrams`](../../deploy/aws/diagrams): change a root, change its
+drawing there, and run `bash deploy/aws/diagrams/render.sh` (Docker; nothing is
+installed here).
+
+### One machine (`tiny/`)
+
+![One EC2 instance in a single public subnet, reached through Route 53 or CloudFront and an Elastic IP. Caddy routes to the app, the notebook gateway and self-hosted Supabase; the lakehouse catalog, object store, Valkey, Spark Connect and the sandboxes run on the same instance, whose data volume is snapshotted daily](../../public/docs-shots/aws/aws-tiny.png)
+
+Everything on one instance: Caddy answers on 80 and 443 and routes by path, and
+every service the self-hosted installer runs, Supabase's own Postgres and
+Realtime included, keeps its data on the 100 GB data volume. No NAT, no load
+balancer, no RDS and no S3: the lake is the bundled object store on that disk.
+
+### VMs behind a load balancer (`vm/`)
+
+![The load balancer in the public subnets sends requests to an Auto Scaling group of VMs in the app subnets, each running the app, Supabase's gateway and services, the notebook gateway, docgen and js-sandbox. Sandboxes are Fargate tasks in the sandbox subnets, calling back through an internal load balancer and out only through the egress proxy and NAT. RDS is in the data subnets; the S3 buckets are reached through the gateway endpoint](../../public/docs-shots/aws/aws-vm.png)
+
+Every VM runs the whole app with Docker, and there is no analytics tier: each
+VM's app runs the scheduler, and a lease in the database keeps it to one at a
+time. Sandboxes call back through the internal load balancer, which is also
+where the egress proxy fetches its allow-list.
+
+### Amazon ECS (`ecs/`)
+
+![ECS services on an EC2 capacity provider in the app subnets: web, analytics, the notebook gateway and Supabase's task, with docgen, js-sandbox and the egress proxy on Fargate and Cloud Map naming them. Sandboxes are Fargate tasks in the sandbox subnets. RDS and, at medium and large, ElastiCache Valkey are in the data subnets](../../public/docs-shots/aws/aws-ecs.png)
+
+The web tier scales on CPU and the analytics tier runs the scheduler. Tasks on
+EC2 capacity spread over the zones; docgen, js-sandbox and the egress proxy run
+on Fargate. Sandboxes call back to the app directly at `app.<name>.internal`,
+the Cloud Map name. Valkey is added at the `medium` and `large` sizes only.
+
+### Amazon EKS (`eks/`)
+
+![An EKS cluster whose node groups sit in the app subnets: the app pool runs web, analytics, Supabase, the notebook gateway, docgen, js-sandbox, the egress proxy and the cluster add-ons; a tainted sandbox pool runs people's code; an optional GPU pool runs training. The load balancer reaches the pods through TargetGroupBindings. RDS is in the data subnets](../../public/docs-shots/aws/aws-eks.png)
+
+The load balancer reaches the pods directly, through TargetGroupBindings, and
+External Secrets copies the app's secret into the cluster. All three node pools
+are in the app subnets: the sandbox pool is held in by NetworkPolicy (out only
+to the egress proxy and the app) rather than by a subnet with no route out, and
+the sandbox subnets are created but not used. Only the control plane's logs go
+to CloudWatch; pod logs stay in the cluster.
 
 ## Before you start
 
@@ -215,7 +272,9 @@ starts, as after a crash.
 - **Scale**: the web tier scales on CPU (target tracking on ECS and VMs, the
   HPA on EKS). ECS adds instances through its capacity provider; EKS adds
   nodes with Cluster Autoscaler, in the app pool and the sandbox pool apart.
-- **Logs**: CloudWatch Logs, under `/agentswarms/<name>/`.
+- **Logs**: CloudWatch Logs, under `/agentswarms/<name>/` on VMs and ECS. On EKS
+  only the control plane's logs go to CloudWatch; read pod logs with `kubectl
+logs`.
 - **Shell**: `aws ssm start-session --target <instance>`. No SSH ports are open.
 - **Tear down**: `terraform destroy`. With `deletion_protection` on, the
   database keeps a final snapshot and the buckets and secret stay.
@@ -228,11 +287,13 @@ Four subnets per AZ:
 
 - **public**: the load balancer and the NAT gateways;
 - **app**: the app, Supabase's services and the egress proxy;
-- **sandbox**: users' code, with no route out at all;
-- **data**: RDS and Valkey, with no route out.
+- **sandbox**: users' code on VMs and ECS, with no route out at all;
+- **data**: RDS, and Valkey on ECS at `medium` and `large`, with no route out.
 
-A sandbox reaches three things: the egress proxy, the app (for its callbacks),
-and the VPC endpoints for ECR, Logs and S3, which is how it starts.
+On VMs and ECS a sandbox reaches three things: the egress proxy, the app (for
+its callbacks), and the VPC endpoints for ECR, Logs and S3, which is how it
+starts. On EKS the sandbox pods run on a tainted node pool in the app subnets,
+and NetworkPolicy, not the subnet, keeps them to the egress proxy and the app.
 
 ### Sandboxes
 
@@ -300,14 +361,35 @@ IP. In a VPC those are the database and the app.
 
 ### The scheduler
 
-The analytics tier runs it (`APP_ROLE=analytics`), and a lease in the database
-keeps it to one at a time across the fleet. The web tier never runs it.
+On ECS and EKS the analytics tier runs it (`APP_ROLE=analytics`) and the web
+tier never does. VMs have no analytics tier: each VM's app runs it. Either way a
+lease in the database keeps it to one at a time across the fleet.
 
 ### Health checks
 
-The load balancer asks `/api/health/ready?scope=local`, which does not depend on
-the database. A database failover then does not take every target out of the
-pool at once.
+The load balancer asks the app `/api/health/ready?scope=local`, which does not
+depend on the database. A database failover then does not take every target out
+of the pool at once.
+
+It asks Supabase's gateway `/gateway/health`, which the gateway answers only when
+GoTrue (`/health`), PostgREST (its admin server's `/live`, port 3001) and
+storage-api (`/status`) each answer theirs. A VM, task or pod whose services
+died or hung is taken out of rotation, and on VMs and ECS replaced, instead of
+failing its share of sign-ins and API calls. None of these needs the database
+either, for the same reason. On EKS each Supabase pod also has its own probes:
+liveness restarts a hung process; readiness is GoTrue's `/health`,
+storage-api's `/status` and PostgREST's `/ready` (which does wait for the
+database: a PostgREST with no schema cache has nothing to serve). The gateway
+pod's readiness asks `/gateway/alive`, the gateway alone, so one service down
+does not unready every gateway, and every route with it.
+
+### Zones
+
+Every service runs at least two copies from `xsmall` up, spread over the zones.
+On ECS with EC2 capacity the app's and Supabase's services place one task per
+zone before any zone gets a second (Fargate spreads over the subnets' zones by
+itself). On EKS the app's and Supabase's pods spread over zones, then nodes, and
+a disruption budget keeps one of each running through a node drain.
 
 ### Database TLS
 

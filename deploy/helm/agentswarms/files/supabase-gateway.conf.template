@@ -8,9 +8,10 @@
 # (services on localhost in one task), Compose on a VM (service names) and
 # Kubernetes (Services):
 #
-#   AUTH_UPSTREAM     e.g. 127.0.0.1:9999
-#   REST_UPSTREAM     e.g. 127.0.0.1:3000
-#   STORAGE_UPSTREAM  e.g. 127.0.0.1:5000
+#   AUTH_UPSTREAM        e.g. 127.0.0.1:9999
+#   REST_UPSTREAM        e.g. 127.0.0.1:3000
+#   REST_ADMIN_UPSTREAM  e.g. 127.0.0.1:3001 (PostgREST's admin server: /live, /ready)
+#   STORAGE_UPSTREAM     e.g. 127.0.0.1:5000
 
 # Realtime is off on RDS (it needs a true superuser); the app polls instead
 # (PUBLIC_SUPABASE_REALTIME=off, R468), so nothing here upgrades to a websocket.
@@ -30,8 +31,56 @@ server {
   proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
   proxy_set_header X-Forwarded-Host $host;
 
-  # The load balancer's health check.
+  # The load balancer's health check. It passes only when GoTrue, PostgREST
+  # and storage-api each answer their own liveness check, so a gateway whose
+  # services died or hung is taken out of rotation (and, on VMs and ECS,
+  # replaced) instead of failing its share of sign-ins and API calls. It used
+  # to answer "ok" itself, whatever was behind it. None of the three checks
+  # touches the database: during an RDS failover every gateway would fail at
+  # once, and the Auto Scaling group would replace every VM.
+  #
+  # auth_request makes one check per request, so the chain passes through
+  # this gateway once more (over loopback) to make the second; GoTrue's own
+  # /health is the answer the load balancer gets.
   location = /gateway/health {
+    access_log off;
+    auth_request /gateway/health/rest;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 5s;
+    proxy_pass http://127.0.0.1:8000/gateway/health/storage-and-auth;
+  }
+
+  location = /gateway/health/storage-and-auth {
+    access_log off;
+    allow 127.0.0.1;
+    deny all;
+    auth_request /gateway/health/storage;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 3s;
+    proxy_pass http://${AUTH_UPSTREAM}/health;
+  }
+
+  location = /gateway/health/rest {
+    internal;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 3s;
+    proxy_pass http://${REST_ADMIN_UPSTREAM}/live;
+  }
+
+  location = /gateway/health/storage {
+    internal;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 3s;
+    proxy_pass http://${STORAGE_UPSTREAM}/status;
+  }
+
+  # The gateway alone, for Kubernetes' readiness probe: one service down must
+  # not take every gateway out of its Service, and so every route with it.
+  location = /gateway/alive {
     access_log off;
     return 200 "ok\n";
   }

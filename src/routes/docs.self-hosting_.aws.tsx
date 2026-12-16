@@ -10,6 +10,7 @@ import {
   H3,
   NextPrev,
   P,
+  Shot,
   Steps,
   Table,
   UL,
@@ -90,9 +91,80 @@ function SelfHostingAwsPage() {
         The other three share the VPC (public, app, sandbox and data subnets in 2 or 3 Availability
         Zones), RDS PostgreSQL 17 (Multi-AZ from the <C>xsmall</C> size up), two versioned,
         encrypted S3 buckets (the lake, and Supabase Storage), one KMS key, one Secrets Manager
-        secret, and the load balancer. Supabase&apos;s services run beside the app. Realtime stays
-        off on RDS, which has no true superuser to give it, and the app polls instead.
+        secret for the app&apos;s keys (RDS keeps its master password in one of its own), and the
+        load balancer. Supabase&apos;s services run beside the app. Realtime stays off on RDS, which
+        has no true superuser to give it, and the app polls instead.
       </P>
+
+      <H2 id="architecture">Architecture</H2>
+      <P>
+        One drawing per target, of what its Terraform builds, in AWS&apos;s own Architecture Icons.
+        The colour of a line says what it carries: <strong>blue</strong>, people&apos;s requests, in
+        through Route 53 or CloudFront and the load balancer; <strong>green</strong>, the app&apos;s
+        and Supabase&apos;s reads and writes to RDS, Valkey and the S3 buckets; <strong>red</strong>
+        , people&apos;s code, the sandboxes, and their only way out, the egress proxy;{" "}
+        <strong>grey and dashed</strong>, deploying, images, secrets and logs. They are made by{" "}
+        <C>deploy/aws/diagrams</C>: change a root, change its drawing there, and run{" "}
+        <C>bash deploy/aws/diagrams/render.sh</C>.
+      </P>
+      <H3 id="architecture-tiny">One machine</H3>
+      <Shot
+        src="/docs-shots/aws/aws-tiny.png"
+        alt="One EC2 instance in a single public subnet, reached through Route 53 or CloudFront and an Elastic IP; Caddy routes to the app, the notebook gateway and self-hosted Supabase, and the lakehouse catalog, object store, Valkey, Spark Connect and the sandboxes run on the same instance, whose data volume is snapshotted daily"
+        width={2138}
+        height={2786}
+        full
+        caption={
+          <>
+            Everything on one instance; no NAT, load balancer, RDS or S3. The lake is the bundled
+            object store on the data volume.
+          </>
+        }
+      />
+      <H3 id="architecture-vm">VMs behind a load balancer</H3>
+      <Shot
+        src="/docs-shots/aws/aws-vm.png"
+        alt="The load balancer in the public subnets sends requests to an Auto Scaling group of VMs in the app subnets, each running the app, Supabase's gateway and services, the notebook gateway, docgen and js-sandbox; sandboxes are Fargate tasks in the sandbox subnets that call back through an internal load balancer and go out only through the egress proxy and NAT; RDS is in the data subnets, and the S3 buckets are reached through the gateway endpoint"
+        width={2238}
+        height={4264}
+        full
+        caption={
+          <>
+            Every VM runs the whole app with Docker and each runs the scheduler, one at a time by a
+            database lease. Sandboxes call back through the internal load balancer.
+          </>
+        }
+      />
+      <H3 id="architecture-ecs">Amazon ECS</H3>
+      <Shot
+        src="/docs-shots/aws/aws-ecs.png"
+        alt="ECS services on an EC2 capacity provider in the app subnets: web, analytics, the notebook gateway and Supabase's task, with docgen, js-sandbox and the egress proxy on Fargate and Cloud Map naming them; sandboxes are Fargate tasks in the sandbox subnets; RDS and, at medium and large, ElastiCache Valkey are in the data subnets"
+        width={2620}
+        height={4972}
+        full
+        caption={
+          <>
+            The analytics tier runs the scheduler; tasks on EC2 capacity spread over the zones.
+            Sandboxes call back to <C>app.&lt;name&gt;.internal</C> directly. Valkey at medium and
+            large only.
+          </>
+        }
+      />
+      <H3 id="architecture-eks">Amazon EKS</H3>
+      <Shot
+        src="/docs-shots/aws/aws-eks.png"
+        alt="An EKS cluster whose node groups sit in the app subnets: the app pool runs web, analytics, Supabase, the notebook gateway, docgen, js-sandbox, the egress proxy and the cluster add-ons; a tainted sandbox pool runs people's code; an optional GPU pool runs training; the load balancer reaches the pods through TargetGroupBindings; RDS is in the data subnets"
+        width={2424}
+        height={4641}
+        full
+        caption={
+          <>
+            All three node pools are in the app subnets: NetworkPolicy, not the subnet, keeps the
+            sandboxes to the egress proxy and the app. Only the control plane's logs go to
+            CloudWatch.
+          </>
+        }
+      />
 
       <H2 id="before">Before you start</H2>
       <UL>
@@ -442,8 +514,9 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             name: "Logs and shell",
             body: (
               <>
-                CloudWatch Logs, under <C>/agentswarms/&lt;name&gt;/</C>. A shell is{" "}
-                <C>aws ssm start-session</C>: no SSH port is open.
+                CloudWatch Logs, under <C>/agentswarms/&lt;name&gt;/</C> on VMs and ECS; on EKS only
+                the control plane&apos;s logs go there (read pod logs with <C>kubectl logs</C>). A
+                shell is <C>aws ssm start-session</C>: no SSH port is open.
               </>
             ),
           },
@@ -464,7 +537,7 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
         items={[
           {
             name: "Network",
-            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all) and data (RDS and Valkey). A sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3. The app subnets reach the internet through a NAT gateway per AZ, or on dev and xsmall through a NAT instance per AZ that replaces itself.",
+            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all; used on VMs and ECS) and data (RDS, and Valkey on ECS at medium and large). There a sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3. On EKS the sandbox pods run on a tainted node pool in the app subnets, and NetworkPolicy keeps them to the egress proxy and the app. The app subnets reach the internet through a NAT gateway per AZ, or on dev and xsmall through a NAT instance per AZ that replaces itself.",
           },
           {
             name: "Sandboxes",
@@ -506,8 +579,9 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             name: "Scheduler",
             body: (
               <>
-                The analytics tier runs it (<C>APP_ROLE=analytics</C>), and a lease in the database
-                keeps it to one at a time. The web tier never runs it.
+                On ECS and EKS the analytics tier runs it (<C>APP_ROLE=analytics</C>) and the web
+                tier never does; VMs have no analytics tier, so each VM&apos;s app runs it. Either
+                way a lease in the database keeps it to one at a time.
               </>
             ),
           },
@@ -515,8 +589,25 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             name: "Health checks",
             body: (
               <>
-                The load balancer asks <C>/api/health/ready?scope=local</C>, which does not depend
-                on the database, so a failover does not empty the pool.
+                The load balancer asks the app <C>/api/health/ready?scope=local</C>, which does not
+                depend on the database, so a failover does not empty the pool. It asks
+                Supabase&apos;s gateway <C>/gateway/health</C>, answered only when GoTrue, PostgREST
+                and storage-api each answer their own liveness check, also without the database: a
+                VM, task or pod whose services died or hung leaves the rotation (and on VMs and ECS
+                is replaced) instead of failing its share of sign-ins. On EKS every Supabase pod has
+                its own readiness and liveness probes, and the gateway&apos;s readiness is the
+                gateway alone, so one service down does not unready every gateway.
+              </>
+            ),
+          },
+          {
+            name: "Zones",
+            body: (
+              <>
+                Two or more copies of every service from <C>xsmall</C> up, spread over the zones: on
+                ECS with EC2 capacity one task per zone before any zone gets a second (Fargate
+                spreads by itself); on EKS pods spread over zones, then nodes, with a disruption
+                budget keeping one of each through a node drain.
               </>
             ),
           },

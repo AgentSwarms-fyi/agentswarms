@@ -15,6 +15,39 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-16 — The AWS guide draws each deployment
+
+Driven on 8080 after a build, on Install & deploy → AWS, in an 800 px pane.
+The Terraform and Helm changes in the same batch (Supabase's health chain,
+zone spread, the lakehouse catalog and egress-proxy fixes) have no screen;
+they were checked by `check:infra` and the deploy tests (119 pass), not here.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| On this page → Architecture | The section, with the colour key | Shown above Before you start, with One machine, VMs behind a load balancer, Amazon ECS and Amazon EKS under it |
+| The four drawings | Each served and shown | tiny 132 KB, vm 220 KB, ecs 284 KB, eks 238 KB, all 200 image/png; lazy, so the two lower ones load on scroll |
+| Caption link | Reads as a link | First build: the hand-made link had the caption's grey and no underline, unrecognisable as a link. Shot gained a `full` option: the link now takes the primary colour |
+| Click a drawing | The file at its own size | Opened aws-vm.png (2238×4264) with a zoom-in cursor; at actual size every label reads |
+| Contents → Amazon ECS | Jumps to the drawing | Scrolled to it; the caption names `app.<name>.internal` as code |
+
+Later the same day, the chart and the gateway configuration were checked with
+`alpine/helm:4.3.2` and the deployments' own pinned `nginx:1.30.5-alpine`,
+on Docker, no cluster. Values were shaped like the EKS stack's, with
+placeholder IDs.
+
+| Check | Expected | Result |
+| --- | --- | --- |
+| `helm lint`, chart defaults; `helm lint --strict`, EKS values | No errors | 0 failed (one INFO: no chart icon) |
+| `helm template`, both value sets, kube 1.29 | Renders; every Service selects a pod; named ports and probe ports exist; spread selectors select their own pods | 10 Deployments, 9 Services; no problems. PostgREST has `admin:3001` on the pod and the Service, readiness `/ready` and liveness `/live` on it |
+| Disruption budgets | One per Supabase Deployment | **Gap:** auth, rest and storage had one, the gateway did not, though the guide says "one of each". Added; 8 budgets now |
+| NetworkPolicy on the new gateway → PostgREST `:3001` call | Not blocked | No policy selects the Supabase pods |
+| `nginx -t`: EKS (from the ConfigMap), VMs (`auth:9999` …), ECS (`127.0.0.1:…`) | Syntax ok; nothing left unfilled | All three ok; no `${…}` left |
+| Live, ECS configuration before stand-in services: all up | `/gateway/health` 200 with GoTrue's answer | 200 "gotrue healthy"; `/auth/v1/`, `/rest/v1/`, `/storage/v1/` reach their service with the path and query |
+| storage-api 503; PostgREST `/live` 503; PostgREST admin port closed | `/gateway/health` fails; `/gateway/alive` still 200 | 500, 500, 500; `/gateway/alive` 200 throughout |
+| GoTrue `/health` 503 | Fails | 503 |
+| The inner hops from outside | Refused | `/gateway/health/storage-and-auth` 403 (loopback only); `/gateway/health/rest` and `/storage` 404 (internal) |
+| `check:infra` after the change | No problems | 30 scripts, 5 manifests / 53 documents, Terraform fmt: no problems |
+
 ## 2026-12-16 — Agent Chat asks before it guesses; the memory chip shows
 
 Driven on 8080, hot-deployed six times as findings were fixed, with a

@@ -24,6 +24,7 @@ locals {
   s = { for k in [
     "jwt_secret", "anon_key", "service_role_key", "authenticator_password",
     "auth_admin_password", "storage_admin_password", "admin_password",
+    "lakehouse_catalog_password",
   ] : k => "${var.secret_arn}:${k}::" }
 
   log = {
@@ -66,6 +67,8 @@ locals {
     { name = "PGRST_DB_SCHEMAS", value = "public,storage" },
     { name = "PGRST_DB_ANON_ROLE", value = "anon" },
     { name = "PGRST_SERVER_PORT", value = "3000" },
+    # /live and /ready, for the gateway's health check (its template).
+    { name = "PGRST_ADMIN_SERVER_PORT", value = "3001" },
   ]
   rest_secrets = [
     { name = "PGRST_JWT_SECRET", valueFrom = local.s.jwt_secret },
@@ -229,6 +232,11 @@ resource "aws_ecs_task_definition" "deploy" {
         { name = "AUTHENTICATOR_PASSWORD", valueFrom = local.s.authenticator_password },
         { name = "AUTH_ADMIN_PASSWORD", valueFrom = local.s.auth_admin_password },
         { name = "STORAGE_ADMIN_PASSWORD", valueFrom = local.s.storage_admin_password },
+        # With it, bootstrap also creates the lakehouse catalog's role and
+        # database (db-migrate.sh), which the app is configured to use. The
+        # VM and ECS deploys left it out, so their lakehouse had no catalog;
+        # the Helm deploy Job always passed it.
+        { name = "LAKEHOUSE_CATALOG_PASSWORD", valueFrom = local.s.lakehouse_catalog_password },
       ]
       logConfiguration = local.log
     },
@@ -403,9 +411,10 @@ resource "aws_ecs_task_definition" "service" {
       environment = [{
         name = "GATEWAY_CONF"
         value = templatefile("${path.module}/../../../../helm/agentswarms/files/supabase-gateway.conf.template", {
-          AUTH_UPSTREAM    = "127.0.0.1:9999"
-          REST_UPSTREAM    = "127.0.0.1:3000"
-          STORAGE_UPSTREAM = "127.0.0.1:5000"
+          AUTH_UPSTREAM       = "127.0.0.1:9999"
+          REST_UPSTREAM       = "127.0.0.1:3000"
+          REST_ADMIN_UPSTREAM = "127.0.0.1:3001"
+          STORAGE_UPSTREAM    = "127.0.0.1:5000"
         })
       }]
       dependsOn = [
@@ -450,6 +459,16 @@ resource "aws_ecs_service" "this" {
     }
   }
   launch_type = var.service_launch == "FARGATE" ? "FARGATE" : null
+  # On EC2 capacity, one task per zone before any zone gets a second, as the
+  # app's services: two tasks in one zone made sign-in a single-zone service.
+  # Fargate spreads over the subnets' zones itself, and refuses a strategy.
+  dynamic "ordered_placement_strategy" {
+    for_each = var.service_launch == "FARGATE" ? [] : [1]
+    content {
+      type  = "spread"
+      field = "attribute:ecs.availability-zone"
+    }
+  }
   network_configuration {
     subnets         = var.subnet_ids
     security_groups = [aws_security_group.this.id]

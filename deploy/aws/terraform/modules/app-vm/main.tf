@@ -65,9 +65,10 @@ locals {
     ])
     app_env = join("\n", [for k, v in local.app_env : "${k}=${v}"])
     gateway_conf = templatefile("${path.module}/../../../../helm/agentswarms/files/supabase-gateway.conf.template", {
-      AUTH_UPSTREAM    = "auth:9999"
-      REST_UPSTREAM    = "rest:3000"
-      STORAGE_UPSTREAM = "storage:5000"
+      AUTH_UPSTREAM       = "auth:9999"
+      REST_UPSTREAM       = "rest:3000"
+      REST_ADMIN_UPSTREAM = "rest:3001"
+      STORAGE_UPSTREAM    = "storage:5000"
     })
     gotrue_image    = var.images.gotrue
     postgrest_image = var.images.postgrest

@@ -141,6 +141,20 @@ resource "aws_vpc_security_group_egress_rule" "egress_out" {
   description       = "web and object-store ports, all a sandbox reaches"
 }
 
+# The proxy pulls its allow-list from the app (EGRESS_PULL_URL): on ECS that is
+# the app's tasks on 8080, which no rule above reached, so the proxy never got
+# a list and every sandbox's outbound request was refused. The same targets
+# the sandboxes call back to (on VMs the internal load balancer's 80).
+resource "aws_vpc_security_group_egress_rule" "egress_to_app" {
+  for_each                     = var.app_callback_targets
+  security_group_id            = aws_security_group.egress.id
+  referenced_security_group_id = each.value.security_group_id
+  from_port                    = each.value.port
+  to_port                      = each.value.port
+  ip_protocol                  = "tcp"
+  description                  = "its allow-list, from ${each.key}"
+}
+
 resource "aws_vpc_security_group_egress_rule" "egress_dns" {
   security_group_id = aws_security_group.egress.id
   cidr_ipv4         = "${cidrhost(var.vpc_cidr, 2)}/32"

@@ -3,10 +3,17 @@
 # deploy/aws/spec/gateway). Realtime is off: it needs a true superuser, which
 # RDS does not give; the app polls instead (R468).
 {{- $sb := .Values.supabase }}
+{{- /*
+  Probes: ready decides whether a pod gets traffic; live restarts a hung
+  process. Liveness never touches the database (an RDS failover would
+  restart every pod at once): GoTrue's /health, storage-api's /status and
+  PostgREST's admin /live answer without it. PostgREST's /ready does need
+  it, as it should: a PostgREST with no schema cache has nothing to serve.
+*/}}
 {{- $svcs := dict
-  "supabase-auth" (dict "image" $sb.images.gotrue "port" 9999 "env" (include "as.gotrueEnv" .) "probe" "/health" "sa" "agentswarms-plain")
-  "supabase-rest" (dict "image" $sb.images.postgrest "port" 3000 "env" (include "as.restEnv" .) "probe" "" "sa" "agentswarms-plain")
-  "supabase-storage" (dict "image" $sb.images.storage "port" 5000 "env" (include "as.storageEnv" (dict "root" . "postgrest" "http://supabase-rest:3000")) "probe" "/status" "sa" .Values.storageServiceAccount.name)
+  "supabase-auth" (dict "image" $sb.images.gotrue "port" 9999 "env" (include "as.gotrueEnv" .) "ready" "/health" "live" "/health" "probePort" "http" "start" 60 "sa" "agentswarms-plain")
+  "supabase-rest" (dict "image" $sb.images.postgrest "port" 3000 "admin" 3001 "env" (include "as.restEnv" .) "ready" "/ready" "live" "/live" "probePort" "admin" "start" 30 "sa" "agentswarms-plain")
+  "supabase-storage" (dict "image" $sb.images.storage "port" 5000 "env" (include "as.storageEnv" (dict "root" . "postgrest" "http://supabase-rest:3000")) "ready" "/status" "live" "/status" "probePort" "http" "start" 90 "sa" .Values.storageServiceAccount.name)
 }}
 {{- range $name, $s := $svcs }}
 apiVersion: apps/v1
@@ -28,20 +35,29 @@ spec:
     spec:
       serviceAccountName: {{ $s.sa }}
       securityContext: {{- include "as.podSecurity" $ | nindent 8 }}
+      {{- include "as.supabaseSpread" $name | nindent 6 }}
       containers:
         - name: {{ trimPrefix "supabase-" $name }}
           image: {{ $s.image }}
-          ports: [{ name: http, containerPort: {{ $s.port }} }]
+          ports:
+            - { name: http, containerPort: {{ $s.port }} }
+            {{- if $s.admin }}
+            - { name: admin, containerPort: {{ $s.admin }} }
+            {{- end }}
           env: {{- $s.env | nindent 12 }}
           securityContext: {{- include "as.containerSecurity" $ | nindent 12 }}
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: "1", memory: 1Gi }
-          {{- if $s.probe }}
           readinessProbe:
-            httpGet: { path: {{ $s.probe }}, port: http }
+            httpGet: { path: {{ $s.ready }}, port: {{ $s.probePort }} }
             periodSeconds: 10
-          {{- end }}
+          livenessProbe:
+            httpGet: { path: {{ $s.live }}, port: {{ $s.probePort }} }
+            initialDelaySeconds: {{ $s.start }}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
 ---
 apiVersion: v1
 kind: Service
@@ -50,7 +66,11 @@ metadata:
   labels: {{- include "as.labels" $ | nindent 4 }}
 spec:
   selector: { app.kubernetes.io/name: agentswarms, app.kubernetes.io/component: {{ $name }} }
-  ports: [{ name: http, port: {{ $s.port }}, targetPort: http }]
+  ports:
+    - { name: http, port: {{ $s.port }}, targetPort: http }
+    {{- if $s.admin }}
+    - { name: admin, port: {{ $s.admin }}, targetPort: admin }
+    {{- end }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -73,6 +93,7 @@ data:
     {{- .Files.Get "files/supabase-gateway.conf.template"
       | replace "${AUTH_UPSTREAM}" "supabase-auth:9999"
       | replace "${REST_UPSTREAM}" "supabase-rest:3000"
+      | replace "${REST_ADMIN_UPSTREAM}" "supabase-rest:3001"
       | replace "${STORAGE_UPSTREAM}" "supabase-storage:5000"
       | nindent 4 }}
 ---
@@ -96,6 +117,7 @@ spec:
         checksum/config: {{ .Files.Get "files/supabase-gateway.conf.template" | sha256sum }}
     spec:
       serviceAccountName: agentswarms-plain
+      {{- include "as.supabaseSpread" "supabase-gateway" | nindent 6 }}
       containers:
         - name: nginx
           image: {{ $sb.images.nginx }}
@@ -105,9 +127,16 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { cpu: 500m, memory: 256Mi }
+          # The gateway alone: /gateway/health (the load balancer's) also asks
+          # the three services, and one of them down must not unready every
+          # gateway and so every route.
           readinessProbe:
-            httpGet: { path: /gateway/health, port: http }
+            httpGet: { path: /gateway/alive, port: http }
             periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /gateway/alive, port: http }
+            periodSeconds: 20
+            failureThreshold: 6
       volumes:
         - name: conf
           configMap: { name: supabase-gateway }
@@ -122,3 +151,15 @@ metadata:
 spec:
   selector: { app.kubernetes.io/name: agentswarms, app.kubernetes.io/component: supabase-gateway }
   ports: [{ name: http, port: 80, targetPort: http }]
+---
+# Every sign-in, API call and upload passes through the gateway: a node drain
+# must leave one running, as it does for the services behind it.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: supabase-gateway
+  labels: {{- include "as.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: agentswarms, app.kubernetes.io/component: supabase-gateway }

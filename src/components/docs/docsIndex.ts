@@ -6127,6 +6127,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "*.cloudfront.net",
       "/agentswarms/<name>/",
       "/api/health/ready?scope=local",
+      "/gateway/health",
       "APP_ROLE=analytics",
       "EARLY_HEADERS_AFTER_MS",
       "LAKEHOUSE_MEMORY_LIMIT",
@@ -6135,11 +6136,13 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "NOTEBOOK_RUNTIME_BACKEND=ecs",
       "admin_email",
       "agentswarms-converge",
+      "app.<name>.internal",
       "app_env",
       "certificate_arn",
       "db.t4g.micro",
       "deletion_protection",
       "deletion_protection=false",
+      "deploy/aws/diagrams",
       "deploy/aws/spec/sizes.json",
       "deploy/aws/terraform",
       "deploy/aws/terraform/tiny",
@@ -6179,6 +6182,31 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "xsmall"
     ],
     "headings": [
+      {
+        "id": "architecture",
+        "text": "Architecture",
+        "level": 2
+      },
+      {
+        "id": "architecture-tiny",
+        "text": "One machine",
+        "level": 3
+      },
+      {
+        "id": "architecture-vm",
+        "text": "VMs behind a load balancer",
+        "level": 3
+      },
+      {
+        "id": "architecture-ecs",
+        "text": "Amazon ECS",
+        "level": 3
+      },
+      {
+        "id": "architecture-eks",
+        "text": "Amazon EKS",
+        "level": 3
+      },
       {
         "id": "before",
         "text": "Before you start",

@@ -220,6 +220,125 @@ describe("pins", () => {
   });
 });
 
+// Supabase's services stay up when one copy, one node or one zone does not
+// (2026-12-16). Read from the Terraform and the chart: the gateway's health
+// check used to answer "ok" whatever was behind it, the ECS service had no
+// zone spread (the app's services do), PostgREST had no probe at all, and
+// the chart's Supabase pods could all land on one node.
+describe("Supabase's services, highly available", () => {
+  const gateway = rd("deploy/helm/agentswarms/files/supabase-gateway.conf.template");
+  const chart = rd("deploy/helm/agentswarms/templates/supabase.yaml");
+  const helpers = rd("deploy/helm/agentswarms/templates/_helpers.tpl");
+  const health = gateway.slice(gateway.indexOf("location = /gateway/health {"));
+
+  it("answers the load balancer only when GoTrue, PostgREST and storage-api answer", () => {
+    expect(health.slice(0, health.indexOf("}"))).not.toContain("return 200");
+    expect(gateway).toContain("auth_request /gateway/health/rest;");
+    expect(gateway).toContain("auth_request /gateway/health/storage;");
+    expect(gateway).toContain("proxy_pass http://${AUTH_UPSTREAM}/health;");
+    expect(gateway).toContain("proxy_pass http://${REST_ADMIN_UPSTREAM}/live;");
+    expect(gateway).toContain("proxy_pass http://${STORAGE_UPSTREAM}/status;");
+    // Liveness only: a check on the database would fail every gateway in an
+    // RDS failover, and the Auto Scaling group would replace every VM.
+    expect(gateway).not.toMatch(/\/ready;/);
+    // The loopback hop is the gateway's own.
+    expect(gateway).toMatch(
+      /location = \/gateway\/health\/storage-and-auth \{[^}]*allow 127\.0\.0\.1;\s*deny all;/,
+    );
+  });
+
+  it("fills the PostgREST admin upstream, and turns its admin server on, everywhere", () => {
+    expect(module("supabase")).toContain('REST_ADMIN_UPSTREAM = "127.0.0.1:3001"');
+    expect(module("app-vm")).toContain('REST_ADMIN_UPSTREAM = "rest:3001"');
+    expect(chart).toContain('replace "${REST_ADMIN_UPSTREAM}" "supabase-rest:3001"');
+    expect(module("supabase")).toContain('{ name = "PGRST_ADMIN_SERVER_PORT", value = "3001" }');
+    expect(rd(join(TF, "modules", "app-vm", "boot.sh.tftpl"))).toContain(
+      "PGRST_ADMIN_SERVER_PORT=3001",
+    );
+    expect(helpers).toContain('- { name: PGRST_ADMIN_SERVER_PORT, value: "3001" }');
+    // Every ${...} the template names is filled by each Terraform caller.
+    const names = [...new Set([...gateway.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1]))];
+    expect(names.sort()).toEqual([
+      "AUTH_UPSTREAM",
+      "REST_ADMIN_UPSTREAM",
+      "REST_UPSTREAM",
+      "STORAGE_UPSTREAM",
+    ]);
+    for (const m of ["supabase", "app-vm"]) {
+      for (const n of names) expect(module(m), `${m}: ${n}`).toMatch(new RegExp(`\\b${n}\\s*=`));
+    }
+    for (const n of names) expect(chart, n).toContain(`replace "\${${n}}"`);
+  });
+
+  it("spreads the ECS service over zones on EC2 capacity, as the app's services", () => {
+    const svc = module("supabase").slice(
+      module("supabase").indexOf('resource "aws_ecs_service" "this"'),
+    );
+    expect(svc).toMatch(
+      /dynamic "ordered_placement_strategy" \{\s*for_each = var\.service_launch == "FARGATE" \? \[\] : \[1\]\s*content \{\s*type\s*= "spread"\s*field = "attribute:ecs\.availability-zone"/,
+    );
+  });
+
+  it("spreads the chart's Supabase pods over zones and nodes, and probes every one", () => {
+    expect(helpers).toMatch(
+      /define "as\.supabaseSpread"[\s\S]*topology\.kubernetes\.io\/zone[\s\S]*kubernetes\.io\/hostname/,
+    );
+    expect(chart.match(/include "as\.supabaseSpread"/g)).toHaveLength(2); // the three services' range, and the gateway
+    expect(chart).toContain('"supabase-rest" (dict');
+    expect(chart).toMatch(
+      /"supabase-rest" \(dict .*"ready" "\/ready" "live" "\/live" "probePort" "admin"/,
+    );
+    expect(chart).toContain("livenessProbe:");
+    // The gateway's own readiness is the gateway alone; the load balancer's is the chain.
+    expect(chart).toMatch(/readinessProbe:\s*httpGet: \{ path: \/gateway\/alive/);
+    expect(chart).toContain("alb.ingress.kubernetes.io/healthcheck-path: /gateway/health");
+    expect(gateway).toMatch(/location = \/gateway\/alive \{[^}]*return 200/);
+  });
+
+  // Found with helm template (2026-12-16): the three services had a budget
+  // inside their range, the gateway in front of them had none.
+  it("keeps one gateway, as one of each service, through a node drain", () => {
+    const budgets = chart.split(/^---$/m).filter((d) => /kind: PodDisruptionBudget/.test(d));
+    expect(budgets).toHaveLength(2); // the three services' range, and the gateway
+    const gatewayBudget = budgets.find((d) => /name: supabase-gateway/.test(d)) ?? "";
+    expect(gatewayBudget).toContain("minAvailable: 1");
+    expect(gatewayBudget).toContain("app.kubernetes.io/component: supabase-gateway");
+  });
+});
+
+// Found drawing the architecture (2026-12-16), each by reading the code.
+describe("what the VM and ECS deploys set up for the lakehouse and the sandboxes", () => {
+  it("creates the lakehouse catalog's role and database, as the Helm deploy Job does", () => {
+    // db-migrate bootstrap makes them only when given the catalog's password,
+    // and the app is configured to use them on every target.
+    const supabase = module("supabase");
+    const bootstrap = supabase.slice(supabase.indexOf('name        = "bootstrap"'));
+    expect(bootstrap.slice(0, bootstrap.indexOf("logConfiguration"))).toContain(
+      '{ name = "LAKEHOUSE_CATALOG_PASSWORD", valueFrom = local.s.lakehouse_catalog_password }',
+    );
+    expect(rd("deploy/helm/agentswarms/templates/deploy-job.yaml")).toContain(
+      '"env" "LAKEHOUSE_CATALOG_PASSWORD" "key" "lakehouse_catalog_password"',
+    );
+    expect(rd("docker/db-migrate/db-migrate.sh")).toMatch(
+      /if \[ -n "\$\{LAKEHOUSE_CATALOG_PASSWORD:-\}" \]; then[\s\S]*lakehouse-catalog\.sql/,
+    );
+  });
+
+  it("lets the egress proxy reach the app it pulls its allow-list from", () => {
+    const sandboxes = module("sandboxes");
+    expect(sandboxes).toContain("${var.app_internal_url}/api/notebook/runtime/egress");
+    expect(sandboxes).toMatch(
+      /resource "aws_vpc_security_group_egress_rule" "egress_to_app" \{\s*for_each\s*= var\.app_callback_targets\s*security_group_id\s*= aws_security_group\.egress\.id/,
+    );
+    // …and the app admits it, on both targets.
+    for (const root of ["ecs", "vm"]) {
+      expect(rd(join(TF, root, "main.tf")), root).toMatch(
+        /app_clients = \{[^}]*egress\s*= module\.sandboxes\.egress_security_group_id/,
+      );
+    }
+  });
+});
+
 describe("what the deploys exist for", () => {
   it("keeps every secret out of Terraform: the Lambda makes them, the state holds an ARN", () => {
     const secrets = module("secrets");

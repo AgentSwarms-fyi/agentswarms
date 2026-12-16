@@ -127,6 +127,15 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The AWS guide draws each deployment.** An architecture diagram per
+  target (one machine, VMs, ECS, EKS), in AWS's own Architecture Icons and
+  drawn from what each Terraform root builds, in the guide and the in-app
+  docs, with the source in `deploy/aws/diagrams` to redraw them. Drawing them
+  corrected the guide where it said more than the code: Valkey exists only
+  on ECS at medium and large; on VMs every VM runs the scheduler under the
+  database lease; on EKS the sandbox pods run in the app subnets, held in by
+  NetworkPolicy, and only the control plane's logs reach CloudWatch.
+
 - **Agents in Agent Chat ask before they guess.** When a request could
   reasonably mean different things and the answer would change the result,
   or before costly or hard-to-undo work, an agent may stop and ask one
@@ -394,6 +403,35 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **AWS: the lakehouse catalog is created on the VM and ECS targets.** The
+  app is configured to use a `lakehouse_catalog` database and role on RDS,
+  but only the EKS deploy Job created them: the VM and ECS deploy task never
+  gave the bootstrap step the catalog's password, so it skipped them, and
+  the lakehouse had no catalog. It does now.
+
+- **AWS ECS: the egress proxy can fetch its allow-list.** It pulls the list
+  from the app on port 8080, which its security group did not allow (only
+  80, 443 and the object-store ports), so it never had one and every
+  sandbox's outbound request was refused. It may now reach the app, the
+  same way the sandboxes call back to it.
+
+- **AWS: Supabase's services survive a lost copy, node or zone.** Sign-in,
+  the REST API and uploads go through Supabase's gateway, whose load-balancer
+  health check answered "ok" whatever was behind it: a VM, task or pod whose
+  GoTrue or PostgREST had died kept getting its share of requests, which
+  failed. The check now passes only when GoTrue, PostgREST (whose admin
+  server is turned on for it) and storage-api each answer their own liveness
+  check, none of which needs the database, so an RDS failover still does not
+  empty the pool. On ECS the Supabase service now spreads its tasks over the
+  zones, as the app's services did; on EKS its pods spread over zones and
+  nodes, and every one has readiness and liveness probes (PostgREST had none).
+  The gateway also gets the disruption budget GoTrue, PostgREST and
+  storage-api already had, so a node drain can no longer evict every gateway
+  at once and take sign-in with them. Checked with the chart rendered for EKS
+  (`helm lint --strict`, `helm template`), `nginx -t` on the gateway
+  configuration as EKS, the VMs and ECS each fill it, and the health check run
+  live against stand-in services, each failing in turn.
 
 - **Agent Chat's memory chip shows what the agent recalled.** The chat
   route says what long-term memory recalled for a turn as `recalled` and

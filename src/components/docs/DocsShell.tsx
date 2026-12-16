@@ -903,6 +903,10 @@ export function Diagram({ children, caption }: { children: string; caption?: str
  * 900px column was the blur readers saw. Every screenshot is cropped to the
  * product itself: no account name, no address, no personal value (the repo
  * is public). scripts/check-docs.mjs checks that each one named exists.
+ *
+ * `full` is for a drawing too detailed to read at the column's width (an
+ * architecture diagram): the image opens the file at its own size in a new
+ * tab, and the caption says so with a link.
  */
 export function Shot({
   src,
@@ -910,26 +914,55 @@ export function Shot({
   caption,
   width,
   height,
+  full = false,
 }: {
   src: string;
   alt: string;
   caption?: React.ReactNode;
   width: number;
   height: number;
+  full?: boolean;
 }) {
+  const image = (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      decoding="async"
+      style={{ maxWidth: `${width}px` }}
+      className="h-auto w-full rounded-lg border border-border/70 bg-card shadow-[0_1px_3px_oklch(0_0_0/0.08)]"
+    />
+  );
   return (
     <figure className="mt-6">
-      <img
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        loading="lazy"
-        decoding="async"
-        style={{ maxWidth: `${width}px` }}
-        className="h-auto w-full rounded-lg border border-border/70 bg-card shadow-[0_1px_3px_oklch(0_0_0/0.08)]"
-      />
-      {caption && <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>}
+      {full ? (
+        <a href={src} target="_blank" rel="noreferrer" className="block cursor-zoom-in">
+          {image}
+        </a>
+      ) : (
+        image
+      )}
+      {(caption || full) && (
+        <figcaption className="mt-2 text-xs text-muted-foreground">
+          {caption}
+          {full && (
+            <>
+              {caption ? " " : null}
+              <a
+                href={src}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                Open it full size
+              </a>
+              .
+            </>
+          )}
+        </figcaption>
+      )}
     </figure>
   );
 }

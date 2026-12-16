@@ -128,11 +128,31 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{ include "as.secretEnv" (dict "root" . "env" "PGPASSWORD" "key" "auth_admin_password") }}
 {{- end -}}
 
+{{- /*
+  A Supabase service's pods spread over zones first, then nodes, as the app's
+  are: without it both replicas could land on one node, and sign-in with it.
+  ScheduleAnyway, so a cluster with one zone or one node still schedules.
+*/}}
+{{- define "as.supabaseSpread" -}}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels: { app.kubernetes.io/name: agentswarms, app.kubernetes.io/component: {{ . }} }
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels: { app.kubernetes.io/name: agentswarms, app.kubernetes.io/component: {{ . }} }
+{{- end -}}
+
 {{- define "as.restEnv" -}}
 - { name: PGRST_DB_URI, value: {{ printf "postgres://authenticator@%s" (include "as.db" .) | quote }} }
 - { name: PGRST_DB_SCHEMAS, value: "public,storage" }
 - { name: PGRST_DB_ANON_ROLE, value: anon }
 - { name: PGRST_SERVER_PORT, value: "3000" }
+- { name: PGRST_ADMIN_SERVER_PORT, value: "3001" }
 {{ include "as.secretEnv" (dict "root" . "env" "PGRST_JWT_SECRET" "key" "jwt_secret") }}
 {{ include "as.secretEnv" (dict "root" . "env" "PGPASSWORD" "key" "authenticator_password") }}
 {{- end -}}
