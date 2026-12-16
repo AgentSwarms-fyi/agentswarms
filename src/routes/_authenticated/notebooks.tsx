@@ -209,7 +209,14 @@ function NotebooksLayout() {
 
   return (
     <div className="flex h-canvas w-full min-w-0">
-      <aside className="w-72 min-w-[16rem] max-w-[20rem] shrink-0 border-r border-border bg-card/30 flex flex-col">
+      {/* Beside an open notebook only: on the list page the table is the list,
+          and the panel would show the same notebooks twice (2026-12-17). */}
+      <aside
+        className={cn(
+          "w-72 min-w-[16rem] max-w-[20rem] shrink-0 border-r border-border bg-card/30 flex flex-col",
+          !hasNotebookSelected && "hidden",
+        )}
+      >
         <div className="px-3 py-3 border-b border-border">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

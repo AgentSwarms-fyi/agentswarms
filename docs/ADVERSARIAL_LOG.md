@@ -109,6 +109,14 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-17 — The rest of the library pages on 8080
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A status dot with no size | S3 | SQL Models' build-state dot is a bare span; inside the name cell's plain wrapper it was inline, so its width and height did nothing and every model lost its state. It sits in a flex box now. |
+| Three ways to say a date | S4 | SQL Models said "77d ago", Ontology "10/28/2026" (a US date on an English page), the other lists "2 mo ago". All use the shared relative date, with the full time on hover. |
+| The notebooks listed twice | S4 | The Developer workspace's side panel, there for moving between notebooks, sat beside the new table and listed the same ten. It shows beside an open notebook only. |
+
 ### 2026-12-17 — Seat licensing on 8080, and the first list pages
 
 **Why this round.** Seat licensing was driven on the development install

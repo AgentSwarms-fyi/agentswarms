@@ -211,7 +211,10 @@ export function MetricCatalog({
       width: "17%",
       hideBelow: "lg",
       cell: (m) => (
-        <span className="block truncate text-xs text-muted-foreground">
+        <span
+          className="block truncate text-xs text-muted-foreground"
+          title={describeCertification(m.status)}
+        >
           {describeCertification(m.status)}
         </span>
       ),

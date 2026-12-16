@@ -15,6 +15,33 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-17 — The rest of the library pages
+
+Driven on 8080 in the Browser pane with the second build of the list pages
+hot-deployed. Where the pane would not paint (the screen was locked part of
+the time), the page was read from the DOM instead of a picture.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| The licence banner after the fix | The page's date | "The trial ends on 16 January 2027, in 30 days", as on Admin → Licence |
+| **Prompt Library** | Built-in and My prompts as tables | "Built-in 23 · My prompts 0"; title, category, tags; a title opened the prompt with Copy prompt; My prompts showed "You haven't saved any prompts yet." with New prompt |
+| **Skill Library** → Sample skills → the eye on Code Reviewer | skill.md in a dialog | The dialog with the skill's text and **Duplicate to my skills** |
+| **MCP Builder** | Servers as a table | 9 servers: status (Stopped, Error, Draft), tool count, who can call it, path, date |
+| **ETL Pipelines** | One metric strip; Pipelines and Recent runs | "Pipelines 33 · Scheduled 0 · Running now 0 …" in one strip; each pipeline's schedule, last run (one "changed since this run"), recent runs as dots, Run and a menu; Recent runs as a table of status, pipeline, duration, rows, start |
+| **SQL Models** | Models, Build order, Builds; an editor full width | "Models 9 · Build order · Builds 25"; a model's name opened its editor with **All models** back. The build-state dot was missing from each name (**F5**); dates read "77d ago" where the other pages say "2 mo ago" (**F6**) |
+| **Semantic Layer** | Models and Metrics tabs | 6 models with source, fields, status, date; **Metrics**: "29 metrics in 6 models · 0 certified · 29 draft"; a model's name opened it full width with **All models** back |
+| `/metrics?open=revenue.customers` | The Metrics tab, that metric found | Landed on `/semantics?tab=metrics&metric=revenue.customers`, the search holding the name, one row: Customers |
+| **Enterprise Ontology** | A table | 3 ontologies with their model, completeness bar, rules, version. One date read "10/28/2026" beside "6 d ago" (**F7**) |
+| **Integrations** | Grouped side list | Models (LLM providers, LLM gateway, Web search), Data, Messaging, Automation and ML; the panel beside it |
+| **AI Analyst** | A quiet rail | Each analyst as its name and its data, the open one shaded, a menu for the owner's |
+| **BI Workspace** → Projects | Grid or list, remembered | 34 tiles, each its picture, name, status and date; **List** showed Name, Status, Size, Views, Updated for the same 34, and stayed a list after a reload; switched back to the grid |
+| **ML Models** | A table with a task filter | "12 of 12 models · 12 in production"; task, score with its measure, stage and version |
+| **Developer workspace** | My notebooks and Samples | "My notebooks 10 · Samples 5"; name, language, date. The side panel beside it listed the same notebooks again (**F8**) |
+
+**F5–F8 fixed in the same round:** the dot sits in a flex box so it has a
+size; SQL Models and Ontology use the shared relative date; the notebook
+side panel shows only beside an open notebook.
+
 ## 2026-12-17 — Seat licensing, and the first list pages
 
 Driven on 8080 in the Browser pane, hot-deployed with the build of seat

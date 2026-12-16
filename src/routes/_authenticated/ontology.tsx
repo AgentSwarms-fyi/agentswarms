@@ -17,6 +17,7 @@ import {
   NameCell,
   type ListColumn,
 } from "@/components/list/ListPage";
+import { ago } from "@/lib/listFormat";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -301,7 +302,11 @@ function OntologyGallery() {
       width: "10%",
       hideBelow: "md",
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
-      cell: (o) => <span className="text-muted-foreground">{relativeTime(o.updated_at)}</span>,
+      cell: (o) => (
+        <span className="text-muted-foreground" title={new Date(o.updated_at).toLocaleString()}>
+          {ago(o.updated_at)}
+        </span>
+      ),
     },
   ];
 

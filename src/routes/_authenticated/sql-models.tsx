@@ -44,7 +44,7 @@ import {
   type ListColumn,
 } from "@/components/list/ListPage";
 
-import { matches } from "@/lib/listFormat";
+import { ago, matches } from "@/lib/listFormat";
 
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -407,7 +407,12 @@ function SqlModelsPage() {
       sort: (a, b) => a.name.localeCompare(b.name),
       cell: (m) => (
         <NameCell
-          icon={<StatusDot state={modelBuildState(m)} active={m.is_active} />}
+          icon={
+            // A flex box: the dot is a bare span, sized only as a flex item.
+            <span className="flex h-4 w-4 items-center justify-center">
+              <StatusDot state={modelBuildState(m)} active={m.is_active} />
+            </span>
+          }
           name={m.name}
           description={m.description}
           badge={
@@ -467,7 +472,7 @@ function SqlModelsPage() {
               ? "edited · not built since"
               : state === "never"
                 ? "never built"
-                : `${state}${m.last_run_at ? ` · ${relTime(m.last_run_at)}` : ""}`}
+                : `${state}${m.last_run_at ? ` · ${ago(m.last_run_at)}` : ""}`}
           </span>
         );
       },
