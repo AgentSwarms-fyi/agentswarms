@@ -80,7 +80,7 @@ const principles = [
   {
     icon: ShieldCheck,
     title: "You own the platform",
-    body: "Everything runs on infrastructure you control — your database, your model keys, your budgets. No usage caps, no per-seat pricing, no black boxes. Row-level security protects every record, and provider keys are encrypted at rest.",
+    body: "Everything runs on infrastructure you control — your database, your model keys, your budgets. No usage caps, no metering, no black boxes: free for one user, and a licence key for more. Row-level security protects every record, and provider keys are encrypted at rest.",
   },
   {
     icon: Network,
@@ -156,10 +156,11 @@ export default function AboutPage() {
             <h2 className="mt-4 text-3xl font-bold tracking-tight">Why we built it</h2>
             <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
               Most teams stitch together an agent framework, a separate BI tool, a vector store, a
-              model gateway and an observability stack — then rent it all from vendors with usage
-              caps and per-seat pricing. We think the whole stack should be one thing you own:
-              deploy it with a single command, point it at your Supabase and your model keys, and
-              run agents and dashboards side by side, with full traces and nothing hidden.
+              model gateway and an observability stack — then rent each piece from a different
+              vendor, each with its own meter and limits. We think the whole stack should be one
+              thing you own: deploy it with a single command, point it at your Supabase and your
+              model keys, and run agents and dashboards side by side, with full traces and nothing
+              hidden.
             </p>
           </div>
         </section>

@@ -4345,6 +4345,68 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ]
   },
   {
+    "route": "/docs/license",
+    "title": "Licence & seats",
+    "description": "AgentSwarms is free for one user, the administrator who installed it. A licence or a trial key adds users, and is checked offline, on your own server.",
+    "terms": [
+      ".env",
+      "ADMIN_EMAIL",
+      "AGENTSWARMS_LICENSE_KEY",
+      "AGS1.",
+      "app_env",
+      "extraEnv",
+      "license_required",
+      "public.license_access_token_hook"
+    ],
+    "headings": [
+      {
+        "id": "seats",
+        "text": "Who takes a seat, and when",
+        "level": 2
+      },
+      {
+        "id": "limit",
+        "text": "When every seat is taken",
+        "level": 3
+      },
+      {
+        "id": "refused-never-removed",
+        "text": "Refused, never removed",
+        "level": 2
+      },
+      {
+        "id": "keys",
+        "text": "Getting and applying a key",
+        "level": 2
+      },
+      {
+        "id": "key-refusals",
+        "text": "When a key is refused",
+        "level": 3
+      },
+      {
+        "id": "setting",
+        "text": "Setting it at deploy time",
+        "level": 3
+      },
+      {
+        "id": "ending",
+        "text": "When a licence ends",
+        "level": 2
+      },
+      {
+        "id": "upgrading",
+        "text": "Installations that already have users",
+        "level": 2
+      },
+      {
+        "id": "setup",
+        "text": "Turning on the sign-in check",
+        "level": 2
+      }
+    ]
+  },
+  {
     "route": "/docs/mcp",
     "title": "MCP servers",
     "description": "The Model Context Protocol is a standard way for a system to expose its tools to any agent. Connect one and its tools become available to yours.",
@@ -6953,6 +7015,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".env",
       ".env.example",
       "ADMIN_EMAIL",
+      "AGENTSWARMS_LICENSE_KEY",
       "AGENTSWARMS_REGISTRY",
       "AGENTSWARMS_VERSION",
       "AI_GATEWAY_CACHE_MAX_TEMPERATURE",
@@ -7344,6 +7407,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "operator-account",
         "text": "Operator account",
+        "level": 3
+      },
+      {
+        "id": "licence",
+        "text": "Licence",
         "level": 3
       },
       {

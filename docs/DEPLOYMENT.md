@@ -2005,6 +2005,63 @@ migrations, the bootstrap or the runner:
   and the previous release must still be able to run on the result (see
   [Rolling back one release](#rolling-back-one-release)).
 
+## Seat licensing
+
+AgentSwarms is free for one user: the root admin, the `ADMIN_EMAIL` account
+the install was made with. A licence or trial key adds users (Admin → Licence;
+the in-app handbook page _Licence & seats_ explains it for administrators).
+This section is what a deploy needs.
+
+**The sign-in check is a GoTrue hook.** Migration `20261231000000` adds the
+database function `public.license_access_token_hook`, and GoTrue calls it on
+every token it issues, sign-in and the hourly refresh alike. A refusal reaches
+the person as the function's sentence ("There is no free seat for you…", "This
+workspace's licence has ended…"). Each deploy turns it on:
+
+| Deploy                  | Where                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Self-hosted Supabase    | `scripts/setup-selfhosted.sh` writes it into `docker-compose.agentswarms.yml` on every run                                                |
+| AWS VM and Auto Scaling | `deploy/aws/terraform/modules/app-vm/boot.sh.tftpl`, with the other GoTrue settings                                                       |
+| AWS ECS                 | `deploy/aws/terraform/modules/supabase/main.tf`, the auth container's environment                                                         |
+| Kubernetes (Helm, EKS)  | `deploy/helm/agentswarms/templates/_helpers.tpl`, `as.gotrueEnv`                                                                          |
+| Hosted Supabase project | By hand, once: Authentication → Hooks → Customize Access Token → Postgres function, schema `public`, function `license_access_token_hook` |
+
+The two settings are `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED=true` and
+`GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI=pg-functions://postgres/public/license_access_token_hook`.
+The migration grants the function to `supabase_auth_admin`, the role GoTrue
+calls it as. Without the hook, people without a seat can still sign in; adding
+users and API keys still follow the licence, since the app checks those itself.
+
+**Upgrading an installation that has users.** The migration gives it two
+months' grace from when it runs: everyone keeps signing in, and the admins see
+the date in a banner and on Admin → Licence. Applying a key ends the grace at
+once. A fresh installation, with only its admin, has none and needs none.
+
+**A key at deploy time.** Set `AGENTSWARMS_LICENSE_KEY` for the app: in `.env`
+with Docker Compose, in `app_env` with the AWS Terraform roots, in `extraEnv`
+with the Helm chart. The scheduler applies it within a minute of start when it
+is newer than the key in use; a newer key pasted on the page wins. A refused
+key is reported on Admin → Licence and changes nothing else. Keys are not
+secrets in the sense passwords are (each is signed and bound to one install
+ID), but they name the customer.
+
+**What the database enforces.** Seats are rows in `public.license_seats`. An
+admin-added or invited user takes one when created (a trigger refuses the
+creation at the limit; the IAM page says why first); anyone else takes one in
+the hook at their first sign-in. Deactivating (a ban) frees the seat, deleting
+the user frees it by cascade, and the root admin never holds one. Nothing the
+licence does deletes or changes anyone's work.
+
+**Measured** with `bash deploy/ci/licensing/run.sh`: PostgreSQL 17 set up as
+the rds-like rig does it, the pinned GoTrue v2.197.0 with the hook on, and the
+migration. 24 checks: a one-user install, a key with one seat, the next person
+refused, an admin-added user refused at creation and not created, a ban
+freeing a seat, a reactivated user refused until one is free with their
+profile intact, a SCIM-made user taking a seat only at sign-in, deletion
+freeing one, a refresh refused after the end while the root admin still signs
+in, and grace. The other CI rigs (rds-like, supabase-image) leave the hook off:
+they check the schema with two users and no licence.
+
 ## Production checklist (cross-cutting)
 
 ### TLS & domain

@@ -165,6 +165,9 @@ export type OpenAiErrorCode =
   | "insufficient_scope"
   | "model_not_found"
   | "model_not_allowed"
+  // Seat licensing: the key's owner may not use AgentSwarms now (no seat, or
+  // the licence has ended). Refused, never revoked.
+  | "license_required"
   | "rate_limit_exceeded"
   | "insufficient_quota"
   | "invalid_request_error"
@@ -175,6 +178,7 @@ const ERROR_TYPE: Record<OpenAiErrorCode, string> = {
   insufficient_scope: "permission_error",
   model_not_found: "invalid_request_error",
   model_not_allowed: "permission_error",
+  license_required: "permission_error",
   rate_limit_exceeded: "rate_limit_error",
   insufficient_quota: "insufficient_quota",
   invalid_request_error: "invalid_request_error",

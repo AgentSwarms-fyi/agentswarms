@@ -16,6 +16,19 @@ development branch and may be ahead of the latest tag.
 
 ### Upgrading
 
+- **Apply migration `20261231000000_seat_licensing.sql`, and turn on the
+  sign-in hook** (seat licensing). AgentSwarms is now free for one user, the
+  root admin who installed it; a licence or a trial key adds users, on
+  Admin → Licence. An installation that already has other users keeps
+  working as before for two months from this migration, to get a key. Every
+  deploy in this repository turns the hook on
+  (`GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED` and `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI`);
+  a hosted Supabase project needs it turned on once, in its dashboard:
+  Authentication → Hooks → Customize Access Token → Postgres function
+  `public.license_access_token_hook`. Until it is on, people without a seat
+  can still sign in; adding users and API keys follow the licence either
+  way. See docs/DEPLOYMENT.md, "Seat licensing".
+
 - **Apply migration `20261218000000_notebook_title_max_length.sql`**. A
   notebook title is now at most 120 characters, as agent and swarm names
   are; a longer stored title is cut to 120.
@@ -135,6 +148,12 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The public pages say what licensing is.** The Licence page no longer
+  says "there is no seat count", About no longer promises "no per-seat
+  pricing", and Architecture says the licence check is offline instead of
+  that there is none: free for one user, a key for more, checked on your
+  own server, nothing reported.
+
 - **Notebooks draw what a cell shows.** Until now a cell's output was its
   text: a matplotlib figure read `<Figure size 640x480 with 1 Axes>`, an
   altair chart its repr, a DataFrame its printout. Now a pandas or polars
@@ -239,6 +258,25 @@ development branch and may be ahead of the latest tag.
   The image no longer carries LibreOffice (MPL-2.0) or pypdfium2.
 
 ### Added
+
+- **Seat licensing: free for one user, a key for more.** The root admin, the
+  `ADMIN_EMAIL` account, is free for good and never a seat; everyone else
+  takes one, from when an admin adds them, or at their first sign-in through
+  single sign-on, SCIM, Google, Apple or sign-up. A licence or 30-day trial
+  key says how many seats and until when. It is signed by the vendor's key
+  tool and checked offline here against public keys built into the app,
+  bound to the installation's install ID, so an air-gapped installation
+  works the same. Admin → Licence shows where the installation stands, who
+  holds a seat, the install ID (with a request ready to send), and takes a
+  pasted key; `AGENTSWARMS_LICENSE_KEY` applies one at deploy time. At the
+  limit adding someone is refused with what to do; a new person's first
+  sign-in, and sign-up, say there is no free seat. When a key ends everyone
+  but the root admin is refused within the hour, and the admins are warned
+  by a banner and a weekly email from 60 days before. Nothing is ever
+  deleted or revoked: a renewal, a freed seat or a reactivation lets people
+  straight back in to everything they had. Admin → IAM marks each user Root
+  admin, Seat or No seat. Measured on a real GoTrue and PostgreSQL with
+  `deploy/ci/licensing/run.sh` (24 checks).
 
 - **Notebooks: an assistant that knows your data.** Ask AI, in a
   notebook's toolbar, opens a panel that knows the lakehouse tables you may
@@ -485,6 +523,14 @@ development branch and may be ahead of the latest tag.
   every row.
 
 ### Fixed
+
+- **A deactivated user's API keys stop working, as the docs said.** The AI
+  Gateway, ML model, notebook, swarm and published MCP server keys were
+  checked for being active and in date, never for whether their owner was
+  still allowed in, so a banned user's keys kept working. Each now asks
+  about the owner (the same rule as signing in) and refuses with a sentence
+  saying why; a key is refused, not revoked, so it works again when its
+  owner is reactivated.
 
 - **The SQL workbench says what Upload data takes.** The line under the
   button read "In-memory tables · read-only SELECT · capped at 50 rows",

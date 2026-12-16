@@ -196,6 +196,27 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
         ]
       },
       {
+        "title": "Licence",
+        "id": "licence",
+        "entries": [
+          {
+            "settings": [
+              {
+                "name": "AGENTSWARMS_LICENSE_KEY",
+                "line": "AGENTSWARMS_LICENSE_KEY=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "AgentSwarms is free for one user: the root admin, the ADMIN_EMAIL account. A licence or a trial key adds users; see Admin → Licence for this install's ID and where to paste one. A key set here is applied at start when it is newer than the one in use, so an unattended deploy comes up licensed; a newer key pasted on the page wins. Keys are checked offline, here."
+              }
+            ]
+          }
+        ]
+      },
+      {
         "title": "Encryption key for stored credentials",
         "id": "encryption-key-for-stored-credentials",
         "entries": [

@@ -53,6 +53,7 @@ import {
 export { GATEWAY_PROVIDERS } from "@/utils/gateway/providers";
 import { GATEWAY_PROVIDERS } from "@/utils/gateway/providers";
 import { withSseHeartbeat } from "@/utils/sse.server";
+import { licenseAllowsUser } from "@/utils/license.server";
 type _Exhaustive =
   Exclude<ProviderId, (typeof GATEWAY_PROVIDERS)[number]> extends never ? true : never;
 const _exhaustive: _Exhaustive = true;
@@ -153,6 +154,9 @@ export async function authenticateGatewayKey(request: Request): Promise<GatewayA
   if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
     return deny("expired", 401, "invalid_api_key", "This API key has expired", row);
   }
+  // Seat licensing: the owner's keys follow the sign-in rules; refused, never revoked.
+  const licensed = await licenseAllowsUser(row.user_id);
+  if (!licensed.ok) return deny("license", 403, "license_required", licensed.error, row);
   const limit = row.rate_limit_per_min ?? (await getPlatformResources()).gatewayRateLimitPerMin;
   if (await rateLimitedGlobal(`gateway:${row.id}`, limit)) {
     return deny(

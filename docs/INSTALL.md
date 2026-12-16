@@ -341,7 +341,9 @@ is documented inline in the file. In short:
   below for exactly what works with and without it.
 - `ADMIN_EMAIL` + `VITE_ADMIN_EMAIL` — the one account email allowed to
   access the instance admin dashboard. Set both to the address you'll sign
-  up with.
+  up with. That account is the root admin: AgentSwarms is free for it for
+  good, and a licence or trial key adds more users (Admin → Licence, or
+  `AGENTSWARMS_LICENSE_KEY` below it in `.env.example`).
 
 `.env` is git-ignored — never commit it.
 

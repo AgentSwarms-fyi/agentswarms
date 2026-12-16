@@ -92,6 +92,13 @@ export async function requireSuperadmin(accessToken: string | undefined): Promis
           { user_id: user.id, role: "superadmin" },
           { onConflict: "user_id,role", ignoreDuplicates: true },
         );
+      // Seat licensing: this is the root admin, free and never a seat. Pinned
+      // once (later ADMIN_EMAIL changes do not move it); a database without
+      // the licensing migration ignores it.
+      void supabaseAdmin.rpc("license_pin_root", { p_email: email }).then(({ error: pinErr }) => {
+        if (pinErr && !/license_pin_root|function .* does not exist/i.test(pinErr.message))
+          console.warn(`[license] could not pin the root admin: ${pinErr.message}`);
+      });
       return { ok: true, userId: user.id, email };
     }
 

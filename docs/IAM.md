@@ -29,6 +29,17 @@ It manages:
   have removed the last superadmin is put back (R246). This matters more here
   than anywhere else: granting the role is itself superadmin-gated, so a
   deployment with none has nobody left who can make one.
+- **Seats** — AgentSwarms is free for one user, the bootstrap superadmin
+  (the root admin); a licence or trial key on Admin → Licence adds users,
+  and each other user holds a seat. The Users list marks each one Root
+  admin, Seat or No seat. A user added or invited here takes a seat at
+  once, so at the limit **Add user** is refused with what to do; a SCIM or
+  single sign-on user takes one at their first sign-in, and is refused it
+  when none is free. Banning frees the seat and deleting frees it too; an
+  unbanned user takes one again at their next sign-in, and **Unban** says
+  so when none is free. A seat decides only who may sign in and whose API
+  keys work: nobody's work is touched. Details: docs/DEPLOYMENT.md, "Seat
+  licensing", and the handbook page _Licence & seats_.
 - **Groups** — organize users; model rules and resource shares can target a
   whole group at once, and so can a customer key.
 - **Keys** — under Settings, the credential encryption key and its re-encrypt
@@ -263,15 +274,15 @@ minute.
 3. Assign users and groups to the application. What the IdP does from then
    on and what happens here:
 
-| The IdP sends                                   | Here                                                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `POST /Users`                                   | An account is created, confirmed, and passes the invite-only gate; first and last name land on the profile |
-| `PATCH /Users/{id}` with `active: false`        | The account is banned (the same ban the IAM page applies) — every session and API key stops working        |
-| `PATCH /Users/{id}` with `active: true`         | The ban is lifted                                                                                          |
-| `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                   |
-| `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                               |
-| `POST /Groups`, `PATCH` members                 | An IAM group is created or its members changed — grants and model rules on the group apply at once         |
-| `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                |
+| The IdP sends                                   | Here                                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `POST /Users`                                   | An account is created, confirmed, and passes the invite-only gate; first and last name land on the profile                |
+| `PATCH /Users/{id}` with `active: false`        | The account is banned (the same ban the IAM page applies): every session and API key stops working, and its seat is freed |
+| `PATCH /Users/{id}` with `active: true`         | The ban is lifted                                                                                                         |
+| `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                                  |
+| `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                                              |
+| `POST /Groups`, `PATCH` members                 | An IAM group is created or its members changed — grants and model rules on the group apply at once                        |
+| `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                               |
 
 Three rules hold whatever the IdP says. **A superadmin cannot be deactivated
 or deleted over SCIM** — the request is refused with a 403 the IdP shows its

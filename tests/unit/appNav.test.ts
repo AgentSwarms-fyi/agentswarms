@@ -273,7 +273,11 @@ describe("a group is a job", () => {
   });
 
   it("puts every page only a superadmin can use in Admin, and nowhere else", () => {
-    expect(ADMIN_GROUP.items.map((i) => i.url)).toEqual(["/admin/iam", "/admin/runtime"]);
+    expect(ADMIN_GROUP.items.map((i) => i.url)).toEqual([
+      "/admin/iam",
+      "/admin/runtime",
+      "/admin/license",
+    ]);
     const everyone = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.url));
     for (const item of ADMIN_GROUP.items) expect(everyone, item.title).not.toContain(item.url);
   });

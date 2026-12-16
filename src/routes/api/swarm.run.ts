@@ -40,6 +40,7 @@ import { deliverRunCallback, hashBody } from "@/utils/swarmWebhook.server";
 import { idempotencyVerdict, type IdempotencyRow } from "@/utils/swarmIdempotency";
 import { callbackFor, replayStatus, syncReply } from "@/utils/swarmApiReply";
 import { openIdempotentReply, sealIdempotentReply } from "@/utils/observability/sealedRuns.server";
+import { licenseAllowsUser } from "@/utils/license.server";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -93,6 +94,9 @@ export const Route = createFileRoute("/api/swarm/run")({
         if (key.expires_at && Date.parse(key.expires_at) <= Date.now()) {
           return denyKey("key_expired", "This API key has expired.", 403);
         }
+        // Seat licensing: the owner's keys follow the sign-in rules; refused, never revoked.
+        const licensed = await licenseAllowsUser(key.user_id);
+        if (!licensed.ok) return denyKey("license", licensed.error, 403);
         // Empty scopes = legacy key minted before scoping; treat as "run".
         const scopes = key.scopes?.length ? key.scopes : ["run"];
         if (!scopes.includes("run")) {

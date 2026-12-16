@@ -1722,7 +1722,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Dashboard · Finding your work",
   "id": "menu",
   "heading": "The menu, grouped by job",
-  "text": "The menu on the left has one group for each kind of work, so the page you want is in the group named for what you came to do. Inside a group the pages are in the order the work goes: under Data engineering you find a table, move it, store it, shape it, run it on a schedule and watch it. Group What it is for Pages: Overview — Where things stand, your work, and where to start — Dashboard, My work, Runs, Trash, Learn, Templates, Documentation. Build — Make agents and what they work with — Agent Builder, Knowledge Base, Agent Chat, Agent Swarms, MCP Builder. Library — Prompts and skills to reuse — Prompt Library, Skill Library. Experiment — Try prompts and models, and score the answers — Prompt Compare, Evaluations, Image Playground. Data engineering — Bring data in, shape it, run it on a schedule, watch it — Data Catalog, ETL Pipelines, Lakehouse, SQL Models, Workflows, Data monitors, Query history. Analysis — Say what the data means, then ask it questions — Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace. Data science — Develop, deploy and monitor models on your data — Developer workspace, Feature views, Experiments, ML Models, ML pipelines, Model serving, ML operations. Integrations — Connect models, tools and other systems — Integrations, MCP Servers, AI Model Catalog, Secrets, Web Embedding. Observability — See what ran, what it cost and who did what — Analytics, Monitoring, AI Budgets. Admin (superadmins only) — People, access and the machines this runs on — IAM, Developer runtime. Monitoring is one page with a tab for each question. It opens on Overview, what needs attention and a figure per tab; Overview, Traces, Swarm traces and Audit log are for everyone, and Health, Usage, Service logs and Stored data, which report on the machines, for superadmins. Searching for a tab by name (“traces”, “audit log”) opens it. A group opens and closes when you press its name, and this browser remembers which ones you left open. A closed group shows how many pages it holds, and pointing at it says what it is for. The group holding the page you are on opens by itself and that page is scrolled into view, however you got there; once you scroll the menu yourself it stays where you put it. Each page prints the name of its group above its title. In search, a page named in full goes first, so typing Lakehouse and pressing Enter opens the Lakehouse page even when some of your work mentions a lakehouse. Something of yours with that exact name still comes before the page. A page that has been renamed is still found, and opened the same way, by its old name: the AI Model Catalog, the list of models other people host, was called the Model Registry."
+  "text": "The menu on the left has one group for each kind of work, so the page you want is in the group named for what you came to do. Inside a group the pages are in the order the work goes: under Data engineering you find a table, move it, store it, shape it, run it on a schedule and watch it. Group What it is for Pages: Overview — Where things stand, your work, and where to start — Dashboard, My work, Runs, Trash, Learn, Templates, Documentation. Build — Make agents and what they work with — Agent Builder, Knowledge Base, Agent Chat, Agent Swarms, MCP Builder. Library — Prompts and skills to reuse — Prompt Library, Skill Library. Experiment — Try prompts and models, and score the answers — Prompt Compare, Evaluations, Image Playground. Data engineering — Bring data in, shape it, run it on a schedule, watch it — Data Catalog, ETL Pipelines, Lakehouse, SQL Models, Workflows, Data monitors, Query history. Analysis — Say what the data means, then ask it questions — Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace. Data science — Develop, deploy and monitor models on your data — Developer workspace, Feature views, Experiments, ML Models, ML pipelines, Model serving, ML operations. Integrations — Connect models, tools and other systems — Integrations, MCP Servers, AI Model Catalog, Secrets, Web Embedding. Observability — See what ran, what it cost and who did what — Analytics, Monitoring, AI Budgets. Admin (superadmins only) — People, access and the machines this runs on — IAM, Developer runtime, Licence. Monitoring is one page with a tab for each question. It opens on Overview, what needs attention and a figure per tab; Overview, Traces, Swarm traces and Audit log are for everyone, and Health, Usage, Service logs and Stored data, which report on the machines, for superadmins. Searching for a tab by name (“traces”, “audit log”) opens it. A group opens and closes when you press its name, and this browser remembers which ones you left open. A closed group shows how many pages it holds, and pointing at it says what it is for. The group holding the page you are on opens by itself and that page is scrolled into view, however you got there; once you scroll the menu yourself it stays where you put it. Each page prints the name of its group above its title. In search, a page named in full goes first, so typing Lakehouse and pressing Enter opens the Lakehouse page even when some of your work mentions a lakehouse. Something of yours with that exact name still comes before the page. A page that has been renamed is still found, and opened the same way, by its old name: the AI Model Catalog, the list of models other people host, was called the Model Registry."
  },
  {
   "route": "/docs/dashboard/finding-work",
@@ -4257,6 +4257,76 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "integrity",
   "heading": "When the catalog and the object store disagree",
   "text": "A table here is two things: rows of metadata in the catalog Postgres, and Parquet objects in your object storage. Nothing keeps them together. Replace the object store, empty a bucket, or restore a catalog backup from a different day, and the catalog goes on describing files that are gone. count(*) is answered from the catalog’s own record_count — without reading a single Parquet — so a table whose data has vanished still reports its full row count. Measured on an instance whose object store had been replaced: f1_standings reported 21 rows and orders 4, and both returned HTTP 404 the moment anyone opened them. The row count was the thing saying everything was fine. So the Lakehouse checks. After the table list loads it lists the object store once, compares it against the data files the catalog claims, and marks any affected table — showing how many unreadable rows are behind the missing files instead of the metadata count. It runs after the page renders and never blocks it. Two deliberate limits: superseded files are ignored, since they are supposed to disappear after compaction and flagging them would mark every compacted table broken; and if the listing hits its ceiling the check reports nothing rather than guessing. There is no automatic repair, because there is no correct one — the rows are gone. Re-import the table from its source, or drop it."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "",
+  "heading": "Licence & seats",
+  "text": "AgentSwarms is free for one user, the administrator who installed it. A licence or a trial key adds users, and is checked offline, on your own server. One person can use AgentSwarms for good without a key: the root admin, the account set as ADMIN_EMAIL when it was installed. Everyone else who signs in takes a seat, and a licence key says how many seats there are and until when. A one-user installation never sees any of this: no banner, no reminder, nothing to apply. A key is checked on your server against the public keys built into AgentSwarms; there is no call home. An installation with no way out to the internet checks a key exactly as any other does."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "seats",
+  "heading": "Who takes a seat, and when",
+  "text": "Who Takes a seat Frees it: The root admin — Never: free for good — —. Someone an admin adds or invites (Admin → IAM → Add user) — As soon as they are added, whether or not they have signed in — Deactivating or deleting them. Someone from your single sign-on (SAML) or SCIM, Google, Apple, or sign-up — At their first sign-in, if a seat is free — Deactivating or deleting them. Other superadmins are seats like anyone else; only the root admin is free. The root admin is fixed the first time that account signs in and opens an admin page, and changing ADMIN_EMAIL later does not move it. Admin → IAM marks each user Root admin, Seat or No seat."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "limit",
+  "heading": "When every seat is taken",
+  "text": "Adding a user is refused: “All 5 seats are taken. Deactivate or delete a user to free one, or apply a licence with more users.” A new person signing in (single sign-on, SCIM, Google, Apple) is refused with: “There is no free seat for you. Your administrator needs a licence with more users.” Their account exists, holding no seat; they get in as soon as one is free. Sign-up says so before an account is made: “There is no free seat here for a new account.” Reactivating someone works, and tells you when no seat is free: they take one at their next sign-in, once one is."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "refused-never-removed",
+  "heading": "Refused, never removed",
+  "text": "A licence only ever decides who may sign in. Nothing anyone made is deleted or changed when a seat is freed, when someone is deactivated, or when a licence ends: their agents, data, dashboards, notebooks and API keys stay exactly as they were, and work again the moment they hold a seat. API keys follow the same rules as signing in: the AI Gateway, ML model, notebook, swarm and published MCP server keys of someone without a seat, or deactivated, are refused with license_required and a sentence saying why. They are not revoked, so they need no reissuing."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "keys",
+  "heading": "Getting and applying a key",
+  "text": "1. Copy the install ID. Admin → Licence shows this installation's ID; a key is made for one installation and refused by any other. A request, ready to send holds the ID, your organisation and how many users you have. 2. Ask for a key or a trial. Send the request to AgentSwarms. A trial key lasts 30 days; a licence key runs for its agreed term. Either says how many users it adds besides the root admin. 3. Apply it. Paste the whole key, from AGS1. to its last character, into Apply a key and press Apply key. It takes effect at once and replaces the key in use. A key with fewer seats than are held keeps the people who have held one longest; the rest take one again at their next sign-in, if one is free."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "key-refusals",
+  "heading": "When a key is refused",
+  "text": "What the page says What it means: This is not a complete licence key — Part of it was not copied. Paste it again, whole. This key is for another installation (…) — It was made for a different install ID. Ask for one for this installation. This key's signature does not match what it says — It was changed after it was issued, or did not come from AgentSwarms. This key was signed by a key this version of AgentSwarms does not know — It is newer than this version: update AgentSwarms, then apply it. This key starts on … — It is not valid yet. Apply it on that day, or ask for one that starts now. This key ended on … — Ask for a new one."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "setting",
+  "heading": "Setting it at deploy time",
+  "text": "An unattended installation can come up licensed: set AGENTSWARMS_LICENSE_KEY for the app (the.env file with Docker Compose, app_env in the AWS Terraform roots, extraEnv in the Helm chart). It is checked within a minute of start and applied when it is newer than the key in use; a newer key pasted on the page wins. If it is refused, Admin → Licence says why and nothing else changes."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "ending",
+  "heading": "When a licence ends",
+  "text": "60 days before: The admins see a banner, and are emailed a reminder every week until a new key is applied (the email needs a mail server: RESEND_API_KEY or SMTP_HOST; without one the banner and the page show the date instead). At the end: Everyone but the root admin is refused at sign-in, and at their next token refresh, within the hour: “This workspace's licence has ended. Ask your administrator to renew it; your work is kept.” The root admin can still sign in and apply a new key. A trial that ends is the same. Renewed: Everyone who held a seat is back at once: seats are kept through the gap."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "upgrading",
+  "heading": "Installations that already have users",
+  "text": "An installation that had other users when licensing arrived keeps working as it did for two months from the upgrade, to give time to get a key. Admin → Licence and the banner show the date. After it, without a key, only the root admin can sign in; applying a key ends the grace period at once."
+ },
+ {
+  "route": "/docs/license",
+  "page": "Licence & seats",
+  "id": "setup",
+  "heading": "Turning on the sign-in check",
+  "text": "Sign-in is checked by a hook in the authentication service, which calls the database function public.license_access_token_hook on every token it issues. Every deploy turns it on: the self-hosted installer, the AWS VM, ECS and EKS deployments, and the Helm chart. A hosted Supabase project needs it turned on once, by hand: 1. Open the project. In Supabase's dashboard: Authentication → Hooks. 2. Add the hook. Customize Access Token (JWT) Claims → Postgres function → schema public, function license_access_token_hook. Save. 3. Check it. Sign in as a user without a seat on a licensed installation: the sign-in is refused with the seat message. Without the hook, people without a seat can still sign in; only adding users and API keys are held to the licence. Admin → Licence works either way. The licence's terms (Elastic License 2.0) forbid moving, changing, disabling or getting round the licence key. See Access control for users, groups and single sign-on."
  },
  {
   "route": "/docs/mcp",

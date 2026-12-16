@@ -41,6 +41,8 @@ export type IamUserRow = {
   invite_pending: boolean;
   is_superadmin: boolean;
   group_ids: string[];
+  /** Seat licensing: the root admin (free), holds a seat, or none. Null without licensing. */
+  seat: "root" | "held" | "none" | null;
 };
 
 export type IamGroupRow = {
@@ -159,13 +161,19 @@ export const iamListUsers = createServerFn({ method: "POST" })
     const guard = await requireSuperadmin(data.access_token);
     if (!guard.ok) return guard;
 
-    const [authUsers, { data: profiles }, { data: roles }, { data: memberships }] =
+    const [authUsers, { data: profiles }, { data: roles }, { data: memberships }, seats, counts] =
       await Promise.all([
         listAllAuthUsers(),
         supabaseAdmin.from("profiles").select("user_id, display_name"),
         supabaseAdmin.from("user_roles").select("user_id, role"),
         supabaseAdmin.from("iam_group_members").select("user_id, group_id"),
+        // Seat licensing; both fail harmlessly where its migration is not applied.
+        supabaseAdmin.from("license_seats").select("user_id"),
+        supabaseAdmin.rpc("license_counts"),
       ]);
+    const licensing = !seats.error && !counts.error;
+    const seated = new Set((seats.data ?? []).map((r) => r.user_id));
+    const rootId = counts.data?.[0]?.root_user_id ?? null;
 
     const nameByUser = new Map((profiles ?? []).map((p) => [p.user_id, p.display_name]));
     const superadmins = new Set(
@@ -189,6 +197,13 @@ export const iamListUsers = createServerFn({ method: "POST" })
         invite_pending: Boolean(u.invited_at && !u.last_sign_in_at),
         is_superadmin: superadmins.has(u.id),
         group_ids: groupsByUser.get(u.id) ?? [],
+        seat: !licensing
+          ? null
+          : u.id === rootId
+            ? ("root" as const)
+            : seated.has(u.id)
+              ? ("held" as const)
+              : ("none" as const),
       }))
       .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
 
@@ -213,6 +228,24 @@ export const iamCreateUser = createServerFn({ method: "POST" })
       const guard = await requireSuperadmin(data.access_token);
       if (!guard.ok) return guard;
 
+      // Seat licensing: an added or invited user takes a seat at once, so with
+      // none free there is no account (the database refuses too; this says why).
+      try {
+        const { whyNoUserCanBeAdded } = await import("@/utils/license.server");
+        const why = await whyNoUserCanBeAdded();
+        if (why) return { ok: false, error: why };
+      } catch (e) {
+        return {
+          ok: false,
+          error: `Could not check the licence, so nobody was added: ${(e as Error).message}`,
+        };
+      }
+      // The database's own refusal, if two adds raced for the last seat.
+      const seatRefusal = (message: string | undefined) =>
+        /database error|license_no_seat/i.test(message ?? "")
+          ? "No seat was free for this user, so they were not added. Free a seat or apply a licence with more users on Admin → Licence."
+          : message;
+
       if (data.password) {
         const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
           email: data.email,
@@ -221,7 +254,8 @@ export const iamCreateUser = createServerFn({ method: "POST" })
           app_metadata: { provisioned_by: "admin" },
           user_metadata: data.display_name ? { full_name: data.display_name } : undefined,
         });
-        if (error || !created.user) return { ok: false, error: error?.message ?? "Create failed" };
+        if (error || !created.user)
+          return { ok: false, error: seatRefusal(error?.message) ?? "Create failed" };
         auditEvent({
           userId: guard.userId,
           action: "iam.user.create",
@@ -239,7 +273,8 @@ export const iamCreateUser = createServerFn({ method: "POST" })
           data: data.display_name ? { full_name: data.display_name } : undefined,
         },
       );
-      if (error || !invited.user) return { ok: false, error: error?.message ?? "Invite failed" };
+      if (error || !invited.user)
+        return { ok: false, error: seatRefusal(error?.message) ?? "Invite failed" };
       auditEvent({
         userId: guard.userId,
         action: "iam.user.create",
@@ -258,7 +293,7 @@ export const iamSetUserBan = createServerFn({ method: "POST" })
       .object({ access_token: z.string().min(1), user_id: z.string().uuid(), banned: z.boolean() })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<IamError | { ok: true }> => {
+  .handler(async ({ data }): Promise<IamError | { ok: true; notice?: string }> => {
     const guard = await requireSuperadmin(data.access_token);
     if (!guard.ok) return guard;
     if (data.user_id === guard.userId) return { ok: false, error: "You cannot ban yourself" };
@@ -290,6 +325,29 @@ export const iamSetUserBan = createServerFn({ method: "POST" })
       resourceType: "user",
       resourceId: data.user_id,
     });
+    // Seat licensing: deactivating freed their seat (the database does it).
+    // Reactivated, they take one again at their next sign-in, if one is free:
+    // say so now when none is, rather than leave the admin to find out.
+    if (!data.banned) {
+      try {
+        const { forgetLicenseCache, licenseView } = await import("@/utils/license.server");
+        forgetLicenseCache();
+        const v = await licenseView();
+        const s = v.status;
+        const noSeat =
+          s.state === "expired" ||
+          s.state === "admin_only" ||
+          (s.state === "active" && v.seatsUsed >= s.key.seats);
+        if (noSeat && v.rootUserId !== data.user_id)
+          return {
+            ok: true,
+            notice:
+              "No seat is free, so they cannot sign in until one is. Their work and keys are as they left them.",
+          };
+      } catch {
+        // Licensing not installed yet: nothing to add.
+      }
+    }
     return { ok: true };
   });
 

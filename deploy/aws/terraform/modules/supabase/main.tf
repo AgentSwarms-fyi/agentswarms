@@ -53,6 +53,10 @@ locals {
     # A signed-in person changes their password only with the current one
     # (src/lib/accountSecurity.ts); a reset-link session is let through.
     { name = "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD", value = "true" },
+    # Seat licensing: every token passes license_access_token_hook (free for
+    # one user; a licence adds more). Migration 20261231000000.
+    { name = "GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED", value = "true" },
+    { name = "GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI", value = "pg-functions://postgres/public/license_access_token_hook" },
     ], var.smtp == null ? [] : [
     { name = "GOTRUE_SMTP_HOST", value = var.smtp.host },
     { name = "GOTRUE_SMTP_PORT", value = tostring(var.smtp.port) },

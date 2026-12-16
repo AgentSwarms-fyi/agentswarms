@@ -7513,6 +7513,79 @@ export type Database = {
         };
         Relationships: [];
       };
+      // 20261231000000: seat licensing (src/lib/license). Service role only.
+      license_state: {
+        Row: {
+          id: boolean;
+          install_id: string;
+          root_user_id: string | null;
+          license_key: string | null;
+          key_id: string | null;
+          kind: string | null;
+          licensee: string | null;
+          seats: number | null;
+          issued_at: string | null;
+          expires_at: string | null;
+          applied_at: string | null;
+          applied_by: string | null;
+          grace_until: string | null;
+          reminder_sent_at: string | null;
+          setting_problem: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          install_id?: string;
+          root_user_id?: string | null;
+          license_key?: string | null;
+          key_id?: string | null;
+          kind?: string | null;
+          licensee?: string | null;
+          seats?: number | null;
+          issued_at?: string | null;
+          expires_at?: string | null;
+          applied_at?: string | null;
+          applied_by?: string | null;
+          grace_until?: string | null;
+          reminder_sent_at?: string | null;
+          setting_problem?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          install_id?: string;
+          root_user_id?: string | null;
+          license_key?: string | null;
+          key_id?: string | null;
+          kind?: string | null;
+          licensee?: string | null;
+          seats?: number | null;
+          issued_at?: string | null;
+          expires_at?: string | null;
+          applied_at?: string | null;
+          applied_by?: string | null;
+          grace_until?: string | null;
+          reminder_sent_at?: string | null;
+          setting_problem?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      license_seats: {
+        Row: {
+          user_id: string;
+          since: string;
+        };
+        Insert: {
+          user_id?: string;
+          since?: string;
+        };
+        Update: {
+          user_id?: string;
+          since?: string;
+        };
+        Relationships: [];
+      };
       otel_export_cursor: {
         Row: {
           last_id: string;
@@ -9835,6 +9908,23 @@ export type Database = {
         Returns: number;
       };
       // 20261127000000 (R531): the caller's queries since a time, by source and engine.
+      // 20261231000000: seat licensing. Service role only.
+      license_counts: {
+        Args: never;
+        Returns: { root_user_id: string | null; other_users: number; seats_used: number }[];
+      };
+      license_seat_holders: {
+        Args: never;
+        Returns: { user_id: string; email: string; display_name: string | null; since: string }[];
+      };
+      license_admit: {
+        Args: { p_user: string };
+        Returns: string | null;
+      };
+      license_pin_root: {
+        Args: { p_email: string };
+        Returns: string | null;
+      };
       query_log_summary: {
         Args: { p_since: string };
         Returns: {

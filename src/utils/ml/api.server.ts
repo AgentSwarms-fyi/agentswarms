@@ -26,6 +26,7 @@ import {
   type MlTask,
   type MlTrainConfig,
 } from "./types";
+import { licenseAllowsUser } from "@/utils/license.server";
 
 const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
@@ -599,6 +600,9 @@ export async function authenticateMlApiKey(
   if (key.expires_at && new Date(key.expires_at).getTime() < Date.now()) {
     return deny("expired", "This API key has expired", 401, key);
   }
+  // Seat licensing: the owner's keys follow the sign-in rules; refused, never revoked.
+  const licensed = await licenseAllowsUser(key.user_id);
+  if (!licensed.ok) return deny("license", licensed.error, 403, key);
   if (!key.scopes.includes(scope)) {
     return deny("scope", `This key does not have the "${scope}" scope`, 403, key);
   }

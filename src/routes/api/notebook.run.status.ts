@@ -12,6 +12,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashNotebookApiKey } from "@/utils/notebookApiKeys";
+import { licenseAllowsUser } from "@/utils/license.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -46,6 +47,9 @@ export const Route = createFileRoute("/api/notebook/run/status")({
         if (key.expires_at && new Date(key.expires_at).getTime() < Date.now()) {
           return json({ error: "API key has expired" }, 401);
         }
+        // Seat licensing: the owner's keys follow the sign-in rules; refused, never revoked.
+        const licensed = await licenseAllowsUser(key.user_id);
+        if (!licensed.ok) return json({ error: "license_required", message: licensed.error }, 403);
 
         let body: { runId?: string } = {};
         try {

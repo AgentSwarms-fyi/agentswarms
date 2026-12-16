@@ -41,6 +41,7 @@ import { MCP_SERVICE_PATH } from "@/utils/notebookRuntime/orchestrator";
 import { sandboxAuthHeaders } from "@/utils/notebookRuntime/sandboxAuth.server";
 import { mcpSessionIdle, mcpSessionOnRunningContainer } from "@/utils/mcpApps/sessionExpiry";
 import { MCP_UPSTREAM_MS } from "@/utils/mcpApps/budgets";
+import { licenseAllowsUser } from "@/utils/license.server";
 
 /** Largest request body we will read. MCP arguments are small; this is a guard. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -204,6 +205,20 @@ async function authenticate(
     denied(app, request, "expired_key");
     if (hidden) return notFound;
     return { ok: false, response: json({ error: "API key has expired" }, 401) };
+  }
+  // Seat licensing: a published server follows its owner's sign-in rules
+  // (refused, never revoked). The internal key is this instance's own agents
+  // calling, already held to the rules as the people running them.
+  if (!key.is_internal) {
+    const licensed = await licenseAllowsUser(app.user_id);
+    if (!licensed.ok) {
+      denied(app, request, "license");
+      if (hidden) return notFound;
+      return {
+        ok: false,
+        response: json({ error: "license_required", message: licensed.error }, 403),
+      };
+    }
   }
   // Not exposed publicly: only the managed internal key (used by this
   // instance's own agents) gets in, and the refusal is indistinguishable from

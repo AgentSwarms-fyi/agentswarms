@@ -211,7 +211,7 @@ const EGRESS: Note[] = [
   },
   {
     title: "No call-home",
-    body: "No telemetry, no licence check, no usage reporting. Nothing is baked in: the cookie banner's optional analytics exist only if you configure your own VITE_GA_ID, and with it unset no banner is shown at all. An air-gapped deployment reaching only your own model endpoint is a supported configuration.",
+    body: "No telemetry, no usage reporting, and a licence check that never leaves your server: a licence key is checked offline against the public keys built into the app. Nothing is baked in: the cookie banner's optional analytics exist only if you configure your own VITE_GA_ID, and with it unset no banner is shown at all. An air-gapped deployment reaching only your own model endpoint is a supported configuration.",
   },
 ];
 

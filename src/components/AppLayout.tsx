@@ -4,6 +4,7 @@ import { ApprovalInbox } from "@/components/ApprovalInbox";
 import { NotificationBell } from "@/components/NotificationBell";
 import { OnboardingDialog } from "@/components/OnboardingDialog";
 import { MobileLabNotice } from "@/components/MobileLabNotice";
+import { LicenseBanner } from "@/components/LicenseBanner";
 import { GlobalCreateMenu } from "@/components/GlobalCreateMenu";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useCommandPalette } from "@/hooks/use-command-palette";
@@ -126,6 +127,7 @@ export function AppLayout() {
               <NotificationBell />
             </div>
           </header>
+          <LicenseBanner />
           {/* The page, and the assistant beside it when it is open: the page
               gives up the panel's width rather than being covered by it. */}
           <div className="flex min-w-0 flex-1">

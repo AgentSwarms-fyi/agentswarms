@@ -133,7 +133,7 @@ function DashboardFindingDoc() {
           [
             "Admin (superadmins only)",
             "People, access and the machines this runs on",
-            "IAM, Developer runtime",
+            "IAM, Developer runtime, Licence",
           ],
         ]}
       />

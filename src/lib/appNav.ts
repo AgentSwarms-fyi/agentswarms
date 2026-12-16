@@ -26,6 +26,7 @@
 // things leaves the reader, and the docs checker, guessing which was meant.
 import {
   Activity,
+  BadgeCheck,
   BarChart3,
   Blocks,
   BookMarked,
@@ -315,6 +316,8 @@ export const ADMIN_GROUP: NavGroup = {
     // Monitoring moved to Observability (2026-12-15); its machine tabs are
     // still shown to superadmins only.
     { title: "Developer runtime", url: "/admin/runtime", icon: Server },
+    // Seat licensing: free for one user; a key adds users (2026-12-16).
+    { title: "Licence", url: "/admin/license", icon: BadgeCheck },
   ],
 };
 

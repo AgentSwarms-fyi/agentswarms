@@ -1764,6 +1764,18 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
     draining: isDraining,
   });
   try {
+    // Seat licensing first: pin the root admin, apply AGENTSWARMS_LICENSE_KEY
+    // when it is newer than the stored key, put the fields GoTrue's hook reads
+    // back to what the key says, and the weekly reminder to the admins.
+    await step(
+      "licensing",
+      () =>
+        import("@/utils/license.server").then(async (m) => {
+          await m.reconcileLicense();
+          await m.sendLicenseReminders();
+        }),
+      undefined,
+    );
     const processed = await step("bi-schedules", () => processDueSchedules(force), 0);
     const prep_flows = await step("prep-flows", () => processDuePrepFlows(force), 0);
     // Scheduled analyses re-run their pinned SQL. Lazy import for the same

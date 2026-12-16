@@ -102,6 +102,14 @@ function LoginPage() {
   useEffect(() => {
     const reason = takeSignedOutBecause();
     if (reason) setSignedOutNotice(signedOutMessage(reason));
+    // Single sign-on and Google/Apple come back here with the refusal in the
+    // address when sign-in was refused, such as no free seat on the licence
+    // (the licensing hook's own sentence). It used to be dropped unread.
+    const params = new URLSearchParams(
+      `${window.location.search.slice(1)}&${window.location.hash.replace(/^#/, "")}`,
+    );
+    const refused = params.get("error_description");
+    if (refused) setSignedOutNotice(refused.replace(/\+/g, " "));
   }, []);
   const [ssoOpen, setSsoOpen] = useState(false);
   const [ssoEmail, setSsoEmail] = useState("");
@@ -174,6 +182,17 @@ function LoginPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
+        // Seat licensing: say so before an account is made that could not
+        // sign in. The answer is yes or no only.
+        const joinable = await fetch("/api/license/joinable")
+          .then((r) => (r.ok ? (r.json() as Promise<{ joinable?: boolean }>) : { joinable: true }))
+          .catch(() => ({ joinable: true }));
+        if (joinable.joinable === false) {
+          toast.error(
+            "There is no free seat here for a new account. Ask the administrator to add one to the licence.",
+          );
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email,
           password,

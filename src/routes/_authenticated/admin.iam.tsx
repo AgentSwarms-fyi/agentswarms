@@ -482,10 +482,14 @@ function UsersTab({
     }
   };
 
-  const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, okMsg: string) => {
+  const act = async (
+    fn: () => Promise<{ ok: boolean; error?: string; notice?: string }>,
+    okMsg: string,
+  ) => {
     const res = await fn();
     if (!res.ok) return toast.error(res.error ?? "Action failed");
-    toast.success(okMsg);
+    // A notice is what the change did not settle, such as no free seat.
+    toast.success(okMsg, res.notice ? { description: res.notice, duration: 10_000 } : undefined);
     invalidateIamState();
     reload();
   };
@@ -568,6 +572,24 @@ function UsersTab({
                       {u.invite_pending ? (
                         <Badge variant="outline" className="text-[10px]">
                           Invite pending
+                        </Badge>
+                      ) : null}
+                      {/* Seat licensing (Admin → Licence): the root admin is free. */}
+                      {u.seat === "root" ? (
+                        <Badge variant="outline" className="text-[10px]" title="Free, never a seat">
+                          Root admin
+                        </Badge>
+                      ) : u.seat === "held" ? (
+                        <Badge variant="outline" className="text-[10px]">
+                          Seat
+                        </Badge>
+                      ) : u.seat === "none" && !u.banned ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] text-muted-foreground"
+                          title="Takes a seat at their next sign-in, if one is free"
+                        >
+                          No seat
                         </Badge>
                       ) : null}
                       {!u.is_superadmin && !u.banned && !u.invite_pending ? (

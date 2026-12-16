@@ -72,7 +72,12 @@ const SCENARIOS: Scenario[] = [
   {
     q: "Do we owe anything if we exceed some usage threshold?",
     a: "no",
-    body: "No. There is no seat count, no usage metering and no telemetry. The licence does not vary with how much you use it.",
+    body: "No. There is no usage metering and no telemetry: how much you use it changes nothing.",
+  },
+  {
+    q: "Can more than one person use it without a licence key?",
+    a: "no",
+    body: "AgentSwarms is free for one user, for good: the administrator who installed it. A licence key, or a trial key, adds users. The key is checked offline on your own server (Admin → Licence shows the install ID it is made for), so an air-gapped installation works the same. When a key ends, only the administrator can sign in until a new one is applied; nothing anyone made is deleted. ELv2 forbids getting round the key.",
   },
   {
     q: "Are the dependencies a problem for redistribution?",

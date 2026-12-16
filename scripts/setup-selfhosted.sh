@@ -209,8 +209,10 @@ fi
 # The stack's compose file hands Auth a fixed list of settings, so the app's own
 # go in a compose file of its own, written again on every run: a signed-in
 # person changes their password only with the current one (the Account page
-# sends it; a password-reset link still works without it). Terraform and Helm
-# set the same (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD).
+# sends it; a password-reset link still works without it). And every token Auth
+# issues passes the seat-licensing hook (license_access_token_hook, from
+# migration 20261231000000): free for one user, a licence adds more. Terraform
+# and Helm set the same.
 APP_COMPOSE="$SB_DIR/docker/docker-compose.agentswarms.yml"
 cat > "$APP_COMPOSE" <<'YAML'
 # Written by scripts/setup-selfhosted.sh on every run: edits here are replaced.
@@ -218,6 +220,8 @@ services:
   auth:
     environment:
       GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: "true"
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: "pg-functions://postgres/public/license_access_token_hook"
 YAML
 compose_files="$(sb_get COMPOSE_FILE)"
 case ":$compose_files:" in

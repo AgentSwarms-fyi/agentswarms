@@ -29,6 +29,7 @@ import {
 import { sessionCapRefusal } from "@/utils/notebookRuntime/sessionCaps";
 import { hashNotebookApiKey } from "@/utils/notebookApiKeys";
 import { definesName, entrypointMissingMessage, notebookCode } from "@/lib/notebookEntrypoint";
+import { licenseAllowsUser } from "@/utils/license.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,6 +72,9 @@ export const Route = createFileRoute("/api/notebook/run")({
         if (key.expires_at && new Date(key.expires_at).getTime() < Date.now()) {
           return json({ error: "API key has expired" }, 401);
         }
+        // Seat licensing: the owner's keys follow the sign-in rules; refused, never revoked.
+        const licensed = await licenseAllowsUser(key.user_id);
+        if (!licensed.ok) return json({ error: "license_required", message: licensed.error }, 403);
 
         // FOUND FROM THE SURVEY (R96). The key proves who published this
         // notebook; it does not prove they may still run code here. The admin's

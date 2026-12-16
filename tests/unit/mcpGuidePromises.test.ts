@@ -61,8 +61,9 @@ describe("a private Builder server", () => {
 
   it("answers every refused key with the 404 an unknown slug gets", () => {
     expect(EP).toContain("const hidden = !app.is_public;");
-    // No key or a malformed one, a bad or revoked key, an expired key.
-    expect(EP.split("if (hidden) return notFound;").length - 1).toBe(3);
+    // No key or a malformed one, a bad or revoked key, an expired key, and
+    // an owner the licence refuses (seat licensing, 2026-12-17).
+    expect(EP.split("if (hidden) return notFound;").length - 1).toBe(4);
     expect(EP).toContain("if (hidden && !key.is_internal) return notFound;");
     // The 401s stay for a public server, after the hidden check.
     const malformed = EP.indexOf('json({ error: "Missing or malformed API key" }, 401');
