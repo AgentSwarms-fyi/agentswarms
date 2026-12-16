@@ -15,6 +15,16 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-16 — The SQL workbench says what Upload data takes
+
+Driven on 8080 after the merge of GitHub's main, hot-deployed with the gated
+build, in the Browser pane.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Data Catalog → Workbench, the line under **Upload data** | The server's own limit, not "In-memory tables · read-only SELECT · capped at 50 rows" | "CSV, Excel, JSON or Parquet · up to 1 GB as a lakehouse table" (this server's lakehouse is set up; the limit is the 1024 MB default) |
+| **Upload data** | The dialog agrees | "Up to 1.0 GB into a lakehouse table, which holds as many rows as the lakehouse does"; Escape closed it with nothing uploaded |
+
 ## 2026-12-16 — Notebooks: an assistant that knows the data, notebooks as workflow steps, the tour
 
 Driven on 8080 in an 800 px pane, hot-deployed, with the kernel image rebuilt
