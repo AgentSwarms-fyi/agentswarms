@@ -40,7 +40,7 @@ describe("the analyst page at a narrow window", () => {
     expect(route).toContain('aria-label="Show analysts"');
     expect(route).toContain('className="h-7 px-2 md:hidden"');
     // Picking an analyst closes the rail again on a phone.
-    expect(route).toContain("setSelectedId(a.id);\n                    setRailOpen(false);");
+    expect(route).toMatch(/setSelectedId\(a\.id\);\s*setRailOpen\(false\);/);
   });
 
   it("drops the model badge and the source label first, never the actions", () => {

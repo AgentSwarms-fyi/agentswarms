@@ -109,6 +109,20 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-17 — Seat licensing on 8080, and the first list pages
+
+**Why this round.** Seat licensing was driven on the development install
+with a 50-user trial key, and the first four library pages moved to the
+shared list pattern. Each finding below was seen on the page and fixed in
+the same round.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| The banner outlived the key | S3 | Applying a key on Admin → Licence updated the page; the admins' banner above it went on saying a key was needed until a reload. Applying a key now tells the banner to read again. |
+| The banner and the page disagreed on a date | S3 | A trial ending at 21:21 UTC on 15 January: the page (worded in the browser) said 16 January, the banner (worded on the server, in UTC) said 15 January. The browser now sends its time zone and the banner is worded in it; an unknown zone falls back to UTC. Unit-tested both ways. |
+| An empty tab read as a search | S3 | Agent Builder → Shared with me, with nothing shared and nothing typed, said No agents match “”. An empty search now says what the tab lacks: "Nobody has shared an agent with you yet." |
+| No way to search the knowledge bases | S3 | The new list had no filter row; an install with twenty bases had to scroll. It has a search by name and description now. |
+
 ### 2026-12-16 — Notebooks: an assistant that knows the data, notebooks as workflow steps
 
 **Why this round.** The rest of the user's ask: the rest of a notebook built

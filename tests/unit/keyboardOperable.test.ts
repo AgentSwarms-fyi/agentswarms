@@ -95,7 +95,6 @@ const KNOWN: Record<string, string> = {
   "components/bi/BiChartParts.tsx": "chart internals — cross-filter by clicking a row/segment",
   "components/bi/BiChartRender.tsx": "chart internals — legend toggle",
   "components/observability/TraceFlowCanvas.tsx": "graph canvas node selection",
-  "routes/_authenticated/bi.tsx": "list selection — not done yet",
   "components/agents/AgentForm.tsx": "list selection — not done yet",
   "components/data-sql/QueryHistoryPanel.tsx": "list selection — not done yet",
   "components/knowledge/KnowledgeGraphTab.tsx": "list selection — not done yet",

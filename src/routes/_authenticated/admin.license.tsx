@@ -18,6 +18,7 @@ import { useTokenRef } from "@/hooks/use-token-ref";
 import { daysUntil, REMIND_FROM_DAYS, type LicenseStatus } from "@/lib/license/rules";
 import { cn } from "@/lib/utils";
 import { applyLicense, getLicense, type LicensePage } from "@/utils/license.functions";
+import { LICENSE_CHANGED } from "@/components/LicenseBanner";
 
 export const Route = createFileRoute("/_authenticated/admin/license")({
   head: () => ({
@@ -160,6 +161,7 @@ function AdminLicensePage() {
         `${r.license.kind === "trial" ? "Trial" : "Licence"} applied: ${r.license.seats} user${r.license.seats === 1 ? "" : "s"} until ${date(r.license.expiresAt)}`,
       );
       await reload();
+      window.dispatchEvent(new Event(LICENSE_CHANGED));
     } catch (e) {
       setRefusal((e as Error).message);
     } finally {

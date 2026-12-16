@@ -146,6 +146,31 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The library pages are tables you scan, not card grids** (2026-12-17).
+  Agent Builder, Agent Swarms, Workflows, Knowledge Base, Prompt Library,
+  Skill Library, MCP Builder, ETL Pipelines, SQL Models, Semantic Layer,
+  Enterprise Ontology, ML Models and the Developer workspace share one
+  pattern: the page header, tabs for its sections, one filter row, and a
+  table with the name first as the way in, a few quiet facts, the owner and
+  the date, then the row's own actions in a menu. A builder or editor opens
+  from the list and full width, with a way back that asks about unsaved
+  edits; nothing opens by itself. Workflows now opens on the list rather
+  than inside the first workflow's graph.
+- **Metrics is a tab of the Semantic Layer.** The metric catalog (search by
+  synonym, certification, data freshness, where each metric is used) sits
+  beside the models it comes from. `/metrics` and links to a metric open
+  the tab; the separate menu entry is gone.
+- **BI Workspace projects show as a grid or a list.** Calmer thumbnails with
+  the name and one line; a list view to sort by status, views and date; the
+  choice is remembered in the browser. A search over projects, and the
+  project actions in one menu.
+- **Integrations is grouped**: Models, Data, Messaging, and Automation and
+  ML, in a side list, rather than twelve tabs in a wrapping row.
+- **The AI Analyst's list of analysts is a quiet list** of names and their
+  data, with Share, Change model or data, and Delete in a menu.
+- **The licence banner words its dates in your time zone**, as the Licence
+  page does, and reads again the moment a key is applied.
+
 - **The public pages say what licensing is.** The Licence page no longer
   says "there is no seat count", About no longer promises "no per-seat
   pricing", and Architecture says the licence check is offline instead of

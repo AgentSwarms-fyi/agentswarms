@@ -1,30 +1,54 @@
 import { PageHeader } from "@/components/PageHeader";
-import { Chip, ListTable, NameCell, type ListColumn } from "@/components/list/ListPage";
-import { ago } from "@/lib/listFormat";
+
+import { ListTable, ListToolbar, NameCell, type ListColumn } from "@/components/list/ListPage";
+
+import { ago, matches } from "@/lib/listFormat";
+
 import { EmptyState } from "@/components/ui/empty-state";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+
 import { listCountLabel, listState } from "@/lib/listState";
+
 import { useDropzone, type FileRejection } from "react-dropzone";
+
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
+
 import { supabase } from "@/integrations/supabase/client";
+
 import { scanRows } from "@/lib/cursorScan";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { cn } from "@/lib/utils";
+
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
+
 import { DESCRIPTION_MAX_LENGTH, lengthProblem } from "@/lib/textLimits";
+
 import { CharCount } from "@/components/ui/char-count";
-import { clickable } from "@/lib/clickable";
+
 import { parseFileToText } from "@/lib/fileParsers";
+
 import { isUploadedFile, kbSourceBadge } from "@/lib/kbSourceLabel";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
+
 import { Textarea } from "@/components/ui/textarea";
+
 import {
   Select,
   SelectContent,
@@ -32,9 +56,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
 import { Switch } from "@/components/ui/switch";
+
 import { Progress } from "@/components/ui/progress";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import {
   Dialog,
   DialogContent,
@@ -42,9 +70,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+
 import { Badge } from "@/components/ui/badge";
+
 import { toast } from "sonner";
+
 import { indexNote, type EmbedOutcome } from "@/lib/kbIndexNote";
+
 import {
   BookOpen,
   Plus,
@@ -69,25 +101,35 @@ import {
   AlertTriangle,
   ArrowLeft,
 } from "lucide-react";
+
 import { Link } from "@tanstack/react-router";
+
 import { useServerFn } from "@tanstack/react-start";
+
 import { AddSourceDialog } from "@/components/knowledge/AddSourceDialog";
+
 import { ConnectSourceDialog } from "@/components/knowledge/ConnectSourceDialog";
+
 import { KnowledgeGraphTab } from "@/components/knowledge/KnowledgeGraphTab";
+
 import {
   embedKbDocuments,
   backfillKbEmbeddings,
   kbEmbedProbe,
   kbEmbedStatus,
 } from "@/utils/tools/kbEmbed.functions";
+
 import {
   forgetVectors,
   saveKbChunkSettings,
   saveKbRetrievalSettings,
   vectorStoreBrief,
 } from "@/utils/vector/vector.functions";
+
 import { formatDistanceToNow } from "date-fns";
+
 import { Slider } from "@/components/ui/slider";
+
 import {
   CHUNK_STRATEGY_CHOICES,
   chunkSettingsJson,
@@ -103,9 +145,13 @@ import {
   type VectorStoreChoice,
   resolveRetrievalSettings,
 } from "@/lib/kbRag";
+
 import { CHUNK_TOKENS_MAX, CHUNK_TOKENS_MIN } from "@/lib/kbChunking";
+
 import { reportFailure } from "@/lib/silentFailureNet";
+
 import { StarButton } from "@/components/StarButton";
+
 import { useRecordOpened } from "@/hooks/use-object-marks";
 
 // Chunks scanned to build the per-document counts. Well past any real
@@ -349,6 +395,8 @@ function KnowledgePage() {
   // looks exactly like a document with no chunks.
   const [chunkCountsWhole, setChunkCountsWhole] = useState(true);
   const basesState = listState({ loaded: basesLoaded, error: basesError, count: bases.length });
+  const [kbQuery, setKbQuery] = useState("");
+  const shownBases = bases.filter((b) => matches(kbQuery, b.name, b.description));
   const kbColumns: ListColumn<KnowledgeBase>[] = [
     {
       id: "name",
@@ -360,7 +408,6 @@ function KnowledgePage() {
           icon={<BookOpen />}
           name={base.name}
           description={base.description}
-          badge={base.is_sample ? <Chip>Sample</Chip> : null}
           link={(children) => (
             <button
               type="button"
@@ -1951,32 +1998,44 @@ function KnowledgePage() {
                 }
               />
             ) : (
-              <ListTable
-                label="Knowledge bases"
-                rows={bases}
-                columns={kbColumns}
-                rowKey={(b) => b.id}
-                loading={basesState === "loading"}
-                empty={null}
-                footer={`${bases.length} ${bases.length === 1 ? "knowledge base" : "knowledge bases"}`}
-                actions={(base) => (
-                  <>
-                    <StarButton kind="knowledge_base" id={base.id} name={base.name} />
-                    {!base.is_sample && base.user_id === user?.id ? (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        aria-label={`Delete ${base.name}`}
-                        title="Delete"
-                        onClick={() => deleteBase(base.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    ) : null}
-                  </>
-                )}
-              />
+              <>
+                <ListToolbar
+                  search={kbQuery}
+                  onSearch={setKbQuery}
+                  placeholder="Search knowledge bases by name or description"
+                />
+                <ListTable
+                  label="Knowledge bases"
+                  rows={shownBases}
+                  columns={kbColumns}
+                  rowKey={(b) => b.id}
+                  loading={basesState === "loading"}
+                  empty={null}
+                  noMatch={
+                    <p className="text-center text-sm text-muted-foreground">
+                      No knowledge bases match “{kbQuery.trim()}”.
+                    </p>
+                  }
+                  footer={`${shownBases.length} of ${bases.length} ${bases.length === 1 ? "knowledge base" : "knowledge bases"}`}
+                  actions={(base) => (
+                    <>
+                      <StarButton kind="knowledge_base" id={base.id} name={base.name} />
+                      {!base.is_sample && base.user_id === user?.id ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          aria-label={`Delete ${base.name}`}
+                          title="Delete"
+                          onClick={() => deleteBase(base.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : null}
+                    </>
+                  )}
+                />
+              </>
             )}
           </div>
         ) : null}

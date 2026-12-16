@@ -70,6 +70,12 @@ describe("the object kinds", () => {
           // Swarms had their own link before the shared one: ?swarm=<id>.
           expect(link.search).toEqual({ swarm: "ID", view: "canvas" });
           expect(src).toContain("swarm");
+        } else if (k.id === "metric") {
+          // The catalog is the Semantic Layer's Metrics tab (2026-12-17): a
+          // metric has no row id, so the link names it for the tab's search.
+          expect(link.search).toEqual({ tab: "metrics", metric: "ID" });
+          expect(src).toContain("search.metric");
+          expect(src).toContain("<MetricCatalog metric={metricAsked}");
         } else {
           expect(link.search?.open ?? link.search?.thread, k.id).toBeTruthy();
           expect(src, `${k.id}: ${link.to} must act on ?open=`).toMatch(

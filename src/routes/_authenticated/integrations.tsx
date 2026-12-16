@@ -94,6 +94,13 @@ type Integration = {
   is_active: boolean;
 };
 
+/** A group heading in the side list; hidden while the list runs sideways. */
+const NAV_GROUP =
+  "hidden px-2 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground first:pt-0 lg:block";
+/** One kind of integration in the side list. */
+const NAV_ITEM =
+  "shrink-0 justify-start rounded-md px-2.5 py-1.5 text-[13px] font-normal text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground data-[state=active]:bg-muted data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none";
+
 function IntegrationsPage() {
   const { user, session } = useAuth();
   const search = Route.useSearch();
@@ -548,560 +555,343 @@ function IntegrationsPage() {
           </div>
         )}
 
-        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="llm">LLM providers</TabsTrigger>
-            <TabsTrigger value="warehouses">Data sources</TabsTrigger>
-            <TabsTrigger value="apps">Apps</TabsTrigger>
-            <TabsTrigger value="gateway">LLM gateway</TabsTrigger>
-            <TabsTrigger value="websearch">Web search</TabsTrigger>
-            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        {/* Twelve kinds of connection, grouped by what they are for, in a
+            side list (2026-12-17): a wrapping row of twelve tabs read as one
+            undifferentiated strip. On a narrow window the list scrolls
+            sideways above the panel. */}
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          orientation="vertical"
+          className="flex flex-col gap-6 lg:flex-row lg:items-start"
+        >
+          <TabsList
+            aria-label="Kinds of integration"
+            className="h-auto w-full shrink-0 justify-start gap-0.5 overflow-x-auto bg-transparent p-0 lg:sticky lg:top-4 lg:w-52 lg:flex-col lg:items-stretch"
+          >
+            <p className={NAV_GROUP}>Models</p>
+            <TabsTrigger value="llm" className={NAV_ITEM}>
+              LLM providers
+            </TabsTrigger>
+            <TabsTrigger value="gateway" className={NAV_ITEM}>
+              LLM gateway
+            </TabsTrigger>
+            <TabsTrigger value="websearch" className={NAV_ITEM}>
+              Web search
+            </TabsTrigger>
+            <p className={NAV_GROUP}>Data</p>
+            <TabsTrigger value="warehouses" className={NAV_ITEM}>
+              Data sources
+            </TabsTrigger>
+            {/* Apps are SaaS sources pulled into datasets, as opposed to Data
+                sources' databases, which are queried live. */}
+            <TabsTrigger value="apps" className={NAV_ITEM}>
+              Apps
+            </TabsTrigger>
+            <TabsTrigger value="git" className={NAV_ITEM}>
+              Git repository
+            </TabsTrigger>
+            <p className={NAV_GROUP}>Messaging</p>
+            <TabsTrigger value="notifications" className={NAV_ITEM}>
+              Notifications
+            </TabsTrigger>
             {/* Beside Notifications because they are the two Slack-shaped
                 surfaces — but opposite directions. Notifications posts OUT to
                 a webhook; this authenticates an inbound caller. */}
-            <TabsTrigger value="slack">Slack</TabsTrigger>
+            <TabsTrigger value="slack" className={NAV_ITEM}>
+              Slack
+            </TabsTrigger>
             {/* Beside Slack for the same reason: the other inbound chat
                 surface, authenticated a completely different way. */}
-            <TabsTrigger value="teams">Teams</TabsTrigger>
-            <TabsTrigger value="n8n">n8n workflows</TabsTrigger>
-            <TabsTrigger value="mlflow">MLflow</TabsTrigger>
-            <TabsTrigger value="kubeflow">Kubeflow</TabsTrigger>
-            <TabsTrigger value="git">Git repository</TabsTrigger>
+            <TabsTrigger value="teams" className={NAV_ITEM}>
+              Teams
+            </TabsTrigger>
+            <p className={NAV_GROUP}>Automation and ML</p>
+            <TabsTrigger value="n8n" className={NAV_ITEM}>
+              n8n workflows
+            </TabsTrigger>
+            <TabsTrigger value="mlflow" className={NAV_ITEM}>
+              MLflow
+            </TabsTrigger>
+            <TabsTrigger value="kubeflow" className={NAV_ITEM}>
+              Kubeflow
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="mlflow" className="space-y-4">
-            <MlflowConnectionsPanel />
-          </TabsContent>
+          <div className="min-w-0 flex-1">
+            <TabsContent value="mlflow" className="space-y-4">
+              <MlflowConnectionsPanel />
+            </TabsContent>
 
-          <TabsContent value="kubeflow" className="space-y-4">
-            <KubeflowConnectionsPanel />
-          </TabsContent>
+            <TabsContent value="kubeflow" className="space-y-4">
+              <KubeflowConnectionsPanel />
+            </TabsContent>
 
-          <TabsContent value="git" className="space-y-4">
-            <GitRepositoryPanel />
-          </TabsContent>
+            <TabsContent value="git" className="space-y-4">
+              <GitRepositoryPanel />
+            </TabsContent>
 
-          <TabsContent value="slack" className="space-y-4">
-            <SlackTab />
-          </TabsContent>
+            <TabsContent value="slack" className="space-y-4">
+              <SlackTab />
+            </TabsContent>
 
-          <TabsContent value="teams" className="space-y-4">
-            <TeamsTab />
-          </TabsContent>
+            <TabsContent value="teams" className="space-y-4">
+              <TeamsTab />
+            </TabsContent>
 
-          <TabsContent value="warehouses" className="space-y-4">
-            <WarehousesTab />
-          </TabsContent>
+            <TabsContent value="warehouses" className="space-y-4">
+              <WarehousesTab />
+            </TabsContent>
 
-          {/* Apps are SaaS sources pulled into datasets, as opposed to the
+            {/* Apps are SaaS sources pulled into datasets, as opposed to the
               Data Sources tab's databases, which are queried live. */}
-          <TabsContent value="apps" className="space-y-4">
-            <SaasSourcesTab startFrom={connectorFrom} onStarted={() => setConnectorFrom(null)} />
-          </TabsContent>
+            <TabsContent value="apps" className="space-y-4">
+              <SaasSourcesTab startFrom={connectorFrom} onStarted={() => setConnectorFrom(null)} />
+            </TabsContent>
 
-          <TabsContent value="llm" className="space-y-4">
-            <ProviderCredentialsPanel />
-          </TabsContent>
+            <TabsContent value="llm" className="space-y-4">
+              <ProviderCredentialsPanel />
+            </TabsContent>
 
-          <TabsContent value="gateway" className="space-y-4">
-            <Card className="border-border/50 max-w-lg">
-              <CardHeader>
-                <CardTitle>LLM gateway</CardTitle>
-                <CardDescription>
-                  Route LLM traffic through a centralized gateway (LiteLLM, Portkey, Helicone, or
-                  any OpenAI-compatible proxy) for logging, caching, and rate limiting. Two modes:
-                  agents can opt in individually (an agent&apos;s Model tab → &ldquo;Route through
-                  LLM gateway&rdquo;), or flip the switch below to route <em>every</em> LLM call
-                  from every surface.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Gateway provider</Label>
-                  <Select value={gatewayProvider} onValueChange={setGatewayProvider}>
-                    <SelectTrigger aria-label="Gateway provider">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {GATEWAY_PROVIDERS.map((gp) => (
-                        <SelectItem key={gp.value} value={gp.value}>
-                          {gp.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Gateway base URL</Label>
-                  <Input
-                    aria-label="Gateway base URL"
-                    placeholder="https://gateway.example.com"
-                    value={gatewayUrl}
-                    onChange={(e) => setGatewayUrl(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="gateway-api-key">Gateway API key</Label>
-                  <SecretSelect
-                    id="gateway-api-key"
-                    value={gatewayKey}
-                    onChange={setGatewayKey}
-                    storedKey={gatewayHasKey}
-                    destination={gatewayUrl.trim() || undefined}
-                    suggestedName="LLM_GATEWAY_API_KEY"
-                    purpose="For the LLM gateway's API key."
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    A secret holding the key, sent only to the gateway URL above. Its value stays
-                    encrypted in Secrets and is never shown.
-                  </p>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Enable gateway</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Agents with &ldquo;Route through LLM gateway&rdquo; on their Model tab use it.
-                      Enabling runs a live validation first.
-                    </p>
-                  </div>
-                  <Switch
-                    aria-label="Enable gateway"
-                    checked={gatewayRoute}
-                    onCheckedChange={setGatewayRoute}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Route ALL LLM traffic</Label>
-                    <p className="text-xs text-muted-foreground">
-                      LLM calls on this account — chat, swarms, BI answers, embeds, skill
-                      generation, notebooks, model listings and embeddings — go through the gateway.
-                      Your gateway must be able to route every model you use.
-                    </p>
-                    <p
-                      className="text-xs text-muted-foreground"
-                      data-testid="gateway-route-all-exceptions"
-                    >
-                      <span className="font-medium">Not covered:</span> AWS Bedrock, Google Vertex
-                      AI, Azure OpenAI, OCI Generative AI and Claude Platform on AWS sign each
-                      request with their own credentials, so they are always called directly. For a
-                      private path to those, set the provider's private endpoint URL instead.
-                    </p>
-                  </div>
-                  <Switch
-                    aria-label="Route all LLM traffic"
-                    checked={gatewayRouteAll}
-                    onCheckedChange={setGatewayRouteAll}
-                    disabled={!gatewayRoute}
-                  />
-                </div>
-                {gatewayStatus && (
-                  <div
-                    className={`rounded-md border p-2.5 ${gatewayStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
-                  >
-                    <p
-                      className={`text-xs font-semibold flex items-center gap-1.5 ${gatewayStatus.ok ? "text-primary" : "text-destructive"}`}
-                    >
-                      {gatewayStatus.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                      {gatewayStatus.ok ? "Gateway validated" : "Validation failed"}
-                    </p>
-                    <p
-                      className={`text-xs mt-0.5 ${gatewayStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
-                    >
-                      {gatewayStatus.detail}
-                    </p>
-                  </div>
-                )}
-                {!gatewayStatus && healthErrorFor((i) => i.type === "llm_gateway") && (
-                  <Badge
-                    variant="outline"
-                    className="w-fit text-warning border-warning/40"
-                    title={healthErrorFor((i) => i.type === "llm_gateway") ?? undefined}
-                  >
-                    <X className="h-3 w-3 mr-1" /> Gateway failing health checks
-                  </Badge>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={saveGateway} disabled={gatewayTesting}>
-                    {gatewayTesting ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
-                      </>
-                    ) : gatewayRoute ? (
-                      "Validate & Save"
-                    ) : (
-                      "Save (disabled)"
-                    )}
-                  </Button>
-                  {textOf(integrations.find((i) => i.type === "llm_gateway")?.config.base_url) && (
-                    <Button
-                      variant="outline"
-                      onClick={() => void removeGateway()}
-                      disabled={gatewayTesting}
-                    >
-                      Remove gateway
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            {session?.access_token ? <GatewayApiCard token={session.access_token} /> : null}
-          </TabsContent>
-
-          <TabsContent value="websearch" className="space-y-4">
-            <Card className="border-border/50 max-w-lg">
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-md bg-muted flex items-center justify-center shrink-0">
-                    <Globe className="h-4 w-4 text-primary" />
-                  </div>
-                  <CardTitle>Firecrawl (web search &amp; browsing)</CardTitle>
-                </div>
-                {/* R668: the key is the saver's own integration row (RLS
-                    auth.uid() = user_id; registry.server.ts reads it for the
-                    run's user). This said "every agent on this instance". */}
-                <CardDescription>
-                  Powers the <code>web_search</code> and <code>web_browse</code> tools for agents
-                  running as you. Everyone on this instance sets their own. Get a key at{" "}
-                  <a
-                    href="https://firecrawl.dev"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    firecrawl.dev
-                  </a>
-                  .
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-md border border-border/60 bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                  Without a key, <code>web_search</code> falls back to DuckDuckGo&apos;s instant
-                  answers (no ranked results) and <code>web_browse</code> to a built-in reader that
-                  cannot run JavaScript. A per-agent key in the agent editor, then the{" "}
-                  <code>FIRECRAWL_API_KEY</code> env var, come before this one.
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="firecrawl-api-key">Firecrawl API key</Label>
-                  <SecretSelect
-                    id="firecrawl-api-key"
-                    value={firecrawlKey}
-                    onChange={setFirecrawlKey}
-                    storedKey={firecrawlHasKey}
-                    destination={FIRECRAWL_API}
-                    suggestedName="FIRECRAWL_API_KEY"
-                    purpose="For Firecrawl web search and browsing."
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    A secret holding your <code>fc-…</code> key, sent only to Firecrawl. Its value
-                    stays encrypted in Secrets and is never shown.
-                  </p>
-                </div>
-                {firecrawlStatus && (
-                  <div
-                    className={`rounded-md border p-2.5 ${firecrawlStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
-                  >
-                    <p
-                      className={`text-xs font-semibold flex items-center gap-1.5 ${firecrawlStatus.ok ? "text-primary" : "text-destructive"}`}
-                    >
-                      {firecrawlStatus.ok ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
-                        <X className="h-3 w-3" />
-                      )}
-                      {firecrawlStatus.ok ? "Connected" : "Connection failed"}
-                    </p>
-                    <p
-                      className={`text-xs mt-0.5 ${firecrawlStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
-                    >
-                      {firecrawlStatus.detail}
-                    </p>
-                  </div>
-                )}
-                {integrations.find((i) => i.type === "firecrawl" && i.is_active) &&
-                  !firecrawlStatus &&
-                  (healthErrorFor((i) => i.type === "firecrawl") ? (
-                    <Badge
-                      variant="outline"
-                      className="w-fit text-warning border-warning/40"
-                      title={healthErrorFor((i) => i.type === "firecrawl") ?? undefined}
-                    >
-                      <X className="h-3 w-3 mr-1" /> Connected — key failing health checks
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="w-fit text-primary border-primary/30">
-                      <Check className="h-3 w-3 mr-1" /> Currently connected
-                    </Badge>
-                  ))}
-                <Button onClick={saveFirecrawl} disabled={firecrawlTesting}>
-                  {firecrawlTesting ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
-                    </>
-                  ) : (
-                    "Validate & Save"
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="notifications" className="space-y-4">
-            <div className="rounded-md border border-border/60 bg-muted/40 p-3 text-sm text-muted-foreground max-w-2xl">
-              Connected channels receive <strong>system alerts</strong> (failing credentials,
-              scheduled-refresh errors, BI data alerts) and power the <code>send_notification</code>{" "}
-              agent tool (enable it per agent in the Agent Builder). Webhook URLs are stored
-              encrypted — treat them like passwords.
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  {
-                    kind: "slack" as const,
-                    label: "Slack",
-                    hint: "Incoming webhook from api.slack.com/messaging/webhooks",
-                    placeholder: "https://hooks.slack.com/services/T…/B…/…",
-                  },
-                  {
-                    kind: "teams" as const,
-                    label: "Microsoft Teams",
-                    hint: "Channel → Connectors → Incoming Webhook",
-                    placeholder: "https://outlook.office.com/webhook/…",
-                  },
-                  {
-                    kind: "discord" as const,
-                    label: "Discord",
-                    hint: "Channel settings → Integrations → Webhooks",
-                    placeholder: "https://discord.com/api/webhooks/…",
-                  },
-                  {
-                    kind: "webhook" as const,
-                    label: "Custom webhook",
-                    hint: "Any HTTPS endpoint accepting a JSON POST",
-                    placeholder: "https://example.com/hooks/agentswarms",
-                  },
-                ] as const
-              ).map((ch) => {
-                const connected = integrations.find(
-                  (i) => i.type === "notification" && i.provider === ch.kind && i.is_active,
-                );
-                const savedChannel = integrations.find(
-                  (i) => i.type === "notification" && i.provider === ch.kind,
-                );
-                const status = notifStatus[ch.kind];
-                const health = healthErrorFor(
-                  (i) => i.type === "notification" && i.provider === ch.kind,
-                );
-                return (
-                  <Card key={ch.kind} className="border-border/50">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-md bg-muted flex items-center justify-center shrink-0">
-                          <Bell className="h-4 w-4 text-primary" />
-                        </div>
-                        <CardTitle className="text-base">{ch.label}</CardTitle>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{ch.hint}</p>
-                      {connected && !status && (
-                        <Badge
-                          variant="outline"
-                          className={
-                            health
-                              ? "w-fit text-warning border-warning/40"
-                              : "w-fit text-primary border-primary/30"
-                          }
-                          title={health ?? undefined}
-                        >
-                          {health ? (
-                            <>
-                              <X className="h-3 w-3 mr-1" /> Connected — delivery failing
-                            </>
-                          ) : (
-                            <>
-                              <Check className="h-3 w-3 mr-1" /> Connected
-                            </>
-                          )}
-                        </Badge>
-                      )}
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="space-y-2">
-                        <Label htmlFor={`notif-webhook-${ch.kind}`}>Webhook URL</Label>
-                        <SecretSelect
-                          id={`notif-webhook-${ch.kind}`}
-                          // The URL is where it posts and the credential at
-                          // once, so only a secret you own resolves into it.
-                          ownedOnly
-                          value={notifUrls[ch.kind] || ""}
-                          onChange={(v) => setNotifUrls((u) => ({ ...u, [ch.kind]: v }))}
-                          storedKey={savedSecretField(savedChannel?.config, "webhook_url").stored}
-                          rawNoun="webhook URL"
-                          suggestedName={suggestSecretName(`${ch.kind}_webhook_url`)}
-                          purpose={`For the ${ch.label} webhook URL, such as ${ch.placeholder}`}
-                        />
-                        <p className="text-[11px] text-muted-foreground">
-                          A secret of yours holding the whole URL, such as{" "}
-                          <code className="break-all">{ch.placeholder}</code>. Possessing it is
-                          permission to post, so it is stored encrypted and never shown.
-                        </p>
-                      </div>
-                      {status && (
-                        <div
-                          className={`rounded-md border p-2.5 ${status.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
-                        >
-                          <p
-                            className={`text-xs font-semibold flex items-center gap-1.5 ${status.ok ? "text-primary" : "text-destructive"}`}
-                          >
-                            {status.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                            {status.ok ? "Test message delivered" : "Delivery failed"}
-                          </p>
-                          <p
-                            className={`text-xs mt-0.5 ${status.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
-                          >
-                            {status.detail}
-                          </p>
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        <Button
-                          aria-label={`${notifTesting === ch.kind ? "Testing…" : "Send test & save"}: ${ch.label}`}
-                          size="sm"
-                          onClick={() => saveNotifChannel(ch.kind, ch.label)}
-                          disabled={notifTesting !== null}
-                        >
-                          {notifTesting === ch.kind ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Testing…
-                            </>
-                          ) : (
-                            "Send test & save"
-                          )}
-                        </Button>
-                        {connected && (
-                          <Button
-                            aria-label={`Disconnect ${ch.label}`}
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive"
-                            onClick={() => disconnectNotifChannel(ch.kind)}
-                          >
-                            <X className="h-3 w-3 mr-1" /> Disconnect
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="n8n" className="space-y-4">
-            <Card className="border-border/50 max-w-lg">
-              <CardHeader>
-                <CardTitle>n8n workflow automation</CardTitle>
-                <CardDescription>
-                  Connect your n8n instance for workflow triggers and tool actions.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label>n8n instance URL</Label>
-                  <Input
-                    aria-label="n8n instance URL"
-                    placeholder="https://n8n.example.com"
-                    value={n8nUrl}
-                    onChange={(e) => setN8nUrl(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Authentication type</Label>
-                  <Select value={n8nAuthType} onValueChange={setN8nAuthType}>
-                    <SelectTrigger aria-label="Authentication type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="header">Header auth token</SelectItem>
-                      <SelectItem value="basic">Basic auth</SelectItem>
-                      <SelectItem value="none">No authentication</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {n8nAuthType === "header" && (
-                  <p className="text-xs text-muted-foreground -mt-2">
-                    Use an n8n API key (Settings → API). Validation hits{" "}
-                    <code>GET /api/v1/workflows</code>.
-                  </p>
-                )}
-                {n8nAuthType !== "none" && (
+            <TabsContent value="gateway" className="space-y-4">
+              <Card className="border-border/50 max-w-lg">
+                <CardHeader>
+                  <CardTitle>LLM gateway</CardTitle>
+                  <CardDescription>
+                    Route LLM traffic through a centralized gateway (LiteLLM, Portkey, Helicone, or
+                    any OpenAI-compatible proxy) for logging, caching, and rate limiting. Two modes:
+                    agents can opt in individually (an agent&apos;s Model tab → &ldquo;Route through
+                    LLM gateway&rdquo;), or flip the switch below to route <em>every</em> LLM call
+                    from every surface.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="n8n-token">
-                      {n8nAuthType === "basic" ? "Credentials" : "API key"}
-                    </Label>
+                    <Label>Gateway provider</Label>
+                    <Select value={gatewayProvider} onValueChange={setGatewayProvider}>
+                      <SelectTrigger aria-label="Gateway provider">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {GATEWAY_PROVIDERS.map((gp) => (
+                          <SelectItem key={gp.value} value={gp.value}>
+                            {gp.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Gateway base URL</Label>
+                    <Input
+                      aria-label="Gateway base URL"
+                      placeholder="https://gateway.example.com"
+                      value={gatewayUrl}
+                      onChange={(e) => setGatewayUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="gateway-api-key">Gateway API key</Label>
                     <SecretSelect
-                      id="n8n-token"
-                      value={n8nToken}
-                      onChange={setN8nToken}
-                      storedKey={n8nHasToken}
-                      destination={n8nUrl.trim() || undefined}
-                      suggestedName={n8nAuthType === "basic" ? "N8N_BASIC_AUTH" : "N8N_API_KEY"}
-                      purpose={
-                        n8nAuthType === "basic"
-                          ? "For n8n Basic auth: the value is user:password, for example admin:s3cret."
-                          : "For the n8n API key (n8n_api_…)."
-                      }
+                      id="gateway-api-key"
+                      value={gatewayKey}
+                      onChange={setGatewayKey}
+                      storedKey={gatewayHasKey}
+                      destination={gatewayUrl.trim() || undefined}
+                      suggestedName="LLM_GATEWAY_API_KEY"
+                      purpose="For the LLM gateway's API key."
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      {n8nAuthType === "basic" ? (
-                        <>
-                          A secret whose value is <code>user:password</code>, such as{" "}
-                          <code>admin:s3cret</code>.
-                        </>
-                      ) : (
-                        <>
-                          A secret holding the key, such as <code>n8n_api_…</code>.
-                        </>
-                      )}{" "}
-                      Sent only to the instance URL above; its value is never shown.
+                      A secret holding the key, sent only to the gateway URL above. Its value stays
+                      encrypted in Secrets and is never shown.
                     </p>
                   </div>
-                )}
-                {n8nStatus && (
-                  <div
-                    className={`rounded-md border p-2.5 ${n8nStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
-                  >
-                    <p
-                      className={`text-xs font-semibold flex items-center gap-1.5 ${n8nStatus.ok ? "text-primary" : "text-destructive"}`}
-                    >
-                      {n8nStatus.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                      {n8nStatus.ok ? "Connected" : "Connection failed"}
-                    </p>
-                    <p
-                      className={`text-xs mt-0.5 ${n8nStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
-                    >
-                      {n8nStatus.detail}
-                    </p>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Enable gateway</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Agents with &ldquo;Route through LLM gateway&rdquo; on their Model tab use
+                        it. Enabling runs a live validation first.
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Enable gateway"
+                      checked={gatewayRoute}
+                      onCheckedChange={setGatewayRoute}
+                    />
                   </div>
-                )}
-                {integrations.find((i) => i.type === "n8n" && i.is_active) &&
-                  !n8nStatus &&
-                  (healthErrorFor((i) => i.type === "n8n") ? (
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Route ALL LLM traffic</Label>
+                      <p className="text-xs text-muted-foreground">
+                        LLM calls on this account — chat, swarms, BI answers, embeds, skill
+                        generation, notebooks, model listings and embeddings — go through the
+                        gateway. Your gateway must be able to route every model you use.
+                      </p>
+                      <p
+                        className="text-xs text-muted-foreground"
+                        data-testid="gateway-route-all-exceptions"
+                      >
+                        <span className="font-medium">Not covered:</span> AWS Bedrock, Google Vertex
+                        AI, Azure OpenAI, OCI Generative AI and Claude Platform on AWS sign each
+                        request with their own credentials, so they are always called directly. For
+                        a private path to those, set the provider's private endpoint URL instead.
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Route all LLM traffic"
+                      checked={gatewayRouteAll}
+                      onCheckedChange={setGatewayRouteAll}
+                      disabled={!gatewayRoute}
+                    />
+                  </div>
+                  {gatewayStatus && (
+                    <div
+                      className={`rounded-md border p-2.5 ${gatewayStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
+                    >
+                      <p
+                        className={`text-xs font-semibold flex items-center gap-1.5 ${gatewayStatus.ok ? "text-primary" : "text-destructive"}`}
+                      >
+                        {gatewayStatus.ok ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <X className="h-3 w-3" />
+                        )}
+                        {gatewayStatus.ok ? "Gateway validated" : "Validation failed"}
+                      </p>
+                      <p
+                        className={`text-xs mt-0.5 ${gatewayStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
+                      >
+                        {gatewayStatus.detail}
+                      </p>
+                    </div>
+                  )}
+                  {!gatewayStatus && healthErrorFor((i) => i.type === "llm_gateway") && (
                     <Badge
                       variant="outline"
                       className="w-fit text-warning border-warning/40"
-                      title={healthErrorFor((i) => i.type === "n8n") ?? undefined}
+                      title={healthErrorFor((i) => i.type === "llm_gateway") ?? undefined}
                     >
-                      <X className="h-3 w-3 mr-1" /> Connected — instance failing health checks
+                      <X className="h-3 w-3 mr-1" /> Gateway failing health checks
                     </Badge>
-                  ) : (
-                    <Badge variant="outline" className="w-fit text-primary border-primary/30">
-                      <Check className="h-3 w-3 mr-1" /> Currently connected
-                    </Badge>
-                  ))}
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={saveN8n} disabled={n8nTesting || !n8nUrl}>
-                    {n8nTesting ? (
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={saveGateway} disabled={gatewayTesting}>
+                      {gatewayTesting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
+                        </>
+                      ) : gatewayRoute ? (
+                        "Validate & Save"
+                      ) : (
+                        "Save (disabled)"
+                      )}
+                    </Button>
+                    {textOf(
+                      integrations.find((i) => i.type === "llm_gateway")?.config.base_url,
+                    ) && (
+                      <Button
+                        variant="outline"
+                        onClick={() => void removeGateway()}
+                        disabled={gatewayTesting}
+                      >
+                        Remove gateway
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {session?.access_token ? <GatewayApiCard token={session.access_token} /> : null}
+            </TabsContent>
+
+            <TabsContent value="websearch" className="space-y-4">
+              <Card className="border-border/50 max-w-lg">
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-md bg-muted flex items-center justify-center shrink-0">
+                      <Globe className="h-4 w-4 text-primary" />
+                    </div>
+                    <CardTitle>Firecrawl (web search &amp; browsing)</CardTitle>
+                  </div>
+                  {/* R668: the key is the saver's own integration row (RLS
+                    auth.uid() = user_id; registry.server.ts reads it for the
+                    run's user). This said "every agent on this instance". */}
+                  <CardDescription>
+                    Powers the <code>web_search</code> and <code>web_browse</code> tools for agents
+                    running as you. Everyone on this instance sets their own. Get a key at{" "}
+                    <a
+                      href="https://firecrawl.dev"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-2"
+                    >
+                      firecrawl.dev
+                    </a>
+                    .
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="rounded-md border border-border/60 bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                    Without a key, <code>web_search</code> falls back to DuckDuckGo&apos;s instant
+                    answers (no ranked results) and <code>web_browse</code> to a built-in reader
+                    that cannot run JavaScript. A per-agent key in the agent editor, then the{" "}
+                    <code>FIRECRAWL_API_KEY</code> env var, come before this one.
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="firecrawl-api-key">Firecrawl API key</Label>
+                    <SecretSelect
+                      id="firecrawl-api-key"
+                      value={firecrawlKey}
+                      onChange={setFirecrawlKey}
+                      storedKey={firecrawlHasKey}
+                      destination={FIRECRAWL_API}
+                      suggestedName="FIRECRAWL_API_KEY"
+                      purpose="For Firecrawl web search and browsing."
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      A secret holding your <code>fc-…</code> key, sent only to Firecrawl. Its value
+                      stays encrypted in Secrets and is never shown.
+                    </p>
+                  </div>
+                  {firecrawlStatus && (
+                    <div
+                      className={`rounded-md border p-2.5 ${firecrawlStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
+                    >
+                      <p
+                        className={`text-xs font-semibold flex items-center gap-1.5 ${firecrawlStatus.ok ? "text-primary" : "text-destructive"}`}
+                      >
+                        {firecrawlStatus.ok ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <X className="h-3 w-3" />
+                        )}
+                        {firecrawlStatus.ok ? "Connected" : "Connection failed"}
+                      </p>
+                      <p
+                        className={`text-xs mt-0.5 ${firecrawlStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
+                      >
+                        {firecrawlStatus.detail}
+                      </p>
+                    </div>
+                  )}
+                  {integrations.find((i) => i.type === "firecrawl" && i.is_active) &&
+                    !firecrawlStatus &&
+                    (healthErrorFor((i) => i.type === "firecrawl") ? (
+                      <Badge
+                        variant="outline"
+                        className="w-fit text-warning border-warning/40"
+                        title={healthErrorFor((i) => i.type === "firecrawl") ?? undefined}
+                      >
+                        <X className="h-3 w-3 mr-1" /> Connected — key failing health checks
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="w-fit text-primary border-primary/30">
+                        <Check className="h-3 w-3 mr-1" /> Currently connected
+                      </Badge>
+                    ))}
+                  <Button onClick={saveFirecrawl} disabled={firecrawlTesting}>
+                    {firecrawlTesting ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
                       </>
@@ -1109,19 +899,290 @@ function IntegrationsPage() {
                       "Validate & Save"
                     )}
                   </Button>
-                  {textOf(integrations.find((i) => i.type === "n8n")?.config.instance_url) && (
-                    <Button
-                      variant="outline"
-                      onClick={() => void removeN8n()}
-                      disabled={n8nTesting}
-                    >
-                      Remove connection
-                    </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="notifications" className="space-y-4">
+              <div className="rounded-md border border-border/60 bg-muted/40 p-3 text-sm text-muted-foreground max-w-2xl">
+                Connected channels receive <strong>system alerts</strong> (failing credentials,
+                scheduled-refresh errors, BI data alerts) and power the{" "}
+                <code>send_notification</code> agent tool (enable it per agent in the Agent
+                Builder). Webhook URLs are stored encrypted — treat them like passwords.
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      kind: "slack" as const,
+                      label: "Slack",
+                      hint: "Incoming webhook from api.slack.com/messaging/webhooks",
+                      placeholder: "https://hooks.slack.com/services/T…/B…/…",
+                    },
+                    {
+                      kind: "teams" as const,
+                      label: "Microsoft Teams",
+                      hint: "Channel → Connectors → Incoming Webhook",
+                      placeholder: "https://outlook.office.com/webhook/…",
+                    },
+                    {
+                      kind: "discord" as const,
+                      label: "Discord",
+                      hint: "Channel settings → Integrations → Webhooks",
+                      placeholder: "https://discord.com/api/webhooks/…",
+                    },
+                    {
+                      kind: "webhook" as const,
+                      label: "Custom webhook",
+                      hint: "Any HTTPS endpoint accepting a JSON POST",
+                      placeholder: "https://example.com/hooks/agentswarms",
+                    },
+                  ] as const
+                ).map((ch) => {
+                  const connected = integrations.find(
+                    (i) => i.type === "notification" && i.provider === ch.kind && i.is_active,
+                  );
+                  const savedChannel = integrations.find(
+                    (i) => i.type === "notification" && i.provider === ch.kind,
+                  );
+                  const status = notifStatus[ch.kind];
+                  const health = healthErrorFor(
+                    (i) => i.type === "notification" && i.provider === ch.kind,
+                  );
+                  return (
+                    <Card key={ch.kind} className="border-border/50">
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-md bg-muted flex items-center justify-center shrink-0">
+                            <Bell className="h-4 w-4 text-primary" />
+                          </div>
+                          <CardTitle className="text-base">{ch.label}</CardTitle>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{ch.hint}</p>
+                        {connected && !status && (
+                          <Badge
+                            variant="outline"
+                            className={
+                              health
+                                ? "w-fit text-warning border-warning/40"
+                                : "w-fit text-primary border-primary/30"
+                            }
+                            title={health ?? undefined}
+                          >
+                            {health ? (
+                              <>
+                                <X className="h-3 w-3 mr-1" /> Connected — delivery failing
+                              </>
+                            ) : (
+                              <>
+                                <Check className="h-3 w-3 mr-1" /> Connected
+                              </>
+                            )}
+                          </Badge>
+                        )}
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="space-y-2">
+                          <Label htmlFor={`notif-webhook-${ch.kind}`}>Webhook URL</Label>
+                          <SecretSelect
+                            id={`notif-webhook-${ch.kind}`}
+                            // The URL is where it posts and the credential at
+                            // once, so only a secret you own resolves into it.
+                            ownedOnly
+                            value={notifUrls[ch.kind] || ""}
+                            onChange={(v) => setNotifUrls((u) => ({ ...u, [ch.kind]: v }))}
+                            storedKey={savedSecretField(savedChannel?.config, "webhook_url").stored}
+                            rawNoun="webhook URL"
+                            suggestedName={suggestSecretName(`${ch.kind}_webhook_url`)}
+                            purpose={`For the ${ch.label} webhook URL, such as ${ch.placeholder}`}
+                          />
+                          <p className="text-[11px] text-muted-foreground">
+                            A secret of yours holding the whole URL, such as{" "}
+                            <code className="break-all">{ch.placeholder}</code>. Possessing it is
+                            permission to post, so it is stored encrypted and never shown.
+                          </p>
+                        </div>
+                        {status && (
+                          <div
+                            className={`rounded-md border p-2.5 ${status.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
+                          >
+                            <p
+                              className={`text-xs font-semibold flex items-center gap-1.5 ${status.ok ? "text-primary" : "text-destructive"}`}
+                            >
+                              {status.ok ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                <X className="h-3 w-3" />
+                              )}
+                              {status.ok ? "Test message delivered" : "Delivery failed"}
+                            </p>
+                            <p
+                              className={`text-xs mt-0.5 ${status.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
+                            >
+                              {status.detail}
+                            </p>
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          <Button
+                            aria-label={`${notifTesting === ch.kind ? "Testing…" : "Send test & save"}: ${ch.label}`}
+                            size="sm"
+                            onClick={() => saveNotifChannel(ch.kind, ch.label)}
+                            disabled={notifTesting !== null}
+                          >
+                            {notifTesting === ch.kind ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Testing…
+                              </>
+                            ) : (
+                              "Send test & save"
+                            )}
+                          </Button>
+                          {connected && (
+                            <Button
+                              aria-label={`Disconnect ${ch.label}`}
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive"
+                              onClick={() => disconnectNotifChannel(ch.kind)}
+                            >
+                              <X className="h-3 w-3 mr-1" /> Disconnect
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="n8n" className="space-y-4">
+              <Card className="border-border/50 max-w-lg">
+                <CardHeader>
+                  <CardTitle>n8n workflow automation</CardTitle>
+                  <CardDescription>
+                    Connect your n8n instance for workflow triggers and tool actions.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>n8n instance URL</Label>
+                    <Input
+                      aria-label="n8n instance URL"
+                      placeholder="https://n8n.example.com"
+                      value={n8nUrl}
+                      onChange={(e) => setN8nUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Authentication type</Label>
+                    <Select value={n8nAuthType} onValueChange={setN8nAuthType}>
+                      <SelectTrigger aria-label="Authentication type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="header">Header auth token</SelectItem>
+                        <SelectItem value="basic">Basic auth</SelectItem>
+                        <SelectItem value="none">No authentication</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {n8nAuthType === "header" && (
+                    <p className="text-xs text-muted-foreground -mt-2">
+                      Use an n8n API key (Settings → API). Validation hits{" "}
+                      <code>GET /api/v1/workflows</code>.
+                    </p>
                   )}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+                  {n8nAuthType !== "none" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="n8n-token">
+                        {n8nAuthType === "basic" ? "Credentials" : "API key"}
+                      </Label>
+                      <SecretSelect
+                        id="n8n-token"
+                        value={n8nToken}
+                        onChange={setN8nToken}
+                        storedKey={n8nHasToken}
+                        destination={n8nUrl.trim() || undefined}
+                        suggestedName={n8nAuthType === "basic" ? "N8N_BASIC_AUTH" : "N8N_API_KEY"}
+                        purpose={
+                          n8nAuthType === "basic"
+                            ? "For n8n Basic auth: the value is user:password, for example admin:s3cret."
+                            : "For the n8n API key (n8n_api_…)."
+                        }
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        {n8nAuthType === "basic" ? (
+                          <>
+                            A secret whose value is <code>user:password</code>, such as{" "}
+                            <code>admin:s3cret</code>.
+                          </>
+                        ) : (
+                          <>
+                            A secret holding the key, such as <code>n8n_api_…</code>.
+                          </>
+                        )}{" "}
+                        Sent only to the instance URL above; its value is never shown.
+                      </p>
+                    </div>
+                  )}
+                  {n8nStatus && (
+                    <div
+                      className={`rounded-md border p-2.5 ${n8nStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
+                    >
+                      <p
+                        className={`text-xs font-semibold flex items-center gap-1.5 ${n8nStatus.ok ? "text-primary" : "text-destructive"}`}
+                      >
+                        {n8nStatus.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                        {n8nStatus.ok ? "Connected" : "Connection failed"}
+                      </p>
+                      <p
+                        className={`text-xs mt-0.5 ${n8nStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
+                      >
+                        {n8nStatus.detail}
+                      </p>
+                    </div>
+                  )}
+                  {integrations.find((i) => i.type === "n8n" && i.is_active) &&
+                    !n8nStatus &&
+                    (healthErrorFor((i) => i.type === "n8n") ? (
+                      <Badge
+                        variant="outline"
+                        className="w-fit text-warning border-warning/40"
+                        title={healthErrorFor((i) => i.type === "n8n") ?? undefined}
+                      >
+                        <X className="h-3 w-3 mr-1" /> Connected — instance failing health checks
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="w-fit text-primary border-primary/30">
+                        <Check className="h-3 w-3 mr-1" /> Currently connected
+                      </Badge>
+                    ))}
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={saveN8n} disabled={n8nTesting || !n8nUrl}>
+                      {n8nTesting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
+                        </>
+                      ) : (
+                        "Validate & Save"
+                      )}
+                    </Button>
+                    {textOf(integrations.find((i) => i.type === "n8n")?.config.instance_url) && (
+                      <Button
+                        variant="outline"
+                        onClick={() => void removeN8n()}
+                        disabled={n8nTesting}
+                      >
+                        Remove connection
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </div>
         </Tabs>
       </div>
     </div>

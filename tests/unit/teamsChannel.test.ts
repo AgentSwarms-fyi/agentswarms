@@ -210,7 +210,7 @@ describe("the wiring", () => {
   it("is reachable where Slack is", () => {
     const page = rd("src/routes/_authenticated/integrations.tsx");
     expect(page).toContain("<TeamsTab />");
-    expect(page).toContain('<TabsTrigger value="teams">Teams</TabsTrigger>');
+    expect(page).toMatch(/<TabsTrigger value="teams"[^>]*>\s*Teams\s*<\/TabsTrigger>/);
   });
 
   it("runs the turn through the one shared path, as the owner", () => {

@@ -99,8 +99,8 @@ describe("walkthroughs cite labels the UI actually renders", () => {
   });
 
   it("the data-sources walkthrough's tabs and wizard fields exist", () => {
-    expect(integrations).toContain(">Data sources<");
-    expect(integrations).toContain(">Apps<");
+    expect(integrations).toMatch(/>\s*Data sources\s*</);
+    expect(integrations).toMatch(/>\s*Apps\s*</);
     expect(wizard).toContain("Azure Blob Storage / ADLS Gen2");
     expect(wizard).toContain("Storage account name");
     expect(wizard).toContain("Account key or SAS token");

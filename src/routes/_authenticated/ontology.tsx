@@ -9,19 +9,31 @@
 // (measured, optionally described by AI), an import (Apache Ossie or JSON),
 // or a blank model. The workspace is ontology_.$ontologyId.
 import { PageHeader } from "@/components/PageHeader";
+
+import {
+  Chip,
+  ListTable,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+
 import { useServerFn } from "@tanstack/react-start";
+
 import { toast } from "sonner";
+
 import { reportFailure } from "@/lib/silentFailureNet";
+
 import {
   ArrowRight,
   CheckCircle2,
   CircleAlert,
   Database,
   FileUp,
-  GitBranch,
-  Layers,
   Loader2,
   Network,
   Plus,
@@ -31,22 +43,33 @@ import {
   Shapes,
   Sigma,
   Sparkles,
-  Users,
   Wand2,
   Zap,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+
 import { SAMPLE_NAME, SAMPLE_TEMPLATE_ID } from "@/lib/ontology/sample";
+
 import { useTokenRef } from "@/hooks/use-token-ref";
+
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { StarButton } from "@/components/StarButton";
+
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
+
 import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
+
 import { Checkbox } from "@/components/ui/checkbox";
+
 import {
   Dialog,
   DialogContent,
@@ -55,11 +78,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
+
 import { Switch } from "@/components/ui/switch";
+
 import { Textarea } from "@/components/ui/textarea";
+
 import { relativeTime } from "@/components/ontology/theme";
+
 import {
   ontologyCreate,
   ontologyCreateSample,
@@ -67,11 +96,17 @@ import {
   ontologyTables,
   type OntologySummary,
 } from "@/utils/ontology.functions";
+
 import { ontologyDraftFromTables, type DraftEvidence } from "@/utils/ontologyAi.functions";
+
 import { importOssie } from "@/lib/ontology/ossie";
+
 import { ontologySpecSchema, type OntologySpec } from "@/lib/ontology/spec";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { cn } from "@/lib/utils";
+
 import { parseModelChoice } from "@/utils/providers/modelChoice";
 
 export const Route = createFileRoute("/_authenticated/ontology")({
@@ -172,6 +207,104 @@ function OntologyGallery() {
   }, [items, query]);
   const shown = matched.filter((o) => favourites.keep(o.id));
 
+  const ontologyColumns: ListColumn<OntologySummary>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "34%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (o) => (
+        <NameCell
+          icon={<Shapes />}
+          name={o.name}
+          description={o.description || (o.domains.length ? o.domains.join(" · ") : null)}
+          badge={
+            <>
+              {o.role === "viewer" && <Chip>Shared with you</Chip>}
+              {o.sample && <Chip>Sample</Chip>}
+            </>
+          }
+          link={(children) => (
+            <Link
+              to="/ontology/$ontologyId"
+              params={{ ontologyId: o.id }}
+              className="min-w-0 truncate"
+              aria-label={`Open ${o.name}`}
+            >
+              {children}
+            </Link>
+          )}
+        />
+      ),
+    },
+    {
+      id: "model",
+      header: "Model",
+      width: "20%",
+      hideBelow: "lg",
+      cell: (o) => (
+        <span
+          className="text-xs tabular-nums text-muted-foreground"
+          title={`${o.counts.objectTypes} object types, ${o.counts.linkTypes} links, ${o.counts.metrics} metrics, ${o.counts.rules} rules, ${o.counts.actions} actions`}
+        >
+          {o.counts.objectTypes} types · {o.counts.linkTypes} links · {o.counts.metrics} metrics
+        </span>
+      ),
+    },
+    {
+      id: "complete",
+      header: "Complete",
+      width: "12%",
+      hideBelow: "md",
+      sort: (a, b) => a.completeness - b.completeness,
+      cell: (o) => <Completeness score={o.completeness} />,
+    },
+    {
+      id: "rules",
+      header: "Rules",
+      width: "14%",
+      hideBelow: "sm",
+      cell: (o) =>
+        o.health ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 text-xs",
+              o.health.failed > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+            )}
+            title={`Rules last run ${relativeTime(o.health.ran_at)}`}
+          >
+            {o.health.failed > 0 ? (
+              <CircleAlert className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+            )}
+            {o.health.failed > 0 ? `${o.health.failed} failing` : `${o.health.passed} pass`}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Not run</span>
+        ),
+    },
+    {
+      id: "version",
+      header: "Published",
+      width: "10%",
+      hideBelow: "lg",
+      cell: (o) => (
+        <span className="text-xs text-muted-foreground">
+          {o.published_version ? `v${o.published_version}` : "Draft"}
+        </span>
+      ),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "10%",
+      hideBelow: "md",
+      sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
+      cell: (o) => <span className="text-muted-foreground">{relativeTime(o.updated_at)}</span>,
+    },
+  ];
+
   const totals = useMemo(() => {
     const own = (items ?? []).filter((o) => o.role === "owner");
     return {
@@ -183,14 +316,21 @@ function OntologyGallery() {
   }, [items]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-5 p-4 sm:p-6">
       <PageHeader
         title="Enterprise Ontology"
         description="Describe your business once on top of your lakehouse tables, so people, dashboards and agents can ask in business words."
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={refreshing}>
-              <RefreshCw className={cn("mr-1.5 h-4 w-4", refreshing && "animate-spin")} /> Refresh
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => void load()}
+              disabled={refreshing}
+              aria-label="Refresh"
+              title="Refresh"
+            >
+              <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
             </Button>
             <Button variant="outline" onClick={() => setMode("import")}>
               <FileUp className="mr-1.5 h-4 w-4" /> Import
@@ -215,16 +355,7 @@ function OntologyGallery() {
         </div>
       )}
 
-      {items === null && !error ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-48 animate-pulse rounded-xl border border-border bg-muted/40"
-            />
-          ))}
-        </div>
-      ) : items && items.length === 0 ? (
+      {items && items.length === 0 ? (
         <Onboarding
           onSample={startSample}
           creatingSample={creatingSample}
@@ -232,49 +363,43 @@ function OntologyGallery() {
           onImport={() => setMode("import")}
           onBlank={() => setMode("blank")}
         />
-      ) : items ? (
+      ) : !error ? (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="At a glance">
-            <Stat icon={Shapes} label="Ontologies" value={totals.ontologies} />
-            <Stat icon={Layers} label="Object types" value={totals.types} />
-            <Stat icon={Sigma} label="Metrics" value={totals.metrics} />
-            <Stat icon={Users} label="Shared with you" value={totals.shared} />
-          </section>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative w-full max-w-sm">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, description or domain"
-                className="pl-8"
-                aria-label="Search ontologies"
-              />
-            </div>
-            {/* Its own margin keeps it by the search box in a row that spreads its ends apart. */}
-            <FavouritesFilter filter={favourites} className="mr-auto" />
-            <Button variant="ghost" size="sm" onClick={startSample} disabled={creatingSample}>
-              {creatingSample ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="mr-1.5 h-4 w-4" />
-              )}
-              Add the Northwind Outfitters sample
-            </Button>
-          </div>
-
-          {shown.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-              Nothing matches “{query}”.
-            </p>
-          ) : (
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ontologies">
-              {shown.map((o) => (
-                <OntologyCard key={o.id} o={o} />
-              ))}
-            </section>
-          )}
+          <ListToolbar
+            search={query}
+            onSearch={setQuery}
+            placeholder="Search by name, description or domain"
+            filters={<FavouritesFilter filter={favourites} />}
+            end={
+              <Button variant="ghost" size="sm" onClick={startSample} disabled={creatingSample}>
+                {creatingSample ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-1.5 h-4 w-4" />
+                )}
+                Add the Northwind Outfitters sample
+              </Button>
+            }
+          />
+          <ListTable
+            label="Ontologies"
+            rows={shown}
+            columns={ontologyColumns}
+            rowKey={(o) => o.id}
+            loading={items === null}
+            empty={null}
+            noMatch={
+              <p className="text-center text-sm text-muted-foreground">
+                Nothing matches “{query}”.
+              </p>
+            }
+            footer={
+              items
+                ? `${shown.length} of ${totals.ontologies} ${totals.ontologies === 1 ? "ontology" : "ontologies"} · ${totals.types} object types · ${totals.metrics} metrics${totals.shared ? ` · ${totals.shared} shared with you` : ""}`
+                : null
+            }
+            actions={(o) => <StarButton kind="ontology" id={o.id} name={o.name} />}
+          />
         </>
       ) : null}
 
@@ -306,140 +431,16 @@ function OntologyGallery() {
   );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: typeof Shapes; label: string; value: number }) {
+/** How complete the model is: a thin bar and the number. */
+function Completeness({ score }: { score: number }) {
+  const tone = score >= 80 ? "bg-emerald-500" : score >= 50 ? "bg-amber-500" : "bg-rose-500";
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="h-4 w-4" />
+    <span className="flex items-center gap-2" title={`Model completeness ${score}%`}>
+      <span className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+        <span className={cn("block h-full rounded-full", tone)} style={{ width: `${score}%` }} />
       </span>
-      <div>
-        <p className="text-xl font-semibold tabular-nums leading-none">{value.toLocaleString()}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-function CompletenessRing({ score }: { score: number }) {
-  const r = 16;
-  const c = 2 * Math.PI * r;
-  const tone = score >= 80 ? "text-emerald-500" : score >= 50 ? "text-amber-500" : "text-rose-500";
-  return (
-    <div className="relative h-11 w-11 shrink-0" title={`Model completeness ${score}%`}>
-      <svg viewBox="0 0 40 40" className="h-11 w-11 -rotate-90">
-        <circle cx="20" cy="20" r={r} className="fill-none stroke-muted" strokeWidth="4" />
-        <circle
-          cx="20"
-          cy="20"
-          r={r}
-          className={cn("fill-none stroke-current transition-all", tone)}
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${(score / 100) * c} ${c}`}
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold tabular-nums">
-        {score}%
-      </span>
-    </div>
-  );
-}
-
-function OntologyCard({ o }: { o: OntologySummary }) {
-  const health = o.health;
-  return (
-    // The whole card is a link, so the star is laid over its corner from
-    // outside it; the title row leaves that corner free.
-    <div className="relative flex">
-      <Link
-        to="/ontology/$ontologyId"
-        params={{ ontologyId: o.id }}
-        className="group flex w-full flex-col rounded-xl border border-border bg-card p-4 transition hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="flex items-start justify-between gap-3 pr-7">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="truncate font-semibold">{o.name}</h2>
-              {o.role === "viewer" && (
-                <Badge variant="outline" className="text-[10px]">
-                  Shared with you
-                </Badge>
-              )}
-              {o.sample && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Sample
-                </Badge>
-              )}
-            </div>
-            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-              {o.description || "No description yet."}
-            </p>
-          </div>
-          <CompletenessRing score={o.completeness} />
-        </div>
-
-        <dl className="mt-4 grid grid-cols-5 gap-1 text-center">
-          {(
-            [
-              ["Types", o.counts.objectTypes],
-              ["Links", o.counts.linkTypes],
-              ["Metrics", o.counts.metrics],
-              ["Rules", o.counts.rules],
-              ["Actions", o.counts.actions],
-            ] as const
-          ).map(([label, n]) => (
-            <div key={label} className="rounded-md bg-muted/50 px-1 py-1.5">
-              <dd className="text-sm font-semibold tabular-nums">{n}</dd>
-              <dt className="text-[10px] text-muted-foreground">{label}</dt>
-            </div>
-          ))}
-        </dl>
-
-        {o.domains.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1">
-            {o.domains.slice(0, 5).map((d) => (
-              <span
-                key={d}
-                className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground"
-              >
-                {d}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <GitBranch className="h-3.5 w-3.5" />
-            {o.published_version ? `v${o.published_version} published` : "Draft, not published"}
-          </span>
-          {health ? (
-            <span
-              className={cn(
-                "flex items-center gap-1",
-                health.failed > 0
-                  ? "text-amber-700 dark:text-amber-400"
-                  : "text-emerald-700 dark:text-emerald-400",
-              )}
-              title={`Rules last run ${relativeTime(health.ran_at)}`}
-            >
-              {health.failed > 0 ? (
-                <CircleAlert className="h-3.5 w-3.5" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              )}
-              {health.failed > 0
-                ? `${health.failed} rule${health.failed === 1 ? "" : "s"} failing`
-                : `${health.passed} rules pass`}
-            </span>
-          ) : (
-            <span>Rules not run</span>
-          )}
-          <span>{relativeTime(o.updated_at)}</span>
-        </div>
-      </Link>
-      <StarButton kind="ontology" id={o.id} name={o.name} className="absolute right-2 top-2 z-10" />
-    </div>
+      <span className="text-xs tabular-nums text-muted-foreground">{score}%</span>
+    </span>
   );
 }
 

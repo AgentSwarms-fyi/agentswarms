@@ -5,24 +5,28 @@
 // runs on the same sandboxed kernel the Developer workspace uses, reachable
 // over Streamable HTTP once deployed.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+
 import { useEffect, useState } from "react";
+
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowUpRight,
-  Copy,
-  Flame,
-  Globe,
-  Loader2,
-  Plug,
-  Plus,
-  Trash2,
-  Wrench,
-} from "lucide-react";
+
+import { Flame, Globe, Loader2, Plug, Plus, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/ui/badge";
+
+import {
+  ListTable,
+  ListToolbar,
+  NameCell,
+  StatusText,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
+import { ago, matches } from "@/lib/listFormat";
+
 import { Button } from "@/components/ui/button";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
 import {
   Dialog,
   DialogContent,
@@ -41,17 +46,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { StarButton } from "@/components/StarButton";
+
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { MCP_TEMPLATES } from "@/lib/mcpTemplates";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { cn } from "@/lib/utils";
+
 import { useSingleFlight } from "@/lib/singleFlight";
+
 import {
   mcpAppCreate,
   mcpAppDelete,
@@ -66,14 +81,6 @@ export const Route = createFileRoute("/_authenticated/mcp-builder")({
   // (src/lib/pageIntent.ts). A server is opened on its own page, not from here.
   validateSearch: (s: Record<string, unknown>) => readPageIntent(s),
 });
-
-const STATUS_STYLES: Record<string, string> = {
-  ready: "bg-emerald-500",
-  deploying: "bg-amber-500 animate-pulse",
-  error: "bg-rose-500",
-  stopped: "bg-muted-foreground/40",
-  draft: "bg-muted-foreground/40",
-};
 
 function McpBuilderPage() {
   const navigate = useNavigate();
@@ -93,7 +100,104 @@ function McpBuilderPage() {
     "mcp_app",
     apps.map((a) => a.id),
   );
-  const shownApps = apps.filter((a) => favourites.keep(a.id));
+  const [query, setQuery] = useState("");
+  const shownApps = apps.filter(
+    (a) => favourites.keep(a.id) && matches(query, a.name, a.description, a.slug),
+  );
+
+  const mcpColumns: ListColumn<McpAppSummary>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "38%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (app) => (
+        <NameCell
+          icon={<Wrench />}
+          name={app.name}
+          description={app.description || null}
+          link={(children) => (
+            <Link
+              to="/mcp-builder/$appId"
+              params={{ appId: app.id }}
+              aria-label={`Open ${app.name}`}
+              className="min-w-0 truncate"
+            >
+              {children}
+            </Link>
+          )}
+        />
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      width: "13%",
+      sort: (a, b) => a.status.localeCompare(b.status),
+      cell: (app) => (
+        <StatusText
+          state={app.status}
+          title={app.status === "error" ? (app.deploy_error ?? undefined) : undefined}
+        />
+      ),
+    },
+    {
+      id: "tools",
+      header: "Tools",
+      width: "8%",
+      align: "right",
+      sort: (a, b) => a.tools.length - b.tools.length,
+      cell: (app) => app.tools.length,
+    },
+    {
+      id: "reach",
+      header: "Reach",
+      width: "15%",
+      hideBelow: "md",
+      cell: (app) => (
+        <span className="flex items-center gap-2 text-muted-foreground">
+          {app.registered_server_id ? (
+            <span title="Your agents can call it" className="inline-flex items-center gap-1">
+              <Plug className="h-3.5 w-3.5" aria-hidden />
+              <span className="text-xs">Agents</span>
+            </span>
+          ) : null}
+          {app.is_public ? (
+            <span
+              title="Any MCP client with a key can call it"
+              className="inline-flex items-center gap-1"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden />
+              <span className="text-xs">Public</span>
+            </span>
+          ) : null}
+          {app.keep_warm ? (
+            <span title="Kept warm between calls" aria-label="Kept warm">
+              <Flame className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          ) : null}
+          {!app.registered_server_id && !app.is_public ? <span>—</span> : null}
+        </span>
+      ),
+    },
+    {
+      id: "path",
+      header: "Path",
+      width: "14%",
+      hideBelow: "lg",
+      cell: (app) => (
+        <span className="block truncate font-mono text-xs text-muted-foreground">/{app.slug}</span>
+      ),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "12%",
+      hideBelow: "sm",
+      sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
+      cell: (app) => <span className="text-muted-foreground">{ago(app.updated_at)}</span>,
+    },
+  ];
 
   const load = async () => {
     const res = await listFn({});
@@ -157,15 +261,12 @@ function McpBuilderPage() {
   };
 
   return (
-    <div className="dot-matrix-bg min-h-full p-6 sm:p-8">
+    <div className="min-h-full space-y-5 p-6">
       <PageHeader
         title="MCP Builder"
         description="Write an MCP server in Python, run it in a sandbox, and call it from your agents or any MCP client."
-        className="mb-6"
         actions={
           <>
-            {/* First in the row, so the buttons stay where they are when it appears. */}
-            <FavouritesFilter filter={favourites} />
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
               <Link to="/mcp">
                 <Plug className="h-4 w-4" />
@@ -180,13 +281,7 @@ function McpBuilderPage() {
         }
       />
 
-      {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-xl" />
-          ))}
-        </div>
-      ) : apps.length === 0 ? (
+      {!loading && apps.length === 0 ? (
         <EmptyState
           onPick={(id) => {
             setTemplate(id);
@@ -194,86 +289,43 @@ function McpBuilderPage() {
           }}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shownApps.map((app) => (
-            <div
-              key={app.id}
-              className="group flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <Link
-                  to="/mcp-builder/$appId"
-                  params={{ appId: app.id }}
-                  className="min-w-0 flex-1"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "h-2 w-2 shrink-0 rounded-full",
-                        STATUS_STYLES[app.status] ?? "bg-muted-foreground/40",
-                      )}
-                      title={app.status}
-                    />
-                    <span className="truncate font-medium text-foreground">{app.name}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                    {app.description || "No description."}
-                  </p>
-                </Link>
+        <>
+          <ListToolbar
+            search={query}
+            onSearch={setQuery}
+            placeholder="Search servers by name, description, or path"
+            filters={<FavouritesFilter filter={favourites} />}
+          />
+          <ListTable
+            label="MCP servers"
+            rows={shownApps}
+            columns={mcpColumns}
+            rowKey={(a) => a.id}
+            loading={loading}
+            empty={null}
+            noMatch={
+              <p className="text-center text-sm text-muted-foreground">
+                No servers match your search.
+              </p>
+            }
+            footer={`${shownApps.length} of ${apps.length} ${apps.length === 1 ? "server" : "servers"}`}
+            actions={(app) => (
+              <>
+                <StarButton kind="mcp_app" id={app.id} name={app.name} />
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 hover:text-destructive"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
                   onClick={() => setPendingDelete(app)}
                   aria-label={`Delete ${app.name}`}
+                  title="Delete"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
-                <StarButton kind="mcp_app" id={app.id} name={app.name} />
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary" className="text-[10px]">
-                  {app.tools.length} {app.tools.length === 1 ? "tool" : "tools"}
-                </Badge>
-                {app.keep_warm && (
-                  <Badge variant="outline" className="gap-1 text-[10px]">
-                    <Flame className="h-3 w-3" />
-                    Warm
-                  </Badge>
-                )}
-                {app.is_public && (
-                  <Badge variant="outline" className="gap-1 text-[10px]">
-                    <Globe className="h-3 w-3" />
-                    Public
-                  </Badge>
-                )}
-                {app.registered_server_id && (
-                  <Badge variant="outline" className="gap-1 text-[10px]">
-                    <Plug className="h-3 w-3" />
-                    Agents
-                  </Badge>
-                )}
-              </div>
-
-              {app.status === "error" && app.deploy_error && (
-                <p className="mt-2 line-clamp-2 text-[11px] text-destructive">{app.deploy_error}</p>
-              )}
-
-              <div className="mt-auto flex items-center justify-between pt-3 text-[11px] text-muted-foreground">
-                <span className="truncate font-mono">/{app.slug}</span>
-                <Link
-                  to="/mcp-builder/$appId"
-                  params={{ appId: app.id }}
-                  aria-label={`Open ${app.name}`}
-                  className="inline-flex items-center gap-1 font-medium text-primary opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
-                >
-                  Open <ArrowUpRight className="h-3 w-3" />
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
+              </>
+            )}
+          />
+        </>
       )}
 
       <Dialog open={newOpen} onOpenChange={setNewOpen}>

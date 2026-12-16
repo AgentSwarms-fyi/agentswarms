@@ -84,9 +84,9 @@ function EtlOperatingPage() {
         model allow-lists.
       </P>
       <P>
-        A pipeline card&apos;s status chip is its last finished run&apos;s outcome. When the program
-        a run started now would execute differs from what that run ran (an edit, an engine switch,
-        or a newer compiler building the graph differently), the card says{" "}
+        A pipeline&apos;s <strong>Last run</strong> is its last finished run&apos;s outcome. When
+        the program a run started now would execute differs from what that run ran (an edit, an
+        engine switch, or a newer compiler building the graph differently), the row says{" "}
         <strong>changed since this run</strong> under the chip, and the next run clears it.
       </P>
 

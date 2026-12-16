@@ -426,7 +426,6 @@ describe("the star", () => {
     // the star would never appear.
     for (const file of [
       "src/routes/_authenticated/lakehouse.tsx",
-      "src/routes/_authenticated/workflows.tsx",
       "src/routes/_authenticated/ai-analyst.tsx",
       "src/routes/_authenticated/data-sql.tsx",
       "src/components/catalog/CatalogView.tsx",

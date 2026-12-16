@@ -200,6 +200,13 @@ function WorkflowsDocs() {
       />
 
       <H2 id="building">Building a graph</H2>
+      <P>
+        <strong>Workflows</strong> opens on the list of your workflows: what starts each one (a
+        schedule, a feed, an alert, or you), its last run and whether the workflow changed since,
+        its next run, and when it was last edited. The builder opens when you create a workflow or
+        select one&apos;s name; <strong>All workflows</strong> goes back to the list, and asks first
+        if the graph has unsaved changes.
+      </P>
       <Steps
         items={[
           { title: "New workflow", body: "Name it for what it produces, not for when it runs." },
@@ -281,9 +288,9 @@ function WorkflowsDocs() {
       />
 
       <P>
-        In a window narrower than 1024 pixels the three columns stack and the page scrolls: the
-        workflow list and palette first, then the graph at most of the window&apos;s height, then
-        the step and run panel.
+        In a window narrower than 1024 pixels the builder&apos;s three columns stack and the page
+        scrolls: the palette first, then the graph at most of the window&apos;s height, then the
+        step and run panel.
       </P>
 
       <H2 id="settings">Workflow settings — every field</H2>

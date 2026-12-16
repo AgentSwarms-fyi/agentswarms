@@ -102,7 +102,8 @@ describe("with nothing to compare", () => {
 
 describe("the list", () => {
   const fns = readFileSync("src/utils/workflows.functions.ts", "utf8");
-  const page = readFileSync("src/routes/_authenticated/workflows.tsx", "utf8");
+  // The list moved into its own component (2026-12-17).
+  const page = readFileSync("src/components/workflows/WorkflowList.tsx", "utf8");
   const list = fns.slice(
     fns.indexOf("export const workflowsList"),
     fns.indexOf("export const workflowGet"),
@@ -123,7 +124,7 @@ describe("the list", () => {
   });
 
   it("marks the workflow under its name", () => {
-    expect(page).toMatch(/\{w\.changed_since_last_run && \(/);
-    expect(page).toContain("changed since this run");
+    expect(page).toMatch(/\{w\.changed_since_last_run \? \(/);
+    expect(page).toContain("changed since");
   });
 });

@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { getLicenseBanner } from "@/utils/license.functions";
 
 const DISMISSED = "agentswarms.license-banner-dismissed";
+/** Fired on window when a licence key is applied, so the banner reads again. */
+export const LICENSE_CHANGED = "agentswarms:license-changed";
 
 export function LicenseBanner() {
   const { session } = useAuth();
@@ -33,16 +35,32 @@ export function LicenseBanner() {
     }
   }, []);
 
+  // Read again when a key is applied: the banner sits above the Licence page,
+  // and it went on saying "a key is needed" under a page that had one
+  // (measured on 8080, 2026-12-17).
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    window.addEventListener(LICENSE_CHANGED, bump);
+    return () => window.removeEventListener(LICENSE_CHANGED, bump);
+  }, []);
+
   useEffect(() => {
     if (!signedIn || !isSuperadmin || !tokenRef.current) return;
     let cancelled = false;
-    load({ data: { access_token: tokenRef.current } })
+    let timeZone: string | undefined;
+    try {
+      timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      // The server words it in UTC.
+    }
+    load({ data: { access_token: tokenRef.current, time_zone: timeZone } })
       .then((r) => !cancelled && setBanner(r.banner))
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [signedIn, isSuperadmin, load, tokenRef]);
+  }, [signedIn, isSuperadmin, load, tokenRef, version]);
 
   if (!banner || dismissed) return null;
   return (

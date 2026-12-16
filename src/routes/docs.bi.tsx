@@ -37,6 +37,13 @@ function BiPage() {
         Open <strong>Analysis → BI Workspace</strong>. Dashboards live in workspaces and folders;
         each is a grid of resizable widgets you drag into place.
       </P>
+      <P>
+        The <strong>Projects</strong> tab lists the dashboards in the workspace and folder chosen on
+        its left, searchable by name and description. Show them as a <strong>grid</strong> of
+        thumbnails, to find one by how it looks, or as a <strong>list</strong>, to sort by status,
+        views or when each changed; the choice is remembered in this browser. A project&apos;s menu
+        (···) copies its public link, promotes it to a workspace, moves it, or deletes it.
+      </P>
 
       <Shot
         src="/docs-shots/bi/dashboard.png"

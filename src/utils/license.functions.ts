@@ -104,13 +104,21 @@ export const applyLicense = createServerFn({ method: "POST" })
 
 /** The admins' banner, for the app's frame; null for everyone else. */
 export const getLicenseBanner = createServerFn({ method: "POST" })
-  .validator((input: unknown) => z.object({ access_token: z.string().min(1) }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        // The reader's IANA zone, for the banner's dates; checked by use.
+        time_zone: z.string().max(64).optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data }): Promise<{ banner: Banner }> => {
     const guard = await requireSuperadmin(data.access_token);
     if (!guard.ok) return { banner: null };
     try {
       const { licenseView } = await import("@/utils/license.server");
-      return { banner: (await licenseView()).banner };
+      return { banner: (await licenseView(new Date(), data.time_zone)).banner };
     } catch {
       return { banner: null };
     }

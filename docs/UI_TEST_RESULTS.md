@@ -15,6 +15,34 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-17 — Seat licensing, and the first list pages
+
+Driven on 8080 in the Browser pane, hot-deployed with the build of seat
+licensing and the first four list pages. The development install had one other
+user from before licensing, so it opened in its grace period.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Admin → **Licence**, before a key | The grace period, its end, the install ID and a request text | "A key is needed by 17 February 2027 … This installation had 1 other user before licensing arrived"; the install ID with Copy; "A request, ready to send" |
+| **Apply key** with a damaged key | A refusal that says what to do | "This is not a complete licence key. Copy the whole key, from AGS1. to its last character, and paste it again." Nothing changed |
+| **Apply key** with a 50-user trial for this install | Applied at once | Toast "Trial applied: 50 users until 16 January 2027"; the page "Trial: 50 users until 16 January 2027 · 0 of 50 seats in use, besides you. It ends in 30 days."; the key's details listed |
+| The banner above the page, straight after | The trial's end | Still the grace message until the page was reloaded (**F1**); after a reload "The trial ends on 15 January 2027, in 30 days", a day off the page (**F2**) |
+| Admin → **IAM**, Users | Who holds a seat | The root account "Root admin"; the user from before licensing "No seat" (they take one at their next sign-in) |
+| **Agent Builder** | A table: tabs with counts, one search, the agents' model, signals, owner and date | "All agents 23 · Owned by me 23 · Shared with me 0"; searching "sales" left "Sales helper", "1 of 23 agents" |
+| Agent Builder → **Shared with me**, nothing shared | Says the tab is empty | "No agents match “”." (**F3**) |
+| A row's **···** | The agent's actions | Edit, Export code, Share, Version history, Delete |
+| An agent's name | Opens it | The Edit agent dialog for that agent |
+| **Agent Swarms** | Swarms and templates as tables | "My swarms 27 · Templates 13 · Recent runs"; steps, links and dates per swarm; templates by category with Load |
+| **Workflows** | Opens on the list, not inside a graph | 15 workflows with what starts each, the last run (one "changed since"), next run and date; a name opened its builder; **All workflows** came back to the 15 |
+| **Knowledge Base** | The bases as the page's list | Name, description, owner and date per base; a name opened it full width (Documents, Sources, Graph); **All knowledge bases** is the way back. No search over the bases (**F4**) |
+
+**F1–F4 fixed in the same round:** the banner reads again when a key is
+applied; its dates are worded in the reader's time zone, as the page's are
+(unit-tested with a key ending at 21:21 UTC: 15 January in UTC, 16 January in
+Kolkata); an empty tab says "Nobody has shared an agent with you yet."; the
+Knowledge Base list has a search. Each is checked again with the next round's
+build.
+
 ## 2026-12-16 — The SQL workbench says what Upload data takes
 
 Driven on 8080 after the merge of GitHub's main, hot-deployed with the gated

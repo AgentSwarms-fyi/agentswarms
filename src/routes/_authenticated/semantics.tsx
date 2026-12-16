@@ -1,12 +1,34 @@
 // Semantic Layer — define governed metrics + dimensions over a dataset, then
 // query them (the same definitions the metric_query agent tool consumes).
 import { PageHeader } from "@/components/PageHeader";
+
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
+import { MetricCatalog } from "@/components/semantics/MetricCatalog";
+
+import { ago, matches } from "@/lib/listFormat";
+
+import { EmptyState } from "@/components/ui/empty-state";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
+
 import { z } from "zod";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { useServerFn } from "@tanstack/react-start";
+
 import { toast } from "sonner";
+
 import {
   BadgeCheck,
   Database,
@@ -28,28 +50,48 @@ import {
   SquarePen,
   Target,
   Trash2,
+  TriangleAlert,
+  ArrowLeft,
 } from "lucide-react";
+
 import type { LucideIcon } from "lucide-react";
 
 import { llmJson } from "@/lib/biAgent";
-import { clickable } from "@/lib/clickable";
+
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
+
 import { useBiModelPref } from "@/components/bi/biModelPref";
+
 import { AddMetricToDashboardDialog } from "@/components/bi/AddMetricToDashboardDialog";
+
 import { StarButton } from "@/components/StarButton";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { useRecordOpened } from "@/hooks/use-object-marks";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { announceTrashed } from "@/hooks/use-trash";
+
 import { RESTORE_HINT } from "@/lib/trash";
+
 import { Badge, ChipButton } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
+
 import { Skeleton } from "@/components/ui/skeleton";
+
 import { Textarea } from "@/components/ui/textarea";
+
 import {
   Select,
   SelectContent,
@@ -57,6 +99,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
 import {
   Table,
   TableBody,
@@ -65,6 +108,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
 import {
   CALENDAR_GRAINS,
   COMPARE_PERIODS,
@@ -79,6 +123,7 @@ import {
   type SemanticCalendar,
   type TimeGrain,
 } from "@/lib/semanticLayer";
+
 import type {
   FilterOp,
   JoinCardinality,
@@ -92,7 +137,9 @@ import type {
   SemanticParameter,
   SemanticRollup,
 } from "@/lib/semanticLayer";
+
 import type { JoinMeasurement, ModelWarning } from "@/lib/semanticMeasure";
+
 import {
   semanticDeleteModel,
   semanticListLocalSources,
@@ -105,15 +152,25 @@ import {
   semanticUpsertModel,
   semanticValidateModel,
 } from "@/utils/semantic.functions";
+
 import { diffSemanticDefinitions, type SemanticDefinitionDiff } from "@/lib/semanticDiff";
+
 import { DbtImportDialog } from "@/components/semantics/DbtImportDialog";
+
 import { TemplateInsertMenu, type TemplateToken } from "@/components/templates/TemplateInsert";
+
 import { useInsertAtCaret } from "@/hooks/use-insert-at-caret";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { semanticFragmentTokens } from "@/lib/semanticFieldTokens";
+
 import type { Json } from "@/integrations/supabase/types";
+
 import { listWarehouseConnections, saveWarehouseConnection } from "@/utils/warehouse.functions";
+
 import { reportFailure } from "@/lib/silentFailureNet";
+
 import { cellText } from "@/lib/tidyNumber";
 
 /**
@@ -133,9 +190,17 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authenticated/semantics")({
   // The arrival from a lakehouse table, plus `?open=<id>` and `?new=1` — how
   // search results and the "New" menu link here (src/lib/pageIntent.ts).
+  // `?tab=metrics` opens the metric catalog (what /metrics now redirects
+  // to), and `?metric=<model>.<metric>` names one metric in it.
   validateSearch: (s: Record<string, unknown>) => ({
     ...searchSchema.parse(s),
     ...readPageIntent(s),
+    // Optional to a link, present (as undefined) to the router, which keeps
+    // a raw key it is not handed back.
+    ...({
+      tab: s.tab === "metrics" ? "metrics" : undefined,
+      metric: typeof s.metric === "string" && s.metric ? s.metric : undefined,
+    } as { tab?: "metrics"; metric?: string }),
   }),
   head: () => ({
     meta: [
@@ -800,6 +865,110 @@ function SemanticsPage() {
 
   const patch = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
+  // The list: models, or the metric catalog (the tab /metrics opens).
+  const [view, setView] = useState<"models" | "metrics">(
+    search.tab === "metrics" ? "metrics" : "models",
+  );
+  const [metricAsked, setMetricAsked] = useState<string | undefined>(search.metric);
+  useEffect(() => {
+    if (search.tab === "metrics") setView("metrics");
+    if (search.metric) setMetricAsked(search.metric);
+  }, [search.tab, search.metric]);
+  const [modelQuery, setModelQuery] = useState("");
+  const shownModels = models.filter((m) =>
+    matches(
+      modelQuery,
+      m.name as string,
+      m.label as string | undefined,
+      m.source_table as string | undefined,
+      m.description as string | undefined,
+    ),
+  );
+  const modelColumns: ListColumn<Record<string, unknown>>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "32%",
+      sort: (a, b) => String(a.label || a.name).localeCompare(String(b.label || b.name)),
+      cell: (m) => {
+        const shared = !!m.user_id && !!user?.id && m.user_id !== user.id;
+        const name = (m.label as string) || (m.name as string) || "";
+        return (
+          <NameCell
+            icon={<Layers />}
+            name={name}
+            description={(m.description as string) || (m.label ? (m.name as string) : null)}
+            badge={shared ? <Chip>Shared</Chip> : null}
+            link={(children) => (
+              <button
+                type="button"
+                className="min-w-0 truncate text-left"
+                aria-label={`Semantic model ${m.name as string}`}
+                onClick={() => openModel(m)}
+              >
+                {children}
+              </button>
+            )}
+          />
+        );
+      },
+    },
+    {
+      id: "source",
+      header: "Source",
+      width: "22%",
+      hideBelow: "md",
+      cell: (m) => (
+        <span className="block truncate font-mono text-xs text-muted-foreground">
+          {(m.source_table as string) || "—"}
+        </span>
+      ),
+    },
+    {
+      id: "fields",
+      header: "Fields",
+      width: "18%",
+      hideBelow: "lg",
+      cell: (m) => {
+        const d = Array.isArray(m.dimensions) ? m.dimensions.length : 0;
+        const x = Array.isArray(m.metrics) ? m.metrics.length : 0;
+        return (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {d} {d === 1 ? "dimension" : "dimensions"} · {x} {x === 1 ? "metric" : "metrics"}
+          </span>
+        );
+      },
+    },
+    {
+      id: "status",
+      header: "Status",
+      width: "14%",
+      sort: (a, b) => String(a.status ?? "").localeCompare(String(b.status ?? "")),
+      cell: (m) =>
+        m.status === "certified" ? (
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+            <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Certified
+          </span>
+        ) : m.status === "deprecated" ? (
+          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+            <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> Deprecated
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Draft</span>
+        ),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "14%",
+      hideBelow: "sm",
+      sort: (a, b) => String(a.updated_at ?? "").localeCompare(String(b.updated_at ?? "")),
+      cell: (m) => (
+        <span className="text-muted-foreground">{ago(m.updated_at as string | undefined)}</span>
+      ),
+    },
+  ];
+
   /**
    * Ask before unsaved edits are replaced or left; true when it may go ahead.
    * FOUND IN R277: another model, New model, a link and a closed tab all
@@ -1295,6 +1464,26 @@ function SemanticsPage() {
       <PageHeader
         title="Semantic Layer"
         description="Define metrics and dimensions once, so dashboards and agents compute them the same way."
+        actions={
+          <>
+            {/* Offered only with a warehouse connected: a dbt model is a table
+                in one, and an import dialog whose first field cannot be filled
+                is a dead end rather than a discovery. */}
+            {whConns.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDbtOpen(true)}
+                title="Import models, columns and MetricFlow measures from a dbt manifest"
+              >
+                <FileJson className="mr-1 h-4 w-4" /> Import from dbt
+              </Button>
+            )}
+            <Button size="sm" onClick={() => void startNew()}>
+              <Plus className="mr-1 h-4 w-4" /> New model
+            </Button>
+          </>
+        }
       />
 
       {/* Someone followed "Define metrics on this" before the built-in
@@ -1321,871 +1510,1188 @@ function SemanticsPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        {/* Model list */}
-        <div className="space-y-2">
-          <Button size="sm" className="w-full" onClick={() => void startNew()}>
-            <Plus className="mr-1 h-4 w-4" /> New model
+      {!draft ? (
+        <>
+          <ListTabs
+            label="Semantic models or their metrics"
+            value={view}
+            onChange={(v) => setView(v as "models" | "metrics")}
+            tabs={[
+              { id: "models", label: "Models", count: listed ? models.length : undefined },
+              { id: "metrics", label: "Metrics" },
+            ]}
+          />
+          {view === "metrics" ? (
+            <MetricCatalog metric={metricAsked} onMetricTaken={() => setMetricAsked(undefined)} />
+          ) : !loading && models.length === 0 ? (
+            <EmptyState
+              icon={Layers}
+              title="No models yet"
+              description="Point a model at a dataset or warehouse table, define metrics once, and every dashboard and agent inherits the same numbers."
+              action={
+                <Button onClick={() => void startNew()}>
+                  <Plus className="mr-1 h-4 w-4" /> New model
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <ListToolbar
+                search={modelQuery}
+                onSearch={setModelQuery}
+                placeholder="Search models by name, label, or source table"
+              />
+              <ListTable
+                label="Semantic models"
+                rows={shownModels}
+                columns={modelColumns}
+                rowKey={(m) => m.id as string}
+                loading={loading}
+                empty={null}
+                noMatch={
+                  <p className="text-center text-sm text-muted-foreground">
+                    No models match your search.
+                  </p>
+                }
+                footer={`${shownModels.length} of ${models.length} ${models.length === 1 ? "model" : "models"}`}
+                actions={(m) => {
+                  const shared = !!m.user_id && !!user?.id && m.user_id !== user.id;
+                  const name = (m.label as string) || (m.name as string) || "";
+                  return (
+                    <>
+                      <StarButton kind="semantic_model" id={m.id as string} name={name} />
+                      {!shared && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          aria-label={`Delete model ${name}`}
+                          title="Move to trash"
+                          onClick={() => void remove(m.id as string)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </>
+                  );
+                }}
+              />
+            </>
+          )}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 h-8 gap-1 text-muted-foreground"
+            onClick={async () => {
+              if (await mayDiscard("Going back to the list drops")) openDraft(null);
+            }}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> All models
           </Button>
-          {/* Offered only with a warehouse connected: a dbt model is a table in
-              one, and an import dialog whose first field cannot be filled is a
-              dead end rather than a discovery. */}
-          {whConns.length > 0 && (
+          {/* Sticky command bar: what this model is, whether it compiles,
+                and the two actions you reach for from any tab. */}
+          <div className="sticky top-12 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background/95 px-4 py-2.5 backdrop-blur">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">
+                {draft.label || draft.name || "Untitled model"}
+              </p>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">
+                {draft.name || "unnamed"}
+                {draft.source_table ? ` · ${draft.source_table}` : " · no source yet"}
+              </p>
+            </div>
+            {/* At-a-glance shape of the model, in the field-class colors
+                  used everywhere else on this page. */}
+            <div className="hidden items-center gap-3 text-[11px] tabular-nums text-muted-foreground lg:flex">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-sky-500/80" aria-hidden />
+                {draft.dimensions.length} dimension{draft.dimensions.length === 1 ? "" : "s"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500/80" aria-hidden />
+                {draft.metrics.length} metric{draft.metrics.length === 1 ? "" : "s"}
+              </span>
+              {draft.joins.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Link2 className="h-3 w-3" aria-hidden />
+                  {draft.joins.length} join{draft.joins.length === 1 ? "" : "s"}
+                </span>
+              )}
+              {draft.hierarchies.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Network className="h-3 w-3" aria-hidden />
+                  {draft.hierarchies.length}{" "}
+                  {draft.hierarchies.length === 1 ? "hierarchy" : "hierarchies"}
+                </span>
+              )}
+            </div>
+            {draftRow?.status === "certified" && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                title={`Certified ${draftRow.certified_at ? new Date(String(draftRow.certified_at)).toLocaleString() : ""} — every validation check passed against the live source. Editing the definition drops this back to draft.`}
+              >
+                <BadgeCheck className="h-3 w-3" /> Certified
+              </span>
+            )}
+            {draftRow?.status === "deprecated" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Deprecated
+              </span>
+            )}
+            {issues === "clean" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="h-3 w-3" /> Validated
+              </span>
+            )}
+            {!isShared && draft.id && (
+              <Select
+                value={String(draftRow?.status ?? "draft")}
+                onValueChange={(v) => void setStatus(v)}
+                disabled={statusBusy}
+              >
+                <SelectTrigger
+                  className="h-8 w-36 text-xs"
+                  aria-label="Certification status"
+                  title="Certifying re-runs every validation check against the live source and refuses if any fail. Editing a certified model's definition drops it back to draft."
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="certified">
+                    {statusBusy ? "Validating…" : "Certify"}
+                  </SelectItem>
+                  <SelectItem value="deprecated">Deprecate</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            {Array.isArray(issues) && issues.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                {issues.length} issue{issues.length === 1 ? "" : "s"}
+              </span>
+            )}
             <Button
               size="sm"
               variant="outline"
-              className="w-full"
-              onClick={() => setDbtOpen(true)}
-              title="Import models, columns and MetricFlow measures from a dbt manifest"
+              onClick={validate}
+              disabled={validating || !draft.source_table}
+              title="Compile every field and run it against the real source — catches typo'd columns before they reach a dashboard"
             >
-              <FileJson className="mr-1 h-4 w-4" /> Import from dbt
+              <ShieldCheck className="mr-1 h-4 w-4" />
+              {validating ? "Validating…" : "Validate"}
             </Button>
-          )}
-          {loading ? (
-            <Skeleton className="h-24 w-full" />
-          ) : models.length === 0 ? (
-            <p className="px-1 py-3 text-xs text-muted-foreground">
-              No models yet. Create one from a dataset.
-            </p>
-          ) : (
-            models.map((m) => {
-              const shared = !!m.user_id && !!user?.id && m.user_id !== user.id;
-              return (
-                <Card
-                  key={m.id as string}
-                  className={`cursor-pointer transition-all hover:shadow-sm ${
-                    draft?.id === m.id
-                      ? "border-primary bg-primary/[0.03]"
-                      : "hover:border-primary/40"
-                  }`}
-                  {...clickable(() => openModel(m), `Semantic model ${m.name}`)}
-                >
-                  <CardContent className="flex items-center justify-between gap-2 p-3">
-                    <div
-                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
-                        draft?.id === m.id
-                          ? "bg-primary/15 text-primary"
-                          : "bg-primary/10 text-primary/80"
-                      }`}
-                    >
-                      <Layers className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium">
-                        {(m.label as string) || (m.name as string)}
-                        {shared && (
-                          <Badge variant="outline" className="h-4 px-1 text-[9px] font-normal">
-                            Shared
-                          </Badge>
-                        )}
-                        {m.status === "certified" && (
-                          <BadgeCheck
-                            className="h-3.5 w-3.5 shrink-0 text-emerald-500"
-                            aria-label="Certified"
-                          />
-                        )}
-                        {m.status === "deprecated" && (
-                          <Badge
-                            variant="outline"
-                            className="h-4 border-amber-500/50 px-1 text-[9px] font-normal text-amber-600 dark:text-amber-400"
-                          >
-                            Deprecated
-                          </Badge>
-                        )}
-                      </p>
-                      <p className="truncate font-mono text-[10px] text-muted-foreground">
-                        {m.name as string} · {m.source_table as string}
-                      </p>
-                    </div>
-                    <StarButton
-                      kind="semantic_model"
-                      id={m.id as string}
-                      name={(m.label as string) || (m.name as string) || ""}
-                      className="h-6 w-6"
-                    />
-                    {!shared && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        aria-label={`Delete model ${(m.label as string) || (m.name as string) || ""}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void remove(m.id as string);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })
-          )}
-        </div>
-
-        {/* Editor */}
-        {!draft ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 p-14 text-center">
-              <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary/10">
-                <Layers className="h-7 w-7 text-primary/70" />
-              </div>
-              <div>
-                <p className="text-sm font-medium">Pick a model to open it here</p>
-                <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                  Or create a new one — point it at a dataset or warehouse table, define metrics
-                  once, and every dashboard and agent inherits the same numbers.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {/* Sticky command bar: what this model is, whether it compiles,
-                and the two actions you reach for from any tab. */}
-            <div className="sticky top-12 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background/95 px-4 py-2.5 backdrop-blur">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">
-                  {draft.label || draft.name || "Untitled model"}
-                </p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  {draft.name || "unnamed"}
-                  {draft.source_table ? ` · ${draft.source_table}` : " · no source yet"}
-                </p>
-              </div>
-              {/* At-a-glance shape of the model, in the field-class colors
-                  used everywhere else on this page. */}
-              <div className="hidden items-center gap-3 text-[11px] tabular-nums text-muted-foreground lg:flex">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-sky-500/80" aria-hidden />
-                  {draft.dimensions.length} dimension{draft.dimensions.length === 1 ? "" : "s"}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500/80" aria-hidden />
-                  {draft.metrics.length} metric{draft.metrics.length === 1 ? "" : "s"}
-                </span>
-                {draft.joins.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Link2 className="h-3 w-3" aria-hidden />
-                    {draft.joins.length} join{draft.joins.length === 1 ? "" : "s"}
-                  </span>
-                )}
-                {draft.hierarchies.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Network className="h-3 w-3" aria-hidden />
-                    {draft.hierarchies.length}{" "}
-                    {draft.hierarchies.length === 1 ? "hierarchy" : "hierarchies"}
-                  </span>
-                )}
-              </div>
-              {draftRow?.status === "certified" && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-                  title={`Certified ${draftRow.certified_at ? new Date(String(draftRow.certified_at)).toLocaleString() : ""} — every validation check passed against the live source. Editing the definition drops this back to draft.`}
-                >
-                  <BadgeCheck className="h-3 w-3" /> Certified
-                </span>
-              )}
-              {draftRow?.status === "deprecated" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  Deprecated
-                </span>
-              )}
-              {issues === "clean" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <ShieldCheck className="h-3 w-3" /> Validated
-                </span>
-              )}
-              {!isShared && draft.id && (
-                <Select
-                  value={String(draftRow?.status ?? "draft")}
-                  onValueChange={(v) => void setStatus(v)}
-                  disabled={statusBusy}
-                >
-                  <SelectTrigger
-                    className="h-8 w-36 text-xs"
-                    aria-label="Certification status"
-                    title="Certifying re-runs every validation check against the live source and refuses if any fail. Editing a certified model's definition drops it back to draft."
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="certified">
-                      {statusBusy ? "Validating…" : "Certify"}
-                    </SelectItem>
-                    <SelectItem value="deprecated">Deprecate</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-              {Array.isArray(issues) && issues.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
-                  {issues.length} issue{issues.length === 1 ? "" : "s"}
-                </span>
-              )}
+            {!isShared && (
+              <Button size="sm" onClick={() => void save()} disabled={saving}>
+                <Save className="mr-1 h-4 w-4" /> {saving ? "Saving…" : "Save model"}
+              </Button>
+            )}
+          </div>
+          {stale && (
+            <div
+              className="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+              data-testid="semantic-stale"
+            >
+              <span className="min-w-0 flex-1">
+                This model was changed in another tab or session, so Save did not write over it.
+                Reload to see that version, dropping your edits here, or overwrite it with yours.
+              </span>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={validate}
-                disabled={validating || !draft.source_table}
-                title="Compile every field and run it against the real source — catches typo'd columns before they reach a dashboard"
+                disabled={saving}
+                onClick={() =>
+                  void listFn({ data: { accessToken: token } }).then((rows) => {
+                    const all = rows as Array<Record<string, unknown>>;
+                    setModels(all);
+                    const fresh = all.find((r) => r.id === draft.id);
+                    if (fresh) editModel(fresh);
+                  })
+                }
               >
-                <ShieldCheck className="mr-1 h-4 w-4" />
-                {validating ? "Validating…" : "Validate"}
+                Reload
               </Button>
-              {!isShared && (
-                <Button size="sm" onClick={() => void save()} disabled={saving}>
-                  <Save className="mr-1 h-4 w-4" /> {saving ? "Saving…" : "Save model"}
-                </Button>
-              )}
+              <Button size="sm" variant="outline" disabled={saving} onClick={() => void save(true)}>
+                Overwrite with mine
+              </Button>
             </div>
-            {stale && (
-              <div
-                className="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-                data-testid="semantic-stale"
-              >
-                <span className="min-w-0 flex-1">
-                  This model was changed in another tab or session, so Save did not write over it.
-                  Reload to see that version, dropping your edits here, or overwrite it with yours.
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() =>
-                    void listFn({ data: { accessToken: token } }).then((rows) => {
-                      const all = rows as Array<Record<string, unknown>>;
-                      setModels(all);
-                      const fresh = all.find((r) => r.id === draft.id);
-                      if (fresh) editModel(fresh);
-                    })
-                  }
-                >
-                  Reload
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => void save(true)}
-                >
-                  Overwrite with mine
-                </Button>
-              </div>
-            )}
+          )}
 
-            {Array.isArray(issues) && issues.length > 0 && (
-              <div
-                role="alert"
-                className="space-y-1 rounded-md border border-destructive/40 bg-destructive/10 p-2.5"
-              >
-                {issues.map((it, i) => (
-                  <p key={i} className="text-xs">
-                    <span className="font-mono font-semibold text-destructive">
-                      {it.kind}
-                      {it.name ? ` ${it.name}` : ""}
-                    </span>
-                    <span className="text-destructive/90"> — {it.error}</span>
-                  </p>
-                ))}
-              </div>
-            )}
+          {Array.isArray(issues) && issues.length > 0 && (
+            <div
+              role="alert"
+              className="space-y-1 rounded-md border border-destructive/40 bg-destructive/10 p-2.5"
+            >
+              {issues.map((it, i) => (
+                <p key={i} className="text-xs">
+                  <span className="font-mono font-semibold text-destructive">
+                    {it.kind}
+                    {it.name ? ` ${it.name}` : ""}
+                  </span>
+                  <span className="text-destructive/90"> — {it.error}</span>
+                </p>
+              ))}
+            </div>
+          )}
 
-            {/* A grantee's enforced share restrictions, said out loud. The
+          {/* A grantee's enforced share restrictions, said out loud. The
                 numbers below ARE correct — for the slice this viewer was
                 granted — and must never be mistaken for the global truth. */}
-            {viewerPolicy && (
-              <div className="rounded-md border border-sky-500/40 bg-sky-500/10 p-2.5 text-xs">
-                <strong>Your access to this shared model is restricted:</strong>{" "}
-                {(viewerPolicy.row_filters ?? [])
-                  .map((rf) => `rows limited to ${rf.column} ∈ [${rf.values.join(", ")}]`)
-                  .join("; ")}
-                {viewerPolicy.row_filters?.length && viewerPolicy.masked_fields.length ? "; " : ""}
-                {viewerPolicy.masked_fields.length > 0
-                  ? `hidden fields: ${viewerPolicy.masked_fields.join(", ")}`
-                  : ""}
-                . Every query you run here is scoped accordingly.
-              </div>
-            )}
+          {viewerPolicy && (
+            <div className="rounded-md border border-sky-500/40 bg-sky-500/10 p-2.5 text-xs">
+              <strong>Your access to this shared model is restricted:</strong>{" "}
+              {(viewerPolicy.row_filters ?? [])
+                .map((rf) => `rows limited to ${rf.column} ∈ [${rf.values.join(", ")}]`)
+                .join("; ")}
+              {viewerPolicy.row_filters?.length && viewerPolicy.masked_fields.length ? "; " : ""}
+              {viewerPolicy.masked_fields.length > 0
+                ? `hidden fields: ${viewerPolicy.masked_fields.join(", ")}`
+                : ""}
+              . Every query you run here is scoped accordingly.
+            </div>
+          )}
 
-            {/* Measurement advisories: not wrong, but worth locking in. */}
-            {valWarnings.length > 0 && (
-              <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5">
-                {valWarnings.map((w, i) => (
-                  <p key={i} className="text-xs">
-                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
-                      {w.kind}
-                      {w.name ? ` ${w.name}` : ""}
-                    </span>
-                    <span className="text-amber-800/90 dark:text-amber-300/90"> — {w.note}</span>
-                  </p>
-                ))}
-              </div>
-            )}
+          {/* Measurement advisories: not wrong, but worth locking in. */}
+          {valWarnings.length > 0 && (
+            <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5">
+              {valWarnings.map((w, i) => (
+                <p key={i} className="text-xs">
+                  <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
+                    {w.kind}
+                    {w.name ? ` ${w.name}` : ""}
+                  </span>
+                  <span className="text-amber-800/90 dark:text-amber-300/90"> — {w.note}</span>
+                </p>
+              ))}
+            </div>
+          )}
 
-            {/* The raw counts behind the join verdicts — a measured claim
+          {/* The raw counts behind the join verdicts — a measured claim
                 should show its measurement. */}
-            {valMeasured.length > 0 && (
-              <p className="px-1 font-mono text-[11px] text-muted-foreground">
-                measured:{" "}
-                {valMeasured
-                  .map(
-                    (s) =>
-                      `${s.name} ${s.rows.toLocaleString()} rows` +
-                      (s.distinct !== undefined ? ` (${s.distinct.toLocaleString()} keys)` : ""),
-                  )
-                  .join(" → ")}
-              </p>
-            )}
+          {valMeasured.length > 0 && (
+            <p className="px-1 font-mono text-[11px] text-muted-foreground">
+              measured:{" "}
+              {valMeasured
+                .map(
+                  (s) =>
+                    `${s.name} ${s.rows.toLocaleString()} rows` +
+                    (s.distinct !== undefined ? ` (${s.distinct.toLocaleString()} keys)` : ""),
+                )
+                .join(" → ")}
+            </p>
+          )}
 
-            <Tabs
-              value={editorTab}
-              onValueChange={(v) => setEditorTab(v as typeof editorTab)}
-              className="space-y-4"
-            >
-              {/* Ordered as the authoring flow runs: pick a source, define
+          <Tabs
+            value={editorTab}
+            onValueChange={(v) => setEditorTab(v as typeof editorTab)}
+            className="space-y-4"
+          >
+            {/* Ordered as the authoring flow runs: pick a source, define
                   fields over it, query them, then look back. Opening an
                   existing model still lands on Fields — the daily work
                   surface — but the strip reads in build order. */}
-              <TabsList>
-                <TabsTrigger value="source" className="gap-1.5">
-                  <Database className="h-3.5 w-3.5" /> Source &amp; joins
-                  {draft.joins.length > 0 && (
-                    <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
-                      {draft.joins.length}
-                    </span>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="fields" className="gap-1.5">
-                  <Layers className="h-3.5 w-3.5" /> Fields
+            <TabsList>
+              <TabsTrigger value="source" className="gap-1.5">
+                <Database className="h-3.5 w-3.5" /> Source &amp; joins
+                {draft.joins.length > 0 && (
                   <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
-                    {draft.dimensions.length + draft.metrics.length}
+                    {draft.joins.length}
                   </span>
-                </TabsTrigger>
-                <TabsTrigger value="query" className="gap-1.5">
-                  <Play className="h-3.5 w-3.5" /> Query
-                </TabsTrigger>
-                <TabsTrigger value="history" className="gap-1.5">
-                  <History className="h-3.5 w-3.5" /> History &amp; usage
-                </TabsTrigger>
-              </TabsList>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="fields" className="gap-1.5">
+                <Layers className="h-3.5 w-3.5" /> Fields
+                <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
+                  {draft.dimensions.length + draft.metrics.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="query" className="gap-1.5">
+                <Play className="h-3.5 w-3.5" /> Query
+              </TabsTrigger>
+              <TabsTrigger value="history" className="gap-1.5">
+                <History className="h-3.5 w-3.5" /> History &amp; usage
+              </TabsTrigger>
+            </TabsList>
 
-              <TabsContent value="source" className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={Database}
-                      title="Model & source"
-                      hint="What this model is called and which table it reads — plus the grain and fiscal calendar everything else builds on."
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-4 p-4 pt-0">
-                    {isShared && (
-                      <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
-                        <strong>Shared with you — read-only.</strong> Run it and add it to
-                        dashboards; only the owner can edit this model.
-                      </div>
-                    )}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label htmlFor="sem-name" className="text-xs">
-                          Name (id)
-                        </Label>
-                        <Input
-                          id="sem-name"
-                          value={draft.name}
-                          placeholder="orders"
-                          disabled={isShared}
-                          onChange={(e) => patch({ name: e.target.value })}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="sem-label" className="text-xs">
-                          Label
-                        </Label>
-                        <Input
-                          id="sem-label"
-                          value={draft.label}
-                          placeholder="Orders"
-                          disabled={isShared}
-                          onChange={(e) => patch({ label: e.target.value })}
-                          className="h-8"
-                        />
-                      </div>
+            <TabsContent value="source" className="space-y-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={Database}
+                    title="Model & source"
+                    hint="What this model is called and which table it reads — plus the grain and fiscal calendar everything else builds on."
+                  />
+                </CardHeader>
+                <CardContent className="space-y-4 p-4 pt-0">
+                  {isShared && (
+                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+                      <strong>Shared with you — read-only.</strong> Run it and add it to dashboards;
+                      only the owner can edit this model.
                     </div>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="sem-description" className="text-xs">
-                        Description
+                      <Label htmlFor="sem-name" className="text-xs">
+                        Name (id)
                       </Label>
-                      <Textarea
-                        id="sem-description"
-                        value={draft.description}
+                      <Input
+                        id="sem-name"
+                        value={draft.name}
+                        placeholder="orders"
                         disabled={isShared}
-                        onChange={(e) => patch({ description: e.target.value })}
-                        className="min-h-[48px] text-sm"
-                        placeholder="What this model represents…"
+                        onChange={(e) => patch({ name: e.target.value })}
+                        className="h-8 font-mono"
                       />
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                    <div className="space-y-1">
+                      <Label htmlFor="sem-label" className="text-xs">
+                        Label
+                      </Label>
+                      <Input
+                        id="sem-label"
+                        value={draft.label}
+                        placeholder="Orders"
+                        disabled={isShared}
+                        onChange={(e) => patch({ label: e.target.value })}
+                        className="h-8"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="sem-description" className="text-xs">
+                      Description
+                    </Label>
+                    <Textarea
+                      id="sem-description"
+                      value={draft.description}
+                      disabled={isShared}
+                      onChange={(e) => patch({ description: e.target.value })}
+                      className="min-h-[48px] text-sm"
+                      placeholder="What this model represents…"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Source kind</Label>
+                      <Select
+                        value={draft.source_kind}
+                        disabled={isShared}
+                        onValueChange={(v) =>
+                          patch({
+                            source_kind: v as Draft["source_kind"],
+                            source_table: "",
+                            table_id: null,
+                            connection_id: null,
+                          })
+                        }
+                      >
+                        <SelectTrigger aria-label="Source kind" className="h-8">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="data_table">Local dataset</SelectItem>
+                          <SelectItem value="warehouse">Warehouse table</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {draft.source_kind === "data_table" ? (
                       <div className="space-y-1">
-                        <Label className="text-xs">Source kind</Label>
+                        <Label className="text-xs">Source dataset</Label>
                         <Select
-                          value={draft.source_kind}
+                          value={draft.source_table}
                           disabled={isShared}
-                          onValueChange={(v) =>
-                            patch({
-                              source_kind: v as Draft["source_kind"],
-                              source_table: "",
-                              table_id: null,
-                              connection_id: null,
-                            })
-                          }
+                          onValueChange={(v) => {
+                            const s = sources.find((x) => x.name === v);
+                            patch({ source_table: v, table_id: s?.id ?? null });
+                          }}
                         >
-                          <SelectTrigger aria-label="Source kind" className="h-8">
-                            <SelectValue />
+                          <SelectTrigger aria-label="Source dataset" className="h-8">
+                            <SelectValue placeholder="Pick a dataset…" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="data_table">Local dataset</SelectItem>
-                            <SelectItem value="warehouse">Warehouse table</SelectItem>
+                            {sources.map((s) => (
+                              <SelectItem key={s.id} value={s.name}>
+                                {s.name} {s.is_sample ? "(sample)" : ""}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
-                      {draft.source_kind === "data_table" ? (
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <Label className="text-xs">Source dataset</Label>
+                          <Label className="text-xs">Connection</Label>
                           <Select
-                            value={draft.source_table}
+                            value={draft.connection_id ?? ""}
                             disabled={isShared}
                             onValueChange={(v) => {
-                              const s = sources.find((x) => x.name === v);
-                              patch({ source_table: v, table_id: s?.id ?? null });
+                              patch({ connection_id: v, source_table: "", table_id: null });
+                              ensureWhTables(v);
                             }}
                           >
-                            <SelectTrigger aria-label="Source dataset" className="h-8">
-                              <SelectValue placeholder="Pick a dataset…" />
+                            <SelectTrigger aria-label="Connection" className="h-8">
+                              <SelectValue
+                                placeholder={
+                                  whConns.length === 0
+                                    ? "Nothing connected — add one under Integrations → Data sources, including this deployment's own lakehouse"
+                                    : "Pick a connection…"
+                                }
+                              />
                             </SelectTrigger>
                             <SelectContent>
-                              {sources.map((s) => (
-                                <SelectItem key={s.id} value={s.name}>
-                                  {s.name} {s.is_sample ? "(sample)" : ""}
+                              {whConns.map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.name} ({c.provider})
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </div>
-                      ) : (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <Label className="text-xs">Connection</Label>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Table</Label>
+                          {draft.connection_id && whTables[draft.connection_id] === "loading" ? (
+                            <p className="pt-2 text-xs text-muted-foreground">Loading tables…</p>
+                          ) : draft.connection_id && whTables[draft.connection_id] === "error" ? (
+                            <p className="pt-2 text-xs text-destructive">
+                              Couldn't list tables — test the connection under Integrations.
+                            </p>
+                          ) : (
                             <Select
-                              value={draft.connection_id ?? ""}
-                              disabled={isShared}
-                              onValueChange={(v) => {
-                                patch({ connection_id: v, source_table: "", table_id: null });
-                                ensureWhTables(v);
-                              }}
+                              value={draft.source_table}
+                              disabled={isShared || !draft.connection_id}
+                              onValueChange={(v) => patch({ source_table: v })}
                             >
-                              <SelectTrigger aria-label="Connection" className="h-8">
-                                <SelectValue
-                                  placeholder={
-                                    whConns.length === 0
-                                      ? "Nothing connected — add one under Integrations → Data sources, including this deployment's own lakehouse"
-                                      : "Pick a connection…"
-                                  }
-                                />
+                              <SelectTrigger aria-label="Table" className="h-8">
+                                <SelectValue placeholder="Pick a table…" />
                               </SelectTrigger>
                               <SelectContent>
-                                {whConns.map((c) => (
-                                  <SelectItem key={c.id} value={c.id}>
-                                    {c.name} ({c.provider})
+                                {(Array.isArray(whTables[draft.connection_id ?? ""])
+                                  ? (whTables[draft.connection_id ?? ""] as WhTable[])
+                                  : []
+                                ).map((t) => (
+                                  <SelectItem
+                                    key={`${t.schema}.${t.name}`}
+                                    value={`${t.schema}.${t.name}`}
+                                  >
+                                    {t.schema}.{t.name}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="sem-pk" className="text-xs">
+                      Primary key — the model&apos;s grain (optional)
+                    </Label>
+                    <Input
+                      id="sem-pk"
+                      value={draft.primary_key}
+                      disabled={isShared}
+                      placeholder="order_id"
+                      className="h-8 max-w-xs font-mono"
+                      onChange={(e) => patch({ primary_key: e.target.value })}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      The column that identifies one row of{" "}
+                      <code>{draft.source_table || "the source"}</code>. Validate measures that it
+                      really is unique, and join measurements use it to catch fan-out an INNER join
+                      would otherwise hide.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Fiscal year starts in</Label>
+                    <Select
+                      // A stored value of 1 IS the calendar year — show it as such.
+                      value={
+                        draft.fiscal_year_start_month && draft.fiscal_year_start_month !== 1
+                          ? String(draft.fiscal_year_start_month)
+                          : "calendar"
+                      }
+                      disabled={isShared || !!draft.calendar}
+                      onValueChange={(v) =>
+                        patch({
+                          fiscal_year_start_month: v === "calendar" ? null : Number(v),
+                        })
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-8 max-w-xs text-xs"
+                        aria-label="Fiscal year start month"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="calendar">January (calendar year)</SelectItem>
+                        {MONTH_NAMES.map((name, i) =>
+                          // Starting in January IS the calendar year — one
+                          // option for it, not two spellings of the same thing.
+                          i === 0 ? null : (
+                            <SelectItem key={name} value={String(i + 1)}>
+                              {name}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-muted-foreground">
+                      Unlocks <code>fiscal_year</code>/<code>fiscal_quarter</code> rollups and
+                      fiscal windows like &ldquo;fiscal year to date&rdquo;. A fiscal year is named
+                      by the calendar year it <em>ends</em> in — with a July start, July 2025 opens
+                      FY 2026.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    {draft.calendar === null ? (
+                      <div className="space-y-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          disabled={isShared}
+                          onClick={() =>
+                            patch({
+                              calendar: emptyCalendarDraft(),
+                              fiscal_year_start_month: null,
+                            })
+                          }
+                        >
+                          Use a fiscal calendar table (4-4-5 / custom periods)
+                        </Button>
+                        <p className="text-[11px] text-muted-foreground">
+                          For calendars month arithmetic cannot express — retail 4-4-5, 13-period,
+                          ISO weeks. One row per day; comparisons step the period&apos;s sequence
+                          number, so &ldquo;previous period&rdquo; is exact even when neighbouring
+                          periods differ in length.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 rounded-lg border p-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium">Fiscal calendar table</span>
+                          <span className="flex-1" />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 text-[11px] text-muted-foreground"
+                            disabled={isShared}
+                            onClick={() => patch({ calendar: null })}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px]">Table</Label>
+                            <Input
+                              value={draft.calendar.table}
+                              disabled={isShared}
+                              placeholder="fiscal_calendar"
+                              className="h-8 font-mono text-xs"
+                              aria-label="Calendar table"
+                              onChange={(e) =>
+                                patch({
+                                  calendar: { ...draft.calendar!, table: e.target.value },
+                                })
+                              }
+                            />
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-xs">Table</Label>
-                            {draft.connection_id && whTables[draft.connection_id] === "loading" ? (
-                              <p className="pt-2 text-xs text-muted-foreground">Loading tables…</p>
-                            ) : draft.connection_id && whTables[draft.connection_id] === "error" ? (
-                              <p className="pt-2 text-xs text-destructive">
-                                Couldn't list tables — test the connection under Integrations.
-                              </p>
-                            ) : (
-                              <Select
-                                value={draft.source_table}
-                                disabled={isShared || !draft.connection_id}
-                                onValueChange={(v) => patch({ source_table: v })}
-                              >
-                                <SelectTrigger aria-label="Table" className="h-8">
-                                  <SelectValue placeholder="Pick a table…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {(Array.isArray(whTables[draft.connection_id ?? ""])
-                                    ? (whTables[draft.connection_id ?? ""] as WhTable[])
-                                    : []
-                                  ).map((t) => (
-                                    <SelectItem
-                                      key={`${t.schema}.${t.name}`}
-                                      value={`${t.schema}.${t.name}`}
-                                    >
-                                      {t.schema}.{t.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            )}
+                            <Label className="text-[11px]">Day column</Label>
+                            <Input
+                              value={draft.calendar.dateColumn}
+                              disabled={isShared}
+                              placeholder="cal_date"
+                              className="h-8 font-mono text-xs"
+                              aria-label="Calendar day column"
+                              onChange={(e) =>
+                                patch({
+                                  calendar: { ...draft.calendar!, dateColumn: e.target.value },
+                                })
+                              }
+                            />
                           </div>
                         </div>
-                      )}
+                        <div className="space-y-1">
+                          {CALENDAR_GRAINS.map((g) => (
+                            <div key={g} className="flex items-center gap-2">
+                              <span className="w-24 shrink-0 text-[11px] text-muted-foreground">
+                                {CALENDAR_GRAIN_LABELS[g]}
+                              </span>
+                              <Input
+                                value={draft.calendar!.grains[g].seq}
+                                disabled={isShared}
+                                placeholder="seq column"
+                                className="h-7 font-mono text-[11px]"
+                                aria-label={`${CALENDAR_GRAIN_LABELS[g]} sequence column`}
+                                onChange={(e) =>
+                                  patch({
+                                    calendar: {
+                                      ...draft.calendar!,
+                                      grains: {
+                                        ...draft.calendar!.grains,
+                                        [g]: {
+                                          ...draft.calendar!.grains[g],
+                                          seq: e.target.value,
+                                        },
+                                      },
+                                    },
+                                  })
+                                }
+                              />
+                              <Input
+                                value={draft.calendar!.grains[g].start}
+                                disabled={isShared}
+                                placeholder="start column"
+                                className="h-7 font-mono text-[11px]"
+                                aria-label={`${CALENDAR_GRAIN_LABELS[g]} start column`}
+                                onChange={(e) =>
+                                  patch({
+                                    calendar: {
+                                      ...draft.calendar!,
+                                      grains: {
+                                        ...draft.calendar!.grains,
+                                        [g]: {
+                                          ...draft.calendar!.grains[g],
+                                          start: e.target.value,
+                                        },
+                                      },
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          One row per day. Per grain: a <em>sequence</em> column (a dense integer
+                          that steps by one per period, across year boundaries) and the
+                          period&apos;s <em>start date</em> column. Map at least one grain; leave
+                          the rest blank. Replaces the start-month setting — Validate measures the
+                          table (one row per day, no gaps, sequence in date order).
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  {sourceColumns && sourceColumns.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {sourceColumns.map((c) => (
+                        <Badge key={c.name} variant="secondary" className="font-mono text-[10px]">
+                          {c.name}
+                        </Badge>
+                      ))}
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="sem-pk" className="text-xs">
-                        Primary key — the model&apos;s grain (optional)
-                      </Label>
-                      <Input
-                        id="sem-pk"
-                        value={draft.primary_key}
-                        disabled={isShared}
-                        placeholder="order_id"
-                        className="h-8 max-w-xs font-mono"
-                        onChange={(e) => patch({ primary_key: e.target.value })}
+                  )}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted-foreground">AI model</span>
+                      <BiModelSelect
+                        value={biModel}
+                        onChange={setBiModel}
+                        className="max-w-md flex-1"
                       />
-                      <p className="text-[11px] text-muted-foreground">
-                        The column that identifies one row of{" "}
-                        <code>{draft.source_table || "the source"}</code>. Validate measures that it
-                        really is unique, and join measurements use it to catch fan-out an INNER
-                        join would otherwise hide.
-                      </p>
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Fiscal year starts in</Label>
-                      <Select
-                        // A stored value of 1 IS the calendar year — show it as such.
-                        value={
-                          draft.fiscal_year_start_month && draft.fiscal_year_start_month !== 1
-                            ? String(draft.fiscal_year_start_month)
-                            : "calendar"
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={generateWithAI}
+                        disabled={generating || !sourceColumns?.length || !biModel || isShared}
+                        title={
+                          isShared
+                            ? "Shared models are read-only"
+                            : !sourceColumns?.length
+                              ? "Pick a source table first"
+                              : !biModel
+                                ? "Pick an AI model (connect a provider under Integrations)"
+                                : ""
                         }
-                        disabled={isShared || !!draft.calendar}
+                      >
+                        <Sparkles className="mr-1 h-4 w-4" />
+                        {generating ? "Generating…" : "Generate with AI"}
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Joins — relate the source table to others so dimensions and
+                metrics can span a star schema without pre-joining. */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={Link2}
+                    title="Joins"
+                    hint={
+                      <>
+                        Relate other tables to <code>{draft.source_table || "the source"}</code> so
+                        dimensions and metrics can reference their columns. Qualify column names in
+                        your SQL (e.g. <code>customers.segment</code>) once a join exists.
+                      </>
+                    }
+                  />
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {draft.joins.map((j, i) => (
+                    <div
+                      key={i}
+                      className="grid gap-2 sm:grid-cols-[96px_1fr_110px_215px_1.6fr_36px]"
+                    >
+                      <Select
+                        value={j.type ?? "left"}
                         onValueChange={(v) =>
                           patch({
-                            fiscal_year_start_month: v === "calendar" ? null : Number(v),
+                            joins: draft.joins.map((x, k) =>
+                              k === i ? { ...x, type: v as SemanticJoin["type"] } : x,
+                            ),
+                          })
+                        }
+                      >
+                        <SelectTrigger aria-label={`Join ${i + 1} type`} className="h-8">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="left">LEFT</SelectItem>
+                          <SelectItem value="inner">INNER</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        aria-label={`Join ${i + 1} table`}
+                        value={j.table}
+                        placeholder="customers"
+                        className="h-8 font-mono"
+                        onChange={(e) =>
+                          patch({
+                            joins: draft.joins.map((x, k) =>
+                              k === i ? { ...x, table: e.target.value } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <Input
+                        aria-label={`Join ${i + 1} alias (optional)`}
+                        value={j.alias ?? ""}
+                        placeholder="alias (opt.)"
+                        className="h-8 font-mono"
+                        onChange={(e) =>
+                          patch({
+                            joins: draft.joins.map((x, k) =>
+                              k === i ? { ...x, alias: e.target.value || undefined } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <Select
+                        value={j.cardinality ?? "unset"}
+                        onValueChange={(v) =>
+                          patch({
+                            joins: draft.joins.map((x, k) =>
+                              k === i
+                                ? {
+                                    ...x,
+                                    cardinality: v === "unset" ? undefined : (v as JoinCardinality),
+                                  }
+                                : x,
+                            ),
                           })
                         }
                       >
                         <SelectTrigger
-                          className="h-8 max-w-xs text-xs"
-                          aria-label="Fiscal year start month"
+                          className="h-8 text-xs"
+                          aria-label={`Join ${i + 1} cardinality`}
+                          title="How many joined rows one source row matches. Declaring 'fans out' lets the compiler refuse metrics that would double-count; Validate measures the truth either way."
                         >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="calendar">January (calendar year)</SelectItem>
-                          {MONTH_NAMES.map((name, i) =>
-                            // Starting in January IS the calendar year — one
-                            // option for it, not two spellings of the same thing.
-                            i === 0 ? null : (
-                              <SelectItem key={name} value={String(i + 1)}>
-                                {name}
-                              </SelectItem>
-                            ),
-                          )}
+                          {CARDINALITY_LABELS.map((c) => (
+                            <SelectItem key={c.value} value={c.value} className="text-xs">
+                              {c.label}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
-                      <p className="text-[11px] text-muted-foreground">
-                        Unlocks <code>fiscal_year</code>/<code>fiscal_quarter</code> rollups and
-                        fiscal windows like &ldquo;fiscal year to date&rdquo;. A fiscal year is
-                        named by the calendar year it <em>ends</em> in — with a July start, July
-                        2025 opens FY 2026.
-                      </p>
+                      <Input
+                        aria-label={`Join ${i + 1} condition`}
+                        value={j.on}
+                        placeholder="orders.customer_id = customers.id"
+                        className="h-8 font-mono"
+                        onChange={(e) =>
+                          patch({
+                            joins: draft.joins.map((x, k) =>
+                              k === i ? { ...x, on: e.target.value } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove join ${i + 1}`}
+                        onClick={() => patch({ joins: draft.joins.filter((_, k) => k !== i) })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                    <div className="space-y-2">
-                      {draft.calendar === null ? (
-                        <div className="space-y-1">
+                  ))}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isShared || draft.joins.length >= 8}
+                    onClick={() =>
+                      patch({ joins: [...draft.joins, { table: "", on: "", type: "left" }] })
+                    }
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add join
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Rollups — declared pre-aggregated tables. Routing is
+                    compile-time and provable; Validate measures each rollup
+                    against the fact table. */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={Gauge}
+                    title="Rollups (aggregate awareness)"
+                    hint={
+                      <>
+                        Point queries at a <em>pre-aggregated</em> table when it can provably answer
+                        them — a month × region summary serves month, quarter and year questions
+                        without scanning the fact table. Map the columns; anything the rollup
+                        can&apos;t prove falls back to the source, and a routed query says so in its
+                        SQL. Validate compares the rollup&apos;s totals against the source so a
+                        stale rollup is a reported drift.
+                      </>
+                    }
+                  />
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {draft.rollups.map((r, i) => {
+                    const patchRollup = (p: Partial<SemanticRollup>) =>
+                      patch({
+                        rollups: draft.rollups.map((x, k) => (k === i ? { ...x, ...p } : x)),
+                      });
+                    const dimCol = (name: string) => r.dimensions.find((d) => d.dimension === name);
+                    const metCol = (name: string) => r.metrics.find((m) => m.metric === name);
+                    const setDim = (name: string, p: { column?: string; grain?: TimeGrain }) => {
+                      const rest = r.dimensions.filter((d) => d.dimension !== name);
+                      const cur = dimCol(name) ?? { dimension: name, column: "" };
+                      const next = { ...cur, ...p };
+                      patchRollup({
+                        dimensions: next.column.trim() === "" ? rest : [...rest, next],
+                      });
+                    };
+                    const setMet = (name: string, column: string) => {
+                      const rest = r.metrics.filter((m) => m.metric !== name);
+                      patchRollup({
+                        metrics: column.trim() === "" ? rest : [...rest, { metric: name, column }],
+                      });
+                    };
+                    // Only leaf aggregations that re-aggregate are mappable;
+                    // offering avg here would bake in the avg-of-avgs lie.
+                    const mappable = draft.metrics.filter((m) =>
+                      ["sum", "count", "min", "max"].includes(m.agg),
+                    );
+                    return (
+                      <div key={i} className="space-y-2 rounded-lg border p-3">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={r.table}
+                            disabled={isShared}
+                            placeholder="sales_by_month_region"
+                            className="h-8 max-w-xs font-mono text-xs"
+                            aria-label={`Rollup ${i + 1} table`}
+                            onChange={(e) => patchRollup({ table: e.target.value })}
+                          />
+                          <span className="flex-1" />
                           <Button
                             type="button"
                             size="sm"
-                            variant="outline"
-                            className="h-7 text-xs"
+                            variant="ghost"
+                            className="h-7 text-[11px] text-muted-foreground"
                             disabled={isShared}
+                            aria-label={`Remove rollup ${i + 1}`}
                             onClick={() =>
-                              patch({
-                                calendar: emptyCalendarDraft(),
-                                fiscal_year_start_month: null,
-                              })
+                              patch({ rollups: draft.rollups.filter((_, k) => k !== i) })
                             }
                           >
-                            Use a fiscal calendar table (4-4-5 / custom periods)
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
-                          <p className="text-[11px] text-muted-foreground">
-                            For calendars month arithmetic cannot express — retail 4-4-5, 13-period,
-                            ISO weeks. One row per day; comparisons step the period&apos;s sequence
-                            number, so &ldquo;previous period&rdquo; is exact even when neighbouring
-                            periods differ in length.
-                          </p>
                         </div>
-                      ) : (
-                        <div className="space-y-2 rounded-lg border p-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium">Fiscal calendar table</span>
-                            <span className="flex-1" />
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 text-[11px] text-muted-foreground"
-                              disabled={isShared}
-                              onClick={() => patch({ calendar: null })}
-                            >
-                              Remove
-                            </Button>
-                          </div>
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            <div className="space-y-1">
-                              <Label className="text-[11px]">Table</Label>
-                              <Input
-                                value={draft.calendar.table}
-                                disabled={isShared}
-                                placeholder="fiscal_calendar"
-                                className="h-8 font-mono text-xs"
-                                aria-label="Calendar table"
-                                onChange={(e) =>
-                                  patch({
-                                    calendar: { ...draft.calendar!, table: e.target.value },
-                                  })
-                                }
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <Label className="text-[11px]">Day column</Label>
-                              <Input
-                                value={draft.calendar.dateColumn}
-                                disabled={isShared}
-                                placeholder="cal_date"
-                                className="h-8 font-mono text-xs"
-                                aria-label="Calendar day column"
-                                onChange={(e) =>
-                                  patch({
-                                    calendar: { ...draft.calendar!, dateColumn: e.target.value },
-                                  })
-                                }
-                              />
-                            </div>
-                          </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1">
-                            {CALENDAR_GRAINS.map((g) => (
-                              <div key={g} className="flex items-center gap-2">
-                                <span className="w-24 shrink-0 text-[11px] text-muted-foreground">
-                                  {CALENDAR_GRAIN_LABELS[g]}
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Dimension columns
+                            </p>
+                            {draft.dimensions.map((d) => (
+                              <div key={d.name} className="flex items-center gap-2">
+                                <span className="w-24 shrink-0 truncate font-mono text-[11px] text-muted-foreground">
+                                  {d.name}
                                 </span>
                                 <Input
-                                  value={draft.calendar!.grains[g].seq}
+                                  value={dimCol(d.name)?.column ?? ""}
                                   disabled={isShared}
-                                  placeholder="seq column"
+                                  placeholder="column (blank = not stored)"
                                   className="h-7 font-mono text-[11px]"
-                                  aria-label={`${CALENDAR_GRAIN_LABELS[g]} sequence column`}
-                                  onChange={(e) =>
-                                    patch({
-                                      calendar: {
-                                        ...draft.calendar!,
-                                        grains: {
-                                          ...draft.calendar!.grains,
-                                          [g]: {
-                                            ...draft.calendar!.grains[g],
-                                            seq: e.target.value,
-                                          },
-                                        },
-                                      },
-                                    })
-                                  }
+                                  aria-label={`Rollup ${i + 1} ${d.name} column`}
+                                  onChange={(e) => setDim(d.name, { column: e.target.value })}
                                 />
-                                <Input
-                                  value={draft.calendar!.grains[g].start}
-                                  disabled={isShared}
-                                  placeholder="start column"
-                                  className="h-7 font-mono text-[11px]"
-                                  aria-label={`${CALENDAR_GRAIN_LABELS[g]} start column`}
-                                  onChange={(e) =>
-                                    patch({
-                                      calendar: {
-                                        ...draft.calendar!,
-                                        grains: {
-                                          ...draft.calendar!.grains,
-                                          [g]: {
-                                            ...draft.calendar!.grains[g],
-                                            start: e.target.value,
-                                          },
-                                        },
-                                      },
-                                    })
-                                  }
-                                />
+                                {d.type === "time" && (
+                                  <Select
+                                    value={dimCol(d.name)?.grain ?? ""}
+                                    disabled={isShared || !dimCol(d.name)}
+                                    onValueChange={(v) => setDim(d.name, { grain: v as TimeGrain })}
+                                  >
+                                    <SelectTrigger
+                                      className="h-7 w-28 text-[11px]"
+                                      aria-label={`Rollup ${i + 1} ${d.name} stored grain`}
+                                    >
+                                      <SelectValue placeholder="stored grain" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {["day", "week", "month", "quarter", "year"].map((g) => (
+                                        <SelectItem key={g} value={g}>
+                                          {g}
+                                        </SelectItem>
+                                      ))}
+                                      {(CALENDAR_GRAINS as readonly string[])
+                                        .filter(
+                                          (g) =>
+                                            calendarToPayload(draft.calendar)?.grains[
+                                              g as CalendarGrain
+                                            ],
+                                        )
+                                        .map((g) => (
+                                          <SelectItem key={g} value={g}>
+                                            {g}
+                                          </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                  </Select>
+                                )}
                               </div>
                             ))}
                           </div>
-                          <p className="text-[11px] text-muted-foreground">
-                            One row per day. Per grain: a <em>sequence</em> column (a dense integer
-                            that steps by one per period, across year boundaries) and the
-                            period&apos;s <em>start date</em> column. Map at least one grain; leave
-                            the rest blank. Replaces the start-month setting — Validate measures the
-                            table (one row per day, no gaps, sequence in date order).
-                          </p>
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Metric columns (pre-aggregated)
+                            </p>
+                            {mappable.map((m) => (
+                              <div key={m.name} className="flex items-center gap-2">
+                                <span className="w-24 shrink-0 truncate font-mono text-[11px] text-muted-foreground">
+                                  {m.name}
+                                </span>
+                                <Input
+                                  value={metCol(m.name)?.column ?? ""}
+                                  disabled={isShared}
+                                  placeholder="column (blank = not stored)"
+                                  className="h-7 font-mono text-[11px]"
+                                  aria-label={`Rollup ${i + 1} ${m.name} column`}
+                                  onChange={(e) => setMet(m.name, e.target.value)}
+                                />
+                                <span className="w-10 shrink-0 text-[10px] text-muted-foreground">
+                                  {m.agg}
+                                </span>
+                              </div>
+                            ))}
+                            {mappable.length === 0 && (
+                              <p className="text-[11px] text-muted-foreground">
+                                No re-aggregatable metrics (sum, count, min, max) to map yet.
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </div>
-                    {sourceColumns && sourceColumns.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {sourceColumns.map((c) => (
-                          <Badge key={c.name} variant="secondary" className="font-mono text-[10px]">
-                            {c.name}
-                          </Badge>
-                        ))}
+                        <p className="text-[11px] text-muted-foreground">
+                          A time dimension needs its <em>stored grain</em> — a month store serves
+                          month/quarter/year queries; day serves everything. <em>avg</em> and{" "}
+                          <em>count_distinct</em> never route (an avg of avgs answers a different
+                          question) — store sum and count and derive the ratio.
+                        </p>
                       </div>
-                    )}
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-muted-foreground">AI model</span>
-                        <BiModelSelect
-                          value={biModel}
-                          onChange={setBiModel}
-                          className="max-w-md flex-1"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={generateWithAI}
-                          disabled={generating || !sourceColumns?.length || !biModel || isShared}
-                          title={
-                            isShared
-                              ? "Shared models are read-only"
-                              : !sourceColumns?.length
-                                ? "Pick a source table first"
-                                : !biModel
-                                  ? "Pick an AI model (connect a provider under Integrations)"
-                                  : ""
-                          }
-                        >
-                          <Sparkles className="mr-1 h-4 w-4" />
-                          {generating ? "Generating…" : "Generate with AI"}
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                    );
+                  })}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isShared || draft.rollups.length >= MAX_ROLLUPS}
+                    onClick={() =>
+                      patch({
+                        rollups: [...draft.rollups, { table: "", dimensions: [], metrics: [] }],
+                      })
+                    }
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add rollup
+                  </Button>
+                </CardContent>
+              </Card>
 
-                {/* Joins — relate the source table to others so dimensions and
-                metrics can span a star schema without pre-joining. */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={Link2}
-                      title="Joins"
-                      hint={
-                        <>
-                          Relate other tables to <code>{draft.source_table || "the source"}</code>{" "}
-                          so dimensions and metrics can reference their columns. Qualify column
-                          names in your SQL (e.g. <code>customers.segment</code>) once a join
-                          exists.
-                        </>
-                      }
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {draft.joins.map((j, i) => (
-                      <div
-                        key={i}
-                        className="grid gap-2 sm:grid-cols-[96px_1fr_110px_215px_1.6fr_36px]"
-                      >
-                        <Select
-                          value={j.type ?? "left"}
-                          onValueChange={(v) =>
-                            patch({
-                              joins: draft.joins.map((x, k) =>
-                                k === i ? { ...x, type: v as SemanticJoin["type"] } : x,
-                              ),
-                            })
-                          }
-                        >
-                          <SelectTrigger aria-label={`Join ${i + 1} type`} className="h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="left">LEFT</SelectItem>
-                            <SelectItem value="inner">INNER</SelectItem>
-                          </SelectContent>
-                        </Select>
+              {/* Parameters — {{tokens}} usable in dimension/metric SQL.
+                    Defaults are REQUIRED so Validate, assertions and scheduled
+                    refreshes can always compile without a caller. */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={SlidersHorizontal}
+                    title="Parameters"
+                    hint={
+                      <>
+                        Named values your SQL references as{" "}
+                        <code>
+                          {"{{"}name{"}}"}
+                        </code>{" "}
+                        — e.g. a commission rate or a status filter. A dimension&apos;s or
+                        metric&apos;s Insert menu on the Fields tab lists them. Callers (the runner,
+                        agents, dashboards) may override them per query; the default applies
+                        otherwise. Not allowed in join conditions.
+                      </>
+                    }
+                  />
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {draft.parameters.map((p, i) => {
+                    const patchParam = (u: Partial<SemanticParameter>) =>
+                      patch({
+                        parameters: draft.parameters.map((x, k) => (k === i ? { ...x, ...u } : x)),
+                      });
+                    return (
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_110px_120px_1.4fr_36px]">
                         <Input
-                          aria-label={`Join ${i + 1} table`}
-                          value={j.table}
-                          placeholder="customers"
-                          className="h-8 font-mono"
-                          onChange={(e) =>
-                            patch({
-                              joins: draft.joins.map((x, k) =>
-                                k === i ? { ...x, table: e.target.value } : x,
-                              ),
-                            })
-                          }
-                        />
-                        <Input
-                          aria-label={`Join ${i + 1} alias (optional)`}
-                          value={j.alias ?? ""}
-                          placeholder="alias (opt.)"
-                          className="h-8 font-mono"
-                          onChange={(e) =>
-                            patch({
-                              joins: draft.joins.map((x, k) =>
-                                k === i ? { ...x, alias: e.target.value || undefined } : x,
-                              ),
-                            })
-                          }
+                          value={p.name}
+                          placeholder="min_amount"
+                          aria-label={`Parameter ${i + 1} name`}
+                          className="h-8 font-mono text-xs"
+                          disabled={isShared}
+                          onChange={(e) => patchParam({ name: slug(e.target.value) })}
                         />
                         <Select
-                          value={j.cardinality ?? "unset"}
+                          value={p.type}
+                          disabled={isShared}
                           onValueChange={(v) =>
-                            patch({
-                              joins: draft.joins.map((x, k) =>
-                                k === i
-                                  ? {
-                                      ...x,
-                                      cardinality:
-                                        v === "unset" ? undefined : (v as JoinCardinality),
-                                    }
-                                  : x,
-                              ),
-                            })
+                            patchParam({ type: v as SemanticParameter["type"] })
                           }
                         >
                           <SelectTrigger
                             className="h-8 text-xs"
-                            aria-label={`Join ${i + 1} cardinality`}
-                            title="How many joined rows one source row matches. Declaring 'fans out' lets the compiler refuse metrics that would double-count; Validate measures the truth either way."
+                            aria-label={`Parameter ${i + 1} type`}
                           >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {CARDINALITY_LABELS.map((c) => (
-                              <SelectItem key={c.value} value={c.value} className="text-xs">
-                                {c.label}
-                              </SelectItem>
-                            ))}
+                            <SelectItem value="number">number</SelectItem>
+                            <SelectItem value="string">string</SelectItem>
                           </SelectContent>
                         </Select>
                         <Input
-                          aria-label={`Join ${i + 1} condition`}
-                          value={j.on}
-                          placeholder="orders.customer_id = customers.id"
-                          className="h-8 font-mono"
+                          value={String(p.default ?? "")}
+                          placeholder="default (required)"
+                          aria-label={`Parameter ${i + 1} default`}
+                          className="h-8 font-mono text-xs"
+                          disabled={isShared}
+                          type={p.type === "number" ? "number" : "text"}
                           onChange={(e) =>
-                            patch({
-                              joins: draft.joins.map((x, k) =>
-                                k === i ? { ...x, on: e.target.value } : x,
-                              ),
+                            patchParam({
+                              default:
+                                p.type === "number" && e.target.value !== ""
+                                  ? Number(e.target.value)
+                                  : e.target.value,
+                            })
+                          }
+                        />
+                        <Input
+                          value={p.description ?? ""}
+                          placeholder="what it means (agents read this)"
+                          aria-label={`Parameter ${i + 1} description`}
+                          className="h-8 text-xs"
+                          disabled={isShared}
+                          onChange={(e) => patchParam({ description: e.target.value || undefined })}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          aria-label={`Remove parameter ${i + 1}`}
+                          disabled={isShared}
+                          onClick={() =>
+                            patch({ parameters: draft.parameters.filter((_, k) => k !== i) })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isShared || draft.parameters.length >= 8}
+                    onClick={() =>
+                      patch({
+                        parameters: [...draft.parameters, { name: "", type: "number", default: 0 }],
+                      })
+                    }
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add parameter
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Hierarchies — named drill paths agents and BI follow.
+                    Validate refuses unknown or duplicate levels. */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={Network}
+                    title="Hierarchies"
+                    hint={
+                      <>
+                        Ordered drill paths over existing dimensions — e.g.{" "}
+                        <code>region → country → city</code>. Agents use them to answer &ldquo;break
+                        that down&rdquo; with the next level instead of guessing.
+                      </>
+                    }
+                  />
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {draft.hierarchies.map((h, i) => {
+                    const patchHierarchy = (u: Partial<SemanticHierarchy>) =>
+                      patch({
+                        hierarchies: draft.hierarchies.map((x, k) =>
+                          k === i ? { ...x, ...u } : x,
+                        ),
+                      });
+                    return (
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2.2fr_36px]">
+                        <Input
+                          value={h.name}
+                          placeholder="geography"
+                          aria-label={`Hierarchy ${i + 1} name`}
+                          className="h-8 font-mono text-xs"
+                          disabled={isShared}
+                          onChange={(e) => patchHierarchy({ name: slug(e.target.value) })}
+                        />
+                        <Input
+                          defaultValue={h.levels.join(", ")}
+                          placeholder="region, country, city — broadest first"
+                          aria-label={`Hierarchy ${i + 1} levels`}
+                          title="Comma-separated dimension names, broadest level first."
+                          className="h-8 font-mono text-xs"
+                          disabled={isShared}
+                          onBlur={(e) =>
+                            patchHierarchy({
+                              levels: e.target.value
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean),
                             })
                           }
                         />
@@ -2193,1687 +2699,1286 @@ function SemanticsPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          aria-label={`Remove join ${i + 1}`}
-                          onClick={() => patch({ joins: draft.joins.filter((_, k) => k !== i) })}
+                          aria-label={`Remove hierarchy ${i + 1}`}
+                          disabled={isShared}
+                          onClick={() =>
+                            patch({ hierarchies: draft.hierarchies.filter((_, k) => k !== i) })
+                          }
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isShared || draft.joins.length >= 8}
-                      onClick={() =>
-                        patch({ joins: [...draft.joins, { table: "", on: "", type: "left" }] })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Add join
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Rollups — declared pre-aggregated tables. Routing is
-                    compile-time and provable; Validate measures each rollup
-                    against the fact table. */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={Gauge}
-                      title="Rollups (aggregate awareness)"
-                      hint={
-                        <>
-                          Point queries at a <em>pre-aggregated</em> table when it can provably
-                          answer them — a month × region summary serves month, quarter and year
-                          questions without scanning the fact table. Map the columns; anything the
-                          rollup can&apos;t prove falls back to the source, and a routed query says
-                          so in its SQL. Validate compares the rollup&apos;s totals against the
-                          source so a stale rollup is a reported drift.
-                        </>
-                      }
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {draft.rollups.map((r, i) => {
-                      const patchRollup = (p: Partial<SemanticRollup>) =>
-                        patch({
-                          rollups: draft.rollups.map((x, k) => (k === i ? { ...x, ...p } : x)),
-                        });
-                      const dimCol = (name: string) =>
-                        r.dimensions.find((d) => d.dimension === name);
-                      const metCol = (name: string) => r.metrics.find((m) => m.metric === name);
-                      const setDim = (name: string, p: { column?: string; grain?: TimeGrain }) => {
-                        const rest = r.dimensions.filter((d) => d.dimension !== name);
-                        const cur = dimCol(name) ?? { dimension: name, column: "" };
-                        const next = { ...cur, ...p };
-                        patchRollup({
-                          dimensions: next.column.trim() === "" ? rest : [...rest, next],
-                        });
-                      };
-                      const setMet = (name: string, column: string) => {
-                        const rest = r.metrics.filter((m) => m.metric !== name);
-                        patchRollup({
-                          metrics:
-                            column.trim() === "" ? rest : [...rest, { metric: name, column }],
-                        });
-                      };
-                      // Only leaf aggregations that re-aggregate are mappable;
-                      // offering avg here would bake in the avg-of-avgs lie.
-                      const mappable = draft.metrics.filter((m) =>
-                        ["sum", "count", "min", "max"].includes(m.agg),
-                      );
-                      return (
-                        <div key={i} className="space-y-2 rounded-lg border p-3">
-                          <div className="flex items-center gap-2">
-                            <Input
-                              value={r.table}
-                              disabled={isShared}
-                              placeholder="sales_by_month_region"
-                              className="h-8 max-w-xs font-mono text-xs"
-                              aria-label={`Rollup ${i + 1} table`}
-                              onChange={(e) => patchRollup({ table: e.target.value })}
-                            />
-                            <span className="flex-1" />
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 text-[11px] text-muted-foreground"
-                              disabled={isShared}
-                              aria-label={`Remove rollup ${i + 1}`}
-                              onClick={() =>
-                                patch({ rollups: draft.rollups.filter((_, k) => k !== i) })
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1">
-                              <p className="text-[11px] font-medium text-muted-foreground">
-                                Dimension columns
-                              </p>
-                              {draft.dimensions.map((d) => (
-                                <div key={d.name} className="flex items-center gap-2">
-                                  <span className="w-24 shrink-0 truncate font-mono text-[11px] text-muted-foreground">
-                                    {d.name}
-                                  </span>
-                                  <Input
-                                    value={dimCol(d.name)?.column ?? ""}
-                                    disabled={isShared}
-                                    placeholder="column (blank = not stored)"
-                                    className="h-7 font-mono text-[11px]"
-                                    aria-label={`Rollup ${i + 1} ${d.name} column`}
-                                    onChange={(e) => setDim(d.name, { column: e.target.value })}
-                                  />
-                                  {d.type === "time" && (
-                                    <Select
-                                      value={dimCol(d.name)?.grain ?? ""}
-                                      disabled={isShared || !dimCol(d.name)}
-                                      onValueChange={(v) =>
-                                        setDim(d.name, { grain: v as TimeGrain })
-                                      }
-                                    >
-                                      <SelectTrigger
-                                        className="h-7 w-28 text-[11px]"
-                                        aria-label={`Rollup ${i + 1} ${d.name} stored grain`}
-                                      >
-                                        <SelectValue placeholder="stored grain" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {["day", "week", "month", "quarter", "year"].map((g) => (
-                                          <SelectItem key={g} value={g}>
-                                            {g}
-                                          </SelectItem>
-                                        ))}
-                                        {(CALENDAR_GRAINS as readonly string[])
-                                          .filter(
-                                            (g) =>
-                                              calendarToPayload(draft.calendar)?.grains[
-                                                g as CalendarGrain
-                                              ],
-                                          )
-                                          .map((g) => (
-                                            <SelectItem key={g} value={g}>
-                                              {g}
-                                            </SelectItem>
-                                          ))}
-                                      </SelectContent>
-                                    </Select>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                            <div className="space-y-1">
-                              <p className="text-[11px] font-medium text-muted-foreground">
-                                Metric columns (pre-aggregated)
-                              </p>
-                              {mappable.map((m) => (
-                                <div key={m.name} className="flex items-center gap-2">
-                                  <span className="w-24 shrink-0 truncate font-mono text-[11px] text-muted-foreground">
-                                    {m.name}
-                                  </span>
-                                  <Input
-                                    value={metCol(m.name)?.column ?? ""}
-                                    disabled={isShared}
-                                    placeholder="column (blank = not stored)"
-                                    className="h-7 font-mono text-[11px]"
-                                    aria-label={`Rollup ${i + 1} ${m.name} column`}
-                                    onChange={(e) => setMet(m.name, e.target.value)}
-                                  />
-                                  <span className="w-10 shrink-0 text-[10px] text-muted-foreground">
-                                    {m.agg}
-                                  </span>
-                                </div>
-                              ))}
-                              {mappable.length === 0 && (
-                                <p className="text-[11px] text-muted-foreground">
-                                  No re-aggregatable metrics (sum, count, min, max) to map yet.
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <p className="text-[11px] text-muted-foreground">
-                            A time dimension needs its <em>stored grain</em> — a month store serves
-                            month/quarter/year queries; day serves everything. <em>avg</em> and{" "}
-                            <em>count_distinct</em> never route (an avg of avgs answers a different
-                            question) — store sum and count and derive the ratio.
-                          </p>
-                        </div>
-                      );
-                    })}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isShared || draft.rollups.length >= MAX_ROLLUPS}
-                      onClick={() =>
-                        patch({
-                          rollups: [...draft.rollups, { table: "", dimensions: [], metrics: [] }],
-                        })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Add rollup
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Parameters — {{tokens}} usable in dimension/metric SQL.
-                    Defaults are REQUIRED so Validate, assertions and scheduled
-                    refreshes can always compile without a caller. */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={SlidersHorizontal}
-                      title="Parameters"
-                      hint={
-                        <>
-                          Named values your SQL references as{" "}
-                          <code>
-                            {"{{"}name{"}}"}
-                          </code>{" "}
-                          — e.g. a commission rate or a status filter. A dimension&apos;s or
-                          metric&apos;s Insert menu on the Fields tab lists them. Callers (the
-                          runner, agents, dashboards) may override them per query; the default
-                          applies otherwise. Not allowed in join conditions.
-                        </>
-                      }
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {draft.parameters.map((p, i) => {
-                      const patchParam = (u: Partial<SemanticParameter>) =>
-                        patch({
-                          parameters: draft.parameters.map((x, k) =>
-                            k === i ? { ...x, ...u } : x,
-                          ),
-                        });
-                      return (
-                        <div
-                          key={i}
-                          className="grid gap-2 sm:grid-cols-[1fr_110px_120px_1.4fr_36px]"
-                        >
-                          <Input
-                            value={p.name}
-                            placeholder="min_amount"
-                            aria-label={`Parameter ${i + 1} name`}
-                            className="h-8 font-mono text-xs"
-                            disabled={isShared}
-                            onChange={(e) => patchParam({ name: slug(e.target.value) })}
-                          />
-                          <Select
-                            value={p.type}
-                            disabled={isShared}
-                            onValueChange={(v) =>
-                              patchParam({ type: v as SemanticParameter["type"] })
-                            }
-                          >
-                            <SelectTrigger
-                              className="h-8 text-xs"
-                              aria-label={`Parameter ${i + 1} type`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="number">number</SelectItem>
-                              <SelectItem value="string">string</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <Input
-                            value={String(p.default ?? "")}
-                            placeholder="default (required)"
-                            aria-label={`Parameter ${i + 1} default`}
-                            className="h-8 font-mono text-xs"
-                            disabled={isShared}
-                            type={p.type === "number" ? "number" : "text"}
-                            onChange={(e) =>
-                              patchParam({
-                                default:
-                                  p.type === "number" && e.target.value !== ""
-                                    ? Number(e.target.value)
-                                    : e.target.value,
-                              })
-                            }
-                          />
-                          <Input
-                            value={p.description ?? ""}
-                            placeholder="what it means (agents read this)"
-                            aria-label={`Parameter ${i + 1} description`}
-                            className="h-8 text-xs"
-                            disabled={isShared}
-                            onChange={(e) =>
-                              patchParam({ description: e.target.value || undefined })
-                            }
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            aria-label={`Remove parameter ${i + 1}`}
-                            disabled={isShared}
-                            onClick={() =>
-                              patch({ parameters: draft.parameters.filter((_, k) => k !== i) })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      );
-                    })}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isShared || draft.parameters.length >= 8}
-                      onClick={() =>
-                        patch({
-                          parameters: [
-                            ...draft.parameters,
-                            { name: "", type: "number", default: 0 },
-                          ],
-                        })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Add parameter
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Hierarchies — named drill paths agents and BI follow.
-                    Validate refuses unknown or duplicate levels. */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={Network}
-                      title="Hierarchies"
-                      hint={
-                        <>
-                          Ordered drill paths over existing dimensions — e.g.{" "}
-                          <code>region → country → city</code>. Agents use them to answer
-                          &ldquo;break that down&rdquo; with the next level instead of guessing.
-                        </>
-                      }
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {draft.hierarchies.map((h, i) => {
-                      const patchHierarchy = (u: Partial<SemanticHierarchy>) =>
-                        patch({
-                          hierarchies: draft.hierarchies.map((x, k) =>
-                            k === i ? { ...x, ...u } : x,
-                          ),
-                        });
-                      return (
-                        <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2.2fr_36px]">
-                          <Input
-                            value={h.name}
-                            placeholder="geography"
-                            aria-label={`Hierarchy ${i + 1} name`}
-                            className="h-8 font-mono text-xs"
-                            disabled={isShared}
-                            onChange={(e) => patchHierarchy({ name: slug(e.target.value) })}
-                          />
-                          <Input
-                            defaultValue={h.levels.join(", ")}
-                            placeholder="region, country, city — broadest first"
-                            aria-label={`Hierarchy ${i + 1} levels`}
-                            title="Comma-separated dimension names, broadest level first."
-                            className="h-8 font-mono text-xs"
-                            disabled={isShared}
-                            onBlur={(e) =>
-                              patchHierarchy({
-                                levels: e.target.value
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .filter(Boolean),
-                              })
-                            }
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            aria-label={`Remove hierarchy ${i + 1}`}
-                            disabled={isShared}
-                            onClick={() =>
-                              patch({ hierarchies: draft.hierarchies.filter((_, k) => k !== i) })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      );
-                    })}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isShared || draft.hierarchies.length >= 8}
-                      onClick={() =>
-                        patch({
-                          hierarchies: [...draft.hierarchies, { name: "", levels: [] }],
-                        })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Add hierarchy
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* Assertions — pinned numbers Validate re-computes. This is
-                    the difference between "the SQL runs" and "revenue still
-                    means what the board was told". */}
-                <Card>
-                  <CardHeader className="pb-3">
-                    <SectionTitle
-                      icon={Target}
-                      title="Assertions"
-                      hint={
-                        <>
-                          Pin a metric&apos;s value under fixed filters. Every{" "}
-                          <strong>Validate</strong> re-computes it and fails if a definition edit
-                          (or a data change) moves a number someone signed off. Use absolute date
-                          ranges — a relative window would drift stale on its own.
-                        </>
-                      }
-                    />
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {draft.assertions.map((a, i) => {
-                      const patchAssertion = (p: Partial<MetricAssertion>) =>
-                        patch({
-                          assertions: draft.assertions.map((x, k) =>
-                            k === i ? { ...x, ...p } : x,
-                          ),
-                        });
-                      return (
-                        <div key={i} className="space-y-2 rounded-md border border-border p-2.5">
-                          <div className="grid gap-2 sm:grid-cols-[1.2fr_130px_130px_1fr_36px]">
-                            <Select
-                              value={a.metric || undefined}
-                              onValueChange={(v) => patchAssertion({ metric: v })}
-                            >
-                              <SelectTrigger
-                                className="h-8 text-xs"
-                                aria-label={`Assertion metric (row ${i + 1})`}
-                              >
-                                <SelectValue placeholder="metric…" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {draft.metrics.map((m) => (
-                                  <SelectItem key={m.name} value={m.name}>
-                                    {m.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <Input
-                              className="h-8 font-mono text-xs"
-                              type="number"
-                              placeholder="expected"
-                              aria-label={`Expected value (row ${i + 1})`}
-                              value={Number.isFinite(a.expected) ? String(a.expected) : ""}
-                              onChange={(e) => patchAssertion({ expected: Number(e.target.value) })}
-                            />
-                            <Input
-                              className="h-8 font-mono text-xs"
-                              type="number"
-                              min={0}
-                              placeholder="tolerance (opt.)"
-                              aria-label={`Tolerance (row ${i + 1})`}
-                              value={a.tolerance ?? ""}
-                              onChange={(e) =>
-                                patchAssertion({
-                                  tolerance:
-                                    e.target.value === "" ? undefined : Number(e.target.value),
-                                })
-                              }
-                            />
-                            <Input
-                              className="h-8 text-xs"
-                              placeholder='label, e.g. "Q1-2025 board deck"'
-                              aria-label={`Assertion label (row ${i + 1})`}
-                              value={a.label ?? ""}
-                              onChange={(e) =>
-                                patchAssertion({ label: e.target.value || undefined })
-                              }
-                            />
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              aria-label={`Remove assertion ${i + 1}`}
-                              disabled={isShared}
-                              onClick={() =>
-                                patch({
-                                  assertions: draft.assertions.filter((_, k) => k !== i),
-                                })
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-
-                          {/* Absolute filters pinning the window/slice. */}
-                          {(a.filters ?? []).map((f, fi) => {
-                            const isList = f.op === "in" || f.op === "not_in";
-                            const patchF = (p: Partial<SemanticFilter>) =>
-                              patchAssertion({
-                                filters: (a.filters ?? []).map((x, k) =>
-                                  k === fi ? ({ ...x, ...p } as SemanticFilter) : x,
-                                ),
-                              });
-                            return (
-                              <div
-                                key={fi}
-                                className="grid gap-2 sm:grid-cols-[1.2fr_110px_1.4fr_32px]"
-                              >
-                                <Select
-                                  value={f.field || undefined}
-                                  onValueChange={(v) => patchF({ field: v })}
-                                >
-                                  <SelectTrigger
-                                    aria-label={`Assertion filter ${fi + 1} field`}
-                                    className="h-7 text-xs"
-                                  >
-                                    <SelectValue placeholder="field…" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {draft.dimensions.map((d) => (
-                                      <SelectItem key={d.name} value={d.name}>
-                                        {d.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <Select
-                                  value={f.op}
-                                  onValueChange={(v) => patchF({ op: v as FilterOp })}
-                                >
-                                  <SelectTrigger
-                                    aria-label={`Assertion filter ${fi + 1} operator`}
-                                    className="h-7 text-xs"
-                                  >
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {/* Absolute ops only — the server refuses
-                                        relative windows in assertions. */}
-                                    {FILTER_OPS.map((op) => (
-                                      <SelectItem key={op} value={op}>
-                                        {op}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <Input
-                                  aria-label={`Assertion filter ${fi + 1} value`}
-                                  className="h-7 font-mono text-xs"
-                                  placeholder={isList ? "a, b, c" : "value"}
-                                  value={
-                                    Array.isArray(f.value)
-                                      ? f.value.join(", ")
-                                      : String(f.value ?? "")
-                                  }
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    if (isList) {
-                                      patchF({
-                                        value: raw
-                                          .split(",")
-                                          .map((s) => s.trim())
-                                          .filter(Boolean),
-                                      });
-                                    } else {
-                                      const n = Number(raw);
-                                      patchF({
-                                        value: raw !== "" && Number.isFinite(n) ? n : raw,
-                                      });
-                                    }
-                                  }}
-                                />
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                  aria-label={`Remove assertion filter ${fi + 1}`}
-                                  onClick={() =>
-                                    patchAssertion({
-                                      filters: (a.filters ?? []).filter((_, k) => k !== fi),
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            );
-                          })}
-                          <div className="flex items-center gap-2">
-                            <Button
-                              aria-label={`Add Filter to ${a.label || `assertion ${i + 1}`}`}
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-xs"
-                              disabled={isShared || draft.dimensions.length === 0}
-                              onClick={() =>
-                                patchAssertion({
-                                  filters: [
-                                    ...(a.filters ?? []),
-                                    {
-                                      field: draft.dimensions[0]?.name ?? "",
-                                      op: "=",
-                                      value: "",
-                                    },
-                                  ],
-                                })
-                              }
-                            >
-                              <Plus className="mr-1 h-3 w-3" /> Filter
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 px-2 text-xs"
-                              aria-label={`${pinning === i ? "Pinning…" : "Pin current value"} of ${a.label || `assertion ${i + 1}`}`}
-                              disabled={isShared || pinning === i || !a.metric}
-                              title={
-                                !draft.id
-                                  ? "Save the model first — pinning runs the real query"
-                                  : "Compute the metric now and record the result as the expected value. Confirm it against a trusted reference before relying on it."
-                              }
-                              onClick={() => void pinAssertion(i)}
-                            >
-                              {pinning === i ? "Pinning…" : "Pin current value"}
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={
-                        isShared || draft.metrics.length === 0 || draft.assertions.length >= 50
-                      }
-                      title={
-                        draft.metrics.length === 0 ? "Define a metric first" : "Add an assertion"
-                      }
-                      onClick={() =>
-                        patch({
-                          assertions: [
-                            ...draft.assertions,
-                            { metric: draft.metrics[0]?.name ?? "", expected: 0 },
-                          ],
-                        })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Add assertion
-                    </Button>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              {/* Fields — the work this page exists for. Side by side at wide
-                widths so dimensions and metrics are both on screen; each
-                column scrolls on its own so a long list of one cannot push
-                the other off the page. */}
-              <TabsContent value="fields">
-                <div className="grid items-start gap-4 xl:grid-cols-2">
-                  <FieldSection
-                    title="Dimensions"
-                    tone="sky"
-                    hint="How you slice — a column or SQL expression."
-                    count={draft.dimensions.length}
-                    icon={Layers}
-                    cols={selectedSource?.columns.map((c) => c.name) ?? []}
-                    disabled={isShared}
-                    onAddFromColumn={addDimFromColumn}
-                    onAddBlank={() =>
+                    );
+                  })}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isShared || draft.hierarchies.length >= 8}
+                    onClick={() =>
                       patch({
-                        dimensions: [
-                          ...draft.dimensions,
-                          { name: "", sql: "", type: "categorical" },
-                        ],
+                        hierarchies: [...draft.hierarchies, { name: "", levels: [] }],
                       })
                     }
                   >
-                    <FieldColumnHeader
-                      cols={[
-                        { label: "Field name", className: "min-w-32 flex-1" },
-                        { label: "SQL expression", className: "flex-[1.4]" },
-                        { label: "Type", className: "w-[120px] shrink-0" },
-                      ]}
-                    />
-                    {draft.dimensions.map((d, i) => (
-                      <div
-                        key={i}
-                        className="space-y-1.5 rounded-lg border border-transparent p-1.5 transition-colors hover:border-border/60 hover:bg-muted/30"
-                      >
-                        <div className="@container/row flex flex-wrap items-center gap-2">
-                          <Input
-                            value={d.name}
-                            placeholder="region"
-                            aria-label={`Dimension name (row ${i + 1})`}
-                            className="order-1 h-8 min-w-32 flex-1 font-mono"
-                            onChange={(e) =>
-                              patch({
-                                dimensions: draft.dimensions.map((x, j) =>
-                                  j === i ? { ...x, name: e.target.value } : x,
-                                ),
-                              })
-                            }
-                          />
-                          <SqlFragmentInput
-                            value={d.sql}
-                            placeholder={'"Region"'}
-                            ariaLabel="Dimension SQL expression"
-                            tokens={fragmentTokens}
-                            menuAriaLabel="Insert a column or parameter into the dimension SQL"
-                            emptyNote={FRAGMENT_MENU_NOTE}
-                            className="order-4 w-full basis-full @[30rem]/row:order-2 @[30rem]/row:w-auto @[30rem]/row:flex-[1.4] @[30rem]/row:basis-auto"
-                            onChange={(sql) =>
-                              patch({
-                                dimensions: draft.dimensions.map((x, j) =>
-                                  j === i ? { ...x, sql } : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Select
-                            value={d.type ?? "categorical"}
-                            onValueChange={(v) =>
-                              patch({
-                                dimensions: draft.dimensions.map((x, j) =>
-                                  j === i ? { ...x, type: v as SemanticDimension["type"] } : x,
-                                ),
-                              })
-                            }
-                          >
-                            <SelectTrigger
-                              className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[120px]"
-                              aria-label={`Dimension type (row ${i + 1})`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {["categorical", "time", "number", "boolean"].map((t) => (
-                                <SelectItem key={t} value={t}>
-                                  {t}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            aria-expanded={openDetails.has(`d-${i}`)}
-                            variant="ghost"
-                            size="icon"
-                            className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`d-${i}`) ? "text-primary" : "text-muted-foreground"}`}
-                            aria-label={`Agent details for dimension ${d.name || i + 1}`}
-                            title="Label, description and synonyms — what agents read"
-                            onClick={() => toggleDetails(`d-${i}`)}
-                          >
-                            <SquarePen className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="order-3 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive @[30rem]/row:order-5"
-                            aria-label={`Remove dimension ${d.name || i + 1}`}
-                            onClick={() =>
-                              patch({ dimensions: draft.dimensions.filter((_, j) => j !== i) })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        {openDetails.has(`d-${i}`) && (
-                          <div className="space-y-1.5 rounded-md border border-dashed border-border p-2">
-                            <div className="grid gap-1.5 sm:grid-cols-2">
-                              <Input
-                                value={d.label ?? ""}
-                                placeholder="Label, e.g. Region"
-                                aria-label={`Dimension ${d.name || i + 1} label`}
-                                className="h-7 text-xs"
-                                onChange={(e) =>
-                                  patch({
-                                    dimensions: draft.dimensions.map((x, j) =>
-                                      j === i ? { ...x, label: e.target.value || undefined } : x,
-                                    ),
-                                  })
-                                }
-                              />
-                              <Input
-                                defaultValue={(d.synonyms ?? []).join(", ")}
-                                placeholder="Synonyms, comma-separated — e.g. area, territory"
-                                aria-label={`Dimension ${d.name || i + 1} synonyms`}
-                                title="Business words that mean this field. Agents see them, and metric_query resolves them to this field."
-                                className="h-7 text-xs"
-                                onBlur={(e) =>
-                                  patch({
-                                    dimensions: draft.dimensions.map((x, j) =>
-                                      j === i
-                                        ? { ...x, synonyms: parseSynonyms(e.target.value) }
-                                        : x,
-                                    ),
-                                  })
-                                }
-                              />
-                            </div>
-                            <Input
-                              value={d.description ?? ""}
-                              placeholder="Description agents read — what this slice means, what it excludes"
-                              aria-label={`Dimension ${d.name || i + 1} description`}
-                              className="h-7 text-xs"
-                              onChange={(e) =>
-                                patch({
-                                  dimensions: draft.dimensions.map((x, j) =>
-                                    j === i
-                                      ? { ...x, description: e.target.value || undefined }
-                                      : x,
-                                  ),
-                                })
-                              }
-                            />
-                            {d.values && d.values.length > 0 && (
-                              <p className="text-[11px] text-muted-foreground">
-                                Sampled values (measured by Validate):{" "}
-                                <span className="font-mono">{d.values.join(" | ")}</span>
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </FieldSection>
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add hierarchy
+                  </Button>
+                </CardContent>
+              </Card>
 
-                  {/* Metrics */}
-                  <FieldSection
-                    title="Metrics"
-                    tone="emerald"
-                    hint="What you measure — an aggregation over a column."
-                    count={draft.metrics.length}
-                    icon={Sigma}
-                    cols={selectedSource?.columns.map((c) => c.name) ?? []}
-                    disabled={isShared}
-                    onAddFromColumn={addMetricFromColumn}
-                    onAddBlank={() =>
-                      patch({ metrics: [...draft.metrics, { name: "", agg: "sum", sql: "" }] })
+              {/* Assertions — pinned numbers Validate re-computes. This is
+                    the difference between "the SQL runs" and "revenue still
+                    means what the board was told". */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <SectionTitle
+                    icon={Target}
+                    title="Assertions"
+                    hint={
+                      <>
+                        Pin a metric&apos;s value under fixed filters. Every{" "}
+                        <strong>Validate</strong> re-computes it and fails if a definition edit (or
+                        a data change) moves a number someone signed off. Use absolute date ranges —
+                        a relative window would drift stale on its own.
+                      </>
                     }
-                  >
-                    <FieldColumnHeader
-                      cols={[
-                        { label: "Metric name", className: "min-w-32 flex-1" },
-                        { label: "SQL expression", className: "flex-[1.3]" },
-                        { label: "Aggregation", className: "w-[130px] shrink-0" },
-                      ]}
-                    />
-                    {draft.metrics.map((m, i) => (
-                      <div
-                        key={i}
-                        className="space-y-1.5 rounded-lg border border-transparent p-1.5 transition-colors hover:border-border/60 hover:bg-muted/30"
-                      >
-                        <div className="@container/row flex flex-wrap items-center gap-2">
-                          <Input
-                            value={m.name}
-                            placeholder="revenue"
-                            aria-label={`Metric name (row ${i + 1})`}
-                            className="order-1 h-8 min-w-32 flex-1 font-mono"
-                            onChange={(e) =>
-                              patch({
-                                metrics: draft.metrics.map((x, j) =>
-                                  j === i ? { ...x, name: e.target.value } : x,
-                                ),
-                              })
-                            }
-                          />
+                  />
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {draft.assertions.map((a, i) => {
+                    const patchAssertion = (p: Partial<MetricAssertion>) =>
+                      patch({
+                        assertions: draft.assertions.map((x, k) => (k === i ? { ...x, ...p } : x)),
+                      });
+                    return (
+                      <div key={i} className="space-y-2 rounded-md border border-border p-2.5">
+                        <div className="grid gap-2 sm:grid-cols-[1.2fr_130px_130px_1fr_36px]">
                           <Select
-                            value={m.agg}
-                            onValueChange={(v) =>
-                              patch({
-                                metrics: draft.metrics.map((x, j) =>
-                                  j === i ? { ...x, agg: v as MetricAgg } : x,
-                                ),
-                              })
-                            }
+                            value={a.metric || undefined}
+                            onValueChange={(v) => patchAssertion({ metric: v })}
                           >
                             <SelectTrigger
-                              className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[130px]"
-                              aria-label={`Aggregation (row ${i + 1})`}
+                              className="h-8 text-xs"
+                              aria-label={`Assertion metric (row ${i + 1})`}
                             >
-                              <SelectValue />
+                              <SelectValue placeholder="metric…" />
                             </SelectTrigger>
                             <SelectContent>
-                              {AGGS.map((a) => (
-                                <SelectItem key={a} value={a}>
-                                  {a}
+                              {draft.metrics.map((m) => (
+                                <SelectItem key={m.name} value={m.name}>
+                                  {m.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                          <SqlFragmentInput
-                            value={m.sql ?? ""}
-                            placeholder={
-                              m.agg === "count"
-                                ? "(optional)"
-                                : m.agg === "derived"
-                                  ? "{revenue} / NULLIF({orders}, 0)"
-                                  : '"Amount"'
-                            }
-                            title={
-                              m.agg === "derived"
-                                ? "Formula over other metrics — reference them as {metric_name}"
-                                : undefined
-                            }
-                            ariaLabel="Metric SQL expression"
-                            tokens={
-                              m.agg === "derived"
-                                ? semanticFragmentTokens({
-                                    kind: "derived",
-                                    columns: [],
-                                    parameters: draft.parameters,
-                                    metrics: draft.metrics,
-                                    self: m.name,
-                                  })
-                                : fragmentTokens
-                            }
-                            menuAriaLabel={
-                              m.agg === "derived"
-                                ? "Insert a metric or parameter into the formula"
-                                : "Insert a column or parameter into the metric SQL"
-                            }
-                            emptyNote={m.agg === "derived" ? DERIVED_MENU_NOTE : FRAGMENT_MENU_NOTE}
-                            className="order-4 w-full basis-full @[30rem]/row:order-2 @[30rem]/row:w-auto @[30rem]/row:flex-[1.3] @[30rem]/row:basis-auto"
-                            onChange={(sql) =>
-                              patch({
-                                metrics: draft.metrics.map((x, j) => (j === i ? { ...x, sql } : x)),
+                          <Input
+                            className="h-8 font-mono text-xs"
+                            type="number"
+                            placeholder="expected"
+                            aria-label={`Expected value (row ${i + 1})`}
+                            value={Number.isFinite(a.expected) ? String(a.expected) : ""}
+                            onChange={(e) => patchAssertion({ expected: Number(e.target.value) })}
+                          />
+                          <Input
+                            className="h-8 font-mono text-xs"
+                            type="number"
+                            min={0}
+                            placeholder="tolerance (opt.)"
+                            aria-label={`Tolerance (row ${i + 1})`}
+                            value={a.tolerance ?? ""}
+                            onChange={(e) =>
+                              patchAssertion({
+                                tolerance:
+                                  e.target.value === "" ? undefined : Number(e.target.value),
                               })
                             }
                           />
-                          <Button
-                            aria-expanded={openDetails.has(`m-${i}`)}
-                            variant="ghost"
-                            size="icon"
-                            className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`m-${i}`) ? "text-primary" : "text-muted-foreground"}`}
-                            aria-label={`Agent details for metric ${m.name || i + 1}`}
-                            title="Label, description, synonyms and format — what agents read"
-                            onClick={() => toggleDetails(`m-${i}`)}
-                          >
-                            <SquarePen className="h-3.5 w-3.5" />
-                          </Button>
+                          <Input
+                            className="h-8 text-xs"
+                            placeholder='label, e.g. "Q1-2025 board deck"'
+                            aria-label={`Assertion label (row ${i + 1})`}
+                            value={a.label ?? ""}
+                            onChange={(e) => patchAssertion({ label: e.target.value || undefined })}
+                          />
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="order-3 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive @[30rem]/row:order-5"
-                            aria-label={`Remove metric ${m.name || i + 1}`}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Remove assertion ${i + 1}`}
+                            disabled={isShared}
                             onClick={() =>
-                              patch({ metrics: draft.metrics.filter((_, j) => j !== i) })
+                              patch({
+                                assertions: draft.assertions.filter((_, k) => k !== i),
+                              })
                             }
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        {openDetails.has(`m-${i}`) && (
-                          <div className="space-y-1.5 rounded-md border border-dashed border-border p-2">
+
+                        {/* Absolute filters pinning the window/slice. */}
+                        {(a.filters ?? []).map((f, fi) => {
+                          const isList = f.op === "in" || f.op === "not_in";
+                          const patchF = (p: Partial<SemanticFilter>) =>
+                            patchAssertion({
+                              filters: (a.filters ?? []).map((x, k) =>
+                                k === fi ? ({ ...x, ...p } as SemanticFilter) : x,
+                              ),
+                            });
+                          return (
                             <div
-                              className={`grid gap-1.5 ${
-                                m.format === "currency"
-                                  ? "sm:grid-cols-[1fr_1fr_120px_80px]"
-                                  : "sm:grid-cols-[1fr_1fr_120px]"
-                              }`}
+                              key={fi}
+                              className="grid gap-2 sm:grid-cols-[1.2fr_110px_1.4fr_32px]"
                             >
-                              <Input
-                                value={m.label ?? ""}
-                                placeholder="Label, e.g. Net revenue"
-                                aria-label={`Metric ${m.name || i + 1} label`}
-                                className="h-7 text-xs"
-                                onChange={(e) =>
-                                  patch({
-                                    metrics: draft.metrics.map((x, j) =>
-                                      j === i ? { ...x, label: e.target.value || undefined } : x,
-                                    ),
-                                  })
-                                }
-                              />
-                              <Input
-                                defaultValue={(m.synonyms ?? []).join(", ")}
-                                placeholder="Synonyms — e.g. turnover, GMV"
-                                aria-label={`Metric ${m.name || i + 1} synonyms`}
-                                title="Business words that mean this metric. Agents see them, and metric_query resolves them to this metric."
-                                className="h-7 text-xs"
-                                onBlur={(e) =>
-                                  patch({
-                                    metrics: draft.metrics.map((x, j) =>
-                                      j === i
-                                        ? { ...x, synonyms: parseSynonyms(e.target.value) }
-                                        : x,
-                                    ),
-                                  })
-                                }
-                              />
                               <Select
-                                value={m.format ?? "none"}
-                                onValueChange={(v) =>
-                                  patch({
-                                    metrics: draft.metrics.map((x, j) =>
-                                      j === i
-                                        ? {
-                                            ...x,
-                                            format:
-                                              v === "none"
-                                                ? undefined
-                                                : (v as SemanticMetric["format"]),
-                                          }
-                                        : x,
-                                    ),
-                                  })
-                                }
+                                value={f.field || undefined}
+                                onValueChange={(v) => patchF({ field: v })}
                               >
                                 <SelectTrigger
-                                  className="h-7 text-xs"
-                                  aria-label={`Metric ${m.name || i + 1} format`}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="none">no format</SelectItem>
-                                  <SelectItem value="number">number</SelectItem>
-                                  <SelectItem value="currency">currency</SelectItem>
-                                  <SelectItem value="percent">percent</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {m.format === "currency" && (
-                                <Input
-                                  value={m.currency ?? ""}
-                                  placeholder="USD"
-                                  maxLength={3}
-                                  aria-label={`Metric ${m.name || i + 1} currency code`}
-                                  title="ISO 4217 code (USD, EUR, …) — charts built from this metric render in it."
-                                  className="h-7 font-mono text-xs uppercase"
-                                  onChange={(e) =>
-                                    patch({
-                                      metrics: draft.metrics.map((x, j) =>
-                                        j === i
-                                          ? {
-                                              ...x,
-                                              currency: e.target.value.toUpperCase() || undefined,
-                                            }
-                                          : x,
-                                      ),
-                                    })
-                                  }
-                                />
-                              )}
-                            </div>
-                            <Input
-                              value={m.description ?? ""}
-                              placeholder='Description agents read — e.g. "excludes refunds and internal test orders"'
-                              aria-label={`Metric ${m.name || i + 1} description`}
-                              className="h-7 text-xs"
-                              onChange={(e) =>
-                                patch({
-                                  metrics: draft.metrics.map((x, j) =>
-                                    j === i
-                                      ? { ...x, description: e.target.value || undefined }
-                                      : x,
-                                  ),
-                                })
-                              }
-                            />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </FieldSection>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="query">
-                <Card>
-                  <CardContent className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <SectionTitle
-                        icon={Play}
-                        title="Query runner"
-                        hint="Slice governed metrics without writing SQL — the compiled statement ships with every result."
-                      />
-                      <Button size="sm" onClick={run} disabled={running || !draft.id}>
-                        <Play className="mr-1 h-4 w-4" /> {running ? "Running…" : "Run"}
-                      </Button>
-                    </div>
-                    {!draft.id && (
-                      <p className="text-xs text-muted-foreground">
-                        Save the model to run queries.
-                      </p>
-                    )}
-                    {draft.id && pickedMetrics.length > 0 && pickedDims.length === 0 && (
-                      // A metrics-only query is perfectly valid — it is a grand
-                      // total — so this cannot be an error. But nothing otherwise
-                      // distinguishes "I wanted one number" from "the dimension I
-                      // thought I picked did not register", and the second reads
-                      // as the runner ignoring you.
-                      <p className="text-xs text-muted-foreground">
-                        No dimension selected — this returns a single total. Pick a dimension to
-                        break it down.
-                      </p>
-                    )}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Picker
-                        label="Metrics"
-                        tone="emerald"
-                        options={draft.metrics.map((m) => m.name).filter(Boolean)}
-                        picked={pickedMetrics}
-                        onToggle={(n) =>
-                          setPickedMetrics((p) =>
-                            p.includes(n) ? p.filter((x) => x !== n) : [...p, n],
-                          )
-                        }
-                      />
-                      <Picker
-                        label="Dimensions"
-                        tone="sky"
-                        options={draft.dimensions.map((d) => d.name).filter(Boolean)}
-                        picked={pickedDims}
-                        onToggle={(n) =>
-                          setPickedDims((p) =>
-                            p.includes(n) ? p.filter((x) => x !== n) : [...p, n],
-                          )
-                        }
-                      />
-                    </div>
-                    {/* Parameter overrides — blank means the declared default */}
-                    {draft.parameters.length > 0 && (
-                      <div className="space-y-1.5">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Parameters
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {draft.parameters
-                            .filter((p) => p.name)
-                            .map((p) => (
-                              <div key={p.name} className="flex items-center gap-1.5">
-                                <span
-                                  className="font-mono text-[11px] text-muted-foreground"
-                                  title={p.description || undefined}
-                                >
-                                  {"{{"}
-                                  {p.name}
-                                  {"}}"}
-                                </span>
-                                <Input
-                                  className="h-7 w-28 font-mono text-xs"
-                                  type={p.type === "number" ? "number" : "text"}
-                                  placeholder={String(p.default ?? "")}
-                                  aria-label={`Parameter ${p.name} override`}
-                                  value={paramValues[p.name] ?? ""}
-                                  onChange={(e) =>
-                                    setParamValues((cur) => ({
-                                      ...cur,
-                                      [p.name]: e.target.value,
-                                    }))
-                                  }
-                                />
-                              </div>
-                            ))}
-                        </div>
-                        <p className="pl-1 text-[11px] text-muted-foreground">
-                          Blank uses the declared default (shown as the placeholder).
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Filters — dimension filters become WHERE, metric filters HAVING */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-muted-foreground">Filters</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-2 text-xs"
-                          onClick={() =>
-                            setPickedFilters((f) => [
-                              ...f,
-                              { field: draft.dimensions[0]?.name ?? "", op: "=", value: "" },
-                            ])
-                          }
-                          disabled={draft.dimensions.length === 0 && draft.metrics.length === 0}
-                        >
-                          <Plus className="mr-1 h-3 w-3" /> Add filter
-                        </Button>
-                      </div>
-                      {pickedFilters.map((f, i) => {
-                        const isList = f.op === "in" || f.op === "not_in";
-                        const isRelative = isRelativeDateOp(f.op);
-                        // Only a time dimension can carry a relative window; the
-                        // compiler rejects anything else, so the picker should not
-                        // offer a combination that cannot run.
-                        const fieldIsTime =
-                          draft.dimensions.find((d) => d.name === f.field)?.type === "time";
-                        const patchFilter = (p: Partial<SemanticFilter>) =>
-                          setPickedFilters((cur) =>
-                            cur.map((x, j) => (j === i ? ({ ...x, ...p } as SemanticFilter) : x)),
-                          );
-                        // Show the dates the window resolves to. "Last 30 days"
-                        // with no way to see WHICH 30 days is how someone ends up
-                        // unable to reproduce a number they are disputing.
-                        let windowHint = "";
-                        if (isRelative) {
-                          if (draft.calendar && f.op.includes("fiscal")) {
-                            // The window is calendar-table DATA — the days the
-                            // table assigns to the period. No date pair to show.
-                            windowHint = "resolved by the fiscal calendar table at run time";
-                          } else {
-                            try {
-                              const { start, end } = relativeDateRange(f.op as RelativeDateOp, {
-                                n: Number(f.value),
-                                fiscalStartMonth: draft.fiscal_year_start_month ?? undefined,
-                              });
-                              windowHint = `${start} → ${end} (end exclusive)`;
-                            } catch (e) {
-                              windowHint = e instanceof Error ? e.message : "invalid window";
-                            }
-                          }
-                        }
-                        return (
-                          <div key={i} className="space-y-1">
-                            <div className="grid gap-2 sm:grid-cols-[1.2fr_110px_1.4fr_32px]">
-                              <Select
-                                value={f.field}
-                                onValueChange={(v) => patchFilter({ field: v })}
-                              >
-                                <SelectTrigger
-                                  aria-label={`Filter ${i + 1} field`}
+                                  aria-label={`Assertion filter ${fi + 1} field`}
                                   className="h-7 text-xs"
                                 >
                                   <SelectValue placeholder="field…" />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {draft.dimensions.map((d) => (
-                                    <SelectItem key={`d-${d.name}`} value={d.name}>
-                                      {d.name} (dim)
-                                    </SelectItem>
-                                  ))}
-                                  {draft.metrics.map((m) => (
-                                    <SelectItem key={`m-${m.name}`} value={m.name}>
-                                      {m.name} (metric)
+                                    <SelectItem key={d.name} value={d.name}>
+                                      {d.name}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
                               <Select
                                 value={f.op}
-                                onValueChange={(v) => patchFilter({ op: v as FilterOp })}
+                                onValueChange={(v) => patchF({ op: v as FilterOp })}
                               >
                                 <SelectTrigger
-                                  aria-label={`Filter ${i + 1} operator`}
+                                  aria-label={`Assertion filter ${fi + 1} operator`}
                                   className="h-7 text-xs"
                                 >
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
+                                  {/* Absolute ops only — the server refuses
+                                        relative windows in assertions. */}
                                   {FILTER_OPS.map((op) => (
                                     <SelectItem key={op} value={op}>
                                       {op}
                                     </SelectItem>
                                   ))}
-                                  {fieldIsTime &&
-                                    RELATIVE_DATE_OPS.filter(
-                                      // Period windows are calendar-table data;
-                                      // without a mapped fiscal_period grain the
-                                      // compiler refuses them, so don't offer.
-                                      (op) =>
-                                        !(
-                                          (op === "this_fiscal_period" ||
-                                            op === "last_fiscal_period") &&
-                                          !calendarToPayload(draft.calendar)?.grains.fiscal_period
-                                        ),
-                                    ).map((op) => (
-                                      <SelectItem key={op} value={op}>
-                                        {RELATIVE_OP_LABELS[op]}
-                                      </SelectItem>
-                                    ))}
                                 </SelectContent>
                               </Select>
-                              {isRelative && f.op !== "last_n_days" ? (
-                                // These windows take no value at all.
-                                <div className="flex h-7 items-center text-xs text-muted-foreground">
-                                  no value needed
-                                </div>
-                              ) : (
-                                <Input
-                                  aria-label={`Filter ${i + 1} value`}
-                                  className="h-7 font-mono text-xs"
-                                  type={f.op === "last_n_days" ? "number" : "text"}
-                                  min={f.op === "last_n_days" ? 1 : undefined}
-                                  placeholder={
-                                    f.op === "last_n_days" ? "30" : isList ? "a, b, c" : "value"
+                              <Input
+                                aria-label={`Assertion filter ${fi + 1} value`}
+                                className="h-7 font-mono text-xs"
+                                placeholder={isList ? "a, b, c" : "value"}
+                                value={
+                                  Array.isArray(f.value)
+                                    ? f.value.join(", ")
+                                    : String(f.value ?? "")
+                                }
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (isList) {
+                                    patchF({
+                                      value: raw
+                                        .split(",")
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    });
+                                  } else {
+                                    const n = Number(raw);
+                                    patchF({
+                                      value: raw !== "" && Number.isFinite(n) ? n : raw,
+                                    });
                                   }
-                                  value={
-                                    Array.isArray(f.value)
-                                      ? f.value.join(", ")
-                                      : String(f.value ?? "")
-                                  }
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    if (isList) {
-                                      patchFilter({
-                                        value: raw
-                                          .split(",")
-                                          .map((s) => s.trim())
-                                          .filter(Boolean),
-                                      });
-                                    } else {
-                                      // Numeric-looking input is sent as a number so
-                                      // comparisons work on numeric columns.
-                                      const n = Number(raw);
-                                      patchFilter({
-                                        value: raw !== "" && Number.isFinite(n) ? n : raw,
-                                      });
-                                    }
-                                  }}
-                                />
-                              )}
+                                }}
+                              />
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                aria-label={`Remove filter ${i + 1}`}
+                                aria-label={`Remove assertion filter ${fi + 1}`}
                                 onClick={() =>
-                                  setPickedFilters((cur) => cur.filter((_, j) => j !== i))
+                                  patchAssertion({
+                                    filters: (a.filters ?? []).filter((_, k) => k !== fi),
+                                  })
                                 }
                               >
                                 <Trash2 className="h-3 w-3" />
                               </Button>
                             </div>
-                            {windowHint && (
-                              <p className="pl-1 font-mono text-[11px] text-muted-foreground">
-                                {windowHint}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Time rollup per picked time dimension */}
-                    {draft.dimensions
-                      .filter((d) => d.type === "time" && pickedDims.includes(d.name))
-                      .map((d) => (
-                        <div key={d.name} className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground">{d.name}</span>
-                          <Select
-                            value={pickedGrains[d.name] || "raw"}
-                            onValueChange={(v) =>
-                              setPickedGrains((g) => ({
-                                ...g,
-                                [d.name]: v === "raw" ? "" : (v as TimeGrain),
-                              }))
+                          );
+                        })}
+                        <div className="flex items-center gap-2">
+                          <Button
+                            aria-label={`Add Filter to ${a.label || `assertion ${i + 1}`}`}
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-xs"
+                            disabled={isShared || draft.dimensions.length === 0}
+                            onClick={() =>
+                              patchAssertion({
+                                filters: [
+                                  ...(a.filters ?? []),
+                                  {
+                                    field: draft.dimensions[0]?.name ?? "",
+                                    op: "=",
+                                    value: "",
+                                  },
+                                ],
+                              })
                             }
                           >
-                            <SelectTrigger
-                              aria-label={`Rollup for ${d.name}`}
-                              className="h-7 w-36 text-xs"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="raw">raw values</SelectItem>
-                              {TIME_GRAINS.filter((g) => {
-                                // Calendar-table grains are offered only when
-                                // the model maps them; without a calendar the
-                                // month-math fiscal grains stay, period/week go.
-                                if (!(CALENDAR_GRAINS as readonly string[]).includes(g))
-                                  return true;
-                                const cal = calendarToPayload(draft.calendar);
-                                if (cal) return !!cal.grains[g as CalendarGrain];
-                                return g === "fiscal_year" || g === "fiscal_quarter";
-                              }).map((g) => (
-                                <SelectItem key={g} value={g}>
-                                  by {g}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            <Plus className="mr-1 h-3 w-3" /> Filter
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-xs"
+                            aria-label={`${pinning === i ? "Pinning…" : "Pin current value"} of ${a.label || `assertion ${i + 1}`}`}
+                            disabled={isShared || pinning === i || !a.metric}
+                            title={
+                              !draft.id
+                                ? "Save the model first — pinning runs the real query"
+                                : "Compute the metric now and record the result as the expected value. Confirm it against a trusted reference before relying on it."
+                            }
+                            onClick={() => void pinAssertion(i)}
+                          >
+                            {pinning === i ? "Pinning…" : "Pin current value"}
+                          </Button>
                         </div>
-                      ))}
+                      </div>
+                    );
+                  })}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      isShared || draft.metrics.length === 0 || draft.assertions.length >= 50
+                    }
+                    title={
+                      draft.metrics.length === 0 ? "Define a metric first" : "Add an assertion"
+                    }
+                    onClick={() =>
+                      patch({
+                        assertions: [
+                          ...draft.assertions,
+                          { metric: draft.metrics[0]?.name ?? "", expected: 0 },
+                        ],
+                      })
+                    }
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add assertion
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-                    {/* Period-over-period. Shown only when the query has exactly
-                    one grained time axis to compare along — the compiler
-                    refuses anything else, so offering it would be a trap. */}
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-muted-foreground">Compare</span>
-                        <Select
-                          value={pickedCompare || "none"}
-                          onValueChange={(v) =>
-                            setPickedCompare(v === "none" ? "" : (v as ComparePeriod))
+            {/* Fields — the work this page exists for. Side by side at wide
+                widths so dimensions and metrics are both on screen; each
+                column scrolls on its own so a long list of one cannot push
+                the other off the page. */}
+            <TabsContent value="fields">
+              <div className="grid items-start gap-4 xl:grid-cols-2">
+                <FieldSection
+                  title="Dimensions"
+                  tone="sky"
+                  hint="How you slice — a column or SQL expression."
+                  count={draft.dimensions.length}
+                  icon={Layers}
+                  cols={selectedSource?.columns.map((c) => c.name) ?? []}
+                  disabled={isShared}
+                  onAddFromColumn={addDimFromColumn}
+                  onAddBlank={() =>
+                    patch({
+                      dimensions: [...draft.dimensions, { name: "", sql: "", type: "categorical" }],
+                    })
+                  }
+                >
+                  <FieldColumnHeader
+                    cols={[
+                      { label: "Field name", className: "min-w-32 flex-1" },
+                      { label: "SQL expression", className: "flex-[1.4]" },
+                      { label: "Type", className: "w-[120px] shrink-0" },
+                    ]}
+                  />
+                  {draft.dimensions.map((d, i) => (
+                    <div
+                      key={i}
+                      className="space-y-1.5 rounded-lg border border-transparent p-1.5 transition-colors hover:border-border/60 hover:bg-muted/30"
+                    >
+                      <div className="@container/row flex flex-wrap items-center gap-2">
+                        <Input
+                          value={d.name}
+                          placeholder="region"
+                          aria-label={`Dimension name (row ${i + 1})`}
+                          className="order-1 h-8 min-w-32 flex-1 font-mono"
+                          onChange={(e) =>
+                            patch({
+                              dimensions: draft.dimensions.map((x, j) =>
+                                j === i ? { ...x, name: e.target.value } : x,
+                              ),
+                            })
                           }
-                          disabled={!compareIsAvailable}
+                        />
+                        <SqlFragmentInput
+                          value={d.sql}
+                          placeholder={'"Region"'}
+                          ariaLabel="Dimension SQL expression"
+                          tokens={fragmentTokens}
+                          menuAriaLabel="Insert a column or parameter into the dimension SQL"
+                          emptyNote={FRAGMENT_MENU_NOTE}
+                          className="order-4 w-full basis-full @[30rem]/row:order-2 @[30rem]/row:w-auto @[30rem]/row:flex-[1.4] @[30rem]/row:basis-auto"
+                          onChange={(sql) =>
+                            patch({
+                              dimensions: draft.dimensions.map((x, j) =>
+                                j === i ? { ...x, sql } : x,
+                              ),
+                            })
+                          }
+                        />
+                        <Select
+                          value={d.type ?? "categorical"}
+                          onValueChange={(v) =>
+                            patch({
+                              dimensions: draft.dimensions.map((x, j) =>
+                                j === i ? { ...x, type: v as SemanticDimension["type"] } : x,
+                              ),
+                            })
+                          }
                         >
-                          <SelectTrigger aria-label="Compare" className="h-7 w-48 text-xs">
+                          <SelectTrigger
+                            className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[120px]"
+                            aria-label={`Dimension type (row ${i + 1})`}
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">no comparison</SelectItem>
-                            {COMPARE_PERIODS.map((c) => (
-                              <SelectItem key={c} value={c}>
-                                {COMPARE_LABELS[c]}
+                            {["categorical", "time", "number", "boolean"].map((t) => (
+                              <SelectItem key={t} value={t}>
+                                {t}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          aria-expanded={openDetails.has(`d-${i}`)}
+                          variant="ghost"
+                          size="icon"
+                          className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`d-${i}`) ? "text-primary" : "text-muted-foreground"}`}
+                          aria-label={`Agent details for dimension ${d.name || i + 1}`}
+                          title="Label, description and synonyms — what agents read"
+                          onClick={() => toggleDetails(`d-${i}`)}
+                        >
+                          <SquarePen className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="order-3 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive @[30rem]/row:order-5"
+                          aria-label={`Remove dimension ${d.name || i + 1}`}
+                          onClick={() =>
+                            patch({ dimensions: draft.dimensions.filter((_, j) => j !== i) })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      {openDetails.has(`d-${i}`) && (
+                        <div className="space-y-1.5 rounded-md border border-dashed border-border p-2">
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            <Input
+                              value={d.label ?? ""}
+                              placeholder="Label, e.g. Region"
+                              aria-label={`Dimension ${d.name || i + 1} label`}
+                              className="h-7 text-xs"
+                              onChange={(e) =>
+                                patch({
+                                  dimensions: draft.dimensions.map((x, j) =>
+                                    j === i ? { ...x, label: e.target.value || undefined } : x,
+                                  ),
+                                })
+                              }
+                            />
+                            <Input
+                              defaultValue={(d.synonyms ?? []).join(", ")}
+                              placeholder="Synonyms, comma-separated — e.g. area, territory"
+                              aria-label={`Dimension ${d.name || i + 1} synonyms`}
+                              title="Business words that mean this field. Agents see them, and metric_query resolves them to this field."
+                              className="h-7 text-xs"
+                              onBlur={(e) =>
+                                patch({
+                                  dimensions: draft.dimensions.map((x, j) =>
+                                    j === i ? { ...x, synonyms: parseSynonyms(e.target.value) } : x,
+                                  ),
+                                })
+                              }
+                            />
+                          </div>
+                          <Input
+                            value={d.description ?? ""}
+                            placeholder="Description agents read — what this slice means, what it excludes"
+                            aria-label={`Dimension ${d.name || i + 1} description`}
+                            className="h-7 text-xs"
+                            onChange={(e) =>
+                              patch({
+                                dimensions: draft.dimensions.map((x, j) =>
+                                  j === i ? { ...x, description: e.target.value || undefined } : x,
+                                ),
+                              })
+                            }
+                          />
+                          {d.values && d.values.length > 0 && (
+                            <p className="text-[11px] text-muted-foreground">
+                              Sampled values (measured by Validate):{" "}
+                              <span className="font-mono">{d.values.join(" | ")}</span>
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </FieldSection>
+
+                {/* Metrics */}
+                <FieldSection
+                  title="Metrics"
+                  tone="emerald"
+                  hint="What you measure — an aggregation over a column."
+                  count={draft.metrics.length}
+                  icon={Sigma}
+                  cols={selectedSource?.columns.map((c) => c.name) ?? []}
+                  disabled={isShared}
+                  onAddFromColumn={addMetricFromColumn}
+                  onAddBlank={() =>
+                    patch({ metrics: [...draft.metrics, { name: "", agg: "sum", sql: "" }] })
+                  }
+                >
+                  <FieldColumnHeader
+                    cols={[
+                      { label: "Metric name", className: "min-w-32 flex-1" },
+                      { label: "SQL expression", className: "flex-[1.3]" },
+                      { label: "Aggregation", className: "w-[130px] shrink-0" },
+                    ]}
+                  />
+                  {draft.metrics.map((m, i) => (
+                    <div
+                      key={i}
+                      className="space-y-1.5 rounded-lg border border-transparent p-1.5 transition-colors hover:border-border/60 hover:bg-muted/30"
+                    >
+                      <div className="@container/row flex flex-wrap items-center gap-2">
+                        <Input
+                          value={m.name}
+                          placeholder="revenue"
+                          aria-label={`Metric name (row ${i + 1})`}
+                          className="order-1 h-8 min-w-32 flex-1 font-mono"
+                          onChange={(e) =>
+                            patch({
+                              metrics: draft.metrics.map((x, j) =>
+                                j === i ? { ...x, name: e.target.value } : x,
+                              ),
+                            })
+                          }
+                        />
+                        <Select
+                          value={m.agg}
+                          onValueChange={(v) =>
+                            patch({
+                              metrics: draft.metrics.map((x, j) =>
+                                j === i ? { ...x, agg: v as MetricAgg } : x,
+                              ),
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            className="order-2 h-8 w-[104px] shrink-0 @[30rem]/row:order-3 @[30rem]/row:w-[130px]"
+                            aria-label={`Aggregation (row ${i + 1})`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {AGGS.map((a) => (
+                              <SelectItem key={a} value={a}>
+                                {a}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <SqlFragmentInput
+                          value={m.sql ?? ""}
+                          placeholder={
+                            m.agg === "count"
+                              ? "(optional)"
+                              : m.agg === "derived"
+                                ? "{revenue} / NULLIF({orders}, 0)"
+                                : '"Amount"'
+                          }
+                          title={
+                            m.agg === "derived"
+                              ? "Formula over other metrics — reference them as {metric_name}"
+                              : undefined
+                          }
+                          ariaLabel="Metric SQL expression"
+                          tokens={
+                            m.agg === "derived"
+                              ? semanticFragmentTokens({
+                                  kind: "derived",
+                                  columns: [],
+                                  parameters: draft.parameters,
+                                  metrics: draft.metrics,
+                                  self: m.name,
+                                })
+                              : fragmentTokens
+                          }
+                          menuAriaLabel={
+                            m.agg === "derived"
+                              ? "Insert a metric or parameter into the formula"
+                              : "Insert a column or parameter into the metric SQL"
+                          }
+                          emptyNote={m.agg === "derived" ? DERIVED_MENU_NOTE : FRAGMENT_MENU_NOTE}
+                          className="order-4 w-full basis-full @[30rem]/row:order-2 @[30rem]/row:w-auto @[30rem]/row:flex-[1.3] @[30rem]/row:basis-auto"
+                          onChange={(sql) =>
+                            patch({
+                              metrics: draft.metrics.map((x, j) => (j === i ? { ...x, sql } : x)),
+                            })
+                          }
+                        />
+                        <Button
+                          aria-expanded={openDetails.has(`m-${i}`)}
+                          variant="ghost"
+                          size="icon"
+                          className={`order-3 h-8 w-8 shrink-0 @[30rem]/row:order-4 ${openDetails.has(`m-${i}`) ? "text-primary" : "text-muted-foreground"}`}
+                          aria-label={`Agent details for metric ${m.name || i + 1}`}
+                          title="Label, description, synonyms and format — what agents read"
+                          onClick={() => toggleDetails(`m-${i}`)}
+                        >
+                          <SquarePen className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="order-3 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive @[30rem]/row:order-5"
+                          aria-label={`Remove metric ${m.name || i + 1}`}
+                          onClick={() =>
+                            patch({ metrics: draft.metrics.filter((_, j) => j !== i) })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      {openDetails.has(`m-${i}`) && (
+                        <div className="space-y-1.5 rounded-md border border-dashed border-border p-2">
+                          <div
+                            className={`grid gap-1.5 ${
+                              m.format === "currency"
+                                ? "sm:grid-cols-[1fr_1fr_120px_80px]"
+                                : "sm:grid-cols-[1fr_1fr_120px]"
+                            }`}
+                          >
+                            <Input
+                              value={m.label ?? ""}
+                              placeholder="Label, e.g. Net revenue"
+                              aria-label={`Metric ${m.name || i + 1} label`}
+                              className="h-7 text-xs"
+                              onChange={(e) =>
+                                patch({
+                                  metrics: draft.metrics.map((x, j) =>
+                                    j === i ? { ...x, label: e.target.value || undefined } : x,
+                                  ),
+                                })
+                              }
+                            />
+                            <Input
+                              defaultValue={(m.synonyms ?? []).join(", ")}
+                              placeholder="Synonyms — e.g. turnover, GMV"
+                              aria-label={`Metric ${m.name || i + 1} synonyms`}
+                              title="Business words that mean this metric. Agents see them, and metric_query resolves them to this metric."
+                              className="h-7 text-xs"
+                              onBlur={(e) =>
+                                patch({
+                                  metrics: draft.metrics.map((x, j) =>
+                                    j === i ? { ...x, synonyms: parseSynonyms(e.target.value) } : x,
+                                  ),
+                                })
+                              }
+                            />
+                            <Select
+                              value={m.format ?? "none"}
+                              onValueChange={(v) =>
+                                patch({
+                                  metrics: draft.metrics.map((x, j) =>
+                                    j === i
+                                      ? {
+                                          ...x,
+                                          format:
+                                            v === "none"
+                                              ? undefined
+                                              : (v as SemanticMetric["format"]),
+                                        }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            >
+                              <SelectTrigger
+                                className="h-7 text-xs"
+                                aria-label={`Metric ${m.name || i + 1} format`}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">no format</SelectItem>
+                                <SelectItem value="number">number</SelectItem>
+                                <SelectItem value="currency">currency</SelectItem>
+                                <SelectItem value="percent">percent</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {m.format === "currency" && (
+                              <Input
+                                value={m.currency ?? ""}
+                                placeholder="USD"
+                                maxLength={3}
+                                aria-label={`Metric ${m.name || i + 1} currency code`}
+                                title="ISO 4217 code (USD, EUR, …) — charts built from this metric render in it."
+                                className="h-7 font-mono text-xs uppercase"
+                                onChange={(e) =>
+                                  patch({
+                                    metrics: draft.metrics.map((x, j) =>
+                                      j === i
+                                        ? {
+                                            ...x,
+                                            currency: e.target.value.toUpperCase() || undefined,
+                                          }
+                                        : x,
+                                    ),
+                                  })
+                                }
+                              />
+                            )}
+                          </div>
+                          <Input
+                            value={m.description ?? ""}
+                            placeholder='Description agents read — e.g. "excludes refunds and internal test orders"'
+                            aria-label={`Metric ${m.name || i + 1} description`}
+                            className="h-7 text-xs"
+                            onChange={(e) =>
+                              patch({
+                                metrics: draft.metrics.map((x, j) =>
+                                  j === i ? { ...x, description: e.target.value || undefined } : x,
+                                ),
+                              })
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </FieldSection>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="query">
+              <Card>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <SectionTitle
+                      icon={Play}
+                      title="Query runner"
+                      hint="Slice governed metrics without writing SQL — the compiled statement ships with every result."
+                    />
+                    <Button size="sm" onClick={run} disabled={running || !draft.id}>
+                      <Play className="mr-1 h-4 w-4" /> {running ? "Running…" : "Run"}
+                    </Button>
+                  </div>
+                  {!draft.id && (
+                    <p className="text-xs text-muted-foreground">Save the model to run queries.</p>
+                  )}
+                  {draft.id && pickedMetrics.length > 0 && pickedDims.length === 0 && (
+                    // A metrics-only query is perfectly valid — it is a grand
+                    // total — so this cannot be an error. But nothing otherwise
+                    // distinguishes "I wanted one number" from "the dimension I
+                    // thought I picked did not register", and the second reads
+                    // as the runner ignoring you.
+                    <p className="text-xs text-muted-foreground">
+                      No dimension selected — this returns a single total. Pick a dimension to break
+                      it down.
+                    </p>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Picker
+                      label="Metrics"
+                      tone="emerald"
+                      options={draft.metrics.map((m) => m.name).filter(Boolean)}
+                      picked={pickedMetrics}
+                      onToggle={(n) =>
+                        setPickedMetrics((p) =>
+                          p.includes(n) ? p.filter((x) => x !== n) : [...p, n],
+                        )
+                      }
+                    />
+                    <Picker
+                      label="Dimensions"
+                      tone="sky"
+                      options={draft.dimensions.map((d) => d.name).filter(Boolean)}
+                      picked={pickedDims}
+                      onToggle={(n) =>
+                        setPickedDims((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]))
+                      }
+                    />
+                  </div>
+                  {/* Parameter overrides — blank means the declared default */}
+                  {draft.parameters.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-medium text-muted-foreground">Parameters</span>
+                      <div className="flex flex-wrap gap-2">
+                        {draft.parameters
+                          .filter((p) => p.name)
+                          .map((p) => (
+                            <div key={p.name} className="flex items-center gap-1.5">
+                              <span
+                                className="font-mono text-[11px] text-muted-foreground"
+                                title={p.description || undefined}
+                              >
+                                {"{{"}
+                                {p.name}
+                                {"}}"}
+                              </span>
+                              <Input
+                                className="h-7 w-28 font-mono text-xs"
+                                type={p.type === "number" ? "number" : "text"}
+                                placeholder={String(p.default ?? "")}
+                                aria-label={`Parameter ${p.name} override`}
+                                value={paramValues[p.name] ?? ""}
+                                onChange={(e) =>
+                                  setParamValues((cur) => ({
+                                    ...cur,
+                                    [p.name]: e.target.value,
+                                  }))
+                                }
+                              />
+                            </div>
+                          ))}
+                      </div>
+                      <p className="pl-1 text-[11px] text-muted-foreground">
+                        Blank uses the declared default (shown as the placeholder).
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Filters — dimension filters become WHERE, metric filters HAVING */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Filters</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-xs"
+                        onClick={() =>
+                          setPickedFilters((f) => [
+                            ...f,
+                            { field: draft.dimensions[0]?.name ?? "", op: "=", value: "" },
+                          ])
+                        }
+                        disabled={draft.dimensions.length === 0 && draft.metrics.length === 0}
+                      >
+                        <Plus className="mr-1 h-3 w-3" /> Add filter
+                      </Button>
+                    </div>
+                    {pickedFilters.map((f, i) => {
+                      const isList = f.op === "in" || f.op === "not_in";
+                      const isRelative = isRelativeDateOp(f.op);
+                      // Only a time dimension can carry a relative window; the
+                      // compiler rejects anything else, so the picker should not
+                      // offer a combination that cannot run.
+                      const fieldIsTime =
+                        draft.dimensions.find((d) => d.name === f.field)?.type === "time";
+                      const patchFilter = (p: Partial<SemanticFilter>) =>
+                        setPickedFilters((cur) =>
+                          cur.map((x, j) => (j === i ? ({ ...x, ...p } as SemanticFilter) : x)),
+                        );
+                      // Show the dates the window resolves to. "Last 30 days"
+                      // with no way to see WHICH 30 days is how someone ends up
+                      // unable to reproduce a number they are disputing.
+                      let windowHint = "";
+                      if (isRelative) {
+                        if (draft.calendar && f.op.includes("fiscal")) {
+                          // The window is calendar-table DATA — the days the
+                          // table assigns to the period. No date pair to show.
+                          windowHint = "resolved by the fiscal calendar table at run time";
+                        } else {
+                          try {
+                            const { start, end } = relativeDateRange(f.op as RelativeDateOp, {
+                              n: Number(f.value),
+                              fiscalStartMonth: draft.fiscal_year_start_month ?? undefined,
+                            });
+                            windowHint = `${start} → ${end} (end exclusive)`;
+                          } catch (e) {
+                            windowHint = e instanceof Error ? e.message : "invalid window";
+                          }
+                        }
+                      }
+                      return (
+                        <div key={i} className="space-y-1">
+                          <div className="grid gap-2 sm:grid-cols-[1.2fr_110px_1.4fr_32px]">
+                            <Select
+                              value={f.field}
+                              onValueChange={(v) => patchFilter({ field: v })}
+                            >
+                              <SelectTrigger
+                                aria-label={`Filter ${i + 1} field`}
+                                className="h-7 text-xs"
+                              >
+                                <SelectValue placeholder="field…" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {draft.dimensions.map((d) => (
+                                  <SelectItem key={`d-${d.name}`} value={d.name}>
+                                    {d.name} (dim)
+                                  </SelectItem>
+                                ))}
+                                {draft.metrics.map((m) => (
+                                  <SelectItem key={`m-${m.name}`} value={m.name}>
+                                    {m.name} (metric)
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Select
+                              value={f.op}
+                              onValueChange={(v) => patchFilter({ op: v as FilterOp })}
+                            >
+                              <SelectTrigger
+                                aria-label={`Filter ${i + 1} operator`}
+                                className="h-7 text-xs"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {FILTER_OPS.map((op) => (
+                                  <SelectItem key={op} value={op}>
+                                    {op}
+                                  </SelectItem>
+                                ))}
+                                {fieldIsTime &&
+                                  RELATIVE_DATE_OPS.filter(
+                                    // Period windows are calendar-table data;
+                                    // without a mapped fiscal_period grain the
+                                    // compiler refuses them, so don't offer.
+                                    (op) =>
+                                      !(
+                                        (op === "this_fiscal_period" ||
+                                          op === "last_fiscal_period") &&
+                                        !calendarToPayload(draft.calendar)?.grains.fiscal_period
+                                      ),
+                                  ).map((op) => (
+                                    <SelectItem key={op} value={op}>
+                                      {RELATIVE_OP_LABELS[op]}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                            {isRelative && f.op !== "last_n_days" ? (
+                              // These windows take no value at all.
+                              <div className="flex h-7 items-center text-xs text-muted-foreground">
+                                no value needed
+                              </div>
+                            ) : (
+                              <Input
+                                aria-label={`Filter ${i + 1} value`}
+                                className="h-7 font-mono text-xs"
+                                type={f.op === "last_n_days" ? "number" : "text"}
+                                min={f.op === "last_n_days" ? 1 : undefined}
+                                placeholder={
+                                  f.op === "last_n_days" ? "30" : isList ? "a, b, c" : "value"
+                                }
+                                value={
+                                  Array.isArray(f.value)
+                                    ? f.value.join(", ")
+                                    : String(f.value ?? "")
+                                }
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (isList) {
+                                    patchFilter({
+                                      value: raw
+                                        .split(",")
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    });
+                                  } else {
+                                    // Numeric-looking input is sent as a number so
+                                    // comparisons work on numeric columns.
+                                    const n = Number(raw);
+                                    patchFilter({
+                                      value: raw !== "" && Number.isFinite(n) ? n : raw,
+                                    });
+                                  }
+                                }}
+                              />
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              aria-label={`Remove filter ${i + 1}`}
+                              onClick={() =>
+                                setPickedFilters((cur) => cur.filter((_, j) => j !== i))
+                              }
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          {windowHint && (
+                            <p className="pl-1 font-mono text-[11px] text-muted-foreground">
+                              {windowHint}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Time rollup per picked time dimension */}
+                  {draft.dimensions
+                    .filter((d) => d.type === "time" && pickedDims.includes(d.name))
+                    .map((d) => (
+                      <div key={d.name} className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-muted-foreground">{d.name}</span>
+                        <Select
+                          value={pickedGrains[d.name] || "raw"}
+                          onValueChange={(v) =>
+                            setPickedGrains((g) => ({
+                              ...g,
+                              [d.name]: v === "raw" ? "" : (v as TimeGrain),
+                            }))
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label={`Rollup for ${d.name}`}
+                            className="h-7 w-36 text-xs"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="raw">raw values</SelectItem>
+                            {TIME_GRAINS.filter((g) => {
+                              // Calendar-table grains are offered only when
+                              // the model maps them; without a calendar the
+                              // month-math fiscal grains stay, period/week go.
+                              if (!(CALENDAR_GRAINS as readonly string[]).includes(g)) return true;
+                              const cal = calendarToPayload(draft.calendar);
+                              if (cal) return !!cal.grains[g as CalendarGrain];
+                              return g === "fiscal_year" || g === "fiscal_quarter";
+                            }).map((g) => (
+                              <SelectItem key={g} value={g}>
+                                by {g}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
-                      {!compareIsAvailable && (
-                        <p className="pl-1 text-[11px] text-muted-foreground">
-                          {pickedMetrics.length === 0
-                            ? "Pick a metric to compare."
-                            : comparableAxes.length === 0
-                              ? "Pick a time dimension and give it a rollup — that becomes the comparison axis."
-                              : `Only one time axis can be compared at a time (${comparableAxes.join(", ")}).`}
-                        </p>
-                      )}
-                      {compareIsAvailable && pickedCompare && (
-                        <p className="pl-1 text-[11px] text-muted-foreground">
-                          Adds <span className="font-mono">_prev</span>,{" "}
-                          <span className="font-mono">_change</span> and{" "}
-                          <span className="font-mono">_pct_change</span> per metric, along{" "}
-                          <span className="font-mono">{comparableAxes[0]}</span>. A period with no
-                          predecessor shows blank rather than zero.
-                        </p>
-                      )}
-                    </div>
+                    ))}
 
-                    {result && (
-                      <div className="space-y-2">
-                        <pre className="overflow-x-auto rounded bg-muted p-2 font-mono text-[11px]">
-                          {result.sql}
-                        </pre>
-                        {result.rollup && (
-                          <p className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px]">
-                            Answered by rollup <code className="font-mono">{result.rollup}</code> —
-                            a pre-aggregated table this model declares, not the fact table. The SQL
-                            above says so too; Validate measures the rollup against the source.
-                          </p>
-                        )}
-                        {result.access_note && (
-                          <p className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px]">
-                            Restricted share — {result.access_note}. These numbers are your scoped
-                            view, not the global total.
-                          </p>
-                        )}
-                        <div className="max-h-72 overflow-auto rounded border">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
+                  {/* Period-over-period. Shown only when the query has exactly
+                    one grained time axis to compare along — the compiler
+                    refuses anything else, so offering it would be a trap. */}
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Compare</span>
+                      <Select
+                        value={pickedCompare || "none"}
+                        onValueChange={(v) =>
+                          setPickedCompare(v === "none" ? "" : (v as ComparePeriod))
+                        }
+                        disabled={!compareIsAvailable}
+                      >
+                        <SelectTrigger aria-label="Compare" className="h-7 w-48 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">no comparison</SelectItem>
+                          {COMPARE_PERIODS.map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {COMPARE_LABELS[c]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {!compareIsAvailable && (
+                      <p className="pl-1 text-[11px] text-muted-foreground">
+                        {pickedMetrics.length === 0
+                          ? "Pick a metric to compare."
+                          : comparableAxes.length === 0
+                            ? "Pick a time dimension and give it a rollup — that becomes the comparison axis."
+                            : `Only one time axis can be compared at a time (${comparableAxes.join(", ")}).`}
+                      </p>
+                    )}
+                    {compareIsAvailable && pickedCompare && (
+                      <p className="pl-1 text-[11px] text-muted-foreground">
+                        Adds <span className="font-mono">_prev</span>,{" "}
+                        <span className="font-mono">_change</span> and{" "}
+                        <span className="font-mono">_pct_change</span> per metric, along{" "}
+                        <span className="font-mono">{comparableAxes[0]}</span>. A period with no
+                        predecessor shows blank rather than zero.
+                      </p>
+                    )}
+                  </div>
+
+                  {result && (
+                    <div className="space-y-2">
+                      <pre className="overflow-x-auto rounded bg-muted p-2 font-mono text-[11px]">
+                        {result.sql}
+                      </pre>
+                      {result.rollup && (
+                        <p className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px]">
+                          Answered by rollup <code className="font-mono">{result.rollup}</code> — a
+                          pre-aggregated table this model declares, not the fact table. The SQL
+                          above says so too; Validate measures the rollup against the source.
+                        </p>
+                      )}
+                      {result.access_note && (
+                        <p className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px]">
+                          Restricted share — {result.access_note}. These numbers are your scoped
+                          view, not the global total.
+                        </p>
+                      )}
+                      <div className="max-h-72 overflow-auto rounded border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              {result.columns.map((c) => (
+                                <TableHead key={c} className="font-mono text-xs">
+                                  {c}
+                                </TableHead>
+                              ))}
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {result.rows.map((r, i) => (
+                              <TableRow key={i} className="even:bg-muted/20">
                                 {result.columns.map((c) => (
-                                  <TableHead key={c} className="font-mono text-xs">
-                                    {c}
-                                  </TableHead>
+                                  <TableCell key={c} className="font-mono text-xs">
+                                    {cellText(r[c])}
+                                  </TableCell>
                                 ))}
                               </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {result.rows.map((r, i) => (
-                                <TableRow key={i} className="even:bg-muted/20">
-                                  {result.columns.map((c) => (
-                                    <TableCell key={c} className="font-mono text-xs">
-                                      {cellText(r[c])}
-                                    </TableCell>
-                                  ))}
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          {/* FOUND FROM THE UI. This said "100 row(s)" for a
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        {/* FOUND FROM THE UI. This said "100 row(s)" for a
                               query with 9,994 groups: the preview asks for
                               100 and nothing said the query had more. The
                               runner now fetches one past the cap and says
                               whether it cut. */}
-                          <p className="text-[11px] text-muted-foreground">
-                            {result.truncated
-                              ? `first ${result.rows.length} rows of a larger result — the preview stops at ${result.cap ?? result.rows.length}; add a filter or a coarser grain to see everything`
-                              : `${result.rows.length} row(s)`}
-                          </p>
-                          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
-                            <LayoutDashboard className="mr-1 h-4 w-4" /> Add to dashboard
-                          </Button>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {result.truncated
+                            ? `first ${result.rows.length} rows of a larger result — the preview stops at ${result.cap ?? result.rows.length}; add a filter or a coarser grain to see everything`
+                            : `${result.rows.length} row(s)`}
+                        </p>
+                        <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+                          <LayoutDashboard className="mr-1 h-4 w-4" /> Add to dashboard
+                        </Button>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-              {/* History & usage: what depends on this model, and every prior
+            {/* History & usage: what depends on this model, and every prior
                   definition with a field-level diff and a restore. */}
-              <TabsContent value="history" className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-1.5 text-sm">
-                      <Link2 className="h-4 w-4" /> Used by
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                      Metric-backed widgets re-run against the CURRENT definition on every refresh —
-                      this is what moves when you change this model.
+            <TabsContent value="history" className="space-y-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-1.5 text-sm">
+                    <Link2 className="h-4 w-4" /> Used by
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Metric-backed widgets re-run against the CURRENT definition on every refresh —
+                    this is what moves when you change this model.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-1.5 text-xs">
+                  {deps === "loading" || deps === null ? (
+                    <Skeleton className="h-12 w-full" />
+                  ) : deps.dashboards.length === 0 &&
+                    deps.agents.length === 0 &&
+                    deps.swarms.length === 0 &&
+                    deps.sharedWith.length === 0 ? (
+                    <p className="text-muted-foreground">
+                      Nothing references this model yet — dashboards, agents and swarm nodes that
+                      use it will be listed here.
                     </p>
-                  </CardHeader>
-                  <CardContent className="space-y-1.5 text-xs">
-                    {deps === "loading" || deps === null ? (
-                      <Skeleton className="h-12 w-full" />
-                    ) : deps.dashboards.length === 0 &&
-                      deps.agents.length === 0 &&
-                      deps.swarms.length === 0 &&
-                      deps.sharedWith.length === 0 ? (
-                      <p className="text-muted-foreground">
-                        Nothing references this model yet — dashboards, agents and swarm nodes that
-                        use it will be listed here.
-                      </p>
-                    ) : (
-                      <>
-                        {/* div, not p: Badge renders a div, and a div inside
+                  ) : (
+                    <>
+                      {/* div, not p: Badge renders a div, and a div inside
                             a p is invalid HTML that breaks SSR hydration. */}
-                        {deps.dashboards.map((d) => (
-                          <div key={d.dashboardId}>
-                            <Badge variant="secondary" className="mr-1.5 text-[10px]">
-                              dashboard
-                            </Badge>
-                            {d.dashboardName}
-                            <span className="text-muted-foreground"> — {d.widgets.join(", ")}</span>
-                          </div>
-                        ))}
-                        {deps.agents.map((a) => (
-                          <div key={a.id}>
-                            <Badge variant="secondary" className="mr-1.5 text-[10px]">
-                              agent
-                            </Badge>
-                            {a.name}
-                          </div>
-                        ))}
-                        {deps.swarms.map((s) => (
-                          <div key={s.id}>
-                            <Badge variant="secondary" className="mr-1.5 text-[10px]">
-                              swarm
-                            </Badge>
-                            {s.name}
-                          </div>
-                        ))}
-                        {deps.sharedWith.length > 0 && (
-                          <div>
-                            <Badge variant="secondary" className="mr-1.5 text-[10px]">
-                              shared
-                            </Badge>
-                            {deps.sharedWith.length} principal
-                            {deps.sharedWith.length === 1 ? "" : "s"} (
-                            {deps.sharedWith.map((p) => p.principal_type).join(", ")})
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
+                      {deps.dashboards.map((d) => (
+                        <div key={d.dashboardId}>
+                          <Badge variant="secondary" className="mr-1.5 text-[10px]">
+                            dashboard
+                          </Badge>
+                          {d.dashboardName}
+                          <span className="text-muted-foreground"> — {d.widgets.join(", ")}</span>
+                        </div>
+                      ))}
+                      {deps.agents.map((a) => (
+                        <div key={a.id}>
+                          <Badge variant="secondary" className="mr-1.5 text-[10px]">
+                            agent
+                          </Badge>
+                          {a.name}
+                        </div>
+                      ))}
+                      {deps.swarms.map((s) => (
+                        <div key={s.id}>
+                          <Badge variant="secondary" className="mr-1.5 text-[10px]">
+                            swarm
+                          </Badge>
+                          {s.name}
+                        </div>
+                      ))}
+                      {deps.sharedWith.length > 0 && (
+                        <div>
+                          <Badge variant="secondary" className="mr-1.5 text-[10px]">
+                            shared
+                          </Badge>
+                          {deps.sharedWith.length} principal
+                          {deps.sharedWith.length === 1 ? "" : "s"} (
+                          {deps.sharedWith.map((p) => p.principal_type).join(", ")})
+                        </div>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
 
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-1.5 text-sm">
-                      <History className="h-4 w-4" /> Version history
-                    </CardTitle>
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-1.5 text-sm">
+                    <History className="h-4 w-4" /> Version history
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Written by the database on every change — no save path can skip it. Restoring
+                    snapshots the current state first, so a restore is always undoable.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {versions === "loading" || versions === null ? (
+                    <Skeleton className="h-12 w-full" />
+                  ) : versions.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Written by the database on every change — no save path can skip it. Restoring
-                      snapshots the current state first, so a restore is always undoable.
+                      No prior versions yet — the first edit after saving will create one.
                     </p>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {versions === "loading" || versions === null ? (
-                      <Skeleton className="h-12 w-full" />
-                    ) : versions.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        No prior versions yet — the first edit after saving will create one.
-                      </p>
-                    ) : (
-                      versions.map((v) => {
-                        const diff: SemanticDefinitionDiff | null =
-                          openDiff === v.id && draftRow
-                            ? diffSemanticDefinitions(v.definition, draftRow as unknown as Json)
-                            : null;
-                        const renderItemDiff = (
-                          label: string,
-                          d: SemanticDefinitionDiff["metrics"],
-                        ) =>
-                          d.added.length === 0 &&
-                          d.removed.length === 0 &&
-                          d.changed.length === 0 ? null : (
-                            <div key={label}>
-                              <span className="font-medium">{label}:</span>{" "}
-                              {d.added.length > 0 && (
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  +{d.added.join(", +")}{" "}
-                                </span>
-                              )}
-                              {d.removed.length > 0 && (
-                                <span className="text-destructive">−{d.removed.join(", −")} </span>
-                              )}
-                              {d.changed.map((c) => (
-                                <span key={c.name} className="text-muted-foreground">
-                                  {c.name} (
-                                  {c.changes
-                                    .map((ch) => `${ch.field}: ${ch.before} → ${ch.after}`)
-                                    .join("; ")}
-                                  ){" "}
-                                </span>
-                              ))}
-                            </div>
-                          );
-                        return (
-                          <div key={v.id} className="rounded-md border border-border p-2.5 text-xs">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono">
-                                {new Date(v.created_at).toLocaleString()}
+                  ) : (
+                    versions.map((v) => {
+                      const diff: SemanticDefinitionDiff | null =
+                        openDiff === v.id && draftRow
+                          ? diffSemanticDefinitions(v.definition, draftRow as unknown as Json)
+                          : null;
+                      const renderItemDiff = (
+                        label: string,
+                        d: SemanticDefinitionDiff["metrics"],
+                      ) =>
+                        d.added.length === 0 &&
+                        d.removed.length === 0 &&
+                        d.changed.length === 0 ? null : (
+                          <div key={label}>
+                            <span className="font-medium">{label}:</span>{" "}
+                            {d.added.length > 0 && (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                +{d.added.join(", +")}{" "}
                               </span>
-                              <span className="text-muted-foreground">
-                                {v.changed_by === user?.id
-                                  ? "changed by you"
-                                  : v.changed_by
-                                    ? `changed by ${v.changed_by.slice(0, 8)}…`
-                                    : "changed by a scheduled job"}
-                              </span>
-                              <span className="flex-1" />
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 px-2 text-xs"
-                                aria-label={`${openDiff === v.id ? "Hide diff" : "Diff vs current"} for the version of ${new Date(v.created_at).toLocaleString()}`}
-                                onClick={() => setOpenDiff(openDiff === v.id ? null : v.id)}
-                              >
-                                {openDiff === v.id ? "Hide diff" : "Diff vs current"}
-                              </Button>
-                              {!isShared && (
-                                <Button
-                                  aria-label={`Restore the version of ${new Date(v.created_at).toLocaleString()}`}
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2 text-xs"
-                                  onClick={() => void restore(v.id)}
-                                >
-                                  Restore
-                                </Button>
-                              )}
-                            </div>
-                            {diff && (
-                              <div className="mt-2 space-y-1 border-t border-border pt-2">
-                                {diff.identical ? (
-                                  <p className="text-muted-foreground">
-                                    Identical to the current saved definition.
-                                  </p>
-                                ) : (
-                                  <>
-                                    {diff.model.length > 0 && (
-                                      <div>
-                                        <span className="font-medium">model:</span>{" "}
-                                        {diff.model
-                                          .map((c) => `${c.field}: ${c.before} → ${c.after}`)
-                                          .join("; ")}
-                                      </div>
-                                    )}
-                                    {renderItemDiff("metrics", diff.metrics)}
-                                    {renderItemDiff("dimensions", diff.dimensions)}
-                                    {renderItemDiff("joins", diff.joins)}
-                                    {renderItemDiff("assertions", diff.assertions)}
-                                  </>
-                                )}
-                                <p className="pt-1 text-[10px] text-muted-foreground">
-                                  Reading: this version → current saved definition.
-                                </p>
-                              </div>
                             )}
+                            {d.removed.length > 0 && (
+                              <span className="text-destructive">−{d.removed.join(", −")} </span>
+                            )}
+                            {d.changed.map((c) => (
+                              <span key={c.name} className="text-muted-foreground">
+                                {c.name} (
+                                {c.changes
+                                  .map((ch) => `${ch.field}: ${ch.before} → ${ch.after}`)
+                                  .join("; ")}
+                                ){" "}
+                              </span>
+                            ))}
                           </div>
                         );
-                      })
-                    )}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-          </div>
-        )}
-      </div>
+                      return (
+                        <div key={v.id} className="rounded-md border border-border p-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono">
+                              {new Date(v.created_at).toLocaleString()}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {v.changed_by === user?.id
+                                ? "changed by you"
+                                : v.changed_by
+                                  ? `changed by ${v.changed_by.slice(0, 8)}…`
+                                  : "changed by a scheduled job"}
+                            </span>
+                            <span className="flex-1" />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-xs"
+                              aria-label={`${openDiff === v.id ? "Hide diff" : "Diff vs current"} for the version of ${new Date(v.created_at).toLocaleString()}`}
+                              onClick={() => setOpenDiff(openDiff === v.id ? null : v.id)}
+                            >
+                              {openDiff === v.id ? "Hide diff" : "Diff vs current"}
+                            </Button>
+                            {!isShared && (
+                              <Button
+                                aria-label={`Restore the version of ${new Date(v.created_at).toLocaleString()}`}
+                                size="sm"
+                                variant="outline"
+                                className="h-6 px-2 text-xs"
+                                onClick={() => void restore(v.id)}
+                              >
+                                Restore
+                              </Button>
+                            )}
+                          </div>
+                          {diff && (
+                            <div className="mt-2 space-y-1 border-t border-border pt-2">
+                              {diff.identical ? (
+                                <p className="text-muted-foreground">
+                                  Identical to the current saved definition.
+                                </p>
+                              ) : (
+                                <>
+                                  {diff.model.length > 0 && (
+                                    <div>
+                                      <span className="font-medium">model:</span>{" "}
+                                      {diff.model
+                                        .map((c) => `${c.field}: ${c.before} → ${c.after}`)
+                                        .join("; ")}
+                                    </div>
+                                  )}
+                                  {renderItemDiff("metrics", diff.metrics)}
+                                  {renderItemDiff("dimensions", diff.dimensions)}
+                                  {renderItemDiff("joins", diff.joins)}
+                                  {renderItemDiff("assertions", diff.assertions)}
+                                </>
+                              )}
+                              <p className="pt-1 text-[10px] text-muted-foreground">
+                                Reading: this version → current saved definition.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
 
       <DbtImportDialog
         open={dbtOpen}

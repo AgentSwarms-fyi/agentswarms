@@ -131,7 +131,8 @@ describe("what uses a dataset or a metric, on page 2 only", () => {
       // The dataset dependents read (delete check and dataset page, R519).
       "src/utils/data/datasetDependents.server.ts",
       "src/utils/semantic.functions.ts",
-      "src/routes/_authenticated/metrics.tsx",
+      // The metric catalog, the Semantic Layer's Metrics tab (was /metrics).
+      "src/components/semantics/MetricCatalog.tsx",
     ]) {
       expect(read(f), f).toMatch(/from\("bi_dashboards"\)\.select\("id, name, widgets, pages"\)/);
     }

@@ -65,6 +65,24 @@ function SemanticsPage() {
         caption="Analysis → Semantic Layer. Each model sits on one table or view and defines the metrics and dimensions that dashboards and agents share."
       />
 
+      <H2 id="tabs">Models and Metrics</H2>
+      <P>
+        The page has two tabs. <strong>Models</strong> lists the semantic models you own and the
+        ones shared with you: each row gives the table it is built on, how many dimensions and
+        metrics it defines, whether it is certified, draft or deprecated, and when it last changed.
+        Select a model&apos;s name to open it full width; <strong>All models</strong> goes back, and
+        asks first if the model has unsaved changes.
+      </P>
+      <P>
+        <strong>Metrics</strong> is the catalog everyone else browses: every metric of every model
+        you can read, searchable by its name, label, description and synonyms. Each row says what
+        decides whether to trust it — whether its model is certified, when the data behind it last
+        loaded, and which dashboards already use it. Usage is evidence of use, never proof of
+        disuse: when the scan of dashboards could not read them all, the row says so instead of
+        claiming the metric is unused. A link to a metric, from search or an older bookmark, opens
+        this tab with that metric&apos;s name in the search.
+      </P>
+
       <H2 id="guide">What you can do here</H2>
       <GuideMap
         groups={[

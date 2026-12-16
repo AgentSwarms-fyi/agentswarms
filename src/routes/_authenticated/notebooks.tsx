@@ -4,29 +4,65 @@
 // samples you can run and fork. Each new notebook starts from a template with
 // notes on calling models through the user's connected providers.
 import { PageHeader } from "@/components/PageHeader";
+
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
+import { ago, matches } from "@/lib/listFormat";
+
+import { EmptyState } from "@/components/ui/empty-state";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+
 import { useEffect, useState } from "react";
+
 import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Download, FlaskConical, Plus, Sparkles, Trash2 } from "lucide-react";
+
+import { Download, FlaskConical, Plus, Sparkles, Trash2, NotebookPen } from "lucide-react";
 import { NotebookImportDialog } from "@/components/notebooks/NotebookImportDialog";
+
 import { cn } from "@/lib/utils";
+
 import { toast } from "sonner";
+
 import { supabase } from "@/integrations/supabase/client";
+
 import type { Json } from "@/integrations/supabase/types";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { newPythonNotebookCells } from "@/lib/pythonNotebookTemplate";
+
 import { SAMPLE_NOTEBOOKS } from "@/lib/sampleNotebooks";
+
 import { RunningKernels } from "@/components/notebooks/RunningKernels";
+
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { StarButton } from "@/components/StarButton";
+
 import { listClaim, type ListClaim } from "@/lib/listClaim";
+
 import { reportFailure } from "@/lib/silentFailureNet";
+
 import { moveToTrash } from "@/hooks/use-trash";
+
 import { RESTORE_HINT } from "@/lib/trash";
 
 export const Route = createFileRoute("/_authenticated/notebooks")({
@@ -317,13 +353,84 @@ function PythonLabCatalog({
     "notebook",
     pyNotebooks.map((nb) => nb.id),
   );
-  const shownNotebooks = pyNotebooks.filter((nb) => favourites.keep(nb.id));
+  const [tab, setTab] = useState<"mine" | "samples">("mine");
+  const [query, setQuery] = useState("");
+  const shownNotebooks = pyNotebooks.filter(
+    (nb) => favourites.keep(nb.id) && matches(query, nb.title),
+  );
+  const notebookColumns: ListColumn<PyNotebookSummary>[] = [
+    {
+      id: "title",
+      header: "Name",
+      width: "62%",
+      sort: (a, b) => a.title.localeCompare(b.title),
+      cell: (nb) => (
+        <NameCell
+          icon={<NotebookPen />}
+          name={nb.title}
+          link={(children) => (
+            <Link
+              to="/notebooks/py/$pyNotebookId"
+              params={{ pyNotebookId: nb.id }}
+              className="min-w-0 truncate"
+            >
+              {children}
+            </Link>
+          )}
+        />
+      ),
+    },
+    {
+      id: "language",
+      header: "Language",
+      width: "16%",
+      hideBelow: "sm",
+      cell: () => <Chip>Python</Chip>,
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "22%",
+      hideBelow: "sm",
+      sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
+      cell: (nb) => <span className="text-muted-foreground">{ago(nb.updated_at)}</span>,
+    },
+  ];
+  const sampleColumns: ListColumn<(typeof SAMPLE_NOTEBOOKS)[number]>[] = [
+    {
+      id: "title",
+      header: "Sample",
+      width: "70%",
+      cell: (x) => (
+        <NameCell
+          icon={<Sparkles />}
+          name={x.title}
+          description={x.tag}
+          link={(children) => (
+            <Link
+              to="/notebooks/sample/$sampleSlug"
+              params={{ sampleSlug: x.slug }}
+              className="min-w-0 truncate"
+            >
+              {children}
+            </Link>
+          )}
+        />
+      ),
+    },
+    {
+      id: "framework",
+      header: "Framework",
+      width: "30%",
+      hideBelow: "sm",
+      cell: (x) => <Chip>{x.framework}</Chip>,
+    },
+  ];
 
   return (
-    <div className="h-full overflow-y-auto p-6 lg:p-8">
-      <div className="mx-auto w-full max-w-5xl">
+    <div className="h-full overflow-y-auto p-6">
+      <div className="w-full space-y-5">
         <PageHeader
-          className="mb-6"
           title="Developer workspace"
           description="Python notebooks that run on sandboxed server kernels. Start from a sample below or create your own."
           actions={
@@ -347,135 +454,104 @@ function PythonLabCatalog({
           token={session?.access_token ?? ""}
         />
 
-        <div className="mb-8 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-md border border-border bg-card/50 p-4">
-            <h3 className="text-sm font-semibold">Real CPython, real packages</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Each session gets a sandboxed container kernel: <code>pip install</code> anything,
-              top-level <code>await</code> works, and cells share one interpreter.
-            </p>
-          </div>
-          <div className="rounded-md border border-border bg-card/50 p-4">
-            <h3 className="text-sm font-semibold">Your models, from Python</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              The built-in <code>agentswarms.chat()</code> helper calls any provider you've
-              connected (or the instance default OpenRouter). Calls respect IAM model rules and show
-              up in Traces.
-            </p>
-          </div>
-          <div className="rounded-md border border-border bg-card/50 p-4">
-            <h3 className="text-sm font-semibold">Hardened by default</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Kernels are non-root, read-only, capability-dropped and network-restricted, with
-              per-user limits and idle reaping.
-            </p>
-          </div>
-        </div>
+        {/* What the three tiles said, in one line (2026-12-17). */}
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Each session is a sandboxed CPython kernel: <code>pip install</code> anything, call your
+          connected models with <code>agentswarms.chat()</code>. Kernels are non-root, read-only and
+          network-restricted, with per-user limits and idle reaping.
+        </p>
 
-        {/* Framework samples shipped with the repo — read-only, runnable, forkable. */}
-        <div className="mb-10">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <h2 className="text-base font-semibold tracking-tight">Learn by example</h2>
-            <Badge variant="secondary" className="text-[10px]">
-              Read-only · fork to edit
-            </Badge>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {SAMPLE_NOTEBOOKS.map((s) => (
-              <Link
-                key={s.slug}
-                to="/notebooks/sample/$sampleSlug"
-                params={{ sampleSlug: s.slug }}
-                className="group flex flex-col rounded-md border border-border bg-card/50 p-4 transition hover:border-primary/60 hover:bg-card"
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <Badge variant="outline" className="text-[10px]">
-                    {s.framework}
-                  </Badge>
-                  <Sparkles className="h-3.5 w-3.5 text-primary opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100" />
-                </div>
-                <h3 className="text-sm font-semibold leading-snug">{s.title}</h3>
-                <p className="mt-1 flex-1 text-xs leading-relaxed text-muted-foreground">{s.tag}</p>
-                <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
-                  Open sample <ArrowRight className="h-3 w-3" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
+        <ListTabs
+          label="Your notebooks or the samples"
+          value={tab}
+          onChange={(t) => setTab(t as "mine" | "samples")}
+          tabs={[
+            { id: "mine", label: "My notebooks", count: claim.countLabel },
+            { id: "samples", label: "Samples", count: SAMPLE_NOTEBOOKS.length },
+          ]}
+        />
 
-        <RunningKernels enabled={runtimeEnabled} />
-
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight">My notebooks</h2>
-          {/* Negative margin: the chip is taller than the heading, and the row keeps its height. */}
-          <FavouritesFilter filter={favourites} className="-my-1" />
-        </div>
-        {claim.message === "error" ? (
-          // "Create your first" would be a claim that this is your first, and
-          // a refused read is no basis for it.
-          <p className="max-w-md rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-            Could not load your notebooks — {error} Any you have are still there; reload to try
-            again.
-          </p>
-        ) : pyNotebooks.length === 0 ? (
-          <button
-            type="button"
-            onClick={onCreate}
-            disabled={creating}
-            className="flex w-full max-w-md items-center gap-3 rounded-md border border-dashed border-border p-4 text-left transition hover:border-primary/60 hover:bg-card"
-          >
-            <Plus className="h-5 w-5 text-primary" />
-            <span>
-              <span className="block text-sm font-medium">Create your first Python notebook</span>
-              <span className="block text-xs text-muted-foreground">
-                Pre-loaded with model-usage notes and runnable sample cells.
-              </span>
-            </span>
-          </button>
+        {tab === "samples" ? (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Shipped with the platform: read-only and runnable. Fork one to edit it.
+            </p>
+            <ListTable
+              label="Sample notebooks"
+              rows={SAMPLE_NOTEBOOKS}
+              columns={sampleColumns}
+              rowKey={(x) => x.slug}
+              empty={null}
+            />
+          </>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-            {shownNotebooks.map((nb) => (
-              <div
-                key={nb.id}
-                className="group relative rounded-md border border-border bg-card/50 transition hover:border-primary/60 hover:bg-card"
+          <>
+            <RunningKernels enabled={runtimeEnabled} />
+            {claim.message === "error" ? (
+              // "Create your first" would be a claim that this is your first,
+              // and a refused read is no basis for it.
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
               >
-                <Link
-                  to="/notebooks/py/$pyNotebookId"
-                  params={{ pyNotebookId: nb.id }}
-                  className="block p-4"
-                >
-                  <div className="mb-2 flex items-start justify-between gap-3">
-                    <h4 className="min-w-0 text-base font-semibold leading-snug break-words">
-                      {nb.title}
-                    </h4>
-                    <Badge variant="secondary" className="shrink-0 text-[10px]">
-                      Python
-                    </Badge>
+                Could not load your notebooks — {error} Any you have are still there; reload to try
+                again.
+              </p>
+            ) : pyNotebooks.length === 0 && claim.message === "empty" ? (
+              <EmptyState
+                icon={NotebookPen}
+                title="Create your first Python notebook"
+                description="Pre-loaded with model-usage notes and runnable sample cells. Or start from one of the samples."
+                action={
+                  <div className="flex gap-2">
+                    <Button className="gap-1.5" onClick={onCreate} disabled={creating}>
+                      <Plus className="h-4 w-4" /> New Python notebook
+                    </Button>
+                    <Button variant="outline" onClick={() => setTab("samples")}>
+                      Browse samples
+                    </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Updated {new Date(nb.updated_at).toLocaleDateString()}
-                  </p>
-                </Link>
-                <button
-                  type="button"
-                  title="Delete notebook"
-                  aria-label={`Delete notebook ${nb.title}`}
-                  onClick={() => onDelete(nb.id)}
-                  className="absolute bottom-3 right-3 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-                <StarButton
-                  kind="notebook"
-                  id={nb.id}
-                  name={nb.title}
-                  className="absolute bottom-3 right-10 h-6 w-6"
+                }
+              />
+            ) : (
+              <>
+                <ListToolbar
+                  search={query}
+                  onSearch={setQuery}
+                  placeholder="Search notebooks"
+                  filters={<FavouritesFilter filter={favourites} />}
                 />
-              </div>
-            ))}
-          </div>
+                <ListTable
+                  label="My notebooks"
+                  rows={shownNotebooks}
+                  columns={notebookColumns}
+                  rowKey={(nb) => nb.id}
+                  empty={null}
+                  noMatch={
+                    <p className="text-center text-sm text-muted-foreground">
+                      No notebooks match your search.
+                    </p>
+                  }
+                  footer={`${shownNotebooks.length} of ${claim.countLabel} notebooks`}
+                  actions={(nb) => (
+                    <>
+                      <StarButton kind="notebook" id={nb.id} name={nb.title} />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        title="Delete notebook"
+                        aria-label={`Delete notebook ${nb.title}`}
+                        onClick={() => onDelete(nb.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                />
+              </>
+            )}
+          </>
         )}
       </div>
     </div>

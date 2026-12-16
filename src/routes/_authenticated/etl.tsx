@@ -8,6 +8,16 @@
 // provider+model picker, so IAM model rules apply here exactly as in BI.
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { PageHeader } from "@/components/PageHeader";
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+import { ago, matches, until } from "@/lib/listFormat";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ResultValue } from "@/components/data/ResultValue";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { useServerFn } from "@tanstack/react-start";
@@ -53,6 +63,7 @@ import {
   Square,
   Trash2,
   Workflow,
+  MoreHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -261,6 +272,8 @@ function EtlPage() {
   const [data, setData] = useState<OverviewData | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<"pipelines" | "runs">("pipelines");
+  const [query, setQuery] = useState("");
   /** The template a link asked to start from (the template gallery, R530). */
   const [creatingFrom, setCreatingFrom] = useState<string | null>(null);
   useRecordOpened("etl_pipeline", openId);
@@ -336,6 +349,129 @@ function EtlPage() {
 
   const stats = data?.stats;
   const rate = stats?.success_rate_7d;
+  const shownPipelines = (data?.pipelines ?? []).filter(
+    (x) => favourites.keep(x.id) && matches(query, x.name, x.schedule, x.mode),
+  );
+
+  const pipelineColumns: ListColumn<OverviewPipeline>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "32%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (x) => (
+        <NameCell
+          icon={x.mode === "visual" ? <Workflow /> : <Code2 />}
+          name={x.name}
+          description={x.mode === "visual" ? "Canvas" : "Code"}
+          badge={
+            <>
+              {!x.is_active && <Chip>Paused</Chip>}
+              {x.run_after && <Chip>Chained</Chip>}
+              {describeChain(chainTargetsOf(x)) && (
+                <span title="When a run succeeds, SQL models are built and ML schedules run as this pipeline's owner">
+                  <Chip>{describeChain(chainTargetsOf(x))}</Chip>
+                </span>
+              )}
+            </>
+          }
+          link={(children) => (
+            <button
+              type="button"
+              className="min-w-0 truncate text-left"
+              aria-label={`Open ${x.name}`}
+              onClick={() => setOpenId(x.id)}
+            >
+              {children}
+            </button>
+          )}
+        />
+      ),
+    },
+    {
+      id: "schedule",
+      header: "Schedule",
+      width: "20%",
+      hideBelow: "md",
+      cell: (x) => <ScheduleCell p={x} />,
+    },
+    {
+      id: "last",
+      header: "Last run",
+      width: "17%",
+      sort: (a, b) => (a.last_run_at ?? "").localeCompare(b.last_run_at ?? ""),
+      cell: (x) => <LastRunCell p={x} />,
+    },
+    {
+      id: "recent",
+      header: "Recent",
+      width: "13%",
+      hideBelow: "lg",
+      cell: (x) => <RunDots pulse={data?.per_pipeline[x.id]} />,
+    },
+    {
+      id: "next",
+      header: "Next run",
+      width: "11%",
+      hideBelow: "lg",
+      cell: (x) => (
+        <span className="text-muted-foreground">
+          {x.schedule !== "manual" && x.schedule !== "continuous" && x.is_active
+            ? until(x.next_run_at)
+            : "—"}
+        </span>
+      ),
+    },
+  ];
+
+  const runColumns: ListColumn<EtlRecentRun>[] = [
+    {
+      id: "status",
+      header: "Status",
+      width: "14%",
+      cell: (r) => <StatusChip status={r.status} />,
+    },
+    {
+      id: "pipeline",
+      header: "Pipeline",
+      width: "40%",
+      cell: (r) => (
+        <button
+          type="button"
+          className="truncate text-left font-medium hover:underline"
+          onClick={() => setOpenId(r.pipeline_id)}
+        >
+          {r.pipeline_name}
+        </button>
+      ),
+    },
+    {
+      id: "duration",
+      header: "Duration",
+      width: "14%",
+      align: "right",
+      cell: (r) => fmtDuration(r.started_at, r.finished_at),
+    },
+    {
+      id: "rows",
+      header: "Rows",
+      width: "14%",
+      align: "right",
+      hideBelow: "sm",
+      cell: (r) => (r.rows_loaded > 0 ? countOf(r.rows_loaded, "row") : "—"),
+    },
+    {
+      id: "when",
+      header: "Started",
+      width: "18%",
+      hideBelow: "md",
+      cell: (r) => (
+        <span className="text-muted-foreground" title={fmtWhen(r.created_at)}>
+          {ago(r.created_at)}
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div className="w-full space-y-5 p-4 lg:p-6">
@@ -349,8 +485,8 @@ function EtlPage() {
         }
       />
 
-      {/* ── Health strip ── */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      {/* ── Health: one quiet strip, not seven cards (2026-12-17). ── */}
+      <dl className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg border border-border px-5 py-3">
         <StatCard label="Pipelines" value={data ? String(data.pipelines.length) : "—"} />
         <StatCard
           label="Scheduled"
@@ -390,65 +526,74 @@ function EtlPage() {
           value={stats ? fmtRuntime(stats.runtime_ms_7d) : "—"}
           hint="sandbox time across pipelines"
         />
-      </div>
+      </dl>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_24rem]">
-        {/* ── Pipelines ── */}
-        <div className="min-w-0 space-y-2">
-          {/* Draws nothing, and takes no room, until a pipeline here is starred. */}
-          <FavouritesFilter filter={favourites} className="ml-auto flex" />
-          {data === null ? (
-            <>
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-            </>
-          ) : data.pipelines.length === 0 ? (
-            <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                No pipelines yet. Create one — assemble it on the canvas, write the Python yourself,
-                or let a model draft it from a brief.
-              </CardContent>
-            </Card>
-          ) : (
-            data.pipelines
-              .filter((p) => favourites.keep(p.id))
-              .map((p) => (
-                <PipelineRow
-                  key={p.id}
-                  p={p}
-                  pulse={data.per_pipeline[p.id]}
-                  onOpen={() => setOpenId(p.id)}
-                  onChanged={reload}
-                />
-              ))
-          )}
-        </div>
+      <ListTabs
+        label="Pipelines or their runs"
+        value={view}
+        onChange={(v) => setView(v as "pipelines" | "runs")}
+        tabs={[
+          { id: "pipelines", label: "Pipelines", count: data ? data.pipelines.length : undefined },
+          { id: "runs", label: "Recent runs", count: data ? data.recent_runs.length : undefined },
+        ]}
+      />
 
-        {/* ── Recent runs ── */}
-        <Card className="h-fit">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Recent runs</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {data === null ? (
-              <div className="space-y-2 p-4">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
-              </div>
-            ) : data.recent_runs.length === 0 ? (
-              <p className="px-4 pb-4 text-sm text-muted-foreground">
-                Nothing has run yet — every run lands here with its status, duration and rows.
-              </p>
-            ) : (
-              <div className="divide-y">
-                {data.recent_runs.map((r) => (
-                  <RecentRunRow key={r.id} r={r} onOpen={() => setOpenId(r.pipeline_id)} />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {view === "pipelines" ? (
+        data !== null && data.pipelines.length === 0 ? (
+          <EmptyState
+            icon={Workflow}
+            title="No pipelines yet"
+            description="Create one: assemble it on the canvas, write the Python yourself, or let a model draft it from a brief."
+            action={
+              <Button onClick={() => setCreating(true)}>
+                <Plus className="mr-1 h-4 w-4" /> New pipeline
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            <ListToolbar
+              search={query}
+              onSearch={setQuery}
+              placeholder="Search pipelines"
+              filters={<FavouritesFilter filter={favourites} />}
+            />
+            <ListTable
+              label="Pipelines"
+              rows={shownPipelines}
+              columns={pipelineColumns}
+              rowKey={(x) => x.id}
+              loading={data === null}
+              empty={null}
+              noMatch={
+                <p className="text-center text-sm text-muted-foreground">
+                  No pipelines match your search.
+                </p>
+              }
+              footer={
+                data
+                  ? `${shownPipelines.length} of ${data.pipelines.length} ${data.pipelines.length === 1 ? "pipeline" : "pipelines"}`
+                  : null
+              }
+              actionsWidth="10rem"
+              actions={(x) => <PipelineActions p={x} onChanged={reload} />}
+            />
+          </>
+        )
+      ) : (
+        <ListTable
+          label="Recent runs"
+          rows={data?.recent_runs ?? []}
+          columns={runColumns}
+          rowKey={(r) => r.id}
+          loading={data === null}
+          empty={
+            <p className="text-center text-sm text-muted-foreground">
+              Nothing has run yet — every run lands here with its status, duration and rows.
+            </p>
+          }
+        />
+      )}
 
       <NewPipelineDialog
         open={creating}
@@ -489,13 +634,11 @@ function StatCard({
             ? "text-sky-600 dark:text-sky-400"
             : "";
   return (
-    <Card>
-      <CardContent className="p-3">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className={cn("mt-0.5 text-2xl font-semibold tabular-nums", toneCls)}>{value}</div>
-        {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
-      </CardContent>
-    </Card>
+    <div className="min-w-[7rem]">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-lg font-semibold tabular-nums", toneCls)}>{value}</dd>
+      {hint && <dd className="text-[11px] text-muted-foreground">{hint}</dd>}
+    </div>
   );
 }
 
@@ -553,44 +696,52 @@ function scheduleLabel(p: OverviewPipeline): string {
   return p.schedule;
 }
 
-function RecentRunRow({ r, onOpen }: { r: EtlRecentRun; onOpen: () => void }) {
+/** How it starts, and a live stream's progress. */
+function ScheduleCell({ p }: { p: OverviewPipeline }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-muted/50"
-    >
-      <StatusChip status={r.status} />
-      <span className="min-w-0 flex-1 truncate">{r.pipeline_name}</span>
-      <span className="text-xs text-muted-foreground">
-        {fmtDuration(r.started_at, r.finished_at)}
-      </span>
-      {r.rows_loaded > 0 && (
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {countOf(r.rows_loaded, "row")}
+    <div className="min-w-0 text-xs text-muted-foreground">
+      <div className="truncate" title={scheduleLabel(p)}>
+        {scheduleLabel(p)}
+      </div>
+      {p.live_run && p.schedule === "continuous" && (
+        <span
+          className="flex items-center gap-1 text-emerald-600"
+          title={`Live since ${fmtWhen(p.live_run.started_at)} · last tick ${fmtWhen(p.live_run.last_tick_at)} loaded ${countOf(p.live_run.last_tick_rows, "row")}`}
+        >
+          <Radio className="h-3 w-3 animate-pulse" />
+          streaming · {countOf(p.live_run.rows_loaded, "row")} · {countOf(p.live_run.ticks, "tick")}
         </span>
       )}
-      <span className="text-xs text-muted-foreground">{fmtWhen(r.created_at)}</span>
-    </button>
+      {(p.retry_count ?? 0) > 0 && <div>retries: {p.retry_count}</div>}
+    </div>
   );
 }
 
-function PipelineRow({
-  p,
-  pulse,
-  onOpen,
-  onChanged,
-}: {
-  p: OverviewPipeline;
-  pulse?: {
-    recent: string[];
-    success_rate: number | null;
-    runtime_ms_7d: number;
-    rows_7d: number;
-  };
-  onOpen: () => void;
-  onChanged: () => void;
-}) {
+/** The last run's verdict, when it was, and whether the pipeline moved since. */
+function LastRunCell({ p }: { p: OverviewPipeline }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
+      <StatusChip status={p.last_run_status} />
+      {/* FOUND IN R183: the chip outlived the definition it vouched for. */}
+      {p.changed_since_last_run && (
+        <span
+          className="text-[11px] text-amber-600 dark:text-amber-400"
+          title="The pipeline changed after this run (an edit, or a newer version of the compiler): the next run executes something this status never checked."
+        >
+          changed since this run
+        </span>
+      )}
+      {p.last_run_at ? (
+        <span className="text-[11px] text-muted-foreground" title={fmtWhen(p.last_run_at)}>
+          {ago(p.last_run_at)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A pipeline row's own buttons: run or stop, favourite, duplicate, delete. */
+function PipelineActions({ p, onChanged }: { p: OverviewPipeline; onChanged: () => void }) {
   const { session } = useAuth();
   const runFn = useServerFn(runEtlPipeline);
   const deleteFn = useServerFn(deleteEtlPipeline);
@@ -639,119 +790,80 @@ function PipelineRow({
     }
   };
 
+  const duplicate = async () => {
+    try {
+      const res = await duplicateFn({
+        data: { access_token: session?.access_token ?? "", id: p.id },
+      });
+      toast.success(`Created "${res.name}"`);
+      onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   return (
-    <Card className="transition-colors hover:border-primary/40">
-      <CardContent className="flex flex-wrap items-center gap-3 py-4">
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-medium">{p.name}</span>
-            <Badge variant="outline" className="capitalize">
-              {p.mode === "visual" ? (
-                <Workflow className="mr-1 h-3 w-3" />
-              ) : (
-                <Code2 className="mr-1 h-3 w-3" />
-              )}
-              {p.mode}
-            </Badge>
-            {!p.is_active && <Badge variant="outline">paused</Badge>}
-            {p.run_after && (
-              <Badge variant="outline" title="Starts when another pipeline succeeds">
-                chained
-              </Badge>
-            )}
-            {describeChain(chainTargetsOf(p)) && (
-              <Badge
-                variant="outline"
-                title="When a run succeeds, SQL models are built and ML schedules run as this pipeline's owner"
-              >
-                {describeChain(chainTargetsOf(p))}
-              </Badge>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>schedule: {scheduleLabel(p)}</span>
-            <span>last run: {fmtWhen(p.last_run_at)}</span>
-            {p.schedule !== "manual" && p.schedule !== "continuous" && p.is_active && (
-              <span>next: {fmtWhen(p.next_run_at)}</span>
-            )}
-            {p.live_run && p.schedule === "continuous" && (
-              <span
-                className="flex items-center gap-1 text-emerald-600"
-                title={`Live since ${fmtWhen(p.live_run.started_at)} · last tick ${fmtWhen(p.live_run.last_tick_at)} loaded ${countOf(p.live_run.last_tick_rows, "row")}`}
-              >
-                <Radio className="h-3 w-3 animate-pulse" />
-                streaming · {countOf(p.live_run.rows_loaded, "row")} ·{" "}
-                {countOf(p.live_run.ticks, "tick")}
-              </span>
-            )}
-            {(p.retry_count ?? 0) > 0 && <span>retries: {p.retry_count}</span>}
-            {pulse && pulse.runtime_ms_7d > 0 && (
-              <span title="Sandbox runtime attributed to this pipeline, last 7 days">
-                runtime 7d: {fmtRuntime(pulse.runtime_ms_7d)}
-              </span>
-            )}
-            {pulse && pulse.rows_7d > 0 && <span>rows 7d: {pulse.rows_7d.toLocaleString()}</span>}
-          </div>
-          <div className="mt-1.5">
-            <RunDots pulse={pulse} />
-          </div>
-        </button>
-        <div className="flex flex-col items-end gap-0.5">
-          <StatusChip status={p.last_run_status} />
-          {/* FOUND IN R183: the chip outlived the definition it vouched for. */}
-          {p.changed_since_last_run && (
-            <span
-              className="text-[11px] text-amber-600 dark:text-amber-400"
-              title="The pipeline changed after this run (an edit, or a newer version of the compiler): the next run executes something this status never checked."
-            >
-              changed since this run
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <StarButton kind="etl_pipeline" id={p.id} name={p.name} />
-          {p.schedule === "continuous" && p.live_run ? (
-            <Button size="sm" variant="outline" onClick={stopLive} disabled={busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-              <span className="ml-1 hidden sm:inline">Stop</span>
-            </Button>
+    <>
+      {p.schedule === "continuous" && p.live_run ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2"
+          onClick={stopLive}
+          disabled={busy}
+          aria-label={`Stop ${p.name}`}
+        >
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Button size="sm" variant="outline" onClick={runNow} disabled={busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              <span className="ml-1 hidden sm:inline">
-                {p.schedule === "continuous" ? "Start" : "Run"}
-              </span>
-            </Button>
+            <Square className="h-3.5 w-3.5" />
           )}
+          <span className="ml-1">Stop</span>
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2"
+          onClick={runNow}
+          disabled={busy}
+          aria-label={`${p.schedule === "continuous" ? "Start" : "Run"} ${p.name}`}
+        >
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Play className="h-3.5 w-3.5" />
+          )}
+          <span className="ml-1">{p.schedule === "continuous" ? "Start" : "Run"}</span>
+        </Button>
+      )}
+      <StarButton kind="etl_pipeline" id={p.id} name={p.name} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
-            size="icon"
             variant="ghost"
-            title="Duplicate — a manual-schedule copy for staging or promotion"
-            onClick={async () => {
-              try {
-                const res = await duplicateFn({
-                  data: { access_token: session?.access_token ?? "", id: p.id },
-                });
-                toast.success(`Created "${res.name}"`);
-                onChanged();
-              } catch (e) {
-                toast.error((e as Error).message);
-              }
-            }}
-          >
-            <Copy className="h-4 w-4" />
-          </Button>
-          <Button
             size="icon"
-            variant="ghost"
-            aria-label={`Delete ${p.name}`}
-            title="Delete"
-            onClick={() => setConfirmDelete(true)}
+            className="h-7 w-7"
+            aria-label={`More actions for ${p.name}`}
           >
-            <Trash2 className="h-4 w-4" />
+            <MoreHorizontal className="h-4 w-4" />
           </Button>
-        </div>
-      </CardContent>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            onSelect={() => void duplicate()}
+            title="A manual-schedule copy for staging or promotion"
+          >
+            <Copy className="mr-2 h-3.5 w-3.5" /> Duplicate
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive"
+            onSelect={() => setConfirmDelete(true)}
+          >
+            <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -777,7 +889,7 @@ function PipelineRow({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </>
   );
 }
 

@@ -4,39 +4,69 @@
 // Built-ins are shipped in src/lib/promptLibrary.ts and cannot be removed.
 // User prompts are persisted to public.user_prompts (RLS: owner-only).
 import { PageHeader } from "@/components/PageHeader";
+
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
+import { ago } from "@/lib/listFormat";
+
+import { EmptyState } from "@/components/ui/empty-state";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useEffect, useMemo, useState } from "react";
+
 import { supabase } from "@/integrations/supabase/client";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { readPageIntent } from "@/lib/pageIntent";
+
 import { toast } from "sonner";
+
 import {
   BookMarked,
   Search,
   Plus,
   Pencil,
   Trash2,
-  Lock,
-  User as UserIcon,
   Copy,
   Eye,
+  FileText,
+  MoreHorizontal,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
+
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
@@ -46,14 +76,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
 import { BUILT_IN_PROMPTS, PROMPT_CATEGORIES, type PromptCategory } from "@/lib/promptLibrary";
+
 import { listClaim } from "@/lib/listClaim";
+
 import { matchesPromptQuery } from "@/lib/promptSearch";
+
 import { StarButton } from "@/components/StarButton";
+
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { useRecordOpened } from "@/hooks/use-object-marks";
+
 import { moveToTrash } from "@/hooks/use-trash";
+
 import { RESTORE_HINT } from "@/lib/trash";
 
 export const Route = createFileRoute("/_authenticated/prompts")({
@@ -63,6 +102,17 @@ export const Route = createFileRoute("/_authenticated/prompts")({
   // results and the "New" menu link here (src/lib/pageIntent.ts).
   validateSearch: (s: Record<string, unknown>) => readPageIntent(s),
 });
+
+/** A prompt as either list shows it: a built-in one, or one of yours. */
+type PromptRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  tags: string[];
+  content: string;
+  updated_at?: string;
+};
 
 type UserPrompt = {
   id: string;
@@ -250,6 +300,68 @@ function PromptsPage() {
   // the tab label is about the account, not about the current search.
   const mineClaim = listClaim({ loaded, error: loadError, count: userPrompts.length });
 
+  // One row shape for both tabs: a built-in prompt has no saved date.
+  const promptColumns: ListColumn<PromptRow>[] = [
+    {
+      id: "title",
+      header: "Title",
+      width: "44%",
+      sort: (a, b) => a.title.localeCompare(b.title),
+      cell: (p) => (
+        <NameCell
+          icon={<FileText />}
+          name={p.title}
+          description={p.description}
+          link={(children) => (
+            <button
+              type="button"
+              className="min-w-0 truncate text-left"
+              aria-label={`Open ${p.title}`}
+              onClick={() =>
+                setPreviewPrompt({ title: p.title, description: p.description, content: p.content })
+              }
+            >
+              {children}
+            </button>
+          )}
+        />
+      ),
+    },
+    {
+      id: "category",
+      header: "Category",
+      width: "17%",
+      hideBelow: "sm",
+      sort: (a, b) => a.category.localeCompare(b.category),
+      cell: (p) => (
+        <Chip>{PROMPT_CATEGORIES.find((c) => c.id === p.category)?.label ?? p.category}</Chip>
+      ),
+    },
+    {
+      id: "tags",
+      header: "Tags",
+      width: "17%",
+      hideBelow: "lg",
+      cell: (p) => (
+        <span className="block truncate text-xs text-muted-foreground">
+          {p.tags.map((t) => `#${t}`).join(" ") || "—"}
+        </span>
+      ),
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "11%",
+      hideBelow: "md",
+      sort: (a, b) => (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
+      cell: (p) => (
+        <span className="text-muted-foreground">
+          {p.updated_at ? ago(p.updated_at) : "Built-in"}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="flex">
       <div className="min-w-0 flex-1 space-y-6 p-6">
@@ -263,233 +375,181 @@ function PromptsPage() {
           }
         />
 
-        <div className="flex gap-3 flex-wrap items-center">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              aria-label="Search by title, description, or tag"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by title, description, or tag…"
-              className="pl-9"
-            />
+        <ListTabs
+          label="Built-in or your own prompts"
+          value={tab}
+          onChange={(t) => setTab(t as "builtin" | "mine")}
+          tabs={[
+            { id: "builtin", label: "Built-in", count: BUILT_IN_PROMPTS.length },
+            // Not userPrompts.length: that is 0 on a failed read, which is the
+            // one number this tab cannot stand behind.
+            { id: "mine", label: "My prompts", count: mineClaim.countLabel },
+          ]}
+        />
+        <ListToolbar
+          search={query}
+          onSearch={setQuery}
+          placeholder="Search by title, description, or tag"
+          filters={
+            <>
+              <Select
+                value={category}
+                onValueChange={(v) => setCategory(v as PromptCategory | "all")}
+              >
+                <SelectTrigger aria-label="Category" className="h-8 w-[190px] text-[13px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All categories</SelectItem>
+                  {PROMPT_CATEGORIES.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {/* Built-in prompts cannot be starred, so the chip is for "My prompts" only. */}
+              {tab === "mine" && <FavouritesFilter filter={favourites} />}
+            </>
+          }
+        />
+
+        {tab === "builtin" ? (
+          <ListTable
+            label="Built-in prompts"
+            rows={filteredBuiltins}
+            columns={promptColumns}
+            rowKey={(p) => p.id}
+            empty={null}
+            noMatch={
+              <p className="text-center text-sm text-muted-foreground">
+                No built-in prompts match your search.
+              </p>
+            }
+            footer={`${filteredBuiltins.length} of ${BUILT_IN_PROMPTS.length} built-in prompts`}
+            actions={(p) => (
+              <>
+                <Button
+                  aria-label={`Preview ${p.title}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() =>
+                    setPreviewPrompt({
+                      title: p.title,
+                      description: p.description,
+                      content: p.content,
+                    })
+                  }
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  aria-label={`Copy ${p.title}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => copyContent(p.content)}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+          />
+        ) : mineClaim.message === "error" ? (
+          // Neither "you haven't saved any" nor an invitation to create a first
+          // one: both assert this account is empty, and a refused read is no
+          // grounds for either.
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-10 text-center"
+          >
+            <p className="mb-1 text-sm text-destructive">
+              Could not load your saved prompts — {loadError}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Any prompts you have saved are still there. Reload to try again.
+            </p>
           </div>
-          <Select value={category} onValueChange={(v) => setCategory(v as PromptCategory | "all")}>
-            <SelectTrigger aria-label="Category" className="w-[200px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All categories</SelectItem>
-              {PROMPT_CATEGORIES.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {/* Built-in prompts cannot be starred, so the chip is for "My Prompts" only. */}
-          {tab === "mine" && <FavouritesFilter filter={favourites} />}
-        </div>
-
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "builtin" | "mine")}>
-          <TabsList>
-            <TabsTrigger value="builtin" className="gap-2">
-              <BookMarked className="h-3.5 w-3.5" />
-              Built-in ({BUILT_IN_PROMPTS.length})
-            </TabsTrigger>
-            <TabsTrigger value="mine" className="gap-2">
-              <UserIcon className="h-3.5 w-3.5" />
-              {/* Not userPrompts.length — that is 0 on a failed read, which is
-                  the one number this tab cannot stand behind. */}
-              My prompts ({mineClaim.countLabel})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="builtin" className="mt-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredBuiltins.map((p) => (
-                <Card key={p.id} className="border-border/50 flex flex-col">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base leading-tight">{p.title}</CardTitle>
-                      <Badge variant="outline" className="shrink-0 text-[10px] gap-1">
-                        <Lock className="h-2.5 w-2.5" /> Built-in
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground line-clamp-2">{p.description}</p>
-                  </CardHeader>
-                  <CardContent className="flex-1 flex flex-col">
-                    <div className="flex items-center gap-1 mb-2 flex-wrap">
-                      <Badge variant="secondary" className="text-[10px]">
-                        {PROMPT_CATEGORIES.find((c) => c.id === p.category)?.label}
-                      </Badge>
-                      {p.tags.map((t) => (
-                        <span key={t} className="text-[10px] text-muted-foreground">
-                          #{t}
-                        </span>
-                      ))}
-                    </div>
-                    <pre className="text-[10.5px] leading-relaxed whitespace-pre-wrap font-mono text-foreground/80 line-clamp-[8] mb-3 flex-1">
-                      {p.content}
-                    </pre>
-                    <div className="flex gap-1">
-                      <Button
-                        aria-label={`Preview ${p.title}`}
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 gap-1.5"
-                        onClick={() =>
-                          setPreviewPrompt({
-                            title: p.title,
-                            description: p.description,
-                            content: p.content,
-                          })
-                        }
-                      >
-                        <Eye className="h-3 w-3" /> Preview
-                      </Button>
-                      <Button
-                        aria-label={`Copy ${p.title}`}
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 gap-1.5"
-                        onClick={() => copyContent(p.content)}
-                      >
-                        <Copy className="h-3 w-3" /> Copy
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            {filteredBuiltins.length === 0 && (
-              <Card className="border-dashed">
-                <CardContent className="text-center py-12 text-muted-foreground text-sm">
-                  No built-in prompts match your search.
-                </CardContent>
-              </Card>
+        ) : mineClaim.message === "empty" ? (
+          <EmptyState
+            icon={BookMarked}
+            title="You haven't saved any prompts yet."
+            description="Save a system prompt here and use it in any agent. Start from a built-in one, or write your own."
+            action={
+              <Button onClick={openNew}>
+                <Plus className="h-4 w-4 mr-2" /> New prompt
+              </Button>
+            }
+          />
+        ) : (
+          <ListTable
+            label="My prompts"
+            rows={filteredUser}
+            columns={promptColumns}
+            rowKey={(p) => p.id}
+            loading={!loaded}
+            empty={null}
+            noMatch={
+              <p className="text-center text-sm text-muted-foreground">
+                No saved prompts match your search.
+              </p>
+            }
+            footer={`${filteredUser.length} of ${mineClaim.countLabel} saved prompts`}
+            actions={(p) => (
+              <>
+                <Button
+                  aria-label={`Preview ${p.title}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() =>
+                    setPreviewPrompt({
+                      title: p.title,
+                      description: p.description,
+                      content: p.content,
+                    })
+                  }
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  aria-label={`Copy ${p.title}`}
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => copyContent(p.content)}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+                <StarButton kind="prompt" id={p.id} name={p.title} />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`More actions for ${p.title}`}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem onSelect={() => openEdit(p as UserPrompt)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => deletePrompt(p.id, p.title)}
+                    >
+                      <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             )}
-          </TabsContent>
-
-          <TabsContent value="mine" className="mt-4">
-            {mineClaim.message === "error" ? (
-              // Neither "you haven't saved any" nor an invitation to create a
-              // first one: both assert this account is empty, and a refused
-              // read is no grounds for either.
-              <Card className="border-2 border-destructive/40 bg-destructive/5">
-                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                  <BookMarked className="mb-4 h-12 w-12 text-destructive" />
-                  <p className="mb-1 text-sm text-destructive">
-                    Could not load your saved prompts — {loadError}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Any prompts you have saved are still there. Reload to try again.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : filteredUser.length === 0 ? (
-              <Card className="border-dashed border-2 border-border/50">
-                <CardContent className="flex flex-col items-center justify-center py-12">
-                  <BookMarked className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground mb-4">
-                    {userPrompts.length === 0
-                      ? "You haven't saved any prompts yet."
-                      : "No saved prompts match your search."}
-                  </p>
-                  <Button onClick={openNew}>
-                    <Plus className="h-4 w-4 mr-2" /> Create your first prompt
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredUser.map((p) => (
-                  <Card key={p.id} className="border-border/50 flex flex-col">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base leading-tight">{p.title}</CardTitle>
-                        <StarButton
-                          kind="prompt"
-                          id={p.id}
-                          name={p.title}
-                          className="-my-1 ml-auto"
-                        />
-                        <Badge variant="default" className="shrink-0 text-[10px]">
-                          Mine
-                        </Badge>
-                      </div>
-                      {p.description && (
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {p.description}
-                        </p>
-                      )}
-                    </CardHeader>
-                    <CardContent className="flex-1 flex flex-col">
-                      <div className="flex items-center gap-1 mb-2 flex-wrap">
-                        <Badge variant="secondary" className="text-[10px]">
-                          {PROMPT_CATEGORIES.find((c) => c.id === p.category)?.label ?? p.category}
-                        </Badge>
-                        {p.tags.map((t) => (
-                          <span key={t} className="text-[10px] text-muted-foreground">
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                      <pre className="text-[10.5px] leading-relaxed whitespace-pre-wrap font-mono text-foreground/80 line-clamp-[8] mb-3 flex-1">
-                        {p.content}
-                      </pre>
-                      <div className="flex gap-1">
-                        <Button
-                          aria-label={`Preview ${p.title}`}
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() =>
-                            setPreviewPrompt({
-                              title: p.title,
-                              description: p.description,
-                              content: p.content,
-                            })
-                          }
-                        >
-                          <Eye className="h-3 w-3" /> Preview
-                        </Button>
-                        <Button
-                          aria-label={`Copy ${p.title}`}
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 gap-1.5"
-                          onClick={() => copyContent(p.content)}
-                        >
-                          <Copy className="h-3 w-3" /> Copy
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${p.title}`}
-                          title="Edit"
-                          onClick={() => openEdit(p)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Delete ${p.title}`}
-                          title="Delete"
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={() => deletePrompt(p.id, p.title)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+          />
+        )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">

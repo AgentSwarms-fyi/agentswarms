@@ -11,10 +11,15 @@
 // shell: analyst CRUD (RLS owner-only), scope resolution (local DuckDB
 // datasets or one warehouse connection), thread persistence, rendering.
 import { confirmAsk, promptAsk } from "@/components/ui/confirm-dialog";
+
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useServerFn } from "@tanstack/react-start";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import { toast } from "sonner";
+
 import {
   AlertTriangle,
   BrainCircuit,
@@ -42,19 +47,38 @@ import {
   Sparkles,
   Users,
   Wrench,
+  MoreHorizontal,
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 import { BiChartRender } from "@/components/bi/BiChartRender";
+
 import { widgetQueryColumns } from "@/lib/biQueryColumns";
+
 import { fmtBiValue } from "@/components/bi/biChartData";
+
 import { BiModelSelect } from "@/components/bi/BiModelSelect";
+
 import { ShareAnalystDialog } from "@/components/bi/ShareAnalystDialog";
+
 import { ScheduleAnalysisDialog } from "@/components/bi/ScheduleAnalysisDialog";
+
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
+
 import { StarButton } from "@/components/StarButton";
+
 import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -62,9 +86,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
+
 import { Textarea } from "@/components/ui/textarea";
+
 import { Label } from "@/components/ui/label";
+
 import {
   Select,
   SelectContent,
@@ -72,14 +100,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { recordOpened } from "@/hooks/use-object-marks";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { supabase } from "@/integrations/supabase/client";
+
 import { saveThread, threadById, threadsOf } from "@/lib/analystThreads";
+
 import { readPageIntent, type PageIntent } from "@/lib/pageIntent";
+
 import { clickable } from "@/lib/clickable";
+
 import { readableCell } from "@/lib/readableNumbers";
+
 import {
   analystModelsAllowed,
   analystNameOnEdit,
@@ -98,16 +135,22 @@ import {
   type GovernedModelFields,
   type ScorableModel,
 } from "@/lib/aiAnalyst";
+
 import { analystWorkbook, workbookFilename } from "@/lib/analystExport";
+
 import { plainAssumption, splitAssumption, withAcceptedAssumption } from "@/lib/analystAssumption";
+
 import { describeLineage, stepLineage } from "@/lib/analystLineage";
+
 import {
   loadCatalogLineage,
   loadLineageIndex,
   type CatalogLineageEdge,
   type LineageIndex,
 } from "@/lib/dataCatalog";
+
 import { downloadXlsxWorkbook } from "@/lib/exportData";
+
 import {
   describeVerification,
   findPriorVerdict,
@@ -115,12 +158,14 @@ import {
   verificationStatus,
   type VerificationState,
 } from "@/lib/analystVerification";
+
 import {
   buildScenario,
   describeScenario,
   scenarioDelta,
   scenarioLevers,
 } from "@/lib/analystScenario";
+
 import {
   ensureGovernedCatalog,
   generateSuggestedQuestions,
@@ -131,13 +176,16 @@ import {
   type SavedMetric,
   type SemanticEntry,
 } from "@/lib/biAgent";
+
 import { semanticRunQuery } from "@/utils/semantic.functions";
+
 import {
   analystForecast,
   analystScorableModels,
   analystScoreRows,
   cellRow,
 } from "@/utils/analystScore.functions";
+
 import {
   appendWidgetToDashboard,
   listDashboards,
@@ -145,9 +193,13 @@ import {
   type BiDashboardRow,
   type BiWidgetSource,
 } from "@/lib/biDashboards";
+
 import { exportAnalysisPdf } from "@/lib/biPdf";
+
 import { listDatasets, loadDatasets, type DatasetMeta, type QueryResult } from "@/lib/sqlEngine";
+
 import { useSingleFlight } from "@/lib/singleFlight";
+
 import {
   fetchWarehouseSchema,
   runWarehouseQuery,
@@ -155,11 +207,17 @@ import {
   warehouseTablesAsDatasets,
   type LakePin,
 } from "@/lib/warehouseClient";
+
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
+
 import { WAREHOUSE_LABELS, type WarehouseTable } from "@/utils/warehouse/types";
+
 import type { WarehouseConnectionSummary } from "@/utils/warehouse/types";
+
 import { reportFailure } from "@/lib/silentFailureNet";
+
 import { moveToTrash } from "@/hooks/use-trash";
+
 import { RESTORE_HINT } from "@/lib/trash";
 
 export const Route = createFileRoute("/_authenticated/ai-analyst")({
@@ -1263,7 +1321,7 @@ function AiAnalystPage() {
             <Plus className="h-3.5 w-3.5" /> New
           </Button>
         </div>
-        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
           {analysts === null ? (
             <p className="p-3 text-xs text-muted-foreground">Loading…</p>
           ) : analysts.length === 0 ? (
@@ -1274,88 +1332,88 @@ function AiAnalystPage() {
           ) : (
             analysts.map((a) => {
               const src = sourceLabel(a.source, warehouses);
+              const on = a.id === selectedId;
+              // A conversation list, not a stack of cards (2026-12-17): the
+              // name and its data on two quiet lines; the model and the
+              // predictive models it may use are in the tooltip and, for the
+              // open analyst, in the header.
               return (
-                <Card
+                <div
                   key={a.id}
-                  className={`group/star cursor-pointer p-2.5 transition hover:border-primary/40 ${
-                    a.id === selectedId ? "border-primary/60 bg-primary/5" : ""
-                  }`}
-                  {...clickable(() => {
-                    setSelectedId(a.id);
-                    setRailOpen(false);
-                    void recordOpened("ai_analyst", a.id);
-                  }, `Analyst ${a.name}`)}
+                  className={cn(
+                    "group/star flex items-center gap-0.5 rounded-md pr-1",
+                    on ? "bg-muted" : "hover:bg-muted/60",
+                  )}
                 >
-                  <div className="flex items-start justify-between gap-1">
-                    <p className="truncate text-xs font-medium">{a.name}</p>
-                    {/* Taller than the name: the negative margin keeps the row one line tall. */}
-                    <StarButton
-                      kind="ai_analyst"
-                      id={a.id}
-                      name={a.name}
-                      quiet="collapse"
-                      className="-my-1 ml-auto h-6 w-6"
-                    />
-                    {/* Owner-only controls. A recipient pressing these would
-                        hit the RLS policy and see a failure that reads like a
-                        bug instead of "this analyst is not yours". */}
-                    {a.user_id === user?.id ? (
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          aria-label={`Share ${a.name}`}
-                          type="button"
-                          title="Share this analyst"
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openShare(a);
-                          }}
+                  <button
+                    type="button"
+                    aria-current={on ? "true" : undefined}
+                    aria-label={`Analyst ${a.name}`}
+                    title={`${a.model.split("::").pop() ?? a.model} · ${describeModelChoice(a.ml_model_names, allModels.length)}`}
+                    className="min-w-0 flex-1 px-2 py-1.5 text-left"
+                    onClick={() => {
+                      setSelectedId(a.id);
+                      setRailOpen(false);
+                      void recordOpened("ai_analyst", a.id);
+                    }}
+                  >
+                    <span
+                      className={cn(
+                        "block truncate text-[13px]",
+                        on ? "font-medium text-foreground" : "text-foreground/90",
+                      )}
+                    >
+                      {a.name}
+                    </span>
+                    <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+                      <Database className="h-3 w-3 shrink-0" aria-hidden />
+                      <span className="truncate">{src.text}</span>
+                    </span>
+                  </button>
+                  <StarButton
+                    kind="ai_analyst"
+                    id={a.id}
+                    name={a.name}
+                    quiet="collapse"
+                    className="h-6 w-6"
+                  />
+                  {/* Owner-only controls. A recipient pressing these would hit
+                      the RLS policy and see a failure that reads like a bug
+                      instead of "this analyst is not yours". */}
+                  {a.user_id === user?.id ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-muted-foreground"
+                          aria-label={`More actions for ${a.name}`}
                         >
-                          <Users className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          aria-label={`Change ${a.name}'s model or data`}
-                          type="button"
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem onSelect={() => openShare(a)}>
+                          <Users className="mr-2 h-3.5 w-3.5" /> Share
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
                           title="Change this analyst's model or data"
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEdit(a);
-                          }}
+                          onSelect={() => openEdit(a)}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          aria-label={`Delete analyst ${a.name}`}
-                          type="button"
-                          title="Delete analyst"
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void deleteAnalyst(a.id);
-                          }}
+                          <Pencil className="mr-2 h-3.5 w-3.5" /> Change model or data
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onSelect={() => void deleteAnalyst(a.id)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <Badge variant="outline" className="shrink-0 text-[9px]">
-                        Shared
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
-                    {(a.model.split("::").pop() ?? a.model).slice(0, 40)}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-muted-foreground">
-                    <Database className="h-3 w-3 shrink-0" /> {src.text}
-                  </p>
-                  {/* The third choice, beside the other two. */}
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-muted-foreground">
-                    <Sparkles className="h-3 w-3 shrink-0" />{" "}
-                    {describeModelChoice(a.ml_model_names, allModels.length)}
-                  </p>
-                </Card>
+                          <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete analyst
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <span className="shrink-0 text-[10px] text-muted-foreground">Shared</span>
+                  )}
+                </div>
               );
             })
           )}

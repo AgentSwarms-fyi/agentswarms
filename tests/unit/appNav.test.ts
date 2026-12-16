@@ -165,9 +165,8 @@ describe("the rail the docs checker reads", () => {
     expect(engineering.indexOf("SQL Models")).toBe(engineering.indexOf("Lakehouse") + 1);
 
     expect(titlesOf("Analysis")).toEqual([
-      // What the tables mean...
+      // What the tables mean (its Metrics tab is the catalog, 2026-12-17)...
       "Semantic Layer",
-      "Metrics",
       // The business model the metrics hang on: objects, links, rules, actions.
       "Enterprise Ontology",
       // ...then the questions. Working a table by hand (Sheets) comes before

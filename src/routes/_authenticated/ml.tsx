@@ -2,21 +2,48 @@
 // its production version's headline metric, what it predicts from, and
 // whether something is training right now.
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { PageHeader } from "@/components/PageHeader";
+
+import {
+  Chip as ListChip,
+  ListTable,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 import { StarButton } from "@/components/StarButton";
+
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+
 import { useServerFn } from "@tanstack/react-start";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Brain, Plus, RefreshCw, Search, Share2 } from "lucide-react";
+
+import { Brain, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { EmptyState } from "@/components/ui/empty-state";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { cn } from "@/lib/utils";
+
 import { mlListModels, type MlModelSummary } from "@/utils/ml.functions";
+
 import {
   ML_PRIMARY_METRIC,
   ML_TASK_LABEL,
@@ -24,10 +51,11 @@ import {
   type MlSource,
   type MlTask,
 } from "@/utils/ml/types";
+
 import { Chip, StageChip, TaskBadge } from "@/components/ml/mlUi";
+
 import {
   JOB_STATUS_STYLE,
-  fmtInt,
   fmtMetric,
   metricLabel,
   metricTone,
@@ -58,6 +86,17 @@ export const Route = createFileRoute("/_authenticated/ml")({
 });
 
 type ListResult = Awaited<ReturnType<typeof mlListModels>>;
+
+/** What a model predicts, in a few words. */
+function predicts(model: MlModelSummary): string {
+  return model.task === "recommendation"
+    ? `${model.item_column} for ${model.user_column}`
+    : model.task === "clustering"
+      ? "groups of rows"
+      : model.task === "anomaly"
+        ? "unusual rows"
+        : (model.target_column ?? "");
+}
 
 function MlPage() {
   const { session } = useAuth();
@@ -109,6 +148,106 @@ function MlPage() {
   }, [models, q, task]);
   const filtered = matched.filter((m) => favourites.keep(m.id));
 
+  const modelColumns: ListColumn<MlModelSummary>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "34%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (m) => {
+        const src = m.source as MlSource;
+        return (
+          <NameCell
+            icon={<Brain />}
+            name={m.name}
+            description={`${src.schema}.${src.table} → ${predicts(m)}`}
+            badge={m.shared ? <ListChip>Shared with you</ListChip> : null}
+            link={(children) => (
+              <Link
+                to="/ml/$modelId"
+                params={{ modelId: m.id }}
+                className="min-w-0 truncate"
+                aria-label={`Open ${m.name}`}
+              >
+                {children}
+              </Link>
+            )}
+          />
+        );
+      },
+    },
+    {
+      id: "task",
+      header: "Task",
+      width: "14%",
+      hideBelow: "md",
+      sort: (a, b) => a.task.localeCompare(b.task),
+      cell: (m) => <TaskBadge task={m.task} />,
+    },
+    {
+      id: "score",
+      header: "Score",
+      width: "16%",
+      hideBelow: "sm",
+      cell: (m) => {
+        const v = m.production ?? m.latest;
+        const primary = ML_PRIMARY_METRIC[m.task as MlTask];
+        const value = v ? ((v.metrics as Record<string, number | null>)?.[primary] ?? null) : null;
+        if (!v) return <span className="text-muted-foreground">No version yet</span>;
+        return (
+          <span className="flex items-baseline gap-1.5">
+            <span
+              className={cn(
+                "font-medium tabular-nums",
+                metricTone(primary, value) === "good"
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : metricTone(primary, value) === "bad"
+                    ? "text-red-600 dark:text-red-400"
+                    : "",
+              )}
+            >
+              {m.live_job && !value ? "…" : fmtMetric(primary, value)}
+            </span>
+            <span className="text-[11px] text-muted-foreground">{metricLabel(primary)}</span>
+          </span>
+        );
+      },
+    },
+    {
+      id: "stage",
+      header: "Stage",
+      width: "14%",
+      cell: (m) => {
+        const v = m.production ?? m.latest;
+        return m.live_job ? (
+          <Chip label="training" style={JOB_STATUS_STYLE.running} pulse />
+        ) : v ? (
+          <span className="flex items-center gap-1.5">
+            <StageChip stage={v.stage} status={v.status} />
+            <span className="text-[11px] text-muted-foreground">v{v.version}</span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        );
+      },
+    },
+    {
+      id: "updated",
+      header: "Updated",
+      width: "12%",
+      hideBelow: "md",
+      sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
+      cell: (m) => (
+        <span
+          className="text-muted-foreground"
+          title={`${m.versions_count} version${m.versions_count === 1 ? "" : "s"}`}
+        >
+          {relTime(m.updated_at)}
+        </span>
+      ),
+    },
+  ];
+
   const stats = useMemo(() => {
     if (!models) return null;
     return {
@@ -138,50 +277,29 @@ function MlPage() {
         }
       />
 
-      {stats ? (
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Stat label="Models" value={fmtInt(stats.total)} />
-          <Stat label="In production" value={fmtInt(stats.production)} />
-          <Stat
-            label="Training now"
-            value={fmtInt(stats.training)}
-            accent={stats.training > 0 ? "text-blue-600 dark:text-blue-400" : undefined}
-          />
-          <Stat label="Shared with you" value={fmtInt(stats.shared)} />
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            aria-label="Search by name, table or target"
-            className="pl-8"
-            placeholder="Search by name, table or target…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-          {(["all", ...ML_TASKS] as const).map((t) => (
-            <button
-              aria-pressed={task === t}
-              key={t}
-              type="button"
-              onClick={() => setTask(t)}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                task === t
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              {t === "all" ? "All" : ML_TASK_LABEL[t]}
-            </button>
-          ))}
-        </div>
-        <FavouritesFilter filter={favourites} />
-      </div>
+      <ListToolbar
+        search={q}
+        onSearch={setQ}
+        placeholder="Search by name, table or target"
+        filters={
+          <>
+            <Select value={task} onValueChange={(v) => setTask(v as "all" | MlTask)}>
+              <SelectTrigger aria-label="Task" className="h-8 w-[170px] text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All tasks</SelectItem>
+                {ML_TASKS.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {ML_TASK_LABEL[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FavouritesFilter filter={favourites} />
+          </>
+        }
+      />
 
       {data === null && error !== null ? (
         <Card>
@@ -194,11 +312,14 @@ function MlPage() {
           </CardContent>
         </Card>
       ) : data === null ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 rounded-xl" />
-          ))}
-        </div>
+        <ListTable
+          label="ML models"
+          rows={[]}
+          columns={modelColumns}
+          rowKey={(m) => m.id}
+          loading
+          empty={null}
+        />
       ) : !data.enabled ? (
         <Card>
           <CardContent className="space-y-2 p-6">
@@ -224,108 +345,22 @@ function MlPage() {
             </Button>
           }
         />
-      ) : filtered.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">No models match.</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((m) => (
-            <ModelCard
-              key={m.id}
-              model={m}
-              onOpen={() => void navigate({ to: "/ml/$modelId", params: { modelId: m.id } })}
-            />
-          ))}
-        </div>
+        <ListTable
+          label="ML models"
+          rows={filtered}
+          columns={modelColumns}
+          rowKey={(m) => m.id}
+          empty={null}
+          noMatch={<p className="text-center text-sm text-muted-foreground">No models match.</p>}
+          footer={
+            stats
+              ? `${filtered.length} of ${stats.total} ${stats.total === 1 ? "model" : "models"} · ${stats.production} in production${stats.training ? ` · ${stats.training} training now` : ""}${stats.shared ? ` · ${stats.shared} shared with you` : ""}`
+              : null
+          }
+          actions={(m) => <StarButton kind="ml_model" id={m.id} name={m.name} />}
+        />
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, accent }: { label: string; value: string; accent?: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-2xl font-bold tracking-tight tabular-nums", accent)}>{value}</p>
-    </Card>
-  );
-}
-
-function ModelCard({ model, onOpen }: { model: MlModelSummary; onOpen: () => void }) {
-  const src = model.source as MlSource;
-  const v = model.production ?? model.latest;
-  const primary = ML_PRIMARY_METRIC[model.task as MlTask];
-  const value = v ? ((v.metrics as Record<string, number | null>)?.[primary] ?? null) : null;
-  return (
-    // The star sits beside the card, not in it: a button cannot hold a button.
-    <div className="relative grid grid-cols-1">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="group flex flex-col rounded-xl border bg-card p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <div className="flex items-start justify-between gap-2 pr-8">
-          <div className="min-w-0">
-            <p className="truncate font-medium group-hover:text-primary">{model.name}</p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {src.schema}.{src.table} →{" "}
-              <span className="font-medium">
-                {model.task === "recommendation"
-                  ? `${model.item_column} for ${model.user_column}`
-                  : model.task === "clustering"
-                    ? "groups of rows"
-                    : model.task === "anomaly"
-                      ? "unusual rows"
-                      : model.target_column}
-              </span>
-            </p>
-          </div>
-          <TaskBadge task={model.task} />
-        </div>
-        <div className="mt-4 flex items-end justify-between gap-2">
-          <div>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              {v ? metricLabel(primary) : "No version yet"}
-            </p>
-            <p
-              className={cn(
-                "text-2xl font-bold tracking-tight tabular-nums",
-                metricTone(primary, value) === "good"
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : metricTone(primary, value) === "bad"
-                    ? "text-red-600 dark:text-red-400"
-                    : "",
-              )}
-            >
-              {model.live_job && !value ? "…" : fmtMetric(primary, value)}
-            </p>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            {model.live_job ? (
-              <Chip label="training" style={JOB_STATUS_STYLE.running} pulse />
-            ) : v ? (
-              <StageChip stage={v.stage} status={v.status} />
-            ) : null}
-            {v ? <span className="text-[11px] text-muted-foreground">v{v.version}</span> : null}
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between border-t pt-2 text-[11px] text-muted-foreground">
-          <span>
-            {model.versions_count} version{model.versions_count === 1 ? "" : "s"} · updated{" "}
-            {relTime(model.updated_at)}
-          </span>
-          {model.shared ? (
-            <span className="inline-flex items-center gap-1">
-              <Share2 className="h-3 w-3" /> shared with you
-            </span>
-          ) : null}
-        </div>
-      </button>
-      <StarButton
-        kind="ml_model"
-        id={model.id}
-        name={model.name}
-        className="absolute right-3 top-3 z-10"
-      />
     </div>
   );
 }

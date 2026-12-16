@@ -163,6 +163,11 @@ describe("where an install stands", () => {
     const near = licenseStatus({ ...base, key });
     expect(daysUntil(key.expiresAt, NOW)).toBe(35);
     expect(bannerFor(near, NOW)?.text).toMatch(/^The licence ends on 20 January 2027, in 35 days/);
+    // In the reader's calendar: 21:21 UTC on 15 January is the 16th in Kolkata.
+    const late = licenseStatus({ ...base, key: payload({ expiresAt: "2027-01-15T21:21:39Z" }) });
+    expect(bannerFor(late, NOW)?.text).toMatch(/ends on 15 January 2027/);
+    expect(bannerFor(late, NOW, "Asia/Kolkata")?.text).toMatch(/ends on 16 January 2027/);
+    expect(bannerFor(late, NOW, "Not/AZone")?.text).toMatch(/ends on 15 January 2027/);
   });
 
   it("an ended key, a trial included, keeps everyone's work and says so", () => {

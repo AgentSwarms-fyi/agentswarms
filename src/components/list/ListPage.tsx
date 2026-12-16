@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
 
-export type ListTab = { id: string; label: string; count?: number };
+/** `count` may be text: "—" when a failed read leaves the number unknown. */
+export type ListTab = { id: string; label: string; count?: number | string };
 
 export function ListTabs({
   tabs,
@@ -161,6 +162,7 @@ export function ListTable<T>({
   footer,
   label,
   defaultSort,
+  actionsWidth = "6.5rem",
   className,
 }: {
   rows: T[];
@@ -178,6 +180,8 @@ export function ListTable<T>({
   /** What the table lists, for screen readers: "Agents". */
   label: string;
   defaultSort?: { id: string; dir: "asc" | "desc" };
+  /** Room for the row's buttons; wider when a row carries a labelled button. */
+  actionsWidth?: string;
   className?: string;
 }) {
   const [sort, setSort] = useState(defaultSort ?? null);
@@ -215,7 +219,7 @@ export function ListTable<T>({
             {columns.map((c) => (
               <col key={c.id} style={c.width ? { width: c.width } : undefined} />
             ))}
-            {actions ? <col style={{ width: "6.5rem" }} /> : null}
+            {actions ? <col style={{ width: actionsWidth }} /> : null}
           </colgroup>
           <thead>
             <tr className="border-b border-border bg-muted/30">
@@ -362,9 +366,9 @@ export function StatusText({ state, title }: { state: string | null | undefined;
   const tone =
     s === "failed" || s === "error" || s === "timed_out" || s === "timeout"
       ? "bg-red-500"
-      : s === "running" || s === "waiting" || s === "queued" || s === "pending"
+      : s === "running" || s === "waiting" || s === "queued" || s === "pending" || s === "deploying"
         ? "bg-amber-500"
-        : s === "succeeded" || s === "success" || s === "ok" || s === "completed"
+        : s === "succeeded" || s === "success" || s === "ok" || s === "completed" || s === "ready"
           ? "bg-emerald-500"
           : "bg-muted-foreground/50";
   const word = s.replace(/_/g, " ");

@@ -147,7 +147,7 @@ catalog AI sees. `tests/unit/enterpriseOntologyAccess.test.ts` pins all of this 
   (`askPlanSchema`: objects / metric / refuse); a plan that does not compile goes back once with
   the error. The catalog lists, for every measured type, each grouping it can use without double
   counting, with the exact path to copy (`GROUP Order METRICS BY path [...] (Order → Customer):
-segment, …`, from `toOneReach` in `spec.ts`, the same set the Metrics page offers), so the model
+segment, …`, from `toOneReach` in `spec.ts`, the same set the Semantic Layer's Metrics tab offers), so the model
   never judges fan-out itself. `tidyPlan` drops a time grain the model puts on a property that is
   not a date (the one mistake with only one reading); everything else is left to the compiler.
   The prompt also carries two worked plans in the ontology's own names (`examplePlans`: a metric

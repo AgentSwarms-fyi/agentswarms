@@ -64,7 +64,6 @@ import {
   Settings,
   Shapes,
   ShieldCheck,
-  Sigma,
   Star,
   TableProperties,
   TestTubes,
@@ -213,12 +212,10 @@ export const NAV_GROUPS: NavGroup[] = [
     // MEAN, then the three that put questions to them.
     items: [
       // 1. Define what it means. First, because defining metrics on what a
-      // model built is the next thing you do after building it.
+      // model built is the next thing you do after building it. Its Metrics
+      // tab is the catalog everyone else browses (/metrics opens it).
       { title: "Semantic Layer", url: "/semantics", icon: Layers },
-      // 2. Browse those definitions: authors go to Semantic Layer, everyone
-      // else comes here to find a metric to use.
-      { title: "Metrics", url: "/metrics", icon: Sigma },
-      // 3. Model the business itself: the things the metrics are about, how
+      // 2. Model the business itself: the things the metrics are about, how
       // they connect, what must hold true and what may be changed. After the
       // metrics because an ontology hangs its metrics on its object types.
       { title: "Enterprise Ontology", url: "/ontology", icon: Shapes },

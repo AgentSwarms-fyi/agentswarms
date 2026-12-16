@@ -381,9 +381,9 @@ If the customer is angry, or asks for a refund above $500, reply only:
 
       <H2 id="after-create">After you create it</H2>
       <P>
-        The agent is saved to your account and listed in Agent Builder. Its card has{" "}
-        <strong>Chat</strong> and <strong>Edit</strong>, and a menu with{" "}
-        <strong>Export code</strong>, <strong>Share</strong>, <strong>Version history</strong> and{" "}
+        The agent is saved to your account and listed in Agent Builder. Its name opens it; its row
+        has <strong>Chat</strong>, a star for your favourites, and a menu with <strong>Edit</strong>
+        , <strong>Export code</strong>, <strong>Share</strong>, <strong>Version history</strong> and{" "}
         <strong>Delete</strong>, which moves it to the{" "}
         <DocLink to="/docs/dashboard/trash">Trash</DocLink>. Each save that changes something
         records a version, so an edit can be undone; see{" "}

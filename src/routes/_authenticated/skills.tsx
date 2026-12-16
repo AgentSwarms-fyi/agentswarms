@@ -6,11 +6,32 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePageIntent } from "@/hooks/use-page-intent";
 import { readPageIntent } from "@/lib/pageIntent";
 import { sessionUser } from "@/lib/sessionUser";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Pencil, Trash2, Copy, BookOpen } from "lucide-react";
+import { Plus, Pencil, Trash2, Copy, BookOpen, Eye, MoreHorizontal } from "lucide-react";
+import {
+  Chip,
+  ListTable,
+  ListTabs,
+  ListToolbar,
+  NameCell,
+  type ListColumn,
+} from "@/components/list/ListPage";
+import { ago, matches } from "@/lib/listFormat";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { SAMPLE_SKILLS } from "@/lib/sampleSkills";
 import { SkillEditorDialog } from "@/components/skills/SkillEditorDialog";
@@ -21,7 +42,16 @@ import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
 import { useRecordOpened } from "@/hooks/use-object-marks";
 import { moveToTrash } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
-import { cn } from "@/lib/utils";
+
+/** A skill as either tab lists it: a sample has no saved date. */
+type SkillListRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  body: string;
+  tags: string[];
+  updated_at?: string;
+};
 
 type SkillRow = {
   id: string;
@@ -50,23 +80,6 @@ function SkillLibraryPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<SkillRow | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
-  /** The sample a link asked for, marked and scrolled to once its tab is drawn. */
-  const [linkedSample, setLinkedSample] = useState<string | null>(null);
-  useEffect(() => {
-    if (!linkedSample || tab !== "samples") return;
-    // After the link is taken out of the address: that is a navigation too,
-    // and the router restores the scroll position it had (seen in R530, the
-    // card left at the foot of the screen).
-    const timer = setTimeout(
-      () =>
-        document
-          .getElementById(`sample-skill-${linkedSample}`)
-          ?.scrollIntoView({ block: "start", behavior: "smooth" }),
-      350,
-    );
-    return () => clearTimeout(timer);
-  }, [linkedSample, tab]);
-
   const refresh = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -96,7 +109,16 @@ function SkillLibraryPage() {
     "skill",
     mine.map((s) => s.id),
   );
-  const shownMine = mine.filter((s) => favourites.keep(s.id));
+  const [query, setQuery] = useState("");
+  const shownMine = mine.filter(
+    (s) => favourites.keep(s.id) && matches(query, s.name, s.description, ...(s.tags ?? [])),
+  );
+  const shownSamples = SAMPLE_SKILLS.filter((s) =>
+    matches(query, s.name, s.description, ...s.tags),
+  );
+  const previewed: SkillListRow | null =
+    SAMPLE_SKILLS.find((s) => s.id === previewId) ?? mine.find((s) => s.id === previewId) ?? null;
+  const previewedIsSample = SAMPLE_SKILLS.some((s) => s.id === previewId);
 
   const handleNew = () => {
     setEditing(null);
@@ -120,7 +142,6 @@ function SkillLibraryPage() {
       if (!SAMPLE_SKILLS.some((s) => s.id === from)) return false;
       setTab("samples");
       setPreviewId(from);
-      setLinkedSample(from);
     },
     onOpen: (id) => {
       const skill = mine.find((s) => s.id === id);
@@ -179,6 +200,70 @@ function SkillLibraryPage() {
   // the prompt library.
   const mineClaim = listClaim({ loaded: !loading, error: loadError, count: mine.length });
 
+  const skillColumns: ListColumn<SkillListRow>[] = [
+    {
+      id: "name",
+      header: "Name",
+      width: "56%",
+      sort: (a, b) => a.name.localeCompare(b.name),
+      cell: (row) => {
+        const own = mine.find((m) => m.id === row.id);
+        return (
+          <NameCell
+            icon={<BookOpen />}
+            name={row.name}
+            description={row.description}
+            badge={own ? null : <Chip>Sample</Chip>}
+            link={(children) => (
+              <button
+                type="button"
+                className="min-w-0 truncate text-left"
+                aria-label={own ? `Edit ${row.name}` : `Open ${row.name}`}
+                onClick={() => (own ? handleEdit(own) : setPreviewId(row.id))}
+              >
+                {children}
+              </button>
+            )}
+          />
+        );
+      },
+    },
+    {
+      id: "tags",
+      header: "Tags",
+      width: "26%",
+      hideBelow: "md",
+      cell: (row) =>
+        row.tags?.length ? (
+          <span className="flex min-w-0 gap-1 overflow-hidden">
+            {row.tags.slice(0, 3).map((t) => (
+              <Chip key={t}>{t}</Chip>
+            ))}
+            {row.tags.length > 3 ? (
+              <span className="text-xs text-muted-foreground">+{row.tags.length - 3}</span>
+            ) : null}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    ...(tab === "mine"
+      ? [
+          {
+            id: "updated",
+            header: "Updated",
+            width: "18%",
+            hideBelow: "sm" as const,
+            sort: (a: SkillListRow, b: SkillListRow) =>
+              (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
+            cell: (row: SkillListRow) => (
+              <span className="text-muted-foreground">{ago(row.updated_at)}</span>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="flex">
       <div className="container mx-auto min-w-0 flex-1 space-y-6 p-6">
@@ -193,168 +278,194 @@ function SkillLibraryPage() {
           }
         />
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <TabsList>
-              {/* Not mine.length — that is 0 on a failed read. */}
-              <TabsTrigger value="mine">My skills ({mineClaim.countLabel})</TabsTrigger>
-              <TabsTrigger value="samples">Sample skills ({SAMPLE_SKILLS.length})</TabsTrigger>
-            </TabsList>
-            {/* Sample skills cannot be starred, so the chip is for "My skills" only. */}
-            {tab === "mine" && <FavouritesFilter filter={favourites} />}
-          </div>
+        <ListTabs
+          label="Your skills or the samples"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            // Not mine.length: that is 0 on a failed read.
+            { id: "mine", label: "My skills", count: mineClaim.countLabel },
+            { id: "samples", label: "Sample skills", count: SAMPLE_SKILLS.length },
+          ]}
+        />
+        <ListToolbar
+          search={query}
+          onSearch={setQuery}
+          placeholder="Search skills by name, description, or tag"
+          filters={
+            // Sample skills cannot be starred, so the chip is for "My skills" only.
+            tab === "mine" ? <FavouritesFilter filter={favourites} /> : null
+          }
+        />
 
-          <TabsContent value="mine" className="pt-4">
-            {mineClaim.message === "error" ? (
-              // Not the empty state: "you haven't created any" and "create your
-              // first" both assert this account is empty, and a refused read
-              // does not support either.
-              <Card className="border-destructive/40 bg-destructive/5">
-                <CardContent className="py-12 text-center">
-                  <BookOpen className="mx-auto mb-3 h-10 w-10 text-destructive" />
-                  <p className="text-sm text-destructive">
-                    Could not load your skills — {loadError}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Any skills you have created are still there. Reload to try again.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : loading ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : mine.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <BookOpen className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    You haven't created any skills yet. Generate one with AI or write your own.
-                  </p>
-                  <Button className="mt-4" onClick={handleNew}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Create your first skill
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
-                {shownMine.map((s) => (
-                  <Card key={s.id}>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base">{s.name}</CardTitle>
-                        <div className="flex gap-1">
-                          <StarButton
-                            kind="skill"
-                            id={s.id}
-                            name={s.name}
-                            className="self-center"
-                          />
-                          <Button
-                            aria-label={`Edit ${s.name}`}
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleEdit(s)}
-                            title="Edit"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            aria-label={`Delete ${s.name}`}
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleDelete(s.id, s.name)}
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                      {s.description && (
-                        <p className="text-xs text-muted-foreground">{s.description}</p>
-                      )}
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                      {s.tags?.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {s.tags.map((t) => (
-                            <Badge key={t} variant="secondary" className="text-[10px]">
-                              {t}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="link"
-                        className="h-auto p-0 text-xs"
-                        aria-label={`${previewId === s.id ? "Hide" : "Show"} skill.md for ${s.name}`}
-                        onClick={() => setPreviewId(previewId === s.id ? null : s.id)}
-                      >
-                        {previewId === s.id ? "Hide" : "Show"} skill.md
-                      </Button>
-                      {previewId === s.id && renderPreview(s.body)}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="samples" className="pt-4">
-            <p className="mb-3 text-xs text-muted-foreground">
+        {tab === "samples" ? (
+          <>
+            <p className="text-xs text-muted-foreground">
               Built-in skills are always available to every agent. They cannot be edited or deleted,
               but you can duplicate one into your library and customise the copy.
             </p>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {SAMPLE_SKILLS.map((s) => (
-                <Card
-                  key={s.id}
-                  id={`sample-skill-${s.id}`}
-                  className={cn("scroll-mt-6", linkedSample === s.id && "ring-2 ring-primary/40")}
+            <ListTable
+              label="Sample skills"
+              rows={shownSamples}
+              columns={skillColumns}
+              rowKey={(s) => s.id}
+              empty={null}
+              noMatch={
+                <p className="text-center text-sm text-muted-foreground">
+                  No sample skills match your search.
+                </p>
+              }
+              footer={`${shownSamples.length} of ${SAMPLE_SKILLS.length} sample skills`}
+              actions={(s) => (
+                <>
+                  <Button
+                    aria-label={`Show skill.md for ${s.name}`}
+                    title="Show skill.md"
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    onClick={() => setPreviewId(s.id)}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    aria-label={`Duplicate to my skills: ${s.name}`}
+                    title="Duplicate to my skills"
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    onClick={() => handleDuplicateSample(s.id)}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+            />
+          </>
+        ) : mineClaim.message === "error" ? (
+          // Not the empty state: "you haven't created any" and "create your
+          // first" both assert this account is empty, and a refused read does
+          // not support either.
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-10 text-center"
+          >
+            <p className="text-sm text-destructive">Could not load your skills — {loadError}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Any skills you have created are still there. Reload to try again.
+            </p>
+          </div>
+        ) : mineClaim.message === "empty" ? (
+          <EmptyState
+            icon={BookOpen}
+            title="You haven't created any skills yet."
+            description="A skill is a reusable playbook added to an agent's system prompt when it runs. Generate one with AI, write your own, or start from a sample."
+            action={
+              <div className="flex gap-2">
+                <Button onClick={handleNew}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  New skill
+                </Button>
+                <Button variant="outline" onClick={() => setTab("samples")}>
+                  Browse samples
+                </Button>
+              </div>
+            }
+          />
+        ) : (
+          <ListTable
+            label="My skills"
+            rows={shownMine}
+            columns={skillColumns}
+            rowKey={(s) => s.id}
+            loading={loading}
+            empty={null}
+            noMatch={
+              <p className="text-center text-sm text-muted-foreground">
+                No skills match your search.
+              </p>
+            }
+            footer={`${shownMine.length} of ${mineClaim.countLabel} skills`}
+            actions={(s) => (
+              <>
+                <Button
+                  aria-label={`Show skill.md for ${s.name}`}
+                  title="Show skill.md"
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  onClick={() => setPreviewId(s.id)}
                 >
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base">{s.name}</CardTitle>
-                      <Badge variant="secondary" className="h-5">
-                        sample
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{s.description}</p>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <div className="flex flex-wrap gap-1">
-                      {s.tags.map((t) => (
-                        <Badge key={t} variant="outline" className="text-[10px]">
-                          {t}
-                        </Badge>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`${previewId === s.id ? "Hide" : "Show"} skill.md for ${s.name}`}
-                        onClick={() => setPreviewId(previewId === s.id ? null : s.id)}
-                      >
-                        {previewId === s.id ? "Hide" : "Show"} skill.md
-                      </Button>
-                      <Button
-                        aria-label={`Duplicate to my skills: ${s.name}`}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDuplicateSample(s.id)}
-                      >
-                        <Copy className="mr-2 h-4 w-4" />
-                        Duplicate to my skills
-                      </Button>
-                    </div>
-                    {previewId === s.id && renderPreview(s.body)}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-        </Tabs>
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+                <StarButton kind="skill" id={s.id} name={s.name} />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`More actions for ${s.name}`}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem onSelect={() => handleEdit(s as SkillRow)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => void handleDelete(s.id, s.name)}
+                    >
+                      <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
+          />
+        )}
+
+        {/* skill.md, read in place. From the template gallery a sample opens
+            here, on its tab; duplicating it stays the reader's choice. */}
+        <Dialog open={!!previewed} onOpenChange={(o) => !o && setPreviewId(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{previewed?.name}</DialogTitle>
+              {previewed?.description ? (
+                <DialogDescription>{previewed.description}</DialogDescription>
+              ) : null}
+            </DialogHeader>
+            {previewed ? renderPreview(previewed.body) : null}
+            <DialogFooter>
+              {previewed && previewedIsSample ? (
+                <Button
+                  aria-label={`Duplicate to my skills: ${previewed.name}`}
+                  onClick={() => {
+                    const id = previewed.id;
+                    setPreviewId(null);
+                    void handleDuplicateSample(id);
+                  }}
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  Duplicate to my skills
+                </Button>
+              ) : previewed ? (
+                <Button
+                  onClick={() => {
+                    const s = mine.find((m) => m.id === previewed.id);
+                    setPreviewId(null);
+                    if (s) handleEdit(s);
+                  }}
+                >
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Edit
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <SkillEditorDialog
           open={editorOpen}

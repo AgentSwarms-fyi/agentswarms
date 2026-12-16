@@ -78,11 +78,24 @@ export function endsAt(s: LicenseStatus): string | null {
 
 export type Banner = { tone: "warning" | "critical"; text: string } | null;
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+/**
+ * A date as the reader's calendar has it. The banner is worded on the server,
+ * whose clock is UTC: a key ending at 21:21 UTC on 15 January ends on the 16th
+ * in Asia, and the Licence page beside it (worded in the browser) said so.
+ * Measured on 8080, 2026-12-17. So the browser sends its time zone, and an
+ * unknown one falls back to UTC rather than failing the banner.
+ */
+const date = (iso: string, timeZone?: string) => {
+  const opts = { day: "numeric", month: "long", year: "numeric" } as const;
+  try {
+    return new Date(iso).toLocaleDateString("en-GB", { ...opts, timeZone: timeZone || "UTC" });
+  } catch {
+    return new Date(iso).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
+  }
+};
 
 /** What the admins' banner says; null when there is nothing to do. */
-export function bannerFor(s: LicenseStatus, now: Date): Banner {
+export function bannerFor(s: LicenseStatus, now: Date, timeZone?: string): Banner {
   switch (s.state) {
     case "free":
       return null;
@@ -92,13 +105,13 @@ export function bannerFor(s: LicenseStatus, now: Date): Banner {
       const what = s.key.kind === "trial" ? "The trial" : "The licence";
       return {
         tone: days <= 14 ? "critical" : "warning",
-        text: `${what} ends on ${date(s.key.expiresAt)}, in ${days} day${days === 1 ? "" : "s"}. After that only you can sign in until a new key is applied.`,
+        text: `${what} ends on ${date(s.key.expiresAt, timeZone)}, in ${days} day${days === 1 ? "" : "s"}. After that only you can sign in until a new key is applied.`,
       };
     }
     case "grace":
       return {
         tone: daysUntil(s.graceUntil, now) <= 14 ? "critical" : "warning",
-        text: `AgentSwarms is free for one user. The ${s.otherUsers} other user${s.otherUsers === 1 ? "" : "s"} here can sign in until ${date(s.graceUntil)}; after that they need a licence or a trial.`,
+        text: `AgentSwarms is free for one user. The ${s.otherUsers} other user${s.otherUsers === 1 ? "" : "s"} here can sign in until ${date(s.graceUntil, timeZone)}; after that they need a licence or a trial.`,
       };
     case "admin_only":
       return {
@@ -108,7 +121,7 @@ export function bannerFor(s: LicenseStatus, now: Date): Banner {
     case "expired":
       return {
         tone: "critical",
-        text: `${s.key.kind === "trial" ? "The trial" : "The licence"} ended on ${date(s.key.expiresAt)}. Only you can sign in until a new key is applied; everyone's work is kept.`,
+        text: `${s.key.kind === "trial" ? "The trial" : "The licence"} ended on ${date(s.key.expiresAt, timeZone)}. Only you can sign in until a new key is applied; everyone's work is kept.`,
       };
   }
 }

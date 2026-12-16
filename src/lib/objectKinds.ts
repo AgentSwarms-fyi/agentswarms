@@ -280,8 +280,10 @@ export const OBJECT_KINDS: ObjectKind[] = [
     label: "Metric",
     plural: "Metrics",
     icon: Sigma,
-    page: "/metrics",
-    open: onPage("/metrics"),
+    // The catalog is the Semantic Layer's Metrics tab (2026-12-17); a metric
+    // has no row id of its own, so the link names it for the tab's search.
+    page: "/semantics",
+    open: (e) => ({ to: "/semantics", search: { tab: "metrics", metric: e.id } }),
   },
   {
     id: "ontology",

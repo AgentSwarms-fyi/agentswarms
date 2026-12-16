@@ -113,7 +113,7 @@ function DashboardFindingDoc() {
           [
             "Analysis",
             "Say what the data means, then ask it questions",
-            "Semantic Layer, Metrics, Enterprise Ontology, Sheets, AI Analyst, BI Workspace",
+            "Semantic Layer, Enterprise Ontology, Sheets, AI Analyst, BI Workspace",
           ],
           [
             "Data science",

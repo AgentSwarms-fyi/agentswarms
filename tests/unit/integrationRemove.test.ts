@@ -50,7 +50,7 @@ describe("removing a saved gateway or n8n connection", () => {
 
   it("each tab offers removal only when something is saved", () => {
     expect(SRC).toMatch(
-      /\{textOf\(integrations\.find\(\(i\) => i\.type === "llm_gateway"\)\?\.config\.base_url\) && \(\s*<Button[\s\S]*?onClick=\{\(\) => void removeGateway\(\)\}[\s\S]*?Remove gateway/,
+      /\{textOf\(\s*integrations\.find\(\(i\) => i\.type === "llm_gateway"\)\?\.config\.base_url,?\s*\) && \(\s*<Button[\s\S]*?onClick=\{\(\) => void removeGateway\(\)\}[\s\S]*?Remove gateway/,
     );
     expect(SRC).toMatch(
       /\{textOf\(integrations\.find\(\(i\) => i\.type === "n8n"\)\?\.config\.instance_url\) && \(\s*<Button[\s\S]*?onClick=\{\(\) => void removeN8n\(\)\}[\s\S]*?Remove connection/,

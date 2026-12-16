@@ -337,9 +337,17 @@ function AgentsPage() {
             // A search that matches nothing says so; it is not a page still loading.
             noMatch={
               <p className="text-center text-sm text-muted-foreground">
-                {favourites.on
-                  ? `None of your favourites matches “${query.trim()}”.`
-                  : `No agents match “${query.trim()}”.`}
+                {/* With no search, the tab itself is what is empty (seen on
+                    8080: an empty "Shared with me" read No agents match “”). */}
+                {!query.trim()
+                  ? favourites.on
+                    ? "None of your favourites is on this tab."
+                    : tab === "shared"
+                      ? "Nobody has shared an agent with you yet."
+                      : "You don't own any agents yet."
+                  : favourites.on
+                    ? `None of your favourites matches “${query.trim()}”.`
+                    : `No agents match “${query.trim()}”.`}
               </p>
             }
             footer={`${shownAgents.length} of ${agents.length} ${agents.length === 1 ? "agent" : "agents"}`}

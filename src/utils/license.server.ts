@@ -86,7 +86,8 @@ function storedKey(
   return { key: null, problem: r.reason };
 }
 
-export async function licenseView(now = new Date()): Promise<LicenseView> {
+/** `timeZone`: the reader's, so the banner's dates match the page's (rules.ts). */
+export async function licenseView(now = new Date(), timeZone?: string): Promise<LicenseView> {
   const [row, c] = await Promise.all([readState(), counts()]);
   const { key, problem } = storedKey(row, now);
   const status = licenseStatus({
@@ -99,7 +100,7 @@ export async function licenseView(now = new Date()): Promise<LicenseView> {
   return {
     installId: row.install_id,
     status,
-    banner: bannerFor(status, now),
+    banner: bannerFor(status, now, timeZone),
     key,
     keyProblem: problem,
     settingProblem: row.setting_problem,

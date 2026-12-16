@@ -1,48 +1,42 @@
 // BI Workspace — the list of BI projects (editable dashboards/reports).
 import { FavouritesFilter } from "@/components/FavouritesFilter";
+
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
+
 import { PageHeader } from "@/components/PageHeader";
-import { StarButton } from "@/components/StarButton";
-import { StarMark } from "@/components/search/parts";
+
 import { useObjectMarks } from "@/hooks/use-object-marks";
+
 import { confirmAsk } from "@/components/ui/confirm-dialog";
-import { IdentityTile } from "@/components/IdentityTile";
+
 // Own projects open in the editor; projects shared via IAM group grants open
 // read-only. Published projects expose a public read-only link.
 import { createFileRoute } from "@tanstack/react-router";
+
 import { useCallback, useEffect, useState } from "react";
+
 import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
+
 import {
   BarChart3,
   Building2,
-  Check,
   FileText,
   Folder,
-  FolderInput,
   FolderPlus,
-  Gauge,
   GitBranch,
-  Globe,
   LayoutDashboard,
-  Link2,
   Loader2,
-  Network,
-  PieChart,
   Plus,
-  Rocket,
   Settings2,
-  Table2,
-  Trash2,
-  Type,
   UserRound,
   Wand2,
   X,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -51,26 +45,50 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
+
 import { Skeleton } from "@/components/ui/skeleton";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Textarea } from "@/components/ui/textarea";
+
 import { DataPrepTab } from "@/components/bi/DataPrepTab";
+
 import { ReportsTab } from "@/components/bi/ReportsTab";
-import { BiThumbnail } from "@/components/bi/BiThumbnail";
+
+import { BiProjectList, type BiProjectView } from "@/components/bi/BiProjectList";
+
+import { ListToolbar } from "@/components/list/ListPage";
+
+import { EmptyState } from "@/components/ui/empty-state";
+
+import { matches } from "@/lib/listFormat";
+
+import { cn } from "@/lib/utils";
+
 import { BiMoveDialog } from "@/components/bi/BiMoveDialog";
+
 import { BiPromoteDialog } from "@/components/bi/BiPromoteDialog";
+
 import { BiWorkspaceManager } from "@/components/bi/BiWorkspaceManager";
+
 import { BiGitSyncDialog } from "@/components/bi/BiGitSyncDialog";
+
 import { useAuth } from "@/hooks/use-auth";
+
 import { useIsSuperadmin } from "@/hooks/use-iam";
+
 import { usePageIntent } from "@/hooks/use-page-intent";
+
 import { readPageIntent, type PageIntent } from "@/lib/pageIntent";
+
 import {
   createDashboard,
   listDashboards,
-  dashboardSize,
   publicDashboardUrl,
   type BiDashboardRow,
 } from "@/lib/biDashboards";
@@ -82,8 +100,11 @@ import {
   type BiFolder,
   type BiWorkspace,
 } from "@/lib/biWorkspaces";
+
 import { useSingleFlight } from "@/lib/singleFlight";
+
 import { moveToTrash } from "@/hooks/use-trash";
+
 import { RESTORE_HINT } from "@/lib/trash";
 
 const BI_TABS = ["projects", "reports", "prep"] as const;
@@ -112,6 +133,9 @@ export const Route = createFileRoute("/_authenticated/bi")({
   },
 });
 
+/** Where the projects' grid-or-list choice is kept. */
+const PROJECT_VIEW_KEY = "agentswarms.bi.projectView";
+
 function BiWorkspacePage() {
   const { user } = useAuth();
   const { isStarred } = useObjectMarks();
@@ -119,6 +143,25 @@ function BiWorkspacePage() {
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
   const [tab, setTab] = useState<BiTab>("projects");
+  const [projectQuery, setProjectQuery] = useState("");
+  // Grid or list, remembered on this browser.
+  // Read after mount, so the first render matches the server's.
+  const [projectView, setProjectView] = useState<BiProjectView>("grid");
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PROJECT_VIEW_KEY) === "list") setProjectView("list");
+    } catch {
+      // No storage: the grid it is.
+    }
+  }, []);
+  const chooseProjectView = (v: BiProjectView) => {
+    setProjectView(v);
+    try {
+      window.localStorage.setItem(PROJECT_VIEW_KEY, v);
+    } catch {
+      // A browser that refuses storage still switches; it just forgets.
+    }
+  };
   const [dashboards, setDashboards] = useState<BiDashboardRow[] | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   // A link asked for a new report. The dialog belongs to the Reports tab, so
@@ -283,7 +326,9 @@ function BiWorkspacePage() {
     "dashboard",
     visibleDashboards.map((d) => d.id),
   );
-  const shownDashboards = visibleDashboards.filter((d) => favourites.keep(d.id));
+  const shownDashboards = visibleDashboards.filter(
+    (d) => favourites.keep(d.id) && matches(projectQuery, d.name, d.description),
+  );
 
   return (
     <div className="p-6 space-y-6">
@@ -452,183 +497,85 @@ function BiWorkspacePage() {
 
             {/* Main: the dashboard grid for the current scope + folder */}
             <div className="min-w-0 flex-1">
-              {/* Draws nothing, and takes no room, until a dashboard here is starred. */}
-              <FavouritesFilter filter={favourites} className="mb-3 ml-auto flex" />
-              {dashboards === null ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
-                  {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-40 rounded-xl" />
-                  ))}
-                </div>
-              ) : visibleDashboards.length === 0 ? (
-                <Card className="border-dashed border-border/60">
-                  <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-                      <BarChart3 className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium">
-                        {(dashboards?.length ?? 0) === 0
-                          ? "No BI projects yet"
-                          : "Nothing here yet"}
-                      </p>
-                      <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                        {(dashboards?.length ?? 0) === 0
-                          ? "Create a project to compose charts from your Data Catalog datasets or connected warehouses, or generate visuals with AI."
-                          : "No dashboards in this location. Create one, or move an existing dashboard here."}
-                      </p>
-                    </div>
+              {dashboards !== null && visibleDashboards.length === 0 ? (
+                <EmptyState
+                  icon={BarChart3}
+                  title={
+                    (dashboards?.length ?? 0) === 0 ? "No BI projects yet" : "Nothing here yet"
+                  }
+                  description={
+                    (dashboards?.length ?? 0) === 0
+                      ? "Create a project to compose charts from your Data Catalog datasets or connected warehouses, or generate visuals with AI."
+                      : "No dashboards in this location. Create one, or move an existing dashboard here."
+                  }
+                  action={
                     <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>
                       <Plus className="h-4 w-4" /> New BI project
                     </Button>
-                  </CardContent>
-                </Card>
+                  }
+                />
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
-                  {shownDashboards.map((d) => {
-                    const mine = d.user_id === user?.id;
-                    // Counted from `pages`, the source of truth — NOT from the
-                    // top-level `widgets` mirror, which only ever holds page 1.
-                    const size = dashboardSize(d);
-                    return (
-                      <Card
-                        key={d.id}
-                        className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border-border/60 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
-                        onClick={() =>
-                          void navigate({ to: "/bi/$dashboardId", params: { dashboardId: d.id } })
-                        }
+                <div className="space-y-3">
+                  <ListToolbar
+                    search={projectQuery}
+                    onSearch={setProjectQuery}
+                    placeholder="Search projects"
+                    filters={<FavouritesFilter filter={favourites} />}
+                    end={
+                      <div
+                        role="radiogroup"
+                        aria-label="Show projects as"
+                        className="flex rounded-md border border-border p-0.5"
                       >
-                        <BiThumbnail
-                          widgets={d.widgets}
-                          layout={d.layout}
-                          theme={d.theme}
-                          className="aspect-[16/9] w-full shrink-0 rounded-none border-x-0 border-t-0 border-b transition group-hover:brightness-105"
-                        />
-                        <CardContent className="flex flex-1 flex-col gap-2.5 p-3.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-start gap-2">
-                              <IdentityTile name={d.name} icon={LayoutDashboard} />
-                              <div className="min-w-0">
-                                <p className="flex min-w-0 items-center gap-1.5 font-semibold">
-                                  <span className="truncate">{d.name}</span>
-                                  {/* The star button is among the hover actions; a favourite
-                                      says so while nothing is hovered too. */}
-                                  {isStarred("dashboard", d.id) && <StarMark />}
-                                </p>
-                                {d.description ? (
-                                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                                    {d.description}
-                                  </p>
-                                ) : (
-                                  <p className="mt-0.5 text-xs text-muted-foreground/60">
-                                    No description
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                              {d.published ? (
-                                <Badge className="gap-1 bg-emerald-500/15 text-[10px] text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400">
-                                  <Globe className="h-2.5 w-2.5" /> Published
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" className="text-[10px]">
-                                  Draft
-                                </Badge>
-                              )}
-                              {!mine && (
-                                <Badge variant="outline" className="text-[10px]">
-                                  Shared with you
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <div className="mt-auto flex items-center justify-between gap-1 border-t border-border/40 pt-2.5 text-[11px] text-muted-foreground">
-                            <span
-                              title={
-                                d.last_viewed_at
-                                  ? `Last viewed ${formatDistanceToNow(new Date(d.last_viewed_at), { addSuffix: true })}`
-                                  : undefined
-                              }
-                            >
-                              {size.widgets} widget{size.widgets === 1 ? "" : "s"}
-                              {/* Pages are shown only when there is more than
-                                  one: on a single-page project the word adds
-                                  nothing, but its absence is what made a
-                                  four-page dashboard read like a small one. */}
-                              {size.pages > 1 && <> · {size.pages} pages</>}
-                              {(d.view_count ?? 0) > 0 && (
-                                <>
-                                  {" "}
-                                  · {d.view_count} view{d.view_count === 1 ? "" : "s"}
-                                </>
-                              )}{" "}
-                              · updated{" "}
-                              {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
-                            </span>
-                            <span
-                              className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <StarButton kind="dashboard" id={d.id} name={d.name} />
-                              {d.published && d.public_slug && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0"
-                                  title="Copy public link"
-                                  aria-label={`Copy public link to ${d.name}`}
-                                  onClick={() => copyLink(d)}
-                                >
-                                  {copiedId === d.id ? (
-                                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                                  ) : (
-                                    <Link2 className="h-3.5 w-3.5" />
-                                  )}
-                                </Button>
-                              )}
-                              {mine && workspaces.length > 0 && (
-                                <Button
-                                  aria-label={`Promote ${d.name} to a workspace`}
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 text-muted-foreground"
-                                  title="Promote to a workspace (dev → prod)"
-                                  onClick={() => setPromoteTarget(d)}
-                                >
-                                  <Rocket className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                              {mine && (
-                                <Button
-                                  aria-label={`Move ${d.name} to a workspace or folder`}
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 text-muted-foreground"
-                                  title="Move to a workspace or folder"
-                                  onClick={() => setMoveTarget(d)}
-                                >
-                                  <FolderInput className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                              {mine && (
-                                <Button
-                                  aria-label={`Delete project ${d.name}`}
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                                  title="Delete project"
-                                  onClick={() => void remove(d)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                            </span>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+                        {(
+                          [
+                            ["grid", "Grid", LayoutGrid],
+                            ["list", "List", List],
+                          ] as const
+                        ).map(([v, label, Icon]) => (
+                          <button
+                            key={v}
+                            type="button"
+                            role="radio"
+                            aria-checked={projectView === v}
+                            aria-label={label}
+                            title={label}
+                            onClick={() => chooseProjectView(v)}
+                            className={cn(
+                              "rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground",
+                              projectView === v && "bg-muted text-foreground",
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    }
+                  />
+                  {dashboards === null ? (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+                      {[0, 1, 2].map((i) => (
+                        <Skeleton key={i} className="h-48 rounded-lg" />
+                      ))}
+                    </div>
+                  ) : shownDashboards.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                      No projects match your search.
+                    </p>
+                  ) : (
+                    <BiProjectList
+                      rows={shownDashboards}
+                      view={projectView}
+                      userId={user?.id}
+                      canPromote={workspaces.length > 0}
+                      copiedId={copiedId}
+                      isStarred={(id) => isStarred("dashboard", id)}
+                      onCopyLink={copyLink}
+                      onPromote={setPromoteTarget}
+                      onMove={setMoveTarget}
+                      onDelete={(d) => void remove(d)}
+                    />
+                  )}
                 </div>
               )}
             </div>

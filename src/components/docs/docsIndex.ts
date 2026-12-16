@@ -7600,6 +7600,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "tabs",
+        "text": "Models and Metrics",
+        "level": 2
+      },
+      {
         "id": "guide",
         "text": "What you can do here",
         "level": 2
