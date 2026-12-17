@@ -719,7 +719,7 @@ services:
   # Its image is a single binary with no shell, so Monitoring checks it rather
   # than a healthcheck here.
   logs:
-    image: victoriametrics/victoria-logs:v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
+    image: victoriametrics/victoria-logs:v1.56.0@sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673
     command:
       - -storageDataPath=/storage
       - -retentionPeriod=${LOGS_RETENTION_DAYS:-7}d
