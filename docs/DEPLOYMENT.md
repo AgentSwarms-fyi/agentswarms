@@ -3,8 +3,9 @@
 > Part of the [AgentSwarms docs](../README.md#documentation).
 
 This guide takes you from a clone to a running instance, with a path for every
-setup — **trying it on your own laptop**, a **single cloud VM**, an
-**autoscaled fleet behind a load balancer**, or **Kubernetes**.
+setup: **trying it on your own laptop**, a **single cloud VM**, an
+**autoscaled fleet behind a load balancer**, **Kubernetes**, or **managed
+hosting on Floo**.
 
 > **Sizing note for ETL:** pipeline runs are single-container pandas
 > processes — the working set of one run must fit in a kernel's RAM
@@ -41,7 +42,8 @@ background scheduler — and it's a two-line setup covered below.
 | Run on an existing K8s cluster / scale Python notebooks | **Kubernetes**                                | [D](#d-kubernetes)                                                    |
 | Own everything, on a cluster, in one command            | **Kubernetes + Supabase in-cluster**          | [D1](#d1-fully-self-hosted-one-command)                               |
 | Run on EKS, GKE, AKS or OKE, step by step               | **Managed Kubernetes, cloud by cloud**        | [D3](#d3-managed-clusters-aws-gcp-azure-oci)                          |
-| Keep **all** data on infrastructure you control         | **Self-hosted Supabase** (with any of A–D)    | [Self-hosted Supabase](#self-hosted-supabase-complete-data-residency) |
+| Skip running a server for the app container             | **Floo (managed hosting)**                    | [E](#e-floo-managed-hosting)                                          |
+| Keep **all** data on infrastructure you control         | **Self-hosted Supabase** (with any of A–E)    | [Self-hosted Supabase](#self-hosted-supabase-complete-data-residency) |
 
 All options share the same two prerequisites.
 
@@ -1679,6 +1681,58 @@ needs the app reachable to start; pods already serving are unaffected.
 The settings are listed in `.env.example` and in the app under Docs → Self-hosting → All settings, under
 `ML_SERVING_BACKEND` and `KSERVE_*`; the [ML guide](./ML.md#warm-endpoints-on-kserve)
 describes what an owner sees. To try it on a laptop: `bash deploy/kind/kserve/run.sh up`.
+
+## E. Floo (managed hosting)
+
+[Floo](https://getfloo.com) is a platform for building and running production
+web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage,
+managed through its API and MCP server. For AgentSwarms it replaces the VM or
+cluster in options B to D, not the backend: Floo runs the stateless app
+container, and your Supabase project stays the single source of truth, exactly
+as in the shared prerequisites above.
+
+1. **Connect your agent to Floo.** Add the remote MCP server
+   `https://api.getfloo.com/mcp` (Streamable HTTP) to your MCP client and sign
+   in with OAuth, or send your Floo API key as an `Authorization: Bearer`
+   header. Setup details are in the
+   [Floo MCP guide](https://getfloo.com/docs/guides/mcp).
+2. **Create the app from this repo.** Ask the agent to create a Floo app from
+   the repository's `Dockerfile`. The image already carries no
+   environment-specific values: it serves the UI, SSR and every `/api` route
+   from `node server.mjs` on port 8080 (or the `PORT` the platform sets), and
+   reads its settings at startup.
+3. **Set the environment as Floo secrets/env vars**, using the same values you
+   would put in `.env` (shared prerequisites, step 2). At minimum:
+   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and
+   `SUPABASE_SERVICE_ROLE_KEY`, their browser-facing `PUBLIC_SUPABASE_URL` and
+   `PUBLIC_SUPABASE_PUBLISHABLE_KEY` copies, `PROVIDER_CREDS_SECRET`, and
+   `SITE_URL` set to the public URL Floo gives the app (or your own domain
+   once it points there). Add `OPENROUTER_API_KEY` and the email settings
+   (`RESEND_API_KEY`, or `SMTP_HOST` and friends) if you use them. Never put
+   the service-role key behind a `PUBLIC_` or `VITE_` prefix.
+4. **Point Supabase Auth at the app.** Set the Auth Site URL and Redirect URLs
+   to the same public URL as `SITE_URL`, as in option B, so email links and
+   sign-in redirects resolve.
+5. **Deploy and verify.** Deploy through the MCP tools, then check
+   `GET /api/health/ready?scope=local` on the public URL answers 200 and open
+   the app to sign in. Use that path as the health check, for the reasons in
+   option C.
+
+Notes specific to this path:
+
+- **One instance needs no cron setup.** The in-process scheduler runs
+  automatically, as on a single VM. If you scale to several instances, the
+  scheduler lease in option C keeps exactly one pass running; alternatively
+  drive it from a Floo scheduled job calling `/api/bi/cron` with
+  `BI_CRON_TOKEN` (see [Scheduling](#scheduling--background-jobs)).
+- **Companion services are not included.** This deploys the app container
+  alone, like plain `docker compose up --build` in option A: notebooks,
+  Deep-mode documents, headless custom code and the lakehouse stay unavailable
+  until their services (notebook runtime, document renderer, JS sandbox,
+  catalog and Spark) are deployed somewhere reachable and named in the
+  environment.
+- **Updates are a redeploy.** Pull the new release, redeploy the app on Floo,
+  and apply any new Supabase migrations first, as with every other option.
 
 ## Self-hosted Supabase (complete data residency)
 
