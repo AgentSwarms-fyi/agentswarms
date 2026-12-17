@@ -104,3 +104,5 @@ docs/security/reports/
 *.tfvars
 !*.tfvars.example
 crash.log
+src/lib/onboarding.ts
+tests/unit/onboardingNotTrapped.test.ts
