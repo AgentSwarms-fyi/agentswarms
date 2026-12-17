@@ -243,7 +243,7 @@ describe("the trust pages describe the software that exists", () => {
     for (const [page, claim] of [
       ["README.md", /multi-page dashboards with (\d+) visual types/],
       ["docs/BUSINESS_INTELLIGENCE.md", /pick from \*\*(\d+) visual types\*\*/],
-      ["src/routes/index.tsx", /title: "(\d+) visual types"/],
+      ["src/routes/index.tsx", /(\d+) visual types/],
       ["src/routes/about.tsx", /(\d+) chart types/],
     ] as const) {
       const m = readFileSync(page, "utf8").match(claim);

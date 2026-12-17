@@ -41,6 +41,8 @@ const EXTERNAL_WAREHOUSES = WAREHOUSES.filter((p) => p !== "lakehouse");
 
 const CORPUS = [
   "README.md",
+  // The front page states both counts to the people deciding to adopt it.
+  "src/routes/index.tsx",
   ...readdirSync("docs")
     .filter((f) => f.endsWith(".md"))
     .map((f) => `docs/${f}`),

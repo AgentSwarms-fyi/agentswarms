@@ -557,7 +557,8 @@ html {
   border-color: color-mix(in oklch, var(--foreground) 22%, var(--border));
 }
 
-/* Landing hero swarm visual */
+/* Landing page data-flow picture: dashes moving along each line, toward
+   where the data goes. Still for anyone who asks for less motion. */
 @keyframes hero-flow {
   0% {
     stroke-dashoffset: 24;
@@ -566,23 +567,16 @@ html {
     stroke-dashoffset: 0;
   }
 }
-@keyframes hero-pulse-glow {
-  0%,
-  100% {
-    opacity: 0.3;
-    filter: blur(20px);
-  }
-  50% {
-    opacity: 0.6;
-    filter: blur(30px);
-  }
-}
 .hero-animate-flow {
   stroke-dasharray: 8 16;
   animation: hero-flow 1s linear infinite;
 }
-.hero-node-pulse {
-  animation: hero-pulse-glow 3s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .hero-animate-flow {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0;
+  }
 }
 
 /* Swarm canvas (react-flow) polish */
@@ -706,6 +700,11 @@ html {
  * site's front page has. The backdrop's colours, light then dark.
  */
 .landing-silk {
+  /* The front page keeps the standard spacing step whatever density the
+     reader picked for the app: it is the public face of an install, and its
+     proportions are the public site's. Compact density (0.2rem) left the bar
+     too short for its two lines and every section 20% more cramped. */
+  --spacing: 0.25rem;
   --silk-base: oklch(0.955 0.004 250);
   --silk-hi: oklch(1 0 0 / 0.85);
   --silk-lo: oklch(0.55 0.02 255 / 0.26);
@@ -718,6 +717,53 @@ html {
   --silk-lo: oklch(0 0 0 / 0.6);
   --silk-edge: oklch(0.09 0.006 255 / 0.85);
 }
+/* Landing page bands: each section has its own ground, so the page reads as
+   a sequence of distinct places rather than one card repeated. A band
+   rebinds the theme's tokens for everything inside it, so cards, borders and
+   muted text follow without per-element colours, in light and dark alike. */
+.landing-band-ink {
+  --background: oklch(0.205 0.03 255);
+  --foreground: oklch(0.975 0.004 250);
+  --card: oklch(0.25 0.032 255);
+  --card-foreground: oklch(0.975 0.004 250);
+  --muted-foreground: oklch(0.78 0.018 250);
+  --border: oklch(1 0 0 / 13%);
+  --primary: oklch(0.8 0.11 192);
+  --primary-foreground: oklch(0.2 0.03 255);
+  --accent: oklch(1 0 0 / 8%);
+  --accent-foreground: oklch(0.975 0.004 250);
+  background:
+    radial-gradient(70% 120% at 85% 0%, oklch(0.52 0.12 205 / 0.28), transparent 60%),
+    var(--background);
+  color: var(--foreground);
+}
+.dark .landing-band-ink {
+  --background: oklch(0.19 0.022 255);
+  --card: oklch(0.235 0.024 255);
+}
+.landing-band-plain {
+  background: var(--background);
+  border-block: 1px solid var(--border);
+}
+.landing-band-tint {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--primary) 10%, var(--background)),
+    color-mix(in oklch, var(--primary) 4%, var(--background))
+  );
+  border-block: 1px solid color-mix(in oklch, var(--primary) 20%, var(--border));
+}
+/* The closing call to action: the accent itself, with light type. */
+.landing-cta {
+  --foreground: oklch(0.99 0.002 250);
+  --muted-foreground: oklch(0.92 0.02 200);
+  --border: oklch(1 0 0 / 28%);
+  background:
+    radial-gradient(60% 140% at 100% 0%, oklch(0.72 0.13 190 / 0.55), transparent 60%),
+    linear-gradient(135deg, oklch(0.46 0.11 210), oklch(0.36 0.09 235));
+  color: var(--foreground);
+}
+
 /* A section of the landing page: one panel floating on the silk. */
 .landing-panel {
   border-radius: 1.75rem;

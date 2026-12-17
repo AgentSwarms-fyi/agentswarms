@@ -1,54 +1,57 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
-  BarChart3,
   BadgeCheck,
-  BellRing,
+  BarChart3,
   BookOpen,
   Bot,
   BrainCircuit,
+  Briefcase,
+  Boxes,
+  CheckCircle2,
   ChevronDown,
-  Code2,
-  Clock,
+  Cloud,
+  Cog,
   Container,
-  Cpu,
   Database,
-  FileStack,
-  Gauge,
-  GraduationCap,
+  Headset,
   KeyRound,
+  Landmark,
   LineChart,
   Menu,
-  Layers,
   Network,
+  NotebookPen,
   Plug,
-  Settings,
-  Sigma,
-  Share2,
-  Snowflake,
+  RefreshCw,
+  ScrollText,
+  Server,
   ShieldCheck,
-  Wand2,
+  Sigma,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Wallet,
+  Warehouse,
   Workflow,
   LucideProps,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteFooter } from "@/components/SiteChrome";
-import { BrowserFrame } from "@/components/marketing/BrowserFrame";
-import { GlowCard } from "@/components/marketing/GlowCard";
-import { Reveal } from "@/components/marketing/Reveal";
-import { DeckMock } from "@/components/marketing/HomeMocks";
-import { BiDashboardMock, GenerateFlowMock } from "@/components/marketing/BiMocks";
-import { LakehouseMock } from "@/components/marketing/DataMocks";
+import { DataFlowDiagram } from "@/components/marketing/DataFlowDiagram";
 import {
-  AnalystTraceMock,
-  FanOutRefusalMock,
-  GovernedAccessMock,
-} from "@/components/marketing/TrustMocks";
-import { SectionHeading } from "@/components/marketing/SectionHeading";
+  AccessVisual,
+  DataVisual,
+  FinanceVisual,
+  LeadershipVisual,
+  OpsVisual,
+  SalesVisual,
+  SeatsVisual,
+  SupportVisual,
+} from "@/components/marketing/LandingVisuals";
 import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import {
@@ -59,49 +62,341 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
+import { cn } from "@/lib/utils";
 
 // Public source repository for this build. Self-hosters running a fork
 // should point this at their own repo.
 const GITHUB_URL = "https://github.com/AgentSwarms-fyi/agentswarms";
 const DISCORD_URL = "https://discord.gg/ZYEYe9NqsS";
 
-/** The platform's parts, each linked to its handbook chapter. */
-const PLATFORM_PARTS = [
+// The front page of an installation (2026-12-17). It is read by the people of
+// the business that runs it: staff arriving at the address for the first
+// time, and whoever is deciding whether to adopt it. So it says what the
+// platform does for each team, where the data goes, what IT and security will
+// ask, what it costs to run and license, and where each role begins. Every
+// claim here is one the handbook or the Security page makes too, and links to
+// it; the counts are held to the code by docsFactCheck and connectorCounts.
+
+/** The answers a business asks for first, each opening where the detail is. */
+const AT_A_GLANCE = [
+  { icon: Server, label: "Runs on", value: "Docker, AWS or Kubernetes", to: "/docs/self-hosting" },
+  { icon: Database, label: "Your data", value: "Your database and your bucket", to: "/security" },
   {
-    tag: "agents",
-    to: "/docs/agents",
-    title: "Agents & swarms",
-    body: "Agent chat, a multi-agent swarm canvas, RAG and MCP tools.",
+    icon: Sparkles,
+    label: "AI models",
+    value: "Any provider, or one you host",
+    to: "/docs/integrations",
+  },
+  { icon: KeyRound, label: "Sign-in", value: "SAML single sign-on and SCIM", to: "/docs/iam" },
+  { icon: Users, label: "Access", value: "Groups, row and column rules", to: "/docs/iam" },
+  { icon: ScrollText, label: "Audit", value: "A tamper-evident trail", to: "/security" },
+  { icon: Wallet, label: "AI spending", value: "Limits per person and group", to: "/docs/budgets" },
+  {
+    icon: BadgeCheck,
+    label: "Licence",
+    value: "Free for the admin, seats for the team",
+    to: "/docs/license",
+  },
+] as const;
+
+/** What each team does with it, shown first, then said in a few words. */
+const TEAMS = [
+  {
+    team: "Finance",
+    icon: Landmark,
+    Visual: FinanceVisual,
+    jobs: [
+      "Month-end packs, emailed as a PDF",
+      "Why a figure moved, with the query behind it",
+      "Paginated statements and board packs",
+    ],
+    basis: ["Uses", "Dashboards, reports and the AI analyst"],
+    link: { label: "Reports and schedules", to: "/docs/bi/reports" },
   },
   {
-    tag: "etl",
-    to: "/docs/etl",
-    title: "ETL pipelines",
-    body: "Visual or Python pipelines with schedules, retries and quality gates.",
+    team: "Sales & revenue",
+    icon: TrendingUp,
+    Visual: SalesVisual,
+    jobs: [
+      "Pipeline and revenue from your CRM and billing",
+      "Forecasts and churn risk, without code",
+      "Leads scored, emails drafted for approval",
+    ],
+    basis: ["Templates", "Revenue Ops Analyst · Sales Lead Enrichment"],
+    link: { label: "Forecasts and predictions", to: "/docs/ml" },
   },
   {
-    tag: "lakehouse",
-    to: "/docs/lakehouse",
-    title: "Your own lakehouse",
-    body: "Parquet tables in your bucket with snapshots and time travel.",
+    team: "Customer support",
+    icon: Headset,
+    Visual: SupportVisual,
+    jobs: [
+      "Tickets classified and routed",
+      "Replies drafted from your help articles",
+      "Nothing sent until someone approves",
+    ],
+    basis: ["Templates", "Support Copilot · Customer Support Triage"],
+    link: { label: "Knowledge bases", to: "/docs/knowledge" },
   },
   {
-    tag: "bi",
+    team: "Operations & IT",
+    icon: Cog,
+    Visual: OpsVisual,
+    jobs: [
+      "Data loaded nightly, checked on the way in",
+      "Monitors that open an incident",
+      "Incidents triaged for a person to sign off",
+    ],
+    basis: ["Templates", "Incident Response Triage"],
+    link: { label: "Pipelines", to: "/docs/etl" },
+  },
+  {
+    team: "Data & analytics",
+    icon: Database,
+    Visual: DataVisual,
+    jobs: [
+      "Metrics defined once, used everywhere",
+      "Every earlier version of a table kept",
+      "Notebooks, sheets and no-code ML",
+    ],
+    basis: ["Uses", "The lakehouse, shared metrics and notebooks"],
+    link: { label: "Shared metrics", to: "/docs/semantics" },
+  },
+  {
+    team: "Leadership & strategy",
+    icon: Briefcase,
+    Visual: LeadershipVisual,
+    jobs: [
+      "Decks and PDFs in your brand",
+      "Briefs from research and earnings calls",
+      "Dashboards shared by link or embedded",
+    ],
+    basis: ["Templates", "Market Research Desk · Earnings Call Analyst Desk"],
+    link: { label: "Sharing and export", to: "/docs/bi/sharing" },
+  },
+] as const;
+
+/** Real screens from the bundled samples: what people will see on day one. */
+const SHOTS = [
+  {
+    src: "/landing/dashboard.png",
+    width: 736,
+    height: 732,
+    icon: BarChart3,
+    title: "Dashboards",
+    blurb: "Pages, filters and 38 visual types, refreshed and sent on a schedule.",
+    path: "/bi · Q3 Budget vs Actual (sample)",
+    alt: "A budget-against-actual dashboard: budget, actual, net variance and utilisation, then budget against actual by department and a variance walk",
+    fit: "object-cover object-top",
+  },
+  {
+    src: "/landing/analyst.png",
+    width: 736,
+    height: 762,
+    icon: BrainCircuit,
+    title: "AI analyst",
+    blurb: "A question in plain language, answered with the SQL, the chart and a check.",
+    path: "/ai-analyst · saas_sales",
+    alt: "The AI analyst answering a revenue question with the SQL it ran, a bar chart, the table behind it and a passed check",
+    fit: "object-cover object-top",
+  },
+  {
+    src: "/landing/workflow.png",
+    width: 736,
+    height: 422,
+    icon: Headset,
+    title: "Agent workflows",
+    blurb: "Tickets classified, answered from your articles, held for a person's approval.",
+    path: "/swarms · Customer Support Triage",
+    alt: "The Customer Support Triage workflow: classifier, responder and QA reviewer agents, then a human approval step before the reply is sent",
+    fit: "object-contain",
+  },
+  {
+    src: "/landing/lakehouse.png",
+    width: 736,
+    height: 722,
+    icon: Warehouse,
+    title: "Lakehouse",
+    blurb: "Tables in your own bucket, queried with governed SQL or plain language.",
+    path: "/lakehouse · analytics.bi_demo_sales",
+    alt: "The Lakehouse SQL editor with a revenue, units and gross-margin query by region and plan, and its results",
+    fit: "object-cover object-top",
+  },
+] as const;
+
+/** The parts of the platform, each opening its handbook chapter. */
+const PARTS = [
+  {
+    icon: Plug,
+    title: "Connections",
+    body: "22 databases and warehouses, 18 apps",
+    to: "/docs/data/connections",
+  },
+  { icon: Workflow, title: "Pipelines", body: "Visual or Python, on a schedule", to: "/docs/etl" },
+  { icon: Warehouse, title: "Lakehouse", body: "Parquet in your bucket", to: "/docs/lakehouse" },
+  { icon: Sigma, title: "Shared metrics", body: "Defined once, certified", to: "/docs/semantics" },
+  {
+    icon: BarChart3,
+    title: "Dashboards & reports",
+    body: "38 visual types, schedules, alerts",
     to: "/docs/bi",
-    title: "BI & AI analyst",
-    body: "Dashboards, plus an analyst that shows the SQL behind every number.",
   },
   {
-    tag: "ml",
+    icon: BrainCircuit,
+    title: "AI analyst",
+    body: "Answers with the SQL shown",
+    to: "/docs/bi/analyst",
+  },
+  {
+    icon: Bot,
+    title: "Agents & workflows",
+    body: "Tools, documents, approvals",
+    to: "/docs/swarms",
+  },
+  {
+    icon: BookOpen,
+    title: "Knowledge bases",
+    body: "Answers from your documents",
+    to: "/docs/knowledge",
+  },
+  {
+    icon: NotebookPen,
+    title: "Notebooks & sheets",
+    body: "Python, SQL, spreadsheets",
+    to: "/docs/notebooks",
+  },
+  {
+    icon: LineChart,
+    title: "Machine learning",
+    body: "Predict and forecast, no code",
     to: "/docs/ml",
-    title: "No-code ML",
-    body: "Predict, forecast, cluster and flag anomalies on your tables.",
+  },
+  { icon: Network, title: "AI gateway", body: "One endpoint, keys, budgets", to: "/docs/gateway" },
+  {
+    icon: ShieldCheck,
+    title: "Administration",
+    body: "SSO, groups, audit, health",
+    to: "/docs/iam",
+  },
+] as const;
+
+/** What IT and security ask, answered as the Security page answers it. */
+const QUESTIONS = [
+  {
+    icon: Database,
+    q: "Where does our data live?",
+    a: "In your database and your bucket. No copy anywhere else, and no call home.",
   },
   {
-    tag: "governance",
-    to: "/docs/iam",
-    title: "Governed by default",
-    body: "One IAM, row filters, spend budgets and a hash-chained audit trail.",
+    icon: Sparkles,
+    q: "What does the AI provider see?",
+    a: "Only what each call sends, straight from your servers, under your key.",
+  },
+  {
+    icon: ShieldCheck,
+    q: "Can the AI change our systems?",
+    a: "Connected databases are read-only. Agents' actions wait for a person.",
+  },
+  {
+    icon: KeyRound,
+    q: "How are credentials stored?",
+    a: "AES-256-GCM, decrypted only on the server. The key can live in your KMS.",
+  },
+  {
+    icon: ScrollText,
+    q: "Can we audit it?",
+    a: "A hash-chained audit trail, and every AI call traced with its cost.",
+  },
+  {
+    icon: BadgeCheck,
+    q: "Is it certified?",
+    a: "No. You host it, so your own infrastructure is the certified boundary.",
+  },
+  {
+    icon: Warehouse,
+    q: "What if we stop using it?",
+    a: "Your data stays as Postgres tables and Parquet files, readable without it.",
+  },
+] as const;
+
+/** Where it can run. The AWS figures are the handbook's, for AWS charges alone. */
+const DEPLOY = [
+  {
+    icon: Container,
+    name: "One server",
+    how: "Docker Compose",
+    figure: "1 command",
+    note: "Every service on one host",
+    to: "/docs/self-hosting",
+  },
+  {
+    icon: Cloud,
+    name: "AWS",
+    how: "Terraform",
+    figure: "from $115 a month",
+    note: "Highly available from about $235",
+    to: "/docs/self-hosting/aws",
+  },
+  {
+    icon: Boxes,
+    name: "Kubernetes",
+    how: "Helm chart",
+    figure: "Your cluster",
+    note: "Against your own PostgreSQL",
+    to: "/docs/self-hosting/kubernetes",
+  },
+] as const;
+
+const OPERATING = [
+  { icon: RefreshCw, text: "Each release tested against the one before it" },
+  { icon: Activity, text: "Live service health for administrators" },
+  { icon: Sparkles, text: "AI usage billed to you by your provider" },
+] as const;
+
+/** The licence's terms as the handbook states them; nothing beyond that. */
+const LICENCE_TERMS = [
+  "The administrator is free, for good",
+  "Deactivating someone frees their seat",
+  "Nothing is deleted when a licence ends",
+  "Checked offline, on your own server",
+] as const;
+
+const KEY_STEPS = [
+  "Copy the request on Admin → Licence",
+  "Send it for a 30-day trial or a licence",
+  "Paste the key: it applies at once",
+] as const;
+
+/** Where each role begins, every step a handbook page. */
+const START = [
+  {
+    role: "Administrators",
+    icon: ShieldCheck,
+    steps: [
+      { label: "Apply a licence key", to: "/docs/license" },
+      { label: "Connect your single sign-on", to: "/docs/iam" },
+      { label: "Add an AI model provider", to: "/docs/integrations" },
+      { label: "Set budgets for AI spending", to: "/docs/budgets" },
+    ],
+  },
+  {
+    role: "Analysts",
+    icon: BarChart3,
+    steps: [
+      { label: "Connect a data source", to: "/docs/data/connections" },
+      { label: "Build a dashboard", to: "/docs/bi/building" },
+      { label: "Ask the AI analyst", to: "/docs/bi/analyst" },
+      { label: "Schedule a report to your inbox", to: "/docs/bi/reports" },
+    ],
+  },
+  {
+    role: "Builders",
+    icon: Bot,
+    steps: [
+      { label: "Create an agent", to: "/docs/agents" },
+      { label: "Give it your documents", to: "/docs/knowledge" },
+      { label: "Chain agents into a workflow with approvals", to: "/docs/swarms" },
+      { label: "Load data on a schedule", to: "/docs/etl" },
+    ],
   },
 ] as const;
 
@@ -197,28 +492,28 @@ function HoverMoreMenu() {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "AgentSwarms — Source-Available, Self-Hosted Agentic AI Platform" },
+      { title: "AgentSwarms — Self-hosted data, reports and AI agents for your business" },
       {
         name: "description",
         content:
-          "Run AI agents, multi-agent swarms and AI-native BI on your own infrastructure. Visual builder, RAG, MCP, dashboards with an AI analyst, scheduled alerts, warehouse connectors, budgets, and full traces. One Supabase project, one Docker command, any model provider. Source-available (Elastic License 2.0).",
+          "A self-hosted platform for your company's data, dashboards, reports and AI agents. Connect your business apps and databases, report on them, and hand routine work to agents with a person approving, behind single sign-on, access rules and an audit trail, on infrastructure you control, with the AI models you choose.",
       },
       {
         name: "keywords",
         content:
-          "self-hosted AI agents, source-available agentic AI platform, multi-agent swarms, deploy AI agents Docker, BYOK LLM platform, agent orchestration, MCP, RAG platform, LangGraph export, self-hosted LLM tools",
+          "self-hosted data platform, self-hosted BI, AI analyst, AI agents with approvals, lakehouse, data governance, single sign-on, audit trail, on-premises AI, bring your own model",
       },
-      { property: "og:title", content: "AgentSwarms — Self-Hosted Agentic AI Platform" },
+      { property: "og:title", content: "AgentSwarms — Self-hosted data, reports and AI agents" },
       {
         property: "og:description",
         content:
-          "Deploy your own agentic AI platform: agents, swarms, RAG, and AI-native BI — dashboards, alerts, and an analyst that writes the SQL. Your Supabase, your model keys, one Docker command. Source-available (Elastic License 2.0).",
+          "Your data, dashboards, reports and AI agents on infrastructure you control: your database, your bucket, your sign-in, your model keys.",
       },
-      { name: "twitter:title", content: "AgentSwarms — Self-Hosted Agentic AI Platform" },
+      { name: "twitter:title", content: "AgentSwarms — Self-hosted data, reports and AI agents" },
       {
         name: "twitter:description",
         content:
-          "Run agents and swarms on your own infrastructure. Any model provider, full traces, source-available (Elastic License 2.0), deployed with one Docker command.",
+          "Dashboards, an AI analyst and agents with approvals, on your own infrastructure, with the AI models you choose.",
       },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: "/og-image.png" },
@@ -231,12 +526,11 @@ export const Route = createFileRoute("/")({
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
           name: "AgentSwarms",
-          applicationCategory: "DeveloperApplication",
+          applicationCategory: "BusinessApplication",
           operatingSystem: "Self-hosted (Docker, Node.js, Kubernetes)",
           description:
-            "Source-available, self-hosted agentic AI platform: visual agent builder, multi-agent swarm canvas, RAG, tools, MCP, budgets, and execution traces. Bring your own Supabase project and model provider keys.",
+            "Self-hosted data and AI platform: connections, pipelines, a lakehouse, dashboards and reports, an AI analyst, and AI agents with approval steps, governed by single sign-on, access rules, budgets and an audit trail.",
           license: "https://www.elastic.co/licensing/elastic-license",
-          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
           codeRepository: GITHUB_URL,
         }),
       },
@@ -245,164 +539,117 @@ export const Route = createFileRoute("/")({
   component: LandingPage,
 });
 
-const deploySteps = [
-  {
-    step: "01",
-    icon: Database,
-    title: "Create a Supabase project",
-    body: "The free tier is the entire backend — Postgres, auth, storage, vector search. One `npx supabase db push --remote` applies the full schema.",
-  },
-  {
-    step: "02",
-    icon: KeyRound,
-    title: "Fill in .env",
-    body: "Four Supabase values, plus one optional OpenRouter key if you want instance-wide, zero-config chat. Users can always bring their own keys.",
-  },
-  {
-    step: "03",
-    icon: Container,
-    title: "docker compose up",
-    body: "Public config is baked at build, secrets are read at runtime. Ship it on a $5 VPS, Fly.io, Railway, Render, or Kubernetes.",
-  },
-] as const;
-
-function TerminalMock() {
-  const lines = [
-    { prompt: true, text: `git clone ${GITHUB_URL.replace("https://", "")} && cd agentswarms` },
-    { prompt: true, text: "cp .env.example .env", comment: "# your Supabase + model keys" },
-    {
-      prompt: true,
-      text: "npx supabase db push --remote",
-      comment: "# entire schema, one command",
-    },
-    { prompt: true, text: "docker compose up --build", comment: "" },
-    { prompt: false, text: "➜  ready — http://localhost:8080" },
-  ];
+/** A section's heading: what it covers, then one sentence on it. */
+function Heading({
+  eyebrow,
+  title,
+  lede,
+  center,
+}: {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+  center?: boolean;
+}) {
   return (
-    <div className="glow-card overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-      <div className="flex items-center gap-1.5 border-b border-border/60 bg-muted/30 px-4 py-2.5">
-        <span className="h-2.5 w-2.5 rounded-full bg-rose-400/70" />
-        <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
-        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
-        <span className="ml-3 font-mono text-[10px] text-muted-foreground">
-          deploy — 4 commands
-        </span>
-      </div>
-      <div className="space-y-2.5 overflow-x-auto p-5 font-mono text-[11px] leading-relaxed sm:text-xs">
-        {lines.map((l) => (
-          <div key={l.text} className="whitespace-nowrap">
-            {l.prompt ? <span className="select-none text-primary">$ </span> : null}
-            <span className={l.prompt ? "text-foreground/90" : "text-emerald-500"}>{l.text}</span>
-            {l.comment ? (
-              <span className="text-muted-foreground/70">
-                {"   "}
-                {l.comment}
-              </span>
-            ) : null}
-          </div>
-        ))}
-      </div>
+    <div className={cn("max-w-3xl", center && "mx-auto text-center")}>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
+      <h2 className="mt-3 text-balance font-display text-3xl font-semibold tracking-[-0.025em] sm:text-[2.6rem] sm:leading-[1.1]">
+        {title}
+      </h2>
+      {lede ? <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lede}</p> : null}
     </div>
   );
 }
 
-const exportTargets = ["LangGraph", "CrewAI", "OpenAI SDK", "Strands"] as const;
+/**
+ * One section of the page. Each sits on its own ground, so the page reads as
+ * a run of distinct places: open on the silk, a dark ink band, a plain band,
+ * a tinted band. The bands are full width; their content keeps a reading
+ * measure.
+ */
+const GROUNDS = {
+  open: "",
+  ink: "landing-band-ink",
+  plain: "landing-band-plain",
+  tint: "landing-band-tint",
+} as const;
 
-function ExportMock() {
-  const codeLines = [
-    {
-      indent: 0,
-      tokens: [
-        { t: "from", c: "text-sky-400" },
-        { t: " langgraph.graph ", c: "text-foreground/80" },
-        { t: "import", c: "text-sky-400" },
-        { t: " StateGraph", c: "text-foreground/80" },
-      ],
-    },
-    {
-      indent: 0,
-      tokens: [
-        { t: "graph", c: "text-foreground/80" },
-        { t: " = ", c: "text-muted-foreground" },
-        { t: "StateGraph", c: "text-emerald-500" },
-        { t: "(ResearchState)", c: "text-foreground/80" },
-      ],
-    },
-    {
-      indent: 0,
-      tokens: [
-        { t: "graph.", c: "text-foreground/80" },
-        { t: "add_node", c: "text-emerald-500" },
-        { t: "(", c: "text-foreground/80" },
-        { t: '"researcher"', c: "text-amber-400" },
-        { t: ", researcher_agent)", c: "text-foreground/80" },
-      ],
-    },
-    {
-      indent: 0,
-      tokens: [
-        { t: "graph.", c: "text-foreground/80" },
-        { t: "add_node", c: "text-emerald-500" },
-        { t: "(", c: "text-foreground/80" },
-        { t: '"writer"', c: "text-amber-400" },
-        { t: ", writer_agent)", c: "text-foreground/80" },
-      ],
-    },
-    {
-      indent: 0,
-      tokens: [
-        { t: "graph.", c: "text-foreground/80" },
-        { t: "add_edge", c: "text-emerald-500" },
-        { t: "(", c: "text-foreground/80" },
-        { t: '"researcher"', c: "text-amber-400" },
-        { t: ", ", c: "text-foreground/80" },
-        { t: '"writer"', c: "text-amber-400" },
-        { t: ")", c: "text-foreground/80" },
-      ],
-    },
-    {
-      indent: 0,
-      tokens: [
-        { t: "app", c: "text-foreground/80" },
-        { t: " = ", c: "text-muted-foreground" },
-        { t: "graph.", c: "text-foreground/80" },
-        { t: "compile", c: "text-emerald-500" },
-        { t: "()", c: "text-foreground/80" },
-      ],
-    },
-  ];
+function Section({
+  id,
+  ground = "open",
+  children,
+}: {
+  id: string;
+  ground?: keyof typeof GROUNDS;
+  children: ReactNode;
+}) {
   return (
-    <div className="glow-card overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 bg-muted/30 px-4 py-2.5">
-        {exportTargets.map((t, i) => (
-          <span
-            key={t}
-            className={
-              i === 0
-                ? "rounded-md bg-primary/15 px-2 py-1 text-[10px] font-semibold text-primary"
-                : "rounded-md px-2 py-1 text-[10px] font-medium text-muted-foreground"
-            }
+    <section id={id} className={cn("relative scroll-mt-20 py-20 sm:py-24", GROUNDS[ground])}>
+      <div className="relative mx-auto max-w-7xl px-6 sm:px-10">{children}</div>
+    </section>
+  );
+}
+
+/** Real screens, one at a time, picked from the list beside them. */
+function ProductTour() {
+  const [at, setAt] = useState(0);
+  const shot = SHOTS[at];
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-12">
+      <div
+        role="tablist"
+        aria-label="Screens"
+        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:col-span-4 lg:flex-col lg:overflow-visible"
+      >
+        {SHOTS.map((s, i) => (
+          <button
+            key={s.src}
+            type="button"
+            role="tab"
+            id={`tour-tab-${i}`}
+            aria-selected={i === at}
+            aria-controls="tour-panel"
+            onClick={() => setAt(i)}
+            className="group min-w-[15rem] rounded-2xl border border-transparent p-4 text-left transition-colors hover:bg-card/70 aria-selected:border-border aria-selected:bg-card aria-selected:shadow-[0_12px_32px_-18px_rgb(16_24_40/0.35)] lg:min-w-0"
           >
-            {t}
-          </span>
-        ))}
-      </div>
-      <div className="space-y-1.5 overflow-x-auto p-5 font-mono text-[11px] leading-relaxed">
-        {codeLines.map((line, i) => (
-          <div key={i} className="whitespace-nowrap">
-            {line.tokens.map((tok, j) => (
-              <span key={j} className={tok.c}>
-                {tok.t}
+            <span className="flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <s.icon className="size-4" />
               </span>
-            ))}
-          </div>
+              <span className="text-sm font-semibold">{s.title}</span>
+            </span>
+            <span className="mt-2 block text-sm leading-snug text-muted-foreground">{s.blurb}</span>
+          </button>
         ))}
       </div>
-      <div className="border-t border-border/60 bg-muted/20 px-4 py-2.5">
-        <span className="font-mono text-[10px] text-muted-foreground">
-          exported from swarm: <span className="text-foreground/80">research-pipeline</span>
-        </span>
-      </div>
+      <figure
+        id="tour-panel"
+        role="tabpanel"
+        aria-labelledby={`tour-tab-${at}`}
+        className="lg:col-span-8"
+      >
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_40px_90px_-45px_rgb(16_24_40/0.55)]">
+          <div className="flex items-center gap-1.5 border-b border-border bg-muted/50 px-4 py-2.5">
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+            <span className="ml-3 truncate font-mono text-[11px] text-muted-foreground">
+              {shot.path}
+            </span>
+          </div>
+          <div className="aspect-[16/10] bg-card">
+            <img
+              key={shot.src}
+              src={shot.src}
+              alt={shot.alt}
+              width={shot.width}
+              height={shot.height}
+              className={cn("h-full w-full", shot.fit)}
+            />
+          </div>
+        </div>
+      </figure>
     </div>
   );
 }
@@ -414,9 +661,10 @@ function LandingPage() {
     <div className="landing-silk relative min-h-screen overflow-x-clip text-foreground">
       <SilkBackdrop />
       {/* Nav */}
-      {/* A bar floating over the page, as the public site's has. */}
-      <nav className="fixed inset-x-0 top-3 z-50 px-3 sm:px-4">
-        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-border/60 bg-background/85 px-3 shadow-[0_10px_30px_-14px_rgb(16_24_40/0.3)] backdrop-blur-xl sm:flex sm:justify-between sm:px-5">
+      {/* A bar floating over the page, as the public site's has: the same
+          pill, heights and type, so the two read as one product. */}
+      <nav className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
+        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-foreground/10 bg-background/55 px-3 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:flex sm:h-16 sm:justify-between sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <Link to="/" className="flex min-w-0 items-center gap-2">
               <img
@@ -428,7 +676,7 @@ function LandingPage() {
                 className="h-9 w-9 shrink-0 rounded-lg object-cover"
               />
               <span className="flex min-w-0 flex-col leading-none">
-                <span className="truncate text-base font-bold tracking-tight sm:text-lg">
+                <span className="truncate text-base font-bold tracking-normal sm:text-lg">
                   AgentSwarms
                 </span>
                 <span className="mt-0.5 hidden truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:inline">
@@ -442,18 +690,18 @@ function LandingPage() {
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              className="hidden items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex border border-border/60 bg-card/60 px-2.5 py-1.5 rounded-md hover:bg-card"
+              className="hidden items-center gap-1.5 rounded-md border border-border/60 bg-card/60 px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/50 hover:bg-card hover:text-primary sm:inline-flex"
             >
-              <Github className="h-4 w-4" />
+              <Github className="h-3.5 w-3.5" />
               GitHub
             </a>
             <a
               href={DISCORD_URL}
               target="_blank"
               rel="noreferrer"
-              className="hidden items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex border border-border/60 bg-card/60 px-2.5 py-1.5 rounded-md hover:bg-card"
+              className="hidden items-center gap-1.5 rounded-md border border-border/60 bg-card/60 px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/50 hover:bg-card hover:text-primary sm:inline-flex"
             >
-              <Discord className="h-4 w-4" />
+              <Discord className="h-3.5 w-3.5" />
               Discord
             </a>
             <Link
@@ -520,20 +768,20 @@ function LandingPage() {
                 "Open dashboard". */}
             {showAuthed ? (
               <Link to="/dashboard" className="hidden sm:inline">
-                <Button size="sm" className="gap-1.5">
+                <Button size="sm" className="h-8 gap-1.5 px-3 text-xs">
                   Open dashboard <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
             ) : (
               <>
                 <Link to="/login" className="hidden sm:inline">
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" className="h-8 px-3 text-xs">
                     Sign in
                   </Button>
                 </Link>
                 <Link to="/login" className="hidden sm:inline-flex">
-                  <Button size="sm" className="gap-1.5">
-                    Get Started <ArrowRight className="h-3.5 w-3.5" />
+                  <Button size="sm" className="h-8 gap-1.5 px-3 text-xs">
+                    Get started <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
               </>
@@ -543,38 +791,31 @@ function LandingPage() {
       </nav>
 
       <main id="main-content" className="relative z-10">
-        {/* Hero — technical split-screen */}
-        <section className="relative flex min-h-[88vh] items-center justify-center overflow-hidden px-6 pt-28 pb-14 md:px-12 lg:px-16">
-          <div className="relative z-10 grid w-full min-w-0 max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-12 lg:gap-12">
-            {/* Left — content */}
-            <div className="space-y-10 lg:col-span-5">
+        {/* Hero, on the silk: what it is, then where the data goes. */}
+        <section className="relative px-6 pb-20 pt-32 sm:px-10 sm:pt-36">
+          <div className="relative z-10 mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div className="space-y-8">
               <motion.div
-                className="space-y-6"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, ease: [0.21, 0.47, 0.32, 0.98] }}
+                className="space-y-5"
+                initial={{ y: 12 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.5, ease: [0.21, 0.47, 0.32, 0.98] }}
               >
                 <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-primary">
-                  Self-hosted AI &amp; data platform
+                  Self-hosted data and AI platform
                 </p>
-                <h1 className="font-display text-[2.75rem] font-semibold leading-[1.04] tracking-[-0.035em] text-balance text-foreground sm:text-6xl">
-                  Agents, data and BI on your own infrastructure.
+                <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.035em] text-foreground sm:text-[3.5rem]">
+                  Your data, reports and AI agents, on infrastructure you control.
                 </h1>
                 <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
-                  A complete data and AI platform with agentic AI and multi-agent swarms built in.
-                  Pipelines, a lakehouse, BI, ML and an Enterprise Ontology in one platform, under
-                  one sign-in, running on infrastructure you control, with the models you choose.
+                  Report on the systems you already run, and let AI agents take routine work, with a
+                  person approving what matters. All on your own servers, behind your own sign-in.
                 </p>
               </motion.div>
 
-              <motion.div
-                className="flex flex-wrap items-center gap-4"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.1, ease: [0.21, 0.47, 0.32, 0.98] }}
-              >
+              <div className="flex flex-wrap items-center gap-3">
                 <Link to={showAuthed ? "/dashboard" : "/login"}>
-                  <Button size="lg" className="gap-2 px-7 text-base shadow-sm">
+                  <Button size="lg" className="gap-2 px-7 text-base">
                     {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>
@@ -587,920 +828,362 @@ function LandingPage() {
                     <BookOpen className="h-4 w-4" /> Documentation
                   </Button>
                 </Link>
-              </motion.div>
+              </div>
 
-              <motion.p
-                className="text-sm text-muted-foreground"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.55, delay: 0.2 }}
-              >
-                Free for the admin who installs it · a licence adds your team · source-available
-                under the Elastic License 2.0
-              </motion.p>
+              <p className="text-sm text-muted-foreground">
+                Free for the administrator who installs it · a licence key adds your team ·
+                source-available under the Elastic License 2.0
+              </p>
             </div>
 
-            {/* Right — swarm visual */}
-            <motion.div
-              className="relative hidden h-[600px] items-center justify-center lg:col-span-7 lg:flex"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7, delay: 0.2, ease: [0.21, 0.47, 0.32, 0.98] }}
+            <motion.figure
+              className="landing-panel mx-auto hidden w-full max-w-[560px] p-4 sm:p-5 md:block lg:mr-0"
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
             >
-              <div className="hero-node-pulse absolute h-64 w-64 rounded-full bg-nexus-glow/15 blur-[100px]" />
+              <figcaption className="mb-4 flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold">Where your data goes</span>
+                <Link
+                  to="/architecture"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  How it fits together <ArrowRight className="h-3 w-3" />
+                </Link>
+              </figcaption>
+              <DataFlowDiagram className="block h-auto w-full" />
+            </motion.figure>
+          </div>
+        </section>
 
-              <svg
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                viewBox="0 0 800 500"
-                fill="none"
+        {/* At a glance: a dark band, a spec sheet of eight answers. */}
+        <Section id="at-a-glance" ground="ink">
+          <Heading eyebrow="At a glance" title="What your business needs to know" />
+          <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+            {AT_A_GLANCE.map((f) => (
+              <Link
+                key={f.label}
+                to={f.to}
+                className="group flex flex-col gap-5 bg-background p-6 transition-colors hover:bg-card"
               >
-                <path
-                  d="M180 250 L250 250"
-                  stroke="currentColor"
-                  className="text-border"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M180 250 L250 250"
-                  stroke="currentColor"
-                  className="hero-animate-flow text-foreground/30"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M410 250 C 460 250, 460 140, 520 140"
-                  stroke="currentColor"
-                  className="text-border"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M410 250 C 460 250, 460 140, 520 140"
-                  stroke="currentColor"
-                  className="hero-animate-flow text-muted-foreground/50"
-                  strokeWidth="1.5"
-                  style={{ animationDelay: "0.2s" }}
-                />
-                <path
-                  d="M410 250 C 460 250, 460 360, 520 360"
-                  stroke="currentColor"
-                  className="text-border"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M410 250 C 460 250, 460 360, 520 360"
-                  stroke="currentColor"
-                  className="hero-animate-flow text-muted-foreground/50"
-                  strokeWidth="1.5"
-                  style={{ animationDelay: "0.4s" }}
-                />
-                <path
-                  d="M680 140 C 720 140, 720 250, 750 250"
-                  stroke="currentColor"
-                  className="text-border"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M680 360 C 720 360, 720 250, 750 250"
-                  stroke="currentColor"
-                  className="text-border"
-                  strokeWidth="1.5"
-                />
-              </svg>
-
-              {/* Node: Input */}
-              <div className="absolute left-0 top-1/2 -translate-y-1/2">
-                <div className="w-40 rounded-xl border border-border bg-card p-4 shadow-2xl">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded border border-border bg-muted/40 text-muted-foreground">
-                      <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                        />
-                      </svg>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-tight text-foreground">
-                      Transcript Source
-                    </span>
-                  </div>
-                  <p className="truncate font-mono text-[9px] text-muted-foreground">
-                    Q3_Earnings_Call.pdf
-                  </p>
-                </div>
-              </div>
-
-              {/* Node: Orchestrator */}
-              <div className="absolute left-[240px] top-1/2 -translate-y-1/2">
-                <div className="w-44 rounded-xl border border-border bg-card p-4 shadow-[0_0_40px_-10px_hsl(var(--primary)/0.15)] ring-1 ring-foreground/10">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background shadow-lg">
-                      <svg
-                        className="h-4 w-4 animate-spin [animation-duration:4s]"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                        />
-                      </svg>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-tight text-foreground">
-                      Lead Orchestrator
-                    </span>
-                  </div>
-                  <p className="animate-pulse font-mono text-[9px] italic text-muted-foreground">
-                    Delegating tasks…
-                  </p>
-                </div>
-              </div>
-
-              {/* Node: Financial Extractor */}
-              <div className="absolute right-[80px] top-[80px]">
-                <div className="w-52 rounded-xl border border-border bg-card/80 p-4 shadow-xl backdrop-blur-md">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded border border-border bg-muted/40 text-sky-400">
-                      <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"
-                        />
-                      </svg>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-tight text-foreground">
-                      Financial Extractor
-                    </span>
-                  </div>
-                  <div className="space-y-1 font-mono text-[9px]">
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Revenue:</span>
-                      <span className="text-emerald-500">$12.4B</span>
-                    </div>
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>EPS:</span>
-                      <span className="text-emerald-500">$1.12</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Node: Sentiment */}
-              <div className="absolute bottom-[80px] right-[80px]">
-                <div className="w-52 rounded-xl border border-border bg-card/80 p-4 shadow-xl backdrop-blur-md">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded border border-border bg-muted/40 text-rose-400">
-                      <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                        />
-                      </svg>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-tight text-foreground">
-                      Sentiment Analyzer
-                    </span>
-                  </div>
-                  <p className="font-mono text-[9px] text-muted-foreground">
-                    Analyzing CEO Q&amp;A tone…
-                  </p>
-                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted/40">
-                    <div className="h-full w-[70%] animate-pulse bg-emerald-500/50" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Node: Synthesis */}
-              <div className="absolute right-0 top-1/2 -translate-y-1/2">
-                <div className="w-44 rounded-xl border border-border bg-card p-4 shadow-2xl ring-1 ring-foreground/5">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded bg-emerald-500/10 text-emerald-500">
-                      <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-                        />
-                      </svg>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-tight text-foreground">
-                      Synthesis Engine
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="block h-1 w-1 animate-ping rounded-full bg-emerald-500" />
-                    <p className="font-mono text-[9px] text-foreground/80">Final Memo Generated.</p>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* The platform at a glance: what sits under the agents. */}
-        <section className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-              <div className="space-y-6">
-                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Self-hosted · source-available
+                <f.icon className="size-6 text-primary" />
+                <span>
+                  <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    {f.label}
+                  </span>
+                  <span className="mt-1.5 block text-base font-semibold leading-snug">
+                    {f.value}
+                  </span>
                 </span>
-                <h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-                  Not just agents.
-                  <br />
-                  <span className="text-primary">A full AI data platform.</span>
-                </h2>
-                <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
-                  Agentic AI is one layer. Underneath it is the data foundation the agents answer
-                  from: ingestion and ETL, a lakehouse, BI dashboards and ML, all governed in one
-                  place on your own infrastructure, with your own model keys.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link to={showAuthed ? "/dashboard" : "/login"}>
-                    <Button className="gap-2">
-                      {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Link to="/architecture">
-                    <Button variant="outline" className="gap-2 bg-background/70">
-                      How it fits together <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                <ArrowRight className="mt-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+              </Link>
+            ))}
+          </div>
+        </Section>
+
+        {/* Teams: open on the silk, each with a picture of what it gets. */}
+        <Section id="teams">
+          <Heading
+            center
+            eyebrow="By team"
+            title="What teams use it for"
+            lede="Pictures are examples; the templates named ship with it."
+          />
+          <div className="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {TEAMS.map((t) => (
+              <article
+                key={t.team}
+                className="flex flex-col rounded-3xl border border-border/70 bg-card/85 p-4 shadow-[0_24px_60px_-40px_rgb(16_24_40/0.45)] backdrop-blur"
+              >
+                <t.Visual />
+                <div className="mt-5 flex items-center gap-2.5 px-2">
+                  <t.icon className="size-4 text-primary" />
+                  <h3 className="text-base font-semibold">{t.team}</h3>
                 </div>
-              </div>
-              <div>
-                <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                  One platform · data → analytics → ML → agents
-                </p>
-                <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-                  {PLATFORM_PARTS.map((m) => (
-                    <Link key={m.tag} to={m.to} className="group block border-t border-border pt-4">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">
-                        /{m.tag}
-                      </p>
-                      <h3 className="mt-1.5 font-semibold transition-colors group-hover:text-primary">
-                        {m.title}
-                      </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
-                    </Link>
+                <ul className="mt-3 flex-1 space-y-2 px-2">
+                  {t.jobs.map((j) => (
+                    <li key={j} className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary/70" />
+                      {j}
+                    </li>
                   ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Multi-agent swarms — flagship band */}
-        <section id="swarms" className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-14 max-w-3xl"
-              eyebrow="Multi-Agent Swarms"
-              title="Design agent teams on a visual canvas."
-              lede="Drag agents, routers, conditions, loops, sandboxed functions, evals and human-approval gates onto a canvas, wire typed inputs to outputs, and run the whole flow live with a full trace — no orchestration code. Export to LangGraph or CrewAI when you outgrow it."
-            />
-
-            <Reveal>
-              <div className="relative">
-                <div className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(60%_55%_at_50%_40%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)] blur-2xl" />
-                <BrowserFrame url="localhost:8080/swarms" className="relative">
-                  {/* Served from public/ (not a bundled import) so a missing
-                      file degrades to an empty frame instead of breaking the
-                      build. Drop the screenshot at public/swarm-canvas.png. */}
-                  <img
-                    src="/swarm-canvas.png"
-                    alt="The AgentSwarms swarm canvas — an Earnings Call Analyst Desk flow of agents, a human-approval gate, and typed inputs and outputs"
-                    loading="lazy"
-                    width={1856}
-                    height={902}
-                    className="block w-full"
-                  />
-                </BrowserFrame>
-              </div>
-            </Reveal>
-
-            {/* Node-type grid */}
-            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: Bot,
-                  title: "Agents & routers",
-                  body: "Agent nodes make LLM calls with tools, memory and guardrails; router agents read the input and pick one of N downstream paths.",
-                },
-                {
-                  icon: Workflow,
-                  title: "Conditions & loops",
-                  body: "YES/NO condition gates branch the flow, and loop nodes retry a step until it returns DONE — real control flow, no code.",
-                },
-                {
-                  icon: Code2,
-                  title: "Sandboxed functions",
-                  body: "Function nodes run sandboxed JavaScript transforms with a 2-second timeout to reshape data as it passes between agents.",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: "Human-approval gates",
-                  body: "Approval nodes pause the run for a person to review and release, with risk flags surfaced inline before anything ships.",
-                },
-                {
-                  icon: Gauge,
-                  title: "LLM-as-a-judge evals",
-                  body: "Evaluate nodes score outputs judge-style, so quality gates live inside the flow instead of a separate pipeline.",
-                },
-                {
-                  icon: Share2,
-                  title: "Remote agents & export",
-                  body: "Delegate to remote A2A agents, or export any swarm to LangGraph, CrewAI or the OpenAI Agents SDK when you outgrow the canvas.",
-                },
-              ].map((c, i) => (
-                <Reveal key={c.title} delay={0.05 * i}>
-                  <GlowCard className="h-full">
-                    <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2">
-                      <c.icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <h3 className="text-base font-semibold">{c.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
-                  </GlowCard>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Business Intelligence — flagship band */}
-        <section id="bi" className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-14 max-w-3xl"
-              eyebrow="Business Intelligence"
-              title="A full AI-native BI suite, self-hosted."
-              lede="Not a chart library bolted on — dashboards, an analyst that writes and runs the SQL, scheduled refreshes with data alerts, and an AI-built ontology of your whole data estate. All on the same instance as your agents."
-            />
-
-            <div className="grid items-center gap-12 lg:grid-cols-12">
-              <div className="space-y-6 lg:col-span-5">
-                <div className="space-y-4">
-                  {[
-                    {
-                      icon: Wand2,
-                      title: "One goal in, a dashboard out",
-                      body: "Describe the goal — the analyst plans the questions, writes the SQL, runs it, picks the charts and lays everything out. Ask follow-ups in plain English, blend in knowledge-base documents, and insert any answer as a widget.",
-                    },
-                    {
-                      icon: BellRing,
-                      title: "Dashboards that act",
-                      body: "Server-side scheduled refreshes (no browser needed) with data alerts — a rule fires once when a metric crosses its threshold, re-arms when it clears, and lands in your notification bell.",
-                    },
-                    {
-                      icon: Network,
-                      title: "An ontology of everything",
-                      body: "The AI maps every table, warehouse and knowledge base into a drillable knowledge graph — real sample data in, field-level relationships with quoted evidence out.",
-                    },
-                  ].map((f, i) => (
-                    <Reveal key={f.title} delay={0.06 * i}>
-                      <div className="flex gap-4">
-                        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                          <f.icon className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-semibold">{f.title}</h3>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                            {f.body}
-                          </p>
-                        </div>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-                <Reveal delay={0.2}>
-                  <GenerateFlowMock />
-                </Reveal>
-              </div>
-              <Reveal className="lg:col-span-7" delay={0.1}>
-                <div className="relative">
-                  <div className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(60%_60%_at_50%_40%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)] blur-2xl" />
-                  <BiDashboardMock />
-                </div>
-              </Reveal>
-            </div>
-
-            {/* BI capability grid */}
-            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: BarChart3,
-                  title: "38 visual types",
-                  body: "Bars to box plots, KPI targets, gauges, funnels, waterfalls, pivots, filled & bubble maps, treemaps, heatmaps — plus the AI-built ontology.",
-                },
-                {
-                  icon: LineChart,
-                  title: "Analyst-grade interactions",
-                  body: "Click-to-drill hierarchies, cross-filtering, date-grain switching, prior-period overlays, trend lines and σ-banded forecasts.",
-                },
-                {
-                  icon: Database,
-                  title: "27 data connectors",
-                  body: "22 databases and warehouses — Postgres, MySQL, SQL Server, Oracle, Snowflake, BigQuery, Databricks, Redshift, Synapse, Trino, Athena, ClickHouse, CockroachDB and more — plus 7 apps: Google Sheets, Stripe, Shopify, HubSpot, Salesforce, Jira, Zendesk. Encrypted credentials, strictly read-only.",
-                },
-                {
-                  icon: Share2,
-                  title: "Publish anywhere",
-                  body: "Unguessable public links, chrome-less iframe embeds, IAM group sharing, and PDF / CSV / PNG export. Viewers get their own Ask-AI panel.",
-                },
-                {
-                  icon: Activity,
-                  title: "Visual data prep",
-                  body: "Drag-and-drop joins with auto-detected keys, semantic column types, live previews — materialised as reusable datasets.",
-                },
-                {
-                  icon: Cpu,
-                  title: "Your models, governed",
-                  body: "Every generative feature runs on the model you pick from your own integrations — BYOK, with IAM model rules enforced server-side.",
-                },
-              ].map((c, i) => (
-                <Reveal key={c.title} delay={0.05 * i}>
-                  <GlowCard className="h-full">
-                    <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2">
-                      <c.icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <h3 className="text-base font-semibold">{c.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
-                  </GlowCard>
-                </Reveal>
-              ))}
-            </div>
-
-            {/* Enterprise strip */}
-            <Reveal delay={0.1}>
-              <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  {
-                    icon: ShieldCheck,
-                    title: "IAM & model rules",
-                    body: "Groups, invites, per-group model allowlists, read-only resource grants.",
-                  },
-                  {
-                    icon: KeyRound,
-                    title: "SAML SSO",
-                    body: "Bring your identity provider; invite-only mode for locked-down instances.",
-                  },
-                  {
-                    icon: Settings,
-                    title: "Secrets vault",
-                    body: "Write-only secrets referenced as {{secret:NAME}} across connections.",
-                  },
-                  {
-                    icon: Activity,
-                    title: "Budgets & traces",
-                    body: "Per-user spend caps with alerts, and a full trace for every call.",
-                  },
-                ].map((e) => (
-                  <div key={e.title} className="bg-card p-5">
-                    <div className="flex items-center gap-2">
-                      <e.icon className="h-4 w-4 text-primary" />
-                      <h3 className="text-sm font-semibold">{e.title}</h3>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{e.body}</p>
-                  </div>
-                ))}
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* Data platform — the half that gets data IN and makes it queryable */}
-        <section id="data" className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-14 max-w-3xl"
-              eyebrow="Data platform"
-              title="Load it, store it, govern it — without leaving the app."
-              lede="An agent is only as good as the data under it. Move data in with visual ETL, land it in a columnar lakehouse you own, and every table shows up for BI, the AI Analyst, agents and swarms with the same permissions and the same audit trail."
-            />
-
-            <div className="grid items-start gap-12 lg:grid-cols-12">
-              <div className="space-y-6 lg:col-span-5">
-                <div className="space-y-4">
-                  {[
-                    {
-                      icon: Workflow,
-                      title: "Visual ETL, or Python — your choice",
-                      body: "Drag sources into joins, aggregates and quality gates, and read the compiled Python one toggle away. Object storage, databases, HTTP APIs and change-data-capture in; schedules, retries with backoff, and incremental watermarks around it.",
-                    },
-                    {
-                      icon: Snowflake,
-                      title: "A lakehouse you actually own",
-                      body: "DuckDB over zstd Parquet in your own bucket, with a transactional catalog. Columnar scans, snapshot time travel, and compute that stays stateless — so it scales with your app rather than a cluster you rent.",
-                    },
-                    {
-                      icon: ShieldCheck,
-                      title: "Governed at the row and the column",
-                      body: "Share a schema, then narrow it: which rows a reader sees, and which column values are blanked or scrambled. Enforced by rewriting the query's parse tree, so a CTE or an alias can't slip past it.",
-                    },
-                  ].map((f, i) => (
-                    <Reveal key={f.title} delay={0.06 * i}>
-                      <div className="flex gap-4">
-                        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                          <f.icon className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-semibold">{f.title}</h3>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                            {f.body}
-                          </p>
-                        </div>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
-
-              <Reveal className="lg:col-span-7" delay={0.1}>
-                <div className="relative">
-                  <div className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(60%_60%_at_50%_40%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)] blur-2xl" />
-                  <LakehouseMock />
-                </div>
-              </Reveal>
-            </div>
-
-            {/* Warehouse capability grid */}
-            <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: Gauge,
-                  title: "Built to stay fast",
-                  body: "Partition on the columns you filter by, and repeat queries come back from a cache keyed on the catalog snapshot — so a write invalidates it instead of a timer. Explain shows the plan and what it actually scanned.",
-                },
-                {
-                  icon: Layers,
-                  title: "Materialized views",
-                  body: "Save a query as a table refreshed hourly, daily or weekly: left alone when nothing it reads changed, only new rows appended when that is the same answer, rebuilt otherwise. Each refresh is one commit, so readers never catch a half-built table — and a failed one leaves the previous data standing.",
-                },
-                {
-                  icon: Clock,
-                  title: "Time travel",
-                  body: "Every write creates a snapshot. Read a table as it stood at any of them, and compact or expire the history on a schedule.",
-                },
-                {
-                  icon: FileStack,
-                  title: "Query your data lake in place",
-                  body: "Mount an S3 bucket as a read-only schema and join raw Parquet, CSV or JSON against lakehouse tables in one query. Nothing is copied, and each mount's credential is scoped to its own prefix.",
-                },
-                {
-                  icon: Bot,
-                  title: "Wired into the agents",
-                  body: "The lakehouse registers as a warehouse with no credentials to enter, so BI dashboards, the AI Analyst and any agent's warehouse_query tool reach it the moment it exists.",
-                },
-                {
-                  icon: Activity,
-                  title: "Every statement accounted for",
-                  body: "One governed chokepoint classifies and checks each query before the engine sees it, then records it in history and the audit trail — refusals included.",
-                },
-              ].map((c, i) => (
-                <Reveal key={c.title} delay={0.05 * i}>
-                  <GlowCard className="h-full">
-                    <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2">
-                      <c.icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <h3 className="text-base font-semibold">{c.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
-                  </GlowCard>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Trust — the semantic layer and the analyst that shows its work */}
-        <section id="trust" className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-14 max-w-3xl"
-              eyebrow="Governed by design"
-              title="Numbers an agent can be trusted with."
-              lede="The hard part of AI analytics isn't getting an answer — it's knowing whether to act on it. A semantic layer that refuses to compile a wrong number, and an analyst that shows every step it took to reach the right one."
-            />
-
-            {/* Two headline proofs, side by side */}
-            <div className="grid gap-8 lg:grid-cols-2">
-              <Reveal>
-                <div className="relative h-full">
-                  <div className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(60%_60%_at_50%_40%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent)] blur-2xl" />
-                  <div className="relative">
-                    <div className="mb-3 flex items-center gap-2">
-                      <div className="inline-flex rounded-lg bg-primary/10 p-1.5">
-                        <Layers className="h-4 w-4 text-primary" />
-                      </div>
-                      <h3 className="text-sm font-semibold">The metric is the contract</h3>
-                    </div>
-                    <FanOutRefusalMock />
-                  </div>
-                </div>
-              </Reveal>
-              <Reveal delay={0.1}>
-                <div className="relative h-full">
-                  <div className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(60%_60%_at_50%_40%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent)] blur-2xl" />
-                  <div className="relative">
-                    <div className="mb-3 flex items-center gap-2">
-                      <div className="inline-flex rounded-lg bg-primary/10 p-1.5">
-                        <BrainCircuit className="h-4 w-4 text-primary" />
-                      </div>
-                      <h3 className="text-sm font-semibold">The AI Analyst shows its work</h3>
-                    </div>
-                    <AnalystTraceMock />
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-
-            {/* Per-viewer governance */}
-            <Reveal delay={0.15}>
-              <div className="mt-8 grid items-center gap-6 rounded-2xl border border-border bg-card p-6 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <div className="mb-2 flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-primary" />
-                    <h3 className="text-sm font-semibold">
-                      Row and column security, resolved per viewer
-                    </h3>
-                  </div>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    One shared model, scoped to whoever is asking. Filters compile into the SQL
-                    itself, so they hold identically on DuckDB and every warehouse — and on embedded
-                    dashboards, where a signed token from your backend decides what each of your
-                    customers sees.
+                </ul>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border px-2 pt-3 text-xs">
+                  <p className="text-muted-foreground">
+                    <span className="font-medium text-foreground">{t.basis[0]}:</span> {t.basis[1]}
                   </p>
+                  <Link
+                    to={t.link.to}
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    {t.link.label} <ArrowRight className="h-3 w-3" />
+                  </Link>
                 </div>
-                <div className="lg:col-span-7">
-                  <GovernedAccessMock />
-                </div>
-              </div>
-            </Reveal>
+              </article>
+            ))}
+          </div>
+        </Section>
 
-            {/* The governance capability grid */}
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: Sigma,
-                  title: "Metrics with a grain",
-                  body: "Declare primary keys, join cardinality and the grain a measure lives at. The compiler proves a query is safe before it runs — chasm and fan traps refused, not warned about.",
-                },
-                {
-                  icon: BadgeCheck,
-                  title: "Certification that means something",
-                  body: "Draft → certified → deprecated, with certification blocked until validation passes clean. Version history, structured diffs, restore, and a dependents view of everything that would break.",
-                },
-                {
-                  icon: Gauge,
-                  title: "Aggregate awareness",
-                  body: "Declare a rollup table and the compiler routes to it only when it can prove the answer is identical — then tells the reader which table answered.",
-                },
-                {
-                  icon: BrainCircuit,
-                  title: "Analysis you can audit",
-                  body: "Every step's SQL, result sample and self-check verdict is stored with the answer. Re-run any step, edit it, and watch the findings mark themselves stale rather than quietly disagree.",
-                },
-                {
-                  icon: BadgeCheck,
-                  title: "Verification that expires",
-                  body: "A human verdict is pinned to a fingerprint of the SQL it reviewed. Change the query and the green tick voids itself — a badge must never outlive what it vouched for.",
-                },
-                {
-                  icon: LineChart,
-                  title: "Computed, not narrated",
-                  body: "Driver contribution, trend slopes and median/MAD outliers are arithmetic, not prose. Too little history means no forecast at all, rather than a confident line through noise.",
-                },
-              ].map((c, i) => (
-                <Reveal key={c.title} delay={0.05 * i}>
-                  <GlowCard className="h-full">
-                    <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2">
-                      <c.icon className="h-4 w-4 text-primary" />
-                    </div>
-                    <h3 className="text-base font-semibold">{c.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.body}</p>
-                  </GlowCard>
-                </Reveal>
+        {/* The platform: a plain band with a tour of real screens. */}
+        <Section id="platform" ground="plain">
+          <Heading
+            eyebrow="The platform"
+            title="One platform in place of a stack of separate tools"
+            lede="One sign-in, one set of permissions, one audit trail, the same data."
+          />
+          <div className="mt-12">
+            <ProductTour />
+          </div>
+          <div className="mt-16 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+            {PARTS.map((p) => (
+              <Link
+                key={p.title}
+                to={p.to}
+                className="group flex items-start gap-3 border-t border-border pt-4"
+              >
+                <p.icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold transition-colors group-hover:text-primary">
+                    {p.title}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">{p.body}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Section>
+
+        {/* Security: open and editorial, the questions down one column. */}
+        <Section id="security">
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+            <div className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start">
+              <Heading
+                eyebrow="Security and data handling"
+                title="What your IT and security teams will ask"
+              />
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Link to="/security">
+                  <Button variant="outline" className="gap-2 bg-background/70">
+                    Security <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link to="/architecture">
+                  <Button variant="outline" className="gap-2 bg-background/70">
+                    Architecture <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+              <div className="mt-10">
+                <AccessVisual />
+                <p className="mt-3 text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">Who sees what:</span> access by
+                  group, with row filters and column masks applied by the database.
+                </p>
+              </div>
+            </div>
+            <dl className="divide-y divide-border/80 lg:col-span-7">
+              {QUESTIONS.map((q) => (
+                <div key={q.q} className="flex gap-5 py-6 first:pt-0">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card shadow-sm">
+                    <q.icon className="size-[18px] text-primary" />
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-lg font-semibold tracking-tight">{q.q}</dt>
+                    <dd className="mt-1 leading-relaxed text-muted-foreground">{q.a}</dd>
+                  </div>
+                </div>
               ))}
+            </dl>
+          </div>
+        </Section>
+
+        {/* Running it: a dark band, led by what each option costs. */}
+        <Section id="running" ground="ink">
+          <Heading eyebrow="Running it" title="Where it runs, and what that costs" />
+          <div className="mt-12 grid overflow-hidden rounded-2xl border border-border md:grid-cols-3">
+            {DEPLOY.map((d) => (
+              <Link
+                key={d.name}
+                to={d.to}
+                className="group flex flex-col border-border p-7 transition-colors hover:bg-card max-md:border-b max-md:last:border-b-0 md:border-r md:last:border-r-0"
+              >
+                <div className="flex items-center justify-between">
+                  <d.icon className="size-7 text-primary" />
+                  <span className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {d.how}
+                  </span>
+                </div>
+                <h3 className="mt-8 text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  {d.name}
+                </h3>
+                <p className="mt-2 font-display text-[2rem] font-semibold leading-tight tracking-tight">
+                  {d.figure}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">{d.note}</p>
+                <span className="mt-8 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                  Guide{" "}
+                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {OPERATING.map((o) => (
+              <span
+                key={o.text}
+                className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground"
+              >
+                <o.icon className="size-3.5 text-primary" />
+                {o.text}
+              </span>
+            ))}
+          </div>
+        </Section>
+
+        {/* Licence: a tinted band with the seats drawn. */}
+        <Section id="licence" ground="tint">
+          <div className="grid items-start gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <Heading
+                eyebrow="Licence"
+                title="How licensing works"
+                lede="Source-available under the Elastic License 2.0: run and change it for your business; don't resell it as a hosted service."
+              />
+              <div className="mt-8">
+                <SeatsVisual />
+              </div>
+              <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                {LICENCE_TERMS.map((t) => (
+                  <li key={t} className="flex items-center gap-2 text-sm">
+                    <CheckCircle2 className="size-4 shrink-0 text-primary" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-3xl border border-border bg-card p-7 shadow-[0_24px_60px_-40px_rgb(16_24_40/0.5)] lg:col-span-5 lg:mt-24">
+              <h3 className="text-base font-semibold">Getting a key</h3>
+              <ol className="mt-6">
+                {KEY_STEPS.map((s, i) => (
+                  <li key={s} className="relative flex gap-3 pb-6 last:pb-0">
+                    <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                      {i + 1}
+                    </span>
+                    {i < KEY_STEPS.length - 1 ? (
+                      <span className="absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-px bg-primary/30" />
+                    ) : null}
+                    <p className="pt-1 text-sm">{s}</p>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-7 flex flex-wrap gap-2">
+                <Link to="/docs/license">
+                  <Button size="sm">Licence &amp; seats guide</Button>
+                </Link>
+                <Link to="/license">
+                  <Button size="sm" variant="outline">
+                    Licensing terms
+                  </Button>
+                </Link>
+                <Link to="/contact">
+                  <Button size="sm" variant="ghost">
+                    Contact
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
-        </section>
+        </Section>
 
-        {/* Deploy — terminal + steps */}
-        <section id="deploy" className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-16"
-              align="center"
-              eyebrow="Deploy"
-              title="Live before your coffee cools."
-              lede="No separate backend to run — a free-tier Supabase project is the database, auth, and storage. The app itself is one container."
-            />
-
-            <div className="grid items-center gap-12 lg:grid-cols-2">
-              <div className="space-y-6">
-                {deploySteps.map((s, i) => (
-                  <Reveal key={s.step} delay={0.08 * i}>
-                    <div className="glow-card flex gap-5 rounded-xl border border-border bg-card p-6">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10 font-mono text-sm font-bold text-primary">
-                        {s.step}
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-semibold">{s.title}</h3>
-                          <s.icon className="h-4 w-4 text-primary" />
-                        </div>
-                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                          {s.body}
-                        </p>
-                      </div>
-                    </div>
-                  </Reveal>
-                ))}
+        {/* Getting started: open, then the closing call to action. */}
+        <Section id="start">
+          <Heading center eyebrow="Getting started" title="Your first hour on this installation" />
+          <div className="mt-14 grid gap-5 md:grid-cols-3">
+            {START.map((r) => (
+              <div
+                key={r.role}
+                className="rounded-3xl border border-border/70 bg-card/85 p-6 shadow-[0_24px_60px_-40px_rgb(16_24_40/0.45)] backdrop-blur"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-primary/10">
+                    <r.icon className="size-5 text-primary" />
+                  </span>
+                  <h3 className="text-base font-semibold">{r.role}</h3>
+                </div>
+                <ol className="mt-4 divide-y divide-border">
+                  {r.steps.map((s, i) => (
+                    <li key={s.label}>
+                      <Link to={s.to} className="group flex items-center gap-3 py-3 text-sm">
+                        <span className="w-4 font-mono text-xs text-muted-foreground">{i + 1}</span>
+                        <span className="flex-1 transition-colors group-hover:text-primary">
+                          {s.label}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary" />
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
               </div>
-              <Reveal delay={0.15}>
-                <TerminalMock />
-              </Reveal>
-            </div>
+            ))}
+          </div>
 
-            <div className="mt-10 text-center">
+          <div className="landing-cta relative mt-16 overflow-hidden rounded-[2rem] px-8 py-12 shadow-[0_40px_90px_-45px_rgb(16_24_40/0.6)] sm:px-14 sm:py-16">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-7">
+                <h2 className="text-balance font-display text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
+                  Your data, reports and agents, in one place you control.
+                </h2>
+                <p className="mt-3 text-muted-foreground">
+                  The handbook covers every page of the app; the community and issues cover the
+                  rest.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 lg:col-span-5 lg:justify-end">
+                <Link to={showAuthed ? "/dashboard" : "/login"}>
+                  <Button
+                    size="lg"
+                    className="gap-2 bg-white px-6 text-[oklch(0.3_0.07_230)] hover:bg-white/90"
+                  >
+                    {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link to="/docs">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="gap-2 border-white/40 bg-white/10 px-6 text-white hover:bg-white/20 hover:text-white"
+                  >
+                    <BookOpen className="h-4 w-4" /> Documentation
+                  </Button>
+                </Link>
+              </div>
+            </div>
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-6 text-sm">
               <a
-                href={`${GITHUB_URL}/blob/main/docs/INSTALL.md`}
+                href={DISCORD_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
               >
-                Read the full installation guide <ArrowRight className="h-3.5 w-3.5" />
+                <Discord className="h-4 w-4" /> Community on Discord
               </a>
+              <a
+                href={`${GITHUB_URL}/issues`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <Github className="h-4 w-4" /> Report an issue
+              </a>
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                Contact <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
-        </section>
-
-        {/* Capabilities — alternating feature rows */}
-        <section className="relative px-3 py-5 sm:px-4">
-          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
-            <SectionHeading
-              className="mb-20"
-              align="center"
-              eyebrow="Capabilities"
-              title="Everything a platform needs, batteries included"
-              lede="The pieces you'd otherwise glue together yourself — observability, interoperability, and the guidance to use them well."
-            />
-
-            <div className="space-y-20">
-              {/* Observability */}
-              <Reveal>
-                <div className="grid items-center gap-12 lg:grid-cols-2">
-                  <div>
-                    <div className="mb-3 flex items-center gap-3">
-                      <div className="inline-flex rounded-lg bg-primary/10 p-2">
-                        <Activity className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Traces & budgets
-                      </span>
-                    </div>
-                    <h3 className="text-2xl font-semibold tracking-tight">
-                      See everything your agents do
-                    </h3>
-                    <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-                      Every tool call, token, and cost lands in a full execution trace. Set per-user
-                      budgets with email alerts before a runaway loop becomes a bill — it's your key
-                      on the line, so the meter is yours too.
-                    </p>
-                  </div>
-                  <img
-                    src="/traces.png"
-                    alt="An AgentSwarms execution trace — every tool call, token count and cost for an agent run"
-                    loading="lazy"
-                    width={1632}
-                    height={845}
-                    className="block w-full rounded-xl border border-border shadow-2xl"
-                  />
-                </div>
-              </Reveal>
-
-              {/* Interoperability */}
-              <Reveal>
-                <div className="grid items-center gap-12 lg:grid-cols-2">
-                  <div className="lg:order-2">
-                    <div className="mb-3 flex items-center gap-3">
-                      <div className="inline-flex rounded-lg bg-primary/10 p-2">
-                        <Plug className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        MCP · A2A · Export
-                      </span>
-                    </div>
-                    <h3 className="text-2xl font-semibold tracking-tight">
-                      Interoperable by default
-                    </h3>
-                    <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-                      Connect MCP servers as agent tools, expose swarms over an A2A endpoint, and
-                      when you outgrow the canvas, export any swarm to LangGraph, CrewAI, the OpenAI
-                      Agents SDK, or Strands — your work is never trapped here.
-                    </p>
-                  </div>
-                  <div className="lg:order-1">
-                    <ExportMock />
-                  </div>
-                </div>
-              </Reveal>
-
-              {/* Learning guidance */}
-              <Reveal>
-                <div className="grid items-center gap-12 lg:grid-cols-2">
-                  <div>
-                    <div className="mb-3 flex items-center gap-3">
-                      <div className="inline-flex rounded-lg bg-primary/10 p-2">
-                        <GraduationCap className="h-5 w-5 text-primary" />
-                      </div>
-                      <span className="rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Built-in guidance
-                      </span>
-                    </div>
-                    <h3 className="text-2xl font-semibold tracking-tight">
-                      Your whole team on one instance
-                    </h3>
-                    <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-                      Agents, swarms, BI dashboards, and interactive notebooks all ship in one
-                      workspace — so the people you invite don't just get a login, they get a shared
-                      place to build, analyze, and ship together.
-                    </p>
-                    <Link
-                      to="/docs"
-                      className="group mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary"
-                    >
-                      Read the documentation
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  </div>
-                  <DeckMock />
-                </div>
-              </Reveal>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA — glow panel */}
-        <section className="relative px-3 pb-20 pt-5 sm:px-4">
-          <div className="mx-auto max-w-7xl">
-            <Reveal>
-              <div className="landing-panel relative overflow-hidden px-6 py-20 text-center">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)]" />
-                <div className="relative">
-                  <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-                    Your agents, data and BI, in one place
-                  </h2>
-                  <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-                    Demo agents and sample data are already here when you sign in. Add your model
-                    keys and connect your sources from Integrations.
-                  </p>
-                  <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-                    <Link to={showAuthed ? "/dashboard" : "/login"}>
-                      <Button size="lg" className="gap-2 px-10 text-base">
-                        {showAuthed ? "Open dashboard" : "Sign in"}{" "}
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </Link>
-                    <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                      <Button variant="ghost" size="lg" className="gap-2 px-6 text-base">
-                        <Github className="h-4 w-4" /> Star on GitHub
-                      </Button>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          </div>
-        </section>
+        </Section>
       </main>
 
       <SiteFooter />

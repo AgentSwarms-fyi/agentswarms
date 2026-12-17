@@ -15,6 +15,39 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-17 — The front page for a business, in pictures
+
+Driven on 8080 in the Browser pane after each hot deploy, at the pane's
+desktop width (1532 × 957), at 800 × 800 and at a phone's 375 × 812, in the
+light and dark themes.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Hero picture, "Where your data goes" | Every line meets its box | Sources run straight into "Your data, in one place", which runs into Dashboards, AI analyst and Agents; dashed lines from the analyst and agents cross the edge to "AI model you choose"; the same at 800 px, where the picture sits under the text |
+| Every label in that picture, measured | Inside its box | "Postgres, SQL Server, Oracle" had 2 px to spare and touched the edge (**F1**); now "Postgres, MySQL, Oracle", and every label has 14 px or more |
+| Lines on the light theme | Visible | The old picture's lines were border-grey and stopped short of the boxes, as reported; the new ones are the accent colour with moving dashes, still for reduced motion |
+| Team pictures | Whole, with an Example mark | Finance's bars, the Sales chip and the Leadership chip were cut off (**F2**): the frames were 154 px where 192 was meant, the app's rem being smaller; fixed at 190 px, each picture now ends 26 px or more above its frame's edge; the deck no longer covers its Example mark |
+| Team card footers | One line each, level | Two cards had no Templates line and their link sat higher (**F3**); every card now has a Uses or Templates line |
+| Need help? row | Buttons on one line | "Open dashboard" wrapped under the others (**F4**); one line now |
+| Every internal link on the page (28) | Opens the page it names | All 200, each with the expected title; Deployment options clicked through to "Install & deploy" and back |
+| Phone width | No sideways scroll | Page width 375 at a 375 viewport; the hero picture is hidden there, the short answers say the same |
+
+**F1–F4 fixed in the same round.**
+
+Then, after the user's review of that page ("looks like marketing", "too much
+text", "too big", "the bar has no space below the subtitle", "every section in
+the same big container"):
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Top bar, measured beside the public site's | The same pill and sizes | Ours was 45 px tall with the subtitle 2 px from the edge (**F5**): the app's compact density (0.2rem spacing) applied to the front page; the page now keeps 0.25rem, and the bar is a 64 px pill with the public site's classes |
+| Hero picture size | Half the hero, not most of it | It took 7 of 12 columns (**F6**); now half, at most 560 px |
+| Sections | Each a different place | Hero on the silk; short answers and deployment costs on dark bands; teams open; the product tour on a plain band; security editorial; licence on a tinted band; a closing call to action |
+| Product tour | Each tab shows its screen | Dashboards, AI analyst, Agent workflows and Lakehouse each switch the framed screenshot; tabs say their state with aria-selected |
+| Hero while the script loads | Text visible | On the loaded machine the headline and picture were blank for seconds (**F7**): they started at opacity 0; they now start visible and only move |
+
+**F5–F7 fixed in the same round.**
+
 ## 2026-12-17 — Whole-window pages, Start rows, and the dashboard's look and theme
 
 Driven on 8080 in the Browser pane, hot-deployed after each batch, at the

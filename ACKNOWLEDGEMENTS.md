@@ -30,12 +30,23 @@ its slides itself with Pillow, and its diagrams with resvg: CairoSVG
 (LGPL-3.0), poppler (GPL-2.0) and LibreOffice (MPL-2.0) are no longer in it. Each
 service runs as its own process or container and is invoked over a socket or
 as an executable; none is linked into AgentSwarms' code, and none ships in the
-application bundle. Every image is built on a Linux distribution base (Debian
-or Alpine) whose own system packages keep their licenses, GPL ones among
-them, as in any container image. They are listed under
+application bundle. They are listed under
 [Document rendering service](#document-rendering-service-optional) and
-[Runtime services](#runtime-services-not-bundled) below. To regenerate the npm
-list at any time:
+[Runtime services](#runtime-services-not-bundled) below.
+
+Every image is built on a Linux distribution base (Debian or Alpine) whose own
+system packages keep their licenses, GPL ones among them, as in any container
+image. Each distribution publishes the source of every package it ships:
+Debian at [sources.debian.org](https://sources.debian.org/), with earlier
+versions on [snapshot.debian.org](https://snapshot.debian.org/), and Alpine in
+its [aports](https://gitlab.alpinelinux.org/alpine/aports) repository. Every
+image AgentSwarms publishes carries a software bill of materials naming each of
+those packages and its version, so the matching source can be found. The
+egress proxy, document renderer and Docker socket proxy images of 1.7.0 and
+1.8.0, which still held the replaced copyleft services, have been withdrawn
+from the registry.
+
+To regenerate the npm list at any time:
 
 ```bash
 node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json'));for(const n of Object.keys({...p.dependencies,...p.devDependencies}).sort()){try{console.log(n,'—',JSON.parse(fs.readFileSync('node_modules/'+n+'/package.json')).license)}catch{}}"

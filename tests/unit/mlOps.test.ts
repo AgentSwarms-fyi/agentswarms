@@ -413,7 +413,9 @@ describe("Kubernetes", () => {
   it("ships the README screenshot it describes", () => {
     const readme = rd("README.md");
     expect(readme).toContain("docs/screenshots/ml-model-training.png");
-    expect(readme).toContain("**ML Models** — no-code machine learning on your lakehouse tables");
+    expect(readme).toContain(
+      "<b>ML Models</b> — no-code machine learning on your lakehouse tables",
+    );
     expect(existsSync(path.join(REPO, "docs/screenshots/ml-model-training.png"))).toBe(true);
     expect(rd("docs/screenshots/README.md")).toContain("`ml-model-training.png`");
   });

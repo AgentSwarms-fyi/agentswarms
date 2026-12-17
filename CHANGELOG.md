@@ -14,7 +14,38 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **The front page speaks to the business that runs it, mostly in pictures.** It used
+  to read like an advertisement, in one large panel after another. Each section now has
+  its own ground: the hero on the silk, with a picture of where the data goes (your
+  systems feed a data platform on your own infrastructure, and only calls to the AI
+  model you choose leave it), every line meeting its box at any width; eight short
+  answers on a dark band; six teams, each with a picture of what it gets and the
+  templates it starts from; a product tour of real screens on a plain band; what IT and
+  security ask, beside a table as one viewer sees it; deployment options led by their
+  cost on a second dark band; seats and a licence's year on a tinted band; and a closing
+  call to action. The top bar is the public site's: the same pill, heights and type, so
+  the name and its subtitle no longer touch the bar's edge. The page keeps the standard
+  spacing whatever density a reader picked for the app, and its hero is visible before
+  the page's script has loaded. Pictures with made-up figures say Example. The connector
+  counts it states are held to the code like the handbook's. The licensing page no
+  longer says staff use is free for any number of employees; it says the
+  administrator's use is free and a licence key adds the rest.
+- **A README for both audiences.** It opens with a picture of the product, six reasons
+  a business picks it, and a gallery of current screens taken from the bundled samples:
+  a budget-against-actual dashboard, the AI analyst with its SQL and check, a support
+  workflow with an approval step, a reconciliation pipeline, a generated Word report, a
+  lakehouse query, a forecast and every AI call with its cost. Then what each team uses
+  it for, what IT and security will ask, what it costs, an architecture diagram, the
+  stack and the open interfaces; the full feature list, the honest scorecard and the
+  quickstart follow, the quickstart now leading with a release's published images.
+- **Container images: public, and without the replaced copyleft services.** Every image
+  can now be pulled without signing in. The 1.7.0 and 1.8.0 images of the egress proxy
+  and the document renderer, and the Docker socket proxy image, which still held Squid,
+  an HAProxy-based proxy, poppler, CairoSVG and LibreOffice, are withdrawn from the
+  registry; use 2.0.0. ACKNOWLEDGEMENTS.md says where the source of each image's
+  distribution packages is published.
 
 ## 2.0.0 — 2026-12-17
 

@@ -37,7 +37,7 @@ const SCENARIOS: Scenario[] = [
   {
     q: "Can we run it inside our company for our own staff?",
     a: "yes",
-    body: "Yes, on any number of machines, for any number of employees, with no fee and no registration. This is the case ELv2 is designed to allow.",
+    body: "Yes, on any number of machines. This is the case ELv2 is designed to allow. The administrator who installs it uses it free, for good; a licence key adds the rest of your staff (see below).",
   },
   {
     q: "Can we modify the source?",

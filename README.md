@@ -1,162 +1,209 @@
 <div align="center">
   <img src="public/banner.png" alt="AgentSwarms — self-hosted agentic AI and data platform: AI agents, multi-agent swarms, RAG, ETL pipelines, a lakehouse, BI dashboards and no-code machine learning on your own infrastructure" width="100%" />
 
-  <p><strong>The self-hosted agentic AI and data platform.</strong><br />
-  Build AI agents and multi-agent swarms, land your data in a lakehouse you own,
-  and put dashboards, an AI analyst and no-code machine learning on top —
-  on your infrastructure, with your model keys, under one set of rules.</p>
+  <h3>Your data, reports and AI agents — on infrastructure you control.</h3>
+
+  <p>One self-hosted platform for connections, pipelines, a lakehouse, dashboards,<br />
+  an AI analyst, machine learning and AI agents that act with a person's approval.<br />
+  Your servers, your sign-in, your model keys.</p>
 
   <p>
+    <a href="https://github.com/AgentSwarms-fyi/agentswarms/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AgentSwarms-fyi/agentswarms?label=release&color=0b8a9c" /></a>
     <img alt="License: Elastic License 2.0" src="https://img.shields.io/badge/license-Elastic%20License%202.0-0B64A0.svg" />
-    <img alt="PRs Welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" />
+    <a href="https://github.com/orgs/AgentSwarms-fyi/packages"><img alt="Container images on GHCR" src="https://img.shields.io/badge/images-ghcr.io-2496ED?logo=docker&logoColor=white" /></a>
     <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white" />
-    <img alt="TanStack Start" src="https://img.shields.io/badge/TanStack%20Start-React%2019-FF4154?logo=react&logoColor=white" />
-    <img alt="Supabase" src="https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white" />
-    <img alt="Deploy" src="https://img.shields.io/badge/deploy-Docker%20%7C%20Kubernetes-2496ED?logo=docker&logoColor=white" />
+    <img alt="Deploy" src="https://img.shields.io/badge/deploy-Docker%20%7C%20Kubernetes%20%7C%20AWS-326CE5?logo=kubernetes&logoColor=white" />
+    <a href="https://discord.gg/ZYEYe9NqsS"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white" /></a>
   </p>
 
   <p>
-    <a href="#a-look-at-it">Screenshots</a> ·
-    <a href="#features">Features</a> ·
+    <a href="#see-it">See it</a> ·
+    <a href="#for-businesses">For businesses</a> ·
+    <a href="#for-technologists">For technologists</a> ·
     <a href="#quickstart">Quickstart</a> ·
     <a href="#documentation">Documentation</a> ·
-    <a href="#self-hosted-vs-hosted">Self-hosted vs. hosted</a> ·
     <a href="./CONTRIBUTING.md">Contributing</a>
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/hero.jpg" alt="AgentSwarms at a glance: a budget-against-actual dashboard, the AI analyst answering with its SQL, chart and a passed check, and a support workflow with a human-approval step" width="100%" />
+</p>
+
 ---
 
-# AgentSwarms: agents that can act, and a data platform worth pointing them at
+## Why AgentSwarms
 
-Most agent platforms stop at the agent and leave the data to you. **AgentSwarms**
-ships both halves, source-available and self-hosted: agent chat, a canvas for
-multi-agent swarms, RAG knowledge bases and MCP on one side; ETL pipelines, a
-DuckDB-and-Parquet lakehouse you own, BI dashboards, an AI analyst that shows
-its SQL, and no-code machine learning on the other. One semantic layer, one
-catalog with lineage, one IAM and one hash-chained audit trail govern all of it,
-so an agent asked about revenue uses the definition your finance team does, a
-row filter on a table binds the dashboard and the agent alike, and every answer
-traces back to the snapshot it came from. It runs from one Supabase project and
-one Docker command, on your model keys.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/readme/layers.svg" width="28" height="28" alt="" /><br />
+      <b>One platform, not six tools</b><br />
+      Connections, pipelines, a lakehouse, dashboards, machine learning and agents share one sign-in, one permission model and one audit trail.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/lock.svg" width="28" height="28" alt="" /><br />
+      <b>Your data stays yours</b><br />
+      Everything lives in your own Postgres and your own bucket, in open formats. Nothing calls home; only the model calls you configure leave.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/check.svg" width="28" height="28" alt="" /><br />
+      <b>Answers you can check</b><br />
+      The AI analyst shows the SQL it ran and checks its own work. Metrics are defined once, so every dashboard and agent agrees.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/readme/approve.svg" width="28" height="28" alt="" /><br />
+      <b>AI that acts, with a person deciding</b><br />
+      Agents classify, draft and enrich; an approval step holds any action until someone releases it.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/shield.svg" width="28" height="28" alt="" /><br />
+      <b>Governed from the first day</b><br />
+      SAML single sign-on, SCIM, groups, row filters and column masks in the database, encrypted secrets and a hash-chained audit log.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/wallet.svg" width="28" height="28" alt="" /><br />
+      <b>Costs you can predict</b><br />
+      Free for the administrator who installs it, seats for the team, your own model keys, and spending limits per person and group.
+    </td>
+  </tr>
+</table>
 
-## Why teams pick it
+## See it
 
-- **One platform instead of five subscriptions** — agents, RAG, ETL, a lakehouse,
-  BI and ML share one login, one permission model and one audit log.
-- **Data you keep** — tables are zstd Parquet in your own bucket with a
-  transactional catalog; snapshots give time travel; nothing is locked in.
-- **Governance that runs before the call** — model rules, spend budgets, row
-  filters and column masks are enforced server-side, not reported afterwards.
-- **Answers you can check** — the analyst cites its SQL, a forecast says what a
-  period is, a trained model says when its score could mislead.
-- **Any model, any warehouse** — OpenRouter, OpenAI, Anthropic, Gemini, Bedrock,
-  Azure, OCI, Qwen, Grok, Groq, Ollama and vLLM for models; Snowflake, BigQuery,
-  Databricks, Redshift, Trino, ClickHouse, Oracle, SQL Server, Postgres and MySQL
-  connect directly, alongside file uploads and SaaS sources like Stripe, Shopify
-  and HubSpot.
-- **Runs where you run** — Docker on a laptop or a VM, or Kubernetes with
-  autoscaling; Supabase hosted or self-hosted, so nothing has to leave your network.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/bi-dashboard.png" alt="A budget-against-actual dashboard: budget, actual, net variance and utilisation, then budget against actual by department and a variance walk" /><br />
+      <b>Dashboards and reports</b> — multi-page dashboards with 38 visual types, paginated reports, schedules that email a PDF, data alerts, links and embeds.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/analyst.png" alt="The AI analyst answering a revenue question with the SQL it ran, a bar chart, the table behind it, a passed check and its findings" /><br />
+      <b>AI analyst</b> — plans a question into steps, writes and runs the SQL, checks its own work, and cites a step for every number.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/swarm-canvas.png" alt="The Customer Support Triage workflow: a customer message through classifier, responder and QA reviewer agents to a human-approval step before anything is sent" /><br />
+      <b>Agent workflows</b> — agents, routers, loops, tools and approval steps on a canvas; run from the canvas, the API or a schedule.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/etl-visual-editor.png" alt="A reconciliation pipeline on the ETL canvas: orders and payments deduplicated and aggregated, joined, classified, and split into matched rows and an exception report" /><br />
+      <b>ETL pipelines</b> — a visual canvas with the Python one toggle away; schedules, retries, quality checks and change-data-capture.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/agent-chat-document-generation.png" alt="Agent Chat answering a request for a report on the sales data with an editable Word document, a preview and a download button" /><br />
+      <b>Agent Chat</b> — ask in plain language and get an answer from your own tables, or an editable PowerPoint, Word or Excel file in your brand.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/lakehouse-query.png" alt="The Lakehouse SQL editor with a revenue, units and gross-margin query by region and plan, and its results" /><br />
+      <b>Lakehouse</b> — Parquet tables in your own bucket with snapshots and time travel, queried with governed SQL or plain language.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/ml-model-training.png" alt="An ML model page: a revenue forecast with its error measures, the history and the projected periods with a widening band" /><br />
+      <b>ML Models</b> — no-code machine learning on your lakehouse tables: predict, forecast, cluster and flag anomalies, watched for drift.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/monitoring.png" alt="Monitoring, Traces: every AI call with its source, model, latency, tokens, status and cost" /><br />
+      <b>Operations</b> — every AI call traced with its model, tokens and cost, every service's health on one page, and backups you can prove restore.
+    </td>
+  </tr>
+</table>
 
-## A look at it
+## For businesses
 
-**Swarm canvas** — design a multi-agent workflow as a graph and run it end to
-end. Each node is a step (agent, router, condition, loop, approval, tool call);
-the inspector sets its provider, model, prompt, tools and knowledge. The same
-graph runs from the canvas, from the API and on a schedule — the canvas edits a
-draft, and API keys and schedules keep serving the last **published** snapshot
-until you promote it.
+### What teams use it for
 
-![The swarm canvas: a nine-node "Earnings Call Analyst Desk" workflow, with the node palette on the left and the selected agent node's configuration on the right](docs/screenshots/swarm-canvas.png)
+| Team                      | What they get                                                                                               | Starts from                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Finance**               | Month-end packs emailed as a PDF; why a figure moved, with the query behind it; paginated statements        | Dashboards, paginated reports, the AI analyst               |
+| **Sales & revenue**       | Pipeline and revenue from your CRM and billing; forecasts and churn risk without code; leads scored         | Templates: Revenue Ops Analyst, Sales Lead Enrichment       |
+| **Customer support**      | Tickets classified and routed; replies drafted from your help articles, sent only once someone approves     | Templates: Support Copilot, Customer Support Triage         |
+| **Operations & IT**       | Data loaded nightly and checked on the way in; monitors that open incidents; incidents triaged for sign-off | Template: Incident Response Triage                          |
+| **Data & analytics**      | Metrics defined once and used everywhere; every earlier version of a table kept; notebooks and sheets       | The lakehouse, shared metrics, notebooks                    |
+| **Leadership & strategy** | Decks and PDFs in your brand; briefs from research and earnings calls; dashboards shared or embedded        | Templates: Market Research Desk, Earnings Call Analyst Desk |
 
-**AI Analyst** — a dedicated conversational-analysis surface: create
-analysts (a reasoning model pinned to your data, nothing else to configure)
-that plan each question into steps, write and run the SQL, check their own
-work, and write up findings where every number cites its step. Every step
-gets its own chart, can be pinned to a dashboard or edited and re-run, and
-the whole trace exports as a branded PDF. Contribution analysis, trends,
-outliers and projections are computed in code rather than narrated — and it
-asks a clarifying question instead of guessing when one is genuinely needed.
+### What IT and security will ask
 
-![Part of an "AI Analyst" analysis steps and result](docs/screenshots/analyst-step2.png)
+- **Where does our data live?** In your database and your bucket, in the region you choose. No copy anywhere else, and no call home.
+- **What does the AI provider see?** Only what each call sends, straight from your servers under your key. With a model you host (Ollama, vLLM), not even that leaves.
+- **Can the AI change our systems?** Connected databases are read-only. Agents act only through the tools you give them, and approval steps hold actions for a person.
+- **How are credentials stored?** AES-256-GCM before they reach the database, decrypted only on the server; the key can live in Vault, AWS KMS, Azure Key Vault, Google Cloud KMS or OCI Vault.
+- **Is it certified?** No. You host it, so the certified boundary is your own infrastructure, and the source is here for your review. [Access control](./docs/IAM.md) and [key management](./docs/KEY_MANAGEMENT.md) have the detail.
 
-**ETL pipelines** — move data between systems on a canvas or write ETL code in Python: sources
-into joins, aggregates, quality gates and targets, with the compiled Python one
-toggle away and AI generate/refine on your own model. Runs execute on a
-sandboxed kernel — credentials reach process memory only, never the code or the
-container environment — on a schedule or a webhook, with retries, overlap guards
-and incremental watermarks. Every successful load re-crawls its destination, so
-new tables show up in the catalog for BI, the analyst and agents.
+### What it costs
 
-![The ETL visual editor: a reconciliation pipeline as a graph — orders and payments through dedupe, aggregate and a full outer join into matched and exception targets — with the selected join node's configuration open on the right](docs/screenshots/etl-visual-editor.png)
+- **The licence:** free for one person, for good: the administrator who installs it. A licence key adds the rest of the team, one seat per person; a 30-day trial key is available. Keys are checked offline, on your own server. Prices are on [agentswarms.fyi](https://agentswarms.fyi/pricing).
+- **Where it runs:** one server with Docker Compose; on AWS from about $115 a month in AWS charges, highly available from about $235 ([AWS guide](./docs/deploy/AWS.md)); or your Kubernetes cluster.
+- **AI usage:** billed to you directly by the provider you choose, with monthly limits per person and per group.
 
-**Lakehouse** — a columnar warehouse of your own, under **Data engineering**. Browse
-schemas, tables, columns and snapshots; query them with governed SQL or plain
-language, on the built-in engine or on the Spark cluster; and see what a query
-actually scanned. Tables are zstd Parquet in your own bucket with a Postgres
-catalog, so compute stays stateless and nothing is locked in.
+## For technologists
 
-![The Lakehouse: the object explorer listing analytics and raw_lake schemas beside a SQL editor with Run, Explain and Save-as-view, and the query's results below](docs/screenshots/lakehouse-query.png)
+### How it fits together
 
-**ML Models** — no-code machine learning on your lakehouse tables, under
-**Data science → ML Models**. Pick a table and a goal — predict a column, forecast
-a series, find groups, find anomalies, recommend items — and a sandboxed
-trainer profiles the data, prepares it (filters, imputation, encoding, text as
-features), tries several algorithms under a time budget with optional
-hyperparameter search, and keeps the best with its metrics, leaderboard,
-permutation importance and a passport (lakehouse snapshot, decision id,
-artifact digest). Every model is a registry entry with versions and stages,
-scores rows back into the lakehouse — by hand, on a schedule, or through a
-scoped public API — is an agent tool, reports drift against its training data,
-compares versions side by side, and writes its own model card. Governed like
-everything else: IAM shares, trigger audit, decision ids.
+```mermaid
+flowchart LR
+  subgraph SRC["Your systems"]
+    APPS["18 business apps"]
+    DBS["22 databases and warehouses"]
+    FILES["Files, buckets, streams"]
+  end
+  subgraph INFRA["Your infrastructure"]
+    ETL["ETL pipelines<br/>visual or Python"]
+    LAKE[("Lakehouse<br/>DuckDB · Parquet · Postgres catalog")]
+    SEM["Semantic layer<br/>certified metrics"]
+    BI["Dashboards & reports"]
+    AN["AI analyst"]
+    ML["ML models"]
+    AG["Agents & swarms"]
+    KB[("Knowledge bases<br/>pgvector or Qdrant")]
+    GOV["SSO · SCIM · IAM · audit · budgets"]
+  end
+  LLM["Model provider you choose<br/>or Ollama / vLLM"]
+  APPS --> ETL
+  DBS --> ETL
+  FILES --> ETL
+  DBS -. queried in place .-> SEM
+  ETL --> LAKE --> SEM
+  SEM --> BI
+  SEM --> AN
+  LAKE --> ML
+  LAKE --> AG
+  KB --> AG
+  AN -. model calls .-> LLM
+  AG -. model calls .-> LLM
+```
 
-![An ML model page: a clustering model trained on the sample revenue table, showing its silhouette score, the groups it found with their typical rows, the leaderboard of every k tried, and the lineage with snapshot, decision id and artifact digest](docs/screenshots/ml-model-training.png)
+### Built on
 
-**Workflows** — one graph over the pipelines, model builds, retrains,
-notebooks, SQL statements, prep flows, swarms, dashboards and monitors you
-already have, plus HTTP calls, notifications, conditions, waits, approvals and
-sub-workflows: fifteen kinds of step. A step starts when its trigger rule is
-satisfied (`all_success`, `all_done` or `one_success`), independent steps run at
-once, a condition takes the true or the false branch, and a step whose
-dependency failed is marked skipped rather than left pending forever. Retries
-reuse the same row so a step stays one line however many times it was tried.
-Parameters are pinned onto the run; schedules are the coarse four or a cron
-expression with a timezone; and `POST /api/workflows/run` starts one from
-outside with a per-workflow bearer token. Nothing in the editor asks you to
-learn a notation — a condition is assembled from pickers, headers are rows, and
-a secret is chosen by name.
+| Layer          | What it is                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| App            | TanStack Start (React 19, server functions) on Node 22, one stateless container that scales out                                 |
+| Database, auth | Supabase: Postgres, GoTrue, PostgREST, Realtime and Storage, hosted or self-hosted                                              |
+| Lakehouse      | DuckDB over zstd Parquet in an S3-compatible bucket, with a transactional Postgres catalog; Spark Connect for data past one box |
+| Search         | pgvector in the application database, or Qdrant per collection                                                                  |
+| Sandboxes      | Python kernels, a JavaScript sandbox and MCP servers in their own containers, behind an egress allow-list                       |
+| Deploy         | Docker Compose, a Helm chart, and Terraform for AWS (one VM, VMs behind a load balancer, ECS or EKS)                            |
 
-**BI Workspace** — multi-page dashboards over your connected tables and
-warehouses, with KPIs, cross-filtering, scheduled refresh, PDF export and
-publish-and-share links. Alongside them, **paginated reports**: a fixed page,
-a running header and footer, and tables that continue onto the next page with
-their header redrawn — generated from a table by AI, exported as vector-text
-PDF.
+### Open interfaces
 
-![A published "Formula 1 Analytics" dashboard showing KPI cards and bar and doughnut charts across multiple pages](docs/screenshots/bi-dashboard.png)
+- An **OpenAI-compatible endpoint** at `/api/v1/chat/completions` in front of your agents and models, with scoped keys, budgets and a fallback chain ([AI gateway](./docs/AI_GATEWAY.md)).
+- Governed metric queries over HTTP at `/api/v1/metrics`.
+- MCP servers in and out, an MCP Builder, an A2A endpoint, and swarm export to LangGraph, CrewAI, the OpenAI SDK and Strands.
+- **Delta Sharing** and Iceberg REST catalogs for tables; SCIM 2.0 for users; a React SDK for embedding ([React SDK](./sdk/react/README.md)).
 
-**Agent Chat, with Visual BI** — ask a question in plain language and get a
-chart computed from your own data beside the answer. The SQL that produced it is
-shown as the source, so the number is checkable rather than asserted.
+## Everything in the box
 
-![Agent Chat answering "give me profit region wise" with a bar chart and the generated SQL listed as the source](docs/screenshots/agent-chat-visual-bi.png)
+Twenty-nine areas, each with its guide. Open the list for the detail.
 
-**Agent Chat, generating documents** — turn the conversation and your data into
-a real, editable PowerPoint, Word document or Excel workbook. The Excel can pull
-every row with live formulas rather than a pasted snapshot.
-
-![Agent Chat showing a generated Word document and PowerPoint deck, each with a preview thumbnail and a download button](docs/screenshots/agent-chat-document-generation.png)
-
-**Developer workspace** — Python notebooks on sandboxed server kernels with real
-`langchain`, `langgraph` and `llama_index` installed. Model and knowledge-base
-calls are brokered by the platform, so no provider key ever exists inside the
-sandbox. Notebooks can call your deployed agents, and can themselves be
-published as callable APIs.
-
-![The Developer workspace showing the read-only "LangChain fundamentals" sample notebook with runnable Python cells](docs/screenshots/developer-workspace-notebook.png)
-
-## Features
+<details>
+<summary><b>The full feature list</b></summary>
 
 |                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,9 +216,9 @@ published as callable APIs.
 | 🧭 **Semantic Layer**                | Metrics and dimensions defined once and used by dashboards and agents alike, with joins declared across a star schema so the AI picks a metric name instead of writing SQL. [Semantic layer](./docs/SEMANTIC_LAYER.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | 🕸️ **Enterprise Ontology**           | The business as object types, links, certified metrics, rules and governed actions on lakehouse tables: explore and search around objects, metrics that cannot double count, rules checked against the data, actions with approval and an edit log, grounded Q&A with a trust envelope and verified questions, sharing with property masks and row filters, Apache Ossie and OWL export. [Enterprise Ontology](./docs/ENTERPRISE_ONTOLOGY.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🔁 **ETL Pipelines**                 | A visual canvas with the compiled Python one toggle away, a full code mode, and AI generate/refine on your own model. Data Catalog assets, object storage (whole prefixes, or **auto-ingest** of only the files not loaded before), databases, HTTP APIs, webhooks, streams, **change-data-capture** and the lakehouse in; storage, databases, Snowflake, BigQuery, Databricks and the lakehouse out — every source and target picked from what the platform knows, never typed. Cron with real timezones, retries, overlap guards, watermarks, quality gates; a **continuous** schedule keeps one run alive to drain a stream as it arrives; a success can build the SQL models and run the ML schedules downstream of it. An optional **Spark engine** per pipeline, driven over Spark Connect from the same sandbox — a standing cluster, or one cluster per run on Kubernetes — for data that does not fit one box. [ETL pipelines](./docs/ETL_PIPELINES.md) |
-| 🗺️ **Workflows**                     | One graph over the work you already have: **fifteen kinds of step** — ETL pipelines, SQL model builds, single SQL statements, data-prep flows, ML schedules, notebooks, published swarms, dashboard refreshes and data monitors, plus HTTP calls, notifications, conditions, waits, human approvals and sub-workflows. Airflow's trigger rules (`all_success`, `all_done`, `one_success`), true/false branching, run parameters pinned onto the run, per-step retries with backoff, three layers of timeout, cron with a timezone, and a per-workflow bearer token for `POST /api/workflows/run`. Nothing in the editor asks you to learn a notation: a condition is assembled from pickers, headers are rows, and a secret is chosen by name.                                                                                                                                                                                                                   |
+| 🗺️ **Workflows**                     | One graph over the work you already have: **fifteen kinds of step** — ETL pipelines, SQL model builds, single SQL statements, data-prep flows, ML schedules, notebooks, published swarms, dashboard refreshes and data monitors, plus HTTP calls, notifications, conditions, waits, human approvals and sub-workflows. Trigger rules (`all_success`, `all_done`, `one_success`), true/false branching, run parameters pinned onto the run, per-step retries with backoff, three layers of timeout, cron with a timezone, and a per-workflow bearer token for `POST /api/workflows/run`. Nothing in the editor asks you to learn a notation: a condition is assembled from pickers, headers are rows, and a secret is chosen by name.                                                                                                                                                                                                                             |
 | 🏛️ **Lakehouse**                     | A columnar warehouse built in: DuckDB over zstd Parquet in your bucket with a Postgres transactional catalog. Snapshot time travel, partition pruning, clustering with a layout advisor, a snapshot-keyed result cache, materialized views, spill to disk, compaction, mounted data lakes, and row filters and column masks — set per table, or once per tag for every table and column carrying it — rewritten into the query's parse tree. A SELECT too big for one box runs on the **Spark cluster** from the same editor; a table can be shared outside the platform over **Delta Sharing**. [Lakehouse](./docs/LAKEHOUSE.md)                                                                                                                                                                                                                                                                                                                                |
-| 🧱 **SQL Models**                    | A transformation layer over the lakehouse: models that name each other with `ref()`, built in dependency order on a schedule, with tests that mark a model failed and **skip everything downstream** rather than rebuilding it from data you already know is wrong. dbt's vocabulary, none of its templating. [SQL models](./docs/SQL_MODELS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 🧱 **SQL Models**                    | A transformation layer over the lakehouse: models that name each other with `ref()`, built in dependency order on a schedule, with tests that mark a model failed and **skip everything downstream** rather than rebuilding it from data you already know is wrong. [SQL models](./docs/SQL_MODELS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | 🧪 **ML Models**                     | No-code classification, regression, forecasting, clustering, anomaly detection and recommendations on lakehouse tables: a sandboxed trainer, a registry with versions and stages, batch predictions back into the lakehouse, drift alerts, scheduled retraining, model cards, an agent tool and a scoped public API. Experiments track what a notebook tried, and a run there saves its model and registers it as a version without ever holding the bucket's credentials. [Machine learning](./docs/ML.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 🩺 **Data monitors**                 | Standing checks on lakehouse and warehouse tables — freshness, volume against a learned baseline, schema drift, null rate, uniqueness, custom SQL — on the scheduler's clock, with incidents, notifications, audit and an agent tool. [Data monitors](./docs/DATA_MONITORS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 🧊 **Iceberg interop**               | Register Iceberg REST catalogs (Lakekeeper, Polaris, Nessie, Glue, Unity, Snowflake Open Catalog) with secrets by name, mount a namespace as a governed read-only schema without copying, publish lakehouse tables as Iceberg tables, import Iceberg tables in — every action audited. [Lakehouse](./docs/LAKEHOUSE.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -189,6 +236,8 @@ published as callable APIs.
 | 📓 **Developer workspace**           | Python notebooks on sandboxed server kernels with real LangChain, LangGraph and LlamaIndex, runnable samples, a helper that calls your models, knowledge bases and agents with no key inside the sandbox, and notebooks published as APIs. [Runtime guide](./docs/DEVELOPER_WORKSPACE_RUNTIME.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 🔑 **Secrets Manager**               | Store a credential once, encrypted and write-only, and reference it anywhere as `{{secret:NAME}}`; share with users and groups through IAM.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 🛡️ **Guardrails & evals**            | Prompt-injection tests, PII redaction and LLM-as-judge scoring against your own agents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+</details>
 
 ## Where it stands
 
@@ -268,6 +317,17 @@ with the project author.
 | **Best for** | Teams and tinkerers who want to **run** a platform they own, with no caps beyond their own budgets.                   | Learners who want to **study and practice** agentic AI without setting anything up.                                           |
 
 ## Quickstart
+
+**Run a release's published images.** Every release is a set of signed images
+on GitHub's container registry, for amd64 and arm64. With a Supabase project's
+keys in `.env` (hosted, or the self-hosted stack below):
+
+```bash
+git clone https://github.com/AgentSwarms-fyi/agentswarms.git && cd agentswarms
+git checkout v2.0.0
+cp .env.example .env      # your Supabase keys, and AGENTSWARMS_VERSION=2.0.0
+bash scripts/setup.sh     # pulls the release's images, starts every service  →  http://localhost:8080
+```
 
 **One-command setup** — after you've created a Supabase project and put its keys
 in `.env` (see below), a script handles the rest (secrets, deps, migrations, and
@@ -411,9 +471,9 @@ One focused guide per topic in [`docs/`](./docs):
   [The engineering behind AgentSwarms](./docs/engineering/README.md), seven
   chapters on how it is built
 
-## Contributing, security and license
+## Community, contributing, security and license
 
-Contributions are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+Questions and ideas are welcome on [Discord](https://discord.gg/ZYEYe9NqsS) and in [GitHub issues](https://github.com/AgentSwarms-fyi/agentswarms/issues). Contributions are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [Code of Conduct](./CODE_OF_CONDUCT.md). Found a vulnerability? Report it
 privately as described in [SECURITY.md](./SECURITY.md) rather than opening a
 public issue.
@@ -424,8 +484,13 @@ redistribute it freely, but do not offer it to third parties as a hosted or
 managed service, and keep the notices. A commercial license for uses ELv2 does
 not permit, including running it as a SaaS, is available from the author. The
 "AgentSwarms" name, logo and hosted service are trademarks of the project
-author; ELv2 covers the code, not the brand. Every direct dependency of the application is permissively licensed (MIT / Apache-2.0 / ISC / BSD); the optional service containers run a few LGPL, MPL and GPL programs as separate processes. The full audit, with credits for every open-source dependency and project AgentSwarms builds on, is in [ACKNOWLEDGEMENTS.md](./ACKNOWLEDGEMENTS.md).
+author; ELv2 covers the code, not the brand. Every direct dependency of the application is permissively licensed (MIT / Apache-2.0 / ISC / BSD), and so are the services that ship with it; the images' Linux bases keep their distributions' own licences. The full audit, with credits for every open-source dependency and project AgentSwarms builds on, is in [ACKNOWLEDGEMENTS.md](./ACKNOWLEDGEMENTS.md).
 
+---
+
+<div align="center">
+  <sub>Built with TanStack Start and Supabase — an agentic AI &amp; data platform you own.</sub>
+</div>
 ---
 
 <div align="center">

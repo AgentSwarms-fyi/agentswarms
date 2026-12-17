@@ -3304,6 +3304,12 @@ left as it is. Nothing is lost. (Measured in R470 against a stand-in
 registry: the newer release was replaced by the older one, and a version that
 was never published was refused while the running one stayed up.)
 
+**From 2.0.0 back to 1.8.0, run 1.8.0 from source.** The 1.7.0 and 1.8.0
+images of the egress proxy and the document renderer, and the Docker socket
+proxy image, still held the copyleft services 2.0.0 replaced, and are no
+longer published. Check out `v1.8.0`, leave `AGENTSWARMS_VERSION` empty and
+run `docker compose up -d --build`; the database stays as it is, as above.
+
 CI holds every change to that rule. The `upgrade` job applies this commit's
 migrations on top of the last release's and compares the schema before and
 after (`deploy/ci/migrations/schema-compat.mjs`). It fails on anything the
