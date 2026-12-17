@@ -49,10 +49,10 @@ function EtlDocsPage() {
 
       <Shot
         src="/docs-shots/etl/pipelines.png"
-        alt="The ETL Pipelines page: tiles for pipelines, scheduled, running now, runs, success rate, rows loaded and runtime over seven days, and the first pipeline, a Code pipeline whose last run succeeded, with its recent runs as dots and Run, copy and delete buttons"
-        width={784}
-        height={488}
-        caption="Data engineering → ETL Pipelines. The dots are its recent runs. Changed since this run means the pipeline was edited after the run its status describes."
+        alt="The ETL Pipelines page: one strip of figures for pipelines, scheduled, running now, runs, success rate, rows loaded and runtime over seven days; a Start row with Blank pipeline and five patterns, each drawn for what it does — Incremental load with watermark, Medallion branch-out, SCD Type 2 dimension history, Orders ↔ payments reconciliation and Fuzzy contact dedupe; then the Pipelines and Recent runs tabs and a search box"
+        width={732}
+        height={688}
+        caption="Data engineering → ETL Pipelines. Start from a blank pipeline or a pattern; New pipeline offers every pattern, a sixth (clickstream sessionization) among them."
       />
 
       <H2 id="guide">What you can do here</H2>

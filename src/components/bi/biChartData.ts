@@ -105,6 +105,13 @@ export const PIE_COLORS = [
   "#9DA79E",
 ];
 
+/**
+ * The palette as the screen draws it: each slot a custom property a
+ * dashboard's theme can set (biDashboards DASH_PALETTES), falling back to the
+ * Classic colour. The PDF keeps PIE_COLORS: it draws outside the canvas.
+ */
+export const SERIES_COLORS = PIE_COLORS.map((c, i) => `var(--bi-s${i + 1}, ${c})`);
+
 /** Coerce a value to a finite number — SQL results often carry numerics as
  * strings (warehouse drivers, CSV columns), which must still format/plot. */
 export function toBiNumber(v: unknown): number | null {

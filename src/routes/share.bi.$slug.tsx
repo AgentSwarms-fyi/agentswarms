@@ -15,6 +15,8 @@ import { parseParams } from "@/lib/biParams";
 import { DashboardGrid } from "@/components/bi/DashboardGrid";
 import {
   dashSurfaceClass,
+  dashGapPx,
+  dashSurfaceAttrs,
   dashSurfaceStyle,
   defaultFilterState,
   filterWidgetRows,
@@ -194,7 +196,7 @@ function PublicBiDashboardPage() {
     <div className={isEmbed ? "min-h-screen bg-background" : "min-h-screen bg-muted/30"}>
       {!isEmbed && (
         <header className="border-b border-border bg-background px-6 py-5">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
                 <BarChart3 className="h-3 w-3" /> AgentSwarms BI
@@ -221,16 +223,14 @@ function PublicBiDashboardPage() {
       )}
 
       <main
-        className={cn(isEmbed ? "p-3" : "mx-auto max-w-7xl p-6", dashSurfaceClass(theme))}
-        style={{
-          ...(isEmbed || theme.bg || theme.page
-            ? {}
-            : {
-                backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)",
-                backgroundSize: "22px 22px",
-              }),
-          ...dashSurfaceStyle(theme),
-        }}
+        // The whole window, on a plain page (2026-12-17), as the editor shows it.
+        className={cn(
+          isEmbed ? "p-3" : "p-6",
+          !isEmbed && !theme.bg && !theme.page && "bg-muted/40",
+          dashSurfaceClass(theme),
+        )}
+        style={dashSurfaceStyle(theme)}
+        {...dashSurfaceAttrs(theme)}
       >
         {stopped && (
           <BiStoppedUpdating className="mb-3" reason="The owner stopped sharing this dashboard." />
@@ -271,6 +271,7 @@ function PublicBiDashboardPage() {
           <DashboardGrid
             layout={layout}
             editable={false}
+            gap={dashGapPx(theme)}
             emptyState={
               <p className="py-20 text-center text-sm text-muted-foreground">
                 This dashboard has no widgets yet.

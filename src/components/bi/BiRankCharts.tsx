@@ -19,7 +19,7 @@ import {
 import { ResponsiveContainer } from "@/components/bi/biChartBox";
 
 import {
-  PIE_COLORS,
+  SERIES_COLORS,
   fmtBiNumber,
   pivotSeries,
   seriesColors,
@@ -135,7 +135,7 @@ export function BiRadialBars({
         return {
           name,
           value: toBiNumber(r[chart.valueField]) ?? 0,
-          fill: colors.get(name) ?? PIE_COLORS[i % PIE_COLORS.length],
+          fill: colors.get(name) ?? SERIES_COLORS[i % SERIES_COLORS.length],
         };
       })
       .slice(0, 30)
@@ -321,7 +321,7 @@ export function BiBumpChart({
             type="bumpX"
             dataKey={s}
             name={s}
-            stroke={colors.get(s) ?? PIE_COLORS[i % PIE_COLORS.length]}
+            stroke={colors.get(s) ?? SERIES_COLORS[i % SERIES_COLORS.length]}
             strokeWidth={1.75}
             dot={false}
             activeDot={{ r: 3, strokeWidth: 0 }}

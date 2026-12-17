@@ -50,10 +50,10 @@ function MlDocsPage() {
 
       <Shot
         src="/docs-shots/ml/models.png"
-        alt="The ML Models page: Refresh and Train a model; counts of models, in production, training now and shared with you; search and a filter by kind; and model cards with their table and target, kind, headline metric, production version and number of versions"
-        width={784}
-        height={528}
-        caption="Data science → ML Models. Each card shows the metric its kind is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
+        alt="The ML Models page: Refresh and Train a model, a search box and a task filter, and a table of models with each one's name and source table, its task (Clustering, Anomaly detection, Classification, Forecast, Recommendation), its score over the measure it is judged by, and its stage over its version"
+        width={726}
+        height={718}
+        caption="Data science → ML Models. The score is the measure each task is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
       />
 
       <H2 id="guide">What you can do here</H2>

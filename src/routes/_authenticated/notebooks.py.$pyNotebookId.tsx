@@ -65,7 +65,7 @@ import { SqlCell, type SqlConnectionChoice } from "@/components/notebooks/SqlCel
 import { nextSqlName, sqlNameProblem } from "@/lib/notebookSqlCell";
 import { librariesCell } from "@/lib/pythonNotebookTemplate";
 import { RuntimeRequired } from "@/components/notebooks/RuntimeRequired";
-import { Toolbar, ToolbarButton, ToolbarSeparator } from "@/components/ui/toolbar";
+import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarText } from "@/components/ui/toolbar";
 import { PublishNotebookDialog } from "@/components/notebooks/PublishNotebookDialog";
 import { NotebookGitDialog } from "@/components/notebooks/NotebookGitDialog";
 import type { PyCell } from "@/lib/pythonNotebookTemplate";
@@ -649,7 +649,7 @@ function PyNotebookPage() {
 
   if (cells === null) {
     return (
-      <div className="p-6 space-y-4 max-w-4xl mx-auto">
+      <div className="space-y-4 p-6">
         <Skeleton className="h-9 w-80" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-24 w-full" />
@@ -661,10 +661,7 @@ function PyNotebookPage() {
     <div
       // With the assistant open, the cells keep clear of its panel on a wide
       // screen instead of running under it (found on 8080: it hid Fix with AI).
-      className={cn(
-        "w-full p-4 lg:p-6",
-        assistantOpen ? "max-w-4xl lg:max-w-none lg:pr-[28rem]" : "mx-auto max-w-4xl",
-      )}
+      className={cn("w-full p-4 lg:p-6", assistantOpen && "lg:pr-[28rem]")}
     >
       {stale && (
         <div
@@ -729,13 +726,22 @@ function PyNotebookPage() {
           <Sparkles className="text-primary" /> Ask AI
         </ToolbarButton>
         <ToolbarSeparator />
-        <ToolbarButton onClick={() => setGitOpen(true)}>
+        {/* Narrow, these two keep only their icons; the names stay as labels. */}
+        <ToolbarButton
+          onClick={() => setGitOpen(true)}
+          aria-label="Version"
+          title="Version control: commit this notebook to your repository"
+        >
           <GitBranch />
-          Version
+          <ToolbarText>Version</ToolbarText>
         </ToolbarButton>
-        <ToolbarButton onClick={() => setPublishOpen(true)}>
+        <ToolbarButton
+          onClick={() => setPublishOpen(true)}
+          aria-label="Publish"
+          title="Publish as an API"
+        >
           <KeyRound />
-          Publish
+          <ToolbarText>Publish</ToolbarText>
         </ToolbarButton>
         <ToolbarSeparator />
         <ToolbarButton
@@ -748,7 +754,7 @@ function PyNotebookPage() {
         </ToolbarButton>
         {/* The kernel: what runs the cells, and where it is. */}
         <div className="ml-auto flex items-center gap-2 px-2 text-xs text-muted-foreground">
-          <span className="hidden items-center gap-1 sm:inline-flex">
+          <span className="hidden items-center gap-1 @min-[40rem]:inline-flex">
             <Server className="h-3.5 w-3.5" /> Python · server kernel
           </span>
           {serverStatus !== "idle" && (

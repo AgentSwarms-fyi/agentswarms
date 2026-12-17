@@ -428,7 +428,7 @@ function DatasetPage() {
   ) as string[];
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="min-w-0 space-y-6 p-6">
       <BackLink />
       <PageHeader
         title={row.name}

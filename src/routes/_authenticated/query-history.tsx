@@ -268,7 +268,7 @@ function QueryHistoryPage() {
       .catch((e) => reportFailure("copy the SQL", e));
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-6">
+    <div className="w-full space-y-6 p-6">
       <PageHeader
         title="Query history"
         description="Every query run for you: in the workbench, and by dashboards, agents, schedules and checks. What each took, and what it cost where the engine says."

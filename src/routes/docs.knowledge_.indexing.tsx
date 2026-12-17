@@ -101,9 +101,9 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
 
       <Shot
         src="/docs-shots/knowledge/documents.png"
-        alt="The Billing policies knowledge base: Re-index, Add source, Connect and Add document buttons, the Documents, Sources and Graph tabs, a full bar reading Indexed 1/1 documents, and the document Refund policy 2026 tagged Manual, Indexed · 1 chunk and text-embedding-3-small"
-        width={768}
-        height={226}
+        alt="The Billing policies knowledge base, opened from the list under All knowledge bases: Re-index, Add source, Connect and Add document buttons, the Documents, Sources and Graph tabs, a full bar reading Indexed 1/1 documents, and the document Refund policy 2026 with Manual, Indexed · 1 chunk and text-embedding-3-small"
+        width={726}
+        height={238}
         caption="The knowledge base from the first-knowledge-base tutorial after ingest. Each document says how it arrived, how many chunks it was split into and which embedding model it was embedded with."
       />
       <Callout kind="why">

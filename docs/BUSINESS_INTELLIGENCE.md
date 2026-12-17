@@ -1084,8 +1084,33 @@ so the public link, embeds and PDF export need no storage bucket — with
 cover/contain/tile fit and a darken slider for readability, plus a
 **dashboard font** (Inter, serif, humanist, mono, rounded). Each widget's
 menu has **Appearance**: an **accent colour** (recolours the chart primary
-and header icon via a scoped CSS variable) and a **card style** — default,
-accent tint, or glass (translucent blur, made for image backgrounds).
+via a scoped CSS variable) and a **card style** — default, accent tint, or
+glass (translucent blur, made for image backgrounds).
+
+The Theme dialog has three tabs, **Tiles**, **Charts** and **Canvas**, beside
+a live preview. Tiles and Charts set how every widget looks, as custom
+properties and attributes on the canvas (`dashSurfaceStyle` and
+`dashSurfaceAttrs` in `src/lib/biDashboards.ts`, read by the `bi-tile` rules
+in `src/styles.css`):
+
+- **Tile style** Flat, Raised, Outlined or Borderless; **corners** Square,
+  Soft or Round; **spacing** Tight, Even or Airy (the grid gap, 8, 12 or
+  20 px).
+- **Tile colour**, with the ink inside the tile re-pointed to light or dark
+  to suit the fill.
+- **Titles**: size, weight, left or centred, colour, and an optional line
+  under each.
+- **Accent colour** for single-measure charts and highlights; **Palette** for
+  multi-series charts: Classic, Colour-blind safe, Vivid or Ocean. The three
+  new palettes pass the categorical checks (lightness band, colour-blind
+  separation between neighbouring series, normal-vision floor) on light and
+  dark tiles; Classic is kept as it was so existing dashboards keep their
+  colours.
+- **Gridlines** on or off, and **KPI figures** centred or left-aligned.
+
+A widget's own Appearance wins over these. They apply on screen (editor,
+shared view, public link, embed); a PDF keeps the standard tiles and the
+Classic palette.
 All AI calls also carry deadlines, so a stalled model provider surfaces as a
 clear error instead of an infinite spinner. They are computed per call rather
 than fixed: 60 s upstream for a chat model, 150 s for a reasoning one, plus

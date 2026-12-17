@@ -77,7 +77,7 @@ function SettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl p-6">
+    <div className="p-6">
       <PageHeader
         eyebrow="Workspace"
         title="Settings"

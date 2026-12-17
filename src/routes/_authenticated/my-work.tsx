@@ -133,7 +133,7 @@ function MyWorkPage() {
   const text = TAB_TEXT[tab];
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
+    <div className="w-full space-y-5 p-6">
       <PageHeader
         title="My work"
         description="What you opened last, what you starred, and what other people shared with you."

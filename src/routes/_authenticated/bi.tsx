@@ -388,7 +388,7 @@ function BiWorkspacePage() {
     .sort(PROJECT_SORTS.find((o) => o.value === projectSort)?.compare ?? (() => 0));
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-8 p-4 sm:p-6 lg:p-8">
       <PageHeader
         title="BI Workspace"
         description="Build dashboards and reports from your datasets and warehouses, then publish them with a link or share them with groups."

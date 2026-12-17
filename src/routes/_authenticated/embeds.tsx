@@ -22,7 +22,7 @@ function EmbedsPage() {
   // Settings, where the address belongs to another page.
   const search = Route.useSearch();
   return (
-    <div className="max-w-6xl space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageHeader
         title="Web Embedding"
         description="Put a chat agent, swarm or dashboard on another website with an iframe or the React SDK, each behind its own key and list of allowed sites."

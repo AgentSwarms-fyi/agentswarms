@@ -96,7 +96,7 @@ function TrashPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
+    <div className="w-full space-y-5 p-6">
       <PageHeader
         title="Trash"
         description={`Restore what you deleted in the last ${TRASH_RETENTION_DAYS} days, or delete it for good; after that it is deleted by itself.`}

@@ -55,10 +55,10 @@ function KnowledgePage() {
 
       <Shot
         src="/docs-shots/knowledge/list.png"
-        alt="The Knowledge Base page: RAG settings and New knowledge base, a banner saying retrieval searches vectors in Qdrant (1536-dimensional embeddings, cosine distance), and the first knowledge base, Billing policies"
-        width={784}
-        height={382}
-        caption="Build → Knowledge Base. The banner names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
+        alt="The Knowledge Base page: RAG settings and New knowledge base, a line saying retrieval searches vectors in qdrant (1536-dimensional, cosine distance), a search box, and a table of knowledge bases with each one's name and description, owner (You or Sample) and when it was created, Billing policies first"
+        width={726}
+        height={696}
+        caption="Build → Knowledge Base. The line above the list names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
       />
 
       <H2 id="guide">What you can do here</H2>

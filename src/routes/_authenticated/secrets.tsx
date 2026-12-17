@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/secrets")({
 
 function SecretsPage() {
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="space-y-6 p-6">
       {/* Secrets are one kind of key among many; the others are a click away
           rather than a page somebody has to know exists. */}
       <PageHeader

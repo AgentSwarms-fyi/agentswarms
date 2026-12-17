@@ -109,7 +109,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   fmtBiNumber,
-  PIE_COLORS,
+  SERIES_COLORS,
   categoryAxis,
   fmtBiValue,
   measureSeries,
@@ -202,7 +202,7 @@ function WordCloud({
           className={`font-semibold leading-tight ${onElementClick ? "cursor-pointer hover:underline" : ""}`}
           style={{
             fontSize: sizeFor(w.weight),
-            color: PIE_COLORS[i % PIE_COLORS.length],
+            color: SERIES_COLORS[i % SERIES_COLORS.length],
             opacity: 0.75 + 0.25 * (w.weight / max),
           }}
         >
@@ -222,6 +222,7 @@ function BiChartRenderInner({
   selectedValue,
   queryColumns,
   combiner = ADD_UP,
+  cardTitle,
 }: {
   chart: ChartSpec;
   rows: Record<string, unknown>[];
@@ -240,6 +241,8 @@ function BiChartRenderInner({
    * point (R574), read from every row of the widget, not just a drill's.
    */
   combiner?: Combiner;
+  /** The card's title; a KPI leaves out a label that only repeats it. */
+  cardTitle?: string;
 }) {
   const gradientId = useId();
   // The chart's measured width (R505), so category labels are judged against
@@ -280,7 +283,10 @@ function BiChartRenderInner({
     padding: "6px 10px",
   } as const;
   const labelStyle = { color: "var(--popover-foreground)" } as const;
-  const gridStroke = "var(--border)";
+  // Solid hairlines a shade lighter than a border: the dashed grid read as
+  // noise behind the marks (2026-12-17).
+  // --bi-grid is the dashboard theme's switch: transparent hides the lines.
+  const gridStroke = "var(--bi-grid, color-mix(in oklch, var(--border) 75%, transparent))";
   const axisStroke = "var(--muted-foreground)";
   const primaryStroke = "var(--primary)";
   const tick = { fontSize: tickSize, fill: axisStroke } as const;
@@ -381,7 +387,14 @@ function BiChartRenderInner({
   if (chart.type === "kpi") {
     // Plain, or the latest period against the one before (R498).
     return (
-      <BiKpiTile chart={chart} rows={rows} large={large} fill={fill} queryColumns={queryColumns} />
+      <BiKpiTile
+        chart={chart}
+        rows={rows}
+        large={large}
+        fill={fill}
+        queryColumns={queryColumns}
+        cardTitle={cardTitle}
+      />
     );
   }
 
@@ -614,7 +627,7 @@ function BiChartRenderInner({
               bottom: 4,
             }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
             {/* Every bar is a discrete category, so every bar needs its label —
                 see categoryAxis. A line or area axis is different and is left
                 to thin its own ticks. */}
@@ -695,7 +708,7 @@ function BiChartRenderInner({
               [
                 legendEl(undefined, pivoted.series.length),
                 ...pivoted.series.map((s, i) => {
-                  const color = PIE_COLORS[i % PIE_COLORS.length];
+                  const color = SERIES_COLORS[i % SERIES_COLORS.length];
                   return (
                     <Bar
                       key={s}
@@ -769,7 +782,7 @@ function BiChartRenderInner({
             layout="vertical"
             margin={{ top: 8, right: 16, left: 8, bottom: 4 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} horizontal={false} />
+            <CartesianGrid stroke={gridStroke} horizontal={false} />
             <XAxis
               type="number"
               tick={tick}
@@ -915,7 +928,7 @@ function BiChartRenderInner({
             margin={{ top: notesTop(lineNotes, 12), right: lineRight, left: 0, bottom: 4 }}
             onClick={lineClick}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
             {/* A gap between ticks: 365 daily dates printed over each other. */}
             <XAxis
               dataKey={chart.xField}
@@ -1088,7 +1101,7 @@ function BiChartRenderInner({
                     type="monotone"
                     dataKey={s}
                     name={seriesName(s)}
-                    stroke={lineColors.get(s) ?? PIE_COLORS[i % PIE_COLORS.length]}
+                    stroke={lineColors.get(s) ?? SERIES_COLORS[i % SERIES_COLORS.length]}
                     strokeWidth={2.25}
                     dot={false}
                     activeDot={{ r: 4, strokeWidth: 0 }}
@@ -1182,7 +1195,7 @@ function BiChartRenderInner({
                 <stop offset="100%" stopColor={primaryStroke} stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis dataKey={chart.xField} tick={tick} axisLine={false} tickLine={false} />
             {areaPct ? (
               <YAxis
@@ -1255,9 +1268,9 @@ function BiChartRenderInner({
                     dataKey={s}
                     name={seriesName(s)}
                     stackId="stack"
-                    stroke={PIE_COLORS[i % PIE_COLORS.length]}
+                    stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
                     strokeWidth={1.75}
-                    fill={PIE_COLORS[i % PIE_COLORS.length]}
+                    fill={SERIES_COLORS[i % SERIES_COLORS.length]}
                     fillOpacity={0.25}
                   />
                 )),
@@ -1302,7 +1315,7 @@ function BiChartRenderInner({
               {pieData.map((r, i) => (
                 <Cell
                   key={i}
-                  fill={PIE_COLORS[i % PIE_COLORS.length]}
+                  fill={SERIES_COLORS[i % SERIES_COLORS.length]}
                   cursor={clickable ? "pointer" : undefined}
                   onClick={
                     onElementClick
@@ -1352,7 +1365,7 @@ function BiChartRenderInner({
             margin={{ top: 12, right: 8, left: comboCat.leftMargin, bottom: 4 }}
             onClick={comboClick}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis
               dataKey={chart.xField}
               tick={tick}
@@ -1444,7 +1457,7 @@ function BiChartRenderInner({
       <div className={`${heightClass} w-full`}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+            <CartesianGrid stroke={gridStroke} />
             <XAxis
               type="number"
               dataKey={chart.xField}
@@ -1527,7 +1540,7 @@ function BiChartRenderInner({
               {funnelData.map((d, i) => (
                 <Cell
                   key={i}
-                  fill={PIE_COLORS[i % PIE_COLORS.length]}
+                  fill={SERIES_COLORS[i % SERIES_COLORS.length]}
                   cursor={onElementClick ? "pointer" : undefined}
                   onClick={
                     onElementClick
@@ -1562,7 +1575,7 @@ function BiChartRenderInner({
       <div className={`${heightClass} w-full`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={wf} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis dataKey="name" tick={tick} axisLine={false} tickLine={false} />
             <YAxis tick={tick} axisLine={false} tickLine={false} tickFormatter={fmt} width={48} />
             <Tooltip
@@ -1715,7 +1728,7 @@ function BiChartRenderInner({
             layout="vertical"
             margin={{ top: 8, right: 16, left: 8, bottom: 4 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} horizontal={false} />
+            <CartesianGrid stroke={gridStroke} horizontal={false} />
             <XAxis
               type="number"
               tick={tick}
@@ -1743,7 +1756,7 @@ function BiChartRenderInner({
             {[
               legendEl(undefined, pivoted.series.length),
               ...pivoted.series.map((s, i) => {
-                const color = PIE_COLORS[i % PIE_COLORS.length];
+                const color = SERIES_COLORS[i % SERIES_COLORS.length];
                 return (
                   <Bar
                     key={s}
@@ -1830,8 +1843,8 @@ function BiChartRenderInner({
                     key={s}
                     name={s}
                     dataKey={s}
-                    stroke={PIE_COLORS[i % PIE_COLORS.length]}
-                    fill={PIE_COLORS[i % PIE_COLORS.length]}
+                    stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
+                    fill={SERIES_COLORS[i % SERIES_COLORS.length]}
                     fillOpacity={0.18}
                     strokeWidth={1.75}
                   />
@@ -2009,7 +2022,7 @@ function SankeyNode(props: {
         y={y}
         width={width}
         height={Math.max(height, 1)}
-        fill={PIE_COLORS[index % PIE_COLORS.length]}
+        fill={SERIES_COLORS[index % SERIES_COLORS.length]}
         fillOpacity={0.9}
         radius={2}
         cursor={onElementClick ? "pointer" : undefined}
@@ -2081,7 +2094,7 @@ function TreemapCell(props: {
         width={width}
         height={height}
         rx={3}
-        fill={props.tileColor || PIE_COLORS[index % PIE_COLORS.length]}
+        fill={props.tileColor || SERIES_COLORS[index % SERIES_COLORS.length]}
         fillOpacity={selected ? 1 : dimmed ? 0.4 : 0.92}
         stroke={selected ? "var(--foreground)" : "var(--card)"}
         strokeWidth={selected ? 2.5 : 2}
@@ -2161,11 +2174,14 @@ export function BiChartRender({
   onDrillChange,
   selectedValue,
   queryColumns,
+  cardTitle,
 }: {
   chart: ChartSpec;
   rows: Record<string, unknown>[];
   large?: boolean;
   fill?: boolean;
+  /** The title of the card the chart sits in; a KPI leaves out a label that repeats it. */
+  cardTitle?: string;
   /**
    * What the widget's query says each column is (R573): a matrix leaves an
    * average's totals empty, and a ranked narrative ranks by its average.
@@ -2289,6 +2305,7 @@ export function BiChartRender({
       selectedValue={selectedValue}
       queryColumns={queryColumns}
       combiner={combiner}
+      cardTitle={cardTitle}
     />
   );
   if (!hasControls) return inner;

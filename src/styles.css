@@ -615,3 +615,87 @@ html {
 .h-canvas {
   height: calc(100dvh - var(--app-chrome-h, 3rem));
 }
+
+/*
+ * A dashboard tile (BiWidgetCard) and its title, drawn from the dashboard's
+ * theme (biDashboards.ts dashSurfaceStyle / dashSurfaceAttrs). In the
+ * components layer, so a widget's own utility classes and inline colours
+ * still win over the dashboard-wide look.
+ */
+@layer components {
+  .bi-tile {
+    border-radius: var(--bi-radius, 0.5rem);
+  }
+  .bi-tile-default {
+    border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+    background: var(--bi-tile-bg, var(--card));
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  }
+  .bi-tile-default:hover {
+    border-color: var(--border);
+    box-shadow: 0 2px 8px rgb(16 24 40 / 0.06);
+  }
+  [data-bi-tiles="raised"] .bi-tile-default {
+    border-color: transparent;
+    box-shadow:
+      0 1px 3px rgb(16 24 40 / 0.06),
+      0 8px 20px rgb(16 24 40 / 0.06);
+  }
+  [data-bi-tiles="raised"] .bi-tile-default:hover {
+    box-shadow:
+      0 2px 4px rgb(16 24 40 / 0.07),
+      0 12px 28px rgb(16 24 40 / 0.08);
+  }
+  [data-bi-tiles="outlined"] .bi-tile-default,
+  [data-bi-tiles="outlined"] .bi-tile-default:hover {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+  [data-bi-tiles="borderless"] .bi-tile-default,
+  [data-bi-tiles="borderless"] .bi-tile-default:hover {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .bi-tile-head {
+    border-bottom: 1px solid var(--bi-divider, transparent);
+  }
+  .bi-tile-title {
+    font-size: var(--bi-title-size, 14px);
+    font-weight: var(--bi-title-weight, 600);
+    text-align: var(--bi-title-align, left);
+    color: var(--bi-title-color, var(--foreground));
+    letter-spacing: -0.005em;
+  }
+}
+
+/* Outside the layers on purpose: the KPI tile centres itself with utility
+   classes, which a components-layer rule could not override. */
+[data-bi-kpi="left"] .bi-kpi {
+  align-items: flex-start;
+  text-align: left;
+  padding-left: 0.25rem;
+}
+[data-bi-kpi="left"] .bi-kpi > .flex {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+/* A tile colour that wants the other ink (biDashboards dashSurfaceAttrs):
+   the colour tokens are re-pointed inside the tile, so its title, figures,
+   axis labels and borders all follow. Outside the layers, as above. */
+[data-bi-tile-ink="light"] .bi-tile-default {
+  --foreground: oklch(0.97 0.003 250);
+  --card-foreground: oklch(0.97 0.003 250);
+  --muted-foreground: oklch(0.78 0.01 250);
+  --border: oklch(1 0 0 / 14%);
+  --muted: oklch(1 0 0 / 8%);
+  color: var(--foreground);
+}
+[data-bi-tile-ink="dark"] .bi-tile-default {
+  --foreground: oklch(0.21 0.01 250);
+  --card-foreground: oklch(0.21 0.01 250);
+  --muted-foreground: oklch(0.45 0.01 250);
+  --border: oklch(0 0 0 / 12%);
+  --muted: oklch(0 0 0 / 5%);
+  color: var(--foreground);
+}

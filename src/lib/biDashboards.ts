@@ -953,6 +953,37 @@ export type BiDashTheme = {
   mode?: "dark";
   /** Canvas colour (#rrggbb) behind the cards and any background image. */
   page?: string;
+  /**
+   * The colour single-measure charts, KPI sparklines and highlights draw in
+   * (#rrggbb); unset keeps the app's own (2026-12-17).
+   */
+  accent?: string;
+  /** Colours for charts with several series: an id from DASH_PALETTES. */
+  palette?: string;
+  /** How every tile looks; a widget's own appearance settings still win. */
+  tiles?: BiTileTheme;
+};
+
+/** The dashboard-wide look of its tiles (2026-12-17). Unset fields keep the defaults. */
+export type BiTileTheme = {
+  /** Flat: a hairline and the faintest lift. Raised: a soft shadow, no line.
+   *  Outlined: a line, no shadow. Borderless: the tile colour only. */
+  style?: "flat" | "raised" | "outlined" | "borderless";
+  corners?: "square" | "soft" | "round";
+  spacing?: "compact" | "comfortable" | "roomy";
+  /** The tiles' fill (#rrggbb). */
+  color?: string;
+  titleSize?: "sm" | "md" | "lg";
+  titleWeight?: "regular" | "semibold" | "bold";
+  titleAlign?: "left" | "center";
+  /** The titles' colour (#rrggbb). */
+  titleColor?: string;
+  /** A hairline under each title. */
+  divider?: boolean;
+  /** Chart gridlines; on unless set false. */
+  gridlines?: boolean;
+  /** Where a KPI's figure sits in its tile. */
+  kpiAlign?: "center" | "left";
 };
 
 /** Per-widget appearance, stored inside the widget json. */
@@ -1035,6 +1066,139 @@ export const WIDGET_ACCENTS: Record<string, { label: string; color: string }> = 
   slate: { label: "Slate", color: "#9c755f" },
 };
 
+/**
+ * Colours for charts with several series. Every one passes the categorical
+ * checks (lightness band, CVD separation between neighbours, normal-vision
+ * floor) on light and dark tiles, except Classic, kept as it was so existing
+ * dashboards do not change colour.
+ */
+export const DASH_PALETTES: Record<string, { label: string; colors: string[] }> = {
+  classic: {
+    label: "Classic",
+    colors: [
+      "#4E79A7",
+      "#F28E2B",
+      "#59A14F",
+      "#E15759",
+      "#76B7B2",
+      "#EDC948",
+      "#B07AA1",
+      "#9DA79E",
+    ],
+  },
+  clear: {
+    label: "Colour-blind safe",
+    colors: [
+      "#257de0",
+      "#f47230",
+      "#00b894",
+      "#f2a600",
+      "#ee7fac",
+      "#008a17",
+      "#6a4ce2",
+      "#ec4647",
+    ],
+  },
+  vivid: {
+    label: "Vivid",
+    colors: [
+      "#2563eb",
+      "#ea580c",
+      "#0d9488",
+      "#d97706",
+      "#db2777",
+      "#16a34a",
+      "#7c3aed",
+      "#dc2626",
+    ],
+  },
+  ocean: {
+    label: "Ocean",
+    colors: [
+      "#0e6ba8",
+      "#e0702c",
+      "#0fa3a3",
+      "#c08f00",
+      "#b5579b",
+      "#3a8d3a",
+      "#5a55d6",
+      "#d94848",
+    ],
+  },
+};
+
+const TILE_STYLES = ["flat", "raised", "outlined", "borderless"] as const;
+const TILE_RADIUS = { square: "0.25rem", soft: "0.5rem", round: "1rem" } as const;
+const TILE_GAP = { compact: 8, comfortable: GRID_GAP_PX, roomy: 20 } as const;
+const TITLE_PX = { sm: "14px", md: "16px", lg: "18px" } as const;
+const TITLE_WEIGHT = { regular: "400", semibold: "600", bold: "700" } as const;
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | undefined {
+  return typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
+}
+
+function parseTiles(v: unknown): BiTileTheme | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const t = v as Record<string, unknown>;
+  const out: BiTileTheme = {};
+  const style = oneOf(t.style, TILE_STYLES);
+  if (style) out.style = style;
+  const corners = oneOf(t.corners, ["square", "soft", "round"] as const);
+  if (corners) out.corners = corners;
+  const spacing = oneOf(t.spacing, ["compact", "comfortable", "roomy"] as const);
+  if (spacing) out.spacing = spacing;
+  const color = hexColor(t.color);
+  if (color) out.color = color;
+  const titleSize = oneOf(t.titleSize, ["sm", "md", "lg"] as const);
+  if (titleSize) out.titleSize = titleSize;
+  const titleWeight = oneOf(t.titleWeight, ["regular", "semibold", "bold"] as const);
+  if (titleWeight) out.titleWeight = titleWeight;
+  const titleAlign = oneOf(t.titleAlign, ["left", "center"] as const);
+  if (titleAlign) out.titleAlign = titleAlign;
+  const titleColor = hexColor(t.titleColor);
+  if (titleColor) out.titleColor = titleColor;
+  if (t.divider === true) out.divider = true;
+  if (t.gridlines === false) out.gridlines = false;
+  const kpiAlign = oneOf(t.kpiAlign, ["center", "left"] as const);
+  if (kpiAlign) out.kpiAlign = kpiAlign;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Whether a #rrggbb colour is dark enough to want light text on it. */
+export function isDarkColour(hex: string): boolean {
+  const c = hexColor(hex);
+  if (!c) return false;
+  const lin = [1, 3, 5].map((i) => {
+    const v = parseInt(c.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] < 0.18;
+}
+
+/** The gap between tiles, in px, for the theme's spacing. */
+export function dashGapPx(theme: BiDashTheme): number {
+  return TILE_GAP[theme.tiles?.spacing ?? "comfortable"];
+}
+
+/**
+ * Attributes for the canvas surface: how tiles are drawn and where a KPI's
+ * figure sits are rules in styles.css keyed on these, so every surface (the
+ * editor, shared and embedded views, the theme dialog's preview) agrees.
+ */
+export function dashSurfaceAttrs(theme: BiDashTheme): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (theme.tiles?.style && theme.tiles.style !== "flat") out["data-bi-tiles"] = theme.tiles.style;
+  if (theme.tiles?.kpiAlign === "left") out["data-bi-kpi"] = "left";
+  // A tile colour picks its own ink: light text on a dark fill, dark text on
+  // a light fill inside an always-dark canvas (styles.css "data-bi-tile-ink").
+  const fill = theme.tiles?.color;
+  if (fill) {
+    if (isDarkColour(fill)) out["data-bi-tile-ink"] = "light";
+    else if (theme.mode === "dark") out["data-bi-tile-ink"] = "dark";
+  }
+  return out;
+}
+
 export function parseDashTheme(v: Json | undefined): BiDashTheme {
   const t = (v ?? {}) as BiDashTheme;
   const out: BiDashTheme = {};
@@ -1049,6 +1213,13 @@ export function parseDashTheme(v: Json | undefined): BiDashTheme {
   if (t.mode === "dark") out.mode = "dark";
   const page = hexColor(t.page);
   if (page) out.page = page;
+  const accent = hexColor(t.accent);
+  if (accent) out.accent = accent;
+  if (typeof t.palette === "string" && t.palette in DASH_PALETTES && t.palette !== "classic") {
+    out.palette = t.palette;
+  }
+  const tiles = parseTiles(t.tiles);
+  if (tiles) out.tiles = tiles;
   return out;
 }
 
@@ -1101,6 +1272,23 @@ export function dashSurfaceStyle(theme: BiDashTheme): CSSProperties {
   }
   const font = theme.font ? DASH_FONTS[theme.font]?.stack : "";
   if (font) style.fontFamily = font;
+  // The look of the tiles and charts, as custom properties the cards and
+  // charts read (BiWidgetCard, BiChartRender, styles.css "bi-tile").
+  const vars = style as Record<string, string>;
+  if (theme.accent) vars["--primary"] = theme.accent;
+  const palette = theme.palette ? DASH_PALETTES[theme.palette] : undefined;
+  if (palette) palette.colors.forEach((c, i) => (vars[`--bi-s${i + 1}`] = c));
+  const t = theme.tiles;
+  if (t) {
+    if (t.corners) vars["--bi-radius"] = TILE_RADIUS[t.corners];
+    if (t.color) vars["--bi-tile-bg"] = t.color;
+    if (t.titleSize) vars["--bi-title-size"] = TITLE_PX[t.titleSize];
+    if (t.titleWeight) vars["--bi-title-weight"] = TITLE_WEIGHT[t.titleWeight];
+    if (t.titleAlign) vars["--bi-title-align"] = t.titleAlign;
+    if (t.titleColor) vars["--bi-title-color"] = t.titleColor;
+    if (t.divider) vars["--bi-divider"] = "var(--border)";
+    if (t.gridlines === false) vars["--bi-grid"] = "transparent";
+  }
   return style;
 }
 

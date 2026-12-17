@@ -960,7 +960,7 @@ function SemanticsPage() {
     {
       id: "updated",
       header: "Updated",
-      width: "14%",
+      width: "7.5rem",
       hideBelow: "sm",
       sort: (a, b) => String(a.updated_at ?? "").localeCompare(String(b.updated_at ?? "")),
       cell: (m) => (

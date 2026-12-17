@@ -89,7 +89,7 @@ import { useRecordOpened } from "@/hooks/use-object-marks";
 import { supabase } from "@/integrations/supabase/client";
 import { saveFailureText, useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { biDashboardDataStamp, biGetSharedWidgetResults } from "@/utils/bi.functions";
-import { Toolbar, ToolbarButton, ToolbarSeparator } from "@/components/ui/toolbar";
+import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarText } from "@/components/ui/toolbar";
 import { BiDataFreshness, type FreshnessSchedule } from "@/components/bi/BiDataFreshness";
 import { useDataPoll } from "@/hooks/use-data-poll";
 import { hasNewerData, mergeNewerResults } from "@/lib/biLiveData";
@@ -106,6 +106,8 @@ import {
   addWidgetToLayout,
   applyRowFilters,
   compactLayout,
+  dashGapPx,
+  dashSurfaceAttrs,
   dashSurfaceStyle,
   parseDashTheme,
   dashSurfaceClass,
@@ -1871,31 +1873,45 @@ function BiProjectPage() {
                   <ImageIcon /> Image
                 </ToolbarButton>
                 <ToolbarSeparator />
-                <ToolbarButton onClick={() => void refreshAll()} disabled={refreshing}>
+                {/* Narrow, these five keep only their icons; the names stay as
+                  labels and tooltips. */}
+                <ToolbarButton
+                  onClick={() => void refreshAll()}
+                  disabled={refreshing}
+                  aria-label="Refresh"
+                  title="Refresh every widget's data"
+                >
                   {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                  Refresh
+                  <ToolbarText>Refresh</ToolbarText>
                 </ToolbarButton>
                 <ToolbarButton
                   onClick={() => setScheduleOpen(true)}
-                  title="Scheduled refresh & data alerts"
+                  aria-label="Schedule"
+                  title="Schedule: scheduled refresh & data alerts"
                 >
-                  <CalendarClock /> Schedule
+                  <CalendarClock /> <ToolbarText>Schedule</ToolbarText>
                 </ToolbarButton>
                 <ToolbarButton
                   onClick={() => setSweepOpen(true)}
+                  aria-label="Scan"
                   title="Scan the snapshots for trends, outliers and concentration — computed, no model call"
                 >
-                  <Radar className="text-primary" /> Scan
+                  <Radar className="text-primary" /> <ToolbarText>Scan</ToolbarText>
                 </ToolbarButton>
                 <ToolbarSeparator />
-                <ToolbarButton onClick={() => setThemeOpen(true)} title="Background image & font">
-                  <Palette /> Theme
+                <ToolbarButton
+                  onClick={() => setThemeOpen(true)}
+                  aria-label="Theme"
+                  title="Theme: background image & font"
+                >
+                  <Palette /> <ToolbarText>Theme</ToolbarText>
                 </ToolbarButton>
                 <ToolbarButton
                   onClick={() => setHistoryOpen(true)}
+                  aria-label="History"
                   title="Version history — snapshots & restore"
                 >
-                  <History /> History
+                  <History /> <ToolbarText>History</ToolbarText>
                 </ToolbarButton>
                 <ToolbarSeparator />
               </>
@@ -1936,13 +1952,9 @@ function BiProjectPage() {
           </Toolbar>
 
           <div className="flex min-h-0 flex-1">
-            <div
-              className="min-w-0 flex-1 overflow-y-auto bg-muted/30 p-5"
-              style={{
-                backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)",
-                backgroundSize: "22px 22px",
-              }}
-            >
+            {/* A plain page under the tiles, as the dashboards it is compared
+                with have; the dotted grid read as a drawing board, not a report. */}
+            <div className="min-w-0 flex-1 overflow-y-auto bg-muted/40 p-5">
               <BiPageTabs
                 pages={pages}
                 activePageId={activePageId}
@@ -1972,10 +1984,12 @@ function BiProjectPage() {
                 ref={gridWrapRef}
                 className={cn("rounded-xl", dashSurfaceClass(dashTheme))}
                 style={dashSurfaceStyle(dashTheme)}
+                {...dashSurfaceAttrs(dashTheme)}
               >
                 <DashboardGrid
                   layout={layout}
                   editable={!readOnly}
+                  gap={dashGapPx(dashTheme)}
                   onLayoutChange={(next) => persist(widgets, next)}
                   emptyState={
                     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 py-20 text-center">

@@ -58,9 +58,9 @@ function SkillsDoc() {
       <H2 id="skills">Skill Library</H2>
       <Shot
         src="/docs-shots/skills/library.png"
-        alt="The Skill Library on its Sample skills tab: Code Reviewer, SQL Analyst, Research Synthesizer and Customer Support Tone, each with tags, Show skill.md and Duplicate to my skills, and a New skill button"
-        width={760}
-        height={590}
+        alt="The Skill Library on its Sample skills tab: a note that built-in skills cannot be edited but can be duplicated, and a table of six sample skills — Code Reviewer, SQL Analyst, Research Synthesizer, Customer Support Tone, JSON-Only Output and Step-by-Step Debugger — with their tags and Show skill.md and Duplicate on each row"
+        width={732}
+        height={684}
         caption="Library → Skill Library. Sample skills cannot be edited; duplicate one to make it your own."
       />
       <P>
@@ -241,9 +241,9 @@ function SkillsDoc() {
       </P>
       <Shot
         src="/docs-shots/skills/prompts.png"
-        alt="The Prompt Library: a search box and a category filter, Built-in and My prompts tabs, and prompt cards for Tier-1 Customer Support Agent, Senior Code Reviewer and Research Analyst, each with its category, tags, the opening of the prompt, Preview and Copy"
-        width={784}
-        height={562}
+        alt="The Prompt Library: Built-in and My prompts tabs, a search box and a category filter, and a table of prompts with each one's title and description, category and Built-in, with Preview and Copy on each row: Tier-1 Customer Support Agent, Senior Code Reviewer, Research Analyst and more"
+        width={726}
+        height={692}
         caption="Library → Prompt Library. Preview reads the whole prompt; in the Agent Builder, Use prompt from library puts one in the system prompt."
       />
 

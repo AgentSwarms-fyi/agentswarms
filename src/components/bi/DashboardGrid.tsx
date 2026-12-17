@@ -15,7 +15,6 @@ import {
 } from "@/lib/biDashboards";
 
 const ROW_H = GRID_ROW_PX;
-const GAP = GRID_GAP_PX;
 const STACK_BREAKPOINT = 560;
 
 type DragState = {
@@ -36,13 +35,17 @@ export function DashboardGrid({
   onLayoutChange,
   renderItem,
   emptyState,
+  gap = GRID_GAP_PX,
 }: {
   layout: BiLayoutItem[];
   editable: boolean;
   onLayoutChange?: (next: BiLayoutItem[]) => void;
   renderItem: (id: string) => React.ReactNode;
   emptyState?: React.ReactNode;
+  /** Space between tiles, in px: the dashboard theme's spacing (dashGapPx). */
+  gap?: number;
 }) {
+  const GAP = gap;
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [working, setWorking] = useState<BiLayoutItem[] | null>(null);
@@ -168,7 +171,7 @@ export function DashboardGrid({
             <div
               key={it.i}
               data-widget-id={it.i}
-              className={`absolute ${
+              className={`group/cell absolute ${
                 isDragging ? "z-30 opacity-90 shadow-xl" : "z-0"
               } ${draggingId && !isDragging ? "transition-all duration-150" : ""}`}
               style={pos}
@@ -187,7 +190,9 @@ export function DashboardGrid({
               <div className="h-full w-full">{renderItem(it.i)}</div>
               {editable && (
                 <div
-                  className="absolute bottom-0.5 right-0.5 z-20 h-4 w-4 cursor-nwse-resize rounded-sm border-b-2 border-r-2 border-muted-foreground/50 hover:border-primary"
+                  // Shown on the tile under the pointer only: a corner on every
+                  // tile, all the time, read as unfinished (2026-12-17).
+                  className="absolute bottom-1 right-1 z-20 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border-b-2 border-r-2 border-muted-foreground/50 opacity-0 transition-opacity hover:border-primary focus-visible:opacity-100 group-hover/cell:opacity-100"
                   title="Drag to resize"
                   onPointerDown={(e) => startDrag(e, it.i, "resize")}
                   onPointerMove={moveDrag}

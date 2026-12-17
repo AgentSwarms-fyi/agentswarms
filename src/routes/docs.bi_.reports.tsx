@@ -53,9 +53,9 @@ function BiReportsPage() {
 
       <Shot
         src="/docs-shots/bi/reports.png"
-        alt="BI Workspace → Reports: what a paginated report is, the New report button, and report cards with their block count, page size (A4 portrait) and when they were last edited"
-        width={784}
-        height={412}
+        alt="BI Workspace → Reports: the Start row with Blank dashboard and Paginated report, the Projects, Reports and Data preparation tabs, what a paginated report is, the New report button, and report cards with their block count, when they were last edited and page size (A4 · portrait)"
+        width={726}
+        height={624}
         caption="Analysis → BI Workspace → Reports. A report has fixed pages, a running header and footer, and tables that continue onto the next page with their header repeated."
       />
 

@@ -48,10 +48,10 @@ function OntologyDocsPage() {
 
       <Shot
         src="/docs-shots/ontology/list.png"
-        alt="The Enterprise Ontology page: Refresh, Import, Draft from tables and New ontology; counts of ontologies, object types, metrics and ontologies shared with you; a search box; and ontology cards with their types, links, metrics, rules and actions and whether they are published"
-        width={784}
-        height={588}
-        caption="Analysis → Enterprise Ontology. Each card counts what the ontology defines and says whether it is published and whether its rules pass."
+        alt="The Enterprise Ontology page: Refresh, Import, Draft from tables and New ontology, a search box and Add the Northwind Outfitters sample, and a table of three ontologies with how complete each is, whether its rules pass (4 failing, or Not run) and when it was updated"
+        width={732}
+        height={424}
+        caption="Analysis → Enterprise Ontology. Complete is how much of the model is described; Rules says whether its rules pass."
       />
 
       <H2 id="guide">What you can do here</H2>

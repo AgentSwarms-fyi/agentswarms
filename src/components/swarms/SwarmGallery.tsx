@@ -230,7 +230,7 @@ export function SwarmGallery() {
     {
       id: "updated",
       header: "Updated",
-      width: "14%",
+      width: "7.5rem",
       hideBelow: "md",
       sort: (a, b) => (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
       cell: (sw) => <span className="text-muted-foreground">{ago(sw.updated_at)}</span>,
@@ -279,7 +279,7 @@ export function SwarmGallery() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-6">
+    <div className="min-w-0 space-y-5 p-6">
       <PageHeader
         title="Agent Swarms"
         description="Your multi-agent swarms and ready-made templates. Open one in the canvas to edit and run it."

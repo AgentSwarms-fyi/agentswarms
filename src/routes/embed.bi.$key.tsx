@@ -18,6 +18,8 @@ import { parseParams } from "@/lib/biParams";
 import { DashboardGrid } from "@/components/bi/DashboardGrid";
 import {
   dashSurfaceClass,
+  dashGapPx,
+  dashSurfaceAttrs,
   dashSurfaceStyle,
   defaultFilterState,
   filterWidgetRows,
@@ -206,7 +208,11 @@ function EmbedBiPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className={cn("p-3", dashSurfaceClass(theme))} style={dashSurfaceStyle(theme)}>
+      <main
+        className={cn("p-3", dashSurfaceClass(theme))}
+        style={dashSurfaceStyle(theme)}
+        {...dashSurfaceAttrs(theme)}
+      >
         {stoppedReason && <BiStoppedUpdating className="mb-3" reason={stoppedReason} />}
         {pages.length > 1 && (
           <div className="mb-3 flex items-center gap-1 overflow-x-auto pb-1">
@@ -252,6 +258,7 @@ function EmbedBiPage() {
           <DashboardGrid
             layout={layout}
             editable={false}
+            gap={dashGapPx(theme)}
             emptyState={
               <p className="py-20 text-center text-sm text-muted-foreground">
                 This dashboard has no widgets yet.

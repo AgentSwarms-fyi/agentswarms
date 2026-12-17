@@ -47,10 +47,10 @@ function BiPage() {
 
       <Shot
         src="/docs-shots/bi/dashboard.png"
-        alt="The Revenue Command Center sample dashboard open for editing: the toolbar (Chart, AI analyst, Text, Image, Refresh, Schedule, Scan, Theme, History, Export, Generate entire dashboard, Publish & share), the Region, Segment, Industry and Order date filters, an About this sample card, and four KPIs: total revenue $2.3M, total profit $286.4K, 5.0k orders and a 12.5% profit margin"
-        width={800}
-        height={552}
-        caption="Analysis → BI Workspace, a project open. The badge at the top left says when the widgets last read their data."
+        alt="The Global Health Outcomes sample dashboard open for editing: under its name, the data-age badge, Saved, Generate entire dashboard and Publish & share; one toolbar with Chart, AI analyst, Text and Image, then Refresh, Schedule, Scan, Theme and History as icons, then Export; the Region and Country filters, an About this sample card, four KPIs (45 countries, 77.6 years average life expectancy, 8.5% health spend, 8.9 fewer infant deaths per 1k) and the first two charts"
+        width={728}
+        height={740}
+        caption="Analysis → BI Workspace, a project open. The badge under its name says when the widgets last read their data. In a narrow window, the less-used toolbar buttons keep only their icons; point at one for its name."
       />
 
       <H2 id="guide">What you can do here</H2>

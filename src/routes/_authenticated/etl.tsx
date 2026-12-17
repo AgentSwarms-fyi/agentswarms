@@ -8,7 +8,8 @@
 // provider+model picker, so IAM model rules apply here exactly as in BI.
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { PageHeader } from "@/components/PageHeader";
-import { BlankArt, FlowArt, StartRow } from "@/components/list/StartRow";
+import { BlankArt, StartRow } from "@/components/list/StartRow";
+import { PatternArt } from "@/components/etl/PatternArt";
 import {
   Chip,
   ListTable,
@@ -413,7 +414,7 @@ function EtlPage() {
     {
       id: "next",
       header: "Next run",
-      width: "11%",
+      width: "6.5rem",
       hideBelow: "lg",
       cell: (x) => (
         <span className="text-muted-foreground">
@@ -538,7 +539,9 @@ function EtlPage() {
             art: <BlankArt />,
             onClick: () => setCreating(true),
           },
-          ...["medallion", "watermark"].flatMap((id) => {
+          // Five patterns, the most asked-for first; a sixth (sessionization)
+          // is in New pipeline with the rest. Six tiles make two rows of three.
+          ...["watermark", "medallion", "scd2", "reconciliation", "fuzzy-dedupe"].flatMap((id) => {
             const t = ETL_TEMPLATES.find((x) => x.id === id);
             return t
               ? [
@@ -546,7 +549,7 @@ function EtlPage() {
                     id: t.id,
                     title: t.name,
                     detail: t.description,
-                    art: <FlowArt />,
+                    art: <PatternArt id={t.id} />,
                     onClick: () => {
                       setCreatingFrom(t.id);
                       setCreating(true);

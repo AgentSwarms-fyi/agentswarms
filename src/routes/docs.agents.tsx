@@ -52,10 +52,10 @@ function AgentsPage() {
 
       <Shot
         src="/docs-shots/agents/list.png"
-        alt="The Agent Builder page: the search box and the agents as cards, each with its name, Active status, a Guarded badge where guardrails are on, its provider and model, and Chat and Edit buttons"
-        width={784}
-        height={708}
-        caption="Build → Agent Builder. Each card is one agent; Guarded means it has guardrails on. Chat talks to it, Edit opens it at the General tab."
+        alt="The Agent Builder page: Import agent and New agent, the All agents, Owned by me and Shared with me tabs with their counts, a search box, and a table of agents with each one's name and description, model and provider, signals such as Guarded, Knowledge or 1 tool, and when it was updated, with Chat, favourite and more-actions buttons on each row"
+        width={726}
+        height={720}
+        caption="Build → Agent Builder. One row per agent; Guarded means it has guardrails on. Click a name to open it, or the chat button to talk to it."
       />
 
       <H2 id="guide">What you can do here</H2>

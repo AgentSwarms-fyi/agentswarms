@@ -117,7 +117,7 @@ function TemplatesPage() {
   const filtered = Boolean(kind || query.trim());
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 p-6">
+    <div className="w-full space-y-8 p-6">
       <PageHeader
         title="Templates"
         description="Ready-made starting points for every kind of work here. Each opens on its own page, ready to change, and nothing is made until you say so there."

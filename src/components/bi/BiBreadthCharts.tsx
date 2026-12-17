@@ -18,7 +18,7 @@ import {
 } from "recharts";
 import { ResponsiveContainer } from "@/components/bi/biChartBox";
 
-import { PIE_COLORS, fmtBiValue } from "@/components/bi/biChartData";
+import { SERIES_COLORS, fmtBiValue } from "@/components/bi/biChartData";
 import type { Combiner } from "@/lib/biCombine";
 import {
   calendarCells,
@@ -308,7 +308,7 @@ export function BiSmallMultiples({
                     contentStyle={tooltipStyle}
                     formatter={(v: unknown) => fmtBiValue(v, chart)}
                   />
-                  <Bar dataKey={chart.yField} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  <Bar dataKey={chart.yField} fill={SERIES_COLORS[i % SERIES_COLORS.length]} />
                 </BarChart>
               ) : (
                 <LineChart data={g.rows} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
@@ -320,7 +320,7 @@ export function BiSmallMultiples({
                   />
                   <Line
                     dataKey={chart.yField}
-                    stroke={PIE_COLORS[i % PIE_COLORS.length]}
+                    stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
                     strokeWidth={1.75}
                     dot={false}
                     isAnimationActive={false}
@@ -362,7 +362,7 @@ export function BiPictogram({
       {data.map(([label, v], i) => {
         const full = Math.floor(v / unit);
         const part = v / unit - full;
-        const color = PIE_COLORS[i % PIE_COLORS.length];
+        const color = SERIES_COLORS[i % SERIES_COLORS.length];
         return (
           <div key={label} className="flex items-center gap-2">
             <div className="w-24 shrink-0 truncate text-xs" title={label}>

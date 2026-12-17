@@ -47,7 +47,12 @@ export function ListTabs({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex gap-6 overflow-x-auto border-b border-border", className)}
+      className={cn(
+        // The baseline is an inset shadow, not a border, so the active tab's underline
+        // covers it without spilling out of a box that scrolls sideways.
+        "flex gap-6 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_var(--border)]",
+        className,
+      )}
     >
       {tabs.map((t) => {
         const on = t.id === value;
@@ -59,7 +64,7 @@ export function ListTabs({
             aria-selected={on}
             onClick={() => onChange(t.id)}
             className={cn(
-              "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-0.5 pb-2.5 pt-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex shrink-0 items-center gap-2 border-b-2 px-0.5 pb-2.5 pt-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on
                 ? "border-primary font-medium text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -290,12 +295,9 @@ export function ListTable<T>({
     <div className={className}>
       <div className={cn(SURFACE, "overflow-x-auto")}>
         <table className="w-full table-fixed border-collapse text-sm" aria-label={label}>
-          <colgroup>
-            {columns.map((c) => (
-              <col key={c.id} style={c.width ? { width: c.width } : undefined} />
-            ))}
-            {actions ? <col style={{ width: actionsWidth }} /> : null}
-          </colgroup>
+          {/* Widths sit on the header cells, not on a <colgroup>: a column hidden on a
+            narrow screen must give its width up, and a <col> keeps it — every later
+            column then slid one slot left and a blank one was left at the end. */}
           <thead>
             <tr className="border-b border-border">
               {columns.map((c) => {
@@ -304,6 +306,7 @@ export function ListTable<T>({
                   <th
                     key={c.id}
                     scope="col"
+                    style={c.width ? { width: c.width } : undefined}
                     aria-sort={
                       dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined
                     }
@@ -342,7 +345,7 @@ export function ListTable<T>({
                 );
               })}
               {actions ? (
-                <th scope="col" className="px-3 py-2.5">
+                <th scope="col" className="px-3 py-2.5" style={{ width: actionsWidth }}>
                   <span className="sr-only">Actions</span>
                 </th>
               ) : null}

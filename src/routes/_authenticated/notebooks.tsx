@@ -397,7 +397,7 @@ function PythonLabCatalog({
     {
       id: "updated",
       header: "Updated",
-      width: "22%",
+      width: "7.5rem",
       hideBelow: "sm",
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
       cell: (nb) => <span className="text-muted-foreground">{ago(nb.updated_at)}</span>,

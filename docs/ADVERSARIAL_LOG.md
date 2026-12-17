@@ -109,6 +109,22 @@ Never infer it from what rendered.
 
 <!-- newest first -->
 
+### 2026-12-17 — Library pages at 800 px, and the dashboard tiles
+
+**Why this round.** The pages were widened to fill the window and checked at
+the 800 px width the docs screenshots are taken at; the BI dashboard got a
+quieter tile and a theme for every tile. Each finding was seen on 8080 and
+fixed in the same round.
+
+| Finding | Sev | What was wrong |
+| --- | --- | --- |
+| A hidden column kept its width | S3 | List tables set their widths on a `<colgroup>`. Below a breakpoint a column's cells hide but its `<col>` stays, so every later cell slid one slot left: Agent Builder showed dates under "Runs", ML Models drew its score into the stage, and a blank column sat at the end. Widths now sit on the header cells, which hide with their column. |
+| Dates broke in two | S4 | "11 d ago" wrapped to "11 d / ago" in a narrow column. The shared relative date uses non-breaking spaces, and date columns have a fixed width. |
+| A scrollbar beside the tabs | S4 | The tab row scrolls sideways; its active tab's underline sat 1 px below the box, so the box showed a vertical scrollbar. The baseline is an inset shadow now and the bar is hidden. |
+| Two facts crushed into one line | S4 | SQL Models' "edited · not built since" broke over four lines and ML Models' "0.249 Silhouette" ran into the next column. Each now stacks the state over its time, the figure over its measure. |
+| Integrations past the edge | S4 | Below the wide layout the twelve sections ran off the right behind a scrollbar, the last five out of sight. They wrap. |
+| A tile's hidden menu took its title's room | S3 | The data age and menu, invisible until hover, still held their place in the title row: four KPI titles read "Coun…", "Life e…" at 800 px. They float over the row now. |
+
 ### 2026-12-17 — The rest of the library pages on 8080
 
 | Finding | Sev | What was wrong |

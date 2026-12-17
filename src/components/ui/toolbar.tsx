@@ -21,11 +21,22 @@ export function Toolbar({
     <div
       role="toolbar"
       aria-label={label}
-      className={cn("flex min-h-11 flex-wrap items-center gap-0.5 px-1.5 py-1", className)}
+      // A container, so a control's word can give way when the bar is narrow
+      // rather than the bar wrapping onto a second line (ToolbarText).
+      className={cn(
+        "@container flex min-h-11 flex-wrap items-center gap-0.5 px-1.5 py-1",
+        className,
+      )}
     >
       {children}
     </div>
   );
+}
+
+/** A control's word that gives way to its icon alone when the bar is narrow.
+ *  The button must then carry the word as its aria-label and title. */
+export function ToolbarText({ children }: { children: ReactNode }) {
+  return <span className="hidden @min-[52rem]:inline">{children}</span>;
 }
 
 /** A hairline between two groups of controls. */

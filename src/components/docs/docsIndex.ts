@@ -1331,6 +1331,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "design-tiles",
+        "text": "Tiles and charts: one look for every widget",
+        "level": 3
+      },
+      {
         "id": "design-cards",
         "text": "A widget's appearance",
         "level": 3

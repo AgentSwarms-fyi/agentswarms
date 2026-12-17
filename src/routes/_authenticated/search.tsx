@@ -110,7 +110,7 @@ function SearchPage() {
     void navigate({ search: (prev) => ({ ...prev, kind: next }), replace: true });
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
+    <div className="w-full space-y-5 p-6">
       <PageHeader
         title="Search"
         description="Find anything you made or that was shared with you, by name."

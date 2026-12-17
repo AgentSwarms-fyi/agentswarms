@@ -59,9 +59,9 @@ function SemanticsPage() {
 
       <Shot
         src="/docs-shots/semantics/models.png"
-        alt="The Semantic Layer page: New model and Import from dbt, and six semantic models, each with its name, its key and the table it is built on"
-        width={784}
-        height={610}
+        alt="The Semantic Layer on its Models tab: Import from dbt and New model, the Models and Metrics tabs, a search box, and a table of six semantic models with each one's name and description, the table it is built on, its status and when it was updated"
+        width={732}
+        height={628}
         caption="Analysis → Semantic Layer. Each model sits on one table or view and defines the metrics and dimensions that dashboards and agents share."
       />
 

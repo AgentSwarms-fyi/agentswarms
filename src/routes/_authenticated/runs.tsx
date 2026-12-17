@@ -122,7 +122,7 @@ function RunsPage() {
   const windowLabel = WINDOWS.find((w) => w.days === days)?.label ?? `${days} days`;
 
   return (
-    <div className="mx-auto min-w-0 max-w-5xl space-y-6 p-6">
+    <div className="min-w-0 space-y-6 p-6">
       <PageHeader
         title="Runs"
         description="Everything that ran for you: pipelines, workflows, swarms, scheduled emails, models, notebooks, SQL models, monitors and evaluations."

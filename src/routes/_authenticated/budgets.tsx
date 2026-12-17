@@ -302,7 +302,7 @@ function BudgetsPage() {
   const isWarn = pct >= 75;
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="space-y-6 p-6">
       <div>
         <PageHeader
           title="AI Budgets"

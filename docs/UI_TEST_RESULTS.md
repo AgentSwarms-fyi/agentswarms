@@ -15,6 +15,40 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-17 — Whole-window pages, Start rows, and the dashboard's look and theme
+
+Driven on 8080 in the Browser pane, hot-deployed after each batch, at the
+pane's desktop width and at an 800 × 800 viewport (the width the docs
+screenshots are taken at).
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| **Agent Swarms**, Runs, Templates, Settings, My work at desktop width | No empty band either side | Each fills the window with even margins; the swarm table runs edge to edge |
+| **Agent Builder** at 800 px | Dates on one line, columns in their places | "11 d ago" broke over two lines (**F9**); after that, Updated sat under the Runs header and a blank column was left at the end, because a column hidden at this width kept its width (**F10**); fixed, Updated is under its header and the row actions are flush right |
+| List tabs | A line under the tabs, nothing else | A scroll thumb stood beside "Recent runs" (**F11**); gone |
+| **ETL Pipelines** → Start | A blank pipeline and five patterns, each drawn for what it does | Blank pipeline, Incremental load with watermark (bars past a dashed mark), Medallion branch-out (one source to silver, gold and quarantine), SCD Type 2 history (versions along a timeline), Orders ↔ payments reconciliation (two overlapping circles), Fuzzy contact dedupe (two cards into one); two rows of three |
+| **MCP Builder** at 800 px | No tile alone on a row | Hello world and Wrap an HTTP API, each its own drawing; Search a knowledge base appears from a wider window |
+| **SQL Models** at 800 px | Last build readable | "edited / not built since" had broken over four lines (**F12**); now the state over its time, two lines |
+| **ML Models** at 800 px | Score and stage apart | "0.249 Silhouette" ran into "production v1", which ran into the date (**F13**); the measure now sits under the figure and the version under the stage |
+| **Integrations** at 800 px | Every section reachable | The sections ran off the right edge behind a scrollbar (**F14**); they now wrap onto a second line |
+| BI dashboard editor at 800 px | One toolbar line | Export had dropped onto a line of its own; Refresh, Schedule, Scan, Theme and History now show their icons, with their names on hover |
+| BI dashboard, Global Health Outcomes | Quiet tiles, full titles | A plain page, flat tiles with a hairline; "Countries", "Life expectancy", "Health spend", "Infant mortality" in full at desktop width; at 800 px the titles were cut ("Coun…") by the hidden menu's space (**F15**), fixed; an amber dot on each stale tile and "14d ago" beside the menu on hover |
+| **Theme** → Tiles: Raised, Round, Airy, title L, Centred, line under titles | The preview, then the dashboard, follow | The preview redrew on each click; saved, the BI verification dashboard showed raised round tiles, wider gaps, large centred titles with a line under each |
+| Theme → Charts: Violet accent, Vivid, gridlines off, KPI left | Same | Violet bars and line, the pie in the Vivid colours, no gridlines |
+| Theme → Tiles: Navy tile colour | Light text on dark tiles | The preview's tiles navy with white titles and figures |
+| **Reset tiles and charts** → Save | The dashboard as it was | Default look; the row's theme read back `{}` |
+
+**F9–F15 fixed in the same round:** relative dates use non-breaking spaces;
+list column widths sit on the header cells so a hidden column gives its
+width up, and date columns have a fixed width; the tab row's baseline is an
+inset shadow, not an overflowing border; SQL Models and ML Models stack two
+facts in a cell; Integrations wraps below the wide layout; a tile's hover
+actions float over its title row.
+
+One thing seen and left alone: the Revenue Command Center sample carried a
+red page colour saved at 06:05 UTC by someone else; the dashboard shot uses
+the Global Health Outcomes sample instead.
+
 ## 2026-12-17 — The rest of the library pages
 
 Driven on 8080 in the Browser pane with the second build of the list pages

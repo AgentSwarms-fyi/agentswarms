@@ -578,7 +578,9 @@ function BiVisualsPage() {
 
       <H3 id="design-canvas">The canvas: always dark, a colour, a pattern</H3>
       <P>
-        <strong>Theme</strong> in the editor toolbar sets the page behind the widgets:
+        <strong>Theme</strong> in the editor toolbar opens three tabs, Tiles, Charts and Canvas,
+        beside a preview that redraws as you change them. <strong>Canvas</strong> sets the page
+        behind the widgets:
       </P>
       <FieldList
         items={[
@@ -608,6 +610,57 @@ function BiVisualsPage() {
         ]}
       />
 
+      <H3 id="design-tiles">Tiles and charts: one look for every widget</H3>
+      <P>
+        The <strong>Tiles</strong> and <strong>Charts</strong> tabs set how every widget on the
+        dashboard looks, so a house style is one choice rather than one per widget. A widget&apos;s
+        own Appearance (below) still wins where it sets something.{" "}
+        <strong>Reset tiles and charts</strong> goes back to the defaults.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Tile style",
+            body: "Flat (a hairline and the faintest shadow, the default), Raised (a soft shadow and no line), Outlined (a line and no shadow) or Borderless (the tile colour alone).",
+          },
+          {
+            name: "Corners and spacing",
+            body: "Square, Soft or Round corners, and Tight, Even or Airy space between tiles.",
+          },
+          {
+            name: "Tile colour",
+            body: "A fill for every tile. Text on it turns light or dark to suit, so a navy tile reads on a light page.",
+          },
+          {
+            name: "Titles",
+            body: "Size (S, M, L), weight, left or centred, a colour, and an optional line under each title.",
+          },
+          {
+            name: "Accent colour",
+            body: "The colour single-measure charts, sparklines and highlights draw in.",
+          },
+          {
+            name: "Palette",
+            body: "The colours of charts with several series: Classic, Colour-blind safe, Vivid or Ocean. All but Classic are checked so that neighbouring series stay apart for colour-blind readers.",
+          },
+          {
+            name: "Gridlines and KPI figures",
+            body: "Turn chart gridlines off for a cleaner page, and set KPI figures centred or left-aligned.",
+          },
+        ]}
+      />
+      <Shot
+        src="/docs-shots/bi/theme.png"
+        alt="The Dashboard theme dialog on its Tiles tab: Tile style Flat, Raised, Outlined or Borderless; Corners Square, Soft or Round; Spacing Tight, Even or Airy; Tile colour swatches; Title size, weight, alignment and colour; Line under each title. Beside it a preview of four tiles, Revenue $2.3M, Orders 5.0k, Sales by region and Channel mix, on the dashboard's canvas; Reset tiles and charts, Cancel and Save theme at the foot"
+        width={800}
+        height={636}
+        caption="Theme → Tiles on the Global Health Outcomes sample. The preview redraws as you choose; nothing changes on the dashboard until Save theme."
+      />
+      <P>
+        These apply on screen: the editor, shared views, public links and embeds. A PDF keeps the
+        standard tiles and the Classic palette.
+      </P>
+
       <H3 id="design-cards">A widget&apos;s appearance</H3>
       <P>
         Each widget&apos;s menu has <strong>Appearance</strong>:
@@ -615,7 +668,8 @@ function BiVisualsPage() {
       <UL>
         <li>
           <strong>Accent colour</strong> — eight preset colours, six swatches and any colour from
-          the picker. It colours the chart&apos;s primary series, card titles and the header icon.
+          the picker. It colours the chart&apos;s primary series and its highlights, over the
+          dashboard&apos;s accent.
         </li>
         <li>
           <strong>Card style</strong> — Default, Accent tint, Glass (over an image) or{" "}
@@ -625,8 +679,8 @@ function BiVisualsPage() {
         </li>
         <li>
           <strong>Hide the title</strong> — for a text block that is its own title. The menu stays
-          reachable on hover, and a chart still shows its <em>Partial</em> badge, and its data age
-          once stale.
+          reachable on hover, and a chart still shows its <em>Partial</em> badge, and an amber dot
+          once its data is stale.
         </li>
         <li>
           <strong>Title size</strong> (S, M, L, XL) and <strong>title colour</strong>.

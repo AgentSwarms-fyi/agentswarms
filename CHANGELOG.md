@@ -166,6 +166,43 @@ development branch and may be ahead of the latest tag.
   project actions in one menu.
 - **Integrations is grouped**: Models, Data, Messaging, and Automation and
   ML, in a side list, rather than twelve tabs in a wrapping row.
+- **Pages use the whole window.** Agent Swarms, Skill Library, BI
+  Workspace, Sheets, Runs, Query history, Templates, Learn, Search, My
+  work, Trash, Settings, Monitoring, Evaluations, the dataset page, the
+  notebook editor and others no longer sit in a centred column with empty
+  bands either side; they fill the window with even margins. Chat threads
+  keep their reading width.
+- **Libraries open with a Start row where people begin from a template**:
+  BI Workspace, Agent Swarms, MCP Builder and ETL Pipelines show a blank
+  start and their templates as tiles, each drawn for what it makes. ETL
+  shows five patterns (incremental load with a watermark, medallion
+  branch-out, SCD Type 2 history, orders-to-payments reconciliation, fuzzy
+  contact dedupe) beside a blank pipeline. A row of up to four tiles shows
+  only the ones that fit rather than wrapping one onto a line of its own.
+- **The notebook and BI dashboard editors have one toolbar** under the
+  title, its controls in groups, instead of a row of separate outlined
+  buttons. In a narrow window the less-used controls keep only their icon,
+  with the name on hover, so the bar stays on one line.
+- **BI dashboards look like reports, not drawing boards.** Tiles are flat
+  white panels with a hairline on a plain page instead of a dotted grid;
+  titles are larger and no longer share their row with a chart-type icon; a
+  KPI no longer repeats its title in capitals under it; gridlines are solid
+  and lighter; resize corners show only on the tile under the pointer. Each
+  tile's data age moved off its face: the words on hover beside its menu,
+  and a small amber dot while the data is stale. The shared view fills the
+  window like the editor.
+- **Theme styles every tile at once.** Beside the canvas settings, the
+  Theme dialog has Tiles (style, corners, spacing, tile colour, title size,
+  weight, alignment and colour, a line under titles) and Charts (accent
+  colour, a palette of Classic, Colour-blind safe, Vivid or Ocean, gridlines,
+  KPI figures centred or left) with a live preview. A widget's own
+  Appearance still wins. These apply on screen; a PDF keeps the standard
+  look.
+- **Lists read cleanly in a narrow window.** Dates such as "11 d ago" no
+  longer break across lines, a column hidden on a narrow screen gives up
+  its width instead of shifting the others, SQL Models puts a build's state
+  and time on two lines, and the Integrations sections wrap instead of
+  scrolling out of sight.
 - **The AI Analyst's list of analysts is a quiet list** of names and their
   data, with Share, Change model or data, and Delete in a menu.
 - **The licence banner words its dates in your time zone**, as the Licence

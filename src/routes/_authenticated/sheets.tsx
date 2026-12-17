@@ -420,7 +420,7 @@ function SheetsPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-8 p-4 sm:p-6 lg:p-8">
       <PageHeader
         title="Sheets"
         description="Use Excel formulas in grid sheets, or table sheets whose rows stay in the lakehouse."

@@ -131,7 +131,7 @@ describe("the page claims only what the state supports", () => {
   });
 
   it("names an edited model as edited, and the previous build as the previous definition's", () => {
-    expect(page).toContain("· not built since");
+    expect(page).toContain('["edited", "not built since"]');
     expect(page).toContain("last build, of the previous definition:");
     // The time beside the status is the edit's, not the previous build's.
     expect(page).toMatch(

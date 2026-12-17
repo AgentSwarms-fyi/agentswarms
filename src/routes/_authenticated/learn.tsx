@@ -159,7 +159,7 @@ function LearnPage() {
   const ready = state?.ready ? state : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-10 p-6">
+    <div className="w-full space-y-10 p-6">
       <PageHeader
         title="Learn"
         description="Short tutorials done in the app itself, on the sample data every workspace has. A step ticks when what it asks for exists, and what you make is yours to keep."

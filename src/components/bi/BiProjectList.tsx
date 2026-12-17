@@ -182,7 +182,7 @@ export function BiProjectList(props: Props) {
       {
         id: "updated",
         header: "Edited",
-        width: "12%",
+        width: "7.5rem",
         hideBelow: "sm",
         sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
         cell: (d) => (

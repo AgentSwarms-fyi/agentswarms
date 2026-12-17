@@ -483,7 +483,7 @@ function ImagePlaygroundPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-[1600px] space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageHeader
         title="Image Playground"
         meta={<Badge variant="secondary">New</Badge>}

@@ -6,6 +6,7 @@
 // sit in light and dark alike.
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export type StartItem = {
   id: string;
@@ -15,19 +16,38 @@ export type StartItem = {
   onClick: () => void;
 };
 
+// Up to four tiles stay one row: a tile that does not fit is left out rather
+// than wrapped onto a row of its own, as a document gallery's start row does.
+// Everything here is also offered by the page's New button, so nothing is lost.
+// More than four is a gallery (ETL's patterns, MCP's templates): every tile
+// shows, in rows of three, as the Sheets samples do — give it a multiple of 3.
+const SHOWN_FROM = ["flex", "hidden @md:flex", "hidden @3xl:flex", "hidden @6xl:flex"];
+
 export function StartRow({ items, label = "Start" }: { items: StartItem[]; label?: string }) {
+  const gallery = items.length > SHOWN_FROM.length;
+  const cols = gallery ? 3 : items.length;
   return (
-    <section aria-label={label} className="space-y-3">
+    <section aria-label={label} className="@container space-y-3">
       <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((it) => (
+      <div
+        className={cn(
+          "grid gap-3",
+          cols >= 2 && "@md:grid-cols-2",
+          cols >= 3 && "@3xl:grid-cols-3",
+          cols >= 4 && "@6xl:grid-cols-4",
+        )}
+      >
+        {(gallery ? items : items.slice(0, SHOWN_FROM.length)).map((it, i) => (
           <button
             key={it.id}
             type="button"
             onClick={it.onClick}
-            className="group flex items-center gap-4 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            className={cn(
+              gallery ? "flex" : SHOWN_FROM[i],
+              "group items-center gap-4 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+            )}
           >
             <span className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
               {it.art}

@@ -55,10 +55,10 @@ function NotebooksDoc() {
 
       <Shot
         src="/docs-shots/notebooks/workspace.png"
-        alt="The Developer workspace: on the left New notebook, four read-only samples and your notebooks; on the right Import from repo and New Python notebook, three cards on how the kernels run, and the Learn by example samples"
-        width={800}
-        height={701}
-        caption="Data science → Developer workspace. Samples are read-only: fork one to edit it. Your own notebooks are listed under My notebooks."
+        alt="The Developer workspace: Import from repo and New Python notebook, a line on how the kernels run, the My notebooks and Samples tabs, a search box, and a table of notebooks with their language and when each was updated"
+        width={726}
+        height={668}
+        caption="Data science → Developer workspace. Your notebooks are under My notebooks; Samples are read-only, so fork one to edit it."
       />
 
       <H2 id="guide">What you can do here</H2>

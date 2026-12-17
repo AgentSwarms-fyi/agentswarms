@@ -252,7 +252,7 @@ function SkillLibraryPage() {
           {
             id: "updated",
             header: "Updated",
-            width: "18%",
+            width: "7.5rem",
             hideBelow: "sm" as const,
             sort: (a: SkillListRow, b: SkillListRow) =>
               (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
@@ -266,7 +266,7 @@ function SkillLibraryPage() {
 
   return (
     <div className="flex">
-      <div className="container mx-auto min-w-0 flex-1 space-y-6 p-6">
+      <div className="min-w-0 flex-1 space-y-6 p-6">
         <PageHeader
           title="Skill Library"
           description="Write reusable playbooks and attach them to any agent or swarm node; they are added to its system prompt when it runs."

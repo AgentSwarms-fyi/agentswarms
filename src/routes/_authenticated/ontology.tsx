@@ -269,7 +269,7 @@ function OntologyGallery() {
         o.health ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1 text-xs",
+              "inline-flex items-center gap-1 whitespace-nowrap text-xs",
               o.health.failed > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
             )}
             title={`Rules last run ${relativeTime(o.health.ran_at)}`}
@@ -299,7 +299,7 @@ function OntologyGallery() {
     {
       id: "updated",
       header: "Updated",
-      width: "10%",
+      width: "7.5rem",
       hideBelow: "md",
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
       cell: (o) => (

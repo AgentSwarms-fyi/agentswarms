@@ -3,17 +3,7 @@
 // table, or markdown text. Used by the BI project editor, the read-only
 // shared view, and the public published page.
 import { useContext, useMemo, useState } from "react";
-import {
-  BarChart3,
-  FilterX,
-  Image as ImageIcon,
-  Lightbulb,
-  Loader2,
-  Network,
-  SlidersHorizontal,
-  Table2,
-  Type,
-} from "lucide-react";
+import { FilterX, Image as ImageIcon, Loader2 } from "lucide-react";
 import { BiChartRender } from "@/components/bi/BiChartRender";
 import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import type { DrillEntry } from "@/lib/biChartMath";
@@ -135,19 +125,6 @@ export function BiWidgetCard({
     () => (isText || isImage ? null : describeFreshness(widget.refreshed_at, now)),
     [isText, isImage, widget.refreshed_at, now],
   );
-  const Icon = isImage
-    ? ImageIcon
-    : isText
-      ? Type
-      : isOntology
-        ? chart.type === "controls"
-          ? SlidersHorizontal
-          : Network
-        : chart.type === "table"
-          ? Table2
-          : chart.type === "insight"
-            ? Lightbulb
-            : BarChart3;
   // Per-widget appearance: the accent recolours the chart primary via a
   // scoped CSS variable; card styles suit plain, tinted or image-backed
   // dashboards.
@@ -160,14 +137,19 @@ export function BiWidgetCard({
   const titleColor = hexColor(widget.theme?.titleColor);
   const titleSize = widget.theme?.titleSize ?? "sm";
   const surface = cn(
-    "group/widget relative flex h-full w-full flex-col overflow-hidden rounded-xl transition-shadow",
+    // A flat tile with a hairline and the faintest lift (2026-12-17): the
+    // premium dashboards a reader compares this with are quiet white panels
+    // on a plain page; the chart is the thing that should stand out.
+    // The default tile's frame, fill and corners come from the dashboard's
+    // theme (styles.css "bi-tile"); a widget's own card style overrides it.
+    "bi-tile group/widget relative flex h-full w-full flex-col overflow-hidden transition-[box-shadow,border-color]",
     cardStyle === "none"
       ? "border border-transparent hover:border-border/40"
       : cardStyle === "glass"
         ? "border border-border/40 bg-card/75 shadow-sm backdrop-blur-md hover:shadow-md"
         : cardStyle === "tint"
-          ? "border border-border/60 shadow-sm hover:shadow-md"
-          : "border border-border/60 bg-card shadow-sm hover:shadow-md",
+          ? "border border-border/70 shadow-[0_1px_2px_rgb(16_24_40/0.04)] hover:border-border"
+          : "bi-tile-default",
   );
   const style: React.CSSProperties = {};
   if (accent) style["--primary" as never] = accent as never;
@@ -179,33 +161,34 @@ export function BiWidgetCard({
     <div className={surface} style={style}>
       <div
         className={cn(
-          "flex shrink-0 items-center gap-2 px-3.5 pt-1",
-          !hideTitle && "@container/head",
+          "flex shrink-0 items-center gap-2 px-4 pt-1.5",
+          !hideTitle && "bi-tile-head @container/head",
           hideTitle
             ? "absolute right-0 top-0 z-10 h-9"
             : titleSize === "xl"
               ? "h-14"
               : titleSize === "lg"
                 ? "h-12"
-                : "h-10",
+                : "h-11",
         )}
       >
         {!hideTitle && (
           <>
-            <Icon
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70"
-              style={accent ? { color: accent } : undefined}
-            />
+            {/* No kind-of-chart icon before the name: the chart shows its kind,
+                and the icon cost the title room on a narrow tile. */}
             <span
+              // Size, weight, alignment and colour follow the dashboard's
+              // theme (styles.css "bi-tile-title") unless the widget sets
+              // its own size or colour.
               className={cn(
-                "min-w-0 flex-1 truncate font-semibold",
+                "bi-tile-title min-w-0 flex-1 truncate",
                 titleSize === "xl"
                   ? "text-[26px] font-bold tracking-tight"
                   : titleSize === "lg"
                     ? "text-[19px] font-bold tracking-tight"
                     : titleSize === "md"
                       ? "text-[15px]"
-                      : "text-[13px]",
+                      : undefined,
               )}
               style={titleColor ? { color: titleColor } : undefined}
               title={widget.narrative ? `${title}\n\n${widget.narrative}` : title}
@@ -276,26 +259,41 @@ export function BiWidgetCard({
             Updating…
           </span>
         )}
-        {freshness && (!hideTitle || freshness.stale) && (
+        {/* The age stays on every tile, but quietly (2026-12-17): the words
+            on hover beside the menu, and a small amber dot while the data is
+            stale, its tooltip and screen-reader text saying how old. An orange
+            "4mo ago" on every tile cost each title its room and repeated what
+            the header's "Data as of" already says. */}
+        {freshness?.stale && (
           <span
-            className={cn(
-              "shrink-0 cursor-help text-[9px] tabular-nums",
-              freshness.stale
-                ? "font-semibold text-amber-600 dark:text-amber-400"
-                : "text-muted-foreground/70",
-            )}
-            title={`Data last refreshed ${freshness.absolute}`}
+            className="flex h-4 w-4 shrink-0 cursor-help items-center justify-center group-hover/widget:hidden"
+            title={`Data last refreshed ${freshness.absolute} (${freshness.relative})`}
           >
-            {freshness.relative}
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+            <span className="sr-only">Data refreshed {freshness.relative}</span>
           </span>
         )}
-        <div className="opacity-0 transition-opacity has-[[data-state=open]]:opacity-100 group-focus-within/widget:opacity-100 group-hover/widget:opacity-100">
+        {/* Floats over the end of the title rather than holding a place in
+            its row: hidden, it took the room four KPI titles needed at 800px
+            ("Coun…", "Life e…" — seen on 8080). */}
+        <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-md bg-[var(--bi-tile-bg,var(--card))] pl-2 opacity-0 transition-opacity has-[[data-state=open]]:opacity-100 group-focus-within/widget:opacity-100 group-hover/widget:opacity-100">
+          {freshness && (
+            <span
+              className={cn(
+                "shrink-0 cursor-help whitespace-nowrap text-[11px] tabular-nums",
+                freshness.stale ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+              )}
+              title={`Data last refreshed ${freshness.absolute}`}
+            >
+              {freshness.relative}
+            </span>
+          )}
           {actions}
         </div>
       </div>
       <div
         className={cn(
-          "min-h-0 flex-1 px-2 pb-2 transition-opacity",
+          "min-h-0 flex-1 px-3 pb-3 transition-opacity",
           hideTitle && "pt-2",
           busy && "opacity-40",
         )}
@@ -346,6 +344,7 @@ export function BiWidgetCard({
             chart={chart}
             rows={rows}
             fill
+            cardTitle={hideTitle ? undefined : title}
             onElementClick={onElementClick}
             onDrillChange={onDrillChange}
             selectedValue={selectedValue}

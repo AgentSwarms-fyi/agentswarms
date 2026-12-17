@@ -1,10 +1,11 @@
 // Formatting every list page shares (src/components/list/ListPage.tsx).
 
-/** "3 h ago", "2 d ago", "4 mo ago": short enough for a column. */
+/** "3 h ago", "2 d ago", "4 mo ago": short enough for a column. The spaces are
+ * non-breaking, so a narrow column never splits "11 d" from "ago". */
 export function ago(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return "—";
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (s < 60) return "just now";
+  if (s < 60) return "just\u00a0now";
   const units: [number, string][] = [
     [60, "min"],
     [60, "h"],
@@ -19,7 +20,7 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
     v /= units[i][0];
     unit = units[i][1];
   }
-  return `${Math.floor(v)} ${unit} ago`;
+  return `${Math.floor(v)}\u00a0${unit}\u00a0ago`;
 }
 
 /** The search every page does: case-blind, across the fields given. */
@@ -47,5 +48,5 @@ export function until(iso: string | null | undefined, now = Date.now()): string 
     v /= steps[i][0];
     unit = steps[i][1];
   }
-  return `in ${Math.floor(v)} ${unit}`;
+  return `in\u00a0${Math.floor(v)}\u00a0${unit}`;
 }

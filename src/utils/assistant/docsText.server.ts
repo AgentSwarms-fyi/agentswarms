@@ -56,7 +56,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Agent Builder",
   "id": "",
   "heading": "Agent Builder",
-  "text": "An agent is a model with a job: standing instructions, the knowledge and tools to do it, what it remembers, and the checks it works within. Agent Builder is where you create and change one. Build → Agent Builder. Each card is one agent; Guarded means it has guardrails on. Chat talks to it, Edit opens it at the General tab."
+  "text": "An agent is a model with a job: standing instructions, the knowledge and tools to do it, what it remembers, and the checks it works within. Agent Builder is where you create and change one. Build → Agent Builder. One row per agent; Guarded means it has guardrails on. Click a name to open it, or the chat button to talk to it."
  },
  {
   "route": "/docs/agents",
@@ -658,7 +658,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "BI Workspace",
   "id": "",
   "heading": "BI Workspace",
-  "text": "Dashboards built on the same catalog, prepared tables and metrics your agents use — so a chart and an agent answering about it cannot disagree. Open Analysis → BI Workspace. Dashboards live in workspaces and folders; each is a grid of resizable widgets you drag into place. The Projects tab lists the dashboards in the workspace and folder chosen on its left, searchable by name and description. Show them as a grid of thumbnails, to find one by how it looks, or as a list, to sort by status, views or when each changed; the choice is remembered in this browser. A project's menu (···) copies its public link, promotes it to a workspace, moves it, or deletes it. Analysis → BI Workspace, a project open. The badge at the top left says when the widgets last read their data."
+  "text": "Dashboards built on the same catalog, prepared tables and metrics your agents use — so a chart and an agent answering about it cannot disagree. Open Analysis → BI Workspace. Dashboards live in workspaces and folders; each is a grid of resizable widgets you drag into place. The Projects tab lists the dashboards in the workspace and folder chosen on its left, searchable by name and description. Show them as a grid of thumbnails, to find one by how it looks, or as a list, to sort by status, views or when each changed; the choice is remembered in this browser. A project's menu (···) copies its public link, promotes it to a workspace, moves it, or deletes it. Analysis → BI Workspace, a project open. The badge under its name says when the widgets last read their data. In a narrow window, the less-used toolbar buttons keep only their icons; point at one for its name."
  },
  {
   "route": "/docs/bi",
@@ -1323,14 +1323,21 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Choosing and styling visuals",
   "id": "design-canvas",
   "heading": "The canvas: always dark, a colour, a pattern",
-  "text": "Theme in the editor toolbar sets the page behind the widgets: Canvas: Follow the app (light or dark, as each viewer has it) or Always dark. Always dark keeps the dashboard dark for every viewer, with its widgets in dark colours too — the reader of a black race page should not get a white one because their app is light. Canvas colour: A colour behind everything: Black, White, Racing red, Gold, Grey, Charcoal, or any colour from the picker. Theme colour clears it. Pattern: Grid, Fine grid or Diagonal, drawn as faint lines in the colour beside them and tiled behind the widgets. A pattern replaces a background image, and an image replaces a pattern. Background image and font: As before: an image (compressed to 0.9 MB and kept with the dashboard) with fit and darken, and a dashboard font — now including Handwritten, from the handwriting fonts viewers' systems already have (nothing is downloaded)."
+  "text": "Theme in the editor toolbar opens three tabs, Tiles, Charts and Canvas, beside a preview that redraws as you change them. Canvas sets the page behind the widgets: Canvas: Follow the app (light or dark, as each viewer has it) or Always dark. Always dark keeps the dashboard dark for every viewer, with its widgets in dark colours too — the reader of a black race page should not get a white one because their app is light. Canvas colour: A colour behind everything: Black, White, Racing red, Gold, Grey, Charcoal, or any colour from the picker. Theme colour clears it. Pattern: Grid, Fine grid or Diagonal, drawn as faint lines in the colour beside them and tiled behind the widgets. A pattern replaces a background image, and an image replaces a pattern. Background image and font: As before: an image (compressed to 0.9 MB and kept with the dashboard) with fit and darken, and a dashboard font — now including Handwritten, from the handwriting fonts viewers' systems already have (nothing is downloaded)."
+ },
+ {
+  "route": "/docs/bi/visuals",
+  "page": "Choosing and styling visuals",
+  "id": "design-tiles",
+  "heading": "Tiles and charts: one look for every widget",
+  "text": "The Tiles and Charts tabs set how every widget on the dashboard looks, so a house style is one choice rather than one per widget. A widget's own Appearance (below) still wins where it sets something. Reset tiles and charts goes back to the defaults. Tile style: Flat (a hairline and the faintest shadow, the default), Raised (a soft shadow and no line), Outlined (a line and no shadow) or Borderless (the tile colour alone). Corners and spacing: Square, Soft or Round corners, and Tight, Even or Airy space between tiles. Tile colour: A fill for every tile. Text on it turns light or dark to suit, so a navy tile reads on a light page. Titles: Size (S, M, L), weight, left or centred, a colour, and an optional line under each title. Accent colour: The colour single-measure charts, sparklines and highlights draw in. Palette: The colours of charts with several series: Classic, Colour-blind safe, Vivid or Ocean. All but Classic are checked so that neighbouring series stay apart for colour-blind readers. Gridlines and KPI figures: Turn chart gridlines off for a cleaner page, and set KPI figures centred or left-aligned. Theme → Tiles on the Global Health Outcomes sample. The preview redraws as you choose; nothing changes on the dashboard until Save theme. These apply on screen: the editor, shared views, public links and embeds. A PDF keeps the standard tiles and the Classic palette."
  },
  {
   "route": "/docs/bi/visuals",
   "page": "Choosing and styling visuals",
   "id": "design-cards",
   "heading": "A widget's appearance",
-  "text": "Each widget's menu has Appearance: Accent colour — eight preset colours, six swatches and any colour from the picker. It colours the chart's primary series, card titles and the header icon. Card style — Default, Accent tint, Glass (over an image) or No card — sits on the canvas, which drops the frame so a title or a row of cards sits directly on the page. The frame shows faintly on hover, so the widget can still be found and moved. Hide the title — for a text block that is its own title. The menu stays reachable on hover, and a chart still shows its Partial badge, and its data age once stale. Title size (S, M, L, XL) and title colour. Editing a widget keeps all of this. Saving an edit used to reset it, because the editor rebuilt the widget from the fields it shows; the appearance and the Import/Direct choice are now carried over."
+  "text": "Each widget's menu has Appearance: Accent colour — eight preset colours, six swatches and any colour from the picker. It colours the chart's primary series and its highlights, over the dashboard's accent. Card style — Default, Accent tint, Glass (over an image) or No card — sits on the canvas, which drops the frame so a title or a row of cards sits directly on the page. The frame shows faintly on hover, so the widget can still be found and moved. Hide the title — for a text block that is its own title. The menu stays reachable on hover, and a chart still shows its Partial badge, and an amber dot once its data is stale. Title size (S, M, L, XL) and title colour. Editing a widget keeps all of this. Saving an edit used to reset it, because the editor rebuilt the widget from the fields it shows; the appearance and the Import/Direct choice are now carried over."
  },
  {
   "route": "/docs/bi/visuals",
@@ -2625,7 +2632,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "ETL Pipelines",
   "id": "",
   "heading": "ETL Pipelines",
-  "text": "Move data from APIs, databases, warehouses and files into destinations the Data Catalog, BI, the AI Analyst and agents can query. Build on a visual canvas, write Python, or generate it with AI — every run executes in the same sandboxed runtime with full logs and audit. Data engineering → ETL Pipelines. The dots are its recent runs. Changed since this run means the pipeline was edited after the run its status describes."
+  "text": "Move data from APIs, databases, warehouses and files into destinations the Data Catalog, BI, the AI Analyst and agents can query. Build on a visual canvas, write Python, or generate it with AI — every run executes in the same sandboxed runtime with full logs and audit. Data engineering → ETL Pipelines. Start from a blank pipeline or a pattern; New pipeline offers every pattern, a sixth (clickstream sessionization) among them."
  },
  {
   "route": "/docs/etl",
@@ -3535,7 +3542,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Knowledge Base",
   "id": "",
   "heading": "Knowledge Base",
-  "text": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies. Open Build → Knowledge Base. A collection is a named group of documents; agents attach to collections, not to individual files. Build → Knowledge Base. The banner names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
+  "text": "Collections of documents an agent can search by meaning and quote with citations. This is how you stop an agent inventing your policies. Open Build → Knowledge Base. A collection is a named group of documents; agents attach to collections, not to individual files. Build → Knowledge Base. The line above the list names the retrieval this server uses. Chunk text and permissions always stay in Postgres, so a document not yet embedded still answers by keyword."
  },
  {
   "route": "/docs/knowledge",
@@ -4459,7 +4466,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "ML Models",
   "id": "",
   "heading": "ML Models",
-  "text": "Train a model on a lakehouse table without writing code, keep every version with its metrics and the snapshot it learned from, score rows back into the lakehouse, let agents predict with it, and draw its forecasts on a dashboard — all on your own infrastructure. Data science → ML Models. Each card shows the metric its kind is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
+  "text": "Train a model on a lakehouse table without writing code, keep every version with its metrics and the snapshot it learned from, score rows back into the lakehouse, let agents predict with it, and draw its forecasts on a dashboard — all on your own infrastructure. Data science → ML Models. The score is the measure each task is judged by: silhouette for clustering, anomaly rate, F1 for classification, RMSE for a forecast."
  },
  {
   "route": "/docs/ml",
@@ -5173,7 +5180,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Developer workspace",
   "id": "",
   "heading": "Developer workspace",
-  "text": "Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account. Data science → Developer workspace. Samples are read-only: fork one to edit it. Your own notebooks are listed under My notebooks."
+  "text": "Python notebooks at /notebooks that execute on sandboxed server kernels — real CPython with pip and the agentic frameworks pre-installed. Start from read-only framework samples, or write your own and call models and knowledge bases through your account. Data science → Developer workspace. Your notebooks are under My notebooks; Samples are read-only, so fork one to edit it."
  },
  {
   "route": "/docs/notebooks",
@@ -5439,7 +5446,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Enterprise Ontology",
   "id": "",
   "heading": "Enterprise Ontology",
-  "text": "Describe the business once — the things it deals in, how they connect, what is measured, what must hold true and what may be changed — on top of your lakehouse tables. People, dashboards and agents then ask in business words and get governed answers. Analysis → Enterprise Ontology. Each card counts what the ontology defines and says whether it is published and whether its rules pass."
+  "text": "Describe the business once — the things it deals in, how they connect, what is measured, what must hold true and what may be changed — on top of your lakehouse tables. People, dashboards and agents then ask in business words and get governed answers. Analysis → Enterprise Ontology. Complete is how much of the model is described; Rules says whether its rules pass."
  },
  {
   "route": "/docs/ontology",
@@ -7000,7 +7007,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "SQL Models",
   "id": "",
   "heading": "SQL Models",
-  "text": "A model is one SELECT that becomes a lakehouse table. ref('other') names another model, which both declares the dependency and resolves to its table. A build walks the graph in dependency order, so a staging table is always rebuilt before the fact that reads it. Data engineering → SQL Models. Models are listed in the order they build; the dot beside each is the state of its last build."
+  "text": "A model is one SELECT that becomes a lakehouse table. ref('other') names another model, which both declares the dependency and resolves to its table. A build walks the graph in dependency order, so a staging table is always rebuilt before the fact that reads it. Data engineering → SQL Models. The dot is the state of each model's last build; edited means the model changed after it was built."
  },
  {
   "route": "/docs/sql-models",

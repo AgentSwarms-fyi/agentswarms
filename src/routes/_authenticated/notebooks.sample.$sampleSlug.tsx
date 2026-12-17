@@ -194,7 +194,7 @@ function SampleNotebookPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 lg:p-6">
+    <div className="w-full p-4 lg:p-6">
       {/* Header */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Sparkles className="h-5 w-5 shrink-0 text-primary" />

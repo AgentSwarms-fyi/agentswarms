@@ -50,9 +50,9 @@ function ModelsPage() {
 
       <Shot
         src="/docs-shots/models/providers.png"
-        alt="Integrations → LLM providers: cards for NVIDIA NIM and OpenRouter (both marked Free tier, OpenRouter connected), OpenAI, Anthropic, Google Gemini (connected) and Grok, each with Configure, and Disconnect once connected"
-        width={784}
-        height={558}
+        alt="The LLM providers tab: cards for NVIDIA NIM and OpenRouter (both marked Free tier, OpenRouter connected), OpenAI and Anthropic, each with Configure, and Disconnect once connected; the Integrations tabs run across the top"
+        width={726}
+        height={484}
         caption="Integrations → LLM providers. A connected provider's models appear in every model picker; the two free-tier cards are the quickest start."
       />
 

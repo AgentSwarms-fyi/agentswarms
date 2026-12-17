@@ -457,19 +457,27 @@ function SqlModelsPage() {
     {
       id: "built",
       header: "Last build",
-      width: "18%",
+      width: "9.5rem",
       sort: (a, b) => (a.last_run_at ?? "").localeCompare(b.last_run_at ?? ""),
       cell: (m) => {
         const state = modelBuildState(m);
+        // Two lines, the state then when: one line broke into four in a narrow column.
+        const [what, when] =
+          state === "edited"
+            ? ["edited", "not built since"]
+            : state === "never"
+              ? ["never built", null]
+              : [state, m.last_run_at ? ago(m.last_run_at) : null];
         return (
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <span className="flex items-start gap-2 text-muted-foreground">
             {/* In a flex box: the dot is a bare span, sized only as a flex item. */}
-            <StatusDot state={modelBuildState(m)} active={m.is_active} />
-            {state === "edited"
-              ? "edited · not built since"
-              : state === "never"
-                ? "never built"
-                : `${state}${m.last_run_at ? ` · ${ago(m.last_run_at)}` : ""}`}
+            <span className="flex h-5 items-center">
+              <StatusDot state={modelBuildState(m)} active={m.is_active} />
+            </span>
+            <span className="min-w-0 leading-5">
+              <span className="block text-foreground/80">{what}</span>
+              {when ? <span className="block text-xs">{when}</span> : null}
+            </span>
           </span>
         );
       },

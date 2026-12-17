@@ -152,7 +152,7 @@ function MlPage() {
     {
       id: "name",
       header: "Name",
-      width: "34%",
+      // No width: the name takes what the fixed columns leave.
       sort: (a, b) => a.name.localeCompare(b.name),
       cell: (m) => {
         const src = m.source as MlSource;
@@ -179,7 +179,7 @@ function MlPage() {
     {
       id: "task",
       header: "Task",
-      width: "14%",
+      width: "8.5rem",
       hideBelow: "md",
       sort: (a, b) => a.task.localeCompare(b.task),
       cell: (m) => <TaskBadge task={m.task} />,
@@ -187,7 +187,7 @@ function MlPage() {
     {
       id: "score",
       header: "Score",
-      width: "16%",
+      width: "7.5rem",
       hideBelow: "sm",
       cell: (m) => {
         const v = m.production ?? m.latest;
@@ -195,7 +195,9 @@ function MlPage() {
         const value = v ? ((v.metrics as Record<string, number | null>)?.[primary] ?? null) : null;
         if (!v) return <span className="text-muted-foreground">No version yet</span>;
         return (
-          <span className="flex items-baseline gap-1.5">
+          // The figure over its measure: side by side they ran into the stage
+          // column at 800px (seen on 8080).
+          <span className="flex flex-col leading-tight">
             <span
               className={cn(
                 "font-medium tabular-nums",
@@ -216,13 +218,13 @@ function MlPage() {
     {
       id: "stage",
       header: "Stage",
-      width: "14%",
+      width: "7.5rem",
       cell: (m) => {
         const v = m.production ?? m.latest;
         return m.live_job ? (
           <Chip label="training" style={JOB_STATUS_STYLE.running} pulse />
         ) : v ? (
-          <span className="flex items-center gap-1.5">
+          <span className="flex flex-col items-start gap-0.5">
             <StageChip stage={v.stage} status={v.status} />
             <span className="text-[11px] text-muted-foreground">v{v.version}</span>
           </span>
@@ -234,8 +236,8 @@ function MlPage() {
     {
       id: "updated",
       header: "Updated",
-      width: "12%",
-      hideBelow: "md",
+      width: "7.5rem",
+      hideBelow: "lg",
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
       cell: (m) => (
         <span

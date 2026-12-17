@@ -52,10 +52,10 @@ function SqlModelsDocsPage() {
 
       <Shot
         src="/docs-shots/sql-models/list.png"
-        alt="The SQL Models page: Build all and New model, six models listed in build order with a status dot each, and the Model, Build order and Builds tabs under them"
-        width={784}
-        height={556}
-        caption="Data engineering → SQL Models. Models are listed in the order they build; the dot beside each is the state of its last build."
+        alt="The SQL Models page: Build all and New model, the Models, Build order and Builds tabs, a search box, and a table of nine models with each one's kind (table, history, incremental or view), its last build — a coloured dot, built, edited or never built, and when — and its row count"
+        width={732}
+        height={728}
+        caption="Data engineering → SQL Models. The dot is the state of each model's last build; edited means the model changed after it was built."
       />
 
       <H2 id="what">What it is</H2>

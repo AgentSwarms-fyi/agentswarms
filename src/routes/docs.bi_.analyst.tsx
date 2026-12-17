@@ -52,9 +52,9 @@ function BiAnalystPage() {
 
       <Shot
         src="/docs-shots/bi/analyst.png"
-        alt="The AI Analyst: analysts on the left, each with its model, its data and the predictive models it may use; on the right the end of an answer, with its chart, its result table, Check passed, and Findings that name the assumption they rest on, with Mark verified, Flag as wrong and three suggested next questions"
-        width={800}
-        height={711}
+        alt="The AI Analyst: analysts on the left, each with its data; on the right the end of an answer, with its bar chart, its result table, Check passed, findings that say they rest on an assumption, Mark verified and Flag as wrong, and three questions to ask next"
+        width={736}
+        height={762}
         caption="Analysis → AI Analyst. Findings say when they rest on an assumption, and every step carries the result of its own check."
       />
 

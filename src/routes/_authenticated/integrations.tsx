@@ -94,7 +94,7 @@ type Integration = {
   is_active: boolean;
 };
 
-/** A group heading in the side list; hidden while the list runs sideways. */
+/** A group heading in the side list; hidden while the list wraps across the top. */
 const NAV_GROUP =
   "hidden px-2 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground first:pt-0 lg:block";
 /** One kind of integration in the side list. */
@@ -567,7 +567,7 @@ function IntegrationsPage() {
         >
           <TabsList
             aria-label="Kinds of integration"
-            className="h-auto w-full shrink-0 justify-start gap-0.5 overflow-x-auto bg-transparent p-0 lg:sticky lg:top-4 lg:w-52 lg:flex-col lg:items-stretch"
+            className="h-auto w-full shrink-0 flex-wrap justify-start gap-0.5 bg-transparent p-0 lg:sticky lg:top-4 lg:w-52 lg:flex-col lg:flex-nowrap lg:items-stretch"
           >
             <p className={NAV_GROUP}>Models</p>
             <TabsTrigger value="llm" className={NAV_ITEM}>

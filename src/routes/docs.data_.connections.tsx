@@ -56,8 +56,8 @@ function DataConnectionsPage() {
       <Shot
         src="/docs-shots/data/connections.png"
         alt="Integrations → Data sources: cards for PostgreSQL (connected, with Disconnect), MySQL, Microsoft SQL Server / Azure SQL, Oracle Database, Amazon Redshift and Snowflake, each saying how it connects"
-        width={784}
-        height={574}
+        width={726}
+        height={652}
         caption="Integrations → Data sources. Each card says how the connection is made: directly, over the warehouse's SQL API, or only from a Node deployment."
       />
 

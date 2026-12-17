@@ -4,7 +4,7 @@
 // decides the route.
 import { useMemo } from "react";
 
-import { PIE_COLORS, fmtBiValue, toBiNumber } from "@/components/bi/biChartData";
+import { SERIES_COLORS, fmtBiValue, toBiNumber } from "@/components/bi/biChartData";
 import { pinPath, roadPoints, stopsAlong } from "@/components/bi/biDrawHelpers";
 import type { ChartSpec } from "@/lib/biAgent";
 import { hexColor } from "@/lib/biDashboards";
@@ -29,7 +29,7 @@ export function BiJourney({
       value: toBiNumber(r[chart.valueField]),
       color:
         (chart.colorField ? hexColor(r[chart.colorField]) : undefined) ??
-        PIE_COLORS[i % PIE_COLORS.length],
+        SERIES_COLORS[i % SERIES_COLORS.length],
     }));
     const at = stopsAlong(road, items.length);
     return items.map((it, i) => ({ ...it, at: at[i] }));

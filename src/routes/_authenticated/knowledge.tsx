@@ -435,7 +435,7 @@ function KnowledgePage() {
     {
       id: "created",
       header: "Created",
-      width: "16%",
+      width: "7.5rem",
       hideBelow: "md",
       sort: (a, b) => a.created_at.localeCompare(b.created_at),
       cell: (base) => <span className="text-muted-foreground">{ago(base.created_at)}</span>,

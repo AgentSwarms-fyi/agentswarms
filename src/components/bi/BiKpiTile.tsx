@@ -26,6 +26,7 @@ export function BiKpiTile({
   large = false,
   fill = false,
   queryColumns,
+  cardTitle,
 }: {
   chart: KpiSpec;
   rows: Record<string, unknown>[];
@@ -33,35 +34,48 @@ export function BiKpiTile({
   fill?: boolean;
   /** What the widget's query says each column is (R573); periods combine by it (R574). */
   queryColumns?: QueryColumns;
+  /** The card's own title: a label that only repeats it is left out. */
+  cardTitle?: string;
 }) {
   const gradientId = useId().replace(/:/g, "");
   const fmt = (v: unknown) => fmtBiValue(v, chart);
   const f = useMemo(() => kpiFigures(chart, rows, queryColumns), [chart, rows, queryColumns]);
   const centered = large || fill;
   const change = f.change;
+  // "Total revenue" over "TOTAL REVENUE" said the same thing twice (2026-12-17).
+  const sameWords = (a: string, b: string) =>
+    a
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, " ") ===
+    b
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, " ");
+  const showLabel = !cardTitle || !sameWords(f.label, cardTitle);
 
   return (
     <div
-      className={`flex flex-col ${
+      className={`bi-kpi flex flex-col ${
         centered ? "h-full w-full items-center justify-center py-2" : "items-start py-3"
       }`}
     >
+      {showLabel && (
+        <span
+          className={`mb-1 font-medium text-muted-foreground ${large ? "text-base" : "text-xs"}`}
+        >
+          {f.label}
+        </span>
+      )}
       <span
-        className={`font-medium uppercase tracking-widest text-muted-foreground ${
-          large ? "text-sm" : "text-[10px]"
-        }`}
-      >
-        {f.label}
-      </span>
-      <span
-        className={`mt-1 font-semibold tracking-tight text-foreground tabular-nums ${
-          large ? "text-7xl" : fill ? "text-4xl" : "text-3xl"
+        className={`font-semibold leading-none tracking-tight text-foreground tabular-nums ${
+          large ? "text-7xl" : fill ? "text-[2.5rem]" : "text-3xl"
         }`}
       >
         {f.value}
       </span>
       {f.period && (
-        <span className={`mt-0.5 text-muted-foreground ${large ? "text-sm" : "text-[11px]"}`}>
+        <span className={`mt-1.5 text-muted-foreground ${large ? "text-sm" : "text-xs"}`}>
           {f.period}
         </span>
       )}

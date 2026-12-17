@@ -309,7 +309,7 @@ function MonitoringPage() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8">
+    <main className="w-full px-4 py-6 md:px-8">
       <MonitoringHeader
         current={tab}
         description={TAB_DESCRIPTIONS[tab]}

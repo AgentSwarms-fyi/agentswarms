@@ -249,7 +249,7 @@ function EvaluationsPage() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8">
+    <main className="w-full px-4 py-6 md:px-8">
       <PageHeader
         className="mb-5"
         title="Evaluations"

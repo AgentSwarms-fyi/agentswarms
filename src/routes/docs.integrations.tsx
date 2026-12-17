@@ -144,9 +144,9 @@ function IntegrationsDoc() {
 
       <Shot
         src="/docs-shots/models/providers.png"
-        alt="The LLM providers tab: cards for NVIDIA NIM and OpenRouter (both marked Free tier, OpenRouter connected), OpenAI, Anthropic, Google Gemini (connected) and Grok, each with Configure, and Disconnect once connected"
-        width={784}
-        height={558}
+        alt="The LLM providers tab: cards for NVIDIA NIM and OpenRouter (both marked Free tier, OpenRouter connected), OpenAI and Anthropic, each with Configure, and Disconnect once connected; the Integrations tabs run across the top"
+        width={726}
+        height={484}
         caption="The LLM providers tab, first of the Integrations tabs. Configure opens the provider's key form; Connected means a key is saved for it."
       />
 
@@ -159,8 +159,8 @@ function IntegrationsDoc() {
       <Shot
         src="/docs-shots/gateway/settings.png"
         alt="The LLM gateway tab: the two routing modes explained, Gateway provider set to LiteLLM, the Gateway base URL field, the Gateway API key picked from Secrets, and the Enable gateway switch, off"
-        width={532}
-        height={508}
+        width={726}
+        height={620}
         caption="Integrations → LLM gateway. The key comes from Secrets and is sent only to the base URL above; Enable gateway checks the gateway before it turns on."
       />
       <Table
@@ -651,9 +651,9 @@ function IntegrationsDoc() {
 
       <Shot
         src="/docs-shots/integrations/apps.png"
-        alt="Integrations → Apps: cards for Google Sheets, Stripe, Shopify, HubSpot, Salesforce (connected) and Jira, each saying what it syncs into datasets, with a Connect button"
-        width={784}
-        height={558}
+        alt="Integrations → Apps: cards for Google Sheets, Stripe, Shopify, HubSpot, Salesforce (connected, with Add another and Disconnect) and Jira, each saying what it syncs into datasets"
+        width={726}
+        height={662}
         caption="Integrations → Apps. An app connection syncs its records into datasets you can query, chart and give to agents."
       />
       <Table

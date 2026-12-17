@@ -351,7 +351,7 @@ function PromptsPage() {
     {
       id: "updated",
       header: "Updated",
-      width: "11%",
+      width: "7.5rem",
       hideBelow: "md",
       sort: (a, b) => (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
       cell: (p) => (
