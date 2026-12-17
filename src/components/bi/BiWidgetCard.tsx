@@ -162,7 +162,8 @@ export function BiWidgetCard({
       <div
         className={cn(
           "flex shrink-0 items-center gap-2 px-4 pt-1.5",
-          !hideTitle && "bi-tile-head @container/head",
+          !hideTitle && "bi-tile-head",
+          !hideTitle && "@container/head",
           hideTitle
             ? "absolute right-0 top-0 z-10 h-9"
             : titleSize === "xl"

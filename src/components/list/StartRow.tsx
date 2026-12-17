@@ -26,6 +26,9 @@ const SHOWN_FROM = ["flex", "hidden @md:flex", "hidden @3xl:flex", "hidden @6xl:
 export function StartRow({ items, label = "Start" }: { items: StartItem[]; label?: string }) {
   const gallery = items.length > SHOWN_FROM.length;
   const cols = gallery ? 3 : items.length;
+  // Where each tile shows from: a layout rule, not a state, so it is worked
+  // out here rather than as a condition in the tile's class.
+  const shown = gallery ? items.map(() => "flex") : SHOWN_FROM;
   return (
     <section aria-label={label} className="@container space-y-3">
       <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -45,7 +48,7 @@ export function StartRow({ items, label = "Start" }: { items: StartItem[]; label
             type="button"
             onClick={it.onClick}
             className={cn(
-              gallery ? "flex" : SHOWN_FROM[i],
+              shown[i],
               "group items-center gap-4 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
             )}
           >

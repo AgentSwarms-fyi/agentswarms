@@ -319,10 +319,10 @@ export function ListTable<T>({
                     {c.sort ? (
                       <button
                         type="button"
-                        className={cn(
-                          "inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground",
-                          c.align === "right" && "flex-row-reverse",
-                        )}
+                        // A right-aligned column puts its arrow before the
+                        // words, so the arrow sits by the figures' edge.
+                        data-align={c.align}
+                        className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground data-[align=right]:flex-row-reverse"
                         onClick={() =>
                           setSort(
                             sort?.id === c.id
