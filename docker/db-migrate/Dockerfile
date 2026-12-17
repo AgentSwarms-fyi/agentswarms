@@ -18,7 +18,7 @@
 # whole server for a task that needs psql: 443 MB measured, which a deploy
 # pulls for every rollout. Pinned by digest, as every base here is (R406);
 # Alpine 3.24.3, released 2026-10-23.
-FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # psql 17 reads PostgreSQL 15, 16 and 17 servers. ca-certificates, so
 # sslrootcert=system can verify a database whose certificate a public CA
