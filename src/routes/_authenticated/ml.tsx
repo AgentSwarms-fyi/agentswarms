@@ -284,7 +284,7 @@ function MlPage() {
         filters={
           <>
             <Select value={task} onValueChange={(v) => setTask(v as "all" | MlTask)}>
-              <SelectTrigger aria-label="Task" className="h-8 w-[170px] text-[13px]">
+              <SelectTrigger aria-label="Task" className="h-10 w-[170px] bg-card shadow-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

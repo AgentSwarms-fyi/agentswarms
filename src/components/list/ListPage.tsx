@@ -3,19 +3,25 @@
 //
 //   <PageHeader title meta={<TitleCount>} description actions />  (as every page)
 //   <ListTabs />        the page's sections: All, Owned by me, Shared with me…
-//   <ListToolbar />     one row: filters, search, a few selects
-//   <ListTable />       a dense table: the name first (a link), a few signals,
-//                       usage, owner, updated, then the row's own actions
+//   <ListToolbar />     one row: a search, then a few filters and switches
+//   <ListTable />       the name first (a link), a few facts, the owner, the
+//                       date, then the row's own actions
 //
 // A list shows only what helps someone choose; the rest is one click away, on
 // the thing's own page. Builders and editors open from the list, never beside
 // it. Rows are a table, not cards: dense lists read faster in rows, and the
 // eye finds the same column in the same place on every page.
+//
+// The surface matches the Sheets gallery (the user's bar, 2026-12-17): the
+// table is a card on the page, with a hairline border and a soft shadow; the
+// search is the toolbar's main control, with "/" to reach it; each name has a
+// small tile, as each workbook has its thumbnail.
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
+import { identityHue } from "@/lib/identityHue";
 import { cn } from "@/lib/utils";
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
@@ -41,7 +47,7 @@ export function ListTabs({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex gap-5 border-b border-border", className)}
+      className={cn("flex gap-6 overflow-x-auto border-b border-border", className)}
     >
       {tabs.map((t) => {
         const on = t.id === value;
@@ -53,15 +59,22 @@ export function ListTabs({
             aria-selected={on}
             onClick={() => onChange(t.id)}
             className={cn(
-              "-mb-px border-b-2 px-0.5 pb-2 pt-1 text-[13px] transition-colors",
+              "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-0.5 pb-2.5 pt-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on
-                ? "border-foreground font-medium text-foreground"
+                ? "border-primary font-medium text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {t.label}
             {t.count !== undefined ? (
-              <span className="ml-1.5 tabular-nums text-muted-foreground">{t.count}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-px text-[11px] font-medium tabular-nums",
+                  on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+                )}
+              >
+                {t.count}
+              </span>
             ) : null}
           </button>
         );
@@ -72,6 +85,14 @@ export function ListTabs({
 
 // ── Toolbar ─────────────────────────────────────────────────────────────────
 
+/** Typing here means "/" is text, not a request for the search box. */
+function typingSomewhere(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+}
+
 export function ListToolbar({
   search,
   onSearch,
@@ -80,23 +101,40 @@ export function ListToolbar({
   onFiltersClick,
   filtersActive,
   end,
+  count,
   className,
 }: {
   search: string;
   onSearch: (q: string) => void;
   /** Says what the search looks in: "Search by name, description or model". */
   placeholder: string;
-  /** A few selects or toggles, after the search box. */
+  /** A few selects or toggles, to the right of the search. */
   filters?: ReactNode;
   /** When given, a filter button leads the row (for a page with more filters than fit). */
   onFiltersClick?: () => void;
   filtersActive?: boolean;
-  /** Right-aligned: a view switch, an export. */
+  /** Right-aligned, last: a view switch, an export. */
   end?: ReactNode;
+  /** Beside the search: "12 agents", "3 of 12 agents". */
+  count?: ReactNode;
   className?: string;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+  // "/" reaches the search from anywhere on the page, as in the Sheets gallery.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typingSomewhere(e.target)) return;
+      if (document.querySelector("[role=dialog]")) return;
+      e.preventDefault();
+      ref.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
       {onFiltersClick ? (
         <button
           type="button"
@@ -104,28 +142,61 @@ export function ListToolbar({
           aria-pressed={filtersActive}
           onClick={onFiltersClick}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+            "inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground",
             filtersActive && "border-foreground/40 text-foreground",
           )}
         >
           <SlidersHorizontal className="h-4 w-4" />
         </button>
       ) : null}
-      <div className="relative min-w-[12rem] flex-1">
+      <div className="relative min-w-[14rem] max-w-xl flex-1">
         <Search
-          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
         <Input
+          ref={ref}
           value={search}
           onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && search) {
+              e.preventDefault();
+              onSearch("");
+            }
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-8 pl-8 text-[13px]"
+          className="h-10 rounded-lg bg-card pl-9 pr-10 shadow-sm"
         />
+        {search ? (
+          <button
+            type="button"
+            onClick={() => {
+              onSearch("");
+              ref.current?.focus();
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Clear search"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : (
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1.5 font-mono text-[11px] text-muted-foreground sm:block">
+            /
+          </kbd>
+        )}
       </div>
-      {filters}
-      {end ? <div className="ml-auto flex items-center gap-2">{end}</div> : null}
+      {count !== undefined && count !== null ? (
+        <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+          {count}
+        </p>
+      ) : null}
+      {filters || end ? (
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {filters}
+          {end}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -151,6 +222,9 @@ const HIDE: Record<NonNullable<ListColumn<unknown>["hideBelow"]>, string> = {
   lg: "hidden lg:table-cell",
 };
 
+/** The table's card: what every list sits on. */
+const SURFACE = "overflow-hidden rounded-xl border border-border bg-card shadow-sm";
+
 export function ListTable<T>({
   rows,
   columns,
@@ -162,7 +236,7 @@ export function ListTable<T>({
   footer,
   label,
   defaultSort,
-  actionsWidth = "6.5rem",
+  actionsWidth = "7rem",
   className,
 }: {
   rows: T[];
@@ -194,17 +268,18 @@ export function ListTable<T>({
 
   if (loading)
     return (
-      <div
-        className={cn("overflow-hidden rounded-lg border border-border", className)}
-        aria-busy="true"
-      >
+      <div className={cn(SURFACE, className)} aria-busy="true">
+        <div className="h-10 border-b border-border" />
         {[0, 1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="flex items-center gap-3 border-b border-border px-3 py-3 last:border-0"
+            className="flex items-center gap-3 border-b border-border px-4 py-3.5 last:border-0"
           >
-            <div className="h-4 w-4 animate-pulse rounded bg-muted" />
-            <div className="h-3.5 w-1/3 animate-pulse rounded bg-muted" />
+            <div className="h-8 w-8 animate-pulse rounded-lg bg-muted" />
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-48 animate-pulse rounded bg-muted" />
+              <div className="h-3 w-32 animate-pulse rounded bg-muted/70" />
+            </div>
             <div className="ml-auto h-3.5 w-16 animate-pulse rounded bg-muted" />
           </div>
         ))}
@@ -213,8 +288,8 @@ export function ListTable<T>({
 
   return (
     <div className={className}>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full table-fixed border-collapse text-[13px]" aria-label={label}>
+      <div className={cn(SURFACE, "overflow-x-auto")}>
+        <table className="w-full table-fixed border-collapse text-sm" aria-label={label}>
           <colgroup>
             {columns.map((c) => (
               <col key={c.id} style={c.width ? { width: c.width } : undefined} />
@@ -222,7 +297,7 @@ export function ListTable<T>({
             {actions ? <col style={{ width: actionsWidth }} /> : null}
           </colgroup>
           <thead>
-            <tr className="border-b border-border bg-muted/30">
+            <tr className="border-b border-border">
               {columns.map((c) => {
                 const dir = sort?.id === c.id ? sort.dir : null;
                 return (
@@ -233,7 +308,7 @@ export function ListTable<T>({
                       dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined
                     }
                     className={cn(
-                      "px-3 py-2 text-left text-xs font-medium text-muted-foreground",
+                      "px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground",
                       c.align === "right" && "text-right",
                       c.hideBelow && HIDE[c.hideBelow],
                     )}
@@ -242,7 +317,7 @@ export function ListTable<T>({
                       <button
                         type="button"
                         className={cn(
-                          "inline-flex items-center gap-1 hover:text-foreground",
+                          "inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground",
                           c.align === "right" && "flex-row-reverse",
                         )}
                         onClick={() =>
@@ -267,7 +342,7 @@ export function ListTable<T>({
                 );
               })}
               {actions ? (
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className="px-3 py-2.5">
                   <span className="sr-only">Actions</span>
                 </th>
               ) : null}
@@ -277,13 +352,13 @@ export function ListTable<T>({
             {sorted.map((row) => (
               <tr
                 key={rowKey(row)}
-                className="group border-b border-border last:border-0 hover:bg-muted/40"
+                className="group/star border-b border-border/70 transition-colors last:border-0 hover:bg-muted/40"
               >
                 {columns.map((c) => (
                   <td
                     key={c.id}
                     className={cn(
-                      "px-3 py-2.5 align-middle",
+                      "px-4 py-3 align-middle",
                       c.align === "right" && "text-right tabular-nums",
                       c.hideBelow && HIDE[c.hideBelow],
                     )}
@@ -292,7 +367,7 @@ export function ListTable<T>({
                   </td>
                 ))}
                 {actions ? (
-                  <td className="px-2 py-1.5 text-right align-middle">
+                  <td className="px-3 py-2 text-right align-middle">
                     <div className="flex items-center justify-end gap-0.5">{actions(row)}</div>
                   </td>
                 ) : null}
@@ -300,16 +375,16 @@ export function ListTable<T>({
             ))}
           </tbody>
         </table>
-        {rows.length === 0 ? <div className="px-4 py-10">{noMatch ?? empty}</div> : null}
+        {rows.length === 0 ? <div className="px-4 py-12">{noMatch ?? empty}</div> : null}
       </div>
-      {footer ? <p className="mt-2 text-xs text-muted-foreground">{footer}</p> : null}
+      {footer ? <p className="mt-2.5 px-1 text-xs text-muted-foreground">{footer}</p> : null}
     </div>
   );
 }
 
 // ── Cells every page uses ───────────────────────────────────────────────────
 
-/** The first column: an icon, the name as the way in, a one-line description. */
+/** The first column: a small tile, the name as the way in, a one-line description. */
 export function NameCell({
   icon,
   name,
@@ -326,9 +401,19 @@ export function NameCell({
   badge?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-3">
       {icon ? (
-        <span className="shrink-0 text-muted-foreground [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+        // Tinted from the name, as IdentityTile does on cards: twenty rows
+        // are told apart at a glance, and a name keeps its colour everywhere.
+        <span
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg [&_svg]:h-4 [&_svg]:w-4",
+            identityHue(name),
+          )}
+          aria-hidden
+        >
+          {icon}
+        </span>
       ) : null}
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -338,7 +423,7 @@ export function NameCell({
           {badge}
         </div>
         {description ? (
-          <p className="truncate text-xs text-muted-foreground">{description}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
     </div>
@@ -350,7 +435,7 @@ export function Chip({ children, mono }: { children: ReactNode; mono?: boolean }
   return (
     <span
       className={cn(
-        "inline-block max-w-full truncate rounded-full bg-muted px-2 py-0.5 align-middle text-[11px] text-muted-foreground",
+        "inline-block max-w-full truncate rounded-full border border-border bg-muted/60 px-2 py-0.5 align-middle text-[11px] text-muted-foreground",
         mono && "font-mono",
       )}
     >

@@ -407,12 +407,7 @@ function SqlModelsPage() {
       sort: (a, b) => a.name.localeCompare(b.name),
       cell: (m) => (
         <NameCell
-          icon={
-            // A flex box: the dot is a bare span, sized only as a flex item.
-            <span className="flex h-4 w-4 items-center justify-center">
-              <StatusDot state={modelBuildState(m)} active={m.is_active} />
-            </span>
-          }
+          icon={<Table2 />}
           name={m.name}
           description={m.description}
           badge={
@@ -467,7 +462,9 @@ function SqlModelsPage() {
       cell: (m) => {
         const state = modelBuildState(m);
         return (
-          <span className="text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            {/* In a flex box: the dot is a bare span, sized only as a flex item. */}
+            <StatusDot state={modelBuildState(m)} active={m.is_active} />
             {state === "edited"
               ? "edited · not built since"
               : state === "never"

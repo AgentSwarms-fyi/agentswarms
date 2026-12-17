@@ -5,8 +5,6 @@ import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
 
 import { PageHeader } from "@/components/PageHeader";
 
-import { useObjectMarks } from "@/hooks/use-object-marks";
-
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 
 // Own projects open in the editor; projects shared via IAM group grants open
@@ -61,6 +59,15 @@ import { DataPrepTab } from "@/components/bi/DataPrepTab";
 import { ReportsTab } from "@/components/bi/ReportsTab";
 
 import { BiProjectList, type BiProjectView } from "@/components/bi/BiProjectList";
+import { BiStart } from "@/components/bi/BiStart";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { ListToolbar } from "@/components/list/ListPage";
 
@@ -135,10 +142,36 @@ export const Route = createFileRoute("/_authenticated/bi")({
 
 /** Where the projects' grid-or-list choice is kept. */
 const PROJECT_VIEW_KEY = "agentswarms.bi.projectView";
+/** And their order. */
+const PROJECT_SORT_KEY = "agentswarms.bi.projectSort";
+
+type Whose = "all" | "mine" | "shared";
+type ProjectSort = "edited" | "name" | "views" | "viewed";
+const PROJECT_SORTS: {
+  value: ProjectSort;
+  label: string;
+  compare: (a: BiDashboardRow, b: BiDashboardRow) => number;
+}[] = [
+  {
+    value: "edited",
+    label: "Recently edited",
+    compare: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  },
+  {
+    value: "viewed",
+    label: "Recently viewed",
+    compare: (a, b) => (b.last_viewed_at ?? "").localeCompare(a.last_viewed_at ?? ""),
+  },
+  {
+    value: "views",
+    label: "Most viewed",
+    compare: (a, b) => (b.view_count ?? 0) - (a.view_count ?? 0),
+  },
+  { value: "name", label: "Name", compare: (a, b) => a.name.localeCompare(b.name) },
+];
 
 function BiWorkspacePage() {
   const { user } = useAuth();
-  const { isStarred } = useObjectMarks();
   const isAdmin = useIsSuperadmin();
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
@@ -154,6 +187,24 @@ function BiWorkspacePage() {
       // No storage: the grid it is.
     }
   }, []);
+  const [whose, setWhose] = useState<Whose>("all");
+  const [projectSort, setProjectSort] = useState<ProjectSort>("edited");
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(PROJECT_SORT_KEY);
+      if (PROJECT_SORTS.some((o) => o.value === v)) setProjectSort(v as ProjectSort);
+    } catch {
+      // No storage: most recently edited first.
+    }
+  }, []);
+  const chooseProjectSort = (v: ProjectSort) => {
+    setProjectSort(v);
+    try {
+      window.localStorage.setItem(PROJECT_SORT_KEY, v);
+    } catch {
+      // A browser that refuses storage still sorts; it just forgets.
+    }
+  };
   const chooseProjectView = (v: BiProjectView) => {
     setProjectView(v);
     try {
@@ -326,12 +377,18 @@ function BiWorkspacePage() {
     "dashboard",
     visibleDashboards.map((d) => d.id),
   );
-  const shownDashboards = visibleDashboards.filter(
-    (d) => favourites.keep(d.id) && matches(projectQuery, d.name, d.description),
-  );
+  const sharedCount = visibleDashboards.filter((d) => d.user_id !== user?.id).length;
+  const shownDashboards = visibleDashboards
+    .filter(
+      (d) =>
+        favourites.keep(d.id) &&
+        matches(projectQuery, d.name, d.description) &&
+        (whose === "all" || (whose === "mine") === (d.user_id === user?.id)),
+    )
+    .sort(PROJECT_SORTS.find((o) => o.value === projectSort)?.compare ?? (() => 0));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-8 p-4 sm:p-6 lg:p-8">
       <PageHeader
         title="BI Workspace"
         description="Build dashboards and reports from your datasets and warehouses, then publish them with a link or share them with groups."
@@ -347,6 +404,15 @@ function BiWorkspacePage() {
             </Button>
           </>
         }
+      />
+
+      <BiStart
+        onDashboard={() => setCreateOpen(true)}
+        onReport={() => {
+          setTab("reports");
+          setNewReport(true);
+        }}
+        onPrep={() => setTab("prep")}
       />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as BiTab)}>
@@ -519,43 +585,86 @@ function BiWorkspacePage() {
                   <ListToolbar
                     search={projectQuery}
                     onSearch={setProjectQuery}
-                    placeholder="Search projects"
-                    filters={<FavouritesFilter filter={favourites} />}
-                    end={
-                      <div
-                        role="radiogroup"
-                        aria-label="Show projects as"
-                        className="flex rounded-md border border-border p-0.5"
-                      >
-                        {(
-                          [
-                            ["grid", "Grid", LayoutGrid],
-                            ["list", "List", List],
-                          ] as const
-                        ).map(([v, label, Icon]) => (
-                          <button
-                            key={v}
-                            type="button"
-                            role="radio"
-                            aria-checked={projectView === v}
-                            aria-label={label}
-                            title={label}
-                            onClick={() => chooseProjectView(v)}
-                            className={cn(
-                              "rounded px-1.5 py-1 text-muted-foreground transition-colors hover:text-foreground",
-                              projectView === v && "bg-muted text-foreground",
-                            )}
+                    placeholder="Search projects by name or description"
+                    count={
+                      dashboards === null
+                        ? null
+                        : shownDashboards.length === visibleDashboards.length
+                          ? `${visibleDashboards.length} project${visibleDashboards.length === 1 ? "" : "s"}`
+                          : `${shownDashboards.length} of ${visibleDashboards.length} projects`
+                    }
+                    filters={
+                      <>
+                        <FavouritesFilter filter={favourites} />
+                        {sharedCount > 0 && (
+                          <ToggleGroup
+                            type="single"
+                            value={whose}
+                            onValueChange={(v) => v && setWhose(v as Whose)}
+                            className="rounded-lg border border-border bg-card p-0.5 shadow-sm"
+                            aria-label="Whose projects"
                           >
-                            <Icon className="h-3.5 w-3.5" />
-                          </button>
-                        ))}
-                      </div>
+                            <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
+                              All
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="mine" className="h-8 px-2.5 text-xs">
+                              Mine
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="shared" className="h-8 px-2.5 text-xs">
+                              Shared with me ({sharedCount})
+                            </ToggleGroupItem>
+                          </ToggleGroup>
+                        )}
+                        <Select
+                          value={projectSort}
+                          onValueChange={(v) => chooseProjectSort(v as ProjectSort)}
+                        >
+                          <SelectTrigger
+                            className="h-10 w-[170px] bg-card shadow-sm"
+                            aria-label="Sort projects"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            {PROJECT_SORTS.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </>
+                    }
+                    end={
+                      <ToggleGroup
+                        type="single"
+                        value={projectView}
+                        onValueChange={(v) => v && chooseProjectView(v as BiProjectView)}
+                        className="rounded-lg border border-border bg-card p-0.5 shadow-sm"
+                        aria-label="Show projects as"
+                      >
+                        <ToggleGroupItem value="grid" aria-label="Grid" className="h-8 w-8 p-0">
+                          <LayoutGrid className="h-4 w-4" />
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="list" aria-label="List" className="h-8 w-8 p-0">
+                          <List className="h-4 w-4" />
+                        </ToggleGroupItem>
+                      </ToggleGroup>
                     }
                   />
                   {dashboards === null ? (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
-                      {[0, 1, 2].map((i) => (
-                        <Skeleton key={i} className="h-48 rounded-lg" />
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className="overflow-hidden rounded-xl border border-border bg-card"
+                        >
+                          <Skeleton className="aspect-[16/9] rounded-none" />
+                          <div className="space-y-2 p-4">
+                            <Skeleton className="h-4 w-2/3" />
+                            <Skeleton className="h-3 w-1/2" />
+                          </div>
+                        </div>
                       ))}
                     </div>
                   ) : shownDashboards.length === 0 ? (
@@ -569,7 +678,6 @@ function BiWorkspacePage() {
                       userId={user?.id}
                       canPromote={workspaces.length > 0}
                       copiedId={copiedId}
-                      isStarred={(id) => isStarred("dashboard", id)}
                       onCopyLink={copyLink}
                       onPromote={setPromoteTarget}
                       onMove={setMoveTarget}

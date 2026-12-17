@@ -396,7 +396,7 @@ function PromptsPage() {
                 value={category}
                 onValueChange={(v) => setCategory(v as PromptCategory | "all")}
               >
-                <SelectTrigger aria-label="Category" className="h-8 w-[190px] text-[13px]">
+                <SelectTrigger aria-label="Category" className="h-10 w-[190px] bg-card shadow-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

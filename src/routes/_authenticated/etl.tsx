@@ -8,6 +8,7 @@
 // provider+model picker, so IAM model rules apply here exactly as in BI.
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { PageHeader } from "@/components/PageHeader";
+import { BlankArt, FlowArt, StartRow } from "@/components/list/StartRow";
 import {
   Chip,
   ListTable,
@@ -486,7 +487,7 @@ function EtlPage() {
       />
 
       {/* ── Health: one quiet strip, not seven cards (2026-12-17). ── */}
-      <dl className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg border border-border px-5 py-3">
+      <dl className="flex flex-wrap gap-x-10 gap-y-3 rounded-xl border border-border bg-card px-5 py-3 shadow-sm">
         <StatCard label="Pipelines" value={data ? String(data.pipelines.length) : "—"} />
         <StatCard
           label="Scheduled"
@@ -527,6 +528,35 @@ function EtlPage() {
           hint="sandbox time across pipelines"
         />
       </dl>
+
+      <StartRow
+        items={[
+          {
+            id: "blank",
+            title: "Blank pipeline",
+            detail: "On the canvas, in Python, or drafted by a model from a brief",
+            art: <BlankArt />,
+            onClick: () => setCreating(true),
+          },
+          ...["medallion", "watermark"].flatMap((id) => {
+            const t = ETL_TEMPLATES.find((x) => x.id === id);
+            return t
+              ? [
+                  {
+                    id: t.id,
+                    title: t.name,
+                    detail: t.description,
+                    art: <FlowArt />,
+                    onClick: () => {
+                      setCreatingFrom(t.id);
+                      setCreating(true);
+                    },
+                  },
+                ]
+              : [];
+          }),
+        ]}
+      />
 
       <ListTabs
         label="Pipelines or their runs"

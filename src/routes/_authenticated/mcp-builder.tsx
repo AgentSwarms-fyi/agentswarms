@@ -14,6 +14,7 @@ import { Flame, Globe, Loader2, Plug, Plus, Trash2, Wrench } from "lucide-react"
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/PageHeader";
+import { BlankArt, CodeArt, StartRow } from "@/components/list/StartRow";
 
 import {
   ListTable,
@@ -290,6 +291,18 @@ function McpBuilderPage() {
         />
       ) : (
         <>
+          <StartRow
+            items={MCP_TEMPLATES.map((t, i) => ({
+              id: t.id,
+              title: t.title,
+              detail: t.tagline,
+              art: i === 0 ? <BlankArt /> : <CodeArt />,
+              onClick: () => {
+                setTemplate(t.id);
+                setNewOpen(true);
+              },
+            }))}
+          />
           <ListToolbar
             search={query}
             onSearch={setQuery}

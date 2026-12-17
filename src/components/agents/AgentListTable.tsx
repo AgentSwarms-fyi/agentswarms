@@ -36,12 +36,12 @@ import { providerLabel, toolCount } from "@/lib/agentListFacts";
 /** An agent as the page reads it: `select("*")` brings its owner and dates too. */
 export type AgentRow = Agent & { user_id?: string; updated_at?: string; created_at?: string };
 
+/** One thing the agent does, said in a word beside its icon. */
 function Signal({ title, children }: { title: string; children: ReactNode }) {
   return (
     <span
       title={title}
-      aria-label={title}
-      className="inline-flex items-center text-muted-foreground"
+      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] text-muted-foreground [&_svg]:h-3 [&_svg]:w-3"
     >
       {children}
     </span>
@@ -77,7 +77,7 @@ export function AgentListTable({
     {
       id: "name",
       header: "Name",
-      width: "38%",
+      width: "33%",
       sort: (a, b) => a.name.localeCompare(b.name),
       cell: (a) => (
         <NameCell
@@ -116,28 +116,33 @@ export function AgentListTable({
     {
       id: "signals",
       header: "Signals",
-      width: "13%",
+      width: "20%",
       hideBelow: "md",
       cell: (a) => {
         const tools = toolCount(a.tools);
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             {/* "Guarded" when the enforcer would act on its guardrails (agentGuarded.ts). */}
             {agentIsGuarded(a.tools) ? (
               <Signal title="Guardrails on">
-                <Shield className="h-3.5 w-3.5" />
+                <Shield /> Guarded
               </Signal>
             ) : null}
             {a.knowledge_base_id ? (
               <Signal title="Answers from a knowledge base">
-                <Database className="h-3.5 w-3.5" />
+                <Database /> Knowledge
               </Signal>
             ) : null}
             {tools > 0 ? (
               <Signal title={`${tools} tool${tools === 1 ? "" : "s"}`}>
-                <Wrench className="mr-1 h-3.5 w-3.5" />
-                <span className="text-xs tabular-nums">{tools}</span>
+                <Wrench />
+                <span className="tabular-nums">
+                  {tools} tool{tools === 1 ? "" : "s"}
+                </span>
               </Signal>
+            ) : null}
+            {!agentIsGuarded(a.tools) && !a.knowledge_base_id && tools === 0 ? (
+              <span className="text-muted-foreground">—</span>
             ) : null}
           </div>
         );
@@ -146,7 +151,7 @@ export function AgentListTable({
     {
       id: "owner",
       header: "Owner",
-      width: "12%",
+      width: "10%",
       hideBelow: "lg",
       cell: (a) => (
         <span className="text-muted-foreground">
@@ -157,7 +162,7 @@ export function AgentListTable({
     {
       id: "updated",
       header: "Updated",
-      width: "11%",
+      width: "10%",
       hideBelow: "md",
       sort: (a, b) => (a.updated_at ?? "").localeCompare(b.updated_at ?? ""),
       cell: (a) => (

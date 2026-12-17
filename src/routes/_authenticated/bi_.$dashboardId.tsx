@@ -89,6 +89,7 @@ import { useRecordOpened } from "@/hooks/use-object-marks";
 import { supabase } from "@/integrations/supabase/client";
 import { saveFailureText, useSaveBeforeLeave } from "@/hooks/use-save-before-leave";
 import { biDashboardDataStamp, biGetSharedWidgetResults } from "@/utils/bi.functions";
+import { Toolbar, ToolbarButton, ToolbarSeparator } from "@/components/ui/toolbar";
 import { BiDataFreshness, type FreshnessSchedule } from "@/components/bi/BiDataFreshness";
 import { useDataPoll } from "@/hooks/use-data-poll";
 import { hasNewerData, mergeNewerResults } from "@/lib/biLiveData";
@@ -1714,7 +1715,7 @@ function BiProjectPage() {
         {/* Bounded to the viewport (same pattern as /data-sql) so the canvas and
         the builder pane scroll independently instead of the whole page. */}
         <div className="flex h-canvas flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-background px-3 py-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-background px-3 py-2.5">
             <Button
               asChild
               size="sm"
@@ -1776,8 +1777,10 @@ function BiProjectPage() {
           1000px wide, five actions were unreachable — Scan, Theme, History,
           Export PDF and Publish & share — which meant a dashboard could not be
           published at all on a laptop, with nothing on screen saying why.
+          Since 2026-12-17 the title bar holds only the status and the two
+          whole-dashboard actions; the rest is the toolbar under it.
         */}
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-0.5 gap-y-1">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
               {/* R576: how old the data is, moving, and how often it refreshes. */}
               <BiDataFreshness
                 className="mr-2"
@@ -1812,156 +1815,16 @@ function BiProjectPage() {
               )}
               {!readOnly && (
                 <>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => {
-                      setBuilderInitial(null);
-                      setPane("build");
-                    }}
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Chart
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => setPane("ai")}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-primary" /> AI analyst
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => {
-                      setTextInitial(null);
-                      setTextOpen(true);
-                    }}
-                  >
-                    <Type className="h-3.5 w-3.5" /> Text
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => {
-                      setImageInitial(null);
-                      setImageOpen(true);
-                    }}
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" /> Image
-                  </Button>
-                  <div className="mx-1.5 h-5 w-px bg-border" />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => void refreshAll()}
-                    disabled={refreshing}
-                  >
-                    {refreshing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    )}
-                    Refresh
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => setScheduleOpen(true)}
-                    title="Scheduled refresh & data alerts"
-                  >
-                    <CalendarClock className="h-3.5 w-3.5" /> Schedule
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => setSweepOpen(true)}
-                    title="Scan the snapshots for trends, outliers and concentration — computed, no model call"
-                  >
-                    <Radar className="h-3.5 w-3.5 text-primary" /> Scan
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => setThemeOpen(true)}
-                    title="Background image & font"
-                  >
-                    <Palette className="h-3.5 w-3.5" /> Theme
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    onClick={() => setHistoryOpen(true)}
-                    title="Version history — snapshots & restore"
-                  >
-                    <History className="h-3.5 w-3.5" /> History
-                  </Button>
-                </>
-              )}
-              {/* One Export control with two destinations. Two side-by-side
-              buttons would cost a toolbar slot on a row that already overflowed
-              once (see the flex-wrap fix), and the choice belongs together:
-              they are the same intent with different output. */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    disabled={exporting || layout.length === 0}
-                    title="Export this dashboard"
-                  >
-                    {exporting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <FileDown className="h-3.5 w-3.5" />
-                    )}
-                    Export
-                    <ChevronDown className="h-3 w-3 opacity-60" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuItem onClick={() => void handleExport()}>
-                    <FileDown className="mr-2 h-3.5 w-3.5" />
-                    <span className="flex-1">Export PDF</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setDeckOpen(true)}>
-                    <FileType2 className="mr-2 h-3.5 w-3.5" />
-                    <span className="flex-1">Export to PowerPoint</span>
-                  </DropdownMenuItem>
-                  {/* R510: the PDF, by email, on a schedule. The owner's: it
-                  runs as them and sends to people they choose. */}
-                  {isOwner && (
-                    <DropdownMenuItem onClick={() => setSendScheduleOpen(true)}>
-                      <Mail className="mr-2 h-3.5 w-3.5" />
-                      <span className="flex-1">Email on a schedule…</span>
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {!readOnly && (
-                <>
-                  <div className="mx-1.5 h-5 w-px bg-border" />
                   {/* The two controls that act on the WHOLE dashboard, kept
-                  together and away from the per-widget actions above. Sitting
-                  in that row, "Generate" read as one more way to add a single
-                  chart; here it reads as what it is — the counterpart to
-                  publishing the finished thing. */}
+                  together and away from the per-widget actions below. */}
                   <Button
                     size="sm"
+                    variant="outline"
                     className="h-8 gap-1.5 px-3 text-xs"
                     onClick={() => setGenerateOpen(true)}
                     title="Generate a whole dashboard from a goal with AI"
                   >
-                    <Wand2 className="h-3.5 w-3.5" /> Generate entire dashboard
+                    <Wand2 className="h-3.5 w-3.5 text-primary" /> Generate entire dashboard
                   </Button>
                   <Button
                     size="sm"
@@ -1974,6 +1837,103 @@ function BiProjectPage() {
               )}
             </div>
           </div>
+
+          {/* The toolbar (2026-12-17): one bar, its controls in groups — what
+              goes on the page, the data behind it, how it looks — then Export. */}
+          <Toolbar label="Dashboard" className="border-b border-border bg-card px-2">
+            {!readOnly && (
+              <>
+                <ToolbarButton
+                  onClick={() => {
+                    setBuilderInitial(null);
+                    setPane("build");
+                  }}
+                >
+                  <Plus /> Chart
+                </ToolbarButton>
+                <ToolbarButton onClick={() => setPane("ai")}>
+                  <Sparkles className="text-primary" /> AI analyst
+                </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => {
+                    setTextInitial(null);
+                    setTextOpen(true);
+                  }}
+                >
+                  <Type /> Text
+                </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => {
+                    setImageInitial(null);
+                    setImageOpen(true);
+                  }}
+                >
+                  <ImageIcon /> Image
+                </ToolbarButton>
+                <ToolbarSeparator />
+                <ToolbarButton onClick={() => void refreshAll()} disabled={refreshing}>
+                  {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                  Refresh
+                </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => setScheduleOpen(true)}
+                  title="Scheduled refresh & data alerts"
+                >
+                  <CalendarClock /> Schedule
+                </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => setSweepOpen(true)}
+                  title="Scan the snapshots for trends, outliers and concentration — computed, no model call"
+                >
+                  <Radar className="text-primary" /> Scan
+                </ToolbarButton>
+                <ToolbarSeparator />
+                <ToolbarButton onClick={() => setThemeOpen(true)} title="Background image & font">
+                  <Palette /> Theme
+                </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => setHistoryOpen(true)}
+                  title="Version history — snapshots & restore"
+                >
+                  <History /> History
+                </ToolbarButton>
+                <ToolbarSeparator />
+              </>
+            )}
+            {/* One Export control with two destinations. Two side-by-side
+              buttons would cost a toolbar slot, and the choice belongs
+              together: they are the same intent with different output. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ToolbarButton
+                  disabled={exporting || layout.length === 0}
+                  title="Export this dashboard"
+                >
+                  {exporting ? <Loader2 className="animate-spin" /> : <FileDown />}
+                  Export
+                  <ChevronDown className="!h-3 !w-3 opacity-60" />
+                </ToolbarButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onClick={() => void handleExport()}>
+                  <FileDown className="mr-2 h-3.5 w-3.5" />
+                  <span className="flex-1">Export PDF</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDeckOpen(true)}>
+                  <FileType2 className="mr-2 h-3.5 w-3.5" />
+                  <span className="flex-1">Export to PowerPoint</span>
+                </DropdownMenuItem>
+                {/* R510: the PDF, by email, on a schedule. The owner's: it
+                  runs as them and sends to people they choose. */}
+                {isOwner && (
+                  <DropdownMenuItem onClick={() => setSendScheduleOpen(true)}>
+                    <Mail className="mr-2 h-3.5 w-3.5" />
+                    <span className="flex-1">Email on a schedule…</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </Toolbar>
 
           <div className="flex min-h-0 flex-1">
             <div

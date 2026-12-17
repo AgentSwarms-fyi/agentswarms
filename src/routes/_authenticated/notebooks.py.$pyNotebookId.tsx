@@ -65,6 +65,7 @@ import { SqlCell, type SqlConnectionChoice } from "@/components/notebooks/SqlCel
 import { nextSqlName, sqlNameProblem } from "@/lib/notebookSqlCell";
 import { librariesCell } from "@/lib/pythonNotebookTemplate";
 import { RuntimeRequired } from "@/components/notebooks/RuntimeRequired";
+import { Toolbar, ToolbarButton, ToolbarSeparator } from "@/components/ui/toolbar";
 import { PublishNotebookDialog } from "@/components/notebooks/PublishNotebookDialog";
 import { NotebookGitDialog } from "@/components/notebooks/NotebookGitDialog";
 import type { PyCell } from "@/lib/pythonNotebookTemplate";
@@ -686,22 +687,21 @@ function PyNotebookPage() {
           </Button>
         </div>
       )}
-      {/* Header */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Header: the title line, then one toolbar (2026-12-17). The actions
+          were a row of separate outlined buttons; as one bar they read as the
+          notebook's instrument, with the kernel's state at its end. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           // The table holds at most this many (20261218000000_notebook_title_max_length).
           maxLength={NAME_MAX_LENGTH}
           // At least wide enough to read: the row wraps rather than squeezing
-          // the title to "My P" beside a starting kernel's badge (found on 8080).
-          className="h-9 min-w-[14rem] max-w-md flex-1 text-base font-semibold"
+          // the title to "My P" (found on 8080).
+          className="h-10 min-w-[14rem] max-w-xl flex-1 rounded-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:bg-muted/60 focus:bg-background focus-visible:border-border"
           aria-label="Notebook title"
         />
         {loadedId && <StarButton kind="notebook" id={loadedId} name={title} />}
-        <Badge variant="outline" className="gap-1 text-[10px] uppercase tracking-wider">
-          <Server className="h-3 w-3" /> Python · server kernel
-        </Badge>
         <span className="text-xs text-muted-foreground">
           {saving > 0 ? (
             "Saving…"
@@ -713,9 +713,46 @@ function PyNotebookPage() {
             </span>
           )}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+      </div>
+      <Toolbar label="Notebook" className="mb-4 rounded-xl border border-border bg-card shadow-sm">
+        <ToolbarButton onClick={runAll} disabled={runningAll}>
+          {runningAll ? <Loader2 className="animate-spin" /> : <ChevronsRight />}
+          Run all
+        </ToolbarButton>
+        <ToolbarButton
+          active={assistantOpen}
+          aria-pressed={assistantOpen}
+          // "Assistant" is the app-wide one in the top bar; this one is the notebook's.
+          title="Notebook assistant: knows your data and this notebook, and writes cells"
+          onClick={() => setAssistantOpen((o) => !o)}
+        >
+          <Sparkles className="text-primary" /> Ask AI
+        </ToolbarButton>
+        <ToolbarSeparator />
+        <ToolbarButton onClick={() => setGitOpen(true)}>
+          <GitBranch />
+          Version
+        </ToolbarButton>
+        <ToolbarButton onClick={() => setPublishOpen(true)}>
+          <KeyRound />
+          Publish
+        </ToolbarButton>
+        <ToolbarSeparator />
+        <ToolbarButton
+          className="px-2 text-muted-foreground hover:text-destructive"
+          aria-label={title ? `Delete ${title}` : "Delete this notebook"}
+          title="Delete"
+          onClick={deleteNotebook}
+        >
+          <Trash2 />
+        </ToolbarButton>
+        {/* The kernel: what runs the cells, and where it is. */}
+        <div className="ml-auto flex items-center gap-2 px-2 text-xs text-muted-foreground">
+          <span className="hidden items-center gap-1 sm:inline-flex">
+            <Server className="h-3.5 w-3.5" /> Python · server kernel
+          </span>
           {serverStatus !== "idle" && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5">
               {serverStatus === "ready" ? (
                 <>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" /> Kernel ready
@@ -740,56 +777,8 @@ function PyNotebookPage() {
               )}
             </span>
           )}
-          <Button
-            size="sm"
-            variant={assistantOpen ? "secondary" : "outline"}
-            className="gap-1.5"
-            aria-pressed={assistantOpen}
-            // "Assistant" is the app-wide one in the top bar; this one is the notebook's.
-            title="Notebook assistant: knows your data and this notebook, and writes cells"
-            onClick={() => setAssistantOpen((o) => !o)}
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Ask AI
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="gap-1.5"
-            onClick={runAll}
-            disabled={runningAll}
-          >
-            {runningAll ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <ChevronsRight className="h-3.5 w-3.5" />
-            )}
-            Run all
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="gap-1.5"
-            onClick={() => setPublishOpen(true)}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            Publish
-          </Button>
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setGitOpen(true)}>
-            <GitBranch className="h-3.5 w-3.5" />
-            Version
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-muted-foreground hover:text-destructive"
-            aria-label={title ? `Delete ${title}` : "Delete this notebook"}
-            title="Delete"
-            onClick={deleteNotebook}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
         </div>
-      </div>
+      </Toolbar>
       <p className="mb-5 text-xs text-muted-foreground">
         Cells run on a sandboxed server kernel: full CPython with the libraries you pick in the
         Libraries cell, and <code>pip install</code> for anything else. The kernel starts on your

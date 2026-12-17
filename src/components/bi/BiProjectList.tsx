@@ -2,25 +2,25 @@
 //
 // A BI library is browsed two ways: by sight, when the reader remembers what
 // a dashboard looks like, and by facts, when they remember who made it or when
-// it changed. So both, with one switch, and the choice remembered. Each tile
-// is the picture, the name and one quiet line; status and actions are words
-// and a menu, not stacked badges and a row of icons.
+// it changed. So both, with one switch, and the choice remembered. The tiles
+// are drawn as the Sheets gallery draws its workbooks — the picture, the name
+// as the way in (the whole card opens it), a line of description, then the
+// status, size and date — so the two libraries read as one product.
 import { Link } from "@tanstack/react-router";
 import {
   Check,
   FolderInput,
   Globe,
-  LayoutDashboard,
   Link2,
   MoreHorizontal,
   Rocket,
   Trash2,
+  Users,
 } from "lucide-react";
 
 import { BiThumbnail } from "@/components/bi/BiThumbnail";
-import { Chip, ListTable, NameCell, type ListColumn } from "@/components/list/ListPage";
+import { Chip, ListTable, type ListColumn } from "@/components/list/ListPage";
 import { StarButton } from "@/components/StarButton";
-import { StarMark } from "@/components/search/parts";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,7 +40,6 @@ type Props = {
   /** Promote is offered only when there is a workspace to promote into. */
   canPromote: boolean;
   copiedId: string | null;
-  isStarred: (id: string) => boolean;
   onCopyLink: (d: BiDashboardRow) => void;
   onPromote: (d: BiDashboardRow) => void;
   onMove: (d: BiDashboardRow) => void;
@@ -70,7 +69,7 @@ function ProjectMenu({ d, ...p }: Props & { d: BiDashboardRow }) {
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-muted-foreground"
+          className="relative z-10 h-7 w-7 text-muted-foreground"
           aria-label={`More actions for ${d.name}`}
         >
           <MoreHorizontal className="h-4 w-4" />
@@ -128,38 +127,46 @@ export function BiProjectList(props: Props) {
       {
         id: "name",
         header: "Name",
-        width: "38%",
+        width: "42%",
         sort: (a, b) => a.name.localeCompare(b.name),
         cell: (d) => (
-          <NameCell
-            icon={<LayoutDashboard />}
-            name={d.name}
-            description={d.description}
-            badge={d.user_id !== userId ? <Chip>Shared with you</Chip> : null}
-            link={(children) => (
-              <Link
-                to="/bi/$dashboardId"
-                params={{ dashboardId: d.id }}
-                className="min-w-0 truncate"
-                aria-label={`Open ${d.name}`}
-              >
-                {children}
-              </Link>
-            )}
-          />
+          <div className="flex min-w-0 items-center gap-3">
+            <BiThumbnail
+              widgets={d.widgets}
+              layout={d.layout}
+              theme={d.theme}
+              className="h-9 w-14 shrink-0 rounded border border-border"
+            />
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Link
+                  to="/bi/$dashboardId"
+                  params={{ dashboardId: d.id }}
+                  className="min-w-0 truncate font-medium text-foreground hover:underline"
+                  aria-label={`Open ${d.name}`}
+                >
+                  {d.name}
+                </Link>
+                {d.user_id !== userId ? <Chip>Shared with you</Chip> : null}
+              </div>
+              {d.description ? (
+                <p className="truncate text-xs text-muted-foreground">{d.description}</p>
+              ) : null}
+            </div>
+          </div>
         ),
       },
       {
         id: "status",
         header: "Status",
-        width: "13%",
+        width: "12%",
         sort: (a, b) => Number(b.published) - Number(a.published),
         cell: (d) => <Status d={d} />,
       },
       {
         id: "size",
         header: "Size",
-        width: "15%",
+        width: "14%",
         hideBelow: "lg",
         cell: (d) => <span className="text-muted-foreground">{sizeLine(d)}</span>,
       },
@@ -174,11 +181,15 @@ export function BiProjectList(props: Props) {
       },
       {
         id: "updated",
-        header: "Updated",
-        width: "13%",
+        header: "Edited",
+        width: "12%",
         hideBelow: "sm",
         sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
-        cell: (d) => <span className="text-muted-foreground">{ago(d.updated_at)}</span>,
+        cell: (d) => (
+          <span className="text-muted-foreground" title={new Date(d.updated_at).toLocaleString()}>
+            {ago(d.updated_at)}
+          </span>
+        ),
       },
     ];
     return (
@@ -188,7 +199,6 @@ export function BiProjectList(props: Props) {
         columns={columns}
         rowKey={(d) => d.id}
         empty={null}
-        defaultSort={{ id: "updated", dir: "desc" }}
         actions={(d) => (
           <>
             <StarButton kind="dashboard" id={d.id} name={d.name} />
@@ -200,49 +210,74 @@ export function BiProjectList(props: Props) {
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+    <ul
+      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      aria-label="BI projects"
+    >
       {rows.map((d) => (
-        <div
-          key={d.id}
-          className="group/star group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-foreground/20"
-        >
-          <Link
-            to="/bi/$dashboardId"
-            params={{ dashboardId: d.id }}
-            aria-label={`Open ${d.name}`}
-            className="flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+        <li key={d.id}>
+          <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition duration-200 focus-within:border-primary/50 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
             <BiThumbnail
               widgets={d.widgets}
               layout={d.layout}
               theme={d.theme}
               className="aspect-[16/9] w-full shrink-0 rounded-none border-x-0 border-t-0 border-b"
             />
-            <div className="min-w-0 px-3 pb-3 pt-2.5 pr-16">
-              <p className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-foreground">
-                <span className="truncate" title={d.description ?? undefined}>
-                  {d.name}
+            <div className="flex flex-1 flex-col gap-1.5 p-4 pt-3">
+              <div className="flex items-start gap-2">
+                <h3 className="min-w-0 flex-1 truncate font-medium leading-8">
+                  {/* The whole card opens the project; the star and the menu
+                      sit above the link. */}
+                  <Link
+                    to="/bi/$dashboardId"
+                    params={{ dashboardId: d.id }}
+                    className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline"
+                  >
+                    {d.name}
+                  </Link>
+                </h3>
+                <StarButton
+                  kind="dashboard"
+                  id={d.id}
+                  name={d.name}
+                  className="relative z-10 mt-0.5"
+                />
+                <ProjectMenu {...props} d={d} />
+              </div>
+              {d.user_id !== userId && (
+                <p className="-mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Users className="h-3 w-3" aria-hidden /> Shared with you
+                </p>
+              )}
+              {d.description && (
+                <p className="-mt-1 line-clamp-2 text-sm text-muted-foreground">{d.description}</p>
+              )}
+              <div className="mt-auto flex items-end justify-between gap-3 pt-2 text-xs">
+                <span className="flex min-w-0 items-center gap-1.5 truncate text-muted-foreground">
+                  <Status d={d} />
+                  <span aria-hidden>·</span>
+                  <span className="truncate">{sizeLine(d)}</span>
+                  {(d.view_count ?? 0) > 0 && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span className="shrink-0">
+                        {d.view_count} view{d.view_count === 1 ? "" : "s"}
+                      </span>
+                    </>
+                  )}
                 </span>
-                {/* The star is in the corner on hover; a favourite says so
-                    while nothing is hovered too. */}
-                {props.isStarred(d.id) && <StarMark />}
-              </p>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-                <Status d={d} />
-                <span aria-hidden>·</span>
-                <span className="truncate">
-                  {d.user_id !== userId ? "Shared · " : ""}
+                <time
+                  dateTime={d.updated_at}
+                  title={`Edited ${new Date(d.updated_at).toLocaleString()}`}
+                  className="shrink-0 tabular-nums text-muted-foreground"
+                >
                   {ago(d.updated_at)}
-                </span>
-              </p>
+                </time>
+              </div>
             </div>
-          </Link>
-          <div className="absolute bottom-2 right-2 flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-            <StarButton kind="dashboard" id={d.id} name={d.name} />
-            <ProjectMenu {...props} d={d} />
-          </div>
-        </div>
+          </article>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

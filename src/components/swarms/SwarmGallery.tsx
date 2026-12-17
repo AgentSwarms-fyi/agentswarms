@@ -15,6 +15,7 @@ import {
   NameCell,
   type ListColumn,
 } from "@/components/list/ListPage";
+import { BlankArt, GraphArt, StartRow } from "@/components/list/StartRow";
 import { ago } from "@/lib/listFormat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RecentRunsPanel } from "@/components/swarms/RecentRunsPanel";
@@ -62,6 +63,9 @@ type SwarmRow = {
 
 type GalleryTab = "library" | "templates" | "runs";
 const countOf = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+
+/** The templates the Start row offers: the two most people begin from. */
+const START_TEMPLATES = ["support-copilot", "revops-analyst"];
 
 export function SwarmGallery() {
   const { user } = useAuth();
@@ -296,6 +300,32 @@ export function SwarmGallery() {
             New swarm
           </Button>
         }
+      />
+
+      <StartRow
+        items={[
+          {
+            id: "blank",
+            title: "Blank swarm",
+            detail: "An empty canvas: add agents, tools and gates",
+            art: <BlankArt />,
+            onClick: () => void handleNewSwarm(),
+          },
+          ...START_TEMPLATES.flatMap((id, i) => {
+            const t = SWARM_TEMPLATES.find((x) => x.id === id);
+            return t
+              ? [
+                  {
+                    id: t.id,
+                    title: t.title,
+                    detail: t.description,
+                    art: <GraphArt variant={i} />,
+                    onClick: () => openTemplate(t.id),
+                  },
+                ]
+              : [];
+          }),
+        ]}
       />
 
       <ListTabs
