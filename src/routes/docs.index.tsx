@@ -248,7 +248,7 @@ function IntroductionPage() {
           [
             <a
               key="d"
-              href="https://discord.gg/wKrpyBqtJ"
+              href="https://discord.gg/ZYEYe9NqsS"
               className="text-primary underline-offset-4 hover:underline"
             >
               Discord

@@ -699,3 +699,39 @@ html {
   --muted: oklch(0 0 0 / 5%);
   color: var(--foreground);
 }
+
+/*
+ * The landing page (src/routes/index.tsx): a silk backdrop
+ * (components/marketing/SilkBackdrop) under floating panels, as the public
+ * site's front page has. The backdrop's colours, light then dark.
+ */
+.landing-silk {
+  --silk-base: oklch(0.955 0.004 250);
+  --silk-hi: oklch(1 0 0 / 0.85);
+  --silk-lo: oklch(0.55 0.02 255 / 0.26);
+  --silk-edge: oklch(0.9 0.006 250 / 0.55);
+  background-color: var(--silk-base);
+}
+.dark .landing-silk {
+  --silk-base: oklch(0.155 0.008 255);
+  --silk-hi: oklch(1 0 0 / 0.14);
+  --silk-lo: oklch(0 0 0 / 0.6);
+  --silk-edge: oklch(0.09 0.006 255 / 0.85);
+}
+/* A section of the landing page: one panel floating on the silk. */
+.landing-panel {
+  border-radius: 1.75rem;
+  border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
+  background: color-mix(in oklch, var(--card) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 28px 70px -30px rgb(16 24 40 / 0.22);
+}
+.dark .landing-panel {
+  background: color-mix(in oklch, var(--card) 84%, transparent);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 28px 70px -30px rgb(0 0 0 / 0.7);
+}

@@ -37,6 +37,7 @@ screenshots are taken at).
 | Theme → Charts: Violet accent, Vivid, gridlines off, KPI left | Same | Violet bars and line, the pie in the Vivid colours, no gridlines |
 | Theme → Tiles: Navy tile colour | Light text on dark tiles | The preview's tiles navy with white titles and figures |
 | **Reset tiles and charts** → Save | The dashboard as it was | Default look; the row's theme read back `{}` |
+| The front page, in the light theme, the dark theme and the AgentSwarms theme | The public site's look, worded for an install | A silk backdrop under floating panels in all three; the floating bar; "Agents, data and BI on your own infrastructure." on three lines at 60 px (at 70 px it took four); Open dashboard and Documentation; the licence terms in one line; the "Not just agents" panel with its six parts, each linking to its handbook chapter; the Discord link the site's current invite |
 
 **F9–F15 fixed in the same round:** relative dates use non-breaking spaces;
 list column widths sit on the header cells so a hidden column gives its

@@ -7,6 +7,7 @@ import {
   BarChart3,
   BadgeCheck,
   BellRing,
+  BookOpen,
   Bot,
   BrainCircuit,
   ChevronDown,
@@ -48,6 +49,7 @@ import {
   GovernedAccessMock,
 } from "@/components/marketing/TrustMocks";
 import { SectionHeading } from "@/components/marketing/SectionHeading";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import {
   DropdownMenu,
@@ -61,7 +63,47 @@ import { useAuth } from "@/hooks/use-auth";
 // Public source repository for this build. Self-hosters running a fork
 // should point this at their own repo.
 const GITHUB_URL = "https://github.com/AgentSwarms-fyi/agentswarms";
-const DISCORD_URL = "https://discord.gg/wKrpyBqtJ";
+const DISCORD_URL = "https://discord.gg/ZYEYe9NqsS";
+
+/** The platform's parts, each linked to its handbook chapter. */
+const PLATFORM_PARTS = [
+  {
+    tag: "agents",
+    to: "/docs/agents",
+    title: "Agents & swarms",
+    body: "Agent chat, a multi-agent swarm canvas, RAG and MCP tools.",
+  },
+  {
+    tag: "etl",
+    to: "/docs/etl",
+    title: "ETL pipelines",
+    body: "Visual or Python pipelines with schedules, retries and quality gates.",
+  },
+  {
+    tag: "lakehouse",
+    to: "/docs/lakehouse",
+    title: "Your own lakehouse",
+    body: "Parquet tables in your bucket with snapshots and time travel.",
+  },
+  {
+    tag: "bi",
+    to: "/docs/bi",
+    title: "BI & AI analyst",
+    body: "Dashboards, plus an analyst that shows the SQL behind every number.",
+  },
+  {
+    tag: "ml",
+    to: "/docs/ml",
+    title: "No-code ML",
+    body: "Predict, forecast, cluster and flag anomalies on your tables.",
+  },
+  {
+    tag: "governance",
+    to: "/docs/iam",
+    title: "Governed by default",
+    body: "One IAM, row filters, spend budgets and a hash-chained audit trail.",
+  },
+] as const;
 
 // lucide-react no longer ships brand icons, so the GitHub mark is inlined.
 function Github({ className }: { className?: string }) {
@@ -369,10 +411,12 @@ function LandingPage() {
   const { isAuthenticated, loading } = useAuth();
   const showAuthed = isAuthenticated && !loading;
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
+    <div className="landing-silk relative min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       {/* Nav */}
-      <nav className="fixed top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:px-6">
+      {/* A bar floating over the page, as the public site's has. */}
+      <nav className="fixed inset-x-0 top-3 z-50 px-3 sm:px-4">
+        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-border/60 bg-background/85 px-3 shadow-[0_10px_30px_-14px_rgb(16_24_40/0.3)] backdrop-blur-xl sm:flex sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <Link to="/" className="flex min-w-0 items-center gap-2">
               <img
@@ -498,14 +542,10 @@ function LandingPage() {
         </div>
       </nav>
 
-      <main id="main-content">
+      <main id="main-content" className="relative z-10">
         {/* Hero — technical split-screen */}
-        <section className="relative flex min-h-[90vh] items-center justify-center overflow-hidden px-6 pt-24 pb-16 md:px-12 lg:px-16">
-          <div className="bg-hero-glow pointer-events-none absolute inset-0" />
-          <div className="pointer-events-none absolute left-1/2 top-1/3 h-[400px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-nexus-glow/10 blur-[120px]" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-background" />
-
-          <div className="relative z-10 grid w-full min-w-0 max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-12 lg:gap-20">
+        <section className="relative flex min-h-[88vh] items-center justify-center overflow-hidden px-6 pt-28 pb-14 md:px-12 lg:px-16">
+          <div className="relative z-10 grid w-full min-w-0 max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-12 lg:gap-12">
             {/* Left — content */}
             <div className="space-y-10 lg:col-span-5">
               <motion.div
@@ -514,24 +554,16 @@ function LandingPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, ease: [0.21, 0.47, 0.32, 0.98] }}
               >
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                  </span>
-                  Source-available &middot; Elastic License 2.0
-                </div>
-                <h1 className="font-display text-[2.5rem] font-semibold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-7xl">
-                  Run <span className="text-gradient-brand">agents, swarms &amp; BI</span> on your
-                  own infrastructure
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-primary">
+                  Self-hosted AI &amp; data platform
+                </p>
+                <h1 className="font-display text-[2.75rem] font-semibold leading-[1.04] tracking-[-0.035em] text-balance text-foreground sm:text-6xl">
+                  Agents, data and BI on your own infrastructure.
                 </h1>
-                <p className="max-w-xl text-lg leading-relaxed text-muted-foreground lg:text-xl">
-                  The source-available agentic AI{" "}
-                  <em className="not-italic text-foreground/90">and data</em> platform you deploy
-                  yourself: agent builder, swarm canvas and RAG on one side; ETL pipelines, a
-                  columnar lakehouse and AI-native BI on the other — so the agents answer from data
-                  you loaded, modelled and governed yourself. One Supabase project. One Docker
-                  command. Any model provider.
+                <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
+                  A complete data and AI platform with agentic AI and multi-agent swarms built in.
+                  Pipelines, a lakehouse, BI, ML and an Enterprise Ontology in one platform, under
+                  one sign-in, running on infrastructure you control, with the models you choose.
                 </p>
               </motion.div>
 
@@ -542,49 +574,29 @@ function LandingPage() {
                 transition={{ duration: 0.55, delay: 0.1, ease: [0.21, 0.47, 0.32, 0.98] }}
               >
                 <Link to={showAuthed ? "/dashboard" : "/login"}>
-                  <Button size="lg" className="gap-2 px-8 text-base">
-                    {showAuthed ? "Open dashboard" : "Get Started"}{" "}
-                    <ArrowRight className="h-4 w-4" />
+                  <Button size="lg" className="gap-2 px-7 text-base shadow-sm">
+                    {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>
-                <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                  <Button variant="outline" size="lg" className="gap-2 px-8 text-base">
-                    <Github className="h-4 w-4" /> Deploy Your Own
+                <Link to="/docs">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="gap-2 bg-background/70 px-7 text-base backdrop-blur"
+                  >
+                    <BookOpen className="h-4 w-4" /> Documentation
                   </Button>
-                </a>
-              </motion.div>
-
-              <motion.div
-                className="grid grid-cols-3 gap-6 border-t border-border/60 pt-10 md:grid-cols-6"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.2, ease: [0.21, 0.47, 0.32, 0.98] }}
-              >
-                {[
-                  { n: "10+", l: "Model Providers" },
-                  { n: "1", l: "Command Deploy" },
-                  { n: "19", l: "BI Visual Types" },
-                  { n: "27", l: "Data Connectors" },
-                  { n: "ELv2", l: "Licensed" },
-                  { n: "100%", l: "Your Data" },
-                ].map((s) => (
-                  <div key={s.l} className="space-y-1">
-                    <div className="text-xl font-bold tracking-tight text-foreground">{s.n}</div>
-                    <div className="text-[10px] font-bold uppercase leading-tight tracking-widest text-muted-foreground">
-                      {s.l}
-                    </div>
-                  </div>
-                ))}
+                </Link>
               </motion.div>
 
               <motion.p
-                className="text-xs text-muted-foreground"
+                className="text-sm text-muted-foreground"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.55, delay: 0.3 }}
+                transition={{ duration: 0.55, delay: 0.2 }}
               >
-                Source-available (Elastic License 2.0) · Bring your own keys · Docker, bare Node, or
-                Kubernetes
+                Free for the admin who installs it · a licence adds your team · source-available
+                under the Elastic License 2.0
               </motion.p>
             </div>
 
@@ -813,10 +825,63 @@ function LandingPage() {
           </div>
         </section>
 
+        {/* The platform at a glance: what sits under the agents. */}
+        <section className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
+            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+              <div className="space-y-6">
+                <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  Self-hosted · source-available
+                </span>
+                <h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl">
+                  Not just agents.
+                  <br />
+                  <span className="text-primary">A full AI data platform.</span>
+                </h2>
+                <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
+                  Agentic AI is one layer. Underneath it is the data foundation the agents answer
+                  from: ingestion and ETL, a lakehouse, BI dashboards and ML, all governed in one
+                  place on your own infrastructure, with your own model keys.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Link to={showAuthed ? "/dashboard" : "/login"}>
+                    <Button className="gap-2">
+                      {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Link to="/architecture">
+                    <Button variant="outline" className="gap-2 bg-background/70">
+                      How it fits together <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+              <div>
+                <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                  One platform · data → analytics → ML → agents
+                </p>
+                <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+                  {PLATFORM_PARTS.map((m) => (
+                    <Link key={m.tag} to={m.to} className="group block border-t border-border pt-4">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">
+                        /{m.tag}
+                      </p>
+                      <h3 className="mt-1.5 font-semibold transition-colors group-hover:text-primary">
+                        {m.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{m.body}</p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Multi-agent swarms — flagship band */}
-        <section id="swarms" className="relative overflow-hidden border-t border-border/60 py-24">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklch,var(--primary)_8%,transparent),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-6">
+        <section id="swarms" className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-14 max-w-3xl"
               eyebrow="Multi-Agent Swarms"
@@ -892,9 +957,8 @@ function LandingPage() {
         </section>
 
         {/* Business Intelligence — flagship band */}
-        <section id="bi" className="relative overflow-hidden border-t border-border/60 py-24">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklch,var(--primary)_8%,transparent),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-6">
+        <section id="bi" className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-14 max-w-3xl"
               eyebrow="Business Intelligence"
@@ -1034,9 +1098,8 @@ function LandingPage() {
         </section>
 
         {/* Data platform — the half that gets data IN and makes it queryable */}
-        <section id="data" className="relative overflow-hidden border-t border-border/60 py-24">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklch,var(--primary)_8%,transparent),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-6">
+        <section id="data" className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-14 max-w-3xl"
               eyebrow="Data platform"
@@ -1138,9 +1201,8 @@ function LandingPage() {
         </section>
 
         {/* Trust — the semantic layer and the analyst that shows its work */}
-        <section id="trust" className="relative overflow-hidden border-t border-border/60 py-24">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklch,var(--primary)_8%,transparent),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-6">
+        <section id="trust" className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-14 max-w-3xl"
               eyebrow="Governed by design"
@@ -1252,9 +1314,8 @@ function LandingPage() {
         </section>
 
         {/* Deploy — terminal + steps */}
-        <section id="deploy" className="relative border-t border-border/60 bg-muted/30 py-24">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-60 bg-[linear-gradient(to_bottom,color-mix(in_oklch,var(--primary)_3%,transparent),transparent)]" />
-          <div className="relative mx-auto max-w-7xl px-6">
+        <section id="deploy" className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-16"
               align="center"
@@ -1303,8 +1364,8 @@ function LandingPage() {
         </section>
 
         {/* Capabilities — alternating feature rows */}
-        <section className="border-t border-border/60 bg-muted/30 py-24">
-          <div className="mx-auto max-w-7xl px-6">
+        <section className="relative px-3 py-5 sm:px-4">
+          <div className="landing-panel relative mx-auto max-w-7xl px-6 py-14 sm:px-12 sm:py-16">
             <SectionHeading
               className="mb-20"
               align="center"
@@ -1409,23 +1470,23 @@ function LandingPage() {
         </section>
 
         {/* CTA — glow panel */}
-        <section className="py-20">
-          <div className="mx-auto max-w-5xl px-6">
+        <section className="relative px-3 pb-20 pt-5 sm:px-4">
+          <div className="mx-auto max-w-7xl">
             <Reveal>
-              <div className="relative overflow-hidden rounded-3xl border border-border bg-card px-6 py-20 text-center">
+              <div className="landing-panel relative overflow-hidden px-6 py-20 text-center">
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)]" />
                 <div className="relative">
                   <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-                    Agents, swarms and BI — deploy it all as your own
+                    Your agents, data and BI, in one place
                   </h2>
                   <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-                    One Supabase project, one Docker command, any model provider. Demo agents and
-                    sample data are already seeded when you sign in.
+                    Demo agents and sample data are already here when you sign in. Add your model
+                    keys and connect your sources from Integrations.
                   </p>
                   <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
                     <Link to={showAuthed ? "/dashboard" : "/login"}>
                       <Button size="lg" className="gap-2 px-10 text-base">
-                        {showAuthed ? "Open dashboard" : "Get Started"}{" "}
+                        {showAuthed ? "Open dashboard" : "Sign in"}{" "}
                         <ArrowRight className="h-4 w-4" />
                       </Button>
                     </Link>

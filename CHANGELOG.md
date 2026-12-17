@@ -183,6 +183,12 @@ development branch and may be ahead of the latest tag.
   title, its controls in groups, instead of a row of separate outlined
   buttons. In a narrow window the less-used controls keep only their icon,
   with the name on hover, so the bar stays on one line.
+- **The front page takes the public site's look.** A silk backdrop under
+  floating panels, in light and dark; a floating navigation bar; a hero
+  worded for an install (Open dashboard, or Sign in, and Documentation, and
+  the licence terms in one line); and a "Not just agents" panel linking each
+  part of the platform to its chapter of the handbook. The Discord link,
+  here and on the documentation home, is the current invite.
 - **BI dashboards look like reports, not drawing boards.** Tiles are flat
   white panels with a hairline on a plain page instead of a dotted grid;
   titles are larger and no longer share their row with a chart-type icon; a
