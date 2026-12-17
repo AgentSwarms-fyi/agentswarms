@@ -47,6 +47,12 @@ development branch and may be ahead of the latest tag.
   registry; use 2.0.0. ACKNOWLEDGEMENTS.md says where the source of each image's
   distribution packages is published.
 
+- **A BI project's card shows its dashboard.** The card drew a sketch: tiles where the
+  dashboard's widgets sit, each holding the same five bars, pie wedge or grey lines
+  whatever its chart was. It now draws the first page itself: each widget's own card,
+  from the rows it was last refreshed with, in the dashboard's theme, at the size it has
+  on a desktop screen, scaled to the card. A card is drawn when it comes near the
+  screen, one dashboard at a time, and kept until the dashboard changes.
 ### Fixed
 
 - **Visual BI draws charts for an agent whose data is a warehouse connection.** An agent

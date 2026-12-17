@@ -1848,12 +1848,21 @@ export function mergeIncrementalRows(
   return [...kept, ...freshRows];
 }
 
-/** Load a dashboard's stored widget results (owner or grantee, via RLS). */
-export async function fetchWidgetResults(dashboardId: string): Promise<WidgetResultRow[]> {
-  const { data, error } = await supabase
+/**
+ * Load a dashboard's stored widget results (owner or grantee, via RLS); only
+ * the named widgets' when `widgetIds` is given, as a thumbnail of the first
+ * page needs.
+ */
+export async function fetchWidgetResults(
+  dashboardId: string,
+  widgetIds?: string[],
+): Promise<WidgetResultRow[]> {
+  let q = supabase
     .from("bi_widget_results")
     .select("widget_id, columns, rows, truncated, refreshed_at")
     .eq("dashboard_id", dashboardId);
+  if (widgetIds) q = q.in("widget_id", widgetIds);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
   return (data ?? []) as WidgetResultRow[];
 }

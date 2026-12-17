@@ -132,8 +132,11 @@ export function BiProjectList(props: Props) {
         cell: (d) => (
           <div className="flex min-w-0 items-center gap-3">
             <BiThumbnail
+              dashboardId={d.id}
+              cacheKey={`${d.id}:${d.updated_at}`}
               widgets={d.widgets}
               layout={d.layout}
+              pages={d.pages}
               theme={d.theme}
               className="h-9 w-14 shrink-0 rounded border border-border"
             />
@@ -218,8 +221,11 @@ export function BiProjectList(props: Props) {
         <li key={d.id}>
           <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition duration-200 focus-within:border-primary/50 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
             <BiThumbnail
+              dashboardId={d.id}
+              cacheKey={`${d.id}:${d.updated_at}`}
               widgets={d.widgets}
               layout={d.layout}
+              pages={d.pages}
               theme={d.theme}
               className="aspect-[16/9] w-full shrink-0 rounded-none border-x-0 border-t-0 border-b"
             />

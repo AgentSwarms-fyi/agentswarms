@@ -15,6 +15,23 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — A BI project's card shows its dashboard
+
+Driven on 8080 in the Browser pane after the hot deploy, on the BI Workspace's
+34 projects at the pane's desktop width. What each card drew was read from
+its markup (each tile's title, the SVG marks under it, its text), not from the
+screen alone.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Cards before the change | — | Every tile a stand-in: five bars, a pie wedge or grey lines, whatever the chart (the user: "cartoonish") |
+| First build of the change | Each tile the dashboard's own card | Titles and KPI frames drawn, but most charts said "No data snapshot" (**F1**): a dashboard row keeps no rows; they are in `bi_widget_results`, which the dashboard merges in when it opens. The card now loads page 1's results and merges them the same way |
+| Q3 Budget vs Actual | Its figures and charts | $2.82M, $3.45M and $623.5K in the KPI tiles, the utilisation gauge and the waterfall, in the dashboard's places |
+| Revenue Command Center, People Analytics, Global Health, BI verification | The same | KPI figures ($2.5M, $289.4K, 9.5k, 12.5%), line charts, the donut and gauges drawn from each widget's rows; R507's daily calendar drew its 400 day cells |
+| Scrolling the 34 cards | Smooth; cards fill as they arrive | Cards near the screen fill one after another; those further down show their tiles' frames until they come near |
+
+**F1 fixed in the same round.**
+
 ## 2026-12-17 — Charts and documents from the agent's own data; a page nothing matches
 
 Driven on 8080 in the Browser pane after each hot deploy, at the pane's
