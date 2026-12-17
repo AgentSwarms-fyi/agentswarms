@@ -19,7 +19,10 @@
 //   - a column that became NOT NULL with no default, or a new NOT NULL column
 //     with no default: the older release's inserts leave it out and fail
 //   - a function that is gone, whose arguments changed, or that returns
-//     something else
+//     something else. A TABLE(...) result that keeps its columns, in order,
+//     and adds more after them is not something else: the older release
+//     reads its columns by name (PostgREST returns each row as an object),
+//     as it reads a view that gained a column.
 //   - an enum value that is gone
 //
 // A deliberate contraction says so in its migration, on its own line:
@@ -85,6 +88,41 @@ export function typeWidens(from, to) {
 
 const fnKey = (f) => `public.${f.name}(${f.args})`;
 
+/** The columns of a `TABLE(a bigint, b numeric(10,2))` result, or null. */
+function tableColumns(result) {
+  const m = /^TABLE\((.*)\)$/s.exec(result);
+  if (!m) return null;
+  const cols = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of m[1]) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      cols.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  cols.push(cur.trim());
+  return cols.map((c) => {
+    const i = c.indexOf(" ");
+    return { name: c.slice(0, i), type: c.slice(i + 1) };
+  });
+}
+
+/**
+ * True when a caller of a function returning `from` can read what it now
+ * returns: the same result, or a TABLE result with every column it had, in
+ * the same place, each of a type that only widened, and more after them.
+ */
+export function resultWidens(from, to) {
+  if (from === to) return true;
+  const a = tableColumns(from);
+  const b = tableColumns(to);
+  if (!a || !b || b.length < a.length) return false;
+  return a.every((c, i) => c.name === b[i].name && typeWidens(c.type, b[i].type));
+}
+
 /**
  * Everything in `after` that the release which ran on `before` cannot use.
  * Each finding: { subject, problem }, where subject is public.<relation>,
@@ -143,7 +181,8 @@ export function compareSchemas(before, after) {
   for (const f of before.functions) {
     const now = fnAfter.get(fnKey(f));
     if (!now) add(fnKey(f), "function removed, or its arguments changed");
-    else if (now.returns !== f.returns) add(fnKey(f), `returned ${f.returns}, now ${now.returns}`);
+    else if (!resultWidens(f.returns, now.returns))
+      add(fnKey(f), `returned ${f.returns}, now ${now.returns}`);
   }
 
   const enumAfter = new Set(after.enums.map((e) => `${e.type}:${e.label}`));

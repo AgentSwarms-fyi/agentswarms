@@ -3311,7 +3311,9 @@ previous release could no longer run on:
 
 - a table, view, column or function that is gone;
 - a type that narrowed or changed;
-- a function whose arguments or result changed;
+- a function whose arguments or result changed (a table result that only
+  gains columns after the ones it had is fine: the older release reads them
+  by name);
 - an enum value that is gone;
 - a column that is NOT NULL with no default, so the older release's inserts
   fail.

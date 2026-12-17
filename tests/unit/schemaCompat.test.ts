@@ -14,6 +14,7 @@ import {
   contractingStatements,
   contractsIn,
   judge,
+  resultWidens,
   typeWidens,
 } from "../../deploy/ci/migrations/schema-compat.mjs";
 
@@ -132,6 +133,30 @@ describe("what the previous release can run on", () => {
     expect(compareSchemas(base(), result)[0].problem).toMatch(
       /returned TABLE\(n bigint\), now SETOF runs/,
     );
+  });
+
+  // Found releasing 2.0.0: audit_chain_verify() gained retention_gaps and
+  // earlier_gaps after checked and first_broken_seq. 1.8.0 reads the two it
+  // knows by name, through PostgREST, and still runs.
+  it("a TABLE result that keeps its columns and adds more after them breaks nothing", () => {
+    expect(resultWidens("TABLE(n bigint)", "TABLE(n bigint, m numeric(10,2))")).toBe(true);
+    expect(resultWidens("TABLE(n integer)", "TABLE(n bigint, m text)")).toBe(true);
+    const added = base();
+    added.functions = [
+      { name: "run_stats", args: "p_user uuid", returns: "TABLE(n bigint, gaps bigint)" },
+    ];
+    expect(compareSchemas(base(), added)).toEqual([]);
+  });
+
+  it("a TABLE result that loses, renames, reorders or narrows a column breaks", () => {
+    const from = "TABLE(n bigint, label text)";
+    expect(resultWidens(from, "TABLE(n bigint)")).toBe(false);
+    expect(resultWidens(from, "TABLE(count bigint, label text)")).toBe(false);
+    expect(resultWidens(from, "TABLE(label text, n bigint)")).toBe(false);
+    expect(resultWidens(from, "TABLE(n integer, label text)")).toBe(false);
+    expect(resultWidens(from, "TABLE(x text, n bigint, label text)")).toBe(false);
+    expect(resultWidens("bigint", "TABLE(n bigint)")).toBe(false);
+    expect(resultWidens("SETOF runs", "SETOF run_summary")).toBe(false);
   });
 
   it("a removed enum value breaks rows and code that use it", () => {

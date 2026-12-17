@@ -589,6 +589,12 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The upgrade check no longer calls a wider table result a break.** A
+  function returning `TABLE(...)` that keeps its columns, in order, and adds
+  more after them still serves the previous release, which reads its columns
+  by name; the check called it a changed result. Found on
+  `audit_chain_verify()`, which now also says how many gaps retention left.
+
 - **A deactivated user's API keys stop working, as the docs said.** The AI
   Gateway, ML model, notebook, swarm and published MCP server keys were
   checked for being active and in date, never for whether their owner was
