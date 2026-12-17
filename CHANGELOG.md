@@ -53,10 +53,9 @@ development branch and may be ahead of the latest tag.
   from the rows it was last refreshed with, in the dashboard's theme, at the size it has
   on a desktop screen, scaled to the card. A card is drawn when it comes near the
   screen, one dashboard at a time, and kept until the dashboard changes.
-- **The README's banner sits on either theme.** It was a picture with its navy
-  background painted in, a black box on GitHub's white page. It is now the same mark and
-  lettering with nothing behind them, in dark letters for the light theme and white for
-  the dark one, chosen by the reader's theme.
+- **The README's banner.** It was a picture with its navy background painted in, a black
+  box across the full width of GitHub's white page. It is now the brand image on white,
+  shown at a medium width.
 
 ### Fixed
 
