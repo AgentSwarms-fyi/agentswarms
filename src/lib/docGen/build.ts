@@ -3,8 +3,14 @@
 // user actually generates a document.
 import type { Cell, SheetData } from "write-excel-file/browser";
 
-import { listDatasets, runQueryUnlimited } from "@/lib/sqlEngine";
-import { answerFromData, materializePptxWithBI } from "./biData";
+import { listDatasets, runQueryUnlimited, type DatasetMeta } from "@/lib/sqlEngine";
+import {
+  answerFromData,
+  materializePptxWithBI,
+  outsidePick,
+  pickIsConnectionsOnly,
+  type DocDataScope,
+} from "./biData";
 import { chartToSvg, svgToDataUri } from "./chartSvg";
 import { diagramToSvg } from "./diagramSvg";
 import {
@@ -16,6 +22,7 @@ import {
   type DocTheme,
 } from "./theme";
 import { docxThumbUri, pptxThumbUri, xlsxThumbUri } from "./docThumb";
+import { withComputedValues } from "./xlsxValues";
 
 /** A generated document: the file blob, its filename, and an SVG-data-URI
  * thumbnail of the first slide/page/sheet (shown in chat before download). */
@@ -925,6 +932,42 @@ function toLiteral(v: unknown): XlsxCell {
   return String(v);
 }
 
+/** The headers a formula template names with {col:...}. */
+function columnsNamedIn(formula: string): string[] {
+  return [...formula.matchAll(/\{col:([^}]+)\}/g)].map((m) => m[1].trim());
+}
+
+function quoted(names: string[]): string {
+  return [...new Set(names)].map((n) => `"${n}"`).join(", ");
+}
+
+/**
+ * The computed columns whose formulas name only columns the sheet has, its
+ * data's or another kept computed column's. Dropping one can strand another
+ * that named it, so this repeats until nothing more goes.
+ */
+export function withKnownColumns(
+  sheet: string,
+  columns: string[],
+  computed: XlsxComputedColumn[],
+  repairs?: string[],
+): XlsxComputedColumn[] {
+  let kept = computed;
+  for (;;) {
+    const known = new Set([...columns, ...kept.map((c) => c.header)]);
+    const next = kept.filter((c) => {
+      const missing = columnsNamedIn(c.formula).filter((h) => !known.has(h));
+      if (missing.length === 0) return true;
+      repairs?.push(
+        `${sheet}: left out the column "${c.header}", whose formula used ${quoted(missing)}, which the data does not have`,
+      );
+      return false;
+    });
+    if (next.length === kept.length) return kept;
+    kept = next;
+  }
+}
+
 function noteSheet(name: string, message: string): XlsxLiteralSheet {
   return { name, headers: ["Note"], rows: [[message]] };
 }
@@ -935,37 +978,75 @@ async function materializeDataSheet(
   computed: XlsxComputedColumn[],
   totals: XlsxTotalsRow | undefined,
   cap: number,
-  opts: { model?: string; repairs?: string[] } = {},
+  opts: {
+    model?: string;
+    repairs?: string[];
+    notes?: string[];
+    scope?: DocDataScope;
+    listed?: DatasetMeta[];
+  } = {},
 ): Promise<XlsxLiteralSheet> {
+  // A dataset the agent's pick leaves out is not read, and not swapped for
+  // another table either (2026-12-17): the sheet says which, and why, and so
+  // does the card.
+  const outside = outsidePick(sourceSql, opts.listed ?? [], opts.scope?.tables ?? null);
+  if (outside.length > 0) {
+    const why =
+      `This sheet's query reads ${outside.join(", ")}, which this agent may not read. ` +
+      `Ask an agent whose SQL tables include it, or add it to this agent's tables in Agent Builder.`;
+    opts.notes?.push(`${name}: ${why}`);
+    return noteSheet(name, why);
+  }
+  // An agent whose pick is a connection has no uploaded table to run the
+  // planner's SQL over: the analyst answers the sheet from the connection.
+  const fromConnection = pickIsConnectionsOnly(opts.scope);
+  const question = `Rows for a spreadsheet sheet named "${name}". It was meant to be: ${sourceSql}`;
+
   let result: { columns: string[]; rows: Record<string, unknown>[] };
-  try {
-    result = await runQueryUnlimited(sourceSql, cap);
-  } catch (e) {
-    const message = (e as Error).message;
-    // A table the planner named that is not in the data (measured on 8080,
-    // 2026-12-15: "SalesData", with saas_sales connected). The BI analyst,
-    // which reads the real schemas, answers what the sheet was for instead.
-    const answer = /does not exist|catalog error/i.test(message)
-      ? await answerFromData(
-          `Rows for a spreadsheet sheet named "${name}". It was meant to be: ${sourceSql}`,
-          { model: opts.model },
-        )
-      : null;
+  if (fromConnection) {
+    const answer = await answerFromData(question, { model: opts.model, scope: opts.scope });
     if (!answer) {
-      return noteSheet(
-        name,
-        `Could not run query: ${message}. The plan referenced a table that isn't in ` +
-          `your data — regenerate, and if the figures should come from the internet, say so in the ` +
-          `prompt (e.g. "using prices from the web").`,
-      );
+      const why =
+        `This agent reads its warehouse connection, and this sheet could not be answered from it. ` +
+        `Regenerate, naming the table the figures should come from.`;
+      opts.notes?.push(`${name}: ${why}`);
+      return noteSheet(name, why);
     }
-    opts.repairs?.push(
-      `${name}: its query named a table that is not in your data, so the sheet was answered from your datasets instead`,
-    );
     result = { columns: answer.columns, rows: answer.rows.slice(0, cap) };
+  } else {
+    try {
+      result = await runQueryUnlimited(sourceSql, cap);
+    } catch (e) {
+      const message = (e as Error).message;
+      // A table the planner named that is not in the data (measured on 8080,
+      // 2026-12-15: "SalesData", with saas_sales connected). The BI analyst,
+      // which reads the real schemas, answers what the sheet was for instead.
+      const answer = /does not exist|catalog error/i.test(message)
+        ? await answerFromData(question, { model: opts.model, scope: opts.scope })
+        : null;
+      if (!answer) {
+        return noteSheet(
+          name,
+          `Could not run query: ${message}. The plan referenced a table that isn't in ` +
+            `your data — regenerate, and if the figures should come from the internet, say so in the ` +
+            `prompt (e.g. "using prices from the web").`,
+        );
+      }
+      opts.repairs?.push(
+        `${name}: its query named a table that is not in your data, so the sheet was answered from your datasets instead`,
+      );
+      result = { columns: answer.columns, rows: answer.rows.slice(0, cap) };
+    }
   }
 
-  const headers = [...result.columns, ...computed.map((c) => c.header)];
+  // A formula naming a column the data does not have used to resolve to
+  // column A. FOUND 2026-12-17 on 8080: a sheet the analyst answered had
+  // "region" and "total_revenue", the plan's "Total Revenue" formula named
+  // the planned SQL's column, and every cell computed from the region names,
+  // blank in the preview. Such a column, and such a total, is left out, and
+  // the card says so.
+  const kept = withKnownColumns(name, result.columns, computed, opts.repairs);
+  const headers = [...result.columns, ...kept.map((c) => c.header)];
   const headerToLetter = new Map<string, string>();
   headers.forEach((h, i) => {
     if (!headerToLetter.has(h)) headerToLetter.set(h, colLetter(i));
@@ -977,7 +1058,7 @@ async function materializeDataSheet(
   const dataRows: XlsxCell[][] = result.rows.map((r, i) => {
     const excelRow = first + i;
     const base: XlsxCell[] = result.columns.map((c) => toLiteral(r[c]));
-    const calc: XlsxCell[] = computed.map((c) => ({
+    const calc: XlsxCell[] = kept.map((c) => ({
       formula: resolveFormula(c.formula, headerToLetter, { row: excelRow }),
       ...(c.format ? { format: NUMBER_FORMATS[c.format] } : {}),
     }));
@@ -990,6 +1071,13 @@ async function materializeDataSheet(
     if (totals.label) totalRow[0] = totals.label;
     for (const cell of totals.cells ?? []) {
       const idx = headers.indexOf(cell.column);
+      const missing = columnsNamedIn(cell.formula).filter((h) => !headers.includes(h));
+      if (idx >= 0 && missing.length > 0) {
+        opts.repairs?.push(
+          `${name}: left out the total under "${cell.column}", whose formula used ${quoted(missing)}, which the data does not have`,
+        );
+        continue;
+      }
       if (idx >= 0) {
         totalRow[idx] = { formula: resolveFormula(cell.formula, headerToLetter, { first, last }) };
       }
@@ -1009,14 +1097,15 @@ async function materializeDataSheet(
 export async function materializeXlsxPlan(
   plan: XlsxPlan,
   scope: DocScope,
-  opts: { model?: string } = {},
+  opts: { model?: string; data?: DocDataScope } = {},
 ): Promise<MaterializedXlsxPlan> {
   const cap = SCOPE_ROW_CAP[scope] ?? SCOPE_ROW_CAP.sample;
   const hasData = (plan.sheets ?? []).some(isXlsxDataSheet);
+  let listed: DatasetMeta[] = [];
   if (hasData) {
     try {
       // A new list, so each sheet's query reads its datasets afresh (R566).
-      await listDatasets();
+      listed = await listDatasets();
     } catch {
       /* queries will surface a clear per-sheet note if tables are missing */
     }
@@ -1027,6 +1116,7 @@ export async function materializeXlsxPlan(
   // the worker anyway while making a failure harder to attribute to a sheet.
   const sheets: XlsxLiteralSheet[] = [];
   const repairs: string[] = [];
+  const notes: string[] = [];
   for (const s of plan.sheets ?? []) {
     if (isXlsxDataSheet(s)) {
       sheets.push(
@@ -1036,7 +1126,7 @@ export async function materializeXlsxPlan(
           s.computedColumns ?? [],
           s.totals,
           cap,
-          { model: opts.model, repairs },
+          { model: opts.model, repairs, notes, scope: opts.data, listed },
         ),
       );
     } else {
@@ -1056,7 +1146,7 @@ export async function materializeXlsxPlan(
   // Placeholders a hand-written sheet's formulas point at another sheet with.
   const resolved = resolveSheetPlaceholders(aligned);
   repairs.push(...resolved.repairs);
-  return { sheets: resolved.sheets, repairs };
+  return { sheets: resolved.sheets, repairs, ...(notes.length ? { notes } : {}) };
 }
 
 // ── Excel (write-excel-file) — real cells + live formulas ─────────────────────
@@ -1104,5 +1194,11 @@ export async function buildXlsx(plan: MaterializedXlsxPlan, filename: string): P
     built.length === 1
       ? await writeXlsxFile(built[0].data, { sheet: built[0].sheet }).toBlob()
       : await writeXlsxFile(built).toBlob();
-  return { blob, filename: withExt(filename, "xlsx"), thumb: xlsxThumbUri(plan) };
+  // The thumbnail shows what each formula computes: drawn from the plan
+  // alone, every computed column was blank on the chat's card.
+  return {
+    blob,
+    filename: withExt(filename, "xlsx"),
+    thumb: xlsxThumbUri(withComputedValues(plan).plan),
+  };
 }

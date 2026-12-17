@@ -49,6 +49,34 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **Visual BI draws charts for an agent whose data is a warehouse connection.** An agent
+  whose SQL pick named a connection and no uploaded table, such as the Orders analyst on
+  the Lakehouse, never got a chart: Visual BI looked only at uploaded datasets, found
+  none, and the agent answered on its own with "a chart could not be generated". Visual
+  BI in Agent Chat now answers from a connection the pick allows, the one whose tables
+  the question names or else the first that has tables, through the same read-only
+  warehouse query the workbench uses, and the chart remembers the connection. It never
+  reads a connection the pick leaves out, and an embed's widget still reads uploaded
+  tables only. A question that names an uploaded dataset the pick leaves out is left to
+  the agent, rather than charted from some other table under that dataset's name. When
+  the question names its tables, their text columns' values are read
+  from a sample first, as an upload's are, so the analyst no longer guesses a filter
+  value such as `status = 'completed'` and gets no rows; warehouses billed by what a
+  query scans are never sampled.
+- **Documents read what their agent may read.** The document planner was told only the
+  tables an agent's SQL pick allows, but what it wrote ran over every dataset you have:
+  asked for a workbook from saas_sales, an agent whose pick is the Lakehouse connection
+  built one from saas_sales, and its own connection was never read. Workbook sheets and
+  deck charts now refuse a dataset the pick leaves out, without putting another table in
+  its place, and an agent whose pick is a connection gets its sheets and charts from it.
+- **A workbook's computed columns point at the right data, and its card shows them.** A
+  computed column whose formula named a column the data did not have, which happened
+  whenever the analyst answered a sheet with its own column names, was written pointing
+  at column A, so it computed from the first column's text. It is now left out, and the
+  card says which column and why. The card's preview showed every computed column blank,
+  having been drawn before any formula was computed, and printed every digit of a sum
+  (123376.12259999999); it now shows each formula's value, and numbers as Excel's General
+  format shows them (123376.1226).
 - **A self-hosted install no longer calls itself a school.** Every page's default title,
   description, social preview and structured data were the hosted learning site's, so
   a mistyped address showed "AgentSwarms — The Hands-On School for Agentic AI". A page

@@ -15,6 +15,26 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-17 — Charts and documents from the agent's own data; a page nothing matches
+
+Driven on 8080 in the Browser pane after each hot deploy, at the pane's
+desktop width (1532 × 957). The agent throughout is the Orders analyst, whose
+SQL pick is the Lakehouse connection and no uploaded table. What each turn
+read was taken from the network log (`/api/warehouse/schema`,
+`/api/warehouse/query` and their responses) and the console's `[VisualBI]`
+lines, not from the screen alone.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| `/analyst`, an address nothing matches | A title that says so | Served 404, titled "Page not found — AgentSwarms"; social image `/og-image.png`; no structured data calling the install a school. The front page is "AgentSwarms — Self-hosted data, reports and AI agents for your business", the sign-in page "Sign in — AgentSwarms" |
+| Visual BI on, "Show revenue by region from analytics.revenue_facts as a bar chart" | A chart from the agent's connection | Before: "the agent's pick leaves no dataset to query" on every question, and the agent's own answer closing "A chart could not be generated". First run of the fix: the analyst filtered on `status = 'completed'`, a value it guessed, and got no rows (**F1**). Now: the table's text values are read from a sample first (`status` holds only `paid`), and a bar chart of APAC, AMER, EMEA and (unknown) comes back, sourced "analytics.revenue_facts · 4 rows", `WHERE status = 'paid'`; the Request tab shows `"datasets": []` and `"connections": ["Lakehouse"]`. The sample read took 5.1 s on a cold lakehouse, 0.6 s warm |
+| Visual BI on, "Total sales by region in saas_sales as a bar chart" | No chart from some other table | With the fix's first build, a chart of `analytics.bi_demo_sales` titled "Total sales by region in saas_sales" (**F2**). Now Visual BI stands aside ("the question names saas_sales, which the agent's pick leaves out"), the Request tab shows `POST /api/chat`, and the agent answers with its own tools |
+| Excel, "A workbook of revenue by region from analytics.revenue_facts." | A sheet from the connection | One schema read and two warehouse queries, nothing run in the browser engine; a sheet of region and total revenue, 4 rows. Its third column, "Total Revenue", was blank on the card (**F3**): its formula named a column the analyst's answer did not have and pointed at column A, and the card was drawn before any formula was worked out, printing 123376.12259999999. Now the card shows 123376.1226 and the column's value, 408332.3636 on each row, the four regions' sum |
+| Excel, "A workbook of sales by region and segment from saas_sales." | No workbook from a dataset the agent may not read | Before: built from saas_sales (**F4**), which the pick leaves out. Now the sheet holds a note, and the card says in full: "This sheet's query reads saas_sales, which this agent may not read. Ask an agent whose SQL tables include it, or add it to this agent's tables in Agent Builder." |
+| PPT, "A 3-slide deck on revenue by region from analytics.revenue_facts, with a chart." | Charts from the connection, at one moment of the lake | The chart slide was filled from the connection; both analysis queries came back with the same `as_of_snapshot` (1138) and pin. The deck's questions alone did not name the table, so the first deck planned over all 81 tables; the prompt now goes to the connection's choice too, and the sample read runs. One KPI slide was still left out, as the card says: the analyst answered "revenue overview" with a breakdown, which has no single figures to show, as it does over uploaded data |
+
+**F1–F4 fixed in the same round.**
+
 ## 2026-12-17 — The front page for a business, in pictures
 
 Driven on 8080 in the Browser pane after each hot deploy, at the pane's

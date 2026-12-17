@@ -62,6 +62,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
+import { warehouseTablesAsDatasets } from "@/lib/warehouseClient";
 import { catalogListStorageTables } from "@/utils/catalog.functions";
 import { listCatalogSources } from "@/lib/dataCatalog";
 import type { ObjectStoreTable } from "@/utils/catalog/objectStoreQuery.server";
@@ -881,26 +882,8 @@ function DataSqlPage({
     if (!activeWarehouse) return [];
     const tables = whTables[activeWarehouse.id];
     if (!tables || tables === "loading" || tables === "error") return [];
-    return tables.map((t) => ({
-      id: `${activeWarehouse.id}:${t.schema}.${t.name}`,
-      // Queried live in the warehouse — nothing was loaded here, so there is
-      // no local load time to claim.
-      data_loaded_at: null,
-      parquet_bytes: null,
-      name: `${t.schema}.${t.name}`,
-      source_filename: null,
-      is_sample: false,
-      user_id: user?.id ?? null,
-      columns: t.columns.map((c) => ({
-        name: c.name,
-        type: /INT|NUM|DEC|FLOAT|DOUBLE|REAL|LONG|BIGNUMERIC/i.test(c.type)
-          ? ("number" as const)
-          : /DATE|TIME/i.test(c.type)
-            ? ("date" as const)
-            : ("string" as const),
-      })),
-      row_count: 0,
-    }));
+    // Queried live in the warehouse; Visual BI in Agent Chat builds the same.
+    return warehouseTablesAsDatasets(activeWarehouse.id, tables, user?.id ?? null);
   }, [activeWarehouse, whTables, user?.id]);
 
   // Initial load: hydrate engine, then auto-seed sample if user has nothing.

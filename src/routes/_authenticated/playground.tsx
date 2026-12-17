@@ -83,7 +83,9 @@ import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BI_FELL_THROUGH_NOTE, generateChatWidget } from "@/lib/chatBi";
 import { guardVisualBiAnswer, guardVisualBiQuestion } from "@/lib/visualBiGuard";
 import { parseGuardrails } from "@/utils/guardrails";
-import { sqlToolScope } from "@/lib/sqlToolScope";
+import { sqlToolScope, type SqlToolScope } from "@/lib/sqlToolScope";
+import { resolveChatBiWarehouse, type ChatBiWarehouse } from "@/lib/chatBiWarehouse";
+import { listWarehouseConnections } from "@/utils/warehouse.functions";
 import { parseWidgets } from "@/lib/biDashboards";
 import { useServerFn } from "@tanstack/react-start";
 import { traceById } from "@/lib/traceReads";
@@ -107,7 +109,12 @@ import {
   downloadBlob,
   type BuiltDoc,
 } from "@/lib/docGen/build";
-import { fillNotes, materializePptxWithBI, readableFailure } from "@/lib/docGen/biData";
+import {
+  fillNotes,
+  materializePptxWithBI,
+  readableFailure,
+  type DocDataScope,
+} from "@/lib/docGen/biData";
 import { writeInsights } from "@/lib/docGen/insights";
 import { pptxThumbUri, docxThumbUri, xlsxThumbUri } from "@/lib/docGen/docThumb";
 import { planDocument } from "@/lib/docGen/plan";
@@ -142,10 +149,11 @@ const STARTER_PROMPTS = [
 ];
 
 /**
- * The uploaded tables an agent's SQL pick lets it read: null when it picked
- * nothing (every table). Saved as tools.toolConfigs.sql_query.
+ * What an agent's SQL pick lets it read: uploaded tables and warehouse
+ * connections, each null when it picked nothing (every one). Saved as
+ * tools.toolConfigs.sql_query.
  */
-function agentSqlTables(tools: unknown): string[] | null {
+function agentSqlScope(tools: unknown): SqlToolScope {
   const cfg = (
     tools as {
       toolConfigs?: { sql_query?: { table_names?: unknown; connection_names?: unknown } };
@@ -154,7 +162,33 @@ function agentSqlTables(tools: unknown): string[] | null {
   return sqlToolScope(
     Array.isArray(cfg?.table_names) ? cfg.table_names : null,
     Array.isArray(cfg?.connection_names) ? cfg.connection_names : null,
-  ).tables;
+  );
+}
+
+/**
+ * The connection Visual BI answers from when the agent's pick holds no
+ * uploaded table (2026-12-17): one of the connections the pick allows, with
+ * its tables loaded. Null when there is none the user can read.
+ */
+async function chatBiWarehouseFor(
+  question: string,
+  connectionNames: string[] | null,
+  userId: string | null,
+): Promise<ChatBiWarehouse | null> {
+  const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
+  try {
+    const listed = await listWarehouseConnections({ data: { access_token: await token() } });
+    if (!listed.ok) return null;
+    return await resolveChatBiWarehouse({
+      question,
+      connections: listed.connections,
+      connectionNames,
+      token,
+      userId,
+    });
+  } catch {
+    return null;
+  }
 }
 
 export const Route = createFileRoute("/_authenticated/playground")({
@@ -880,7 +914,7 @@ function PlaygroundPage() {
         if (q && !hasAttachments && guarded.run) {
           // The tables the agent's SQL pick lets it read (R613's one rule):
           // nothing picked is every dataset, a connection-only pick is none.
-          const biTables = agentSqlTables(agent?.tools);
+          const biScope = agentSqlScope(agent?.tools);
           const biModel = docGenModelChoice();
           const bi = await generateChatWidget(guarded.question, {
             scope: dataScopeRef.current,
@@ -889,7 +923,10 @@ function PlaygroundPage() {
             // never chose while the chat around it worked fine.
             model: biModel,
             history: guarded.history,
-            tables: biTables,
+            tables: biScope.tables,
+            // An agent whose data is a connection gets its charts from it.
+            warehouse: (question) =>
+              chatBiWarehouseFor(question, biScope.connections, user?.id ?? null),
           });
           if (bi.narrative?.trim() || bi.widgets.length > 0) {
             // The answer as the agent's output guardrails let it out: the
@@ -929,7 +966,8 @@ function PlaygroundPage() {
                 question: guarded.question,
                 model: biModel ?? null,
                 rows: dataScopeRef.current,
-                datasets: biTables ?? "every dataset you can read",
+                datasets: biScope.tables ?? "every dataset you can read",
+                connections: biScope.connections ?? "every connection you can read",
               },
               status: 200,
               responseHeaders: {},
@@ -1422,6 +1460,18 @@ function PlaygroundPage() {
       return;
     }
     const docModel = docGenModelChoice();
+    // What the document may read: the agent's pick, as for its charts. The
+    // planner was told only those tables, while what it wrote ran over every
+    // dataset, and a connection-only agent's own connection was never read.
+    const docPick = agentSqlScope(agents.find((a) => a.id === selectedAgent)?.tools);
+    const docData: DocDataScope = {
+      tables: docPick.tables,
+      // The person's prompt too: it names the table the document is about,
+      // where a deck's chart questions often do not, and a connection's
+      // tables are narrowed, and their values read, by the tables named.
+      warehouse: (question) =>
+        chatBiWarehouseFor(`${prompt}\n${question}`, docPick.connections, user?.id ?? null),
+    };
     try {
       setDocPhase("gathering");
       const ctx = await gatherDocContextFn({
@@ -1465,12 +1515,15 @@ function PlaygroundPage() {
           .replace(/^-+|-+$/g, "") || "document";
       let built: BuiltDoc;
       if (format === "pptx")
-        built = await buildPptxDoc(plan as PptxPlan, fileBase, token, docMode, docModel);
+        built = await buildPptxDoc(plan as PptxPlan, fileBase, token, docMode, docModel, docData);
       else if (format === "docx")
         built = await buildDocxDoc(plan as DocxPlan, fileBase, token, docMode);
       else {
         const materialized = {
-          ...(await materializeXlsxPlan(plan as XlsxPlan, dataScope, { model: docModel })),
+          ...(await materializeXlsxPlan(plan as XlsxPlan, dataScope, {
+            model: docModel,
+            data: docData,
+          })),
           theme: resolveDocTheme(docTheme),
         };
         // A silent repair hides a defect nobody will ever fix, and the person
@@ -1487,6 +1540,10 @@ function PlaygroundPage() {
         }
         built = await buildXlsxDoc(materialized, fileBase, token, docMode);
         if (repairs.length) built = { ...built, notes: [...(built.notes ?? []), ...repairs] };
+        // A sheet that could not be filled says why on the card, in full.
+        if (materialized.notes?.length) {
+          built = { ...built, notes: [...materialized.notes, ...(built.notes ?? [])] };
+        }
       }
       // Show the result as a preview card in chat (thumbnail + download button)
       // instead of auto-downloading. The blob URL lives for this session; the
@@ -3743,10 +3800,12 @@ async function buildPptxDoc(
   token: string,
   mode: DocGenMode,
   model?: string,
+  data?: DocDataScope,
 ): Promise<BuiltDoc> {
   // The BI analyst that fills charts with real figures is a second LLM path —
   // it needs the same model, or planning succeeds and every chart still fails.
-  const fill = await materializePptxWithBI(plan, { model });
+  // And the agent's pick: what the deck may read (2026-12-17).
+  const fill = await materializePptxWithBI(plan, { model, scope: data });
   // A deck where half the queries failed looked identical to one where they all
   // worked — the slides just quietly lost their charts. What failed, and why,
   // goes on the document's card as well as in a toast: a toast is gone in
@@ -3885,7 +3944,7 @@ async function buildXlsxDoc(
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ),
             filename: fileBase.toLowerCase().endsWith(".xlsx") ? fileBase : `${fileBase}.xlsx`,
-            thumb: j.thumb || xlsxThumbUri(plan),
+            thumb: j.thumb || xlsxThumbUri(valued),
           };
         }
       }

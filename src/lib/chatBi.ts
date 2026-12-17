@@ -1,11 +1,23 @@
 // Generate BI widgets from a chat question, reusing the Data & SQL AI analyst
 // (plan → SQL → execute → chart) over the user's own datasets. Used by the chat
 // playground to show visuals alongside an agent's natural-language answer.
-import { runBiTurn, loadSemantics, loadSavedMetrics, llmJson } from "@/lib/biAgent";
+import {
+  runBiTurn,
+  loadSemantics,
+  loadSavedMetrics,
+  llmJson,
+  type SemanticEntry,
+} from "@/lib/biAgent";
 import { listDatasets } from "@/lib/sqlEngine";
 import { requestedChartTypes } from "@/lib/biChartCatalog";
 import { reconcileChartFields } from "@/lib/biChartFields";
-import { widgetFromBiTurn, widgetRowCap, type BiWidget } from "@/lib/biDashboards";
+import {
+  widgetFromBiTurn,
+  widgetRowCap,
+  type BiWidget,
+  type BiWidgetSource,
+} from "@/lib/biDashboards";
+import { namesTable, type ChatBiWarehouse } from "@/lib/chatBiWarehouse";
 import type { DocScope } from "@/lib/docGen/types";
 import { buildSources, sqlTableSources, type RawSource, type Source } from "@/utils/tools/sources";
 import {
@@ -262,20 +274,62 @@ export async function generateChatWidget(
      * read; the embed's chart has kept to the same pick since it was added.
      */
     tables?: string[] | null;
+    /**
+     * The warehouse connection to answer from when the pick leaves no
+     * dataset: an agent whose data is a connection (2026-12-17). Called only
+     * then, so an agent with datasets never pays for a schema load.
+     */
+    warehouse?: (question: string) => Promise<ChatBiWarehouse | null>;
   } = {},
 ): Promise<ChatBiResult> {
   try {
     // The list only; the queries the plan writes load what they name (R566).
     const listedAll = await listDatasets();
     const picked = opts.tables ? new Set(opts.tables) : null;
-    const datasets = picked ? listedAll?.filter((d) => picked.has(d.name)) : listedAll;
+    let datasets = picked ? listedAll?.filter((d) => picked.has(d.name)) : listedAll;
+    let warehouse: ChatBiWarehouse | null = null;
     if (!datasets || datasets.length === 0) {
-      if (picked) biTrace("the agent's pick leaves no dataset to query");
-      else biTrace("no datasets listed — nothing to query");
-      return EMPTY_BI;
+      // A question about an uploaded dataset the pick leaves out is not one to
+      // answer from a warehouse. FOUND 2026-12-17 on 8080: asked for "Total
+      // sales by region in saas_sales as a bar chart", the Orders analyst
+      // (Lakehouse only) charted analytics.bi_demo_sales under the title
+      // "Total sales by region in saas_sales". The agent answers instead.
+      const outside = (listedAll ?? []).filter(
+        (d) => !picked?.has(d.name) && namesTable(question, d.name),
+      );
+      if (outside.length > 0) {
+        biTrace(
+          `the question names ${outside.map((d) => d.name).join(", ")}, which the agent's pick leaves out`,
+        );
+        return EMPTY_BI;
+      }
+      warehouse = opts.warehouse ? await opts.warehouse(question) : null;
+      if (!warehouse) {
+        if (picked) biTrace("the agent's pick leaves no dataset or connection to query");
+        else biTrace("no datasets listed — nothing to query");
+        return EMPTY_BI;
+      }
+      datasets = warehouse.datasets;
+      biTrace(
+        `no dataset in the agent's pick — answering from the connection ${JSON.stringify(warehouse.connection.name)} (${datasets.length} table(s))`,
+      );
     }
+    // A chart from a warehouse names it, so a dashboard it is pinned to
+    // refreshes against the same connection.
+    const widgetSource: BiWidgetSource = warehouse
+      ? {
+          kind: "warehouse",
+          connection_id: warehouse.connection.id,
+          connection_name: warehouse.connection.name,
+          provider: warehouse.connection.provider,
+        }
+      : { kind: "local" };
+    // Saved semantics describe uploaded datasets by their ids; a warehouse
+    // table's id here is made up for the planner, so there is nothing to load.
     const [semantics, metrics] = await Promise.all([
-      loadSemantics(datasets.map((d) => d.id)),
+      warehouse
+        ? Promise.resolve(new Map<string, SemanticEntry>())
+        : loadSemantics(datasets.map((d) => d.id)),
       loadSavedMetrics(),
     ]);
 
@@ -322,6 +376,8 @@ export async function generateChatWidget(
         metrics,
         model: opts.model,
         preferChart: preferFor(q, i),
+        execute: warehouse?.execute,
+        dialect: warehouse?.dialect,
         onUpdate: () => {},
       });
       // Skip this angle rather than the whole answer — one unanswerable
@@ -359,7 +415,7 @@ export async function generateChatWidget(
       // visual but still keep the narrative so the answer is data-grounded.
       if (isRenderableTurn(turn)) {
         // widgetFromBiTurn can still decline (e.g. a spec it can't render).
-        const w = widgetFromBiTurn(turn, { kind: "local" }, cap);
+        const w = widgetFromBiTurn(turn, widgetSource, cap);
         if (w) widgets.push(w);
         else biTrace("widgetFromBiTurn declined the spec", { chart: turn.chart });
       } else {

@@ -21,6 +21,8 @@ import {
   type DatasetMeta,
   type QueryResult,
 } from "@/lib/sqlEngine";
+import type { ChatBiWarehouse } from "@/lib/chatBiWarehouse";
+import { datasetsNamedIn } from "@/lib/namedDatasets";
 import type { DocChart, DocTable, PptxKpi, PptxPlan, PptxSlide } from "./types";
 
 type BiCtx = {
@@ -30,7 +32,102 @@ type BiCtx = {
   model?: string;
   /** Why each failed question failed, in the words the model or engine used. */
   failures: string[];
+  /** Runs one statement over what the document may read, keeping `cap` rows when given. */
+  run: (sql: string, cap?: number) => Promise<QueryResult>;
+  /** The warehouse's SQL dialect, when the data is a connection's. */
+  dialect?: string;
 };
+
+/**
+ * The data a document may read: the agent's SQL pick (2026-12-17).
+ *
+ * The planner was told only the tables an agent may read, but what it wrote
+ * ran over every dataset the user has: the local engine loads any dataset a
+ * statement names, and the fallback analyst planned over all of them. Asked
+ * for a workbook from saas_sales, the Orders analyst, whose pick is the
+ * Lakehouse connection and no uploaded table, built one from saas_sales, and
+ * its own connection was never read. Left out, nothing is restricted, as for
+ * a document with no agent.
+ */
+export type DocDataScope = {
+  /** The uploaded tables the pick allows; null for every one. */
+  tables: string[] | null;
+  /** The connection to answer from when the pick holds no uploaded table. */
+  warehouse?: (question: string) => Promise<ChatBiWarehouse | null>;
+};
+
+/** The datasets a statement would load that the pick leaves out. */
+export function outsidePick(sql: string, listed: DatasetMeta[], tables: string[] | null): string[] {
+  if (tables === null) return [];
+  const allowed = new Set(tables);
+  return datasetsNamedIn(
+    sql,
+    listed.map((d) => d.name),
+  ).filter((n) => !allowed.has(n));
+}
+
+/** True when the pick names connections and no uploaded table. */
+export function pickIsConnectionsOnly(scope: DocDataScope | undefined): boolean {
+  return scope?.tables !== null && scope?.tables !== undefined && scope.tables.length === 0;
+}
+
+function capped(r: QueryResult, cap?: number): QueryResult {
+  if (cap === undefined || r.rows.length <= cap) return r;
+  return { ...r, rows: r.rows.slice(0, cap), row_count: cap, capped: true };
+}
+
+/**
+ * The analyst's context for a document: the datasets its agent may read, run
+ * by the local engine, which refuses a statement that would load one the pick
+ * leaves out; or, when the pick holds no uploaded table, the agent's
+ * connection. Null when there is nothing to read.
+ */
+async function scopedCtx(
+  listed: DatasetMeta[],
+  question: string,
+  opts: { model?: string; scope?: DocDataScope },
+): Promise<(BiCtx & { connection?: string }) | null> {
+  const tables = opts.scope?.tables ?? null;
+  const allowed = tables ? new Set(tables) : null;
+  const datasets = allowed ? listed.filter((d) => allowed.has(d.name)) : listed;
+  if (datasets.length > 0) {
+    const [semantics, metrics] = await Promise.all([
+      loadSemantics(datasets.map((d) => d.id)),
+      loadSavedMetrics(),
+    ]);
+    const run = async (sql: string, cap?: number): Promise<QueryResult> => {
+      const outside = outsidePick(sql, listed, tables);
+      if (outside.length > 0) {
+        throw new Error(`${outside.join(", ")} is not among the tables this agent may read`);
+      }
+      if (cap === undefined) return runQuery(sql);
+      const r = await runQueryUnlimited(sql, cap);
+      return {
+        columns: r.columns,
+        rows: r.rows,
+        row_count: r.rows.length,
+        total_matched: r.total,
+        capped: r.capped,
+        duration_ms: 0,
+      };
+    };
+    return { datasets, semantics, metrics, model: opts.model, failures: [], run };
+  }
+  const wh = opts.scope?.warehouse ? await opts.scope.warehouse(question) : null;
+  if (!wh) return null;
+  return {
+    datasets: wh.datasets,
+    // Saved semantics describe uploaded datasets by their ids; a warehouse
+    // table has none here.
+    semantics: new Map(),
+    metrics: await loadSavedMetrics(),
+    model: opts.model,
+    failures: [],
+    run: async (sql, cap) => capped(await wh.execute(sql), cap),
+    dialect: wh.dialect,
+    connection: wh.connection.name,
+  };
+}
 
 /**
  * One failure, as the reader of a deck can act on it. The provider's own
@@ -141,10 +238,11 @@ async function analyze(question: string, ctx: BiCtx): Promise<QueryResult | null
         semantics: ctx.semantics,
         metrics: ctx.metrics,
         model: ctx.model,
+        ...(ctx.dialect ? { dialect: ctx.dialect } : {}),
         ...(attempt > 0 && lastSql ? { repair: { sql: lastSql, error: lastErr } } : {}),
       });
       lastSql = firstStatement(sql);
-      const res = await runQuery(lastSql);
+      const res = await ctx.run(lastSql);
       if (res.row_count > 0) return res;
       // Ran, but returned nothing. A repair pass can still help (over-narrow
       // filter, wrong join), so let the second attempt see that.
@@ -321,23 +419,18 @@ export type BiFillReport = {
  */
 export async function answerFromData(
   question: string,
-  opts: { model?: string } = {},
-): Promise<ResultLike | null> {
+  opts: { model?: string; scope?: DocDataScope } = {},
+): Promise<(ResultLike & { connection?: string }) | null> {
   try {
-    const datasets = await listDatasets();
-    if (!datasets.length) return null;
-    const [semantics, metrics] = await Promise.all([
-      loadSemantics(datasets.map((d) => d.id)),
-      loadSavedMetrics(),
-    ]);
-    const res = await analyze(question, {
-      datasets,
-      semantics,
-      metrics,
-      model: opts.model,
-      failures: [],
-    });
-    return res && res.rows.length ? { columns: res.columns, rows: res.rows } : null;
+    const ctx = await scopedCtx(await listDatasets(), question, opts);
+    if (!ctx) return null;
+    const res = await analyze(question, ctx);
+    if (!res || !res.rows.length) return null;
+    return {
+      columns: res.columns,
+      rows: res.rows,
+      ...(ctx.connection ? { connection: ctx.connection } : {}),
+    };
   } catch {
     return null;
   }
@@ -374,7 +467,7 @@ export function fillNotes(fill: BiFillReport): string[] {
 
 export async function materializePptxWithBI(
   plan: PptxPlan,
-  opts: { model?: string } = {},
+  opts: { model?: string; scope?: DocDataScope } = {},
 ): Promise<BiFillReport> {
   const slides = plan.slides ?? [];
   const needs = slides.some((s) => s.chart || s.kpiQuery || s.kpis?.some((k) => k.sql));
@@ -394,13 +487,16 @@ export async function materializePptxWithBI(
     report.error = `could not read your datasets: ${(e as Error).message}`;
     return report;
   }
-  if (!datasets.length) return report; // no data connected — leave charts to be dropped
-
-  const [semantics, metrics] = await Promise.all([
-    loadSemantics(datasets.map((d) => d.id)),
-    loadSavedMetrics(),
-  ]);
-  const ctx: BiCtx = { datasets, semantics, metrics, model: opts.model, failures: [] };
+  // The deck's questions together, so a connection is chosen by the tables
+  // they name, as one chart's question chooses it in chat.
+  const deckQuestion = [
+    plan.title,
+    ...slides.map((sl) => sl.chart?.query ?? sl.kpiQuery ?? sl.chart?.dataSql ?? ""),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const ctx = await scopedCtx(datasets, deckQuestion, opts);
+  if (!ctx) return report; // no data the deck may read — leave charts to be dropped
   const missing: PptxSlide[] = [];
 
   const jobs: Array<() => Promise<void>> = [];
@@ -422,7 +518,7 @@ export async function materializePptxWithBI(
         let res: ResultLike | null = null;
         if (rawSql) {
           try {
-            const r = await runQueryUnlimited(rawSql, 60);
+            const r = await ctx.run(rawSql, 60);
             res = { columns: r.columns, rows: r.rows };
           } catch {
             res = null;
@@ -488,7 +584,7 @@ export async function materializePptxWithBI(
       for (const k of s.kpis) {
         if (!k.sql) continue;
         try {
-          const r = await runQueryUnlimited(k.sql, 1);
+          const r = await ctx.run(k.sql, 1);
           const v = r.rows[0]?.[r.columns[0]];
           if (v !== undefined && v !== null && v !== "") k.value = formatKpiValue(k.label, v);
         } catch {

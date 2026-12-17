@@ -163,7 +163,7 @@ export function xlsxThumb(plan: MaterializedXlsxPlan): string {
         `<rect x="${x}" y="${y}" width="${colW - 2}" height="${rowH}" fill="#ffffff" stroke="#E7EBF0"/>`,
       );
       const cell = rows[r]?.[c];
-      const text = cell && typeof cell === "object" ? "" : cell;
+      const text = thumbCellText(cell);
       if (text !== undefined && text !== null && text !== "")
         parts.push(
           `<text x="${x + 8}" y="${y + 20}" font-family="${FONT}" font-size="11" fill="#334155">${esc(wrap(String(text), Math.floor(colW / 7), 1)[0] || "")}</text>`,
@@ -171,6 +171,22 @@ export function xlsxThumb(plan: MaterializedXlsxPlan): string {
     }
   }
   return svg(parts.join(""));
+}
+
+/**
+ * A cell as the card shows it: a formula by the value computed for it, blank
+ * when none was; a number as Excel's General format shows it, so a sum like
+ * 123376.12259999999 reads 123376.1226, not every digit of the float.
+ */
+export function thumbCellText(cell: unknown): string {
+  const v =
+    cell && typeof cell === "object" ? (cell as { value?: unknown }).value : (cell as unknown);
+  if (v === undefined || v === null) return "";
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) return "";
+    return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(10)));
+  }
+  return String(v);
 }
 
 export function pptxThumbUri(plan: PptxPlan): string {

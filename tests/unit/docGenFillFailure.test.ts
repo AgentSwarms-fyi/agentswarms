@@ -70,7 +70,9 @@ describe("the playground, when the fill report carries a read failure", () => {
   it("says so before it would ever say which slides are missing their figures", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
-    const i = src.indexOf("const fill = await materializePptxWithBI(plan, { model });");
+    const i = src.indexOf(
+      "const fill = await materializePptxWithBI(plan, { model, scope: data });",
+    );
     expect(i).toBeGreaterThan(0);
     const after = src.slice(i, i + 2400);
     const err = after.indexOf("if (fill.error) {");

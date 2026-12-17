@@ -574,13 +574,15 @@ function PlaygroundDoc() {
   "question": "Total sales by region in saas_sales as a bar chart",
   "model": "openrouter::openai/gpt-4o-mini",
   "rows": "sample",
-  "datasets": ["saas_sales"]
+  "datasets": ["saas_sales"],
+  "connections": []
 }`}</Code>
                 <p className="mt-3">
-                  <C>datasets</C> is the agent&apos;s pick: the analyst was shown <C>saas_sales</C>{" "}
-                  and nothing else. <C>rows</C> is the <strong>Sample</strong> /{" "}
-                  <strong>Full data</strong> switch beside the button. The <strong>Trace</strong>{" "}
-                  tab reads <em>Answered by Visual BI</em>: there was no agent turn to trace.
+                  <C>datasets</C> and <C>connections</C> are the agent&apos;s pick: the analyst was
+                  shown <C>saas_sales</C> and no warehouse connection. <C>rows</C> is the{" "}
+                  <strong>Sample</strong> / <strong>Full data</strong> switch beside the button. The{" "}
+                  <strong>Trace</strong> tab reads <em>Answered by Visual BI</em>: there was no
+                  agent turn to trace.
                 </p>
               </>
             ),
@@ -687,16 +689,45 @@ function PlaygroundDoc() {
                   Logs &amp; traces tutorial
                 </DocLink>
                 : its SQL pick is the <C>Lakehouse</C> connection and no uploaded table. Turn on
-                Visual BI and ask for the <C>saas_sales</C> bar chart again. Visual BI is shown no
-                dataset, so it stands aside, and the Request tab shows <em>POST /api/chat</em>: the
-                agent answers with its own tools, told that no chart was drawn. In the run quoted
-                here it ended <em>A chart could not be generated for this one.</em>
+                Visual BI and ask for the <C>saas_sales</C> bar chart again. The question names a
+                dataset the pick leaves out, so Visual BI stands aside rather than chart some other
+                table, and the Request tab shows <em>POST /api/chat</em>: the agent answers with its
+                own tools, told that no chart was drawn. In the run quoted here it ended{" "}
+                <em>A chart could not be generated for this one.</em>
                 <p className="mt-3">
                   In the run quoted here the lakehouse also held a table of revenue by region, and
                   the agent totalled that instead (APAC 123,376.12 and three more rows) while its
                   sentence said the figures came <em>from the saas_sales dataset</em>. Its source
                   said <em>Warehouse query</em>. The sentence is the model&apos;s; the Sources are
                   what was read.
+                </p>
+              </>
+            ),
+          },
+          {
+            title: "Chart a table from the agent's connection",
+            body: (
+              <>
+                Still with the Orders analyst, start a new chat, turn on Visual BI and ask about a
+                table its connection holds:
+                <Code lang="Message">{`Show revenue by region from analytics.revenue_facts as a bar chart`}</Code>
+                <p className="mt-3">
+                  With no uploaded table in the pick, Visual BI answers from the connection: the
+                  Request tab reads <em>Visual BI · no /api/chat call</em>, with{" "}
+                  <C>&quot;datasets&quot;: []</C> and{" "}
+                  <C>&quot;connections&quot;: [&quot;Lakehouse&quot;]</C>. In the run quoted here
+                  the source was <em>analytics.revenue_facts · 4 rows</em>, under a bar chart of
+                  APAC, AMER, EMEA and (unknown), with this query:
+                </p>
+                <Code lang="SQL">{`SELECT region, SUM(net_usd) AS net_revenue FROM analytics.revenue_facts WHERE status = 'paid' GROUP BY region ORDER BY net_revenue DESC`}</Code>
+                <p className="mt-3">
+                  The question named its table, so before planning Visual BI read up to 1,000 of its
+                  rows to learn the values of its text columns, the way an upload&apos;s columns
+                  list theirs: <C>status</C> held only <C>paid</C>. Without that, the first run of
+                  this fix filtered on <C>status = &apos;completed&apos;</C>, a value the model
+                  guessed, got no rows, and stood aside. Only the built-in lakehouse and database
+                  servers you run yourself are read this way; a warehouse billed by what a query
+                  scans never is.
                 </p>
               </>
             ),
@@ -763,8 +794,9 @@ function PlaygroundDoc() {
         the model sees it. A box set to shrink its text is shown at the size PowerPoint opens it at,
         and that size is written into the file too, so the deck does not open with text spilling out
         until someone clicks into it. Charts, tables and pictures are drawn from the deck&apos;s own
-        data. The first slide is also the deck&apos;s thumbnail; a report&apos;s and a
-        workbook&apos;s thumbnail is drawn from the plan.
+        data. The first slide is also the deck&apos;s thumbnail; a report&apos;s thumbnail is drawn
+        from the plan, and a workbook&apos;s from its first sheet, each formula worked out and each
+        number shown as Excel&apos;s General format shows it.
       </P>
       <P>
         A Deep workbook stores each formula&apos;s result beside it, worked out by the same
@@ -850,7 +882,17 @@ function PlaygroundDoc() {
         another sheet&apos;s last row gets the row filled in, its totals row when it has one. A
         sheet whose query names a table that is not in your data is answered from your datasets by
         the BI analyst instead. A formula that still cannot be completed is left out, never shipped
-        in a form Excel would offer to repair. The card lists each change.
+        in a form Excel would offer to repair, and so is a computed column whose formula names a
+        column the sheet does not have, which used to point at the first column instead. The card
+        lists each change.
+      </P>
+      <P>
+        A document reads what its agent may read, as the agent&apos;s charts do. A sheet or slide
+        whose query names an uploaded dataset the agent&apos;s SQL pick leaves out is not run, and
+        no other table stands in for it: the sheet says which dataset, and so does the card. An
+        agent whose pick is a warehouse connection, like the Orders analyst on the Lakehouse, gets
+        its sheets and charts from that connection, through the analyst Visual BI uses; the tables
+        your prompt names narrow what it plans against.
       </P>
       <P>
         The finished file appears as a preview card with a thumbnail and a Download button, and is

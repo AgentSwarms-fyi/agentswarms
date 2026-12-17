@@ -154,7 +154,9 @@ describe("writeInsights", () => {
 
   it("runs in Agent Chat after the figures are read, and the card says when it could not", () => {
     const page = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
-    const fill = page.indexOf("const fill = await materializePptxWithBI(plan, { model });");
+    const fill = page.indexOf(
+      "const fill = await materializePptxWithBI(plan, { model, scope: data });",
+    );
     const words = page.indexOf("const words = await writeInsights(plan, { model });");
     expect(fill).toBeGreaterThan(0);
     expect(words).toBeGreaterThan(fill);

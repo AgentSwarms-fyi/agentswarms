@@ -84,7 +84,9 @@ describe("a sheet whose query names a missing table", () => {
     expect(build).toContain("? await answerFromData(");
     expect(build).toContain("so the sheet was answered from your datasets instead");
     const page = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
-    expect(page).toContain("materializeXlsxPlan(plan as XlsxPlan, dataScope, { model: docModel })");
+    expect(page).toContain("materializeXlsxPlan(plan as XlsxPlan, dataScope, {");
+    // With the agent's pick (2026-12-17): see docGenAgentPick.test.ts.
+    expect(page).toMatch(/model: docModel,\s+data: docData,/);
   });
 });
 

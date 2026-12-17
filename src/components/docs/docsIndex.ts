@@ -5983,12 +5983,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "app_mention",
       "ask_user",
       "chat:write",
+      "connections",
       "datasets",
       "message.im",
       "openai/gpt-4o-mini",
+      "paid",
       "rows",
       "saas_sales",
-      "sql_query"
+      "sql_query",
+      "status"
     ],
     "headings": [
       {

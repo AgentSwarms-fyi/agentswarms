@@ -163,7 +163,10 @@ describe("the builder applies it, and does not do it silently", () => {
   it("runs the alignment during materialization", () => {
     expect(BUILD).toContain("alignColumnAggregates(s)");
     expect(BUILD).toContain("const resolved = resolveSheetPlaceholders(aligned);");
-    expect(BUILD).toContain("return { sheets: resolved.sheets, repairs };");
+    // With the notes of sheets that could not be filled beside them (2026-12-17).
+    expect(BUILD).toContain(
+      "return { sheets: resolved.sheets, repairs, ...(notes.length ? { notes } : {}) };",
+    );
   });
 
   it("tells the user a cell moved, in a toast and on the workbook's card", () => {

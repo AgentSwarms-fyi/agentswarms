@@ -149,6 +149,20 @@ What bounds it:
   tool use (`lib/sqlSafety`), so no writes and no stacked statements.
 - **Owner-scoped.** Own datasets, public samples, and IAM-granted tables only;
   a shared dataset keeps its row filter and column mask.
+- **An agent whose pick is a connection.** When the agent's pick names
+  warehouse connections and no uploaded table, Visual BI in Agent Chat answers
+  from one of those connections: the one whose tables the question names, or
+  else the first that has tables, through the same read-only warehouse query
+  the workbench uses, as you. It never reads a connection the pick leaves out,
+  and a question that names an uploaded dataset the pick leaves out is left to
+  the agent rather than answered from some other table. An embed's widget still reads uploaded tables only, so a stranger's question
+  on a public page never runs SQL on a warehouse.
+  When the question names its tables (up to three) on the built-in lakehouse or
+  on a Postgres, MySQL, MariaDB, ClickHouse, StarRocks or Doris server, Visual
+  BI first reads up to 1,000 of their rows to learn the values of each text
+  column, the way an upload's columns list theirs, so the analyst filters on
+  `status = 'paid'` rather than a value it guessed. Warehouses billed by what a
+  query scans are never read for this.
 
 **With no allow-list set, the widget can read every dataset the owner has.**
 That is deliberate — the list is opt-in, exactly as it is for the chat tool, so
@@ -182,6 +196,20 @@ fully-editable Office file from a prompt:
 
 Nothing is a screenshot or a flat dump — every file opens for editing in its
 native app.
+
+### Which data a document reads
+
+The same as the agent's charts: what its SQL pick allows (**Agent Builder** →
+the `sql_query` tool).
+
+- A sheet, chart or figure whose query names an uploaded dataset the pick
+  leaves out is not run, and no other table stands in for it. A workbook sheet
+  says which dataset, and that the agent may not read it; a deck slide keeps
+  its words and says its figure is missing.
+- When the pick names connections and no uploaded table, each sheet and chart
+  is answered from one of those connections, by the analyst that answers Visual
+  BI questions, through the same read-only warehouse query.
+- With nothing picked, a document reads every dataset you can, as before.
 
 ### Where generated files live (retention)
 

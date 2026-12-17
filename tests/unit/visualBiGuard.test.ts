@@ -180,10 +180,15 @@ describe("Agent Chat runs Visual BI through them", () => {
     expect(branch, "the raw question is back").not.toContain("generateChatWidget(q,");
   });
 
-  it("shows the analyst only the tables the agent's pick allows", () => {
-    expect(branch).toContain("const biTables = agentSqlTables(agent?.tools);");
-    expect(branch).toContain("tables: biTables,");
-    const helper = page.slice(page.indexOf("function agentSqlTables("));
+  it("shows the analyst only the tables and connections the agent's pick allows", () => {
+    expect(branch).toContain("const biScope = agentSqlScope(agent?.tools);");
+    expect(branch).toContain("tables: biScope.tables,");
+    // An agent whose data is a connection answers from it (2026-12-17), and
+    // only from connections its pick names.
+    expect(branch).toMatch(
+      /warehouse: \(question\) =>\s+chatBiWarehouseFor\(question, biScope\.connections,/,
+    );
+    const helper = page.slice(page.indexOf("function agentSqlScope("));
     expect(helper.slice(0, 600)).toContain("connection_names");
     expect(helper.slice(0, 600)).toContain("sqlToolScope(");
   });

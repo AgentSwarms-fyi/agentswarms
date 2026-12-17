@@ -40,9 +40,9 @@ export type ColumnDef = {
 };
 
 /** Most distinct values worth listing; beyond this a column is free-form. */
-const MAX_ENUM_VALUES = 12;
+export const MAX_ENUM_VALUES = 12;
 /** Values longer than this are prose, not categories. */
-const MAX_ENUM_VALUE_LEN = 40;
+export const MAX_ENUM_VALUE_LEN = 40;
 
 export type DatasetFormat = "csv" | "tsv" | "json" | "ndjson" | "xlsx";
 

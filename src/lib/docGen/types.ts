@@ -268,6 +268,12 @@ export type MaterializedXlsxPlan = {
    * than silent — see alignColumnAggregates.
    */
   repairs?: string[];
+  /**
+   * Sheets that could not be filled, and why, in the words the sheet itself
+   * holds: the chat's card shows them whole, where the thumbnail has room for
+   * a few words of the sheet's note.
+   */
+  notes?: string[];
 };
 
 export function isXlsxDataSheet(s: XlsxSheet): s is XlsxDataSheet {
