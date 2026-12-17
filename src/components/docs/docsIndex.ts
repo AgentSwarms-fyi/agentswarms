@@ -6075,6 +6075,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "docgen-preview",
+        "text": "Preview before you download",
+        "level": 3
+      },
+      {
         "id": "slack",
         "text": "Answering in Slack",
         "level": 2

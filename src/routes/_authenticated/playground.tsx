@@ -29,6 +29,7 @@ import { openApprovalsInbox } from "@/lib/approvalsInbox";
 import {
   Send,
   Download,
+  Eye,
   PanelLeftOpen,
   PanelRightOpen,
   PanelRightClose,
@@ -77,6 +78,7 @@ import { MarkdownMessage } from "@/components/playground/MarkdownMessage";
 import { ChatRail } from "@/components/playground/ChatRail";
 import { ExcelIcon, PptIcon, WordIcon } from "@/components/playground/FileTypeIcons";
 import { DocGenBar } from "@/components/playground/DocGenBar";
+import { DocPreviewDialog } from "@/components/playground/DocPreviewDialog";
 import { AdhocToolsMenu } from "@/components/playground/AdhocToolsMenu";
 import { agentPermanentAdhocTools, DIAGRAM_SYSTEM_NOTE, DIAGRAM_TOOL_ID } from "@/lib/adhocTools";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
@@ -3977,66 +3979,88 @@ const DOC_MIME: Record<DocFormat, string> = {
 function DocResultCard({ doc }: { doc: DocResultMeta }) {
   const Icon = doc.format === "pptx" ? PptIcon : doc.format === "xlsx" ? ExcelIcon : WordIcon;
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const trigger = (href: string) => {
     const a = document.createElement("a");
     a.href = href;
     a.download = doc.filename;
     a.click();
   };
+  // The file itself: this session's copy, or after a reload the stored one,
+  // which the server opens (it is encrypted under its owner's key). Download
+  // and the preview read the same bytes, so what is previewed is what is sent.
+  const fetchDocBlob = async (): Promise<Blob> => {
+    if (doc.url) return await (await fetch(doc.url)).blob();
+    if (!doc.path) throw new Error("This document is no longer available. Regenerate it.");
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token;
+    if (!token) throw new Error("Please sign in again");
+    const res = await fetch(
+      `/api/chat-docs?path=${encodeURIComponent(doc.path)}&filename=${encodeURIComponent(doc.filename)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!res.ok) {
+      const out = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(out.error ?? "This document has expired or is no longer available.");
+    }
+    return await res.blob();
+  };
   const onDownload = async () => {
     if (doc.url) {
       trigger(doc.url);
       return;
     }
-    // Reloaded session: the server opens the stored file (it is encrypted
-    // under its owner's key) and sends it back.
-    if (doc.path) {
-      setBusy(true);
-      try {
-        const { data: sess } = await supabase.auth.getSession();
-        const token = sess.session?.access_token;
-        if (!token) throw new Error("Please sign in again");
-        const res = await fetch(
-          `/api/chat-docs?path=${encodeURIComponent(doc.path)}&filename=${encodeURIComponent(doc.filename)}`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        if (!res.ok) {
-          const out = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(out.error ?? "This document has expired or is no longer available.");
-        }
-        const href = URL.createObjectURL(await res.blob());
-        trigger(href);
-        setTimeout(() => URL.revokeObjectURL(href), 60_000);
-      } catch (e) {
-        toast.error(
-          (e as Error).message || "This document has expired or is no longer available.",
-          {
-            duration: 10000,
-          },
-        );
-      } finally {
-        setBusy(false);
-      }
+    if (!doc.path) return;
+    setBusy(true);
+    try {
+      const href = URL.createObjectURL(await fetchDocBlob());
+      trigger(href);
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    } catch (e) {
+      toast.error((e as Error).message || "This document has expired or is no longer available.", {
+        duration: 10000,
+      });
+    } finally {
+      setBusy(false);
     }
   };
   const canDownload = !!doc.url || !!doc.path;
   return (
     <div className="mt-3 w-full max-w-sm overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm">
       {doc.thumb && (
-        <img
-          src={doc.thumb}
-          alt={doc.filename}
-          className="block w-full border-b border-border/60 bg-muted/30"
-        />
+        <button
+          type="button"
+          onClick={() => canDownload && setPreviewing(true)}
+          disabled={!canDownload}
+          aria-label={`Preview ${doc.filename}`}
+          className="group/preview relative block w-full border-b border-border/60 bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+        >
+          <img src={doc.thumb} alt="" className="block w-full" />
+          {canDownload && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover/preview:bg-black/25 group-hover/preview:opacity-100 group-focus-visible/preview:bg-black/25 group-focus-visible/preview:opacity-100">
+              <span className="flex items-center gap-1.5 rounded-full bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow">
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Preview
+              </span>
+            </span>
+          )}
+        </button>
       )}
       <div className="flex items-center gap-2 p-2.5">
         <Icon className="h-6 w-6 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-foreground">{doc.filename}</p>
+        <button
+          type="button"
+          onClick={() => canDownload && setPreviewing(true)}
+          disabled={!canDownload}
+          className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+          title={canDownload ? "Preview" : undefined}
+        >
+          <p className="truncate text-xs font-medium text-foreground hover:underline">
+            {doc.filename}
+          </p>
           <p className="text-[11px] text-muted-foreground">
             {DOC_FORMAT_LABEL[doc.format]} · ready
           </p>
-        </div>
+        </button>
         {canDownload ? (
           <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={onDownload} disabled={busy}>
             <Download className="h-3.5 w-3.5" /> {busy ? "Preparing…" : "Download"}
@@ -4054,6 +4078,17 @@ function DocResultCard({ doc }: { doc: DocResultMeta }) {
           ))}
         </ul>
       ) : null}
+      {canDownload && (
+        <DocPreviewDialog
+          open={previewing}
+          onOpenChange={setPreviewing}
+          format={doc.format}
+          filename={doc.filename}
+          load={fetchDocBlob}
+          onDownload={onDownload}
+          downloading={busy}
+        />
+      )}
     </div>
   );
 }

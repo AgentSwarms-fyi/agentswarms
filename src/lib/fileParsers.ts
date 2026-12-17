@@ -67,11 +67,18 @@ export async function parseFileToText(file: File): Promise<string> {
 // imported module: /assets/pdf-XXXX.js"). They used to come from a public CDN
 // for that reason; see vendoredParsers.ts for why they no longer do (R321).
 
+/** pdf.js, from this app's own origin, with its worker set (the document preview draws with it too). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadPdf(file: File): Promise<any> {
+export async function loadPdfjs(): Promise<any> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pdfjs: any = await import(/* @vite-ignore */ PDFJS_URL);
   pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+  return pdfjs;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadPdf(file: File): Promise<any> {
+  const pdfjs = await loadPdfjs();
   const buf = await file.arrayBuffer();
   // isEvalSupported: false — pdf.js would otherwise probe `new Function`
   // and compile PostScript functions and font paths with it. The page's
@@ -125,6 +132,8 @@ async function parsePdf(file: File): Promise<string> {
 
 type Mammoth = {
   extractRawText(input: { arrayBuffer: ArrayBuffer }): Promise<{ value?: string }>;
+  /** A report as HTML, for the document preview (sanitised there). */
+  convertToHtml(input: { arrayBuffer: ArrayBuffer }): Promise<{ value?: string }>;
 };
 
 let mammothLoading: Promise<Mammoth> | null = null;
@@ -133,7 +142,7 @@ let mammothLoading: Promise<Mammoth> | null = null;
  * mammoth's browser build is a script, not a module: it sets
  * `window.mammoth`. Loaded once, by a script tag.
  */
-function loadMammoth(): Promise<Mammoth> {
+export function loadMammoth(): Promise<Mammoth> {
   const w = window as unknown as { mammoth?: Mammoth };
   if (w.mammoth) return Promise.resolve(w.mammoth);
   mammothLoading ??= new Promise<Mammoth>((resolve, reject) => {

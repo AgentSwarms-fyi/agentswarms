@@ -905,17 +905,64 @@ function colLetter(index0: number): string {
 }
 
 /** Resolve {col:Header} / {row} / {first} / {last} tokens in a formula template. */
+/** A column name as the planner and the data may spell it differently: "Total Revenue", "total_revenue", "TotalRevenue". */
+function nameKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Where a named column is among the headers: the exact name, else the one
+ * header spelled the same but for case, spaces and punctuation. -1 when there
+ * is none, or more than one could be meant.
+ *
+ * FOUND 2026-12-18 on 8080, in the document preview: a sheet's columns came
+ * back as "TotalRevenue" while its totals named "Total Revenue". Matched
+ * exactly, every total was skipped without a word, and the sheet ended in a
+ * "Total" label with nothing beside it.
+ */
+export function headerIndex(headers: string[], name: string): number {
+  const exact = headers.indexOf(name.trim());
+  if (exact >= 0) return exact;
+  const key = nameKey(name);
+  const hits = headers.flatMap((h, i) => (nameKey(h) === key ? [i] : []));
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return -1;
+  // A plan may name a column by its letter, as Excel does ("B"): the
+  // workbook's totals came back that way on 8080 (2026-12-18). A header that
+  // IS called "B" was matched above.
+  const letters = name.trim();
+  if (/^[A-Z]{1,3}$/.test(letters)) {
+    const i = [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    return i < headers.length ? i : -1;
+  }
+  return -1;
+}
+
 function resolveFormula(
   tmpl: string,
-  headerToLetter: Map<string, string>,
+  headers: string[],
   ctx: { row?: number; first?: number; last?: number },
 ): string {
   return tmpl
-    .replace(/\{col:([^}]+)\}/g, (_m, h: string) => headerToLetter.get(h.trim()) ?? "A")
+    .replace(/\{col:([^}]+)\}/g, (_m, h: string) => {
+      const i = headerIndex(headers, h);
+      return i >= 0 ? colLetter(i) : "A";
+    })
     .replace(/\{row\}/g, ctx.row != null ? String(ctx.row) : "")
     .replace(/\{first\}/g, ctx.first != null ? String(ctx.first) : "")
-    .replace(/\{last\}/g, ctx.last != null ? String(ctx.last) : "");
+    .replace(/\{last\}/g, ctx.last != null ? String(ctx.last) : "")
+    .replace(WHOLE_COLUMN, (m, a: string, b: string) =>
+      ctx.first != null && ctx.last != null ? `${a}${ctx.first}:${b}${ctx.last}` : m,
+    );
 }
+
+/**
+ * A whole-column range ("B:B", "$B:$C"). FOUND 2026-12-18 on 8080: a
+ * computed "Total Revenue" column was =SUM(B:B), which counts the sheet's own
+ * totals row, so once totals landed it showed twice the real sum. Bounded to
+ * the data rows, as the plan's {first}/{last} ranges are.
+ */
+const WHOLE_COLUMN = /(?<![A-Za-z0-9_$])(\$?[A-Z]{1,3}):(\$?[A-Z]{1,3})(?![A-Za-z0-9_(])/g;
 
 const NUMBER_FORMATS: Record<NonNullable<XlsxComputedColumn["format"]>, string> = {
   number: "#,##0.00",
@@ -954,9 +1001,9 @@ export function withKnownColumns(
 ): XlsxComputedColumn[] {
   let kept = computed;
   for (;;) {
-    const known = new Set([...columns, ...kept.map((c) => c.header)]);
+    const known = [...columns, ...kept.map((c) => c.header)];
     const next = kept.filter((c) => {
-      const missing = columnsNamedIn(c.formula).filter((h) => !known.has(h));
+      const missing = columnsNamedIn(c.formula).filter((h) => headerIndex(known, h) < 0);
       if (missing.length === 0) return true;
       repairs?.push(
         `${sheet}: left out the column "${c.header}", whose formula used ${quoted(missing)}, which the data does not have`,
@@ -1047,10 +1094,6 @@ async function materializeDataSheet(
   // the card says so.
   const kept = withKnownColumns(name, result.columns, computed, opts.repairs);
   const headers = [...result.columns, ...kept.map((c) => c.header)];
-  const headerToLetter = new Map<string, string>();
-  headers.forEach((h, i) => {
-    if (!headerToLetter.has(h)) headerToLetter.set(h, colLetter(i));
-  });
 
   const first = 2; // row 1 is the header
   const last = 1 + result.rows.length;
@@ -1059,7 +1102,7 @@ async function materializeDataSheet(
     const excelRow = first + i;
     const base: XlsxCell[] = result.columns.map((c) => toLiteral(r[c]));
     const calc: XlsxCell[] = kept.map((c) => ({
-      formula: resolveFormula(c.formula, headerToLetter, { row: excelRow }),
+      formula: resolveFormula(c.formula, headers, { row: excelRow, first, last }),
       ...(c.format ? { format: NUMBER_FORMATS[c.format] } : {}),
     }));
     return [...base, ...calc];
@@ -1069,20 +1112,36 @@ async function materializeDataSheet(
   if (totals && result.rows.length > 0 && (totals.label || totals.cells?.length)) {
     const totalRow: XlsxCell[] = headers.map(() => null);
     if (totals.label) totalRow[0] = totals.label;
+    let placed = 0;
     for (const cell of totals.cells ?? []) {
-      const idx = headers.indexOf(cell.column);
-      const missing = columnsNamedIn(cell.formula).filter((h) => !headers.includes(h));
-      if (idx >= 0 && missing.length > 0) {
+      const idx = headerIndex(headers, cell.column);
+      if (idx < 0) {
+        opts.repairs?.push(
+          `${name}: left out the total under "${cell.column}", a column the sheet does not have`,
+        );
+        continue;
+      }
+      if (idx === 0 && totals.label) {
+        // The row's first cell says what the row is; a total there would
+        // overwrite it.
+        opts.repairs?.push(
+          `${name}: left out the total under "${cell.column}", whose cell holds the row's label`,
+        );
+        continue;
+      }
+      const missing = columnsNamedIn(cell.formula).filter((h) => headerIndex(headers, h) < 0);
+      if (missing.length > 0) {
         opts.repairs?.push(
           `${name}: left out the total under "${cell.column}", whose formula used ${quoted(missing)}, which the data does not have`,
         );
         continue;
       }
-      if (idx >= 0) {
-        totalRow[idx] = { formula: resolveFormula(cell.formula, headerToLetter, { first, last }) };
-      }
+      totalRow[idx] = { formula: resolveFormula(cell.formula, headers, { first, last }) };
+      placed++;
     }
-    rows.push(totalRow);
+    // A totals row is its totals: with none placed, a lone label reads as a
+    // sum that came to nothing.
+    if (placed > 0 || !totals.cells?.length) rows.push(totalRow);
   }
 
   return { name, headers, rows };

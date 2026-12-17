@@ -781,3 +781,78 @@ html {
     0 1px 2px rgb(0 0 0 / 0.3),
     0 28px 70px -30px rgb(0 0 0 / 0.7);
 }
+
+/* A Word report in Agent Chat's document preview (DocPreviewDialog): the
+   converter's plain HTML set as a page, since the app's base styles reset
+   headings, lists and tables to bare text. */
+.doc-preview h1 {
+  margin: 1.6em 0 0.5em;
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+}
+.doc-preview h2 {
+  margin: 1.3em 0 0.4em;
+  font-size: 1.2em;
+  font-weight: 700;
+  color: #0f172a;
+}
+.doc-preview h3,
+.doc-preview h4 {
+  margin: 1.1em 0 0.35em;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.doc-preview p {
+  margin: 0 0 0.75em;
+}
+.doc-preview > p:first-child strong {
+  font-size: 1.7em;
+  line-height: 1.2;
+}
+.doc-preview ul,
+.doc-preview ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.4em;
+}
+.doc-preview ul {
+  list-style: disc;
+}
+.doc-preview ol {
+  list-style: decimal;
+}
+.doc-preview li {
+  margin: 0.2em 0;
+}
+.doc-preview table {
+  width: 100%;
+  margin: 0.6em 0 1.2em;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+.doc-preview td,
+.doc-preview th {
+  padding: 0.4em 0.6em;
+  border: 1px solid #d4d8df;
+  vertical-align: top;
+}
+.doc-preview tr:first-child td,
+.doc-preview th {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+.doc-preview td p,
+.doc-preview th p {
+  margin: 0;
+}
+.doc-preview img {
+  max-width: 100%;
+  height: auto;
+  margin: 0.6em auto;
+}
+.doc-preview a {
+  color: #0b8a9c;
+  text-decoration: underline;
+}

@@ -42,16 +42,16 @@ describe("a computed column", () => {
       ["region", "total_revenue"],
       [
         { header: "Total Revenue", formula: "={col:revenue}{row}" },
-        // Names the column that goes, so it goes too.
+        // Names the dropped column, spelled as the data's own column: it is
+        // read from that one (2026-12-18), not dropped with it.
         { header: "Twice", formula: "={col:Total Revenue}{row}*2" },
         { header: "Thousands", formula: "={col:total_revenue}{row}/1000" },
       ],
       repairs,
     );
-    expect(kept.map((c) => c.header)).toEqual(["Thousands"]);
+    expect(kept.map((c) => c.header)).toEqual(["Twice", "Thousands"]);
     expect(repairs).toEqual([
       'Revenue: left out the column "Total Revenue", whose formula used "revenue", which the data does not have',
-      'Revenue: left out the column "Twice", whose formula used "Total Revenue", which the data does not have',
     ]);
   });
 
@@ -94,7 +94,123 @@ describe("a computed column", () => {
       'Revenue: left out the column "Total Revenue", whose formula used "revenue", which the data does not have',
     );
     expect(out.repairs).toContain(
-      'Revenue: left out the total under "region", whose formula used "Region", which the data does not have',
+      'Revenue: left out the total under "region", whose cell holds the row\'s label',
+    );
+  });
+});
+
+describe("a sheet's totals", () => {
+  // FOUND 2026-12-18 on 8080 in the document preview: the data's columns came
+  // back as "TotalRevenue", the plan's totals named "Total Revenue", and every
+  // total was skipped without a word, leaving a "Total" label alone in its row.
+  const rows = {
+    columns: ["Region", "TotalRevenue"],
+    rows: [
+      { Region: "APAC", TotalRevenue: 3 },
+      { Region: "EMEA", TotalRevenue: 2 },
+    ],
+    total: 2,
+    capped: false,
+  };
+
+  it("find their column however the plan spells it", async () => {
+    engine.runQueryUnlimited.mockResolvedValue(rows);
+    const out = await materializeXlsxPlan(
+      {
+        sheets: [
+          {
+            name: "Revenue",
+            sourceSql: "SELECT 1",
+            computedColumns: [{ header: "Share", formula: "={col:total revenue}{row}/5" }],
+            totals: {
+              label: "Total",
+              cells: [
+                {
+                  column: "Total Revenue",
+                  formula: "=SUM({col:Total Revenue}{first}:{col:Total Revenue}{last})",
+                },
+              ],
+            },
+          },
+        ],
+      } as never,
+      "sample",
+    );
+    const sheet = out.sheets[0];
+    expect(sheet.headers).toEqual(["Region", "TotalRevenue", "Share"]);
+    expect(sheet.rows[0][2]).toEqual({ formula: "=B2/5" });
+    expect(sheet.rows[2]).toEqual(["Total", { formula: "=SUM(B2:B3)" }, null]);
+    expect(out.repairs).toEqual([]);
+  });
+
+  it("take a column's letter as the column, as Excel names it", async () => {
+    // How the plan named them on 8080 (2026-12-18): "B", not the header.
+    engine.runQueryUnlimited.mockResolvedValue(rows);
+    const out = await materializeXlsxPlan(
+      {
+        sheets: [
+          {
+            name: "Revenue",
+            sourceSql: "SELECT 1",
+            totals: {
+              label: "Total",
+              cells: [{ column: "B", formula: "=SUM({col:B}{first}:{col:B}{last})" }],
+            },
+          },
+        ],
+      } as never,
+      "sample",
+    );
+    expect(out.sheets[0].rows[2]).toEqual(["Total", { formula: "=SUM(B2:B3)" }]);
+    expect(out.repairs).toEqual([]);
+  });
+
+  it("are not counted again by a whole-column sum", async () => {
+    // On 8080 (2026-12-18) a computed column was =SUM(B:B): with the totals row
+    // in place it showed twice the real total.
+    engine.runQueryUnlimited.mockResolvedValue(rows);
+    const out = await materializeXlsxPlan(
+      {
+        sheets: [
+          {
+            name: "Revenue",
+            sourceSql: "SELECT 1",
+            computedColumns: [
+              { header: "All", formula: "=SUM({col:TotalRevenue}:{col:TotalRevenue})" },
+            ],
+            totals: { label: "Total", cells: [{ column: "B", formula: "=SUM($B:$B)" }] },
+          },
+        ],
+      } as never,
+      "sample",
+    );
+    const sheet = out.sheets[0];
+    expect(sheet.rows[0][2]).toEqual({ formula: "=SUM(B2:B3)" });
+    expect(sheet.rows[2][1]).toEqual({ formula: "=SUM($B2:$B3)" });
+  });
+
+  it("say so when a total has no column, and leave no label alone", async () => {
+    engine.runQueryUnlimited.mockResolvedValue(rows);
+    const out = await materializeXlsxPlan(
+      {
+        sheets: [
+          {
+            name: "Revenue",
+            sourceSql: "SELECT 1",
+            totals: {
+              label: "Total",
+              cells: [
+                { column: "Margin", formula: "=SUM({col:Margin}{first}:{col:Margin}{last})" },
+              ],
+            },
+          },
+        ],
+      } as never,
+      "sample",
+    );
+    expect(out.sheets[0].rows).toHaveLength(2);
+    expect(out.repairs).toContain(
+      'Revenue: left out the total under "Margin", a column the sheet does not have',
     );
   });
 });

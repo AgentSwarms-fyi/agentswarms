@@ -57,8 +57,22 @@ development branch and may be ahead of the latest tag.
   box across the full width of GitHub's white page. It is now the brand image on white,
   shown at a medium width.
 
+- **Preview a generated document before downloading it.** In Agent Chat, clicking a
+  document's card opens the file over the chat: a deck slide after slide, a workbook
+  sheet by sheet with its tabs to switch, a Word report as a page, a PDF page after page.
+  It reads the same file Download saves, in the browser.
+
 ### Fixed
 
+- **A workbook's totals land under their columns.** A total the plan named "Total
+  Revenue" was skipped when the data called the column "TotalRevenue", without a word,
+  and the sheet ended in a "Total" label with nothing beside it; a plan that named the
+  column by its letter ("B") lost its totals the same way. Columns are now matched however
+  they are spelled (case, spaces and punctuation aside) or by their letter, a total that still has
+  no column to go under is named on the card, a total never overwrites the row's label,
+  and a totals row with no totals left is not written. A whole-column range in a formula
+  (=SUM(B:B)) is bounded to the data rows, so it no longer counts the totals row and shows
+  twice the sum.
 - **Visual BI draws charts for an agent whose data is a warehouse connection.** An agent
   whose SQL pick named a connection and no uploaded table, such as the Orders analyst on
   the Lakehouse, never got a chart: Visual BI looked only at uploaded datasets, found

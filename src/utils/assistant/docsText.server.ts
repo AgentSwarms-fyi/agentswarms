@@ -5850,6 +5850,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/playground",
   "page": "Agent Chat",
+  "id": "docgen-preview",
+  "heading": "Preview before you download",
+  "text": "Click the card's picture or its name and the file opens over the chat, read in your browser from the same file Download saves. A deck scrolls slide after slide, with its text, shapes, pictures, charts and tables in the deck's own colours. A workbook shows one sheet at a time with its tabs along the bottom, each formula worked out and each value in its cell's number format. A Word report reads as a page, and a PDF scrolls page after page. A sheet shows its first 500 rows and 52 columns; Download has the rest. The preview has its own Download button."
+ },
+ {
+  "route": "/docs/playground",
+  "page": "Agent Chat",
   "id": "slack",
   "heading": "Answering in Slack",
   "text": "An agent can answer where the question is already being asked. Both ways in are configured under Integrations → Slack, and both run the agent as the workspace's owner — its prompt, tools, knowledge and guardrails, the owner's model rules and budgets, and a trace and an audit row per turn, exactly as in the app. Slash commands, routed per command. Point /ask at an AI Analyst and /support at an agent; the request URL is /api/slack/command. A command with no route falls back to the workspace's analyst, which is what every installation had before routing existed. @mentions and direct messages, answered in thread. Subscribe Event Subscriptions to app_mention and message.im at /api/slack/events, add the chat:write scope, and paste the Bot User OAuth Token into the workspace. An event carries no reply URL, so the answer goes back over Slack's Web API — which is the only reason a token is needed at all. Slack errors if nothing replies within three seconds; a turn takes 30–95. Both endpoints acknowledge immediately and post the real answer afterwards. A retry that arrives while the first attempt is still thinking is acknowledged and dropped — answering it too would post the same answer three times."

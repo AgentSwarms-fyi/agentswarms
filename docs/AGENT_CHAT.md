@@ -197,6 +197,22 @@ fully-editable Office file from a prompt:
 Nothing is a screenshot or a flat dump — every file opens for editing in its
 native app.
 
+**Preview before you download.** Click the card's picture or its name: the
+file opens over the chat, read from the same file **Download** saves, in your
+browser, with nothing uploaded anywhere.
+
+- **PowerPoint** — every slide in order, scrolled through: text, shapes,
+  pictures, charts and tables in the deck's own colours and fonts.
+- **Excel** — one sheet at a time, with its tabs along the bottom to switch;
+  each formula worked out, each value in its cell's number format.
+- **Word** — the report as a page: headings, paragraphs, lists, tables and
+  pictures.
+- **PDF** — every page, drawn as you scroll to it.
+
+A preview shows what the file holds. Fonts a slide names that your browser
+does not have fall back to a near match, and a sheet shows its first 500 rows
+and 52 columns; **Download** has the rest.
+
 ### Which data a document reads
 
 The same as the agent's charts: what its SQL pick allows (**Agent Builder** →

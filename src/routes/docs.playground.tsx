@@ -901,6 +901,16 @@ function PlaygroundDoc() {
         an admin assigned you covers it too) and opens it for you alone when you download it; if
         that key was erased, Download says so.
       </P>
+      <H3 id="docgen-preview">Preview before you download</H3>
+      <P>
+        Click the card&apos;s picture or its name and the file opens over the chat, read in your
+        browser from the same file Download saves. A deck scrolls slide after slide, with its text,
+        shapes, pictures, charts and tables in the deck&apos;s own colours. A workbook shows one
+        sheet at a time with its tabs along the bottom, each formula worked out and each value in
+        its cell&apos;s number format. A Word report reads as a page, and a PDF scrolls page after
+        page. A sheet shows its first 500 rows and 52 columns; Download has the rest. The preview
+        has its own Download button.
+      </P>
 
       <H2 id="slack">Answering in Slack</H2>
       <P>

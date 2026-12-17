@@ -15,6 +15,25 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — Preview a generated document before downloading it
+
+Driven on 8080 in the Browser pane after each hot deploy, at the pane's
+desktop width, on documents the Orders analyst generated in Agent Chat. Each
+preview was opened by clicking the document's card, and what it drew was read
+from the dialog's markup (its tabs, the converted report's elements) as well
+as the screen.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| The 3-slide revenue deck's card | Every slide, scrolled through | "Preview · 4 slides": the cover with its date line and circles, the bullets slide with its accent bar and footer, the chart slide's bar chart (APAC 123K, AMER 119K, EMEA 110K, Unknown 56K) beside its bullets |
+| The revenue workbook's card | The sheet as a spreadsheet | Column letters, row numbers, the header row in the theme's colours; the computed column worked out by the engine and shown in its currency format ($408,332.36) |
+| A two-sheet workbook | Both sheets, by their tabs | "Preview · 2 sheets"; clicking "Revenue by Plan" shows enterprise, pro, free and (unknown) |
+| Totals in that workbook | A total under the revenue column | First build: each sheet ended in a "Total" label alone (**F1**): the plan named the column "B", matched only by header. Then a computed column showed $816,664.73, twice the total (**F2**): it was =SUM(B:B), which counts the totals row. Now each sheet ends in "Total 408332.3636" under the revenue column |
+| The Word report's card | A readable page | First build: headings, lists and tables were bare text (**F3**), the app's base styles reset them. Now a titled page with headings, bordered tables with a shaded header row, and lists |
+| Download inside the preview | The same file | Not clicked: a download needs the user's go-ahead. The dialog's button calls the card's own Download, and the preview reads the file through the same request (`fetchDocBlob`) |
+
+**F1–F3 fixed in the same round.**
+
 ## 2026-12-18 — A BI project's card shows its dashboard
 
 Driven on 8080 in the Browser pane after the hot deploy, on the BI Workspace's
