@@ -48,13 +48,11 @@ export const Route = createFileRoute("/about")({
       },
       {
         property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/A8j55GgL3fSxUGx8RgucpYdm9B63/social-images/social-1776452942019-Captsvvsvsure.webp",
+        content: "/og-image.png",
       },
       {
         name: "twitter:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/A8j55GgL3fSxUGx8RgucpYdm9B63/social-images/social-1776452942019-Captsvvsvsure.webp",
+        content: "/og-image.png",
       },
     ],
     links: [{ rel: "canonical", href: "https://agentswarms.fyi/about" }],

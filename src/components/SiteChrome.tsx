@@ -192,7 +192,7 @@ export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) 
           <Link to="/" className="inline-flex items-center gap-2 font-semibold">
             <img
               src={agentSwarmsLogo}
-              alt="AgentSwarms AI School logo"
+              alt="AgentSwarms logo"
               width={32}
               height={32}
               className={cn("shrink-0 rounded-lg object-cover", docs ? "h-7 w-7" : "h-8 w-8")}

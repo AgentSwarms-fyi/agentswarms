@@ -344,9 +344,14 @@ describe("the page's own inline scripts (R397)", () => {
     expect(root).not.toContain("navigator.serviceWorker.register('/sw.js')");
     expect(root).toContain('navigator.serviceWorker.register("/sw.js")');
     expect(root).toContain("<ServiceWorkerRegistration />");
-    const scripts = root.slice(root.indexOf("scripts: ["), root.indexOf("shellComponent:"));
-    expect(scripts.match(/children:/g)).toHaveLength(1);
-    expect(scripts).toContain('type: "application/ld+json"');
+    // Any script the root's head adds is structured data, which never runs.
+    // There has been none since 2026-12-17, when the hosted site's school
+    // description came out of every install's pages.
+    const at = root.indexOf("scripts: [");
+    const scripts = at < 0 ? "" : root.slice(at, root.indexOf("shellComponent:"));
+    const bodies = scripts.match(/children:/g) ?? [];
+    const data = scripts.match(/type: "application\/ld\+json"/g) ?? [];
+    expect(bodies.length).toBe(data.length);
   });
 
   it("every script the consent banner adds carries the nonce", () => {

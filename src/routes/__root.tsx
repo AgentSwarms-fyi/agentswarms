@@ -55,7 +55,6 @@ const themeBootScript = `
   }
 }catch(e){}})();
 `;
-// AgentSwarms - Educational Agentic AI Platform
 
 import appCss from "../styles.css?url";
 
@@ -81,21 +80,35 @@ function NotFoundComponent() {
   );
 }
 
+/**
+ * What a self-hosted install is called before any page names itself. These
+ * were the hosted learning site's ("The Hands-On School for Agentic AI"), so
+ * every company's own install, and its 404 page, introduced itself as a school
+ * (2026-12-17).
+ */
+const SITE_TITLE = "AgentSwarms — Self-hosted data and AI platform";
+const SITE_DESCRIPTION =
+  "Your data, reports and AI agents on infrastructure you control: pipelines, a lakehouse, dashboards, an AI analyst, machine learning and AI agents with approvals, behind your own sign-in.";
+/** The tab's name on a page nothing matched, rather than the site's tagline. */
+const NOT_FOUND_TITLE = "Page not found — AgentSwarms";
+
 export const Route = createRootRoute({
-  head: () => ({
+  // A page nothing matched renders only this route, so its title is the one
+  // the tab shows: say what happened. The router marks that match _notFound.
+  head: ({ matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AgentSwarms — The Hands-On School for Agentic AI" },
       {
-        name: "description",
-        content:
-          "The interactive playground to learn Agentic AI by building it. Free curriculum: agents, RAG, tools, guardrails, multi-agent swarms, text-to-SQL.",
+        title: matches.some((m) => m._notFound || m.status === "notFound")
+          ? NOT_FOUND_TITLE
+          : SITE_TITLE,
       },
+      { name: "description", content: SITE_DESCRIPTION },
       {
         name: "keywords",
         content:
-          "agentic AI, learn agentic AI, agentic AI playground, agentic AI course, multi-agent systems, AI agents tutorial, RAG tutorial, LLM agents, AI agent builder, agent orchestration, swarm intelligence, hands-on AI learning, free agentic AI course, build AI agents, LangChain alternative, Langflow alternative",
+          "self-hosted data platform, self-hosted BI, AI analyst, AI agents, multi-agent swarms, lakehouse, ETL pipelines, machine learning, data governance, single sign-on, audit trail",
       },
       { name: "author", content: "AgentSwarms" },
       { name: "google-site-verification", content: "ygg2nXLsleEPk5VKSn0eyspqKvV9-MLpL6RXbX6zOPI" },
@@ -108,31 +121,18 @@ export const Route = createRootRoute({
         content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
       },
       { name: "theme-color", content: "#0F172A" },
-      { property: "og:title", content: "AgentSwarms — The Hands-On School for Agentic AI" },
-      {
-        property: "og:description",
-        content:
-          "Learn Agentic AI by building it. Free interactive playground with 40+ lessons and 30+ runnable agents — RAG, tools, guardrails, swarms, SQL agents.",
-      },
+      { property: "og:title", content: SITE_TITLE },
+      { property: "og:description", content: SITE_DESCRIPTION },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "AgentSwarms" },
       { property: "og:locale", content: "en_US" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "AgentSwarms — The Hands-On School for Agentic AI" },
-      {
-        name: "twitter:description",
-        content: "AgentSwarm: Build, manage, and orchestrate generative AI agents and swarms.",
-      },
-      {
-        property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/A8j55GgL3fSxUGx8RgucpYdm9B63/social-images/social-1779185738527-Screenshot_2026-05-19_at_2.15.29_PM.webp",
-      },
-      {
-        name: "twitter:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/A8j55GgL3fSxUGx8RgucpYdm9B63/social-images/social-1779185738527-Screenshot_2026-05-19_at_2.15.29_PM.webp",
-      },
+      { name: "twitter:title", content: SITE_TITLE },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
+      // Served by the install itself: a page of a company's own install does
+      // not point crawlers and chat previews at an outside upload host.
+      { property: "og:image", content: "/og-image.png" },
+      { name: "twitter:image", content: "/og-image.png" },
     ],
     links: [
       {
@@ -163,22 +163,6 @@ export const Route = createRootRoute({
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
-    ],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "EducationalOrganization",
-          name: "AgentSwarms",
-          alternateName: "AgentSwarms — School for Agentic AI",
-          url: "https://agentswarms.fyi/",
-          logo: "https://agentswarms.fyi/favicon-32x32.png",
-          description:
-            "The only interactive, hands-on playground for learning Agentic AI. Free curriculum covering agents, RAG, tools, guardrails, multi-agent swarms, and text-to-SQL.",
-          sameAs: ["https://agentswarms.fyi/"],
-        }),
-      },
     ],
   }),
   shellComponent: RootShell,

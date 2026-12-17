@@ -21,13 +21,13 @@ export const Route = createFileRoute("/login")({
       {
         name: "description",
         content:
-          "Sign in or create your free AgentSwarms account to start learning Agentic AI hands-on with live demos, RAG, tools, guardrails, and multi-agent swarms.",
+          "Sign in to your AgentSwarms installation, with your organisation's single sign-on or your email.",
       },
       { name: "robots", content: "noindex, follow" },
       { property: "og:title", content: "Sign in — AgentSwarms" },
       {
         property: "og:description",
-        content: "Access the AgentSwarms lab to build, run, and learn Agentic AI.",
+        content: "Sign in to your AgentSwarms installation: your data, reports and AI agents.",
       },
       { property: "og:url", content: "https://agentswarms.fyi/login" },
     ],
@@ -313,7 +313,7 @@ function LoginPage() {
               >
                 <img
                   src={agentSwarmsLogo}
-                  alt="AgentSwarms AI School logo"
+                  alt="AgentSwarms logo"
                   className="h-full w-full object-cover"
                 />
               </Link>

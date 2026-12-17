@@ -47,6 +47,16 @@ development branch and may be ahead of the latest tag.
   registry; use 2.0.0. ACKNOWLEDGEMENTS.md says where the source of each image's
   distribution packages is published.
 
+### Fixed
+
+- **A self-hosted install no longer calls itself a school.** Every page's default title,
+  description, social preview and structured data were the hosted learning site's, so
+  a mistyped address showed "AgentSwarms — The Hands-On School for Agentic AI". A page
+  nothing matches is now titled "Page not found — AgentSwarms", the defaults describe a
+  self-hosted data and AI platform, the sign-in page and the header's logo no longer say
+  "school" or "learning", and social previews use the install's own image instead of an
+  outside upload host.
+
 ## 2.0.0 — 2026-12-17
 
 AgentSwarms 2.0.0 brings seat licensing. An installation is free for the admin who
