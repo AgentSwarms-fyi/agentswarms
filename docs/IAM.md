@@ -153,6 +153,19 @@ It manages:
   > `GOTRUE_SAML_PRIVATE_KEY`. The SSO tab detects and explains this if it's
   > not enabled yet.
 
+### Deleting an account signs it out everywhere
+
+Deleting an account (Admin → IAM → Delete, SCIM `DELETE /Users/{id}`, or the
+person's own **Delete my account**) ends its sessions, and any browser still
+signed in to it signs out within a minute, at once when its tab comes back into
+view, and as soon as the app is opened. Its sign-in page says "Your account was
+deleted". For as long as **Admin → IAM → Settings → Data retention → Deleted
+accounts** says (30 days by default, 0 to turn it off), signing in with that
+address says the account was deleted instead of "Invalid login credentials".
+Only a SHA-256 of the address is kept for this, never the address, and an
+address that has an account again is not affected. Migration
+`20270101000000_deleted_account_notice.sql` adds it.
+
 ### Who is asking: a refusal versus a check that failed
 
 Every server function and API route first asks whose token it was handed, through

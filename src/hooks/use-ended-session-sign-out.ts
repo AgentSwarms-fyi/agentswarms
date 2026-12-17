@@ -9,9 +9,15 @@ export const SESSION_CHECK_MIN_GAP_MS = 5_000;
 
 /**
  * Sign this browser out once its session has ended elsewhere (a password
- * change, "Sign out of all devices"; src/lib/endedSession.ts): within a
- * minute, at once when the tab comes back into view, and right after any
- * request Supabase refuses. Mounted once, by the signed-in layout.
+ * change, "Sign out of all devices", the account deleted;
+ * src/lib/endedSession.ts): as soon as the signed-in app opens, within a
+ * minute while it stays open, at once when the tab comes back into view, and
+ * right after any request Supabase refuses. Mounted once, by the signed-in
+ * layout.
+ *
+ * The check on opening matters for a deleted account: a browser that opens the
+ * app after the account was deleted elsewhere holds a token that still looks
+ * good, and used to show the app, empty, until the first minute was up.
  */
 export function useEndedSessionSignOut(): void {
   useEffect(() => {
@@ -46,6 +52,8 @@ export function useEndedSessionSignOut(): void {
     window.addEventListener("focus", onRefused);
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setInterval(() => void check(), SESSION_CHECK_INTERVAL_MS);
+    // Once now, on opening, not only after the first interval.
+    void check();
     return () => {
       window.removeEventListener(AUTH_REFUSED_EVENT, onRefused);
       window.removeEventListener("focus", onRefused);

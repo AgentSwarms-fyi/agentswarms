@@ -1,5 +1,6 @@
 // Data retention: how long traces, audit events and the evidence behind
-// answers are kept (Admin → IAM → Settings). The one place these are set;
+// answers are kept, and how long the sign-in page says an address belonged to
+// a deleted account (Admin → IAM → Settings). The one place these are set;
 // rules and defaults in src/lib/retention.ts, writes in retention.functions.ts.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,9 +15,13 @@ import { Input } from "@/components/ui/input";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import {
   AUDIT_RETENTION_DEFAULT_DAYS,
+  DELETED_ACCOUNT_MIGRATION,
+  DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,
+  DELETED_ACCOUNT_NOTICE_MIN_DAYS,
   PROVENANCE_MAX_DAYS,
   PROVENANCE_RETENTION_DEFAULT_DAYS,
   RETENTION_MAX_DAYS,
+  RETENTION_MIN_DAYS,
   TRACE_RETENTION_DEFAULT_DAYS,
   daysWords,
   earlierRuleWords,
@@ -29,13 +34,15 @@ import {
   type RetentionSettings,
 } from "@/utils/retention.functions";
 
-type FieldKey = "traceDays" | "auditDays" | "provenanceDays";
+type FieldKey = "traceDays" | "auditDays" | "provenanceDays" | "deletedAccountDays";
 
 const FIELDS: {
   key: FieldKey;
   label: string;
   help: string;
   max: number;
+  /** Lowest value; RETENTION_MIN_DAYS unless 0 means something. */
+  min?: number;
   builtIn: number;
 }[] = [
   {
@@ -59,7 +66,38 @@ const FIELDS: {
     max: PROVENANCE_MAX_DAYS,
     builtIn: PROVENANCE_RETENTION_DEFAULT_DAYS,
   },
+  {
+    key: "deletedAccountDays",
+    label: "Deleted accounts",
+    help: "How long the sign-in page tells someone their account was deleted, instead of a wrong-password error. Only a hash of the address is kept. 0 turns this off and keeps nothing.",
+    max: RETENTION_MAX_DAYS,
+    min: DELETED_ACCOUNT_NOTICE_MIN_DAYS,
+    builtIn: DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,
+  },
 ];
+
+/**
+ * The fields this database can hold. The deleted-account window needs its
+ * migration; until then the card leaves it out and says so, and the other
+ * windows still save.
+ */
+function fieldsFor(saved: RetentionSettings | null) {
+  return FIELDS.filter((f) => f.key !== "deletedAccountDays" || saved?.deletedAccountDays != null);
+}
+
+/** The saved value of a field, as the number it holds. */
+function savedDays(saved: RetentionSettings, key: FieldKey): number {
+  return Number(saved[key] ?? 0);
+}
+
+function draftOf(saved: RetentionSettings): Record<FieldKey, string> {
+  return {
+    traceDays: String(saved.traceDays),
+    auditDays: String(saved.auditDays),
+    provenanceDays: String(saved.provenanceDays),
+    deletedAccountDays: saved.deletedAccountDays == null ? "" : String(saved.deletedAccountDays),
+  };
+}
 
 function EarlierNote({
   rule,
@@ -108,6 +146,7 @@ export function RetentionCard({ token }: { token: string }) {
     traceDays: "",
     auditDays: "",
     provenanceDays: "",
+    deletedAccountDays: "",
   });
   const [busy, setBusy] = useState(false);
 
@@ -121,39 +160,39 @@ export function RetentionCard({ token }: { token: string }) {
     }
     setLoadError(null);
     setSaved(res);
-    setDraft({
-      traceDays: String(res.traceDays),
-      auditDays: String(res.auditDays),
-      provenanceDays: String(res.provenanceDays),
-    });
+    setDraft(draftOf(res));
   };
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn]);
 
-  const problems = FIELDS.map((f) => retentionDaysProblem(f.label, draft[f.key], f.max)).filter(
-    (p): p is string => p !== null,
-  );
+  const fields = fieldsFor(saved);
+  const problems = fields
+    .map((f) => retentionDaysProblem(f.label, draft[f.key], f.max, f.min))
+    .filter((p): p is string => p !== null);
   const changed =
-    saved !== null && FIELDS.some((f) => draft[f.key].trim() !== String(saved[f.key]));
+    saved !== null && fields.some((f) => draft[f.key].trim() !== String(saved[f.key]));
 
   const save = async () => {
     if (!saved || problems.length > 0) return;
     const patch: Partial<Record<FieldKey, number>> = {};
-    for (const f of FIELDS) {
+    for (const f of fields) {
       const n = Number(draft[f.key].trim());
       if (n !== saved[f.key]) patch[f.key] = n;
     }
     // Shortening a window deletes what falls outside it: say how much first.
-    const shorter = FIELDS.filter(
-      (f) => patch[f.key] !== undefined && patch[f.key]! < saved[f.key],
+    const shorter = fields.filter(
+      (f) => patch[f.key] !== undefined && patch[f.key]! < savedDays(saved, f.key),
     );
     if (shorter.length > 0) {
       const ok = await confirmAsk({
         title: "Delete records past the shorter window?",
         body: `${shorter
-          .map((f) => `${f.label}: ${daysWords(saved[f.key])} → ${daysWords(patch[f.key]!)}`)
+          .map(
+            (f) =>
+              `${f.label}: ${daysWords(savedDays(saved, f.key))} → ${daysWords(patch[f.key]!)}`,
+          )
           .join(
             "; ",
           )}. Records older than the new window are deleted on the next pass, starting now. This can't be undone.`,
@@ -215,7 +254,7 @@ export function RetentionCard({ token }: { token: string }) {
         <CardTitle className="text-base">Data retention</CardTitle>
         <CardDescription>
           How long each kind of record is kept. Older records are deleted in batches by the
-          maintenance pass.
+          maintenance pass; deleted-account records are removed by the database.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -227,8 +266,8 @@ export function RetentionCard({ token }: { token: string }) {
           </div>
         ) : (
           <div className="space-y-5">
-            {FIELDS.map((f) => {
-              const problem = retentionDaysProblem(f.label, draft[f.key], f.max);
+            {fields.map((f) => {
+              const problem = retentionDaysProblem(f.label, draft[f.key], f.max, f.min);
               const id = `retention-${f.key}`;
               return (
                 <div key={f.key}>
@@ -250,7 +289,8 @@ export function RetentionCard({ token }: { token: string }) {
                     </div>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {f.help} 1 to {f.max.toLocaleString()} days; built in {daysWords(f.builtIn)}.
+                    {f.help} {f.min ?? RETENTION_MIN_DAYS} to {f.max.toLocaleString()} days; built
+                    in {daysWords(f.builtIn)}.
                   </p>
                   {problem && <p className="mt-1 text-xs text-destructive">{problem}</p>}
                   {f.key === "traceDays" && saved.earlierTraces && (
@@ -274,19 +314,19 @@ export function RetentionCard({ token }: { token: string }) {
                 </div>
               );
             })}
+            {saved.deletedAccountDays == null && (
+              <p className="text-xs text-muted-foreground">
+                Deleted accounts: apply migration {DELETED_ACCOUNT_MIGRATION} to choose how long the
+                sign-in page says an account was deleted.
+              </p>
+            )}
             <div className="flex items-center justify-end gap-2">
               {changed && (
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() =>
-                    setDraft({
-                      traceDays: String(saved.traceDays),
-                      auditDays: String(saved.auditDays),
-                      provenanceDays: String(saved.provenanceDays),
-                    })
-                  }
+                  onClick={() => setDraft(draftOf(saved))}
                 >
                   Discard
                 </Button>

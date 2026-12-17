@@ -2683,6 +2683,21 @@ export type Database = {
         };
         Relationships: [];
       };
+      deleted_accounts: {
+        Row: {
+          deleted_at: string;
+          email_hash: string;
+        };
+        Insert: {
+          deleted_at?: string;
+          email_hash: string;
+        };
+        Update: {
+          deleted_at?: string;
+          email_hash?: string;
+        };
+        Relationships: [];
+      };
       email_send_log: {
         Row: {
           created_at: string;
@@ -3838,6 +3853,7 @@ export type Database = {
         Row: {
           allow_public_signup: boolean;
           audit_retention_days: number;
+          deleted_account_notice_days: number;
           earlier_audit_retention_days: number | null;
           earlier_trace_retention_days: number | null;
           id: boolean;
@@ -3852,6 +3868,7 @@ export type Database = {
         Insert: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          deleted_account_notice_days?: number;
           earlier_audit_retention_days?: number | null;
           earlier_trace_retention_days?: number | null;
           id?: boolean;
@@ -3866,6 +3883,7 @@ export type Database = {
         Update: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          deleted_account_notice_days?: number;
           earlier_audit_retention_days?: number | null;
           earlier_trace_retention_days?: number | null;
           id?: boolean;
@@ -9686,6 +9704,14 @@ export type Database = {
         Returns: string;
       };
       concurrency_release: { Args: { _id: string }; Returns: undefined };
+      deleted_account_notice: {
+        Args: { p_email: string };
+        Returns: string | null;
+      };
+      deleted_account_notice_window: {
+        Args: never;
+        Returns: number;
+      };
       ml_experiment_run_write: {
         Args: {
           p_run_id: string;
@@ -9814,6 +9840,10 @@ export type Database = {
       };
       prune_agent_memory_items: {
         Args: { _agent_id: string; _max: number; _user_id: string };
+        Returns: number;
+      };
+      purge_deleted_accounts: {
+        Args: never;
         Returns: number;
       };
       rate_limit_sweep: { Args: never; Returns: undefined };

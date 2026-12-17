@@ -12,7 +12,12 @@ import { toast } from "sonner";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import { publicConfig } from "@/lib/publicConfig";
 import { loginGate } from "@/lib/loginGate";
-import { signedOutMessage, takeSignedOutBecause } from "@/lib/endedSession";
+import { signedOutMessage, takeSignedOutBecause, takeSignedOutEmail } from "@/lib/endedSession";
+import {
+  deletedAccountMessage,
+  deletedAccountNotice,
+  isWrongCredentials,
+} from "@/lib/deletedAccount";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -102,6 +107,14 @@ function LoginPage() {
   useEffect(() => {
     const reason = takeSignedOutBecause();
     if (reason) setSignedOutNotice(signedOutMessage(reason));
+    // A session whose refresh was refused may belong to a deleted account:
+    // Auth refuses both the same way. Ask, and say so when it was.
+    const lastEmail = takeSignedOutEmail();
+    if (reason === "session_ended" && lastEmail) {
+      void deletedAccountNotice(lastEmail).then((deletedAt) => {
+        if (deletedAt) setSignedOutNotice(signedOutMessage("account_deleted"));
+      });
+    }
     // Single sign-on and Google/Apple come back here with the refusal in the
     // address when sign-in was refused, such as no free seat on the licence
     // (the licensing hook's own sentence). It used to be dropped unread.
@@ -207,6 +220,8 @@ function LoginPage() {
           description: "Click the link in the email and you'll be signed in automatically.",
         });
       } else if (mode === "signin") {
+        // A notice from an earlier attempt is about that attempt.
+        setSignedOutNotice(null);
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         leaving.current = true;
@@ -225,6 +240,15 @@ function LoginPage() {
         setMode("signin");
       }
     } catch (err) {
+      // A deleted account has no password left to be wrong about: say it was
+      // deleted, for as long as the admin's window lasts
+      // (src/lib/deletedAccount.ts), instead of "Invalid login credentials".
+      const deletedAt =
+        mode === "signin" && isWrongCredentials(err) ? await deletedAccountNotice(email) : null;
+      if (deletedAt) {
+        setSignedOutNotice(deletedAccountMessage(deletedAt));
+        return;
+      }
       let msg = err instanceof Error ? err.message : "Authentication failed";
       // The IAM signup trigger raises "signups_disabled" when the instance is
       // invite-only; Supabase surfaces it as a generic database error.
