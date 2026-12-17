@@ -16,6 +16,9 @@ updates the README with no other change.
 | `monitoring.png`                     | Observability → Monitoring → Traces — every AI call with its model and cost      |
 
 The README's icons, in the readme folder beside this one, are lucide icons (ISC) in the brand teal.
+Its banner is there too, in two versions cut from the app's own banner with
+the navy background taken out: dark lettering for GitHub's light theme, white
+for its dark theme. The README picks one by the reader's theme.
 
 Guidance for retaking them:
 

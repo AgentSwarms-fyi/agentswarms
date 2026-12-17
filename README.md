@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="public/banner.png" alt="AgentSwarms — self-hosted agentic AI and data platform: AI agents, multi-agent swarms, RAG, ETL pipelines, a lakehouse, BI dashboards and no-code machine learning on your own infrastructure" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png" />
+    <img src="docs/readme/banner-light.png" alt="AgentSwarms — self-hosted agentic AI and data platform: AI agents, multi-agent swarms, RAG, ETL pipelines, a lakehouse, BI dashboards and no-code machine learning on your own infrastructure" width="100%" />
+  </picture>
 
   <h3>Your data, reports and AI agents — on infrastructure you control.</h3>
 
