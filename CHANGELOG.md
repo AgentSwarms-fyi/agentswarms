@@ -14,6 +14,27 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2.0.0 — 2026-12-17
+
+AgentSwarms 2.0.0 brings seat licensing. An installation is free for the admin who
+installs it, and a licence or a 30-day trial key adds users, on Admin → Licence;
+an installation that already has other users keeps working as before for two months
+from the upgrade, to get a key. Library pages become tables you scan, each opening with
+a Start row of templates, and pages use the whole window. BI dashboards look like
+reports, with a Theme that styles every tile at once, and the front page takes the
+public site's look. Notebooks draw what a cell shows, read the lakehouse and your
+connections in SQL cells, and gain an assistant that knows your data; agents in Agent
+Chat ask before they guess. Generated documents follow the AgentSwarms theme and are
+drawn by AgentSwarms' own renderer, without LibreOffice, and every bundled service is
+now under a permissive licence. The lakehouse gains your own SQL functions, procedures,
+remote functions and change feeds, uploads of up to 1 GB and table sheets of any size.
+Monitoring opens on an Overview, with usage over time and service logs, and data
+retention is set in one place. Read Upgrading before you move: 14 migrations to apply
+in order, licensing to switch on in your deploy, and, if you keep lakehouse tables in
+the bundled object store, one copy into its replacement.
+
 ### Upgrading
 
 - **Apply migration `20261231000000_seat_licensing.sql`** (seat licensing).
