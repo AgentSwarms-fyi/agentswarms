@@ -698,7 +698,7 @@ function PyNotebookPage() {
           maxLength={NAME_MAX_LENGTH}
           // At least wide enough to read: the row wraps rather than squeezing
           // the title to "My P" (found on 8080).
-          className="h-10 min-w-[14rem] max-w-xl flex-1 rounded-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:bg-muted/60 focus:bg-background focus-visible:border-border"
+          className="h-10 min-w-[14rem] max-w-xl flex-1 rounded-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none md:text-xl hover:bg-muted/60 focus:bg-background focus-visible:border-border"
           aria-label="Notebook title"
         />
         {loadedId && <StarButton kind="notebook" id={loadedId} name={title} />}

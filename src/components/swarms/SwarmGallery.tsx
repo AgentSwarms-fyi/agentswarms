@@ -38,7 +38,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Network, Plus, Trash2, Loader2, Play, LayoutTemplate, MoreVertical } from "lucide-react";
+import { Network, Plus, Trash2, Loader2, Play, LayoutTemplate, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { moveToTrash } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
@@ -401,7 +401,7 @@ export function SwarmGallery() {
                             variant="ghost"
                             className="h-7 w-7"
                           >
-                            <MoreVertical className="h-3.5 w-3.5" />
+                            <MoreHorizontal className="h-3.5 w-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">

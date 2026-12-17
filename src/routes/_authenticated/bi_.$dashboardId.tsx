@@ -1744,7 +1744,7 @@ function BiProjectPage() {
                   onChange={(e) => setName(e.target.value)}
                   onBlur={() => void saveName()}
                   onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                  className="h-8 w-56 rounded-md border-transparent bg-transparent px-2 text-[15px] font-semibold shadow-none hover:bg-muted/60 focus:bg-background focus-visible:border-border"
+                  className="h-8 min-w-[10rem] max-w-[32rem] rounded-md border-transparent bg-transparent px-2 text-[15px] font-semibold shadow-none [field-sizing:content] hover:bg-muted/60 focus:bg-background focus-visible:border-border md:text-[15px]"
                 />
               )}
               <StarButton kind="dashboard" id={row.id} name={row.name} />
