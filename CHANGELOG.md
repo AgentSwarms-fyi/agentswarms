@@ -154,6 +154,14 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The test suite's Python checks no longer time out under load.** Three tests
+  run the generated Python in the sandbox's runtime image, each snippet in a
+  container of its own. Starting one took 46 s idle and several minutes under
+  the full suite, so in three of four full runs on one machine a snippet ran
+  past its 300 s budget before Python began. The run now shares one container,
+  started once in a `beforeAll` with a budget of its own; a snippet takes about
+  5 s, and the container is removed when the run ends. See `docs/TESTING.md`.
+
 - **Dependency security fixes.** The SQL Server driver could be sent into an
   infinite loop by a server's packet size (tedious 20.4.1); the sanitizer behind
   diagrams had two template bypasses (DOMPurify 3.5.1); semver's range parser

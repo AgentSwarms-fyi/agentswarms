@@ -52,6 +52,9 @@ export default defineConfig({
     // configured.
     // tests/e2e is Playwright's (npm run test:e2e), against the built app.
     exclude: ["tests/integration/**", "tests/e2e/**", "node_modules/**", "dist/**"],
+    // Names the one runtime-image container the Python-running tests share
+    // (tests/fixtures/runtimeImage.ts), and removes it when the run ends.
+    globalSetup: ["tests/setup/runtimePython.ts"],
     pool: "forks",
     // Vitest 4 moved the pool's options to the top level: `maxWorkers` is
     // what `poolOptions.forks.maxForks` was.

@@ -23,79 +23,26 @@
 // The lakehouse target has skipped empty batches since it shipped; its own
 // comment names the case ("a stream with nothing new"). The steps between the
 // source and the target did not.
-import { execFile, execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
-import { localRuntimeImage } from "../fixtures/runtimeImage";
+import {
+  prepareRunner,
+  PYTHON_START_TIMEOUT_MS,
+  pythonRunner,
+  pythonTimeoutMs,
+  runPython as runPythonOn,
+} from "../fixtures/runtimeImage";
 
 import { compileGraph, compilePreview, type EtlGraph } from "@/utils/etl/codegen";
 
-/**
- * A way to run pandas, or nothing.
- *
- * The host interpreter usually has no pandas, and the claim being checked is
- * about pandas' behaviour — so the runtime image, which is where the emitted
- * program actually runs, is the faithful place to check it. Tried in order:
- * a local interpreter that can import pandas, then the runtime image over
- * stdin, then skip loudly.
- */
-const RUNNER: { cmd: string; args: string[] } | null = (() => {
-  for (const c of ["python3", "python", "py"]) {
-    try {
-      execFileSync(c, ["-c", "import pandas"], { stdio: "ignore" });
-      return { cmd: c, args: ["-"] };
-    } catch {
-      /* next */
-    }
-  }
-  // `--entrypoint python` and not a trailing "python": the image has its own
-  // entrypoint, and appending to it hangs waiting for something else.
-  const image = localRuntimeImage();
-  return image
-    ? { cmd: "docker", args: ["run", "--rm", "-i", "--entrypoint", "python", image, "-"] }
-    : null;
-})();
+/** A pandas interpreter, or the runtime image (where the emitted program runs), or null. */
+const RUNNER = pythonRunner("import pandas");
+/** Its budget per snippet: see pythonTimeoutMs. */
+const RUNNER_TIMEOUT_MS = pythonTimeoutMs(RUNNER);
 
-/**
- * How long the interpreter above is allowed, and it depends which one was found.
- *
- * A local interpreter is already warm: it imports pandas and duckdb into a
- * process that exists. The docker fallback starts a container from the runtime
- * image first, and that is a different order of magnitude — measured at 72s to
- * 79s with only three such files running, and these tests were timing out at
- * 120s under the whole suite in parallel, which is how CI runs them.
- *
- * A single flat number cannot serve both: generous enough for the container and
- * it stops catching a genuinely hung local run; tight enough for local and the
- * container path fails for reasons that have nothing to do with the code under
- * test. So the budget follows the runner, and a timeout here once again means
- * something went wrong rather than that the machine was busy.
- */
-const RUNNER_TIMEOUT_MS = RUNNER?.cmd === "docker" ? 300_000 : 45_000;
-
-/**
- * Run a snippet where pandas exists, returning stdout; null when it cannot.
- *
- * Asynchronously, and that is the whole point of the shape. `execFileSync`
- * blocks the worker's event loop for as long as python runs, so vitest's own
- * RPC back to the main thread goes unanswered and birpc gives up with
- * `Timeout calling "onTaskUpdate"`. Every test still passed and the run still
- * exited non-zero, which is a confusing way to fail. Spawning leaves the loop
- * free to answer while the container works.
- */
+/** Run a snippet where pandas exists, returning stdout; null when it cannot. */
 function runPython(code: string): Promise<string | null> {
-  const runner = RUNNER;
-  if (!runner) return Promise.resolve(null);
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      runner.cmd,
-      runner.args,
-      { maxBuffer: 16 * 1024 * 1024 },
-      (err, stdout, stderr) =>
-        err ? reject(new Error(`${err.message}\n${stderr}`)) : resolve(stdout),
-    );
-    child.stdin?.end(code);
-  });
+  return RUNNER ? runPythonOn(RUNNER, code) : Promise.resolve(null);
 }
 
 const KAFKA = {
@@ -224,6 +171,9 @@ function probe(): Promise<string | null> {
 }
 
 describe("what the guard actually does, run as Python", () => {
+  // The shared container's start, budgeted on its own: see prepareRunner.
+  beforeAll(() => prepareRunner(RUNNER), PYTHON_START_TIMEOUT_MS);
+
   it(
     "fires on the frame a quiet stream actually returns",
     { timeout: RUNNER_TIMEOUT_MS },

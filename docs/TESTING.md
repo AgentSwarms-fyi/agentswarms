@@ -52,6 +52,25 @@ Chrome you already have instead of downloading one. They need no backend and
 no secrets: the pages covered render without a session. Signed-in pages are
 not covered yet; that needs a database CI can own, such as `supabase start`.
 
+## Tests that run Python
+
+A few tests check what the generated Python actually does, so they run it:
+in a local interpreter that can import what the snippet needs, otherwise in
+the sandbox's runtime image (`NOTEBOOK_RUNTIME_IMAGE`, or the image Compose
+built), otherwise they skip with a warning. CI has neither, so there they
+skip.
+
+In the image, the whole run shares **one container**
+(`tests/fixtures/runtimeImage.ts`). Starting a container from the 3.25 GB
+image took 46 s on an idle machine and several minutes under the full suite;
+when each snippet started its own, at least one ran past its 300 s budget in
+three of four full runs, a timeout and never a wrong answer. Now the first
+file that needs Python starts the container in a `beforeAll` with a budget of
+its own, every snippet runs as a fresh `python` process inside it (about 5 s),
+and the run's global setup (`tests/setup/runtimePython.ts`) removes it at the
+end. A killed run leaves it behind for at most an hour: it exits on its own
+and Docker removes it.
+
 ## What is covered
 
 | Area                    | File                                        | Why it matters                                        |
