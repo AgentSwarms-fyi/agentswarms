@@ -106,8 +106,8 @@ function NotebooksRunningPage() {
         <li>
           While the kernel starts, the cell and the toolbar say how far it has got:{" "}
           <em>Starting a sandbox</em>, <em>Loading the kernel (12 s)</em>,{" "}
-          <em>Connecting to the kernel</em>. A first start takes up to a minute; later runs use the
-          same kernel.
+          <em>Connecting to the kernel (8 s)</em>. A first start usually takes under a minute, and
+          up to two on a busy server, which the page waits for; later runs use the same kernel.
         </li>
       </UL>
 
@@ -235,6 +235,13 @@ st.dataframe(top)`}</Code>
       <P>
         A notebook made before the Libraries cell existed shows <strong>Pick libraries</strong>{" "}
         above its cells; its own imports keep working either way.
+      </P>
+      <P>
+        Each library picked is imported every time a kernel starts, before the cell you pressed
+        runs, so pick the ones the notebook uses. Most import in a second or two; a few, such as
+        seaborn, pandas and Streamlit, read many files and take far longer on a cold or slow disk.
+        On a busy server a first start with many libraries can take a minute or two; later runs in
+        the same kernel do not import them again.
       </P>
 
       <H2 id="outputs">What a cell shows</H2>
@@ -386,7 +393,9 @@ st.dataframe(top)`}</Code>
               </em>{" "}
               Variables from earlier cells are kept. A new value reaches notebooks opened after it
               is saved. When the server sets <C>NOTEBOOK_CELL_TIMEOUT_SECONDS</C>, that wins, and
-              the field says so.
+              the field says so. The Libraries cell, run when the kernel starts, is setup rather
+              than your code: it has 10 minutes to import (or the cell timeout, if that is longer),
+              since many libraries on a cold disk can take more than two.
             </>,
           ],
           [

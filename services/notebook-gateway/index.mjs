@@ -13,7 +13,7 @@ import http from "node:http";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { deriveSandboxToken, ensureKernel } from "./kernels.mjs";
-import { cellTimeoutResolver } from "./cellTimeout.mjs";
+import { cellTimeoutResolver, runLimit } from "./cellTimeout.mjs";
 import { CELL_MAX_BYTES, displayBundle, errorText, plainText } from "./output.mjs";
 
 const PORT = Number(process.env.PORT || 8090);
@@ -221,6 +221,7 @@ wss.on("connection", async (browser, req) => {
 
   const jsession = randomUUID();
   const pending = new Map(); // jupyter msg_id -> { browserId, timer }
+  const setupState = { setupUsed: false };
   const kernel = new WebSocket(
     `${endpoint.replace(/^http/, "ws")}/api/kernels/${kernelId}/channels?session_id=${jsession}`,
     { headers: kernelAuth },
@@ -240,6 +241,8 @@ wss.on("connection", async (browser, req) => {
     }
     if (m.type === "run" && typeof m.code === "string") {
       const msgId = randomUUID();
+      // The Libraries cell's imports, run first, get the setup limit (once).
+      const runFor = runLimit(limit, { setup: m.setup === true }, setupState);
       const timer = setTimeout(() => {
         fetch(`${endpoint}/api/kernels/${kernelId}/interrupt`, {
           method: "POST",
@@ -248,11 +251,13 @@ wss.on("connection", async (browser, req) => {
         send({
           type: "error",
           id: m.id,
-          text: `Cell timed out after ${limit.seconds}s, the cell limit ${limitSource}.`,
+          text: runFor.setup
+            ? `The libraries were still importing after ${runFor.seconds}s, so they were stopped. Run the Libraries cell again, or turn off the libraries this notebook does not use.`
+            : `Cell timed out after ${limit.seconds}s, the cell limit ${limitSource}.`,
         });
         send({ type: "done", id: m.id });
         pending.delete(msgId);
-      }, limit.seconds * 1000);
+      }, runFor.seconds * 1000);
       // bytes: what the cell has shown so far, against CELL_MAX_BYTES.
       pending.set(msgId, { browserId: m.id, timer, bytes: 0 });
       if (kernel.readyState === WebSocket.OPEN)

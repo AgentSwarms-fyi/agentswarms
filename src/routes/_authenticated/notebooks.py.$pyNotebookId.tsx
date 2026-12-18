@@ -235,8 +235,12 @@ function PyNotebookPage() {
         const libs = cellsRef.current?.find((c) => c.type === "libraries");
         if (libs?.source.trim()) {
           setOutputs((o) => ({ ...o, [libs.id]: "running" }));
-          const res = await rt.run(libs.source, (items) =>
-            setLive((l) => ({ ...l, [libs.id]: items })),
+          // Setup, not the person's code: the gateway gives it a longer limit
+          // than a cell's (a cold disk took 93 s to import them, found on 8080).
+          const res = await rt.run(
+            libs.source,
+            (items) => setLive((l) => ({ ...l, [libs.id]: items })),
+            { setup: true },
           );
           setOutputs((o) => ({ ...o, [libs.id]: res }));
           setLive((l) => {
@@ -935,7 +939,8 @@ function PyNotebookPage() {
                         role="status"
                       >
                         <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                        {startPhase ?? "Starting the kernel"}… A first start takes up to a minute.
+                        {startPhase ?? "Starting the kernel"}… A first start can take a minute, or
+                        two on a busy server.
                       </p>
                     ) : null
                   ) : output ? (
@@ -1010,7 +1015,8 @@ function PyNotebookPage() {
                         role="status"
                       >
                         <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                        {startPhase ?? "Starting the kernel"}… A first start takes up to a minute.
+                        {startPhase ?? "Starting the kernel"}… A first start can take a minute, or
+                        two on a busy server.
                       </p>
                     ) : null
                   ) : output ? (

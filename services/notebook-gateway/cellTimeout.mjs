@@ -50,3 +50,28 @@ export function cellTimeoutResolver({ env = process.env, readSaved, now = Date.n
     return { ...known };
   };
 }
+
+// The notebook's Libraries cell, which the page runs when the kernel starts,
+// imports every library picked above the cells. That is setup, not the
+// person's code: FOUND ON 8080 (2026-12-18), its imports took 93 s on a cold
+// disk and 17 s warm, so the 120 s cell limit stopped it on a first start
+// after the host had been busy, and the cell the person pressed waited behind
+// it. It gets SETUP_LIMIT_SECONDS, or the cell limit when that is longer.
+export const SETUP_LIMIT_SECONDS = 600;
+
+/**
+ * The limit one run gets. Only the first run of a connection may be setup,
+ * so a page cannot mark its own cells as setup to get round the cell limit:
+ * `state.setupUsed` remembers it for the connection.
+ */
+export function runLimit(cellLimit, { setup }, state) {
+  if (setup && !state.setupUsed) {
+    state.setupUsed = true;
+    return {
+      seconds: Math.max(cellLimit.seconds, SETUP_LIMIT_SECONDS),
+      setup: true,
+    };
+  }
+  state.setupUsed = true;
+  return { seconds: cellLimit.seconds, setup: false };
+}

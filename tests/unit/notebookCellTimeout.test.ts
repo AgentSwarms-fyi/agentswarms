@@ -15,6 +15,8 @@ import {
   DEFAULT_CELL_TIMEOUT_SECONDS,
   cellTimeoutResolver,
   positiveSeconds,
+  runLimit,
+  SETUP_LIMIT_SECONDS,
 } from "../../services/notebook-gateway/cellTimeout.mjs";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -115,7 +117,10 @@ describe("the gateway, Compose and the Admin page", () => {
     const connect = gateway.indexOf("const limit = await cellTimeout();");
     expect(connect).toBeGreaterThan(gateway.indexOf("[gateway] session ok"));
     expect(connect).toBeLessThan(gateway.indexOf('browser.on("message"'));
-    expect(gateway).toContain("}, limit.seconds * 1000);");
+    // Each run's own limit: the cell limit, or the setup limit for the
+    // Libraries cell (runLimit, below), which is derived from it.
+    expect(gateway).toContain("const runFor = runLimit(limit,");
+    expect(gateway).toContain("}, runFor.seconds * 1000);");
     expect(gateway).toContain(
       "Cell timed out after ${limit.seconds}s, the cell limit ${limitSource}.",
     );
@@ -149,5 +154,43 @@ describe("the gateway, Compose and the Admin page", () => {
       "They are separate values — change one in the admin UI",
     );
     expect(read(".env.example")).not.toContain("is a separate value read by the app");
+  });
+});
+
+describe("the Libraries cell's setup limit (found on 8080: 93 s of cold imports)", () => {
+  const cell = { seconds: 120, source: "default" };
+
+  it("gives the first setup run of a connection the setup limit, not the cell limit", () => {
+    const state = { setupUsed: false };
+    expect(runLimit(cell, { setup: true }, state)).toEqual({
+      seconds: SETUP_LIMIT_SECONDS,
+      setup: true,
+    });
+    expect(SETUP_LIMIT_SECONDS).toBeGreaterThan(cell.seconds);
+  });
+
+  it("cannot be claimed again, or after a cell has run: the cell limit stays the admin's", () => {
+    const again = { setupUsed: false };
+    runLimit(cell, { setup: true }, again);
+    expect(runLimit(cell, { setup: true }, again)).toEqual({ seconds: 120, setup: false });
+    const late = { setupUsed: false };
+    runLimit(cell, { setup: false }, late);
+    expect(runLimit(cell, { setup: true }, late)).toEqual({ seconds: 120, setup: false });
+  });
+
+  it("keeps an admin's longer cell limit for setup too", () => {
+    expect(
+      runLimit({ seconds: 900, source: "settings" }, { setup: true }, { setupUsed: false }),
+    ).toEqual({ seconds: 900, setup: true });
+  });
+
+  it("is asked for by the page for the Libraries cell, and used by the gateway's timer", () => {
+    const page = read("src/routes/_authenticated/notebooks.py.$pyNotebookId.tsx");
+    expect(page).toMatch(/rt\.run\(\s*libs\.source,[\s\S]{0,120}\{ setup: true \}/);
+    const runtime = read("src/lib/serverRuntime.ts");
+    expect(runtime).toContain("...(opts.setup ? { setup: true } : {})");
+    const gateway = read("services/notebook-gateway/index.mjs");
+    expect(gateway).toContain("runLimit(limit, { setup: m.setup === true }, setupState)");
+    expect(gateway).toContain("}, runFor.seconds * 1000);");
   });
 });

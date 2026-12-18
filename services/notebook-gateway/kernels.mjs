@@ -31,7 +31,11 @@ export function deriveSandboxToken(secret, sessionId) {
   return createHmac("sha256", secret).update(`${SANDBOX_TOKEN_LABEL}:${sessionId}`).digest("hex");
 }
 
-/** The default budget: under the browser's 30 s wait (src/lib/serverRuntime.ts). */
+/**
+ * The default budget. With Jupyter's own 60 s wait for a new kernel's first
+ * answer after it, it stays under the browser's wait (KERNEL_CONNECT_WAIT_MS
+ * in src/lib/serverRuntime.ts), so the page hears why a kernel failed.
+ */
 export const KERNEL_CREATE_BUDGET_MS = 28000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

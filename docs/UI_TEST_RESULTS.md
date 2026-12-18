@@ -15,6 +15,29 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — A notebook's first run on a busy server
+
+Driven on 8080 in the Browser pane, on the "Data notebook tour" sample with
+its 20 libraries picked, after each hot deploy. The host was busy throughout
+(load average 7 to 11). The gateway's log and the sandbox's CPU were read
+alongside the page.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Before the fix: Run on the Parameters cell, no kernel running | The kernel starts and the cell runs | "The runtime took too long to start". The gateway's kernel answered after the page had stopped waiting: start-to-ready measured at 120.7 s, 28.1 s and 7.7 s on three starts (**F1**) |
+| After the first fix: the same | The page waits for the kernel | The gateway logged "kernel websocket open — ready" about 20 s into its phase, and the page "Kernel ready"; the cell ran, with no output, as a cell of assignments has none |
+| Run on cell 5 (`sales.head(…)`) | Its table | Nothing for two minutes, then the Libraries cell read "Cell timed out after 120s, the cell limit set under Admin → Developer runtime." (**F2**). Its imports measured in the same image: 93.3 s cold, 16.7 s warm; seaborn alone 120.9 s cold |
+| After the second fix: a fresh sandbox, Run on cell 5 | The page counts the wait; the Libraries cell imports, then cell 5 runs | "Loading the kernel (18 s)… A first start can take a minute, or two on a busy server.", then "Kernel ready" and the Libraries cell "Importing…"; it read "Imported in 124.9 s." (past the old limit), and cell 5 then showed its table, 8 rows · 3 columns, in 20,301 ms |
+
+**F1**: the page waited 30 s for the kernel, but the kernel's server waits up
+to 60 s for the kernel to answer before it opens the connection, on top of the
+gateway's 28 s to create it. The page now waits 100 s and counts the seconds.
+
+**F2**: the Libraries cell, run when a kernel starts, was held to the cell
+limit, and the pressed cell waited behind it. It now has 10 minutes (or the
+cell limit, if longer); only the first run of a connection gets that, so a
+page cannot claim it for its own cells. The handbook names the slow libraries.
+
 ## 2026-12-18 — A dashboard's query performance, and a checked faster version of a widget's SQL
 
 Driven on 8080 in the Browser pane after each hot deploy, at the pane's

@@ -19,6 +19,13 @@ import {
 } from "@/lib/notebookOutput";
 
 /** Output of one executed cell, rendered by the notebook editor. */
+/**
+ * How long the page waits for the kernel after the sandbox is up: the
+ * gateway's create budget (28 s) plus Jupyter's own wait for a new kernel's
+ * first answer (60 s), and a margin.
+ */
+export const KERNEL_CONNECT_WAIT_MS = 100_000;
+
 export type CellRunResult = {
   /** Everything the cell showed, in order: printed text, tables, charts, figures, errors. */
   outputs: CellOutputItem[];
@@ -215,10 +222,23 @@ export class ServerRuntime {
         if (!this.stopping) this.onStatus?.("stopped", why);
         this.failAll(why);
       };
+      // Longer than everything inside it: the gateway's budget to create the
+      // kernel (KERNEL_CREATE_BUDGET_MS, 28 s), then Jupyter's own wait for a
+      // new kernel's first answer (kernel_info_timeout, 60 s), so a slow kernel
+      // is either connected or refused by them, with their reason. Found on
+      // 8080 (2026-12-18): on a busy host a kernel took 8 to 120 s to answer,
+      // and the page's 30 s gave up on kernels that were about to work.
+      const began = Date.now();
+      const tick = setInterval(() => {
+        if (this.ready || !this.connectReject) return clearInterval(tick);
+        const waited = Math.round((Date.now() - began) / 1000);
+        this.onStatus?.("starting", `Connecting to the kernel (${waited} s)`);
+      }, 5_000);
       setTimeout(() => {
+        clearInterval(tick);
         if (!this.ready && this.connectReject)
           this.connectReject(new Error("Kernel connect timed out"));
-      }, 30_000);
+      }, KERNEL_CONNECT_WAIT_MS);
     });
   }
 
@@ -279,14 +299,25 @@ export class ServerRuntime {
    * cell's printed lines, a chart before the cell ends); the promise resolves
    * with all of them once the kernel is idle again.
    */
-  run(code: string, onOutput?: (items: CellOutputItem[]) => void): Promise<CellRunResult> {
+  /**
+   * Run code on the kernel. `setup` marks the notebook's Libraries cell, run
+   * when the kernel starts: the gateway gives the first such run of a
+   * connection its setup limit instead of the cell limit (cellTimeout.mjs).
+   */
+  run(
+    code: string,
+    onOutput?: (items: CellOutputItem[]) => void,
+    opts: { setup?: boolean } = {},
+  ): Promise<CellRunResult> {
     return new Promise((resolve) => {
       if (!this.ws || !this.ready || this.ws.readyState !== WebSocket.OPEN) {
         return resolve(failedRun("Server runtime not connected"));
       }
       const id = crypto.randomUUID();
       this.runs.set(id, { state: emptyOutput(), started: Date.now(), resolve, onOutput });
-      this.ws.send(JSON.stringify({ type: "run", id, code }));
+      this.ws.send(
+        JSON.stringify({ type: "run", id, code, ...(opts.setup ? { setup: true } : {}) }),
+      );
     });
   }
 

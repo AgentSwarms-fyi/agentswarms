@@ -121,6 +121,16 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A notebook's first run waits for its kernel, and for its libraries.** On a busy
+  server a kernel can take more than a minute to answer, and the page gave up after
+  30 seconds ("The runtime took too long to start") while the kernel was still
+  starting. It now waits up to 100 seconds and counts the wait ("Connecting to the
+  kernel (35 s)"). The Libraries cell, which imports every library picked when the
+  kernel starts, was held to the 120-second cell limit: with many libraries on a cold
+  disk the imports took longer, the cell timed out and the cell that was pressed waited
+  behind it. It now has 10 minutes, or the cell limit if that is longer, and only that
+  first run gets it. The handbook says which libraries are slow to import.
+
 - **The front page's footer shows again.** The silk behind the page was drawn over it,
   so the footer was there, and clickable, but could not be seen.
 

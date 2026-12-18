@@ -126,14 +126,21 @@ describe("the gateway", () => {
     );
   });
 
-  it("gives up before the browser does, so its answer reaches the page", () => {
+  it("gives up before the browser does, so its answer reaches the page", async () => {
     const browser = readFileSync("src/lib/serverRuntime.ts", "utf8");
-    const wait = Number(
-      browser
-        .match(/new Error\("Kernel connect timed out"\)\);\s*\}, ([\d_]+)\);/)?.[1]
-        .replace(/_/g, ""),
+    expect(browser).toMatch(
+      /new Error\("Kernel connect timed out"\)\);\s*\}, KERNEL_CONNECT_WAIT_MS\);/,
     );
-    expect(wait).toBe(30000);
-    expect(KERNEL_CREATE_BUDGET_MS).toBeLessThan(wait);
+    const { KERNEL_CONNECT_WAIT_MS } = await import("@/lib/serverRuntime");
+    // The gateway's create budget, then Jupyter's own 60 s wait for a new
+    // kernel's first answer (kernel_info_timeout), both inside the page's wait:
+    // found on 8080, where a busy host's kernels took up to 120 s and the
+    // page's old 30 s gave up on ones about to work.
+    const JUPYTER_KERNEL_INFO_WAIT_MS = 60_000;
+    expect(KERNEL_CREATE_BUDGET_MS + JUPYTER_KERNEL_INFO_WAIT_MS).toBeLessThan(
+      KERNEL_CONNECT_WAIT_MS,
+    );
+    // The page says how long it has waited while it does.
+    expect(browser).toContain("`Connecting to the kernel (${waited} s)`");
   });
 });
