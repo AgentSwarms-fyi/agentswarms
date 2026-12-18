@@ -2827,14 +2827,15 @@ credentials at rest.
 
 ### Backups and restore
 
-A self-hosted install has **four** things that cannot be regenerated. Back up
-all four; a backup that captures the application database and forgets the
+A self-hosted install has **five** things that cannot be regenerated. Back up
+all five; a backup that captures the application database and forgets the
 lakehouse catalog restores a lakehouse whose tables all exist and none can be
 read.
 
 | What                     | Where it lives                                                                                                           | Lost without it                                                                                             |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | **Application database** | Supabase Postgres (hosted project or your self-hosted stack)                                                             | users, agents, swarms, knowledge bases, connections, pipelines, decisions, the audit trail                  |
+| **File storage**         | Supabase Storage: the storage service's volume (self-hosted), or its bucket (AWS, Kubernetes, a hosted project)          | the documents chat generated, the copies of uploaded datasets, profile pictures                             |
 | **Lakehouse catalog**    | the `lakehouse-catalog` container (`lakehouse-catalog-data` volume), or the external Postgres in `LAKEHOUSE_CATALOG_URL` | which Parquet files make up each table and every snapshot — time travel, replay and `DROP` all depend on it |
 | **Lakehouse data**       | zstd Parquet under `LAKEHOUSE_DATA_URL` in your S3-compatible bucket                                                     | the rows themselves                                                                                         |
 | **Secrets in `.env`**    | `PROVIDER_CREDS_SECRET`, `PROVENANCE_SIGNING_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, the lake and catalog credentials …    | stored provider keys and warehouse passwords become undecryptable; no Answer Passport can be verified       |
@@ -2858,6 +2859,13 @@ This writes `backups/<timestamp>/` containing:
   and `lake-objects.json` listing them with sizes;
 - `supabase.dump` (self-hosted) or `supabase-schema.sql` + `supabase-data.sql`
   (hosted) — the application database;
+- `storage/<bucket>/…` — every file in every Storage bucket, copied through the
+  storage service with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (so a
+  self-hosted stack and a hosted project are copied the same way), and
+  `storage-objects.json` listing each bucket's settings and each file's size
+  and content type. Files the app encrypted are copied as stored, for an
+  install with the same `PROVIDER_CREDS_SECRET`. A file whose name would land
+  outside the backup folder is not written and the backup exits non-zero;
 - `SECRETS-REQUIRED.txt` — the **names** of the env keys you must store in your
   secret manager. Values are never written to a backup;
 - `manifest.json` — what was captured, what was skipped and why, sizes, app
@@ -2874,7 +2882,9 @@ never prompts for (a scheduled backup must not hang):
 Without either, the database step is **skipped and recorded** in
 `manifest.json` — the backup still exits 0 for the other components, so read
 the manifest, or run with a credential. `--dry-run` lists what would be
-captured; `--skip-lake`, `--skip-catalog`, `--skip-supabase` narrow a run;
+captured; `--skip-lake`, `--skip-catalog`, `--skip-supabase`, `--skip-storage`
+narrow a run (skip storage when you copy a very large store with your own
+tools);
 `--out <dir>` sends it to mounted storage.
 
 **Copy only what is new.** A lake of any size makes a daily full copy the
@@ -2947,7 +2957,8 @@ npm run restore -- backups/<timestamp> --drill
 
 It prints the table, data-file and snapshot counts recovered from the dump,
 notes whether the live catalog has moved since, re-lists the uploaded objects
-to confirm sizes, and ends with `DRILL PASSED`. Run it after the first backup
+to confirm sizes, checks that every file in `storage/` is there at the size
+`storage-objects.json` recorded, and ends with `DRILL PASSED`. Run it after the first backup
 and after any change to where the catalog or the lake lives.
 
 #### Restore for real
@@ -2968,7 +2979,11 @@ required. Order matters:
    uploads every mirrored object to `LAKEHOUSE_DATA_URL`; `--lake-prefix`
    targets a different prefix if the new bucket is laid out differently — then
    point `LAKEHOUSE_DATA_URL` at it.
-5. Start the app, open **Lakehouse**, pick a table you know and run
+5. **File storage.** `npm run restore -- backups/<timestamp> --storage --yes`
+   creates any bucket the target lacks, with the same settings, and puts every
+   file back, replacing one of the same name. It checks the copy first, as the
+   drill does, and uploads nothing from a copy with a file missing.
+6. Start the app, open **Lakehouse**, pick a table you know and run
    `SELECT count(*)` on the **Query** tab. Then open **Audit** and click
    **Verify integrity** on the chain:
    a restored trail that verifies proves nothing was lost between the backup

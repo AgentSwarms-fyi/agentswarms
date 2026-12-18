@@ -7052,17 +7052,30 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "--catalog",
       "--lake",
       "--lake-mirror",
+      "--skip-storage",
+      "--storage",
       "--supabase",
       "--yes",
       ".env",
       "/api/audit/export?stream=audit",
       "PROVENANCE_SIGNING_SECRET",
       "PROVIDER_CREDS_SECRET",
+      "README.txt",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_URL",
+      "activity/",
+      "agent-chats/",
+      "analyst-threads/",
+      "connections.json",
+      "documents/",
+      "inbox/",
       "manifest.json",
+      "memory/",
       "runs",
       "src/utils/lakehouse/core.server.ts",
-      "supabase-docker/docker",
-      "traces"
+      "swarm-chats/",
+      "traces",
+      "unreadable.json"
     ],
     "headings": [
       {
@@ -7107,7 +7120,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "step-backup",
-        "text": "3. Take the full backup, and copy the file storage",
+        "text": "3. Take the full backup",
         "level": 3
       },
       {

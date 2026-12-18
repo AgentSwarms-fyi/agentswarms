@@ -122,6 +122,21 @@ function AccountDoc() {
             ),
           },
           {
+            name: "Your data",
+            body: (
+              <>
+                <strong>Download my data</strong> saves one ZIP of what is yours: your Agent Chat
+                conversations (as Markdown), swarm conversations, AI Analyst threads, the documents
+                your agents made, what they remember, your notifications and approvals, and your
+                newest 1,000 runs and model calls. It is opened with your own key, so it reads
+                anywhere. What you have connected is listed by name; passwords, keys and tokens are
+                never in it. Anything that cannot be opened is listed with the reason. See{" "}
+                <DocLink to="/docs/self-hosting/moving-out#step-conversations">Moving out</DocLink>{" "}
+                for what each folder holds.
+              </>
+            ),
+          },
+          {
             name: "Session",
             body: (
               <>
@@ -138,7 +153,7 @@ function AccountDoc() {
                 <strong>Delete my account</strong> opens a dialog in which you type <C>DELETE</C>.
                 It deletes the account and everything it owns (agents, swarms, knowledge bases,
                 chats, traces and credentials), signs you out, and cannot be undone. The audit trail
-                keeps what you did (below).
+                keeps what you did (below). Download your data first if you want to keep it.
               </>
             ),
           },

@@ -16,6 +16,30 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The backup takes file storage too.** `npm run backup` now copies every file in
+  every Storage bucket (the documents chat generated, the copies of uploaded
+  datasets, profile pictures) into `storage/`, with `storage-objects.json` listing
+  each bucket's settings and each file's size. It goes through the storage service
+  with the `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` the app already has, so a
+  self-hosted stack and a hosted project are copied the same way; large files are
+  streamed to disk. Encrypted files are copied as stored. The drill checks every file
+  is there at its size, and `npm run restore -- <backup> --storage --yes` creates any
+  missing bucket and puts the files back. A file whose name would land outside the
+  backup folder is refused and the backup says it is incomplete; `--skip-storage`
+  leaves storage out. Before this, file storage had to be copied by hand.
+
+- **Download my data: everything that is yours, readable anywhere.** Settings →
+  Account → Your data saves one ZIP of your Agent Chat conversations (as Markdown),
+  swarm conversations, AI Analyst threads, the documents your agents made, what they
+  remember, your notifications and approvals, and your newest 1,000 swarm runs and
+  model calls. It is opened with your own key, so it reads as plain text and JSON
+  without AgentSwarms and without the deployment key. What you have connected
+  (secrets, connections, model providers, MCP servers and the rest) is listed by name;
+  passwords, keys and tokens are never in it. Anything whose key is gone is listed
+  with the reason in unreadable.json rather than left out without a word. It is
+  streamed as it is gathered, limited to two a minute, and audited as
+  `account.export`. The handbook's Moving out page shows what each folder holds.
+
 - **The front page speaks to the business that runs it, mostly in pictures.** It used
   to read like an advertisement, in one large panel after another. Each section now has
   its own ground: the hero on the silk, with a picture of where the data goes (your

@@ -15,6 +15,38 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — Download my data, and file storage in the backup
+
+Download my data was driven on 8080 in the Browser pane after a hot deploy,
+signed in as the developer account. The page was kept from saving the file:
+the ZIP was read in the page, by its entry names, sizes and counts, and by
+whether any text still held an encrypted value; no conversation, document or
+memory was read. The backup ran from the main checkout against the
+development project, file storage only, with the owner's go-ahead.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Settings → Account | A "Your data" section before Session | "Your data", what goes in, that passwords, keys and tokens never do, a "What is in it" link and **Download my data** |
+| Download my data | It prepares, then downloads | "Preparing your data…" with a spinner, then "Downloaded agentswarms-export-2026-12-18.zip" in under a minute; 2.7 MB |
+| The ZIP's contents | Every part, readable | 204 entries: 113 in agent-chats/ (112 conversations and the index), 54 analyst threads, 9 swarm chats, 20 documents, memory/, inbox/, activity/, connections.json, README.txt |
+| Is anything still encrypted | Nothing | 184 text files read: none holds an encrypted value; every JSON file parses; the 20 documents start as Office files do |
+| README.txt | The counts, and what is capped | 112 conversations, 20 documents, 9 swarm conversations, 54 threads, 11 memories, 5 summaries, 253 notifications, 376 approvals, 97 runs, 1,000 model calls ("Newest first, and only the newest 1,000: model calls"), 44 connections |
+| connections.json | Names only | 12 lists; each row has only name or label, type, provider, active, created and expiry fields; no secret value |
+| The audit trail | One account.export event | Its detail holds the counts, 0 unreadable and 0 problems |
+| A download cancelled part way | The server stops gathering | It kept reading every part and then wrote to a stream that was gone (**F1**). After the fix: cancelled after its first chunk, nothing in the server's log, no account.export event (the gathering never finished); the next export through the button downloaded as before, 2.7 MB |
+| `npm run backup -- --dry-run`, storage only | What it would copy | "would copy 23 file(s), 2395426 bytes, from 3 bucket(s)" |
+| The same, for real | The files copied | "storage: FAILED -- fetch failed" on the first run, while the machine was busy; each file then downloaded on its own (**F2**). After the fix: 23 files, 2,395,426 bytes, from avatars, chat-docs and datasets, with storage-objects.json |
+| `npm run restore -- <backup> --drill` | Every file at its size | "storage: 23 file(s) present at their recorded sizes", DRILL PASSED |
+| The drill on a copy with one file removed and one cut short | It fails and names both | "2 file(s) missing or changed: … missing; … 100 bytes, 19072 recorded", DRILL FAILED |
+
+**F1**: the stream now stops the gathering at the next file when the reader
+goes away, and nothing more is written to it.
+
+**F2**: one dropped connection failed the whole storage step, and the error
+said only "fetch failed". A download (and a restore's upload) is now tried
+again after a dropped connection or a 429 or 5xx answer, up to three times,
+and the error names the cause.
+
 ## 2026-12-18 — A notebook's first run on a busy server
 
 Driven on 8080 in the Browser pane, on the "Data notebook tour" sample with

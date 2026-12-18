@@ -2,6 +2,8 @@
 // Restore a backup made by scripts/backup.mjs -- or rehearse one.
 //
 //   npm run restore -- backups/<ts> --catalog --yes
+//   npm run restore -- backups/<ts> --storage --yes   (file storage: creates
+//                         missing buckets, puts every file back, replacing)
 //   npm run restore -- backups/<ts> --lake --yes
 //   npm run restore -- backups/<ts> --supabase --db-url postgresql://... --yes
 //
@@ -15,7 +17,7 @@
 //
 // A backup you have never restored is a hope, not a backup.
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { openAsBlob, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   loadEnv,
@@ -26,6 +28,14 @@ import {
   s3List,
   s3Put,
   s3Delete,
+  safeBucketId,
+  safeStoragePath,
+  storageBuckets,
+  storageConfig,
+  storageCopyProblems,
+  storageCreateBucket,
+  storageUpload,
+  withStorageRetry,
 } from "./lib/backup-core.mjs";
 
 const args = process.argv.slice(2);
@@ -37,7 +47,7 @@ const opt = (name) => {
 const dir = args.find((a) => !a.startsWith("--") && existsSync(path.join(a, "manifest.json")));
 if (!dir) {
   console.error(
-    "usage: npm run restore -- <backup-dir> (--catalog | --lake | --supabase | --drill) [--yes]",
+    "usage: npm run restore -- <backup-dir> (--catalog | --lake | --supabase | --storage | --drill) [--yes]",
   );
   process.exit(2);
 }
@@ -70,13 +80,13 @@ if (!drill && !yes) {
   );
   process.exit(2);
 }
-if (!drill && !flag("--catalog") && !flag("--lake") && !flag("--supabase")) {
-  console.error("say what to restore: --catalog, --lake and/or --supabase");
+if (!drill && !flag("--catalog") && !flag("--lake") && !flag("--supabase") && !flag("--storage")) {
+  console.error("say what to restore: --catalog, --lake, --supabase and/or --storage");
   process.exit(2);
 }
 
 let failed = false;
-const result = { dir, drill, catalog: null, lake: null, supabase: null };
+const result = { dir, drill, catalog: null, lake: null, supabase: null, storage: null };
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
 if (drill || flag("--catalog")) {
@@ -282,6 +292,77 @@ if (flag("--supabase")) {
   log(
     "supabase: the drill does not touch the application database -- restore it into a scratch project with --supabase --db-url",
   );
+}
+
+// ── File storage ────────────────────────────────────────────────────────────
+// The drill checks the copy on disk: every file the backup lists is there, at
+// the size recorded. A restore puts each file back through the Storage API.
+if (drill || flag("--storage")) {
+  const listingFile = path.join(dir, "storage-objects.json");
+  if (!manifest.storage?.file || !existsSync(listingFile)) {
+    log(
+      `storage: this backup has no file storage (${manifest.storage?.skipped ?? manifest.storage?.error ?? "not in the manifest"})`,
+    );
+    if (flag("--storage")) failed = true;
+  } else {
+    const listing = JSON.parse(readFileSync(listingFile, "utf8"));
+    const fileOf = (bucket, p) => {
+      if (!safeBucketId(bucket) || !safeStoragePath(p)) return null;
+      return path.join(dir, "storage", bucket, ...p.split("/"));
+    };
+    const sizeOf = (bucket, p) => {
+      const f = fileOf(bucket, p);
+      return f && existsSync(f) ? statSync(f).size : null;
+    };
+    const problems = storageCopyProblems(listing, sizeOf);
+    result.storage = { objects: listing.objects.length, problems: problems.length };
+    if (problems.length) {
+      failed = true;
+      log(
+        `storage: ${problems.length} file(s) missing or changed: ${problems.slice(0, 3).join("; ")}`,
+      );
+    } else {
+      log(`storage: ${listing.objects.length} file(s) present at their recorded sizes`);
+    }
+    if (flag("--storage") && !drill && !problems.length) {
+      const cfg = storageConfig(env);
+      if (!cfg) {
+        failed = true;
+        log("storage: FAILED -- SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set for the target");
+      } else {
+        try {
+          const existing = new Set((await storageBuckets(cfg)).map((b) => b.id));
+          for (const b of listing.buckets) {
+            if (!existing.has(b.id) && safeBucketId(b.id)) {
+              await storageCreateBucket(cfg, b);
+              log(`storage: created bucket ${b.id}`);
+            }
+          }
+          let put = 0;
+          for (const o of listing.objects) {
+            // A file-backed body: streamed, not read into memory. A dropped
+            // connection or a busy service is tried again.
+            await withStorageRetry(async () =>
+              storageUpload(
+                cfg,
+                o.bucket,
+                o.path,
+                await openAsBlob(fileOf(o.bucket, o.path)),
+                o.contentType,
+              ),
+            );
+            put++;
+          }
+          result.storage.restored = put;
+          log(`storage: ${put} file(s) put back into ${cfg.url}`);
+        } catch (e) {
+          failed = true;
+          result.storage.error = String(e.message ?? e).slice(0, 500);
+          log(`storage: FAILED -- ${result.storage.error}`);
+        }
+      }
+    }
+  }
 }
 
 log(JSON.stringify(result));

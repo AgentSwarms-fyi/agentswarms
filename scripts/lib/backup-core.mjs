@@ -316,3 +316,245 @@ export async function s3Put(cfg, key, body) {
 export async function s3Delete(cfg, key) {
   await s3Request("DELETE", cfg, key, {});
 }
+
+// ── File storage (Supabase Storage) ─────────────────────────────────────────
+//
+// The fifth stateful thing: the documents agents made (chat-docs), the
+// uploaded datasets' copies (datasets), avatars and any bucket an operator
+// added. They are not in the database dump. Read and written through the
+// Storage API with the service key, so it works the same for a self-hosted
+// stack and a hosted project. What the app encrypted stays encrypted: the
+// bytes are copied as stored, for an install with the same deployment key.
+// Every function takes `fetchImpl`, so the tests drive it without a server.
+
+/** { url, key } from SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or null when either is unset. */
+export function storageConfig(env) {
+  const url = String(env.SUPABASE_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  return url && key ? { url, key } : null;
+}
+
+const storageHeaders = (cfg, extra = {}) => ({
+  Authorization: `Bearer ${cfg.key}`,
+  apikey: cfg.key,
+  ...extra,
+});
+
+/** A bucket id that is safe as one folder name. */
+export function safeBucketId(id) {
+  return typeof id === "string" && /^[A-Za-z0-9._-]+$/.test(id) && id !== "." && id !== ".."
+    ? id
+    : null;
+}
+
+/**
+ * An object path that is safe to write under storage/<bucket>/: relative, "/"
+ * separated, with no empty, "." or ".." segment and no backslash. Null for
+ * anything else, which the backup refuses rather than writes outside its folder.
+ */
+export function safeStoragePath(p) {
+  if (typeof p !== "string" || !p || p.includes("\\") || p.startsWith("/")) return null;
+  const segs = p.split("/");
+  if (segs.some((s) => !s || s === "." || s === "..")) return null;
+  return p;
+}
+
+/** The Storage API address of one object, each path segment encoded. */
+export function storageObjectUrl(cfg, bucket, objectPath) {
+  const enc = objectPath.split("/").map(encodeURIComponent).join("/");
+  return `${cfg.url}/storage/v1/object/${encodeURIComponent(bucket)}/${enc}`;
+}
+
+/** An error that says which HTTP status the storage service answered. */
+function statusError(message, status) {
+  const e = new Error(message);
+  e.status = status;
+  return e;
+}
+
+/**
+ * Whether a failed storage request is worth trying again: a dropped
+ * connection (fetch's own TypeError) or the service answering 429 or 5xx.
+ * A refusal (401, 403, 404, 413...) is not: it would fail the same way.
+ */
+export function isTransientStorageError(e) {
+  if (typeof e?.status === "number") return e.status === 429 || e.status >= 500;
+  return (
+    e?.name === "TypeError" ||
+    /fetch failed|ECONNRESET|ETIMEDOUT|socket hang up/i.test(String(e?.message))
+  );
+}
+
+/** A fetch error with its causes, which fetch keeps out of its own message ("fetch failed"). */
+export function describeStorageError(e) {
+  const parts = [String(e?.message ?? e)];
+  for (let c = e?.cause; c; c = c.cause) {
+    const text = [c.code, c.message].filter(Boolean).join(": ");
+    if (text && !parts.includes(text)) parts.push(text);
+  }
+  return parts.join(" <- ");
+}
+
+/**
+ * Runs one storage request, again after a short wait when it failed in a way
+ * that can pass (FOUND ON DEV, 2026-12-18: one dropped connection among 23
+ * downloads failed the whole backup). Gives up after `tries`, saying why.
+ */
+export async function withStorageRetry(
+  run,
+  { tries = 3, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (attempt >= tries || !isTransientStorageError(e)) {
+        const out = new Error(
+          `${describeStorageError(e)}${attempt > 1 ? ` (after ${attempt} tries)` : ""}`,
+        );
+        if (typeof e?.status === "number") out.status = e.status;
+        throw out;
+      }
+      await wait(500 * 2 ** (attempt - 1));
+    }
+  }
+}
+
+async function storageCall(cfg, method, pathname, body, fetchImpl) {
+  const res = await fetchImpl(`${cfg.url}${pathname}`, {
+    method,
+    headers: storageHeaders(cfg, body === undefined ? {} : { "Content-Type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok)
+    throw statusError(`${method} ${pathname}: ${res.status} ${text.slice(0, 200)}`, res.status);
+  return text ? JSON.parse(text) : null;
+}
+
+/** Every bucket: { id, public, file_size_limit, allowed_mime_types }. */
+export async function storageBuckets(cfg, fetchImpl = fetch) {
+  const rows = (await storageCall(cfg, "GET", "/storage/v1/bucket", undefined, fetchImpl)) ?? [];
+  return rows.map((b) => ({
+    id: b.id ?? b.name,
+    public: Boolean(b.public),
+    file_size_limit: b.file_size_limit ?? null,
+    allowed_mime_types: b.allowed_mime_types ?? null,
+  }));
+}
+
+export const STORAGE_LIST_PAGE = 1000;
+
+/**
+ * Every object in a bucket: { path, size, contentType }. Folders (listed with
+ * a null id) are walked, at most `maxDepth` deep, a page at a time.
+ */
+export async function storageListObjects(cfg, bucket, fetchImpl = fetch, { maxDepth = 8 } = {}) {
+  const out = [];
+  const walk = async (prefix, depth) => {
+    for (let offset = 0; ; offset += STORAGE_LIST_PAGE) {
+      const page =
+        (await storageCall(
+          cfg,
+          "POST",
+          `/storage/v1/object/list/${encodeURIComponent(bucket)}`,
+          {
+            prefix,
+            limit: STORAGE_LIST_PAGE,
+            offset,
+            sortBy: { column: "name", order: "asc" },
+          },
+          fetchImpl,
+        )) ?? [];
+      for (const o of page) {
+        const p = prefix ? `${prefix}/${o.name}` : o.name;
+        if (o.id === null || o.id === undefined) {
+          if (depth < maxDepth) await walk(p, depth + 1);
+          continue;
+        }
+        out.push({
+          path: p,
+          size: typeof o.metadata?.size === "number" ? o.metadata.size : null,
+          contentType: o.metadata?.mimetype ?? null,
+        });
+      }
+      if (page.length < STORAGE_LIST_PAGE) return;
+    }
+  };
+  await walk("", 0);
+  return out;
+}
+
+/** One object's bytes, as a Response whose body the caller streams to disk. */
+export async function storageDownload(cfg, bucket, objectPath, fetchImpl = fetch) {
+  const res = await fetchImpl(storageObjectUrl(cfg, bucket, objectPath), {
+    headers: storageHeaders(cfg),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw statusError(
+      `GET ${bucket}/${objectPath}: ${res.status} ${text.slice(0, 200)}`,
+      res.status,
+    );
+  }
+  return res;
+}
+
+/** Creates a bucket as it was; one that already exists is left as it is. */
+export async function storageCreateBucket(cfg, bucket, fetchImpl = fetch) {
+  try {
+    await storageCall(
+      cfg,
+      "POST",
+      "/storage/v1/bucket",
+      {
+        id: bucket.id,
+        name: bucket.id,
+        public: Boolean(bucket.public),
+        ...(bucket.file_size_limit ? { file_size_limit: bucket.file_size_limit } : {}),
+        ...(bucket.allowed_mime_types ? { allowed_mime_types: bucket.allowed_mime_types } : {}),
+      },
+      fetchImpl,
+    );
+    return "created";
+  } catch (e) {
+    if (/\b409\b|already exists|Duplicate/i.test(String(e.message))) return "exists";
+    throw e;
+  }
+}
+
+/** Puts one object back, replacing what is there, with its content type. */
+export async function storageUpload(cfg, bucket, objectPath, body, contentType, fetchImpl = fetch) {
+  const res = await fetchImpl(storageObjectUrl(cfg, bucket, objectPath), {
+    method: "POST",
+    headers: storageHeaders(cfg, {
+      "Content-Type": contentType || "application/octet-stream",
+      "x-upsert": "true",
+    }),
+    body,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw statusError(
+      `PUT ${bucket}/${objectPath}: ${res.status} ${text.slice(0, 200)}`,
+      res.status,
+    );
+  }
+}
+
+/**
+ * What the drill checks: each object the backup lists is in the backup
+ * folder, at the size recorded. Answers the paths that are missing or differ.
+ */
+export function storageCopyProblems(listing, sizeOf) {
+  const problems = [];
+  for (const o of listing.objects ?? []) {
+    const size = sizeOf(o.bucket, o.path);
+    if (size === null) problems.push(`${o.bucket}/${o.path}: missing`);
+    else if (o.size !== null && o.size !== undefined && size !== o.size)
+      problems.push(`${o.bucket}/${o.path}: ${size} bytes, ${o.size} recorded`);
+  }
+  return problems;
+}

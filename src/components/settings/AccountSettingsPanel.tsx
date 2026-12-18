@@ -9,6 +9,7 @@ import { EMAIL_MAX_LENGTH, authErrorMessage, newEmailProblem } from "@/lib/accou
 import { monthStartIso, mySpendSince } from "@/lib/budgetSpendClient";
 import { PASSWORD_CHANGE_NOTE, changePassword } from "@/lib/changePassword";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { downloadBlob } from "@/lib/docGen/build";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,7 @@ import {
   AlertTriangle,
   ArrowRight,
   DollarSign,
+  Download,
   KeyRound,
   Loader2,
   LogOut,
@@ -125,6 +127,73 @@ function UsageSummaryCard() {
  * this month's usage, signing out, and deleting the account. (There was an
  * Account page at /account with the same controls; it now opens this tab.)
  */
+/**
+ * "Download my data": a ZIP of the person's own conversations, threads,
+ * documents, memory, inbox and newest runs, opened with their key, and what
+ * they have connected by name only (/api/account/export).
+ */
+function DownloadMyData() {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        toast.error("Sign in again to download your data.");
+        return;
+      }
+      const res = await fetch("/api/account/export", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        toast.error(body?.error ?? `The export did not start (${res.status}).`);
+        return;
+      }
+      // The ZIP is streamed as it is gathered: a failure part way through
+      // rejects here, and nothing half-made is saved.
+      const blob = await res.blob();
+      const name =
+        /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
+        "agentswarms-export.zip";
+      downloadBlob(blob, name);
+      toast.success(`Downloaded ${name}`);
+    } catch (e) {
+      toast.error(`The export stopped part way: ${(e as Error).message}. Try again.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <Download className="h-4 w-4 text-primary" /> Your data
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        One ZIP of your conversations, AI Analyst threads, the documents your agents made, what they
+        remember, your inbox and your newest runs, readable without AgentSwarms. What you have
+        connected is listed by name; passwords, keys and tokens are never included.{" "}
+        <Link
+          to="/docs/self-hosting/moving-out"
+          hash="step-conversations"
+          className="underline underline-offset-2"
+        >
+          What is in it
+        </Link>
+      </p>
+      <Button size="sm" variant="outline" onClick={() => void download()} disabled={busy}>
+        {busy ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Download className="mr-2 h-4 w-4" />
+        )}
+        {busy ? "Preparing your data…" : "Download my data"}
+      </Button>
+    </div>
+  );
+}
+
 export function AccountSettingsPanel() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -360,6 +429,10 @@ export function AccountSettingsPanel() {
       <Separator />
 
       <UsageSummaryCard />
+
+      <Separator />
+
+      <DownloadMyData />
 
       <Separator />
 

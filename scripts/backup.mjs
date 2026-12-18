@@ -7,10 +7,11 @@
 //   npm run backup -- --lake-mirror /mnt/nas/lake-mirror
 //                                        # copy only NEW Parquet into one mirror
 //
-// Four things are stateful (see scripts/lib/backup-core.mjs for why each one
-// matters): the Supabase database, the lakehouse catalog Postgres, the Parquet
-// files in the lake bucket, and the secrets in .env. This captures the first
-// three and writes a manifest naming the fourth -- names only, never values.
+// Five things are stateful (see scripts/lib/backup-core.mjs for why each one
+// matters): the Supabase database, its file storage, the lakehouse catalog
+// Postgres, the Parquet files in the lake bucket, and the secrets in .env.
+// This captures the first four and writes a manifest naming the fifth --
+// names only, never values.
 //
 //   catalog   docker compose exec lakehouse-catalog pg_dump  (custom format)
 //             or a local pg_dump when the catalog is an external Postgres
@@ -30,13 +31,28 @@
 //             `supabase db dump` for a linked hosted project when
 //             SUPABASE_DB_PASSWORD is set; otherwise skipped with the exact
 //             command to run -- this script never prompts and never hangs
+//   storage   every file in every Storage bucket (the documents agents made,
+//             uploaded datasets' copies, avatars), through the Storage API
+//             with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, into
+//             storage/<bucket>/<path>, listed in storage-objects.json. What
+//             the app encrypted is copied as stored. --skip-storage leaves it
+//             out (a large install may copy the bucket or volume instead)
 //
 // Exit code is non-zero if any step that was attempted failed. Skipped steps
 // are recorded in manifest.json, so a scheduled backup that silently lost a
 // component is visible the next time anyone looks.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import {
+  createWriteStream,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import {
   loadEnv,
   lakeS3Config,
@@ -46,6 +62,13 @@ import {
   secretsManifest,
   s3List,
   s3Get,
+  safeBucketId,
+  safeStoragePath,
+  storageBuckets,
+  storageConfig,
+  storageDownload,
+  storageListObjects,
+  withStorageRetry,
 } from "./lib/backup-core.mjs";
 
 const args = process.argv.slice(2);
@@ -85,6 +108,7 @@ const manifest = {
   catalog: { skipped: "not attempted" },
   lake: { skipped: "not attempted" },
   supabase: { skipped: "not attempted" },
+  storage: { skipped: "not attempted" },
   secrets: secretsManifest(env),
 };
 let failed = false;
@@ -356,6 +380,87 @@ if (flag("--skip-supabase")) {
       : "pass --db-url postgresql://postgres:<POSTGRES_PASSWORD>@<db-host>:5432/postgres or set SUPABASE_DB_URL";
     manifest.supabase = { skipped: `no database credential: ${how}` };
     log(`supabase: SKIPPED -- ${how}`);
+  }
+}
+
+// ── File storage: every bucket, file by file ─────────────────────────────────
+if (flag("--skip-storage")) {
+  manifest.storage = { skipped: "--skip-storage" };
+  log("storage: skipped (--skip-storage)");
+} else {
+  const cfg = storageConfig(env);
+  if (!cfg) {
+    manifest.storage = { skipped: "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set" };
+    log("storage: SKIPPED -- SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set");
+  } else {
+    try {
+      const buckets = await storageBuckets(cfg);
+      const listed = [];
+      const refused = [];
+      for (const b of buckets) {
+        if (!safeBucketId(b.id)) {
+          refused.push(`${b.id} (bucket name)`);
+          continue;
+        }
+        for (const o of await storageListObjects(cfg, b.id)) {
+          if (safeStoragePath(o.path)) listed.push({ bucket: b.id, ...o });
+          else refused.push(`${b.id}/${o.path}`);
+        }
+      }
+      const bytes = listed.reduce((n, o) => n + (o.size ?? 0), 0);
+      if (dryRun) {
+        manifest.storage = {
+          planned: true,
+          buckets: buckets.length,
+          objects: listed.length,
+          bytes,
+        };
+        log(
+          `storage: would copy ${listed.length} file(s), ${bytes} bytes, from ${buckets.length} bucket(s)`,
+        );
+      } else {
+        const root = path.join(out, "storage");
+        const written = [];
+        for (const o of listed) {
+          const dest = path.join(root, o.bucket, ...o.path.split("/"));
+          mkdirSync(path.dirname(dest), { recursive: true });
+          // Streamed to disk: an uploaded dataset can be a gigabyte. A
+          // dropped connection, even part way, starts that file again.
+          await withStorageRetry(async () => {
+            const res = await storageDownload(cfg, o.bucket, o.path);
+            await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
+          });
+          written.push({ ...o, size: statSync(dest).size });
+        }
+        writeFileSync(
+          path.join(out, "storage-objects.json"),
+          JSON.stringify({ buckets, objects: written }, null, 2),
+        );
+        manifest.storage = {
+          file: "storage-objects.json",
+          buckets: buckets.length,
+          objects: written.length,
+          bytes: written.reduce((n, o) => n + o.size, 0),
+        };
+        log(
+          `storage: ${written.length} file(s), ${manifest.storage.bytes} bytes, from ${buckets.length} bucket(s)`,
+        );
+      }
+      // A file whose name would land outside the backup folder is not
+      // written, and the backup says it is incomplete.
+      if (refused.length) {
+        failed = true;
+        manifest.storage.refused = refused.length;
+        manifest.storage.refusedSample = refused.slice(0, 10);
+        log(
+          `storage: ${refused.length} file(s) NOT copied, their names are unsafe: ${refused.slice(0, 3).join(", ")}`,
+        );
+      }
+    } catch (e) {
+      failed = true;
+      manifest.storage = { error: String(e.message ?? e).slice(0, 500) };
+      log(`storage: FAILED -- ${manifest.storage.error}`);
+    }
   }
 }
 

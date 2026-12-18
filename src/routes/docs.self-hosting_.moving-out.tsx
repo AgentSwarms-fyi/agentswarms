@@ -100,7 +100,7 @@ function MovingOutPage() {
             "Files: documents chat generated, Parquet copies of datasets, profile pictures",
             "The file storage service (its volume, or its S3 bucket on AWS and Kubernetes)",
             "Files; documents and dataset copies encrypted by the app",
-            "Copied by hand: npm run backup does not include it (step 3)",
+            "npm run backup copies every bucket, file by file (step 3)",
           ],
           [
             "ML model artifacts",
@@ -213,7 +213,7 @@ function MovingOutPage() {
         outside it, and it asks first.
       </P>
 
-      <H3 id="step-backup">3. Take the full backup, and copy the file storage</H3>
+      <H3 id="step-backup">3. Take the full backup</H3>
       <P>On the server, from the AgentSwarms folder:</P>
       <Code>{`npm run backup -- --dry-run          # what it will copy, and from where
 npm run backup -- --db-url "postgresql://…"   # self-hosted database
@@ -230,6 +230,10 @@ npm run backup -- --db-url "postgresql://…"   # self-hosted database
             "The lakehouse catalog, which knows which files make up each table",
           ],
           ["lake/ and lake-objects.json", "Every lakehouse file, byte for byte"],
+          [
+            "storage/ and storage-objects.json",
+            "Every file in file storage, bucket by bucket: the documents chat generated, the copies of uploaded datasets, profile pictures",
+          ],
           ["SECRETS-REQUIRED.txt", "The names of the secrets to bring, never their values"],
           ["manifest.json", "What was taken, and what was skipped and why"],
         ]}
@@ -240,15 +244,23 @@ npm run backup -- --db-url "postgresql://…"   # self-hosted database
         the bucket. <C>--lake-mirror</C> copies only new files into one standing mirror, for a large
         lake.
       </P>
-      <Callout kind="warn" title="File storage is not in the backup">
-        Documents chat generated, the Parquet copies of datasets and profile pictures live in the
-        file storage service, which <C>npm run backup</C> does not copy. Copy it yourself: on a
-        self-hosted install, the storage service&apos;s volume in Supabase&apos;s own stack (
-        <C>supabase-docker/docker</C>, its storage volume); on AWS and Kubernetes, the storage
-        bucket, with your cloud&apos;s copy tool; on a hosted project, through its Storage page. The
-        generated documents are the part that cannot be made again; dataset copies are rebuilt from
-        the database, and are encrypted by the app (see above).
-      </Callout>
+      <P>
+        File storage is copied through the storage service itself, with the <C>SUPABASE_URL</C> and{" "}
+        <C>SUPABASE_SERVICE_ROLE_KEY</C> the app already has, so it works the same on a self-hosted
+        install, on AWS and Kubernetes, and on a hosted project. Each file is copied as it is
+        stored: the documents and dataset copies the app encrypted stay encrypted, for an install
+        with the same deployment key (see above). A file whose name would land outside the backup
+        folder is not written, and the backup says it is incomplete. For a very large store,{" "}
+        <C>--skip-storage</C> leaves it out and you copy the storage volume or bucket with your own
+        tools instead.
+      </P>
+      <Code>{`npm run restore -- backups/<timestamp> --drill            # every file there, at its size
+npm run restore -- backups/<timestamp> --storage --yes    # put the files back`}</Code>
+      <P>
+        <C>--storage</C> creates any bucket the target lacks, with the same settings, and puts each
+        file back, replacing one of the same name. Run the drill first: a restore never uploads from
+        a copy the drill would fail.
+      </P>
 
       <H3 id="step-lakehouse">4. Take the lakehouse in an open format</H3>
       <P>
@@ -371,25 +383,72 @@ COPY lake.sales.orders TO 'orders.parquet' (FORMAT parquet);`}</Code>
       />
 
       <H3 id="step-conversations">7. Take what was said and done</H3>
+      <P>
+        Each person downloads their own:{" "}
+        <strong>Settings → Account → Your data → Download my data</strong>. It is one ZIP, opened
+        with that person&apos;s own key, so it reads as plain text and JSON anywhere, without
+        AgentSwarms and without the deployment key.
+      </P>
+      <Shot
+        src="/docs-shots/self-hosting/download-my-data.png"
+        alt="Settings, Account: Your data, which downloads one ZIP of your conversations, AI Analyst threads, documents, memory, inbox and newest runs, listing connections by name and never including passwords, keys or tokens, with Download my data"
+        width={298}
+        height={176}
+        caption="Settings → Account → Your data: a ZIP of what is yours, readable anywhere."
+      />
+      <Table
+        headers={["In the ZIP", "What it holds"]}
+        rows={[
+          [
+            <C key="a">agent-chats/</C>,
+            "One Markdown file per Agent Chat conversation, who said what and when, and agent-chats.json with the same in JSON",
+          ],
+          [<C key="b">documents/</C>, "The Word, PowerPoint and Excel files your agents made"],
+          [<C key="c">swarm-chats/</C>, "One JSON file per swarm conversation"],
+          [<C key="d">analyst-threads/</C>, "One JSON file per AI Analyst thread"],
+          [
+            <C key="e">memory/</C>,
+            "What your agents remember, and each conversation's summary and notes",
+          ],
+          [<C key="f">inbox/</C>, "Your notifications and approval requests"],
+          [
+            <C key="g">activity/</C>,
+            "Your newest 1,000 swarm runs and 1,000 model calls, with their prompts and outputs",
+          ],
+          [
+            <C key="h">connections.json</C>,
+            "Your secrets, connections, model providers, MCP servers and other links, by name, type and provider only",
+          ],
+          [
+            <C key="i">unreadable.json</C>,
+            "Anything that could not be opened, with the reason; usually its key was erased",
+          ],
+          [<C key="j">README.txt</C>, "How many of each, and what is not in it"],
+        ]}
+      />
+      <Callout kind="warn" title="Secret values are never in it">
+        Passwords, keys and tokens stay behind: <C>connections.json</C> names each one so you know
+        what to set again where you move. Datasets and lakehouse tables are not in the ZIP either;
+        they come out as steps 4 and 5 say.
+      </Callout>
+      <P>Beyond the ZIP:</P>
       <UL>
         <li>
-          <strong>Agent Chat:</strong> each message has Copy, and each generated document has
-          Download. There is no export of a whole conversation.
+          <strong>Agent Chat:</strong> each message also has Copy, and each generated document has
+          Download.
         </li>
         <li>
           <strong>AI Analyst:</strong> on an analysis, <strong>Export data</strong> gives an Excel
           workbook of every step&apos;s result and <strong>Save as PDF</strong> the write-up.
         </li>
         <li>
-          <strong>Audit log, traces and runs:</strong> a superadmin can stream them as NDJSON from{" "}
-          <C>/api/audit/export?stream=audit</C> (or <C>traces</C>, <C>runs</C>) with their bearer
-          token. What the app encrypted in a trace or run stays encrypted in that file.
+          <strong>Audit log, traces and runs, for everyone:</strong> a superadmin can stream them as
+          NDJSON from <C>/api/audit/export?stream=audit</C> (or <C>traces</C>, <C>runs</C>) with
+          their bearer token. What the app encrypted in a trace or run stays encrypted in that file;
+          each person&apos;s own come out readable in their ZIP.
         </li>
         <li>
           <strong>Answer Passports:</strong> Traces → a decision → download its JSON.
-        </li>
-        <li>
-          <strong>What agents remember</strong> has no export.
         </li>
       </UL>
 
@@ -433,11 +492,9 @@ COPY lake.sales.orders TO 'orders.parquet' (FORMAT parquet);`}</Code>
       <H2 id="gaps">What does not come out on its own today</H2>
       <UL>
         <li>
-          <strong>File storage is not in the backup:</strong> copy it as step 3 says.
-        </li>
-        <li>
-          <strong>No export that decrypts:</strong> Agent Chat history, swarm chats, agent memory
-          and traces open only in an AgentSwarms install with your key.
+          <strong>Decrypted exports are one person at a time:</strong> each person downloads their
+          own data in step 7. An administrator cannot download everyone&apos;s decrypted at once;
+          the backup keeps it encrypted, for an install with the same deployment key.
         </li>
         <li>
           <strong>No whole-table download:</strong> a CSV or Excel file holds at most 100,000 rows;
@@ -463,10 +520,10 @@ COPY lake.sales.orders TO 'orders.parquet' (FORMAT parquet);`}</Code>
           ],
           ["Retention", "Windows lengthened for what you mean to take"],
           ["Backup", "manifest.json lists the database, the catalog and the lake, none skipped"],
-          ["File storage", "The storage volume or bucket copied"],
+          ["File storage", "storage-objects.json lists every bucket; the drill found every file"],
           ["Lakehouse", "Read back from the copy, or published where it is going"],
           ["Definitions", "Agents, swarms, dashboards and notebooks exported or committed"],
-          ["Conversations", "What you need downloaded while the install still runs"],
+          ["Conversations", "Each person's Download my data saved while the install still runs"],
           ["Checked", "npm run restore --drill passed; counts match"],
           ["Deleted", "Only after all of the above"],
         ]}

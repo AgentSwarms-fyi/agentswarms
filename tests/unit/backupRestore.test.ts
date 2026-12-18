@@ -21,6 +21,18 @@ import {
   resolveCatalogRunner,
   withDatabase,
   checkCatalogDump,
+  STORAGE_LIST_PAGE,
+  safeBucketId,
+  safeStoragePath,
+  storageBuckets,
+  storageConfig,
+  storageCopyProblems,
+  storageCreateBucket,
+  storageListObjects,
+  storageObjectUrl,
+  storageUpload,
+  isTransientStorageError,
+  withStorageRetry,
 } from "../../scripts/lib/backup-core.mjs";
 import { docsFamily } from "./docsPages";
 
@@ -278,5 +290,207 @@ describe("backup: the incremental mirror and the dump/listing cross-check", () =
     expect(backup).toContain("ducklake_delete_file");
     expect(backup).toContain("missingFromBucket");
     expect(backup).toMatch(/if \(missing\.length\) \{\s*failed = true;/);
+  });
+});
+
+describe("backup core: file storage", () => {
+  const cfg = { url: "http://storage.test", key: "service-key-for-tests" };
+  type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
+  const fake = (answer: (c: Call) => { status?: number; json?: unknown; text?: string }) => {
+    const calls: Call[] = [];
+    const fetchImpl = async (url: string, init: RequestInit = {}) => {
+      const c: Call = {
+        url,
+        method: init.method ?? "GET",
+        headers: (init.headers ?? {}) as Record<string, string>,
+        body:
+          init.headers &&
+          (init.headers as Record<string, string>)["Content-Type"] === "application/json"
+            ? JSON.parse(init.body as string)
+            : init.body,
+      };
+      calls.push(c);
+      const a = answer(c);
+      const text = a.text ?? (a.json === undefined ? "" : JSON.stringify(a.json));
+      return new Response(text, { status: a.status ?? 200 });
+    };
+    return { calls, fetchImpl };
+  };
+
+  it("is configured from the app's own Supabase settings, or skipped", () => {
+    expect(storageConfig({})).toBeNull();
+    expect(storageConfig({ SUPABASE_URL: "http://x:8000/" })).toBeNull();
+    expect(
+      storageConfig({ SUPABASE_URL: " http://x:8000/ ", SUPABASE_SERVICE_ROLE_KEY: "k" }),
+    ).toEqual({ url: "http://x:8000", key: "k" });
+  });
+
+  it("never writes a file outside its bucket's folder", () => {
+    expect(safeStoragePath("u1/11111111.docx")).toBe("u1/11111111.docx");
+    for (const bad of ["", "/etc/passwd", "../x", "u1/../../x", "u1//x", "u1/./x", "u1\\x", "u1/"])
+      expect(safeStoragePath(bad), bad).toBeNull();
+    expect(safeBucketId("chat-docs")).toBe("chat-docs");
+    for (const bad of ["..", ".", "a/b", "a b", ""]) expect(safeBucketId(bad), bad).toBeNull();
+  });
+
+  it("encodes each path segment in an object's address", () => {
+    expect(storageObjectUrl(cfg, "chat-docs", "u1/a b#c.docx")).toBe(
+      "http://storage.test/storage/v1/object/chat-docs/u1/a%20b%23c.docx",
+    );
+  });
+
+  it("lists every bucket with its settings, and sends the service key", async () => {
+    const { calls, fetchImpl } = fake(() => ({
+      json: [
+        { id: "avatars", public: true, file_size_limit: 1024, allowed_mime_types: ["image/png"] },
+      ],
+    }));
+    expect(await storageBuckets(cfg, fetchImpl)).toEqual([
+      { id: "avatars", public: true, file_size_limit: 1024, allowed_mime_types: ["image/png"] },
+    ]);
+    expect(calls[0]!.url).toBe("http://storage.test/storage/v1/bucket");
+    expect(calls[0]!.headers.Authorization).toBe("Bearer service-key-for-tests");
+    expect(calls[0]!.headers.apikey).toBe("service-key-for-tests");
+  });
+
+  it("walks folders and pages through a large folder", async () => {
+    const { calls, fetchImpl } = fake((c) => {
+      const b = c.body as { prefix: string; offset: number };
+      if (b.prefix === "")
+        return {
+          json: [
+            { name: "u1", id: null },
+            { name: "top.txt", id: "t", metadata: { size: 3, mimetype: "text/plain" } },
+          ],
+        };
+      const n = b.offset === 0 ? STORAGE_LIST_PAGE : 2;
+      return {
+        json: Array.from({ length: n }, (_, i) => ({
+          name: `f${b.offset + i}.bin`,
+          id: `i${b.offset + i}`,
+          metadata: { size: 10 },
+        })),
+      };
+    });
+    const objects = await storageListObjects(cfg, "datasets", fetchImpl);
+    expect(objects).toHaveLength(STORAGE_LIST_PAGE + 3);
+    expect(objects[0]).toEqual({ path: "u1/f0.bin", size: 10, contentType: null });
+    expect(objects.at(-1)).toEqual({ path: "top.txt", size: 3, contentType: "text/plain" });
+    expect(calls.map((c) => (c.body as { offset: number }).offset)).toEqual([
+      0,
+      0,
+      STORAGE_LIST_PAGE,
+    ]);
+    expect(calls.every((c) => c.url.endsWith("/storage/v1/object/list/datasets"))).toBe(true);
+  });
+
+  it("creates a missing bucket as it was, and leaves an existing one alone", async () => {
+    const made = fake(() => ({ json: { name: "datasets" } }));
+    expect(
+      await storageCreateBucket(
+        cfg,
+        { id: "datasets", public: false, file_size_limit: null },
+        made.fetchImpl,
+      ),
+    ).toBe("created");
+    expect(made.calls[0]!.body).toEqual({ id: "datasets", name: "datasets", public: false });
+    const there = fake(() => ({ status: 409, text: '{"error":"Duplicate"}' }));
+    expect(await storageCreateBucket(cfg, { id: "datasets" }, there.fetchImpl)).toBe("exists");
+    const refused = fake(() => ({ status: 403, text: "forbidden" }));
+    await expect(storageCreateBucket(cfg, { id: "x" }, refused.fetchImpl)).rejects.toThrow("403");
+  });
+
+  it("puts a file back with its content type, replacing what is there", async () => {
+    const { calls, fetchImpl } = fake(() => ({ json: { Key: "k" } }));
+    await storageUpload(cfg, "chat-docs", "u1/d.docx", "bytes", "application/x-test", fetchImpl);
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.headers["x-upsert"]).toBe("true");
+    expect(calls[0]!.headers["Content-Type"]).toBe("application/x-test");
+    const failing = fake(() => ({ status: 413, text: "too large" }));
+    await expect(
+      storageUpload(cfg, "chat-docs", "u1/d.docx", "b", null, failing.fetchImpl),
+    ).rejects.toThrow("413");
+  });
+
+  it("tries a dropped connection again, but not a refusal, and says why it gave up", async () => {
+    const waits: number[] = [];
+    const wait = async (ms: number) => void waits.push(ms);
+    const dropped = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+    });
+    let n = 0;
+    expect(
+      await withStorageRetry(
+        async () => {
+          if (++n < 3) throw dropped;
+          return "ok";
+        },
+        { wait },
+      ),
+    ).toBe("ok");
+    expect(waits).toEqual([500, 1000]);
+
+    n = 0;
+    await expect(
+      withStorageRetry(
+        async () => {
+          n++;
+          throw dropped;
+        },
+        { wait },
+      ),
+    ).rejects.toThrow("fetch failed <- ECONNRESET: socket hang up (after 3 tries)");
+    expect(n).toBe(3);
+
+    n = 0;
+    const refused = Object.assign(new Error("GET a/b: 403 forbidden"), { status: 403 });
+    await expect(
+      withStorageRetry(
+        async () => {
+          n++;
+          throw refused;
+        },
+        { wait },
+      ),
+    ).rejects.toThrow("403 forbidden");
+    expect(n).toBe(1);
+    expect(isTransientStorageError({ status: 503 })).toBe(true);
+    expect(isTransientStorageError({ status: 429 })).toBe(true);
+    expect(isTransientStorageError({ status: 404 })).toBe(false);
+  });
+
+  it("the drill names each file that is missing or a different size", () => {
+    const listing = {
+      objects: [
+        { bucket: "a", path: "x", size: 3 },
+        { bucket: "a", path: "y", size: 5 },
+        { bucket: "b", path: "z", size: 1 },
+      ],
+    };
+    const sizes: Record<string, number> = { "a/x": 3, "a/y": 4 };
+    expect(
+      storageCopyProblems(listing, (b: string, p: string) => sizes[`${b}/${p}`] ?? null),
+    ).toEqual(["a/y: 4 bytes, 5 recorded", "b/z: missing"]);
+  });
+
+  it("backup copies it file by file, streamed, and restore and the drill read it back", () => {
+    const backup = rd("scripts/backup.mjs");
+    const restore = rd("scripts/restore.mjs");
+    expect(backup).toContain('storage: { skipped: "not attempted" }');
+    expect(backup).toContain('flag("--skip-storage")');
+    expect(backup).toContain(
+      "await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));",
+    );
+    expect(backup).toContain('"storage-objects.json"');
+    expect(backup).toMatch(/if \(safeStoragePath\(o\.path\)\) listed\.push/);
+    expect(restore).toContain('flag("--storage")');
+    expect(restore).toContain("storageCopyProblems(listing, sizeOf)");
+    expect(restore).toContain("await openAsBlob(fileOf(o.bucket, o.path))");
+    expect(backup).toMatch(
+      /await withStorageRetry\(async \(\) => \{\s*const res = await storageDownload/,
+    );
+    expect(restore).toMatch(/await withStorageRetry\(async \(\) =>\s*storageUpload\(/);
+    // A restore never uploads from a copy the drill would fail.
+    expect(restore).toContain('if (flag("--storage") && !drill && !problems.length)');
   });
 });
