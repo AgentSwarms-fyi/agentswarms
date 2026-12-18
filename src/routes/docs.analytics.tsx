@@ -665,19 +665,25 @@ function AnalyticsDoc() {
       </P>
       <Shot
         src="/docs-shots/analytics/data-retention.png"
-        alt="The Data retention card: Traces and runs 7 days with the note Traces written before 13 Dec 2026 follow the rule they were written under: kept until deleted, and an Apply 7 days to them button; Audit log 30 days; Answer evidence 183 days; each with its range and built-in value"
+        alt="The Data retention card: Traces and runs 7 days with the note Traces written before 13 Dec 2026 follow the rule they were written under: kept until deleted, and an Apply 7 days to them button; Query history 7 days, 1 to 90 days, with the note Query history written before 18 Dec 2026 follows the trace rule it was written under, and its own Apply 7 days to them button; Audit log 7 days; Answer evidence 183 days; each with its range and built-in value"
         width={696}
-        height={516}
-        caption="Admin → IAM → Settings → Data retention, on an install that upgraded: its earlier traces keep the rule they were written under."
+        height={564}
+        caption="Admin → IAM → Settings → Data retention, on an install that upgraded: its earlier traces and queries keep the rule they were written under."
       />
       <Table
         headers={["Field", "What it covers", "Default", "Range"]}
         rows={[
           [
             "Traces and runs",
-            "AI calls, swarm runs with their steps, and the query log.",
+            "AI calls, and swarm runs with their steps.",
             "7 days",
             "1 – 365 days",
+          ],
+          [
+            "Query history",
+            "Every query run, with the plans and faster versions asked for on it. Queries kept before this setting arrived follow the trace rule they were written under, until Apply N days to them.",
+            "7 days",
+            "1 – 90 days",
           ],
           [
             "Audit log",

@@ -1,5 +1,5 @@
 // Server functions for Data retention (Admin → IAM → Settings): how long
-// traces, audit events and the evidence behind answers are kept. One place,
+// traces, query history, audit events and the evidence behind answers are kept. One place,
 // one writer: the IAM settings and the Audit page used to hold separate
 // controls with separate bounds (0-3650 and 1-365), and the Audit page's
 // saved a change without auditing it.
@@ -15,6 +15,9 @@ import {
   AUDIT_RETENTION_DEFAULT_DAYS,
   PROVENANCE_MAX_DAYS,
   PROVENANCE_RETENTION_DEFAULT_DAYS,
+  QUERY_HISTORY_MAX_DAYS,
+  QUERY_HISTORY_MIGRATION,
+  QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
   RETENTION_MAX_DAYS,
   RETENTION_MIGRATION,
   RETENTION_MIN_DAYS,
@@ -33,6 +36,10 @@ export type EarlierRule = {
 
 export type RetentionSettings = {
   traceDays: number;
+  /** Null until migration 20261231010000, which brings the query history rule. */
+  queryHistoryDays: number | null;
+  /** Query history written before its rule began, still kept to the trace rule. */
+  earlierQueryHistory: { before: string } | null;
   auditDays: number;
   provenanceDays: number;
   /** Present only while records written under a different earlier rule remain. */
@@ -65,7 +72,7 @@ function missingMigration(message: string): string {
  * index-backed row, not a count: the card only needs to know whether the
  * earlier rule still governs anything.
  */
-async function anyBefore(table: "execution_traces" | "audit_events", before: string) {
+async function anyBefore(table: "execution_traces" | "audit_events" | "query_log", before: string) {
   const { data, error } = await supabaseAdmin
     .from(table)
     .select("id")
@@ -101,6 +108,21 @@ export const retentionGetSettings = createServerFn({ method: "POST" })
       const traceDays = Number(s.trace_retention_days ?? TRACE_RETENTION_DEFAULT_DAYS);
       const auditDays = Number(s.audit_retention_days ?? AUDIT_RETENTION_DEFAULT_DAYS);
       const rulesFrom = s.retention_rules_from ?? null;
+      // The query history rule is read on its own: an install without its
+      // migration still sees and saves the rest of the card.
+      const history = await supabaseAdmin
+        .from("iam_settings")
+        .select("query_history_retention_days, query_history_rules_from")
+        .eq("id", true)
+        .maybeSingle();
+      const queryHistoryDays = history.error
+        ? null
+        : Number(
+            history.data?.query_history_retention_days ?? QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
+          );
+      const historyFrom = history.error ? null : (history.data?.query_history_rules_from ?? null);
+      const earlierQueryHistory =
+        historyFrom && (await anyBefore("query_log", historyFrom)) ? { before: historyFrom } : null;
       const [earlierTraces, earlierAudit] = await Promise.all([
         earlierRule(
           "execution_traces",
@@ -113,6 +135,8 @@ export const retentionGetSettings = createServerFn({ method: "POST" })
       return {
         ok: true,
         traceDays,
+        queryHistoryDays,
+        earlierQueryHistory,
         auditDays,
         provenanceDays: Number(s.provenance_retention_days ?? PROVENANCE_RETENTION_DEFAULT_DAYS),
         earlierTraces,
@@ -138,10 +162,11 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
         // Validated here rather than trusted from the form: these numbers
         // decide what gets permanently deleted on the next pass.
         traceDays: days(RETENTION_MAX_DAYS, "Traces and runs").optional(),
+        queryHistoryDays: days(QUERY_HISTORY_MAX_DAYS, "Query history").optional(),
         auditDays: days(RETENTION_MAX_DAYS, "Audit log").optional(),
         provenanceDays: days(PROVENANCE_MAX_DAYS, "Answer evidence").optional(),
         /** Apply the current rule to records written before it began. Deletes. */
-        applyToEarlier: z.enum(["traces", "audit"]).optional(),
+        applyToEarlier: z.enum(["traces", "audit", "query_history"]).optional(),
       })
       .parse(input),
   )
@@ -156,10 +181,24 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
     if (data.provenanceDays !== undefined) patch.provenance_retention_days = data.provenanceDays;
     if (data.applyToEarlier === "traces") patch.earlier_trace_retention_days = null;
     if (data.applyToEarlier === "audit") patch.earlier_audit_retention_days = null;
+    if (data.queryHistoryDays !== undefined) {
+      patch.query_history_retention_days = data.queryHistoryDays;
+    }
+    if (data.applyToEarlier === "query_history") patch.query_history_rules_from = null;
     if (Object.keys(patch).length === 1) return { ok: true };
 
     const { error } = await supabaseAdmin.from("iam_settings").update(patch).eq("id", true);
-    if (error) return { ok: false, error: missingMigration(error.message) };
+    if (error) {
+      const history =
+        data.queryHistoryDays !== undefined || data.applyToEarlier === "query_history";
+      return {
+        ok: false,
+        error:
+          history && /query_history|column|schema cache/i.test(error.message)
+            ? `Query history retention is not in the database yet: apply migration ${QUERY_HISTORY_MIGRATION}.`
+            : missingMigration(error.message),
+      };
+    }
     auditEvent({
       userId: guard.userId,
       actorEmail: guard.email,
@@ -167,6 +206,7 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
       resourceType: "iam_settings",
       detail: {
         trace_retention_days: data.traceDays,
+        query_history_retention_days: data.queryHistoryDays,
         audit_retention_days: data.auditDays,
         provenance_retention_days: data.provenanceDays,
         apply_to_earlier: data.applyToEarlier,

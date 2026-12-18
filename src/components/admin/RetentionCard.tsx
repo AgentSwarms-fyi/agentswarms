@@ -1,5 +1,5 @@
-// Data retention: how long traces, audit events and the evidence behind
-// answers are kept (Admin → IAM → Settings). The one place these are set;
+// Data retention: how long traces, query history, audit events and the
+// evidence behind answers are kept (Admin → IAM → Settings). The one place these are set;
 // rules and defaults in src/lib/retention.ts, writes in retention.functions.ts.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,6 +16,9 @@ import {
   AUDIT_RETENTION_DEFAULT_DAYS,
   PROVENANCE_MAX_DAYS,
   PROVENANCE_RETENTION_DEFAULT_DAYS,
+  QUERY_HISTORY_MAX_DAYS,
+  QUERY_HISTORY_MIGRATION,
+  QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
   RETENTION_MAX_DAYS,
   TRACE_RETENTION_DEFAULT_DAYS,
   daysWords,
@@ -25,11 +28,10 @@ import {
 import {
   retentionGetSettings,
   retentionUpdateSettings,
-  type EarlierRule,
   type RetentionSettings,
 } from "@/utils/retention.functions";
 
-type FieldKey = "traceDays" | "auditDays" | "provenanceDays";
+type FieldKey = "traceDays" | "queryHistoryDays" | "auditDays" | "provenanceDays";
 
 const FIELDS: {
   key: FieldKey;
@@ -41,9 +43,16 @@ const FIELDS: {
   {
     key: "traceDays",
     label: "Traces and runs",
-    help: "AI calls, swarm runs with their steps, and the query log.",
+    help: "AI calls, and swarm runs with their steps.",
     max: RETENTION_MAX_DAYS,
     builtIn: TRACE_RETENTION_DEFAULT_DAYS,
+  },
+  {
+    key: "queryHistoryDays",
+    label: "Query history",
+    help: "Every query run, with the plans and faster versions asked for on it.",
+    max: QUERY_HISTORY_MAX_DAYS,
+    builtIn: QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
   },
   {
     key: "auditDays",
@@ -68,7 +77,8 @@ function EarlierNote({
   busy,
   onApply,
 }: {
-  rule: EarlierRule;
+  /** days: null when the earlier rule is the trace rule (query history). */
+  rule: { before: string; days: number | null };
   noun: string;
   currentDays: number;
   busy: boolean;
@@ -77,8 +87,10 @@ function EarlierNote({
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
       <span className="min-w-0 flex-1">
-        {noun} written before {format(new Date(rule.before), "d MMM yyyy")} follow the rule they
-        were written under: {earlierRuleWords(rule.days)}.
+        {noun} written before {format(new Date(rule.before), "d MMM yyyy")}{" "}
+        {rule.days === null
+          ? "follows the trace rule it was written under."
+          : `follow the rule they were written under: ${earlierRuleWords(rule.days)}.`}
       </span>
       <Button
         size="sm"
@@ -91,6 +103,16 @@ function EarlierNote({
       </Button>
     </div>
   );
+}
+
+/** The form's strings for what is saved; a field the database lacks stays empty. */
+function draftOf(s: RetentionSettings): Record<FieldKey, string> {
+  return {
+    traceDays: String(s.traceDays),
+    queryHistoryDays: s.queryHistoryDays === null ? "" : String(s.queryHistoryDays),
+    auditDays: String(s.auditDays),
+    provenanceDays: String(s.provenanceDays),
+  };
 }
 
 export function RetentionCard({ token }: { token: string }) {
@@ -106,6 +128,7 @@ export function RetentionCard({ token }: { token: string }) {
   // can be cleared while editing.
   const [draft, setDraft] = useState<Record<FieldKey, string>>({
     traceDays: "",
+    queryHistoryDays: "",
     auditDays: "",
     provenanceDays: "",
   });
@@ -121,39 +144,38 @@ export function RetentionCard({ token }: { token: string }) {
     }
     setLoadError(null);
     setSaved(res);
-    setDraft({
-      traceDays: String(res.traceDays),
-      auditDays: String(res.auditDays),
-      provenanceDays: String(res.provenanceDays),
-    });
+    setDraft(draftOf(res));
   };
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn]);
 
-  const problems = FIELDS.map((f) => retentionDaysProblem(f.label, draft[f.key], f.max)).filter(
-    (p): p is string => p !== null,
-  );
+  // A field the database cannot hold yet (query history before its
+  // migration) is shown, not edited or checked.
+  const editable = FIELDS.filter((f) => saved !== null && saved[f.key] !== null);
+  const problems = editable
+    .map((f) => retentionDaysProblem(f.label, draft[f.key], f.max))
+    .filter((p): p is string => p !== null);
   const changed =
-    saved !== null && FIELDS.some((f) => draft[f.key].trim() !== String(saved[f.key]));
+    saved !== null && editable.some((f) => draft[f.key].trim() !== String(saved[f.key]));
 
   const save = async () => {
     if (!saved || problems.length > 0) return;
     const patch: Partial<Record<FieldKey, number>> = {};
-    for (const f of FIELDS) {
+    for (const f of editable) {
       const n = Number(draft[f.key].trim());
       if (n !== saved[f.key]) patch[f.key] = n;
     }
     // Shortening a window deletes what falls outside it: say how much first.
-    const shorter = FIELDS.filter(
-      (f) => patch[f.key] !== undefined && patch[f.key]! < saved[f.key],
+    const shorter = editable.filter(
+      (f) => patch[f.key] !== undefined && patch[f.key]! < (saved[f.key] ?? 0),
     );
     if (shorter.length > 0) {
       const ok = await confirmAsk({
         title: "Delete records past the shorter window?",
         body: `${shorter
-          .map((f) => `${f.label}: ${daysWords(saved[f.key])} → ${daysWords(patch[f.key]!)}`)
+          .map((f) => `${f.label}: ${daysWords(saved[f.key] ?? 0)} → ${daysWords(patch[f.key]!)}`)
           .join(
             "; ",
           )}. Records older than the new window are deleted on the next pass, starting now. This can't be undone.`,
@@ -174,20 +196,42 @@ export function RetentionCard({ token }: { token: string }) {
     }
   };
 
-  const applyToEarlier = async (kind: "traces" | "audit") => {
+  const applyToEarlier = async (kind: "traces" | "audit" | "query_history") => {
     if (!saved) return;
-    const rule = kind === "traces" ? saved.earlierTraces : saved.earlierAudit;
-    if (!rule) return;
-    const days = kind === "traces" ? saved.traceDays : saved.auditDays;
-    const what = kind === "traces" ? "traces, runs and query-log rows" : "audit events";
+    const NOUN = {
+      traces: { what: "traces and runs", plural: "traces" },
+      audit: { what: "audit events", plural: "audit events" },
+      query_history: { what: "queries in the query history", plural: "query history" },
+    }[kind];
+    const before =
+      kind === "traces"
+        ? saved.earlierTraces?.before
+        : kind === "audit"
+          ? saved.earlierAudit?.before
+          : saved.earlierQueryHistory?.before;
+    if (!before) return;
+    const days =
+      kind === "traces"
+        ? saved.traceDays
+        : kind === "audit"
+          ? saved.auditDays
+          : (saved.queryHistoryDays ?? QUERY_HISTORY_RETENTION_DEFAULT_DAYS);
     // Only a rule that keeps them for less time deletes anything. FOUND IN THE
     // UI TEST: earlier events kept 7 days, current rule 30, and the dialog
     // said applying 30 days would delete them, when it keeps them longer.
-    const deletes = rule.days === 0 || rule.days > days;
+    // Earlier query history keeps to the trace rule, which may have an
+    // earlier rule of its own: asked unless the trace rule is plainly shorter.
+    let deletes: boolean;
+    if (kind === "query_history") {
+      deletes = saved.earlierTraces !== null || saved.traceDays > days;
+    } else {
+      const rule = kind === "traces" ? saved.earlierTraces : saved.earlierAudit;
+      deletes = rule !== null && (rule.days === 0 || rule.days > days);
+    }
     if (deletes) {
       const ok = await confirmAsk({
-        title: `Apply ${daysWords(days)} to earlier ${kind === "traces" ? "traces" : "audit events"}?`,
-        body: `The ${what} written before ${format(new Date(rule.before), "d MMM yyyy")} that are older than ${daysWords(days)} are deleted, starting now. This can't be undone.`,
+        title: `Apply ${daysWords(days)} to earlier ${NOUN.plural}?`,
+        body: `The ${NOUN.what} written before ${format(new Date(before), "d MMM yyyy")} that are older than ${daysWords(days)} are deleted, starting now. This can't be undone.`,
         actionLabel: "Apply and delete",
       });
       if (!ok) return;
@@ -199,7 +243,7 @@ export function RetentionCard({ token }: { token: string }) {
       });
       if (!res.ok) throw new Error(res.error);
       toast.success(
-        `Earlier ${kind === "traces" ? "traces" : "audit events"} are now kept ${daysWords(days)}`,
+        `Earlier ${NOUN.plural} ${kind === "query_history" ? "is" : "are"} now kept ${daysWords(days)}`,
       );
       await load();
     } catch (e) {
@@ -228,8 +272,19 @@ export function RetentionCard({ token }: { token: string }) {
         ) : (
           <div className="space-y-5">
             {FIELDS.map((f) => {
-              const problem = retentionDaysProblem(f.label, draft[f.key], f.max);
               const id = `retention-${f.key}`;
+              if (saved[f.key] === null) {
+                return (
+                  <div key={f.key}>
+                    <p className="text-sm font-medium">{f.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {f.help} Not in the database yet: apply migration {QUERY_HISTORY_MIGRATION} to
+                      set it. Until then it is kept like traces.
+                    </p>
+                  </div>
+                );
+              }
+              const problem = retentionDaysProblem(f.label, draft[f.key], f.max);
               return (
                 <div key={f.key}>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
@@ -262,6 +317,15 @@ export function RetentionCard({ token }: { token: string }) {
                       onApply={() => void applyToEarlier("traces")}
                     />
                   )}
+                  {f.key === "queryHistoryDays" && saved.earlierQueryHistory && (
+                    <EarlierNote
+                      rule={{ before: saved.earlierQueryHistory.before, days: null }}
+                      noun="Query history"
+                      currentDays={saved.queryHistoryDays ?? QUERY_HISTORY_RETENTION_DEFAULT_DAYS}
+                      busy={busy}
+                      onApply={() => void applyToEarlier("query_history")}
+                    />
+                  )}
                   {f.key === "auditDays" && saved.earlierAudit && (
                     <EarlierNote
                       rule={saved.earlierAudit}
@@ -280,13 +344,7 @@ export function RetentionCard({ token }: { token: string }) {
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() =>
-                    setDraft({
-                      traceDays: String(saved.traceDays),
-                      auditDays: String(saved.auditDays),
-                      provenanceDays: String(saved.provenanceDays),
-                    })
-                  }
+                  onClick={() => setDraft(draftOf(saved))}
                 >
                   Discard
                 </Button>

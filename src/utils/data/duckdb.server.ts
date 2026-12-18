@@ -384,6 +384,11 @@ export async function runLocalSqlDuckDB(
      * names one fails as an unknown function.
      */
     aiUserId?: string;
+    /**
+     * Run it under EXPLAIN ANALYZE and answer with the plan (Query history's
+     * Plan tab). The statement runs once, as itself would, to be measured.
+     */
+    explain?: boolean;
   } = {},
 ): Promise<DuckResult> {
   // Same guard as every other local engine — DuckDB would happily run DDL.
@@ -411,6 +416,13 @@ export async function runLocalSqlDuckDB(
 
     const { usesAiSqlFunctions } = await import("@/utils/aiSql/core");
     const withAi = Boolean(opts.aiUserId) && usesAiSqlFunctions(safeSql).length > 0;
+    if (opts.explain && usesAiSqlFunctions(safeSql).length > 0) {
+      // Measuring runs the statement once, and an ai_* call is answered
+      // between passes: it would plan a statement that never asks the model.
+      throw new Error(
+        "A statement that calls ai_* functions is not measured: measuring runs it once, without the model's answers. Run the statement itself to see its rows and timing.",
+      );
+    }
     timer = setTimeout(
       () => {
         timedOut = true;
@@ -424,7 +436,7 @@ export async function runLocalSqlDuckDB(
       queryTimeoutMs() + (withAi ? 10 * 60_000 : 0),
     );
 
-    const execute = () => connection.run(safeSql);
+    const execute = () => connection.run(opts.explain ? `EXPLAIN ANALYZE ${safeSql}` : safeSql);
     const result = withAi
       ? (
           await (

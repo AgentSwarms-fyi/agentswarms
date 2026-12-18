@@ -418,7 +418,8 @@ ORDER  BY 1;`}</Code>
         the ones you typed: the workbench, and the dashboards, agents, the AI Analyst, schedules,
         data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it
         was for, which engine and connection ran it, how long it took, how many rows came back, how
-        much data the engine read where it says, and what it cost.
+        much data the engine read where it says, and what it cost. Open one to see the plan its
+        engine chose and a faster version of it.
       </P>
       <H3 id="query-history-filters">Filters and order</H3>
       <P>
@@ -488,7 +489,7 @@ ORDER  BY 1;`}</Code>
           ],
           [
             "SQL",
-            "The query on one line; under it, the error for a failed one, or in grey what a statement cancelled or stopped at its time limit said. Click to open the row",
+            "The query on one line; under it, the error for a failed one, in grey what a statement cancelled or stopped at its time limit said, or the first tip on reading less when there is one. Click to open the row",
           ],
           ["Rows", "Rows returned, or a dash when the engine did not say"],
           ["Time", "How long it ran"],
@@ -497,10 +498,11 @@ ORDER  BY 1;`}</Code>
         ]}
       />
       <P>
-        An open row shows the whole SQL, then whichever of these apply: the <em>Error</em>, or{" "}
-        <em>Stopped</em> for a statement cancelled or stopped at its limit, the{" "}
-        <em>Warehouse cost</em> with the price it was estimated at, <em>AI in SQL</em>, the{" "}
-        <em>Engine&apos;s query id</em> to look it up in the warehouse&apos;s own console, and{" "}
+        An open row has three tabs: <strong>Query</strong>, <strong>Plan</strong> and{" "}
+        <strong>Faster version</strong>. The Query tab shows the whole SQL, then whichever of these
+        apply: the <em>Error</em>, or <em>Stopped</em> for a statement cancelled or stopped at its
+        limit, the <em>Warehouse cost</em> with the price it was estimated at, <em>AI in SQL</em>,
+        the <em>Engine&apos;s query id</em> to look it up in the warehouse&apos;s own console, and{" "}
         <em>Started by</em> when someone you share a connection with ran it on yours.{" "}
         <strong>Copy SQL</strong> copies it. <strong>Open in workbench</strong> writes it into the
         editor with its source chosen, without running it, since running a warehouse query again
@@ -509,6 +511,122 @@ ORDER  BY 1;`}</Code>
         instead. The list shows 100 queries at a time; <strong>Show more</strong> reads the next
         100.
       </P>
+      <H3 id="query-history-plan">The plan</H3>
+      <P>
+        The <strong>Plan</strong> tab says what it will do before you press{" "}
+        <strong>Show the plan</strong>, because engines differ: some run the statement again to
+        measure it, others only plan it. Nothing runs when you open a row. The plan is kept with the
+        query, so it is there the next time; <strong>Read it again</strong> replaces it.
+      </P>
+      <Table
+        headers={["Engine", "How the plan is read", "Figures above it"]}
+        rows={[
+          [
+            "Lakehouse",
+            "EXPLAIN ANALYZE: the statement runs once more, through the same schema grants, to be measured",
+            "Files read, rows read after the filters, rows returned, time",
+          ],
+          [
+            "Local engine, your browser",
+            "EXPLAIN ANALYZE over the same datasets, on the server or in your browser",
+            "Time",
+          ],
+          [
+            "PostgreSQL, MySQL and their kin, Redshift, Snowflake, Databricks, Trino, Athena, ClickHouse, Synapse",
+            "EXPLAIN, which plans the statement without running it",
+            "The planner's row estimate (PostgreSQL, MySQL, ClickHouse); partitions and bytes it would read (Snowflake)",
+          ],
+          [
+            "BigQuery",
+            "The plan BigQuery kept for the run, and a dry run of the statement; neither runs it or costs anything",
+            "What it would read",
+          ],
+          [
+            "Spark, object store, SQL Server, Oracle",
+            "Not read: each says why. The Faster version tab still applies",
+            "—",
+          ],
+        ]}
+      />
+      <P>
+        Only reads are measured: measuring runs the statement, so a statement that changes data gets
+        no plan. A plan is read as you, with your grants and connections, and is not itself a query
+        in your history. Files read is the figure to watch on the Lakehouse: a filter on the column
+        a table is partitioned or clustered by opens fewer of them.
+      </P>
+
+      <H3 id="query-history-faster">Tips and a faster version</H3>
+      <P>
+        The <strong>Faster version</strong> tab starts with <em>Tips</em>: patterns in the
+        statement, and in its plan once read, that are known to make a query read or work more than
+        it needs. They cost nothing and need no model. The number on the tab counts them.
+      </P>
+      <Table
+        headers={["Tip", "When it shows"]}
+        rows={[
+          [
+            "Reads every column",
+            "SELECT * on an engine that stores by column; marked as costly where reads are billed",
+          ],
+          [
+            "Reads the whole table",
+            "No WHERE and no LIMIT, when something says the read was big (1 GB or more, 20 files, a million rows)",
+          ],
+          [
+            "A filter wraps its column in a function",
+            "year(d) = 2026, lower(name) = 'x' and the like: the engine cannot skip files, partitions or use an index",
+          ],
+          [
+            "A date is read out of text in a filter",
+            "strptime() or to_date() around a column in a WHERE: the dates are stored as text and parsed for every row. Storing the column as a date is the fix",
+          ],
+          [
+            "Most of its time went on loading the data",
+            "A query on the server's engine whose statement, once its plan is read, ran in a tenth of the query's time or less: the rest was its datasets being read in, which no rewrite changes",
+          ],
+          ["NOT IN over a subquery", "It returns no rows once the subquery yields a NULL"],
+          ["Joins every row to every row", "A join with no condition, in the SQL or the plan"],
+          ["Sorts every row it returns", "ORDER BY with no LIMIT over 10,000 rows or more"],
+          [
+            "UNION removes duplicates, a LIKE pattern starts with %, a very long IN list, an exact distinct count over a big read",
+            "As named",
+          ],
+          [
+            "Reads all of a table",
+            "A PostgreSQL or MySQL plan that scans 100,000 rows or more to filter them, where an index would read only the matches",
+          ],
+        ]}
+      />
+      <P>
+        <strong>Suggest a faster version</strong> asks your default model (Admin → Developer runtime
+        → AI services) to rewrite the statement so it reads less and returns exactly the same rows:
+        the same values, the same number, the same order. It is told the engine, what the query read
+        and returned, its plan and the tips. It may not add a LIMIT, drop a column, replace an exact
+        figure with an estimate or invent a table; those stay advice. The call goes through the same
+        model rules and budget as any chat, and its cost is shown with the suggestion. Statements
+        that change data are not rewritten.
+      </P>
+      <P>
+        Before you see it, the rewrite is checked on the engine the query ran on. It must be a
+        single read, and it must keep every function the answer depends on: a rewrite that drops
+        lower(), upper(), trim() or coalesce() is refused without running, since lower(region) =
+        &apos;emea&apos; also matches &apos;Emea&apos; and region = &apos;EMEA&apos; does not. Then
+        the engine plans it, and where the engine measures, runs it once as it did the original. A
+        refused rewrite is sent back to the model once with the reason, and if it is refused again
+        you see why. On the Lakehouse the check shows the files and rows read before and after; on
+        the Lakehouse and in your browser it also says whether both returned the same number of
+        rows, and when they did not, not to use it. Time is not compared: one run of each is too
+        noisy to tell. <strong>Copy SQL</strong> and <strong>Open in workbench</strong> take it from
+        there. Compare its answer with the original&apos;s before you switch.
+      </P>
+      <Shot
+        src="/docs-shots/data/query-history-faster.png"
+        alt="A Lakehouse query opened on its Faster version tab: two tips, Reads every column and A filter wraps its column in a function; then a checked suggestion that replaces year(ride_date) = 2026 AND month(ride_date) = 3 with ride_date >= '2026-03-01' AND ride_date < '2026-04-01', with files read 1 and 1 and rows read 350,400 against 29,760, the model's note, Copy SQL, and the model and its cost"
+        width={690}
+        height={616}
+        caption="A checked faster version: the same rows returned, a twelfth of the rows read."
+      />
+
       <H3 id="query-history-cost">What a cost is based on</H3>
       <Table
         headers={["Engine", "What is recorded about cost"]}
@@ -526,6 +644,10 @@ ORDER  BY 1;`}</Code>
             "Bytes processed, and the engine's query id; no amount, as Trino has no price per query",
           ],
           [
+            "ClickHouse",
+            "Bytes read, from the engine's own answer; no amount, as it has no price per query",
+          ],
+          [
             "Lakehouse",
             "Time and rows, and the model cost of any ai_* functions the statement called",
           ],
@@ -540,11 +662,24 @@ ORDER  BY 1;`}</Code>
         query, so a later change of price does not rewrite last month. The server alone writes the
         history: you can read yours, and no one can edit or delete what a query cost. A query that
         runs for nobody in particular (a catalog crawl, a connection test) is not in anyone&apos;s.
-        It is kept as long as runs and traces are (Admin → IAM → Settings → Data retention).
+      </P>
+      <H3 id="query-history-retention">How long it is kept</H3>
+      <P>
+        Query history, with its plans and suggestions, is kept 7 days unless an administrator
+        chooses otherwise, from 1 to 90 days, under{" "}
+        <DocLink to="/docs/analytics" hash="retention">
+          Admin → IAM → Settings → Data retention
+        </DocLink>
+        . The page says how long above the list. An install that upgraded carries its earlier choice
+        over within the 90 days, and the queries it already held keep the rule they were written
+        under until an administrator applies the new one to them.
       </P>
       <Note>
         Query history needs migrations <C>20261127000000</C> and <C>20261128000000</C> on the
-        database. Until they are applied, the page says so and nothing else changes.
+        database, and <C>20261231010000</C> for its retention and for keeping plans and suggestions.
+        Until the first two are applied, the page says so and nothing else changes; until the third
+        is, a plan or a suggestion is shown but not kept, and the history is kept as long as traces
+        are.
       </Note>
 
       <NextPrev current="/docs/data/workbench" />

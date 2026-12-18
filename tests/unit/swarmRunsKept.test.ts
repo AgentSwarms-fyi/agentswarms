@@ -127,8 +127,8 @@ describe("the docs", () => {
 
   it("agree with the retention default the analytics page documents", () => {
     const d = flat(read("src/routes/docs.analytics.tsx"));
-    expect(d).toMatch(
-      /"Traces and runs", "AI calls, swarm runs with their steps, and the query log\.", "7 days"/,
-    );
+    expect(d).toMatch(/"Traces and runs", "AI calls, and swarm runs with their steps\.", "7 days"/);
+    // Query history has its own rule since 20261231010000: 7 days, up to 90.
+    expect(d).toMatch(/"Query history", "Every query run, [^"]*", "7 days", "1 – 90 days"/);
   });
 });

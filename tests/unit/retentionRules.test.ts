@@ -146,7 +146,9 @@ describe("the settings form", () => {
     // Earlier events kept 7 days, current rule 30: applying keeps them longer,
     // and the dialog used to say they would be deleted.
     const card = read("src/components/admin/RetentionCard.tsx");
-    expect(card).toContain("const deletes = rule.days === 0 || rule.days > days;");
+    expect(card).toContain("deletes = rule !== null && (rule.days === 0 || rule.days > days);");
+    // Earlier query history keeps to the trace rule: asked unless that is shorter.
+    expect(card).toContain("deletes = saved.earlierTraces !== null || saved.traceDays > days;");
     const fn = card.slice(
       card.indexOf("const applyToEarlier"),
       card.indexOf("return (\n    <Card>"),

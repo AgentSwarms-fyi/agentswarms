@@ -283,13 +283,19 @@ describe("the wiring", () => {
         "await registerFunctionsFor(c, args.userId, body);",
       ],
       ["src/utils/sqlModels/run.server.ts", "await registerFunctionsFor(c, userId, rendered);"],
-      ["src/utils/lakehouse.functions.ts", "await registerFunctionsFor(c, userId, data.sql);"],
+      // Explain, for the Lakehouse and Query history alike.
+      ["src/utils/lakehouse/profile.server.ts", "await registerFunctionsFor(c, userId, sql);"],
     ] as const) {
       expect(readFileSync(file, "utf8"), file).toContain(call);
     }
   });
 
   it("gives Explain the same functions", () => {
-    expect(fns).toContain("await registerFunctionsFor(c, userId, data.sql);");
+    // The Lakehouse's Explain runs lakehouse/profile.server, which Query
+    // history's Plan tab shares.
+    expect(fns).toContain('await import("@/utils/lakehouse/profile.server")');
+    expect(readFileSync("src/utils/lakehouse/profile.server.ts", "utf8")).toContain(
+      "await registerFunctionsFor(c, userId, sql);",
+    );
   });
 });

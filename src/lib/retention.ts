@@ -14,6 +14,11 @@
 
 export const TRACE_RETENTION_DEFAULT_DAYS = 7;
 export const AUDIT_RETENTION_DEFAULT_DAYS = 30;
+/** Query history (the query log, with its plans and suggestions): 7 days, up to 90. */
+export const QUERY_HISTORY_RETENTION_DEFAULT_DAYS = 7;
+export const QUERY_HISTORY_MAX_DAYS = 90;
+/** The migration the query history rule arrives with, named when it is missing. */
+export const QUERY_HISTORY_MIGRATION = "20261231010000";
 /** The evidence floor: records behind an answer someone was given (EU AI Act Art. 26(6)). */
 export const PROVENANCE_RETENTION_DEFAULT_DAYS = 183;
 
@@ -99,4 +104,43 @@ export function retentionDaysProblem(
     return `${label}: enter a whole number of days from ${RETENTION_MIN_DAYS} to ${max.toLocaleString()}.`;
   }
   return null;
+}
+
+/** The query history rule (migration 20261231010000). */
+export type QueryHistoryRule = {
+  /** Days kept for rows written since `rulesFrom`. */
+  days: number;
+  /** When the rule began; null once it applies to every row. */
+  rulesFrom: string | null;
+};
+
+/**
+ * The windows a query-log purge deletes at `nowMs`.
+ *
+ * Rows written since the query history rule began follow it. Rows written
+ * before it keep the trace rule they were written under (`trace`, the windows
+ * purgeWindows gives for traces), cut off where the new rule begins: the
+ * upgrade that brought the rule deletes nothing an install held. Once an
+ * administrator applies the rule to every row (`rulesFrom` null), it is the
+ * one window.
+ */
+export function queryHistoryPurgeWindows(
+  rule: QueryHistoryRule,
+  trace: PurgeWindow[],
+  nowMs: number,
+): PurgeWindow[] {
+  const cutoff = nowMs - rule.days * DAY_MS;
+  const from = rule.rulesFrom ? Date.parse(rule.rulesFrom) : NaN;
+  if (!Number.isFinite(from)) return [{ from: null, until: new Date(cutoff).toISOString() }];
+  const windows: PurgeWindow[] = [];
+  if (cutoff > from) {
+    windows.push({ from: new Date(from).toISOString(), until: new Date(cutoff).toISOString() });
+  }
+  for (const w of trace) {
+    const until = Math.min(Date.parse(w.until), from);
+    const start = w.from ? Date.parse(w.from) : null;
+    if (start !== null && start >= until) continue;
+    windows.push({ from: w.from, until: new Date(until).toISOString() });
+  }
+  return windows;
 }

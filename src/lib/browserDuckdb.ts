@@ -273,6 +273,20 @@ export async function runBrowserSql(sql: string): Promise<BrowserQueryResult> {
   return readArrowTable(await conn.query(safe));
 }
 
+/**
+ * EXPLAIN ANALYZE of one read, in the browser (Query history's Plan tab for a
+ * query that ran here): the plan text. The statement passes the same guard as
+ * a run, then runs once more to be measured.
+ */
+export async function explainBrowserSql(sql: string): Promise<string> {
+  const safe = assertLocalReadOnlySql(sql);
+  await waitForLoads();
+  const { conn } = await init();
+  const res = readArrowTable(await conn.query(`EXPLAIN ANALYZE ${safe}`));
+  const key = res.columns[res.columns.length - 1];
+  return res.rows.map((r) => String(r[key] ?? "")).join("\n");
+}
+
 /** Tear down the engine. For tests and for a hard reset after a failure. */
 export async function resetBrowserEngine(): Promise<void> {
   const current = handle;

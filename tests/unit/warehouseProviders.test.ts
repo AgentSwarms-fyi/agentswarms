@@ -38,7 +38,19 @@ function bodyOf(name: string): string {
   return driversSrc.slice(start, next < 0 ? undefined : next);
 }
 
-const dispatchSrc = bodyOf("executeWarehouseQuery");
+/**
+ * The body of one module-private function, to its closing brace at column 0.
+ * The provider switch lives in driverQuery, which executeWarehouseQuery and
+ * Query history's explainWarehouseQuery both call.
+ */
+function privateBodyOf(name: string): string {
+  const start = driversSrc.indexOf(`\nasync function ${name}(`);
+  if (start < 0) throw new Error(`${name} not found in drivers.server.ts`);
+  const end = driversSrc.indexOf("\n}\n", start);
+  return driversSrc.slice(start, end < 0 ? undefined : end + 2);
+}
+
+const dispatchSrc = bodyOf("executeWarehouseQuery") + privateBodyOf("driverQuery");
 const listSrc = bodyOf("listWarehouseTables");
 const functionsSrc = readFileSync("src/utils/warehouse.functions.ts", "utf8");
 const tabSrc = readFileSync("src/components/integrations/WarehousesTab.tsx", "utf8");

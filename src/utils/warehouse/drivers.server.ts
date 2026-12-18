@@ -46,6 +46,16 @@ import {
   tdsConnector,
 } from "./network.server";
 
+import {
+  bigqueryPlanText,
+  explainStatementFor,
+  figuresFromExplain,
+  keepPlan,
+  planText,
+  type BigQueryStage,
+  type PlanFigures,
+} from "@/lib/queryPlan";
+import { engineLabel } from "@/lib/queryLog";
 import { getPool } from "./pool.server";
 import { FAMILY_DEFAULT_PORT, PROVIDER_FAMILY } from "./types";
 import type {
@@ -863,13 +873,15 @@ type ClickHouseResponse = {
   data?: unknown[][];
   rows?: number;
   exception?: string;
+  /** What the query read, in every JSON answer. */
+  statistics?: { elapsed?: number; rows_read?: number; bytes_read?: number };
 };
 
 async function clickhouseQuery(
   cfg: ClickHouseConfig,
   sql: string,
   maxRows: number,
-): Promise<{ columns: WarehouseColumn[]; data: unknown[][]; truncated: boolean }> {
+): Promise<DriverResult> {
   const base = cfg.url.replace(/\/+$/, "");
   const url = new URL(base);
   if (cfg.database) url.searchParams.set("database", cfg.database);
@@ -913,7 +925,16 @@ async function clickhouseQuery(
     type: m.type,
   }));
   const all = json.data ?? [];
-  return { columns, data: all.slice(0, maxRows), truncated: all.length > maxRows };
+  const read = json.statistics?.bytes_read;
+  return {
+    columns,
+    data: all.slice(0, maxRows),
+    truncated: all.length > maxRows,
+    // What it read, for the query log's Read column (Query history).
+    ...(typeof read === "number" && Number.isFinite(read) && read >= 0
+      ? { stats: { bytesScanned: read } }
+      : {}),
+  };
 }
 
 // ── Trino / Starburst / Presto ───────────────────────────────────────────────
@@ -1126,6 +1147,52 @@ async function lakehouseDriverQuery(
   };
 }
 
+/**
+ * One statement on a connected warehouse's own driver: every provider but the
+ * built-in lakehouse, which has its own governed runner. The caller has run
+ * the read-only check and the network check.
+ */
+async function driverQuery(
+  config: Exclude<WarehouseConfig, { provider: "lakehouse" }>,
+  safeSql: string,
+  cappedRows: number,
+): Promise<DriverResult> {
+  // Wire-compatible providers route to the driver for their family FIRST, so
+  // adding CockroachDB or MariaDB never means adding a connection routine.
+  const family = PROVIDER_FAMILY[config.provider];
+  if (family === "postgres") return pgQuery(config as PgLike, safeSql, cappedRows);
+  if (family === "mysql") return mysqlQuery(config as MySqlLike, safeSql, cappedRows);
+  if (family === "tds") return tdsQuery(config as TdsLike, safeSql, cappedRows);
+
+  switch (config.provider) {
+    case "snowflake":
+      return snowflakeQuery(config, safeSql, cappedRows);
+    case "databricks":
+      return databricksQuery(config, safeSql, cappedRows);
+    case "bigquery":
+      return bigqueryQuery(config, safeSql, cappedRows);
+    case "redshift":
+      return redshiftQuery(config, safeSql, cappedRows);
+    case "trino":
+      return trinoQuery(config, safeSql, cappedRows);
+    case "athena":
+      return athenaQuery(config, safeSql, cappedRows);
+    case "oracle":
+      return oracleQuery(config, safeSql, cappedRows);
+    case "clickhouse":
+      return clickhouseQuery(config, safeSql, cappedRows);
+    default:
+      // Every provider must be reachable. A new one added to the union but
+      // to neither PROVIDER_FAMILY nor this switch would otherwise fall
+      // through and return undefined, surfacing as an unreadable crash
+      // rather than "this provider is not wired up".
+      throw new Error(
+        `No driver for provider "${(config as { provider: string }).provider}". ` +
+          `Add it to PROVIDER_FAMILY or give it a driver here.`,
+      );
+  }
+}
+
 // ── Public entry points ──────────────────────────────────────────────────────
 
 export async function executeWarehouseQuery(
@@ -1172,40 +1239,7 @@ export async function executeWarehouseQuery(
     // protocol (its driver bypasses safeFetch), and the connection's own
     // require-private rule (R424). Queries, tests and table listings all pass here.
     await assertWarehouseNetwork(config);
-    // Wire-compatible providers route to the driver for their family FIRST, so
-    // adding CockroachDB or MariaDB never means adding a connection routine.
-    const family = PROVIDER_FAMILY[config.provider];
-    if (family === "postgres") return pgQuery(config as PgLike, safeSql, cappedRows);
-    if (family === "mysql") return mysqlQuery(config as MySqlLike, safeSql, cappedRows);
-    if (family === "tds") return tdsQuery(config as TdsLike, safeSql, cappedRows);
-
-    switch (config.provider) {
-      case "snowflake":
-        return snowflakeQuery(config, safeSql, cappedRows);
-      case "databricks":
-        return databricksQuery(config, safeSql, cappedRows);
-      case "bigquery":
-        return bigqueryQuery(config, safeSql, cappedRows);
-      case "redshift":
-        return redshiftQuery(config, safeSql, cappedRows);
-      case "trino":
-        return trinoQuery(config, safeSql, cappedRows);
-      case "athena":
-        return athenaQuery(config, safeSql, cappedRows);
-      case "oracle":
-        return oracleQuery(config, safeSql, cappedRows);
-      case "clickhouse":
-        return clickhouseQuery(config, safeSql, cappedRows);
-      default:
-        // Every provider must be reachable. A new one added to the union but
-        // to neither PROVIDER_FAMILY nor this switch would otherwise fall
-        // through and return undefined, surfacing as an unreadable crash
-        // rather than "this provider is not wired up".
-        throw new Error(
-          `No driver for provider "${(config as { provider: string }).provider}". ` +
-            `Add it to PROVIDER_FAMILY or give it a driver here.`,
-        );
-    }
+    return driverQuery(config, safeSql, cappedRows);
   };
 
   // The lakehouse records its own statements; every other engine is recorded
@@ -1256,6 +1290,119 @@ export async function executeWarehouseQuery(
     row_count: raw.data.length,
     truncated: raw.truncated,
     duration_ms: Date.now() - started,
+  };
+}
+
+// ── Plans (Query history) ───────────────────────────────────────────────────
+
+/** A warehouse's plan for one statement, and what was run to get it. */
+export type WarehousePlan = { plan: string; figures: PlanFigures; how: string };
+
+/**
+ * The plan `config`'s engine gives for `sql`, without running it: EXPLAIN in
+ * front of the statement for the engines that have it, and for BigQuery the
+ * plan it kept for the run (`engineQueryId`) with a dry run of what the
+ * statement reads. Under the caller's concurrency slot and time limit like a
+ * query, and not recorded in the query log: it is a look at a query already
+ * there.
+ */
+export async function explainWarehouseQuery(
+  config: WarehouseConfig,
+  sql: string,
+  opts: { userId: string; engineQueryId?: string | null; timeoutMs?: number },
+): Promise<WarehousePlan> {
+  if (config.provider === "lakehouse") {
+    throw new Error("The Lakehouse's plans are read from the Lakehouse itself");
+  }
+  const safeSql = assertReadOnlySql(sql);
+  const label = engineLabel(config.provider);
+  const limited = <T>(fn: () => Promise<T>) =>
+    withWarehouseSlot(opts.userId, () =>
+      withWarehouseTimeout(opts.timeoutMs ?? warehouseTimeoutMs(), fn),
+    );
+  await assertWarehouseNetwork(config);
+
+  if (config.provider === "bigquery") {
+    return limited(() => bigqueryPlan(config, safeSql, opts.engineQueryId ?? null));
+  }
+  const statement = explainStatementFor(config.provider, safeSql);
+  if (!statement) {
+    throw new Error(`${label} does not give a statement's plan in answer to a single query.`);
+  }
+  const raw = await limited(() => driverQuery(config, statement, 5000));
+  const names = raw.columns.map((c) => c.name);
+  let figures = figuresFromExplain(config.provider, names, raw.data);
+  if (config.provider === "clickhouse") {
+    // What the indexes leave to read, per table: rows, parts and marks.
+    try {
+      const est = await limited(() => driverQuery(config, `EXPLAIN ESTIMATE ${safeSql}`, 500));
+      const at = est.columns.findIndex((c) => c.name.toLowerCase() === "rows");
+      if (at !== -1) {
+        const rows = est.data.reduce((n: number, r) => n + (Number(r[at]) || 0), 0);
+        figures = { ...figures, est_rows: rows };
+      }
+    } catch {
+      // An older server without ESTIMATE: the plan alone.
+    }
+  }
+  return {
+    plan: keepPlan(planText(names, raw.data)),
+    figures,
+    how: `EXPLAIN on ${label}. The query itself was not run.`,
+  };
+}
+
+/**
+ * BigQuery has no EXPLAIN. It keeps the plan of every job it ran, by job id,
+ * and a dry run says what a statement would read, for free. Both are read.
+ */
+async function bigqueryPlan(
+  cfg: BigQueryConfig,
+  sql: string,
+  jobId: string | null,
+): Promise<WarehousePlan> {
+  const base = warehouseApiOrigin(cfg);
+  const token = await googleAccessToken(cfg.service_account_json, cfg.endpoint);
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+  const project = encodeURIComponent(cfg.project_id);
+
+  const dry = await connectorFetch(`${base}/bigquery/v2/projects/${project}/queries`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      query: sql,
+      useLegacySql: false,
+      dryRun: true,
+      location: cfg.location || undefined,
+    }),
+  });
+  if (!dry.ok) throw new Error(await readError(dry, "BigQuery"));
+  const dryBody = (await dry.json()) as { totalBytesProcessed?: string };
+  const wouldRead = Number(dryBody.totalBytesProcessed);
+  const figures: PlanFigures = Number.isFinite(wouldRead) ? { est_bytes: wouldRead } : {};
+
+  let plan = "";
+  if (jobId) {
+    const job = await connectorFetch(
+      `${base}/bigquery/v2/projects/${project}/jobs/${encodeURIComponent(jobId)}${cfg.location ? `?location=${encodeURIComponent(cfg.location)}` : ""}`,
+      { headers },
+    );
+    if (job.ok) {
+      const j = (await job.json()) as {
+        statistics?: { query?: { queryPlan?: BigQueryStage[] } };
+      };
+      plan = bigqueryPlanText(j.statistics?.query?.queryPlan ?? []);
+    }
+  }
+  return {
+    plan: keepPlan(
+      plan ||
+        "BigQuery no longer holds this run's plan (or the run's id was not recorded). The figure above is a dry run of the statement.",
+    ),
+    figures,
+    how: jobId
+      ? "The plan BigQuery kept for this run, and a dry run of what the statement reads. Neither ran the query."
+      : "A dry run of what the statement reads. It did not run the query.",
   };
 }
 

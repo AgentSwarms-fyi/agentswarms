@@ -8,8 +8,11 @@
 //   earlier_trace_retention_days  the rule for what was written before it:
 //                                 0 = kept until deleted, NULL = the current
 //                                 rule applies to it too
-// The rule covers execution_traces, swarm_runs and query_log (R531);
-// swarm_run_steps goes with its run (ON DELETE CASCADE).
+// The rule covers execution_traces and swarm_runs; swarm_run_steps goes with
+// its run (ON DELETE CASCADE). The query log has its own rule since migration
+// 20261231010000 (query_history_retention_days, 1-90, default 7); the rows it
+// held before that keep the trace rule they were written under, and its plans
+// and suggestions (query_log_insights) go with their query.
 //
 // An install that upgraded keeps its history under the rule it was written
 // under (traces were kept for ever by default), while new traces follow the
@@ -29,10 +32,14 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   PROVENANCE_RETENTION_DEFAULT_DAYS,
+  QUERY_HISTORY_MAX_DAYS,
+  QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
   RETENTION_MIGRATION,
   TRACE_RETENTION_DEFAULT_DAYS,
   purgeWindows,
+  queryHistoryPurgeWindows,
   type PurgeWindow,
+  type QueryHistoryRule,
   type RetentionRule,
 } from "@/lib/retention";
 
@@ -131,6 +138,25 @@ async function readTraceRule(): Promise<{ rule: RetentionRule; floorDays: number
 }
 
 /**
+ * The query history rule as stored, or null where it is not (before migration
+ * 20261231010000): the query log then keeps to the trace rule, as it did.
+ */
+async function readQueryHistoryRule(): Promise<QueryHistoryRule | null> {
+  const { data, error } = await supabaseAdmin
+    .from("iam_settings")
+    .select("query_history_retention_days, query_history_rules_from")
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  const days = Number(data.query_history_retention_days ?? QUERY_HISTORY_RETENTION_DEFAULT_DAYS);
+  if (!Number.isFinite(days) || days <= 0) return null;
+  return {
+    days: Math.min(days, QUERY_HISTORY_MAX_DAYS),
+    rulesFrom: data.query_history_rules_from ?? null,
+  };
+}
+
+/**
  * Purge execution traces, swarm runs and the query log beyond their retention
  * windows. Best-effort: never throws (the scheduler treats a rejection as a
  * warning, but there's no reason to surface one).
@@ -150,8 +176,13 @@ export async function purgeTraces(force = false): Promise<{ traces: number; runs
       (await purgeEach("execution_traces", telemetry, false)) +
       (await purgeEach("execution_traces", evidence, true));
     const runs = await purgeEach("swarm_runs", telemetry);
-    // The query log keeps to the same windows: one rule for what ran.
-    await purgeEach("query_log", telemetry);
+    // The query log keeps to its own rule, and the rows written before that
+    // rule to the trace windows they were written under.
+    const history = await readQueryHistoryRule();
+    await purgeEach(
+      "query_log",
+      history ? queryHistoryPurgeWindows(history, telemetry, now) : telemetry,
+    );
 
     // Decisions expire with the evidence they point at, never before it: a
     // decision row whose chain had been deleted would render as an answer with

@@ -110,9 +110,12 @@ describe("nobody but the server writes it", () => {
     expect(writer).toMatch(/\} catch \(e\) \{\s*console\.warn/);
   });
 
-  it("is kept to the trace retention window", () => {
-    expect(rd("src/utils/observability/retention.server.ts")).toContain(
-      'await purgeEach("query_log", telemetry);',
+  it("is kept to its own retention rule, and earlier rows to the trace windows", () => {
+    // Since migration 20261231010000 query history has its own rule
+    // (1-90 days); before it is applied, the trace windows as before.
+    const purge = rd("src/utils/observability/retention.server.ts");
+    expect(purge).toContain(
+      "history ? queryHistoryPurgeWindows(history, telemetry, now) : telemetry",
     );
   });
 });

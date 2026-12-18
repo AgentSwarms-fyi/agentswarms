@@ -2307,6 +2307,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".xlsx",
       "20261127000000",
       "20261128000000",
+      "20261231010000",
       "Ctrl",
       "Enter",
       "LAKEHOUSE_UPLOAD_MAX_MB",
@@ -2375,8 +2376,23 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "query-history-plan",
+        "text": "The plan",
+        "level": 3
+      },
+      {
+        "id": "query-history-faster",
+        "text": "Tips and a faster version",
+        "level": 3
+      },
+      {
         "id": "query-history-cost",
         "text": "What a cost is based on",
+        "level": 3
+      },
+      {
+        "id": "query-history-retention",
+        "text": "How long it is kept",
         "level": 3
       }
     ]

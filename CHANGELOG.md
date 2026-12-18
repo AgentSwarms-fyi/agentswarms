@@ -62,6 +62,26 @@ development branch and may be ahead of the latest tag.
   sheet by sheet with its tabs to switch, a Word report as a page, a PDF page after page.
   It reads the same file Download saves, in the browser.
 
+- **Query history shows each query's plan, and a faster version of it.** Open a query
+  and its Plan tab asks the engine it ran on. The Lakehouse, the server's engine and your
+  browser run it once more under EXPLAIN ANALYZE and say what it read: files, rows and
+  time. A connected warehouse is asked with EXPLAIN, which plans without running, and
+  BigQuery shows the plan it kept for the run with a dry run of what the statement reads.
+  The Faster version tab lists tips found in the statement and its plan (every column
+  read, a function around a filtered column, a whole-table read, a sort with no LIMIT, NOT
+  IN over a subquery, a date parsed out of text, and more). On request your default model
+  rewrites the statement to read less without changing its answer, and the rewrite is
+  checked on the same engine before you see it: refused, it says why; one that drops a
+  function the answer depends on, such as lower(), is refused without running; on the
+  Lakehouse it shows files and rows read before and after, and there and in your browser
+  whether both returned the same number of rows. Plans and suggestions are kept with the
+  query. ClickHouse queries now record the data they read.
+- **Query history has its own retention.** 7 days unless an administrator chooses
+  otherwise, from 1 to 90, under Admin → IAM → Settings → Data retention; it used to
+  follow traces. An install's earlier choice carries over within the 90 days, and the
+  queries it already holds keep the rule they were written under until an administrator
+  applies the new one to them. The page says how long it keeps them.
+
 ### Fixed
 
 - **A workbook's totals land under their columns.** A total the plan named "Total
@@ -108,6 +128,12 @@ development branch and may be ahead of the latest tag.
   self-hosted data and AI platform, the sign-in page and the header's logo no longer say
   "school" or "learning", and social previews use the install's own image instead of an
   outside upload host.
+
+### Upgrading
+
+- **Apply migration `20261231010000_query_history_plans.sql`** (Query history plans
+  and retention). Until it is applied, a plan or a suggestion is shown but not kept with
+  its query, and query history keeps to the trace rule as before.
 
 ## 2.0.0 — 2026-12-17
 

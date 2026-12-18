@@ -42,9 +42,11 @@ import {
   sharedColumns,
 } from "@/lib/sharedDatasetList";
 import { checkLocalReadOnlySql } from "@/lib/sqlSafety";
+import { planTotalMs } from "@/lib/lakehouseProfile";
 import { datasetsNamedIn } from "@/lib/namedDatasets";
 import {
   dropBrowserTable,
+  explainBrowserSql,
   isBrowserTableRegistered,
   prewarmBrowserEngine,
   registerBrowserTables,
@@ -689,6 +691,35 @@ export async function runQuery(sql: string): Promise<QueryResult> {
     capped,
     duration_ms: Math.round(t1 - t0),
   };
+}
+
+/**
+ * The measured plan of a statement the workbench ran in the browser (Query
+ * history's Plan tab): the datasets it names are loaded as for a run, and
+ * it runs once more under EXPLAIN ANALYZE.
+ */
+export async function explainQuery(
+  sql: string,
+): Promise<{ plan: string; latency_ms: number | null; result_rows: number | null }> {
+  assertReadForBrowser(sql);
+  await loadNamedIn(sql);
+  const plan = await explainBrowserSql(sql);
+  // How many rows it returns, so a faster version that returns a different
+  // number is caught (found on 8080: lower(region) = 'emea' rewritten as
+  // region = 'EMEA'). The statement on its own lines: a trailing -- comment
+  // would otherwise swallow the closing bracket.
+  let rows: number | null = null;
+  try {
+    const clean = checkLocalReadOnlySql(sql);
+    if (clean.ok) {
+      const counted = await runBrowserSql(`SELECT count(*) AS n FROM (\n${clean.sql}\n) AS q`);
+      const n = Number(counted.rows[0]?.n);
+      rows = Number.isFinite(n) ? n : null;
+    }
+  } catch {
+    // The plan alone is still worth showing.
+  }
+  return { plan, latency_ms: planTotalMs(plan), result_rows: rows };
 }
 
 // Read-only execution WITHOUT the playground row cap — used by the data-prep

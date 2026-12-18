@@ -445,7 +445,8 @@ describe("the wiring", () => {
   it("refuses them in words where a statement's passes do not run", () => {
     for (const [file, words] of [
       [
-        "src/utils/lakehouse.functions.ts",
+        // Explain, for the Lakehouse and Query history alike.
+        "src/utils/lakehouse/profile.server.ts",
         "Explain cannot run a statement that calls remote functions",
       ],
       [

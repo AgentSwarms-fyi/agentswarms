@@ -3843,6 +3843,8 @@ export type Database = {
           id: boolean;
           model_access_default: string;
           provenance_retention_days: number;
+          query_history_retention_days: number;
+          query_history_rules_from: string | null;
           retention_rules_from: string | null;
           sso_enabled: boolean;
           sso_enforced: boolean;
@@ -3857,6 +3859,8 @@ export type Database = {
           id?: boolean;
           model_access_default?: string;
           provenance_retention_days?: number;
+          query_history_retention_days?: number;
+          query_history_rules_from?: string | null;
           retention_rules_from?: string | null;
           sso_enabled?: boolean;
           sso_enforced?: boolean;
@@ -3871,6 +3875,8 @@ export type Database = {
           id?: boolean;
           model_access_default?: string;
           provenance_retention_days?: number;
+          query_history_retention_days?: number;
+          query_history_rules_from?: string | null;
           retention_rules_from?: string | null;
           sso_enabled?: boolean;
           sso_enforced?: boolean;
@@ -7764,6 +7770,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      query_log_insights: {
+        Row: {
+          query_id: string;
+          user_id: string;
+          plan: string | null;
+          plan_figures: Json | null;
+          plan_how: string | null;
+          explained_at: string | null;
+          suggestion: Json | null;
+          suggested_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          query_id: string;
+          user_id: string;
+          plan?: string | null;
+          plan_figures?: Json | null;
+          plan_how?: string | null;
+          explained_at?: string | null;
+          suggestion?: Json | null;
+          suggested_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          query_id?: string;
+          user_id?: string;
+          plan?: string | null;
+          plan_figures?: Json | null;
+          plan_how?: string | null;
+          explained_at?: string | null;
+          suggestion?: Json | null;
+          suggested_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       rate_limit_hits: {
         Row: {
           at: string;
@@ -9924,6 +9966,10 @@ export type Database = {
       license_pin_root: {
         Args: { p_email: string };
         Returns: string | null;
+      };
+      query_history_retention_days: {
+        Args: never;
+        Returns: number;
       };
       query_log_summary: {
         Args: { p_since: string };

@@ -373,15 +373,16 @@ describe("performance surfaces", () => {
   });
 
   it("profiling runs the same access check and refuses writes", () => {
-    const fns = read("src/utils/lakehouse.functions.ts");
+    // The checks and the run live in lakehouse/profile.server, shared by the
+    // Lakehouse's Explain and Query history's Plan tab; the audit stays with
+    // the Lakehouse's server function.
+    const fns = read("src/utils/lakehouse/profile.server.ts");
+    expect(read("src/utils/lakehouse.functions.ts")).toContain('action: "lakehouse.profile"');
     // EXPLAIN ANALYZE EXECUTES the statement, so profiling a DELETE would
     // delete. Reads only, and through the same schema gate as a query.
     expect(fns).toContain('if (classified.kind !== "select")');
-    expect(fns).toContain(
-      "assertSchemasAllowed(await selectReferencedSchemas(c, data.sql), allowed)",
-    );
+    expect(fns).toContain("assertSchemasAllowed(await selectReferencedSchemas(c, sql), allowed)");
     expect(fns).toContain("EXPLAIN ANALYZE ${clean}");
-    expect(fns).toContain('action: "lakehouse.profile"');
     // Profiling must be turned back off or the connection keeps emitting it.
     // "SET enable_profiling=false" is a parser error in DuckDB 1.5 and was
     // swallowed by its .catch, so it never did (R605, measured in the app's

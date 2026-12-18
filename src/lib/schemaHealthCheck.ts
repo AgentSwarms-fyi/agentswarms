@@ -95,6 +95,15 @@ export const REQUIRED_SCHEMA_CHECKS: SchemaCheck[] = [
     migration: "20261122000000_trash.sql",
     description: "The trash: deleting keeps a thing for 30 days so it can be restored.",
   },
+  {
+    // Query history asks how long it is kept (a function from the same
+    // migration) on first render, and an opened query reads its kept plan
+    // and suggestion from this table, which its owner may read.
+    table: "query_log_insights",
+    migration: "20261231010000_query_history_plans.sql",
+    description:
+      "Query history: each query's plan and faster version, and how long the history is kept.",
+  },
 ];
 
 export type SchemaIssue = {

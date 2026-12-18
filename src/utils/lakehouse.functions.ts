@@ -14,6 +14,7 @@ import {
   matchColumns,
 } from "@/lib/lakehousePolicyInput";
 import { createServerFn } from "@tanstack/react-start";
+import type { LakehouseProfile } from "@/lib/lakehouseProfile";
 import { isTimeZone } from "@/lib/timeZones";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -1313,22 +1314,12 @@ export const clearLakehouseLayout = createServerFn({ method: "POST" })
     return { clustered_by: [] };
   });
 
-export type LakehouseProfile = {
-  plan: string;
-  /** Data files the scans opened (lib/lakehouseProfile: never DuckDB's rows_scanned, R605). */
-  files_read: number | null;
-  /** Rows the scans passed on after their pushed-down filters. */
-  scan_rows: number | null;
-  /** The plan's own Total Time, so the header agrees with the plan under it. */
-  latency_ms: number | null;
-  result_rows: number | null;
-};
+export type { LakehouseProfile } from "@/lib/lakehouseProfile";
 
 /**
  * EXPLAIN ANALYZE for one statement: the plan the engine chose plus what it
- * actually cost. This is how a user learns that a query read every file
- * because it did not filter on the partition key — the difference between
- * "it's slow" and a fix.
+ * actually cost. The checks and the run are lakehouse/profile.server's, which
+ * Query history's Plan tab shares.
  */
 export const profileLakehouseQuery = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
@@ -1336,66 +1327,19 @@ export const profileLakehouseQuery = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<LakehouseProfile> => {
     const userId = await resolveCaller(data.access_token);
-    const { classifyStatement, selectReferencedSchemas, assertSchemasAllowed, stripSqlComments } =
-      await import("@/utils/lakehouse/core.server");
-    // Profiling a write would EXECUTE it; only reads may be analysed.
-    const classified = classifyStatement(data.sql);
-    if (classified.kind !== "select") {
-      throw new Error("Only SELECT statements can be profiled — a write would have to run");
-    }
-    const allowed = await accessibleSchemas(userId);
-    const c = await lakehouseConnection();
-    try {
-      assertSchemasAllowed(await selectReferencedSchemas(c, data.sql), allowed);
-      // Your own SQL functions, as the statement itself would have them.
-      const { registerFunctionsFor } = await import("@/utils/lakehouse/userFunctions.server");
-      await registerFunctionsFor(c, userId, data.sql);
-      // Remote functions (SQL round 6) are answered between a statement's
-      // passes; EXPLAIN ANALYZE runs it once, where they would answer nothing.
-      const { refuseRemoteFunctionsIn } = await import("@/utils/lakehouse/remoteFunctions.server");
-      await refuseRemoteFunctionsIn(
-        c,
-        userId,
-        data.sql,
-        (named) =>
-          `Explain cannot run a statement that calls remote functions (${named}): it runs the statement once, without their answers. Run the statement itself to see its rows and timing.`,
-      );
-      const clean = stripSqlComments(data.sql).replace(/;\s*$/, "");
-      const textRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
-      const plan = textRows.map((r) => String(r[r.length - 1])).join("\n");
-
-      const { profileFigures, planTotalMs } = await import("@/lib/lakehouseProfile");
-      let figures: ReturnType<typeof profileFigures> = {
-        files_read: null,
-        scan_rows: null,
-        result_rows: null,
-      };
-      try {
-        await c.run("SET enable_profiling='json'");
-        const jsonRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
-        figures = profileFigures(JSON.parse(String(jsonRows[0][jsonRows[0].length - 1])));
-      } catch {
-        // Plan text alone is still worth showing.
-      } finally {
-        // Setting enable_profiling to false is a parser error ("Unrecognized
-        // print format false"); it was caught and ignored, leaving profiling on
-        // for the rest of this connection's life.
-        await c.run("PRAGMA disable_profiling").catch(() => {});
-      }
-      auditEvent({
-        userId,
-        action: "lakehouse.profile",
-        resourceType: "lakehouse",
-        resourceName: "EXPLAIN ANALYZE",
-        detail: {
-          files_read: figures.files_read ?? undefined,
-          scan_rows: figures.scan_rows ?? undefined,
-        },
-      });
-      return { plan, ...figures, latency_ms: planTotalMs(plan) };
-    } finally {
-      c.closeSync();
-    }
+    const { profileLakehouseSql } = await import("@/utils/lakehouse/profile.server");
+    const profile = await profileLakehouseSql(userId, data.sql);
+    auditEvent({
+      userId,
+      action: "lakehouse.profile",
+      resourceType: "lakehouse",
+      resourceName: "EXPLAIN ANALYZE",
+      detail: {
+        files_read: profile.files_read ?? undefined,
+        scan_rows: profile.scan_rows ?? undefined,
+      },
+    });
+    return profile;
   });
 
 // ── Row and column security ─────────────────────────────────────────────────

@@ -15,6 +15,33 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — A query's plan, tips and a checked faster version; query history kept 7 days
+
+Driven on 8080 in the Browser pane after each hot deploy, at the pane's
+desktop width, first without migration 20261231010000 and then with it. What
+each tab showed was read from its markup as well as the screen; what was kept
+was read back after reloading the page.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| A Lakehouse query, `year(ride_date) = 2026 AND month(ride_date) = 3`: Plan | The engine's plan and what it read | Files read 1, rows read 350,400, rows returned 29,760, 648 ms, and the plan text |
+| The same query: Faster version | Tips, then a checked rewrite | Two tips (every column; a function around the filter's column). The default model's rewrite, a date range, checked on the Lakehouse: rows read 350,400 → 29,760, the same number of rows returned, under $0.01 |
+| A browser query, `lower(region) = 'emea'` | Plan and check in the browser | Plan read in the browser (4,219 rows, 40 ms). The model rewrote it as `region = 'EMEA'`, twice, even when told not to (**F1**); the rewrite is now refused before it runs: "it changes which rows match. It removes lower()…". The browser check now also counts rows (**F2**) |
+| A PostgreSQL connection's query | The plan, or why not | "Asks PostgreSQL for its plan with EXPLAIN…", then a readable refusal: the test connection's host does not exist |
+| A Metric query on the server's engine | Plan and tips | Plan read; the statement ran in 12 ms where the logged query took 4.2 s, the rest loading its datasets (**F3**: now a tip says so). Its `TRY_CAST(strptime(…))` filter was not flagged (**F4**: now "A date is read out of text in a filter") |
+| Tips on the app's own `LIMIT 0` and `LIMIT 100` reads | None | "Reads every column" on each (**F5**); a SELECT * with a LIMIT of 1,000 or less is no longer tipped |
+| The before/after table | What was read | Time shown as worse, 17 ms → 383 ms, from one run of each (**F6**): time is no longer compared. A change's "what" and "why" ran together (**F7**): a full stop between them. The tip for lower() advised a date range (**F8**): wording now by function |
+| A long plan | Scrolls in its box | It widened the whole history past the window (**F9**); it now scrolls inside the panel |
+| Before the migration | The page works; nothing kept | The "database out of date" notice names query_log_insights; plans and suggestions show and say they were not kept; the retention field says it is not in the database yet |
+| After the migration: plan, then reload | Kept | The browser plan and the Lakehouse suggestion both reopen as they were after a reload |
+| An INSERT from a notebook | Not measured, not rewritten | Plan: "This statement changes data… only reads are measured." Faster version: "…it is not rewritten." |
+| Query history page header | How long it is kept | "Kept 7 days. An administrator sets this under Admin → IAM → Settings → Data retention." |
+| Admin → IAM → Settings → Data retention: Query history 91 | Refused | "Query history: enter a whole number of days from 1 to 90.", Save disabled |
+| 30, Save; then 7, Save | Saved; a shorter window asks first | "Retention saved"; 30 → 7 asks "Delete records past the shorter window?" naming 30 days → 7 days; saved back at 7 |
+| Apply 7 days to earlier query history | Asks first | "Apply 7 days to earlier query history?" with what is deleted; cancelled, as it would delete earlier history |
+
+**F1–F9 fixed in the same round.**
+
 ## 2026-12-18 — Preview a generated document before downloading it
 
 Driven on 8080 in the Browser pane after each hot deploy, at the pane's

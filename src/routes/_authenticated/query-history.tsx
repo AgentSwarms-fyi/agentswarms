@@ -1,4 +1,5 @@
-// Query history: every query run for you, and what it cost (R531).
+// Query history: every query run for you, and what it cost (R531), with each
+// query's plan and a faster version of it (components/queryHistory).
 //
 // Read from public.query_log, which the server alone writes where every query
 // passes (src/utils/queryLog/record.server.ts). Totals come from
@@ -33,7 +34,10 @@ import {
   viaLabel,
   workbenchSourceFor,
 } from "@/lib/queryLog";
+import { adviseQuery, notableAdvice } from "@/lib/queryAdvice";
+import { daysWords } from "@/lib/retention";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { QueryDetail } from "@/components/queryHistory/QueryDetail";
 import { cn } from "@/lib/utils";
 
 const PERIODS = {
@@ -127,6 +131,19 @@ function QueryHistoryPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [failedToLoad, setFailedToLoad] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [keptDays, setKeptDays] = useState<number | null>(null);
+
+  // How long the history is kept, said above it (null before its migration).
+  useEffect(() => {
+    if (!user?.id) return;
+    let live = true;
+    void supabase.rpc("query_history_retention_days").then(({ data, error }) => {
+      if (live && !error && typeof data === "number") setKeptDays(data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
 
   const set = useCallback(
     (patch: Partial<Search>) =>
@@ -252,12 +269,12 @@ function QueryHistoryPage() {
   const vias = useMemo(() => countBy(groups ?? [], "via"), [groups]);
   const engines = useMemo(() => countBy(groups ?? [], "engine"), [groups]);
 
-  const openInWorkbench = (row: Row) => {
+  const openInWorkbench = (row: Row, sql: string = row.sql) => {
     const source = workbenchSourceFor(row);
     if (source === null) return;
     void navigate({
       to: "/data-sql",
-      state: { workbenchDraft: { sql: row.sql, source } },
+      state: { workbenchDraft: { sql, source } },
     } as never);
   };
 
@@ -271,8 +288,14 @@ function QueryHistoryPage() {
     <div className="w-full space-y-6 p-6">
       <PageHeader
         title="Query history"
-        description="Every query run for you: in the workbench, and by dashboards, agents, schedules and checks. What each took, and what it cost where the engine says."
+        description="Every query run for you: in the workbench, and by dashboards, agents, schedules and checks. What each took and cost where the engine says, its plan, and a faster version."
       />
+      {keptDays !== null && (
+        <p className="-mt-4 text-xs text-muted-foreground">
+          Kept {daysWords(keptDays)}. An administrator sets this under Admin → IAM → Settings → Data
+          retention.
+        </p>
+      )}
 
       {/* Unread is not empty: zeros and "no queries" under this message would
           say nothing ran (seen in the R531 browser test). */}
@@ -458,7 +481,9 @@ function QueryHistoryPage() {
                       cost={cost}
                       onToggle={() => setOpen(isOpen ? null : r.id)}
                       onCopy={() => void copySql(r)}
-                      onOpen={workbenchSourceFor(r) === null ? null : () => openInWorkbench(r)}
+                      onOpen={
+                        workbenchSourceFor(r) === null ? null : (sql) => openInWorkbench(r, sql)
+                      }
                     />
                   );
                 })}
@@ -540,9 +565,22 @@ function QueryRow({
   cost: number | null;
   onToggle: () => void;
   onCopy: () => void;
-  onOpen: (() => void) | null;
+  onOpen: ((sql: string) => void) | null;
 }) {
   const failed = r.status === "error";
+  // Tips worth a mark on the row: the rules alone, no plan needed.
+  const tips = useMemo(
+    () =>
+      notableAdvice(
+        adviseQuery({
+          sql: r.sql,
+          engine: r.engine,
+          rowCount: r.row_count,
+          bytesScanned: r.bytes_scanned,
+        }),
+      ),
+    [r.sql, r.engine, r.row_count, r.bytes_scanned],
+  );
   // R701: stopped on purpose (Cancel, or the time limit) is not a failure.
   const stopped = isStoppedStatus(r.status);
   const where = r.connection_name
@@ -598,6 +636,17 @@ function QueryRow({
                   {r.error ?? STOPPED_TITLES[r.status as "cancelled" | "timeout"]}
                 </span>
               )}
+              {!failed && !stopped && tips.length > 0 && (
+                <span
+                  data-testid="query-tips"
+                  className="block truncate text-[11px] text-amber-800 dark:text-amber-300"
+                >
+                  {tips[0].title}
+                  {tips.length > 1
+                    ? ` and ${tips.length - 1} more ${tips.length === 2 ? "tip" : "tips"}`
+                    : ""}
+                </span>
+              )}
             </span>
           </button>
         </td>
@@ -608,39 +657,56 @@ function QueryRow({
       </tr>
       {open && (
         <tr className="border-b bg-muted/30 last:border-b-0">
-          <td colSpan={7} className="px-3 pb-3 pt-0">
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background px-3 py-2 font-mono text-xs leading-5 text-foreground">
-              {r.sql}
-            </pre>
-            <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
-              {failed && r.error && <Detail term="Error">{r.error}</Detail>}
-              {stopped && r.error && <Detail term="Stopped">{r.error}</Detail>}
-              {r.cost_usd !== null && (
-                <Detail term="Warehouse cost">
-                  {formatUsd(Number(r.cost_usd))}
-                  {r.cost_basis ? ` (estimated: ${r.cost_basis})` : ""}
-                </Detail>
-              )}
-              {r.ai_cost_usd !== null && (
-                <Detail term="AI in SQL">{formatUsd(Number(r.ai_cost_usd))}</Detail>
-              )}
-              {r.engine_query_id && <Detail term="Engine's query id">{r.engine_query_id}</Detail>}
-              {r.actor_user_id && (
-                <Detail term="Started by">someone you share this with, on your connection</Detail>
-              )}
-            </dl>
-            <div className="mt-3 flex gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopy}>
-                <Copy aria-hidden className="mr-1.5 h-3.5 w-3.5" />
-                Copy SQL
-              </Button>
-              {onOpen && (
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpen}>
-                  <ExternalLink aria-hidden className="mr-1.5 h-3.5 w-3.5" />
-                  Open in workbench
-                </Button>
-              )}
-            </div>
+          <td colSpan={7} className="px-3 pb-3 pt-1">
+            <QueryDetail
+              row={r}
+              onOpenSql={onOpen}
+              queryTab={
+                <>
+                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background px-3 py-2 font-mono text-xs leading-5 text-foreground">
+                    {r.sql}
+                  </pre>
+                  <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+                    {failed && r.error && <Detail term="Error">{r.error}</Detail>}
+                    {stopped && r.error && <Detail term="Stopped">{r.error}</Detail>}
+                    {r.cost_usd !== null && (
+                      <Detail term="Warehouse cost">
+                        {formatUsd(Number(r.cost_usd))}
+                        {r.cost_basis ? ` (estimated: ${r.cost_basis})` : ""}
+                      </Detail>
+                    )}
+                    {r.ai_cost_usd !== null && (
+                      <Detail term="AI in SQL">{formatUsd(Number(r.ai_cost_usd))}</Detail>
+                    )}
+                    {r.engine_query_id && (
+                      <Detail term="Engine's query id">{r.engine_query_id}</Detail>
+                    )}
+                    {r.actor_user_id && (
+                      <Detail term="Started by">
+                        someone you share this with, on your connection
+                      </Detail>
+                    )}
+                  </dl>
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopy}>
+                      <Copy aria-hidden className="mr-1.5 h-3.5 w-3.5" />
+                      Copy SQL
+                    </Button>
+                    {onOpen && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => onOpen(r.sql)}
+                      >
+                        <ExternalLink aria-hidden className="mr-1.5 h-3.5 w-3.5" />
+                        Open in workbench
+                      </Button>
+                    )}
+                  </div>
+                </>
+              }
+            />
           </td>
         </tr>
       )}

@@ -25,6 +25,18 @@ export type ProfileNode = {
   children?: unknown;
 };
 
+/** What Explain answers: the plan text and the figures read from the profile. */
+export type LakehouseProfile = {
+  plan: string;
+  /** Data files the scans opened (never DuckDB's rows_scanned, R605). */
+  files_read: number | null;
+  /** Rows the scans passed on after their pushed-down filters. */
+  scan_rows: number | null;
+  /** The plan's own Total Time, so the header agrees with the plan under it. */
+  latency_ms: number | null;
+  result_rows: number | null;
+};
+
 export type ProfileFigures = {
   /** Data files the table scans opened; null when no scan reports files. */
   files_read: number | null;

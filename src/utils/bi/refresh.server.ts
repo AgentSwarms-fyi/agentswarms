@@ -324,6 +324,28 @@ export async function runLocalSqlForUser(
 }
 
 /**
+ * EXPLAIN ANALYZE of one statement over the caller's datasets, as the server
+ * engine would run it (Query history's Plan tab): the plan text. Loads the
+ * datasets the statement names exactly as a run does, shared-dataset rules
+ * included, and measures it once. Not recorded in the query log: it is a look
+ * at a query already there.
+ */
+export async function explainLocalSqlForUser(userId: string, sql: string): Promise<string> {
+  const safeSql = assertLocalReadOnlySql(sql);
+  const { duckdbEnabled, runLocalSqlDuckDB } = await import("@/utils/data/duckdb.server");
+  if (!duckdbEnabled()) {
+    throw new Error(
+      "This server runs local SQL on AlaSQL (LOCAL_ENGINE=alasql), which gives no plan.",
+    );
+  }
+  const visible = await visibleLocalDatasets(userId);
+  const tables = await loadTablesReadBy(safeSql, visible, (t) => loadLocalTable(t, userId));
+  const res = await runLocalSqlDuckDB(safeSql, tables, { explain: true });
+  const key = res.columns[res.columns.length - 1];
+  return res.rows.map((r) => String(r[key] ?? "")).join("\n");
+}
+
+/**
  * A runner that reads each of the caller's datasets at most ONCE across all
  * the statements it is given.
  *
