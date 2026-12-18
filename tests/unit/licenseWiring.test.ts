@@ -14,11 +14,26 @@ const HOOK_URI = "pg-functions://postgres/public/license_access_token_hook";
 describe("the migration", () => {
   const sql = rd(MIGRATION);
 
-  it("is the newest, so it runs after the tables it reads", () => {
-    const versions = readdirSync("supabase/migrations")
+  it("runs after the tables it reads", () => {
+    // It was the newest when written; that stops being true with the next
+    // migration, so what matters is checked instead: every table it names
+    // that another migration creates is created by one that runs before it.
+    const files = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    expect(versions.at(-1)).toBe(MIGRATION.split("/").pop());
+    const own = MIGRATION.split("/").pop()!;
+    const named = new Set(
+      [...sql.matchAll(/\bpublic\.([a-z_][a-z0-9_]*)\b(?!\s*\()/g)].map((m) => m[1]),
+    );
+    let checked = 0;
+    for (const t of named) {
+      const creates = new RegExp(`CREATE TABLE (IF NOT EXISTS )?public\\.${t}\\b`);
+      const creator = files.find((f) => f !== own && creates.test(rd(`supabase/migrations/${f}`)));
+      if (!creator) continue; // created by this migration, or not a table
+      checked++;
+      expect(creator < own, `${t} is created by ${creator}`).toBe(true);
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("keeps the licence and the seats from every client", () => {

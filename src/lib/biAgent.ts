@@ -1234,6 +1234,14 @@ export function buildSqlPrompt(args: {
       "columns, and no id columns unless the question asks for them. " +
       "If the question asks for a single best/worst/largest/top item, return exactly " +
       "one row with LIMIT 1. " +
+      // What Query history's tips found in dashboard SQL (2026-12-18): a filter
+      // written as a function of a date column makes the engine compute it for
+      // every row and skip no file or partition. Grouping by one is fine.
+      "To filter to a period, compare the date column itself with a range " +
+      "(d >= '2026-03-01' AND d < '2026-04-01'), never year(d) = 2026 AND month(d) = 3 or " +
+      "date_trunc(...) = ... in WHERE: a function around a filtered column makes the engine " +
+      "read every row. Grouping by year(d) or date_trunc is fine. Write UNION ALL unless " +
+      "duplicates must be removed. " +
       // Measured against a real Snowflake warehouse. "Which promotion has the
       // highest cost?" produced `ORDER BY p_cost DESC LIMIT 1`, which is
       // correct on DuckDB and returns an EMPTY ROW on Snowflake: 28 of 2,500

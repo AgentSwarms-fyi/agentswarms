@@ -133,6 +133,8 @@ export async function runWarehouseQuery(
   connectionId: string,
   sql: string,
   lake?: LakePin,
+  /** The dashboard widget this runs for, so the query log can say so. */
+  forWidget?: { dashboard_id: string; widget_id: string },
 ): Promise<QueryResult> {
   const resp = await fetch("/api/warehouse/query", {
     method: "POST",
@@ -144,6 +146,7 @@ export async function runWarehouseQuery(
       connection_id: connectionId,
       sql,
       ...(lake ? { lake_pin: lake.pin ?? "new" } : {}),
+      ...(forWidget ? { for: forWidget } : {}),
     }),
   });
   const j = (await resp.json()) as {

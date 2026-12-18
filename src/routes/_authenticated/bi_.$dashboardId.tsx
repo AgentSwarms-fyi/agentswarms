@@ -14,6 +14,7 @@ import {
   ChevronDown,
   FileDown,
   FileType2,
+  Gauge,
   Globe,
   History,
   Loader2,
@@ -73,6 +74,7 @@ import { extractBaseTable } from "@/components/bi/exploreSql";
 import type { DrillEntry } from "@/lib/biChartMath";
 import { BiFilterBar } from "@/components/bi/BiFilterBar";
 import { BiHistoryDialog } from "@/components/bi/BiHistoryDialog";
+import { DashboardQueryPanel, type PanelWidget } from "@/components/bi/DashboardQueryPanel";
 import { useBiModelPref } from "@/components/bi/biModelPref";
 import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { DashboardGrid } from "@/components/bi/DashboardGrid";
@@ -185,6 +187,7 @@ import {
 } from "@/lib/biParams";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
 import { semanticListModels, semanticRunQuery } from "@/utils/semantic.functions";
+import { recordBrowserQuery } from "@/utils/queryLog.functions";
 import type { SemanticQuery } from "@/lib/semanticLayer";
 import type { WarehouseConnectionSummary, WarehouseTable } from "@/utils/warehouse/types";
 
@@ -387,6 +390,10 @@ function BiProjectPage() {
   const [generateOpen, setGenerateOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Query performance (the dashboard's queries from the query history): open,
+  // and the widget to open first when it came from that widget's menu.
+  const [perfOpen, setPerfOpen] = useState(false);
+  const [perfFocus, setPerfFocus] = useState<string | null>(null);
   const [sweepOpen, setSweepOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
@@ -752,14 +759,22 @@ function BiProjectPage() {
     [token],
   );
 
+  const recordBrowserFn = useServerFn(recordBrowserQuery);
   const runSql = useCallback(
-    async (source: BiWidgetSource, rawSql: string, lake?: LakePin): Promise<QueryResult> => {
+    async (
+      source: BiWidgetSource,
+      rawSql: string,
+      lake?: LakePin,
+      /** The widget it runs for, so the query log says which (Query performance). */
+      widgetId?: string,
+    ): Promise<QueryResult> => {
       // {{parameters}} run at their defaults (R501): what a refresh stores.
       const ps = paramConfigsRef.current;
       const sql = substituteParams(rawSql, ps, defaultParamValues(ps));
+      const forWidget = widgetId ? { dashboard_id: dashboardId, widget_id: widgetId } : undefined;
       if (source.kind === "warehouse") {
         if (!token) throw new Error("Not signed in");
-        return runWarehouseQuery(token, source.connection_id, sql, lake);
+        return runWarehouseQuery(token, source.connection_id, sql, lake, forWidget);
       }
       // NOT `runQuery` — that applies PLAYGROUND_ROW_CAP (50), which is a
       // preview cap for the workbench, not a widget cap. A widget snapshot is
@@ -769,7 +784,29 @@ function BiProjectPage() {
       // after a scheduled refresh — the same widget telling two stories, with
       // the browser's version ending the year 12x short of the real total.
       const t0 = performance.now();
-      const res = await runQueryUnlimited(sql, widgetRowCap());
+      // A widget's run in the browser goes into its owner's query history,
+      // as the server's refresh of it does; a builder preview does not.
+      const record = (ok: boolean, extra: { rowCount?: number; error?: string }) => {
+        if (!forWidget) return;
+        void recordBrowserFn({
+          data: {
+            sql: sql.slice(0, 20_000),
+            ok,
+            error: extra.error?.slice(0, 2_000) ?? null,
+            rowCount: extra.rowCount ?? null,
+            durationMs: Math.round(performance.now() - t0),
+            for: forWidget,
+          },
+        }).catch(() => {});
+      };
+      let res: Awaited<ReturnType<typeof runQueryUnlimited>>;
+      try {
+        res = await runQueryUnlimited(sql, widgetRowCap());
+      } catch (e) {
+        record(false, { error: e instanceof Error ? e.message : String(e) });
+        throw e;
+      }
+      record(true, { rowCount: res.total });
       return {
         columns: res.columns,
         rows: res.rows,
@@ -779,7 +816,7 @@ function BiProjectPage() {
         duration_ms: Math.round(performance.now() - t0),
       };
     },
-    [token],
+    [token, dashboardId, recordBrowserFn],
   );
 
   // Governed metric source for the builder: list models + run a metric
@@ -815,13 +852,14 @@ function BiProjectPage() {
   }, [token, listModelsFn]);
 
   const runMetric = useCallback(
-    async (query: SemanticQuery, lake?: LakePin) => {
+    async (query: SemanticQuery, lake?: LakePin, widgetId?: string) => {
       if (!token) throw new Error("Not signed in");
       const res = (await runMetricFn({
         data: {
           accessToken: token,
           query,
           ...(lake ? { lakePin: lake.pin ?? "new" } : {}),
+          ...(widgetId ? { for: { dashboard_id: dashboardId, widget_id: widgetId } } : {}),
         },
       })) as {
         columns: string[];
@@ -835,7 +873,7 @@ function BiProjectPage() {
       if (lake && typeof res.lake_pin === "string") lake.pin = res.lake_pin;
       return res;
     },
-    [token, runMetricFn],
+    [token, runMetricFn, dashboardId],
   );
 
   const ctx: BiDataContext = useMemo(
@@ -1091,6 +1129,101 @@ function BiProjectPage() {
       layout,
     );
 
+  // ── A faster version of a widget's SQL (Query performance) ──────────
+  // Replacing it may need its page opened first, then a render before the
+  // widget can be replaced, then another before it can be refreshed with
+  // its new SQL; the steps ride the widgets' state through one effect.
+  // `then`: what to say once the widget has re-run. Said after the refresh,
+  // not before it: the refresh's own message covered the Undo (found on 8080).
+  const fasterRef = useRef<{
+    widgetId: string;
+    sql: string;
+    stage: "replace" | "refresh";
+    then: () => void;
+  } | null>(null);
+  const [fasterTick, setFasterTick] = useState(0);
+  const latestActions = useRef({ replaceWidget, refreshAll });
+  latestActions.current = { replaceWidget, refreshAll };
+  useEffect(() => {
+    const f = fasterRef.current;
+    if (!f) return;
+    const w = widgets.find((x) => x.id === f.widgetId);
+    if (!w) return; // its page is still opening
+    if (f.stage === "replace") {
+      fasterRef.current = { ...f, stage: "refresh" };
+      if (w.sql !== f.sql) latestActions.current.replaceWidget({ ...w, sql: f.sql });
+      else setFasterTick((t) => t + 1);
+      return;
+    }
+    if (w.sql === f.sql) {
+      fasterRef.current = null;
+      void latestActions.current.refreshAll(f.widgetId).finally(f.then);
+    }
+  }, [widgets, fasterTick]);
+
+  /** Put `sql` in a widget, on whichever page it is, re-run it, then `then`. */
+  const setWidgetSql = (widgetId: string, sql: string, then: () => void) => {
+    const page = pagesRef.current.find((p) =>
+      p.id === activePageIdRef.current
+        ? widgetsRef.current.some((w) => w.id === widgetId)
+        : p.widgets.some((w) => w.id === widgetId),
+    );
+    if (!page) throw new Error("That widget is not on the dashboard any more.");
+    fasterRef.current = { widgetId, sql, stage: "replace", then };
+    if (page.id !== activePageIdRef.current) switchPage(page.id);
+    setFasterTick((t) => t + 1);
+  };
+
+  /**
+   * Use a checked faster version of a widget's SQL: a version of the
+   * dashboard is saved first, so History (or Undo here) brings the old SQL
+   * back.
+   */
+  const adoptFasterSql = async (widgetId: string, sql: string) => {
+    const live = liveRowRef.current;
+    const old =
+      widgetsRef.current.find((w) => w.id === widgetId) ??
+      pagesRef.current.flatMap((p) => p.widgets).find((w) => w.id === widgetId);
+    if (!live || !old?.sql) throw new Error("That widget is not on the dashboard any more.");
+    const title = shownTitle(old.title) || "The widget";
+    await saveDashboardVersion(live, `Before the faster query for ${title}`);
+    const oldSql = old.sql;
+    setWidgetSql(widgetId, sql, () =>
+      toast.success(`${title} now runs the faster query`, {
+        description: "A version was saved first: History brings the old SQL back too.",
+        duration: 15_000,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            setWidgetSql(widgetId, oldSql, () =>
+              toast.success(`${title} runs its earlier SQL again`),
+            ),
+        },
+      }),
+    );
+  };
+
+  /**
+   * The widgets Query performance lists: every page's, as the dashboard titles
+   * them. Called from the JSX, never during the body above it: shownTitle
+   * reads viewCtx, declared further down (calling it here crashed the page).
+   */
+  const perfWidgets = (): PanelWidget[] =>
+    (pages.length > 1
+      ? pages.flatMap((p) =>
+          (p.id === activePageId ? widgets : p.widgets).map((w) => ({ w, page: p.name })),
+        )
+      : widgets.map((w) => ({ w, page: null as string | null }))
+    )
+      .filter(({ w }) => w.kind === "chart")
+      .map(({ w, page }) => ({
+        id: w.id,
+        title: shownTitle(w.title) || "Untitled widget",
+        sql: w.sql ?? null,
+        sourceKind: w.source?.kind ?? "local",
+        page,
+      }));
+
   const removeWidget = (id: string) =>
     persist(
       widgets.filter((w) => w.id !== id),
@@ -1247,11 +1380,11 @@ function BiProjectPage() {
         // once is only a record of that run.
         const metric =
           w.source?.kind === "semantic"
-            ? await runMetric(metricWidgetQuery(w.source, widgetRowCap()), lake)
+            ? await runMetric(metricWidgetQuery(w.source, widgetRowCap()), lake, w.id)
             : null;
         const res: Pick<QueryResult, "columns" | "rows" | "capped"> = metric
           ? { columns: metric.columns, rows: metric.rows, capped: metric.truncated ?? false }
-          : await runSql(w.source ?? { kind: "local" }, w.sql!, lake);
+          : await runSql(w.source ?? { kind: "local" }, w.sql!, lake, w.id);
         const idx = next.findIndex((x) => x.id === w.id);
         const rows = snapshotRows(res.rows);
         const capped = res.capped || res.rows.length > widgetRowCap();
@@ -1531,6 +1664,8 @@ function BiProjectPage() {
           const res = await runSql(
             w.source ?? { kind: "local" },
             substituteParams(w.sql!, paramConfigs, paramValues),
+            undefined,
+            w.id,
           );
           if (!cancelled) {
             setParamRows((prev) =>
@@ -1913,6 +2048,16 @@ function BiProjectPage() {
                 >
                   <History /> <ToolbarText>History</ToolbarText>
                 </ToolbarButton>
+                <ToolbarButton
+                  onClick={() => {
+                    setPerfFocus(null);
+                    setPerfOpen(true);
+                  }}
+                  aria-label="Performance"
+                  title="Query performance: what each widget's queries take, with plans and faster versions"
+                >
+                  <Gauge /> <ToolbarText>Performance</ToolbarText>
+                </ToolbarButton>
                 <ToolbarSeparator />
               </>
             )}
@@ -2087,6 +2232,17 @@ function BiProjectPage() {
                                       <RefreshCw className="mr-2 h-3.5 w-3.5" /> Refresh
                                     </DropdownMenuItem>
                                   )}
+                                  {w.kind === "chart" &&
+                                    (w.sql || w.source?.kind === "semantic") && (
+                                      <DropdownMenuItem
+                                        onClick={() => {
+                                          setPerfFocus(w.id);
+                                          setPerfOpen(true);
+                                        }}
+                                      >
+                                        <Gauge className="mr-2 h-3.5 w-3.5" /> Query performance
+                                      </DropdownMenuItem>
+                                    )}
                                   {w.source?.kind === "semantic" &&
                                     w.source.params &&
                                     Object.keys(w.source.params).length > 0 && (
@@ -2309,6 +2465,14 @@ function BiProjectPage() {
                   onRestored={loadDashboard}
                 />
               )}
+              <DashboardQueryPanel
+                open={perfOpen}
+                onOpenChange={setPerfOpen}
+                dashboardId={dashboardId}
+                widgets={perfOpen ? perfWidgets() : []}
+                focusId={perfFocus}
+                onUse={adoptFasterSql}
+              />
             </>
           )}
 

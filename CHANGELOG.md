@@ -81,8 +81,48 @@ development branch and may be ahead of the latest tag.
   follow traces. An install's earlier choice carries over within the 90 days, and the
   queries it already holds keep the rule they were written under until an administrator
   applies the new one to them. The page says how long it keeps them.
+- **A dashboard shows what each widget's query takes, and can use a faster one.**
+  Performance in the dashboard's toolbar, or Query performance in a widget's menu, lists
+  every widget that ran a query in the query history's window: its engine, how often it
+  ran, its typical and slowest time, what it read and its tips, slowest first. Every
+  query a dashboard runs now says which dashboard and widget it ran for: scheduled
+  refreshes and sends, Refresh and parameters in the editor (in the browser too), live
+  direct-query views and metric widgets; an alert's check counts for the dashboard as a
+  whole. A widget opens on its plan, its tips and a faster version of its own SQL, which
+  is checked by running both and comparing every row: the same columns, the same rows
+  value for value, the same order when it sorts. Only then can it replace the widget's
+  SQL, and a version of the dashboard is saved first so History or Undo brings the old
+  SQL back. A rewrite that answers differently is sent back to the model once with how;
+  Query history's faster version is sent back too when its row count differs. Metric
+  widgets and SQL with parameters get tips and the plan. The builder lists the tips for a
+  widget's SQL under its preview before it is saved, the BI agent writes a period as a
+  range on the date column rather than year() or month() of it, and SELECT * over a
+  subquery (the dashboard's own wrapper) is no longer tipped as reading every column.
+- **A handbook page on query monitoring and optimisation.** Data & analytics → Query
+  monitoring and optimisation walks from a total that looks too high to the query behind
+  it: finding slow or costly queries, reading a plan, acting on the tips, a checked
+  faster version, a dashboard's Performance, catching it in the builder, who sees what,
+  how long it is kept, and what each message means, with screenshots of each step.
+  Query history and the dashboard pages gained screenshots of the page, a plan, the
+  panel and the builder's tip.
+
+- **A handbook page on moving out of AgentSwarms.** Self-hosting → Moving out goes
+  through taking everything out, to another install or away: what you own and where it
+  is, how encryption by the storage and by the app each affect moving (and which secret
+  opens what), the backup, the lakehouse in open formats (DuckDB in place, Iceberg,
+  Delta Sharing), datasets, definitions, conversations, checking the copy with a restore
+  drill, and deleting what is left, with screenshots of where each is found. It says
+  plainly what does not come out on its own today: file storage is not in the backup,
+  nothing exports decrypted, and some definitions have no export of their own.
+- **The theme picker is in the top bar.** Beside the notifications on every page, with
+  the same choices as Settings → Appearance; it used to be there and in the command
+  palette only. Its menu is wider, so "AgentSwarms Native" and the hints are no longer
+  cut off.
 
 ### Fixed
+
+- **The front page's footer shows again.** The silk behind the page was drawn over it,
+  so the footer was there, and clickable, but could not be seen.
 
 - **A workbook's totals land under their columns.** A total the plan named "Total
   Revenue" was skipped when the data called the column "TotalRevenue", without a word,
@@ -134,6 +174,9 @@ development branch and may be ahead of the latest tag.
 - **Apply migration `20261231010000_query_history_plans.sql`** (Query history plans
   and retention). Until it is applied, a plan or a suggestion is shown but not kept with
   its query, and query history keeps to the trace rule as before.
+- **Apply migration `20261231020000_query_log_source.sql`** (which dashboard and
+  widget each query ran for). Until it is applied, a dashboard's Query performance panel
+  says so, and dashboard queries are recorded as before, without their widget.
 
 ## 2.0.0 — 2026-12-17
 

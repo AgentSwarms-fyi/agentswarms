@@ -22,6 +22,17 @@ export type RewriteCheck = {
   after?: PlanFigures | null;
   /** Both runs returned the same number of rows; null when not measured. */
   same_rows?: boolean | null;
+  /**
+   * Both runs returned the same columns and the same rows, value for value
+   * (a dashboard widget's check, which runs both and compares them); null
+   * when there were too many rows to compare. Only `true` lets a faster
+   * version replace a widget's SQL.
+   */
+  same_results?: boolean | null;
+  /** How many rows were compared, when they all matched. */
+  compared_rows?: number | null;
+  /** Why the results were not the same, or why they were not compared. */
+  results_note?: string | null;
 };
 
 export type Suggestion = {
@@ -148,4 +159,15 @@ export function droppedMeaningFunctions(original: string, rewrite: string): stri
   const calls = (s: string, fn: string) =>
     (s.match(new RegExp(`\\b${fn}\\s*\\(`, "g")) ?? []).length;
   return MEANING_FUNCTIONS.filter((fn) => calls(b, fn) < calls(a, fn));
+}
+
+/** Why a checked rewrite is no good, in words the model is sent back with; null when it is. */
+export function refusalOf(check: RewriteCheck | null): string | null {
+  if (!check) return null;
+  if (check.status === "failed") return check.error ?? check.how;
+  if (check.same_results === false) return check.results_note ?? "It returned different rows.";
+  if (check.same_rows === false) {
+    return `It returned ${check.after?.result_rows ?? "a different number of"} rows where the original returned ${check.before?.result_rows ?? "another number"}.`;
+  }
+  return null;
 }

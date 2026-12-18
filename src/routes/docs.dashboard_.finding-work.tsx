@@ -51,6 +51,13 @@ function DashboardFindingDoc() {
         on.
       </P>
       <P>
+        On the right of the top bar: <strong>Assistant</strong>, your approvals, your notifications,
+        and the theme. The theme button opens <em>System</em> (follows your computer),{" "}
+        <em>AgentSwarms Native</em> (dark chrome, light workspace), <em>Dark</em> and <em>Light</em>
+        ; the choice is kept in this browser. Settings → Appearance has the same choice, with the
+        accent colour.
+      </P>
+      <P>
         Words match where a name is split: <em>sales</em> finds <code>saas_sales</code>,{" "}
         <code>SalesByRegion</code> and &ldquo;Q3 sales review&rdquo;. Every word typed has to be
         found, in the name or failing that in the description; a name that is the query comes first,

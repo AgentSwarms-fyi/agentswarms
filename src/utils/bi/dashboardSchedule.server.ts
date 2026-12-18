@@ -66,6 +66,7 @@ export async function runDashboard(opts: {
     filters: row.filters,
     values,
     incremental: false,
+    dashboardId: opts.dashboardId,
     onFailure: (w, message) => {
       if (w.id) failed.set(w.id, message.slice(0, 200));
     },

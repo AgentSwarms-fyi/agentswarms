@@ -2126,6 +2126,7 @@ export function BiBuilderPane({
                           preview={preview}
                           colFormats={colFormats}
                           sql={sql}
+                          engine={activeWarehouse ? activeWarehouse.provider : "browser"}
                         />
                         {chartType !== "insight" && (
                           <BiSuggestedNarratives

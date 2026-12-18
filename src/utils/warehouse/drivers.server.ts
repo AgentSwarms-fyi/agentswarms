@@ -64,7 +64,7 @@ import type {
   WarehouseQueryResult,
   WarehouseTable,
 } from "./types";
-import type { QueryVia } from "@/lib/queryLog";
+import type { QuerySource, QueryVia } from "@/lib/queryLog";
 import { recordQueryRun, scanCostHere } from "@/utils/queryLog/record.server";
 
 /**
@@ -86,6 +86,8 @@ export type WarehouseQueryLog = {
   connection?: { id: string; name: string };
   /** Who caused the query, when that is not `userId` (a shared dashboard's viewer). */
   actorUserId?: string;
+  /** What it ran for: the dashboard and the widget on it (migration 20261231020000). */
+  source?: QuerySource;
 };
 
 /**
@@ -1125,6 +1127,7 @@ async function lakehouseDriverQuery(
   maxRows: number,
   log?: WarehouseQueryLog,
   asOfSnapshot?: string,
+  notInHistory?: boolean,
 ): Promise<DriverResult> {
   if (!config.user_id) throw new Error("Lakehouse connection is missing its owner — re-save it");
   const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
@@ -1138,7 +1141,12 @@ async function lakehouseDriverQuery(
     namedLive: "live",
     // The lakehouse records its own statements (what its ai_* calls cost is
     // known there); it is told what this one was for.
-    log: { via: log?.via ?? "app", actorUserId: log?.actorUserId },
+    log: {
+      via: log?.via ?? "app",
+      actorUserId: log?.actorUserId,
+      source: log?.source,
+      notInHistory,
+    },
   });
   return {
     columns: res.columns.map((c) => ({ name: c.name, type: c.type })),
@@ -1218,6 +1226,12 @@ export async function executeWarehouseQuery(
      * than answer as of now while the caller believes otherwise.
      */
     asOfSnapshot?: string;
+    /**
+     * Run it without a row in anyone's query history: a check of a query
+     * already there (a faster version compared with the original), as a plan
+     * is. Still governed, still billed to `userId`'s slots.
+     */
+    notInHistory?: boolean;
   } = {},
 ): Promise<WarehouseQueryResult> {
   if (opts.asOfSnapshot !== undefined && config.provider !== "lakehouse") {
@@ -1233,7 +1247,14 @@ export async function executeWarehouseQuery(
     // The built-in lakehouse routes through its own governed chokepoint —
     // schema grants, audit and history apply to BI exactly as to the UI.
     if (config.provider === "lakehouse") {
-      return lakehouseDriverQuery(config, safeSql, cappedRows, opts.log, opts.asOfSnapshot);
+      return lakehouseDriverQuery(
+        config,
+        safeSql,
+        cappedRows,
+        opts.log,
+        opts.asOfSnapshot,
+        opts.notInHistory,
+      );
     }
     // Before any connection is opened: the always-refused addresses for a wire
     // protocol (its driver bypasses safeFetch), and the connection's own
@@ -1245,7 +1266,7 @@ export async function executeWarehouseQuery(
   // The lakehouse records its own statements; every other engine is recorded
   // here, where every caller passes.
   const record = (outcome: { ok: true; raw: DriverResult } | { ok: false; error: string }) => {
-    if (!opts.userId || config.provider === "lakehouse") return;
+    if (!opts.userId || opts.notInHistory || config.provider === "lakehouse") return;
     const stats = outcome.ok ? outcome.raw.stats : undefined;
     const cost = outcome.ok
       ? scanCostHere(config.provider, stats?.bytesBilled ?? stats?.bytesScanned)
@@ -1266,6 +1287,7 @@ export async function executeWarehouseQuery(
       engineQueryId: stats?.queryId,
       costUsd: cost?.usd,
       costBasis: cost?.basis,
+      source: opts.log?.source,
     });
   };
 

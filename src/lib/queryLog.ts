@@ -193,6 +193,13 @@ export function queryStatusOf(run: {
   return "error";
 }
 
+/**
+ * The thing a query ran for, when it ran for one: a dashboard by its id, and
+ * the widget on it. A query a dashboard runs as a whole (an alert's exact
+ * value) names the dashboard and no widget.
+ */
+export type QuerySource = { id: string; item?: string | null };
+
 /** What a writer knows about one query. */
 export type QueryRun = {
   /** Whose history and whose bill: for a shared dashboard, its owner. */
@@ -215,6 +222,8 @@ export type QueryRun = {
   costUsd?: number | null;
   costBasis?: string | null;
   aiCostUsd?: number | null;
+  /** What it ran for (migration 20261231020000); unset for most queries. */
+  source?: QuerySource | null;
 };
 
 const intOrNull = (n: number | null | undefined, max: number) =>
@@ -225,6 +234,7 @@ const textOrNull = (s: string | null | undefined, max: number) =>
   s === null || s === undefined || s.trim() === "" ? null : s.slice(0, max);
 const usdOrNull = (n: number | null | undefined) =>
   n === null || n === undefined || !Number.isFinite(n) || n < 0 ? null : tidy(n);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The row to insert, inside every limit the table checks: a value the table
@@ -233,6 +243,8 @@ const usdOrNull = (n: number | null | undefined) =>
  */
 export function queryLogRow(run: QueryRun) {
   const via = (QUERY_VIAS as readonly string[]).includes(run.via ?? "") ? run.via! : "app";
+  // A source the table would refuse is dropped, not the row.
+  const sourceId = run.source?.id && UUID.test(run.source.id) ? run.source.id.toLowerCase() : null;
   const engine =
     (run.engine || "unknown")
       .toLowerCase()
@@ -256,7 +268,19 @@ export function queryLogRow(run: QueryRun) {
     cost_usd: usdOrNull(run.costUsd),
     cost_basis: textOrNull(run.costBasis, 200),
     ai_cost_usd: usdOrNull(run.aiCostUsd),
+    // Only when there is one: an install without migration 20261231020000
+    // has no such columns, and a row naming them would not land.
+    ...(sourceId ? { source_id: sourceId, source_item: textOrNull(run.source?.item, 80) } : {}),
   };
+}
+
+/** The row without what it ran for, for a database without the columns. */
+export function withoutSource<T extends Record<string, unknown>>(row: T): T {
+  if (!("source_id" in row) && !("source_item" in row)) return row;
+  const rest: Record<string, unknown> = { ...row };
+  delete rest.source_id;
+  delete rest.source_item;
+  return rest as T;
 }
 
 // ── Showing it ───────────────────────────────────────────────────────────

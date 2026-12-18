@@ -23,7 +23,7 @@ export const Route = createFileRoute("/docs/bi_/building")({
       {
         name: "description",
         content:
-          "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, and how a widget gets its data.",
+          "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, how a widget gets its data, and what its query takes.",
       },
       { property: "og:title", content: "Building a dashboard — AgentSwarms Documentation" },
       {
@@ -45,7 +45,7 @@ function BiBuildingPage() {
       <DocsHeader
         eyebrow="Data & analytics"
         title="Building a dashboard"
-        description="Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, and how a widget gets its data."
+        description="Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, how a widget gets its data, and what its query takes."
       />
       <P>
         Part of the <DocLink to="/docs/bi">BI Workspace</DocLink> guide. From an empty dashboard to
@@ -697,6 +697,111 @@ GROUP BY region`}</Code>
         </strong>{" "}
         If your source back-dates corrections, either widen the window past your correction lag or
         leave incremental off.
+      </Callout>
+
+      <H2 id="query-performance">Query performance: what each widget&apos;s query takes</H2>
+      <P>
+        <strong>Performance</strong> in the dashboard&apos;s toolbar, or{" "}
+        <strong>Query performance</strong> in a widget&apos;s menu, opens a panel of every widget
+        that ran a query in the query history&apos;s window: 7 days unless an administrator chose
+        another under Admin → IAM → Settings → Data retention. Each line gives the engine, how often
+        it ran, its typical (median) and slowest time, what it read where the engine says, any
+        failures and its number of tips, slowest first. Opening the panel runs nothing; it reads
+        your own <DocLink to="/docs/data/workbench#query-history">Query history</DocLink>, and only
+        the dashboard&apos;s owner has it.
+      </P>
+      <Shot
+        src="/docs-shots/bi/query-performance-list.png"
+        alt="A dashboard's Query performance panel: Where the rides are, Lakehouse, 3 runs, slowest 5.2 s, typical 1.2 s; Rides by day of the week, typical 634 ms; Every day, typical 558 ms; then the widgets not run in the last 7 days"
+        width={767}
+        height={396}
+        caption="Performance on a dashboard: its widgets, slowest first."
+      />
+      <P>
+        Every query a dashboard runs says which dashboard and widget it ran for: the scheduled
+        refresh, a scheduled send, Refresh in the editor (in your browser, on a connection or a
+        semantic model), a parameter picked in the editor, and a live direct-query widget, which is
+        billed to the owner whoever is looking. An alert&apos;s check for its exact value runs for
+        the dashboard as a whole and is counted on a line of its own.
+      </P>
+      <P>
+        Open a widget for the tabs Query history has. <strong>Query</strong> is its latest query as
+        it ran: for most widgets, the widget&apos;s SQL inside the dashboard&apos;s aggregation,
+        filters and row cap. <strong>Plan</strong> asks the engine for that query&apos;s plan.{" "}
+        <strong>Faster version</strong> lists the tips for the widget&apos;s own SQL and asks for a
+        faster version of it.
+      </P>
+
+      <Shot
+        src="/docs-shots/bi/query-performance.png"
+        alt="The Query performance panel over a dashboard: the widget March rides by rider type on the Lakehouse, 2 runs, slowest 1.1 s, typical 659 ms, 1 tip. Opened on Faster version: the tip A filter wraps its column in a function, then a checked faster version that replaces year(ride_date) = 2026 AND month(ride_date) = 3 with ride_date >= '2026-03-01' AND ride_date < '2026-04-01'; both returned the same 2 rows, value for value, and rows read went from 350,400 to 29,760; buttons Use the faster version and Copy SQL"
+        width={767}
+        height={700}
+        caption="A widget's faster version, checked row for row on the Lakehouse, ready to replace its SQL."
+      />
+
+      <H3 id="query-performance-faster">Using a faster version</H3>
+      <P>
+        The faster version is of the SQL the widget keeps, so it can replace it. Your default model
+        is told the engine, the widget&apos;s plan and tips, and that a chart reads the result:
+        every column, its name and its order stay as they are. Before you see the answer it is
+        checked. It must keep the functions the answer depends on (lower(), upper(), trim(),
+        coalesce()) and be a single read; the widget&apos;s engine plans it; then both statements
+        run and every row is compared: the same columns in the same order, the same rows value for
+        value (numbers to 12 significant digits, so a sum added up in another order still matches),
+        and the same order of rows when the widget&apos;s SQL sorts them. A rewrite that answers
+        differently is sent back to the model once with how it differed.
+      </P>
+      <P>
+        Only a version that returned the same rows offers <strong>Use the faster version</strong>.
+        It saves a version of the dashboard first, named &ldquo;Before the faster query
+        for&hellip;&rdquo;, puts the SQL in the widget (opening its page if it is on another) and
+        refreshes it. Undo in the message that follows, or the dashboard&apos;s{" "}
+        <strong>History</strong>, brings the old SQL back. The checks run outside everyone&apos;s
+        query history, as a plan does, and each request is in the audit log.
+      </P>
+      <Table
+        headers={["The widget", "What you get"]}
+        rows={[
+          [
+            "A metric widget",
+            "Tips and the plan. Its SQL comes from the semantic model, so it is not rewritten here",
+          ],
+          [
+            "SQL that reads {{parameters}}",
+            "Tips and the plan. A faster version could only be checked at one value of them",
+          ],
+          [
+            "10,000 rows or more (or above a warehouse's row ceiling)",
+            "A faster version, checked but not compared row for row, so it is not offered for use",
+          ],
+          [
+            "A faster version that answers differently",
+            "What differs (a column, the number of rows, a row, their order), and no Use button",
+          ],
+        ]}
+      />
+      <P>
+        Tips also show before a widget is saved: the builder lists them under its preview. And the
+        BI agent writes a filter on a period as a range on the date column, not as year() or month()
+        of it, which makes the engine read every row.
+      </P>
+      <Shot
+        src="/docs-shots/bi/builder-query-tip.png"
+        alt="The chart builder's preview of rides by rider type, and under it the tip A filter wraps its column in a function"
+        width={416}
+        height={296}
+        caption="A tip under the builder's preview, before the widget is saved."
+      />
+      <P>
+        <DocLink to="/docs/data/query-performance">Query monitoring and optimisation</DocLink> puts
+        Query history and this panel together, from a total that looks too high to the widget that
+        caused it.
+      </P>
+      <Callout kind="info" title="Upgrading">
+        The panel needs migration <C>20261231020000_query_log_source.sql</C>, which records the
+        dashboard and widget with each query. Until it is applied the panel says so, and dashboard
+        queries are still in Query history under Dashboard, without their widget.
       </Callout>
 
       <NextPrev current="/docs/bi/building" />

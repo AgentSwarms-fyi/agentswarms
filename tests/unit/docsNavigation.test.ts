@@ -105,6 +105,7 @@ describe("page families — a long guide is an overview and its sub-pages", () =
       "docs.self-hosting_.aws.tsx",
       "docs.self-hosting_.configuration.tsx",
       "docs.self-hosting_.kubernetes.tsx",
+      "docs.self-hosting_.moving-out.tsx",
       "docs.self-hosting_.operations.tsx",
       "docs.self-hosting_.settings.tsx",
     ]);

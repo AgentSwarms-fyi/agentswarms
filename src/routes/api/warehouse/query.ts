@@ -11,6 +11,7 @@ import { loadWarehouseConnection } from "@/utils/warehouse/connections.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { lakePinFor } from "@/utils/lakehouse/lakeMoment.server";
+import { ownDashboardSource, type ForWidget } from "@/utils/bi/querySource.server";
 
 function getServerSupabase(authToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -49,7 +50,14 @@ export const Route = createFileRoute("/api/warehouse/query")({
           });
         }
 
-        let body: { connection_id?: string; sql?: string; max_rows?: number; lake_pin?: unknown };
+        let body: {
+          connection_id?: string;
+          sql?: string;
+          max_rows?: number;
+          lake_pin?: unknown;
+          /** A dashboard widget the editor ran this for (its owner's only). */
+          for?: ForWidget;
+        };
         try {
           body = await request.json();
         } catch {
@@ -66,13 +74,17 @@ export const Route = createFileRoute("/api/warehouse/query")({
             userId,
           );
           const moment = await lakePinFor(body.lake_pin, conn.provider, userId);
+          // A widget refreshed in its dashboard's editor is a dashboard query.
+          const source = body.for ? await ownDashboardSource(userId, body.for) : null;
           const result = await executeWarehouseQuery(
             conn.config,
             body.sql,
             typeof body.max_rows === "number" ? body.max_rows : undefined,
             {
               userId,
-              log: { via: "workbench", connection: conn },
+              log: source
+                ? { via: "dashboard", connection: conn, source }
+                : { via: "workbench", connection: conn },
               ...(moment.asOfSnapshot ? { asOfSnapshot: moment.asOfSnapshot } : {}),
             },
           );

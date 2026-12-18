@@ -2,6 +2,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ApprovalInbox } from "@/components/ApprovalInbox";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { OnboardingDialog } from "@/components/OnboardingDialog";
 import { MobileLabNotice } from "@/components/MobileLabNotice";
 import { LicenseBanner } from "@/components/LicenseBanner";
@@ -125,6 +126,10 @@ export function AppLayout() {
               <AssistantToggle state={assistant} isMac={isMac} />
               <ApprovalInbox />
               <NotificationBell />
+              {/* The theme, in reach on every page (user, 2026-12-18): inside
+                  the app it was only in Settings → Appearance and the
+                  command palette. */}
+              <ThemeToggle variant="ghost" className="h-8 w-8" />
             </div>
           </header>
           <LicenseBanner />

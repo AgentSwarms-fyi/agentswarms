@@ -368,8 +368,12 @@ describe("the model's faster version", () => {
         "SELECT a FROM t WHERE d >= '2026-01-01' AND d < '2027-01-01' AND note = 'lower(x)'",
       ),
     ).toEqual([]);
+    // The guard runs before the read check, and both before anything runs.
+    expect(rd("src/utils/queryLog/suggest.server.ts")).toMatch(
+      /const dropped = droppedMeaningFunctions\(original, rewrite\);[\s\S]*?const read = rewriteIsRead\(engine, rewrite\)/,
+    );
     expect(rd("src/utils/queryInsights.functions.ts")).toMatch(
-      /const dropped = droppedMeaningFunctions\(row\.sql, sql\);[\s\S]*?const read = ins\.rewriteIsRead/,
+      /guardRewrite\(row\.engine, row\.sql, sql, plan\?\.figures \?\? null\) \?\?\s*ins\.checkRewrite/,
     );
   });
 
@@ -447,8 +451,11 @@ describe("the server half", () => {
 
   it("rewrites reads only, checks the rewrite is a read, and tries once more on a refusal", () => {
     expect(fns).toContain("if (!isReadStatement(row.sql))");
-    expect(fns).toContain("ins.rewriteIsRead(row.engine, sql)");
-    expect(fns).toContain('checked?.status === "failed"');
+    const suggest = rd("src/utils/queryLog/suggest.server.ts");
+    expect(suggest).toContain("rewriteIsRead(engine, rewrite)");
+    expect(suggest).toMatch(
+      /const refused = refusalOf\(checked\);\s*if \(parsed\.sql && refused\)/,
+    );
   });
 
   it("asks a warehouse for a plan behind the same guards as a query, and records nothing", () => {

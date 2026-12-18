@@ -60,7 +60,8 @@ export function ThemeToggle({ variant = "ghost", className }: Props) {
           <Icon className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      {/* w-72: at w-56 "AgentSwarms Native" and the hints were cut off (found on 8080). */}
+      <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
           Theme
         </DropdownMenuLabel>

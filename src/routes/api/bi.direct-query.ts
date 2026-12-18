@@ -311,7 +311,12 @@ export const Route = createFileRoute("/api/bi/direct-query")({
           // people must not be able to spend fifty tenants' query slots.
           const result = await executeWarehouseQuery(conn.config, effectiveSql, effectiveRowCap, {
             userId: ownerId,
-            log: { via: "dashboard", connection: conn, actorUserId: userId },
+            log: {
+              via: "dashboard",
+              connection: conn,
+              actorUserId: userId,
+              source: { id: body.dashboard_id, item: body.widget_id },
+            },
           });
           auditEvent({
             userId,

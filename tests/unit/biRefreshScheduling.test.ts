@@ -251,7 +251,7 @@ describe("an alert on a widget whose snapshot is a prefix", () => {
     expect(src).toContain("const partial = widget.truncated === true;");
     // At the refresh's moment of the lake (R578).
     expect(src).toContain(
-      "await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake)",
+      "await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake, dashboardId)",
     );
     // ...including for a forecast, which fitted to a prefix is no better.
     expect(src).toContain(

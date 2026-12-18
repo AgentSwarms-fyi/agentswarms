@@ -537,10 +537,14 @@ export const semanticRunQuery = createServerFn({ method: "POST" })
        * the dashboard's other widgets read.
        */
       lakePin?: string;
+      /** A dashboard widget the editor ran this for, for the query log (its owner's only). */
+      for?: { dashboard_id: string; widget_id: string };
     }) => d,
   )
   .handler(async ({ data }) => {
     const { sb, userId } = await requireUser(data.accessToken);
+    const { ownDashboardSource } = await import("@/utils/bi/querySource.server");
+    const source = data.for ? await ownDashboardSource(userId, data.for) : null;
     // Asked only when the model reads the lakehouse. No pin reads the lake
     // as it is; a pin this server did not give this user is refused, as on
     // the warehouse query route.
@@ -552,7 +556,14 @@ export const semanticRunQuery = createServerFn({ method: "POST" })
         return moment.asOfSnapshot ?? null;
       },
     };
-    const res = await runSemanticQuery({ sb, userId, query: data.query, maxRows: 1000, lake });
+    const res = await runSemanticQuery({
+      sb,
+      userId,
+      query: data.query,
+      maxRows: 1000,
+      lake,
+      ...(source ? { log: { source } } : {}),
+    });
     // Coerce cells to serializable primitives (Dates → strings, etc.).
     const rows: Record<string, Cell>[] = res.rows.map((r) => {
       const out: Record<string, Cell> = {};

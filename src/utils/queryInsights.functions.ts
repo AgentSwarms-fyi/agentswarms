@@ -17,12 +17,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isReadStatement, PLAN_MAX_CHARS, planRoute, type QueryPlan } from "@/lib/queryPlan";
-import {
-  droppedMeaningFunctions,
-  parseRewriteReply,
-  type RewriteCheck,
-  type Suggestion,
-} from "@/lib/queryRewrite";
+import type { RewriteCheck, Suggestion } from "@/lib/queryRewrite";
 
 type Fail = { ok: false; error: string };
 
@@ -172,88 +167,21 @@ export const suggestFasterQuery = createServerFn({ method: "POST" })
           }
         }
         const advice = ins.adviceFor(row, plan);
-
-        const { chooseModel } = await import("@/utils/providers/defaultModel.server");
-        const chosen = await chooseModel(userId, null);
-        if (!chosen.ok) return { ok: false, error: chosen.error };
-        const { internalChatText } = await import("@/utils/internalChat.server");
-        const { REWRITE_SYSTEM, rewriteRequest } =
-          await import("@/utils/queryLog/rewritePrompt.server");
-        let cost: number | null = null;
-        const ask = async (refusal: { sql: string; error: string } | null) => {
-          const { text, cost: c } = await internalChatText({
-            userId,
-            agentName: "Query history",
-            provider: chosen.provider,
-            model: chosen.model,
-            system: REWRITE_SYSTEM,
-            user: rewriteRequest({
-              engine: row.engine,
-              sql: row.sql,
-              plan: plan?.plan ?? null,
-              figures: plan?.figures ?? null,
-              measured: {
-                rows: row.row_count,
-                durationMs: row.duration_ms,
-                bytesScanned: row.bytes_scanned,
-              },
-              advice,
-              refusal,
-            }),
-            temperature: 0,
-            maxTokens: 3000,
-            timeoutMs: 90_000,
-            modelFallback: chosen.fellBack,
-          });
-          if (c !== null) cost = (cost ?? 0) + c;
-          return parseRewriteReply(text, row.sql);
-        };
-
-        const check = async (sql: string): Promise<RewriteCheck> => {
-          // Checked before anything runs: a model told not to drop these
-          // still did (found on 8080).
-          const dropped = droppedMeaningFunctions(row.sql, sql);
-          if (dropped.length > 0) {
-            return {
-              status: "failed",
-              how: "Not run: it changes which rows match.",
-              error: `It removes ${dropped.map((f) => `${f}()`).join(", ")} from the statement, so values stored another way (in other letter case, with spaces, or empty) would no longer be treated the same.`,
-              before: plan?.figures ?? null,
-            };
-          }
-          const read = ins.rewriteIsRead(row.engine, sql);
-          if (!read.ok) {
-            return {
-              status: "failed",
-              how: "Not run: it is not a single read.",
-              error: read.why,
-              before: plan?.figures ?? null,
-            };
-          }
-          return ins.checkRewrite(userId, row, sql, plan?.figures ?? null);
-        };
-
-        let parsed = await ask(null);
-        let checked: RewriteCheck | null = parsed.sql ? await check(parsed.sql) : null;
-        // One more try when the engine refused it, with the engine's words.
-        if (parsed.sql && checked?.status === "failed") {
-          const again = await ask({ sql: parsed.sql, error: checked.error ?? "refused" });
-          if (again.sql) {
-            const second = await check(again.sql);
-            parsed = again;
-            checked = second;
-          }
-        }
-
-        const suggestion: Suggestion = {
-          sql: parsed.sql,
-          changes: parsed.changes,
-          note: parsed.note,
-          model: chosen.spec,
-          cost_usd: cost,
-          at: new Date().toISOString(),
-          check: checked,
-        };
+        const { askForFasterVersion, guardRewrite } =
+          await import("@/utils/queryLog/suggest.server");
+        const asked = await askForFasterVersion({
+          userId,
+          agentName: "Query history",
+          row,
+          plan,
+          advice,
+          check: async (sql) =>
+            guardRewrite(row.engine, row.sql, sql, plan?.figures ?? null) ??
+            ins.checkRewrite(userId, row, sql, plan?.figures ?? null),
+        });
+        if (!asked.ok) return asked;
+        const suggestion = asked.suggestion;
+        const checked = suggestion.check;
         const kept = await ins.keepInsight(row, { suggestion });
         const { auditEvent } = await import("@/utils/audit.server");
         auditEvent({
@@ -263,8 +191,8 @@ export const suggestFasterQuery = createServerFn({ method: "POST" })
           resourceId: row.id,
           detail: {
             engine: row.engine,
-            model: chosen.spec,
-            rewritten: Boolean(parsed.sql),
+            model: suggestion.model,
+            rewritten: Boolean(suggestion.sql),
             check: checked?.status ?? "none",
           },
         });

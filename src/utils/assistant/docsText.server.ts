@@ -777,7 +777,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Building a dashboard",
   "id": "",
   "heading": "Building a dashboard",
-  "text": "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, and how a widget gets its data. Part of the BI Workspace guide. From an empty dashboard to widgets on real data."
+  "text": "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, how a widget gets its data, and what its query takes. Part of the BI Workspace guide. From an empty dashboard to widgets on real data."
  },
  {
   "route": "/docs/bi/building",
@@ -897,6 +897,20 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "incremental",
   "heading": "Incremental refresh",
   "text": "For a large table where only recent rows change, a widget can re-query just a recent window on a chosen date column and keep the previous snapshot's older rows. A refresh then reads a week instead of three years. Bind it in the builder: pick the date column, then Full re-query or a window of 7, 30, 90 or 365 days. Whole time buckets are recomputed rather than partial aggregates merged — which is what keeps avg and count_distinct correct, since those cannot be combined from partials. The trade you are accepting is the usual one: a late-arriving edit to a row outside the window will not appear until a full refresh. If your source back-dates corrections, either widen the window past your correction lag or leave incremental off."
+ },
+ {
+  "route": "/docs/bi/building",
+  "page": "Building a dashboard",
+  "id": "query-performance",
+  "heading": "Query performance: what each widget's query takes",
+  "text": "Performance in the dashboard's toolbar, or Query performance in a widget's menu, opens a panel of every widget that ran a query in the query history's window: 7 days unless an administrator chose another under Admin → IAM → Settings → Data retention. Each line gives the engine, how often it ran, its typical (median) and slowest time, what it read where the engine says, any failures and its number of tips, slowest first. Opening the panel runs nothing; it reads your own Query history, and only the dashboard's owner has it. Performance on a dashboard: its widgets, slowest first. Every query a dashboard runs says which dashboard and widget it ran for: the scheduled refresh, a scheduled send, Refresh in the editor (in your browser, on a connection or a semantic model), a parameter picked in the editor, and a live direct-query widget, which is billed to the owner whoever is looking. An alert's check for its exact value runs for the dashboard as a whole and is counted on a line of its own. Open a widget for the tabs Query history has. Query is its latest query as it ran: for most widgets, the widget's SQL inside the dashboard's aggregation, filters and row cap. Plan asks the engine for that query's plan. Faster version lists the tips for the widget's own SQL and asks for a faster version of it. A widget's faster version, checked row for row on the Lakehouse, ready to replace its SQL."
+ },
+ {
+  "route": "/docs/bi/building",
+  "page": "Building a dashboard",
+  "id": "query-performance-faster",
+  "heading": "Using a faster version",
+  "text": "The faster version is of the SQL the widget keeps, so it can replace it. Your default model is told the engine, the widget's plan and tips, and that a chart reads the result: every column, its name and its order stay as they are. Before you see the answer it is checked. It must keep the functions the answer depends on (lower(), upper(), trim(), coalesce()) and be a single read; the widget's engine plans it; then both statements run and every row is compared: the same columns in the same order, the same rows value for value (numbers to 12 significant digits, so a sum added up in another order still matches), and the same order of rows when the widget's SQL sorts them. A rewrite that answers differently is sent back to the model once with how it differed. Only a version that returned the same rows offers Use the faster version. It saves a version of the dashboard first, named “Before the faster query for…”, puts the SQL in the widget (opening its page if it is on another) and refreshes it. Undo in the message that follows, or the dashboard's History, brings the old SQL back. The checks run outside everyone's query history, as a plan does, and each request is in the audit log. The widget What you get: A metric widget — Tips and the plan. Its SQL comes from the semantic model, so it is not rewritten here. SQL that reads {{parameters}} — Tips and the plan. A faster version could only be checked at one value of them. 10,000 rows or more (or above a warehouse's row ceiling) — A faster version, checked but not compared row for row, so it is not offered for use. A faster version that answers differently — What differs (a column, the number of rows, a row, their order), and no Use button. Tips also show before a widget is saved: the builder lists them under its preview. And the BI agent writes a filter on a period as a range on the date column, not as year() or month() of it, which makes the engine read every row. A tip under the builder's preview, before the widget is saved. Query monitoring and optimisation puts Query history and this panel together, from a total that looks too high to the widget that caused it. The panel needs migration 20261231020000_query_log_source.sql, which records the dashboard and widget with each query. Until it is applied the panel says so, and dashboard queries are still in Query history under Dashboard, without their widget."
  },
  {
   "route": "/docs/bi/interactive",
@@ -1722,7 +1736,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Dashboard · Finding your work",
   "id": "search",
   "heading": "Finding your work, and starting something new",
-  "text": "The search box in the middle of the top bar is on every page; Ctrl K (⌘ K on a Mac) opens it from the keyboard. Type part of a name and it lists your own work first — agents, swarms, knowledge bases, datasets, lakehouse tables, pipelines, semantic models and their metrics, dashboards, reports, workbooks, notebooks, ML models, workflows, analysts and their saved analyses, and the rest — then the things you could start, then the pages. Choosing a result opens that object, not just the page it lives on. Words match where a name is split: sales finds saas_sales, SalesByRegion and “Q3 sales review”. Every word typed has to be found, in the name or failing that in the description; a name that is the query comes first, then names that start with it, and among equals whatever changed most recently. Search reads names and descriptions only, never what is inside an object, and it lists exactly what each page would show you: your own work, what was shared with you (marked Shared with you) and the bundled samples. Lakehouse tables are listed by their own engine and can arrive a moment after everything else, longer just after a restart; until they do, search says it is still reading them instead of saying nothing matches. See all results opens the search page at /search, which groups matches by kind, filters to one kind, and can be bookmarked or sent to a colleague. With nothing typed it is an overview of everything you have, one tile per kind. Ctrl/⌘ K, then a word. Your own work first, each result with its kind; See all results opens the full page. New, beside the search box, lists everything that can be started — an agent, a dataset, a dashboard, a report, a pipeline, a workflow and so on — grouped by what it is for. The same list is in search: type new report and press Enter."
+  "text": "The search box in the middle of the top bar is on every page; Ctrl K (⌘ K on a Mac) opens it from the keyboard. Type part of a name and it lists your own work first — agents, swarms, knowledge bases, datasets, lakehouse tables, pipelines, semantic models and their metrics, dashboards, reports, workbooks, notebooks, ML models, workflows, analysts and their saved analyses, and the rest — then the things you could start, then the pages. Choosing a result opens that object, not just the page it lives on. On the right of the top bar: Assistant, your approvals, your notifications, and the theme. The theme button opens System (follows your computer), AgentSwarms Native (dark chrome, light workspace), Dark and Light; the choice is kept in this browser. Settings → Appearance has the same choice, with the accent colour. Words match where a name is split: sales finds saas_sales, SalesByRegion and “Q3 sales review”. Every word typed has to be found, in the name or failing that in the description; a name that is the query comes first, then names that start with it, and among equals whatever changed most recently. Search reads names and descriptions only, never what is inside an object, and it lists exactly what each page would show you: your own work, what was shared with you (marked Shared with you) and the bundled samples. Lakehouse tables are listed by their own engine and can arrive a moment after everything else, longer just after a restart; until they do, search says it is still reading them instead of saying nothing matches. See all results opens the search page at /search, which groups matches by kind, filters to one kind, and can be bookmarked or sent to a colleague. With nothing typed it is an overview of everything you have, one tile per kind. Ctrl/⌘ K, then a word. Your own work first, each result with its kind; See all results opens the full page. New, beside the search box, lists everything that can be started — an agent, a dataset, a dashboard, a report, a pipeline, a workflow and so on — grouped by what it is for. The same list is in search: type new report and press Enter."
  },
  {
   "route": "/docs/dashboard/finding-work",
@@ -2044,7 +2058,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Data Catalog & SQL",
   "id": "guide",
   "heading": "What you can do here",
-  "text": "Bring data in: Upload a file, connect a database or warehouse, or follow an app. Choose the kind of source; Upload a file as a table; Connect a database or warehouse; Connect an app; Read any REST API. Keep it flowing: Share a connection, follow a source as it changes, and keep it connected. Share a connection with your team; Follow a source instead of re-reading it; Keep a connection working. Find and understand data: Every table you can read, described, with who owns it and what it holds. Browse the catalog; Read a dataset's page; See which columns hold personal data; Give an agent access. Query it: SQL in the browser or on the server, and every query kept. Write SQL in the workbench; Know which engine runs it; Find a query you ran; Fix a problem."
+  "text": "Bring data in: Upload a file, connect a database or warehouse, or follow an app. Choose the kind of source; Upload a file as a table; Connect a database or warehouse; Connect an app; Read any REST API. Keep it flowing: Share a connection, follow a source as it changes, and keep it connected. Share a connection with your team; Follow a source instead of re-reading it; Keep a connection working. Find and understand data: Every table you can read, described, with who owns it and what it holds. Browse the catalog; Read a dataset's page; See which columns hold personal data; Give an agent access. Query it: SQL in the browser or on the server, every query kept, and the slow ones made faster. Write SQL in the workbench; Know which engine runs it; Find a query you ran; Find and speed up slow or costly queries; Fix a problem."
  },
  {
   "route": "/docs/data",
@@ -2299,6 +2313,97 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "text": "Three things run underneath every connection without being asked for. All are tunable by whoever runs the instance — see self-hosting. What happens What you see: Health checks — Every connection is re-tested on a schedule with the same probe the Test button uses. A warehouse password that expires on your company’s rotation policy is found by us, not by a dashboard erroring in front of a customer. — A Failing badge in Integrations, one notification when it breaks and one when it recovers — not one per check. Credential age — How long ago the stored secret was entered. Re-saving a connection resets it; a health check does not. — An “N d old” badge once it passes the policy age (90 days by default). Advisory — nothing expires or stops working. Retries — A rate limit or a brief outage from a provider is retried with backoff rather than failed. Retries are always reads, so nothing can be double-written. — Nothing — that is the point. A tile that would have errored simply loads. If your network has no direct route to the internet, the person running the instance sets HTTPS_PROXY and NO_PROXY and every connector follows them. Without it, reaching Snowflake or Stripe fails as a connection timeout rather than anything that names the real cause — so it is worth checking first if a connector that should work does not."
  },
  {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "",
+  "heading": "Query monitoring and optimisation",
+  "text": "Find the queries that are slow or costly, read the plan their engine chose, act on the tips, and use a faster version that is checked before you see it: in Query history and on every dashboard. Part of the Data Catalog & SQL guide. Every query run for you is recorded: the ones you type, and the ones dashboards, agents, the AI Analyst, schedules and checks run on your behalf. This page is the way through them, from a total that looks too high to a widget that reads a twelfth of what it did."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "prereqs",
+  "heading": "Before you begin",
+  "text": "Queries that ran: anything you query, refresh or schedule is recorded as it runs. For a faster version, a default model: Admin → Developer runtime → AI services. Its calls follow the same model rules and budget as any chat. On an install that upgraded: migrations 20261231010000_query_history_plans.sql (plans and suggestions kept, and the history's own retention) and 20261231020000_query_log_source.sql (which dashboard widget each query ran for). Without them the pages say what is missing and work without it."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "where",
+  "heading": "Where to look",
+  "text": "Query history: the period's totals, the filters, and every query, with its first tip under its SQL. Where What it answers: Data engineering → Query history — Every query run for you in a period: what it was for, the engine, how long it took, rows, data read, cost. The totals at the top. A query's Plan tab — What the engine did with it: files and rows read, rows returned, the time measured, and the plan itself. A query's Faster version tab — Tips that need no model, and a rewrite from your model that is checked before you see it. A dashboard's Performance — Each widget's queries, slowest first, and a faster version of a widget's own SQL that can replace it. The chart builder's preview — The same tips for a widget's SQL, before it is saved. Admin → IAM → Settings → Data retention — How long the history is kept: 7 days unless an administrator chooses 1 to 90."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "find",
+  "heading": "Find what is slow or costly",
+  "text": "1. Open Data engineering → Query history. The totals cover the period: queries, failures, data read where the engine says, the warehouse cost estimate, AI called from SQL, and time spent running. 2. Pick the period, and narrow it. Last 24 hours to Last 90 days (as far back as the history is kept). Source says what a query was for (Dashboard, Agent, Schedule…) and Engine what ran it, each listed with its count. 3. Order it by what worries you. Slowest, Most expensive (the warehouse estimate, then AI in SQL) or Most data read. Queries with no figure for that order come last. 4. Read the tip under the SQL. A row shows its first tip under its SQL in amber, and how many more. Open the row for the rest. Every choice is kept in the page's address, so a view such as “dashboard queries on the Lakehouse this week, slowest first” can be bookmarked or sent to someone who can see the same queries. The filters and the columns are described one by one in Query history's filters."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "plan",
+  "heading": "Read the plan",
+  "text": "The plan of a query that reads a whole year to return a month. Show the plan asks the engine the query ran on. Nothing runs when you open a row; the tab says first whether the engine will run the statement once more to measure it, or only plan it. The plan is kept with the query, and Read it again replaces it. Engine How the plan is read: Lakehouse, the server's engine, your browser — EXPLAIN ANALYZE: the statement runs once more and is measured: files read, rows read and returned, time. PostgreSQL, MySQL, Redshift, Snowflake, Databricks, Trino, Athena, ClickHouse, Azure Synapse — EXPLAIN: the warehouse plans it without running it, so nothing is billed. BigQuery — The plan BigQuery kept for the run, and a dry run of what it reads. Spark, the object store — No plan; the page says why. What to look for: rows read far above rows returned means the engine read rows only to throw them away, usually because a filter could not be used to skip files or partitions. Files read that do not fall when you filter by a partition column say the same. Statements that change data are not measured, since measuring runs them. The full table, with the figures each engine gives, is in The plan."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "tips",
+  "heading": "Act on the tips",
+  "text": "Tips are rules that need no model and cost nothing; the number on the Faster version tab counts them. The ones that matter most: Tip What to do: A filter wraps its column in a function — Compare the column itself: d >= '2026-03-01' AND d < '2026-04-01' instead of year(d) = 2026 AND month(d) = 3. A date is read out of text in a filter — The dates are stored as text and parsed on every row. Store the column as a date. Reads every column — Name the columns you use; a column store reads only those. Reads the whole table — Filter on the column the table is partitioned or clustered by. Most of its time went on loading the data — The statement was quick and reading the datasets in was not: no rewrite changes that. NOT IN over a subquery — Use NOT EXISTS: NOT IN returns nothing once a NULL appears. The full list, with when each shows, is in Tips and a faster version."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "faster",
+  "heading": "Get a checked faster version",
+  "text": "The same query, rewritten and checked: the same rows returned, a twelfth of the rows read. 1. Press Suggest a faster version. Your default model is told the engine, what the query read and returned, its plan and the tips, and asked for one rewrite that returns exactly the same rows and reads less. 2. It is checked before you see it. It must keep every function the answer depends on (lower(), upper(), trim(), coalesce()) and be a single read; then the engine plans it and, where it measures, runs it as it did the original and compares the rows returned. A refusal goes back to the model once, with the reason. 3. Read the before and after. Files and rows read for each, the change it made and why, and the model's note. Time is not compared: one run of each is too noisy to say. 4. Take it from there. Copy SQL, or Open in workbench to run it on the same source. Compare its answer with the original's before you switch. The model may not add a LIMIT, drop a column, swap an exact figure for an estimate, replace SELECT * with a guess at your columns or invent a table: those stay advice in its note. A statement that changes data is not rewritten. The suggestion is kept with the query, and its cost is shown with it."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "dashboards",
+  "heading": "Dashboards: each widget's queries",
+  "text": "Performance on a dashboard: its widgets, slowest first. Every query a dashboard runs says which dashboard and widget it ran for: scheduled refreshes and sends, Refresh and parameters in the editor, live direct-query views (recorded for the owner, whoever looks) and metric widgets. Performance in the toolbar, or Query performance in a widget's menu, lists them by widget with the typical and slowest time, what they read and their tips. Open a widget for its plan, its tips and a faster version of its own SQL. A widget's faster version, compared row for row, ready to replace its SQL. Here both statements run and every row is compared: the same columns in the same order, the same rows value for value, in the same order when the widget sorts them. Only then does Use the faster version appear. It saves a version of the dashboard first, puts the SQL in the widget and refreshes it; Undo in the message that follows, or the dashboard's History, brings the old SQL back. A metric widget, and SQL that reads the dashboard's parameters, get the tips and the plan only. The details are in Query performance."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "prevent",
+  "heading": "Catch it before it is saved",
+  "text": "The builder shows the tips for a widget's SQL under its preview. The chart builder lists the tips for the SQL it is about to save under its preview, so a query that would read a whole table on every refresh is caught while it is written. The BI agent writes a filter on a period as a range on the date column, never year() or month() of it, and UNION ALL unless duplicates must go."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "who",
+  "heading": "Who sees what",
+  "text": "Each person sees only their own history: the queries run for them, or billed to them. A shared dashboard's live views are recorded for its owner, with Started by naming the viewer. A dashboard's Performance is its owner's, and so is replacing a widget's SQL. Plans, suggestions and checks run as the person asking: their schema grants, their datasets, their connections, their model rules and budget. Checks are not added to anyone's history, as a plan is not; each plan and suggestion is in the audit log."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "retention",
+  "heading": "How long it is kept",
+  "text": "Admin → IAM → Settings → Data retention. Seven days unless an administrator chooses 1 to 90. A plan and a suggestion are deleted with their query. Queries recorded before the rule existed keep the trace rule they were written under until an administrator applies the new one to them; shortening the window asks first, since what falls outside it is deleted. Retention covers every kind of record."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "troubleshooting",
+  "heading": "When something does not work",
+  "text": "What you see Why What to do: Not in the database yet: apply migration 20261231020000… — The install has not applied the migration that records each query's widget — Apply it; until then dashboard queries are in Query history under Dashboard. Not kept with the query — Migration 20261231010000 is not applied — Apply it; the plan or suggestion is still shown. This engine gives no plan — Spark and the object store have no plan to read — Query the same data from the Lakehouse to measure it. That query is not in your history any more — It passed the history's retention — Run it again, or ask for a longer window. Not run: it changes which rows match — The rewrite dropped a function the answer depends on — Suggest again, or rewrite it by hand from the tips. It does not return the widget's answer — Run side by side, the two answered differently; the message says how — It is not offered for use. Suggest again. Not compared row for row: 10,000 rows or more — Too many rows to compare every one — Copy it and compare the two yourself. You have asked for 6 faster versions this minute — Suggestions are limited per person, to keep model spend in check — Wait a minute. Opening a page runs nothing, a suggestion is only a suggestion, and the one change made for you (a widget's SQL) happens when you press Use the faster version, after a version of the dashboard is saved."
+ },
+ {
+  "route": "/docs/data/query-performance",
+  "page": "Query monitoring and optimisation",
+  "id": "related",
+  "heading": "Related",
+  "text": "Query history, in full: every filter, column and engine A dashboard's query performance Querying the Lakehouse: partitions, sorting and the statistics that let it skip files"
+ },
+ {
   "route": "/docs/data/workbench",
   "page": "Querying data with SQL",
   "id": "",
@@ -2352,7 +2457,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Querying data with SQL",
   "id": "query-history",
   "heading": "Query history",
-  "text": "Data engineering → Query history lists every query run for you, not only the ones you typed: the workbench, and the dashboards, agents, the AI Analyst, schedules, data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it was for, which engine and connection ran it, how long it took, how many rows came back, how much data the engine read where it says, and what it cost. Open one to see the plan its engine chose and a faster version of it."
+  "text": "Data engineering → Query history lists every query run for you, not only the ones you typed: the workbench, and the dashboards, agents, the AI Analyst, schedules, data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it was for, which engine and connection ran it, how long it took, how many rows came back, how much data the engine read where it says, and what it cost. Open one to see the plan its engine chose and a faster version of it. Query monitoring and optimisation walks through using it to find and fix slow or costly queries. Query history: the period's totals, the filters, and every query."
  },
  {
   "route": "/docs/data/workbench",
@@ -2373,14 +2478,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Querying data with SQL",
   "id": "query-history-plan",
   "heading": "The plan",
-  "text": "The Plan tab says what it will do before you press Show the plan, because engines differ: some run the statement again to measure it, others only plan it. Nothing runs when you open a row. The plan is kept with the query, so it is there the next time; Read it again replaces it. Engine How the plan is read Figures above it: Lakehouse — EXPLAIN ANALYZE: the statement runs once more, through the same schema grants, to be measured — Files read, rows read after the filters, rows returned, time. Local engine, your browser — EXPLAIN ANALYZE over the same datasets, on the server or in your browser — Time. PostgreSQL, MySQL and their kin, Redshift, Snowflake, Databricks, Trino, Athena, ClickHouse, Synapse — EXPLAIN, which plans the statement without running it — The planner's row estimate (PostgreSQL, MySQL, ClickHouse); partitions and bytes it would read (Snowflake). BigQuery — The plan BigQuery kept for the run, and a dry run of the statement; neither runs it or costs anything — What it would read. Spark, object store, SQL Server, Oracle — Not read: each says why. The Faster version tab still applies — —. Only reads are measured: measuring runs the statement, so a statement that changes data gets no plan. A plan is read as you, with your grants and connections, and is not itself a query in your history. Files read is the figure to watch on the Lakehouse: a filter on the column a table is partitioned or clustered by opens fewer of them."
+  "text": "A plan read on the Lakehouse: a year of rows read to return one month. The Plan tab says what it will do before you press Show the plan, because engines differ: some run the statement again to measure it, others only plan it. Nothing runs when you open a row. The plan is kept with the query, so it is there the next time; Read it again replaces it. Engine How the plan is read Figures above it: Lakehouse — EXPLAIN ANALYZE: the statement runs once more, through the same schema grants, to be measured — Files read, rows read after the filters, rows returned, time. Local engine, your browser — EXPLAIN ANALYZE over the same datasets, on the server or in your browser — Time. PostgreSQL, MySQL and their kin, Redshift, Snowflake, Databricks, Trino, Athena, ClickHouse, Synapse — EXPLAIN, which plans the statement without running it — The planner's row estimate (PostgreSQL, MySQL, ClickHouse); partitions and bytes it would read (Snowflake). BigQuery — The plan BigQuery kept for the run, and a dry run of the statement; neither runs it or costs anything — What it would read. Spark, object store, SQL Server, Oracle — Not read: each says why. The Faster version tab still applies — —. Only reads are measured: measuring runs the statement, so a statement that changes data gets no plan. A plan is read as you, with your grants and connections, and is not itself a query in your history. Files read is the figure to watch on the Lakehouse: a filter on the column a table is partitioned or clustered by opens fewer of them."
  },
  {
   "route": "/docs/data/workbench",
   "page": "Querying data with SQL",
   "id": "query-history-faster",
   "heading": "Tips and a faster version",
-  "text": "The Faster version tab starts with Tips: patterns in the statement, and in its plan once read, that are known to make a query read or work more than it needs. They cost nothing and need no model. The number on the tab counts them. Tip When it shows: Reads every column — SELECT * on an engine that stores by column; marked as costly where reads are billed. Reads the whole table — No WHERE and no LIMIT, when something says the read was big (1 GB or more, 20 files, a million rows). A filter wraps its column in a function — year(d) = 2026, lower(name) = 'x' and the like: the engine cannot skip files, partitions or use an index. A date is read out of text in a filter — strptime() or to_date() around a column in a WHERE: the dates are stored as text and parsed for every row. Storing the column as a date is the fix. Most of its time went on loading the data — A query on the server's engine whose statement, once its plan is read, ran in a tenth of the query's time or less: the rest was its datasets being read in, which no rewrite changes. NOT IN over a subquery — It returns no rows once the subquery yields a NULL. Joins every row to every row — A join with no condition, in the SQL or the plan. Sorts every row it returns — ORDER BY with no LIMIT over 10,000 rows or more. UNION removes duplicates, a LIKE pattern starts with %, a very long IN list, an exact distinct count over a big read — As named. Reads all of a table — A PostgreSQL or MySQL plan that scans 100,000 rows or more to filter them, where an index would read only the matches. Suggest a faster version asks your default model (Admin → Developer runtime → AI services) to rewrite the statement so it reads less and returns exactly the same rows: the same values, the same number, the same order. It is told the engine, what the query read and returned, its plan and the tips. It may not add a LIMIT, drop a column, replace an exact figure with an estimate or invent a table; those stay advice. The call goes through the same model rules and budget as any chat, and its cost is shown with the suggestion. Statements that change data are not rewritten. Before you see it, the rewrite is checked on the engine the query ran on. It must be a single read, and it must keep every function the answer depends on: a rewrite that drops lower(), upper(), trim() or coalesce() is refused without running, since lower(region) = 'emea' also matches 'Emea' and region = 'EMEA' does not. Then the engine plans it, and where the engine measures, runs it once as it did the original. A refused rewrite is sent back to the model once with the reason, and if it is refused again you see why. On the Lakehouse the check shows the files and rows read before and after; on the Lakehouse and in your browser it also says whether both returned the same number of rows, and when they did not, not to use it. Time is not compared: one run of each is too noisy to tell. Copy SQL and Open in workbench take it from there. Compare its answer with the original's before you switch. A checked faster version: the same rows returned, a twelfth of the rows read."
+  "text": "The Faster version tab starts with Tips: patterns in the statement, and in its plan once read, that are known to make a query read or work more than it needs. They cost nothing and need no model. The number on the tab counts them. Tip When it shows: Reads every column — SELECT * on an engine that stores by column; marked as costly where reads are billed. Reads the whole table — No WHERE and no LIMIT, when something says the read was big (1 GB or more, 20 files, a million rows). A filter wraps its column in a function — year(d) = 2026, lower(name) = 'x' and the like: the engine cannot skip files, partitions or use an index. A date is read out of text in a filter — strptime() or to_date() around a column in a WHERE: the dates are stored as text and parsed for every row. Storing the column as a date is the fix. Most of its time went on loading the data — A query on the server's engine whose statement, once its plan is read, ran in a tenth of the query's time or less: the rest was its datasets being read in, which no rewrite changes. NOT IN over a subquery — It returns no rows once the subquery yields a NULL. Joins every row to every row — A join with no condition, in the SQL or the plan. Sorts every row it returns — ORDER BY with no LIMIT over 10,000 rows or more. UNION removes duplicates, a LIKE pattern starts with %, a very long IN list, an exact distinct count over a big read — As named. Reads all of a table — A PostgreSQL or MySQL plan that scans 100,000 rows or more to filter them, where an index would read only the matches. Suggest a faster version asks your default model (Admin → Developer runtime → AI services) to rewrite the statement so it reads less and returns exactly the same rows: the same values, the same number, the same order. It is told the engine, what the query read and returned, its plan and the tips. It may not add a LIMIT, drop a column, replace an exact figure with an estimate or invent a table; those stay advice. The call goes through the same model rules and budget as any chat, and its cost is shown with the suggestion. Statements that change data are not rewritten. Before you see it, the rewrite is checked on the engine the query ran on. It must be a single read, and it must keep every function the answer depends on: a rewrite that drops lower(), upper(), trim() or coalesce() is refused without running, since lower(region) = 'emea' also matches 'Emea' and region = 'EMEA' does not. Then the engine plans it, and where the engine measures, runs it once as it did the original. A refused rewrite is sent back to the model once with the reason, and if it is refused again you see why. On the Lakehouse the check shows the files and rows read before and after; on the Lakehouse and in your browser it also says whether both returned the same number of rows, and when they did not, not to use it. Time is not compared: one run of each is too noisy to tell. Copy SQL and Open in workbench take it from there. Compare its answer with the original's before you switch. A checked faster version: the same rows returned, a twelfth of the rows read. A dashboard's queries also say which dashboard and widget they ran for. The dashboard's own Query performance panel lists them by widget, and there a faster version of a widget's SQL that returns the same rows, compared one by one, can replace it."
  },
  {
   "route": "/docs/data/workbench",
@@ -6062,7 +6167,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy",
   "id": "guide",
   "heading": "What you can do here",
-  "text": "Install: One command on a machine with Docker, or each service by hand. Install with one command; Run a release, or build from source; Set it up by hand; Check what is running. Configure: Every setting, what it changes, and sets of them by use case. Set what is required first; Look up any setting; Configure it for your use. Deploy: On Kubernetes with the Helm chart, or on AWS step by step. Install the Helm chart; Check a Kubernetes install; Deploy on AWS. Operate: Scale it, keep it available, and harden it before others use it. Scale up, then out; Keep every service available; Harden it before you expose it."
+  "text": "Install: One command on a machine with Docker, or each service by hand. Install with one command; Run a release, or build from source; Set it up by hand; Check what is running. Configure: Every setting, what it changes, and sets of them by use case. Set what is required first; Look up any setting; Configure it for your use. Deploy: On Kubernetes with the Helm chart, or on AWS step by step. Install the Helm chart; Check a Kubernetes install; Deploy on AWS. Operate: Scale it, keep it available, and harden it before others use it. Scale up, then out; Keep every service available; Harden it before you expose it. Move: Take everything out, to another install or away, with the keys that open it. See what you own, and where it is; Know what the keys mean for moving; Move out, step by step."
  },
  {
   "route": "/docs/self-hosting",
@@ -6490,6 +6595,125 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "id": "k8s-verify",
   "heading": "After any of them",
   "text": "Seven checks catch every decision above. The one worth running first is the sandbox, because its failure is silent: DENIED is the pass. Anything else means the CNI is not enforcing policy and user-supplied code can reach the internet. Then: every pod Running and Ready; the Office renderer actually has a pod (a restricted namespace refuses it quietly); resources.limits.cpu set on the web Deployment, because the worker count follows it; the load balancer health-checking /api/health/ready; PUBLIC_APP_URL matching the hostname people type; and a CREATE TABLE smoke.t AS SELECT 1 in the Lakehouse SQL editor, which exercises the catalog Postgres and the object store together. Symptom Cause: Every PVC Pending, no capacity events — No usable default StorageClass. On EKS the gp2 class exists with no driver behind it. ImagePullBackOff on a cloud cluster — The images are still only on your laptop, or the pull secret is missing. Five images, not three. CrashLoopBackOff with exec format error — An arm64 image on an amd64 node pool. Rebuild with docker buildx --platform linux/amd64. Every pod fails readiness with Invalid supabaseUrl — The Secret was built from a.env with the quotes left on. The analyst answers in the app but 504s through the ingress — The proxy read timeout. A turn takes 30–95 seconds; NGINX defaults to 60. A training job fails with DuckDB's Authentication Failure — The object store's host is not in the notebook egress allow-list. The app log names it. The sandbox reaches the internet — The CNI is not enforcing NetworkPolicy. On GKE and AKS that is decided at cluster creation. Every workload was applied to a namespace enforcing the restricted Pod Security Standard. Web, analytics, the JS sandbox, the lakehouse catalog and the BI CronJob were all admitted — the sandbox reached Ready, the catalog ran as uid 999, the cron pod as uid 100 with writes to / refused. agentswarms-docgen was rejected: its image runs as root, so it cannot assert runAsNonRoot. The failure is quiet — kubectl apply only warns, the Deployment is created, and then no pod ever appears. Until the image is fixed, give that one Deployment a namespace at baseline, or drop it and lose Office export while everything else keeps working. Bringing your own Supabase (Cloud, or one you already run)? deploy/k8s/app/agentswarms.yaml is the app on its own — namespace, web Deployment, optional analytics Deployment, Service, an HPA and the cron CronJob. It has been applied to a real cluster; the notes below are what failed there. Strip quotes from.env first: Docker Compose removes the quotes around a value; kubectl create secret keeps them, so SUPABASE_URL arrives as a literal \"https://…\". Every pod then fails readiness with Invalid supabaseUrl and the Service ends up with no endpoints at all. Always set resources.limits.cpu: The worker count follows the pod’s CPU limit. With no limit, a pod on a 64-core node forks 64 workers at ~0.5–1 GB each and is OOMKilled — a crash loop with no obvious cause. Measured on an 8-core node: cpu: \"2\" gives two workers, cpu: 500m gives one. Probe liveness and readiness separately: Liveness on /api/health decides restarts; readiness on /api/health/ready decides routing. A pool that probes only liveness keeps sending traffic to pods that cannot reach the database. No readiness probe on analytics pods: APP_ROLE=analytics answers readiness 503 for ever, and Kubernetes gates rollout progress on readiness — so a new pod never becomes Ready, the old one is never retired, and kubectl rollout status hangs on “1 old replicas are pending termination”. Exclude those pods from the Service by label instead, as the shipped manifest does. Add what Compose was defaulting for you: docker-compose.yml fills a dozen values with $ {VAR:-default} and Kubernetes has no equivalent, so a Secret built from that.env is missing them and the pod stops with couldn't find key … in Secret. Three matter: BI_CRON_TOKEN (the CronJob), INTERNAL_RUN_SECRET (the JS sandbox, which Compose defaulted to the service-role key) and LAKEHOUSE_CATALOG_PASSWORD (the catalog, which Compose defaulted to change-me). Optional services get their own pods: deploy/k8s/app/services.yaml covers the Office renderer, the JS sandbox and the lakehouse catalog — each its own Deployment and Service, found by the same name the app uses under Compose. The catalog is a StatefulSet with a volume rather than a Deployment, because it holds the one part of the lakehouse that cannot be rebuilt from object storage; in production prefer a managed Postgres. The notebook runtime is separate again, in deploy/k8s/notebooks/. Hardened by default: The image drops to a non-root user, and both app Deployments run runAsNonRoot with a read-only root filesystem and all capabilities dropped — /tmp is an emptyDir because the lakehouse engine spills there. They run as their own ServiceAccount with its Kubernetes API token mounted, because sandboxes and per-run Spark clusters are the app calling the API; it may act only in the sandbox and Spark namespaces, and no other workload mounts a token. The JS sandbox, which runs user-supplied code, adds a NetworkPolicy denying it egress outright (your CNI has to enforce policy — Docker Desktop’s default does not). Monitoring shows one pod, not the fleet: Observability → Monitoring reports the replica that answered — the page names it, and on Kubernetes that name is the pod. For fleet-wide numbers use your cluster metrics; this page is for looking at one instance and at what is down."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "",
+  "heading": "Moving out of AgentSwarms",
+  "text": "Take every piece of your data and configuration out of AgentSwarms, step by step: what you own and where it is, how encryption affects each part, the backup, the lakehouse in open formats, datasets, definitions, conversations, checking the copy, and deleting what is left. Part of the Install & deploy guide. AgentSwarms runs on infrastructure you control and keeps your data there in standard formats: Postgres for the application, Parquet files in your own bucket for the lakehouse. Moving out is copying them, plus the keys that open what the app encrypted. This page goes through every part, says where in the app to find each detail, and is plain about what does not come out on its own today. To move AgentSwarms itself to another machine, region or cloud, follow the same backup (step 3), bring the same secrets (step 1), and restore on the new install with npm run restore. Everything opens there, encrypted parts included."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "prereqs",
+  "heading": "Before you begin",
+  "text": "The server's operator: access to the machine or cluster, and to where its secrets are kept (.env, the Kubernetes Secret, or your secret manager). Credentials for the application database (a Postgres connection string, or the hosted project's database password) and for the lakehouse bucket and catalog. A superadmin account in the app, for the settings and exports below. Room for the copy: the backup holds every lakehouse file, so plan for the size of your lake bucket."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "what-you-own",
+  "heading": "What you own, and where it is",
+  "text": "What Where it is Format How it comes out: The application: agents, swarms, dashboards, pipelines, semantic models, notebooks, settings, every dataset's rows, knowledge-base text, histories — Your Postgres (the self-hosted database, or the hosted project you own) — Postgres tables — npm run backup (pg_dump); definitions also through the exports in step 6. Lakehouse tables — Parquet files in your bucket, and a DuckLake catalog in a Postgres you run — Parquet; DuckLake catalog — npm run backup; or read in place with DuckDB, published to Iceberg, or shared with Delta Sharing (step 4). Files: documents chat generated, Parquet copies of datasets, profile pictures — The file storage service (its volume, or its S3 bucket on AWS and Kubernetes) — Files; documents and dataset copies encrypted by the app — Copied by hand: npm run backup does not include it (step 3). ML model artifacts — The lake bucket, under ml-artifacts/ — Files — With the lake in npm run backup; one model at a time as an MLflow model (step 6). Search vectors for knowledge bases — The vector store — Vectors — Not moved: they are rebuilt from the knowledge-base text. Secrets: the encryption secret, signing secret, service keys — Your.env, Kubernetes Secret or secret manager — Values only you hold — You copy them; the backup lists their names and never their values."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "encryption",
+  "heading": "How encryption affects moving",
+  "text": "Two kinds of encryption protect your data, and they behave differently when you move. Keys & encryption explains both from the beginning."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "storage-encryption",
+  "heading": "Encryption by the storage",
+  "text": "Dataset rows, knowledge-base text, notebooks and lakehouse files are protected by the storage that holds them: the database's disk encryption, and the bucket's own encryption (AWS S3 and Cloud Storage encrypt every object; the bundled SeaweedFS and MinIO do not unless you configure them). It is transparent: anyone you give the database or the bucket to reads them with ordinary tools. Nothing extra is needed to take them with you. One thing to know: when lakehouse files are encrypted in the bucket with a key in your KMS, the store decrypts them as they are read, so the files in a backup are plain Parquet. Keep the backup somewhere as safe as the bucket. Restored files take the new bucket's own default encryption."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "app-encryption",
+  "heading": "Encryption by the app",
+  "text": "Some things are encrypted by AgentSwarms itself (AES-256-GCM) before they are stored, each user's under that user's own key: credentials and connections, Agent Chat history, swarm chats, AI Analyst threads, what agents remember, model-call and swarm-run traces, approval and notification text, documents chat generated and the Parquet copies of datasets. Every user key is locked by the deployment key, which comes from PROVIDER_CREDS_SECRET, or from a data key in your KMS; a customer key, if you made one, sits in between. Admin → IAM → Settings → Credential encryption key: which key protects what the app encrypted, and how many values it holds. The fingerprint is masked here. You are What the app-encrypted parts need: Moving AgentSwarms to a new server or cloud — The same PROVIDER_CREDS_SECRET (and PROVIDER_CREDS_SECRET_OLD if a rotation is half done), or access to the same KMS key; customer keys' KMS grants still in place. Then everything opens as it was. Leaving AgentSwarms — They open only in an AgentSwarms install with that key. Take out what you need while yours still runs (step 7). Credentials you enter again wherever you go. Making data unreadable on purpose — Erase a user's key, or destroy a customer key, under Admin → IAM → Settings → Customer keys: what it locked is unreadable at once. A copy of the database made before still opens with the key it was made under, unless the key is deleted in the customer's own KMS. Without PROVIDER_CREDS_SECRET (or the KMS key), nothing the app encrypted can be read again, by anyone, and no copy of the key exists anywhere else. Copy it to your secret manager before you start, and keep it apart from the backup. PROVENANCE_SIGNING_SECRET is the other one to keep: it proves that every Answer Passport is genuine."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-secrets",
+  "heading": "1. Copy the secrets, and see what protects what",
+  "text": "1. Open Admin → IAM → Settings → Credential encryption key. Key provider says whether the deployment key comes from PROVIDER_CREDS_SECRET or a KMS. The counts say how many values are encrypted and whether all are on the current key; if not, Re-encrypt to current key first, so you carry one key, not two. 2. Look at Customer keys, just below. Any customer key held in a customer's own KMS keeps that customer's data readable only while the app may use it. Agree with them how it moves. 3. Copy the secrets the backup will name. From.env (on Kubernetes, the agentswarms-bootstrap Secret) into your secret manager: PROVIDER_CREDS_SECRET, PROVIDER_CREDS_SECRET_OLD if set, PROVENANCE_SIGNING_SECRET, and the lakehouse catalog URL and bucket keys. Never into chat, tickets or git."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-retention",
+  "heading": "2. Keep history from expiring while you move",
+  "text": "Traces and runs, query history and Agent Chat history are kept 7 days unless chosen otherwise, and the audit log 30. Under Admin → IAM → Settings → Data retention, lengthen what you mean to take, and on each agent its chat history, before you start. Shortening a window deletes what falls outside it, and it asks first."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-backup",
+  "heading": "3. Take the full backup, and copy the file storage",
+  "text": "On the server, from the AgentSwarms folder: In backups/<timestamp>/ What it is: supabase.dump (or supabase-schema.sql and supabase-data.sql) — The application database. lakehouse-catalog.dump — The lakehouse catalog, which knows which files make up each table. lake/ and lake-objects.json — Every lakehouse file, byte for byte. SECRETS-REQUIRED.txt — The names of the secrets to bring, never their values. manifest.json — What was taken, and what was skipped and why. Read manifest.json: with no database credential the database step is skipped, said there, and the run still succeeds. The backup checks that every file the catalog names is in the bucket. --lake-mirror copies only new files into one standing mirror, for a large lake. Documents chat generated, the Parquet copies of datasets and profile pictures live in the file storage service, which npm run backup does not copy. Copy it yourself: on a self-hosted install, the storage service's volume in Supabase's own stack (supabase-docker/docker, its storage volume); on AWS and Kubernetes, the storage bucket, with your cloud's copy tool; on a hosted project, through its Storage page. The generated documents are the part that cannot be made again; dataset copies are rebuilt from the database, and are encrypted by the app (see above)."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-lakehouse",
+  "heading": "4. Take the lakehouse in an open format",
+  "text": "The backup already holds every Parquet file and the catalog. To use the tables elsewhere, pick what suits where you are going: Route Where What you get: Read it in place with DuckDB — Any machine with DuckDB 1.5 and the catalog and bucket credentials — Every table, at any snapshot, as the app sees them (below). Publish to Iceberg — Lakehouse → Iceberg: register your Iceberg REST catalog; then on a table, Publish to Iceberg — A copy as an Iceberg table (format v2 or v3) that Spark, Trino and other engines read. Share over Delta Sharing — Lakehouse → Shares → New share; add tables; mint a recipient token; Copy profile or Download.share — A recipient reads a governed snapshot with any Delta Sharing client. Download a query's result — Lakehouse → Query → run it → CSV — The rows that came back: 10,000 by default, at most 100,000. DuckDB reads the lakehouse with the same statement the app runs (see src/utils/lakehouse/core.server.ts), using the catalog connection and bucket keys you copied in step 1. Attach it read-only, and try it on a copy first: Read this way, tables bypass the app's row filters and masks: it is the operator's route, with the operator's credentials. Lakehouse → Shares: tables for any Delta Sharing client."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-datasets",
+  "heading": "5. Take the uploaded datasets",
+  "text": "Every uploaded dataset's rows are in the application database (step 3), as rows you can query with SQL. To take one as a file, query it in the workbench and download the result: local datasets are run again without the display cap, up to 100,000 rows. For a larger one, import it into the lakehouse and take it with step 4. Data Catalog → Workbench: CSV or Excel of a query's result."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-definitions",
+  "heading": "6. Take the definitions",
+  "text": "What Where What you get: Agents — Agents → ⋯ on an agent → Export code — Universal Agent.json, a Dockerfile bundle, or code for LangChain, LangGraph, Strands, CrewAI or AutoGen. Credentials are left out. Swarms — Swarms → Export swarm (in the gallery, and in the builder's menu) — JSON (.swarm.json), or LangGraph, CrewAI, OpenAI Agents SDK or Strands code. Dashboards, semantic models, published notebooks — BI Workspace → Git sync → Export now (superadmin) — One commit to GitHub or GitLab: each dashboard and model as JSON, each notebook as.py and.json. A notebook — Its toolbar → Version → Commit — A.py file (or.ipynb if it came from one) in your repository. ML models and pipelines — A model's Versions tab → Export as an MLflow model; ML → Pipelines → Repository → Save to repo — A zip MLflow loads; pipelines and model settings as JSON in your repository. Ontology — Ontology → Export — YAML, OWL (.ttl) and JSON. Sheets — File → Download as Excel (.xlsx), or Download this sheet as CSV — The workbook, up to 100,000 rows a table sheet. Prompts, skills, ETL pipelines, SQL models, data prep flows, data monitors, BI reports — No export of their own — Rows in the application database (step 3): their definitions are readable with SQL. Agents → ⋯ → Export code: Universal Agent.json is the portable definition."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-conversations",
+  "heading": "7. Take what was said and done",
+  "text": "Agent Chat: each message has Copy, and each generated document has Download. There is no export of a whole conversation. AI Analyst: on an analysis, Export data gives an Excel workbook of every step's result and Save as PDF the write-up. Audit log, traces and runs: a superadmin can stream them as NDJSON from /api/audit/export?stream=audit (or traces, runs) with their bearer token. What the app encrypted in a trace or run stays encrypted in that file. Answer Passports: Traces → a decision → download its JSON. What agents remember has no export."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-check",
+  "heading": "8. Check the copy before you rely on it",
+  "text": "The drill restores into scratch targets and touches nothing live. Then compare a few tables' counts with SELECT count(*) in the Lakehouse, and run Verify integrity under Audit. Restoring for real takes --catalog, --lake and --supabase, each with --yes, in that order after the secrets: secrets, database, catalog, lake."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "step-delete",
+  "heading": "9. Delete what is left, when you are sure",
+  "text": "Settings → Account → Delete account: permanent, after typing DELETE. Each person can delete their own account (above); an administrator can delete users under Admin → IAM → Users. Rows they owned go with them. Lakehouse tables and their files are in your bucket and catalog: drop them from the Lakehouse first, then delete the bucket and the databases you no longer need. To make encrypted data unreadable at once, everywhere including older copies made under that key, destroy a customer key held in the customer's KMS, or delete the KMS key itself. Deleted items wait 30 days in Trash; Empty trash removes them now."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "gaps",
+  "heading": "What does not come out on its own today",
+  "text": "File storage is not in the backup: copy it as step 3 says. No export that decrypts: Agent Chat history, swarm chats, agent memory and traces open only in an AgentSwarms install with your key. No whole-table download: a CSV or Excel file holds at most 100,000 rows; larger tables come out through the backup, DuckDB, Iceberg or Delta Sharing. No export for some definitions: prompts, skills, ETL pipelines, SQL models, data prep flows, data monitors and BI reports are rows in the database dump. Knowledge bases: a document's Download gives the text taken from it, not the original file."
+ },
+ {
+  "route": "/docs/self-hosting/moving-out",
+  "page": "Moving out of AgentSwarms",
+  "id": "checklist",
+  "heading": "Checklist",
+  "text": "Done when: Secrets — PROVIDER_CREDS_SECRET, PROVENANCE_SIGNING_SECRET and the lake credentials are in your secret manager, apart from the backup. Retention — Windows lengthened for what you mean to take. Backup — manifest.json lists the database, the catalog and the lake, none skipped. File storage — The storage volume or bucket copied. Lakehouse — Read back from the copy, or published where it is going. Definitions — Agents, swarms, dashboards and notebooks exported or committed. Conversations — What you need downloaded while the install still runs. Checked — npm run restore --drill passed; counts match. Deleted — Only after all of the above."
  },
  {
   "route": "/docs/self-hosting/operations",

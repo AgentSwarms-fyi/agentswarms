@@ -117,7 +117,7 @@ describe("the wiring around it", () => {
     const made = body.indexOf("const lake = lakeMoment();");
     expect(made).toBeGreaterThan(0);
     expect(body.indexOf("snapshot: lake.snapshot,")).toBeGreaterThan(made);
-    expect(body).toMatch(/incremental: true,\s*lake,\s*\}\);/);
+    expect(body).toMatch(/incremental: true,\s*lake,\s*dashboardId: dash\.id,\s*\}\);/);
     expect(body).toMatch(/documentSkipped,\s*lake,\s*\};/);
   });
 
@@ -126,7 +126,7 @@ describe("the wiring around it", () => {
       "await evaluateAlerts(s.dashboard_id, res.name, res.userId, res.widgets, res.lake);",
     );
     expect(refresh).toContain(
-      "await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake)",
+      "await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake, dashboardId)",
     );
     const exact = refresh.slice(refresh.indexOf("async function exactAlertValue("));
     expect(exact.slice(0, 1500)).toContain(
@@ -215,8 +215,8 @@ describe("a statement that names the live lake", () => {
     const drivers = fs.readFileSync("src/utils/warehouse/drivers.server.ts", "utf8");
     expect(drivers).toMatch(/asOfSnapshot: asOfSnapshot \?\? null,\s*namedLive: "live",/);
     // The moment reaches the lakehouse from every warehouse query.
-    expect(drivers).toContain(
-      "return lakehouseDriverQuery(config, safeSql, cappedRows, opts.log, opts.asOfSnapshot);",
+    expect(drivers).toMatch(
+      /return lakehouseDriverQuery\(\s*config,\s*safeSql,\s*cappedRows,\s*opts\.log,\s*opts\.asOfSnapshot,/,
     );
   });
 });

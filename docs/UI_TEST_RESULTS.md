@@ -15,6 +15,34 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-18 — A dashboard's query performance, and a checked faster version of a widget's SQL
+
+Driven on 8080 in the Browser pane after each hot deploy, at the pane's
+desktop width, first without migration 20261231020000 and then with it, on
+Bike Share Rides (Lakehouse widgets that read parameters), R576 live readings
+(a metric widget) and a new test dashboard, Query performance check, with one
+Lakehouse widget. What each query recorded was read back from the query log
+(read-only), not from the screen alone.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Opening any dashboard after the first deploy | The dashboard | "Something went wrong" (**F1**): the panel's widget list was built early in the page and read the title helper's values before they were set. Now built only while the panel is drawn; a test pins it |
+| Performance, before the migration | Says what is missing | "Not in the database yet: apply migration 20261231020000_query_log_source.sql…" |
+| Refresh, before the migration | Queries still recorded | The editor's three runs and the three live views landed as Dashboard queries, without their widget |
+| Front page footer | Visible | It was laid out under the silk backdrop and could not be seen; it now shows |
+| After the migration: Refresh on Bike Share Rides, then Performance | One line per widget | Where the rides are (2.8 s typical, slowest 5.2 s), Every day (379 ms), Rides by day of the week (356 ms); widgets on the other pages listed as not run |
+| Where the rides are: Query | What ran | The latest run, 480 rows, 337 ms. Its note said the SQL ran "inside the dashboard's aggregation and filters" when only its parameters were filled in (**F2**); it now says which |
+| Its Plan | The Lakehouse plan | Files read 2, rows read 350,880, rows returned 480, 5.2 s |
+| Its Faster version | Tips only | "This widget's SQL reads the dashboard's parameters ({{location}}, {{date_from}}, {{date_to}}, {{rider}}), so a faster version could only be checked at one value of them." |
+| Building a Lakehouse widget with year(ride_date) = 2026 AND month(ride_date) = 3 | A tip before saving | "A filter wraps its column in a function." under the preview |
+| Its Faster version, then Use the faster version | Checked row for row, then used | "Checked. The Lakehouse ran both and compared what they returned. Both returned the same 2 rows, value for value." Rows read 350,400 → 29,760. Use saved a version "Before the faster query for March rides by rider type", put the range in the widget and refreshed it; both runs were recorded with the widget |
+| The message with Undo | Visible | Covered by the widget's own "Refreshed" message (**F3**); it now comes after the refresh and stays 15 s |
+| History → Restore that version | The old SQL back | Restored; the panel then called the latest run "an earlier version of the widget's SQL" |
+| Use again, then Undo | The old SQL back | "March rides by rider type runs its earlier SQL again", re-run; the widget's SQL is the year()/month() one again |
+| A metric widget's Faster version | Tips only | "This widget's query is written by its semantic model, so it is not rewritten here." |
+
+**F1–F3 fixed in the same round.**
+
 ## 2026-12-18 — A query's plan, tips and a checked faster version; query history kept 7 days
 
 Driven on 8080 in the Browser pane after each hot deploy, at the pane's

@@ -250,11 +250,13 @@ describe("the editor's Refresh all", () => {
     expect(pin).toBeGreaterThan(0);
     // Before the loop: one moment for the refresh, not one per widget.
     expect(pin).toBeLessThan(loop);
-    expect(body).toContain('await runSql(w.source ?? { kind: "local" }, w.sql!, lake);');
+    expect(body).toContain('await runSql(w.source ?? { kind: "local" }, w.sql!, lake, w.id);');
   });
 
   it("hands the moment to a warehouse query", () => {
-    expect(src).toContain("async (source: BiWidgetSource, rawSql: string, lake?: LakePin)");
-    expect(src).toContain("return runWarehouseQuery(token, source.connection_id, sql, lake);");
+    expect(src).toMatch(/source: BiWidgetSource,\s*rawSql: string,\s*lake\?: LakePin,/);
+    expect(src).toContain(
+      "return runWarehouseQuery(token, source.connection_id, sql, lake, forWidget);",
+    );
   });
 });

@@ -118,6 +118,27 @@ function SelfHostingPage() {
               },
             ],
           },
+          {
+            title: "Move",
+            body: "Take everything out, to another install or away, with the keys that open it.",
+            links: [
+              {
+                to: "/docs/self-hosting/moving-out",
+                hash: "what-you-own",
+                label: "See what you own, and where it is",
+              },
+              {
+                to: "/docs/self-hosting/moving-out",
+                hash: "encryption",
+                label: "Know what the keys mean for moving",
+              },
+              {
+                to: "/docs/self-hosting/moving-out",
+                hash: "steps",
+                label: "Move out, step by step",
+              },
+            ],
+          },
         ]}
       />
 

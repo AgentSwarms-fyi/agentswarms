@@ -7727,6 +7727,9 @@ export type Database = {
           cost_basis: string | null;
           ai_cost_usd: number | null;
           created_at: string;
+          // 20261231020000: what it ran for (a dashboard, and the widget on it)
+          source_id: string | null;
+          source_item: string | null;
         };
         Insert: {
           id?: string;
@@ -7747,6 +7750,8 @@ export type Database = {
           cost_basis?: string | null;
           ai_cost_usd?: number | null;
           created_at?: string;
+          source_id?: string | null;
+          source_item?: string | null;
         };
         Update: {
           id?: string;
@@ -7767,6 +7772,8 @@ export type Database = {
           cost_basis?: string | null;
           ai_cost_usd?: number | null;
           created_at?: string;
+          source_id?: string | null;
+          source_item?: string | null;
         };
         Relationships: [];
       };
@@ -9982,6 +9989,21 @@ export type Database = {
           cost_usd: number;
           ai_cost_usd: number;
           duration_ms: number;
+        }[];
+      };
+      // 20261231020000: one dashboard's queries over a window, by widget.
+      query_log_by_source: {
+        Args: { p_source: string; p_since: string };
+        Returns: {
+          item: string | null;
+          queries: number;
+          failed: number;
+          typical_ms: number | null;
+          slowest_ms: number | null;
+          bytes_scanned: number;
+          cost_usd: number;
+          latest_id: string;
+          latest_at: string;
         }[];
       };
       purge_expired_trash: {

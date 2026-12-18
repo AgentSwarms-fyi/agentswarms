@@ -9,6 +9,7 @@ import { ResultValue } from "@/components/data/ResultValue";
 import type { BiColumnFormat, ChartSpec } from "@/lib/biAgent";
 import { keepsWhole, readsAsRatios, wholeColumns, wholeText } from "@/lib/biColumnKinds";
 import { queryNotAdditive } from "@/lib/biQueryColumns";
+import { adviseQuery, notableAdvice } from "@/lib/queryAdvice";
 
 export function BiBuildPreview({
   chartSpec,
@@ -16,6 +17,7 @@ export function BiBuildPreview({
   preview,
   colFormats,
   sql,
+  engine,
 }: {
   chartSpec: ChartSpec | null;
   chartType: string;
@@ -23,10 +25,29 @@ export function BiBuildPreview({
   colFormats: Record<string, BiColumnFormat>;
   /** The query being built, read for its averages as the dashboard will read it (R573). */
   sql?: string;
+  /** What will run it, for the tips: "browser", or the connection's provider. */
+  engine?: string;
 }) {
   const queryColumns = useMemo(
     () => queryNotAdditive(sql, preview.columns),
     [sql, preview.columns],
+  );
+  // Query history's tips, read before the widget is saved: what would make
+  // its query read more than it needs, every time the dashboard refreshes.
+  const tips = useMemo(
+    () =>
+      sql?.trim()
+        ? notableAdvice(
+            adviseQuery({
+              sql,
+              engine: engine ?? "browser",
+              rowCount: preview.rows.length,
+              durationMs: null,
+              bytesScanned: null,
+            }),
+          )
+        : [],
+    [sql, engine, preview.rows.length],
   );
   // A Percent column of ratios prints 14%, as the table does (R512).
   const formatFor = (c: string): BiColumnFormat | undefined => {
@@ -40,48 +61,60 @@ export function BiBuildPreview({
   const formatCell = (c: string) => (n: number) =>
     whole.has(c) && keepsWhole(colFormats[c]) ? wholeText(n) : fmtBiValue(n, formatFor(c));
   return (
-    <div className="rounded-lg border border-border/60 bg-card p-2">
-      {chartSpec && chartSpec.type !== "table" ? (
-        <BiChartRender chart={chartSpec} rows={preview.rows} queryColumns={queryColumns} />
-      ) : chartType === "table" ? (
-        // The real table, so cell styles show as they will on the dashboard.
-        <div className="h-56">
-          <WidgetDataTable
-            columns={preview.columns}
-            rows={preview.rows}
-            columnFormats={colFormats}
-            totals={chartSpec?.type === "table" ? chartSpec.totals !== false : true}
-            queryColumns={queryColumns}
-          />
-        </div>
-      ) : (
-        <div className="max-h-48 overflow-auto rounded border border-border/50">
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                {preview.columns.map((c) => (
-                  <th
-                    key={c}
-                    className="sticky top-0 bg-muted px-2 py-1 text-[9px] font-medium uppercase tracking-wider text-muted-foreground"
-                  >
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {preview.rows.slice(0, 20).map((row, i) => (
-                <tr key={i} className="border-t border-border/40">
+    <div className="space-y-1.5">
+      <div className="rounded-lg border border-border/60 bg-card p-2">
+        {chartSpec && chartSpec.type !== "table" ? (
+          <BiChartRender chart={chartSpec} rows={preview.rows} queryColumns={queryColumns} />
+        ) : chartType === "table" ? (
+          // The real table, so cell styles show as they will on the dashboard.
+          <div className="h-56">
+            <WidgetDataTable
+              columns={preview.columns}
+              rows={preview.rows}
+              columnFormats={colFormats}
+              totals={chartSpec?.type === "table" ? chartSpec.totals !== false : true}
+              queryColumns={queryColumns}
+            />
+          </div>
+        ) : (
+          <div className="max-h-48 overflow-auto rounded border border-border/50">
+            <table className="w-full text-left">
+              <thead>
+                <tr>
                   {preview.columns.map((c) => (
-                    <td key={c} className="px-2 py-1 font-mono text-[10px]">
-                      <ResultValue value={row[c]} formatNumber={formatCell(c)} />
-                    </td>
+                    <th
+                      key={c}
+                      className="sticky top-0 bg-muted px-2 py-1 text-[9px] font-medium uppercase tracking-wider text-muted-foreground"
+                    >
+                      {c}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {preview.rows.slice(0, 20).map((row, i) => (
+                  <tr key={i} className="border-t border-border/40">
+                    {preview.columns.map((c) => (
+                      <td key={c} className="px-2 py-1 font-mono text-[10px]">
+                        <ResultValue value={row[c]} formatNumber={formatCell(c)} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      {tips.length > 0 && (
+        <ul aria-label="Tips for this query" className="space-y-0.5">
+          {tips.slice(0, 2).map((t) => (
+            <li key={t.id} className="text-[11px] text-muted-foreground">
+              <span className="font-medium text-amber-800 dark:text-amber-300">{t.title}.</span>{" "}
+              {t.detail}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

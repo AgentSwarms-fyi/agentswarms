@@ -114,7 +114,7 @@ function DataPage() {
           },
           {
             title: "Query it",
-            body: "SQL in the browser or on the server, and every query kept.",
+            body: "SQL in the browser or on the server, every query kept, and the slow ones made faster.",
             links: [
               {
                 to: "/docs/data/workbench",
@@ -127,6 +127,11 @@ function DataPage() {
                 label: "Know which engine runs it",
               },
               { to: "/docs/data/workbench", hash: "query-history", label: "Find a query you ran" },
+              {
+                to: "/docs/data/query-performance",
+                hash: "find",
+                label: "Find and speed up slow or costly queries",
+              },
               { to: "/docs/data", hash: "troubleshooting", label: "Fix a problem" },
             ],
           },

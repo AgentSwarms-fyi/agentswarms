@@ -131,10 +131,12 @@ export function adviseQuery(input: AdviceInput): Advice[] {
     let found = false;
     while ((m = star.exec(s))) {
       // EXISTS (SELECT * …) reads no column at all.
-      if (!/exists\s*\(\s*$/.test(s.slice(0, m.index))) {
-        found = true;
-        break;
-      }
+      if (/exists\s*\(\s*$/.test(s.slice(0, m.index))) continue;
+      // SELECT * FROM (…) reads only what the subquery selects: the
+      // dashboard's own wrapper around a widget's SQL is written so.
+      if (/^\s+from\s*\(/.test(s.slice(m.index + m[0].length))) continue;
+      found = true;
+      break;
     }
     if (found) {
       out.push({

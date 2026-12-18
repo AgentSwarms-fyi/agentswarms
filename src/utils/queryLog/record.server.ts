@@ -13,19 +13,29 @@ import {
   isStoppedStatus,
   queryLogRow,
   scanPricesFrom,
+  withoutSource,
   type QueryRun,
 } from "@/lib/queryLog";
 
-export type { QueryRun };
+export type { QueryRun, QuerySource } from "@/lib/queryLog";
 
 export function recordQueryRun(run: QueryRun): void {
   // A query nobody is attached to (a catalog crawl, a connection test) is
   // housekeeping, not anyone's history.
   if (!run.userId) return;
   try {
-    const row = queryLogRow(run);
+    let row = queryLogRow(run);
     const insert = (r: typeof row) => Promise.resolve(supabaseAdmin.from("query_log").insert(r));
     void insert(row)
+      .then(({ error }) => {
+        // A database without migration 20261231020000 has no source columns:
+        // the row lands without what it ran for, as it did before.
+        if (error && "source_id" in row && missingSourceColumns(error)) {
+          row = withoutSource(row);
+          return insert(row);
+        }
+        return { error };
+      })
       .then(({ error }) => {
         // 23514: a database without migration 20261221010000 knows only ok
         // and error. A stopped statement is still a record worth keeping.
@@ -43,6 +53,17 @@ export function recordQueryRun(run: QueryRun): void {
   } catch (e) {
     console.warn("[query-log] not recorded:", (e as Error)?.message ?? e);
   }
+}
+
+/**
+ * Whether an insert was refused for naming the source columns: PostgREST's
+ * "could not find the column" (PGRST204) or Postgres's undefined column.
+ */
+export function missingSourceColumns(error: { code?: string; message?: string }): boolean {
+  return (
+    (error.code === "PGRST204" || error.code === "42703") &&
+    /source_(id|item)/.test(error.message ?? "")
+  );
 }
 
 /** The cost of a query that read `bytes` on `engine`, at this server's prices. */

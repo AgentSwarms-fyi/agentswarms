@@ -21,6 +21,7 @@ import {
   type SemanticSource,
   type SqlDialect,
 } from "@/lib/semanticLayer";
+import type { QuerySource } from "@/lib/queryLog";
 import { runLocalSqlForUser } from "@/utils/bi/refresh.server";
 import { loadWarehouseConnection } from "@/utils/warehouse/connections.server";
 import { executeWarehouseQuery } from "@/utils/warehouse/drivers.server";
@@ -154,6 +155,8 @@ export async function runSemanticQuery(opts: {
    * the lakehouse agrees with the widgets beside it. Unset: the lake as it is.
    */
   lake?: LakeMoment;
+  /** What the query ran for, for the query log: a dashboard widget. */
+  log?: { source?: QuerySource };
 }): Promise<SemanticResult> {
   const loaded = await loadSemanticModel(opts.sb, opts.query.model, {
     requesterId: opts.userId,
@@ -246,7 +249,7 @@ export async function runSemanticQuery(opts: {
       opts.lake && conn.config.provider === "lakehouse" ? await opts.lake.snapshot() : null;
     const res = await executeWarehouseQuery(conn.config, compiled.sql, plan.fetch, {
       userId: ownerId,
-      log: { via: "metric", connection: conn },
+      log: { via: "metric", connection: conn, source: opts.log?.source },
       ...(asOf ? { asOfSnapshot: asOf } : {}),
     });
     const cut = semanticTrim(res.rows, plan.cap);
@@ -269,7 +272,10 @@ export async function runSemanticQuery(opts: {
   // columns, both of which DuckDB rejects outright.
   const { localEngineName } = await import("@/utils/data/localEngine.server");
   const compiled = compileSemanticQuery(model, query, { dialect: await localEngineName() });
-  const res = await runLocalSqlForUser(ownerId, compiled.sql, { via: "metric" });
+  const res = await runLocalSqlForUser(ownerId, compiled.sql, {
+    via: "metric",
+    source: opts.log?.source,
+  });
   const cut = semanticTrim(res.rows, plan.cap);
   return {
     model: model.name,

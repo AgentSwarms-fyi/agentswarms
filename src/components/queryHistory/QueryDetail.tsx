@@ -46,16 +46,37 @@ export type DetailRow = {
 
 type Tab = "query" | "plan" | "faster";
 
+/**
+ * A dashboard widget's query, opened from the dashboard's Query performance
+ * panel. The logged statement is what ran (often the widget's SQL inside the
+ * dashboard's aggregation and filters); the faster version is of the
+ * widget's own SQL, so it can replace it.
+ */
+export type WidgetFaster = {
+  /** The widget's own SQL: what the tips read, and what a faster version replaces. */
+  sql: string;
+  /** Why it is not rewritten here (a semantic model's query, parameters), or null. */
+  blocked: string | null;
+  ask: () => Promise<
+    { ok: true; suggestion: Suggestion; plan: QueryPlan | null } | { ok: false; error: string }
+  >;
+  /** Replace the widget's SQL with a checked faster version. */
+  use: (sql: string) => Promise<void>;
+};
+
 export function QueryDetail({
   row,
   queryTab,
   onOpenSql,
+  widget,
 }: {
   row: DetailRow;
   /** The Query tab: the statement, its figures and its buttons, as drawn by the page. */
   queryTab: ReactNode;
   /** Open a statement in the workbench on the source this query ran on; null where it can't. */
   onOpenSql: ((sql: string) => void) | null;
+  /** Set when the query is a dashboard widget's: the faster version is of its own SQL. */
+  widget?: WidgetFaster;
 }) {
   const [tab, setTab] = useState<Tab>("query");
   const [plan, setPlan] = useState<QueryPlan | null>(null);
@@ -71,10 +92,12 @@ export function QueryDetail({
   const keepCheckFn = useServerFn(keepBrowserCheck);
 
   const route = useMemo(() => planRoute(row), [row]);
+  const widgetMode = Boolean(widget);
   const advice = useMemo(
     () =>
       adviseQuery({
-        sql: row.sql,
+        // A metric widget has no SQL of its own: the tips read what ran.
+        sql: widget?.sql || row.sql,
         engine: row.engine,
         rowCount: row.row_count,
         durationMs: row.duration_ms,
@@ -82,7 +105,7 @@ export function QueryDetail({
         plan: plan?.plan ?? null,
         figures: plan?.figures ?? null,
       }),
-    [row, plan],
+    [row, plan, widget?.sql],
   );
 
   // What was asked for before, kept with the query.
@@ -103,12 +126,16 @@ export function QueryDetail({
             at: data.explained_at,
           });
         }
-        if (data.suggestion) setSuggestion(data.suggestion as unknown as Suggestion);
+        // A widget's faster version is of its own SQL, asked for in its
+        // panel; the one kept here is of the logged statement.
+        if (data.suggestion && !widgetMode) {
+          setSuggestion(data.suggestion as unknown as Suggestion);
+        }
       });
     return () => {
       live = false;
     };
-  }, [row.id]);
+  }, [row.id, widgetMode]);
 
   /** The plan, read in the browser for a query that ran there. */
   const browserPlan = async (sql: string) => {
@@ -205,6 +232,12 @@ export function QueryDetail({
     setSuggestBusy(true);
     setSuggestError(null);
     try {
+      if (widget) {
+        const asked = await widget.ask();
+        if (!asked.ok) throw new Error(asked.error);
+        setSuggestion(asked.suggestion);
+        return;
+      }
       const res = await suggestFn({ data: { id: row.id } });
       if (!res.ok) throw new Error(res.error);
       if (res.plan) setPlan(res.plan);
@@ -288,7 +321,9 @@ export function QueryDetail({
         <TipList advice={advice} measured={Boolean(plan)} />
         <section aria-label="A faster version" className="space-y-2">
           <h4 className="text-xs font-semibold text-foreground">A faster version</h4>
-          {!isReadStatement(row.sql) ? (
+          {widget?.blocked ? (
+            <p className="max-w-3xl text-xs text-muted-foreground">{widget.blocked}</p>
+          ) : !isReadStatement(widget?.sql || row.sql) ? (
             <p className="text-xs text-muted-foreground">
               Faster versions are suggested for reads. This statement changes data, so it is not
               rewritten.
@@ -296,8 +331,9 @@ export function QueryDetail({
           ) : (
             <>
               <p className="max-w-3xl text-xs text-muted-foreground">
-                Your default model rewrites the statement to read less without changing its answer,
-                and the rewrite is checked on {engineLabel(row.engine)} before you see it.
+                {widget
+                  ? "Your default model rewrites this widget's SQL to read less, and both are run and every row compared before you see it. One that returns the same rows can replace the widget's SQL."
+                  : `Your default model rewrites the statement to read less without changing its answer, and the rewrite is checked on ${engineLabel(row.engine)} before you see it.`}
               </p>
               <Button
                 size="sm"
@@ -321,7 +357,13 @@ export function QueryDetail({
           )}
           {suggestError && <Problem>{suggestError}</Problem>}
           {suggestion && (
-            <SuggestionView s={suggestion} onCopy={copy} onOpen={onOpenSql} engine={row.engine} />
+            <SuggestionView
+              s={suggestion}
+              onCopy={copy}
+              onOpen={widget ? null : onOpenSql}
+              onUse={widget?.use ?? null}
+              engine={row.engine}
+            />
           )}
         </section>
       </TabsContent>
@@ -427,6 +469,9 @@ function TipList({ advice, measured }: { advice: Advice[]; measured: boolean }) 
   );
 }
 
+const sameRowsWords = (n: number | null | undefined) =>
+  n === 1 ? "row" : `${(n ?? 0).toLocaleString("en-US")} rows`;
+
 function CheckLine({ check }: { check: RewriteCheck }) {
   if (check.status === "failed") {
     return (
@@ -437,6 +482,13 @@ function CheckLine({ check }: { check: RewriteCheck }) {
   }
   if (check.status === "unchecked" || check.status === "browser") {
     return <p className="text-xs text-muted-foreground">{check.how}</p>;
+  }
+  if (check.same_results === false) {
+    return (
+      <Problem>
+        It does not return the widget&apos;s answer. {check.results_note} Do not use it as it is.
+      </Problem>
+    );
   }
   if (check.same_rows === false) {
     return (
@@ -454,9 +506,18 @@ function CheckLine({ check }: { check: RewriteCheck }) {
         <Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
           Checked. {check.how}
-          {check.same_rows ? " Both returned the same number of rows." : ""}
+          {check.same_results === true
+            ? ` Both returned the same ${sameRowsWords(check.compared_rows)}, value for value.`
+            : check.same_rows
+              ? " Both returned the same number of rows."
+              : ""}
         </span>
       </p>
+      {check.same_results === null && check.results_note && (
+        <p className="text-xs text-muted-foreground">
+          Not compared row for row: {check.results_note}
+        </p>
+      )}
       {changes.length > 0 && (
         <table className="text-xs" aria-label="Before and after">
           <thead>
@@ -494,12 +555,16 @@ function SuggestionView({
   engine,
   onCopy,
   onOpen,
+  onUse,
 }: {
   s: Suggestion;
   engine: string;
   onCopy: (sql: string) => void;
   onOpen: ((sql: string) => void) | null;
+  /** Replace a widget's SQL with it; offered only when every row matched. */
+  onUse: ((sql: string) => Promise<void>) | null;
 }) {
+  const [using, setUsing] = useState<"idle" | "busy" | "done">("idle");
   const footer = (
     <p className="text-[11px] text-muted-foreground">
       Suggested by {s.model}
@@ -515,7 +580,21 @@ function SuggestionView({
       </div>
     );
   }
-  const usable = s.check?.status !== "failed" && s.check?.same_rows !== false;
+  const usable =
+    s.check?.status !== "failed" && s.check?.same_rows !== false && s.check?.same_results !== false;
+  // Only an answer shown to be the same, row for row, replaces a widget's SQL.
+  const canUse = Boolean(onUse) && s.check?.status === "passed" && s.check.same_results === true;
+  const use = async () => {
+    if (!onUse || !s.sql) return;
+    setUsing("busy");
+    try {
+      await onUse(s.sql);
+      setUsing("done");
+    } catch (e) {
+      setUsing("idle");
+      reportFailure("use the faster version", e);
+    }
+  };
   return (
     <div className="space-y-2 rounded-md border bg-background px-3 py-2">
       {s.check && <CheckLine check={s.check} />}
@@ -540,6 +619,21 @@ function SuggestionView({
       )}
       {s.note && <p className="max-w-4xl text-xs text-muted-foreground">{s.note}</p>}
       <div className="flex flex-wrap items-center gap-2">
+        {canUse && (
+          <Button
+            size="sm"
+            className="h-7 text-xs"
+            disabled={using !== "idle"}
+            onClick={() => void use()}
+          >
+            {using === "busy" ? (
+              <Loader2 aria-hidden className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check aria-hidden className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            {using === "done" ? "In use" : "Use the faster version"}
+          </Button>
+        )}
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onCopy(s.sql!)}>
           <Copy aria-hidden className="mr-1.5 h-3.5 w-3.5" />
           Copy SQL
@@ -557,8 +651,11 @@ function SuggestionView({
         )}
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Compare its answer with the original&apos;s on {engineLabel(engine)} before you switch to
-        it.
+        {canUse
+          ? "Using it saves a version of the dashboard first, so History can bring the old SQL back."
+          : onUse
+            ? "It can replace the widget's SQL once a check shows it returns the same rows."
+            : `Compare its answer with the original's on ${engineLabel(engine)} before you switch to it.`}
       </p>
       {footer}
     </div>

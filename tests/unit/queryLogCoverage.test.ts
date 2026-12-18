@@ -36,7 +36,9 @@ describe("every query run for somebody says what it was for", () => {
     expect(calls.length).toBeGreaterThan(15);
     for (const c of calls) {
       if (!/userId/.test(c.text)) continue; // housekeeping: nobody's history
-      expect(c.text, c.at).toMatch(/log:\s*\{\s*via:\s*"[a-z_]+"/);
+      // `log: { via: "…" }`, or a choice of two such (the editor's run of a
+      // dashboard widget is a dashboard query, else a workbench one).
+      expect(c.text, c.at).toMatch(/log:\s*(?:\w+\s*\?\s*)?\{\s*via:\s*"[a-z_]+"/);
     }
     // A search of the whole source tree: on a cold disk it has taken 38 s.
   }, 60_000);
@@ -44,7 +46,8 @@ describe("every query run for somebody says what it was for", () => {
   it("every run on the server's local engine says why", () => {
     const calls = callsOf("runLocalSqlForUser");
     expect(calls.length).toBeGreaterThanOrEqual(5);
-    for (const c of calls) expect(c.text, c.at).toMatch(/\{\s*via:\s*"[a-z_]+"\s*\}/);
+    // `{ via: "…" }`, perhaps with the dashboard widget it ran for beside it.
+    for (const c of calls) expect(c.text, c.at).toMatch(/\{\s*via:\s*"[a-z_]+"\s*[,}]/);
   }, 60_000);
 });
 
@@ -63,7 +66,11 @@ describe("every path that runs a query records it", () => {
 
   it("records a lakehouse query once: the seam leaves it to the lakehouse", () => {
     const seam = rd("src/utils/warehouse/drivers.server.ts");
-    expect(seam).toMatch(/if \(!opts\.userId \|\| config\.provider === "lakehouse"\) return;/);
+    // …and a check run outside the history (a faster version compared) is
+    // recorded by neither.
+    expect(seam).toMatch(
+      /if \(!opts\.userId \|\| opts\.notInHistory \|\| config\.provider === "lakehouse"\) return;/,
+    );
   });
 
   it("does not count an answer served from the lakehouse cache as a query", () => {
@@ -72,7 +79,9 @@ describe("every path that runs a query records it", () => {
       core.indexOf("const record = ("),
       core.indexOf("auditEvent({", core.indexOf("const record = (")),
     );
-    expect(record).toMatch(/if \(!extra\?\.cached\) \{\s*recordQueryRun\(/);
+    expect(record).toMatch(
+      /if \(!extra\?\.cached && !opts\?\.log\?\.notInHistory\) \{\s*recordQueryRun\(/,
+    );
   });
 
   it("the workbench tells the server what it ran in the browser, and finds an object-store run again", () => {

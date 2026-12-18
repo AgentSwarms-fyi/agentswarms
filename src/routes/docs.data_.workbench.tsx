@@ -419,8 +419,17 @@ ORDER  BY 1;`}</Code>
         data monitors, metrics, sheets and data prep that ran one on your behalf. Each says what it
         was for, which engine and connection ran it, how long it took, how many rows came back, how
         much data the engine read where it says, and what it cost. Open one to see the plan its
-        engine chose and a faster version of it.
+        engine chose and a faster version of it.{" "}
+        <DocLink to="/docs/data/query-performance">Query monitoring and optimisation</DocLink> walks
+        through using it to find and fix slow or costly queries.
       </P>
+      <Shot
+        src="/docs-shots/data/query-history.png"
+        alt="Data engineering, Query history: Kept 7 days; totals of 1,959 queries, 267 failed, data read, warehouse cost, AI in SQL and time running; the period, source, engine and order filters, Failed only and Search the SQL; then the newest queries with when, what for, engine, SQL, rows and time, one with the tip A filter wraps its column in a function under its SQL"
+        width={716}
+        height={716}
+        caption="Query history: the period's totals, the filters, and every query."
+      />
       <H3 id="query-history-filters">Filters and order</H3>
       <P>
         Every choice is kept in the page&apos;s address, so a filtered view can be bookmarked or
@@ -512,6 +521,13 @@ ORDER  BY 1;`}</Code>
         100.
       </P>
       <H3 id="query-history-plan">The plan</H3>
+      <Shot
+        src="/docs-shots/data/query-history-plan.png"
+        alt="A Lakehouse query opened on its Plan tab: files read 1, rows read 350,400, rows returned 29,760, time measured 561 ms, then the engine's profile of the statement and Read it again"
+        width={692}
+        height={520}
+        caption="A plan read on the Lakehouse: a year of rows read to return one month."
+      />
       <P>
         The <strong>Plan</strong> tab says what it will do before you press{" "}
         <strong>Show the plan</strong>, because engines differ: some run the statement again to
@@ -626,6 +642,13 @@ ORDER  BY 1;`}</Code>
         height={616}
         caption="A checked faster version: the same rows returned, a twelfth of the rows read."
       />
+      <P>
+        A dashboard&apos;s queries also say which dashboard and widget they ran for. The
+        dashboard&apos;s own{" "}
+        <DocLink to="/docs/bi/building#query-performance">Query performance</DocLink> panel lists
+        them by widget, and there a faster version of a widget&apos;s SQL that returns the same
+        rows, compared one by one, can replace it.
+      </P>
 
       <H3 id="query-history-cost">What a cost is based on</H3>
       <Table

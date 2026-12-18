@@ -13,6 +13,7 @@ import {
   Code2,
   Compass,
   Database,
+  Gauge,
   GraduationCap,
   HeartPulse,
   KeyRound,
@@ -174,6 +175,12 @@ export const DOCS_GROUPS: DocGroup[] = [
         to: "/docs/data/workbench",
         label: "SQL workbench",
         icon: Database,
+        parent: "/docs/data",
+      },
+      {
+        to: "/docs/data/query-performance",
+        label: "Query monitoring and optimisation",
+        icon: Gauge,
         parent: "/docs/data",
       },
       { to: "/docs/data-prep", label: "Data preparation", icon: Workflow },
@@ -396,6 +403,12 @@ export const DOCS_GROUPS: DocGroup[] = [
       {
         to: "/docs/self-hosting/operations",
         label: "Operations",
+        icon: Server,
+        parent: "/docs/self-hosting",
+      },
+      {
+        to: "/docs/self-hosting/moving-out",
+        label: "Moving out",
         icon: Server,
         parent: "/docs/self-hosting",
       },

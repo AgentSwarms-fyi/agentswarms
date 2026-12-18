@@ -59,7 +59,7 @@ import {
 import { usesAiSqlFunctions } from "@/utils/aiSql/core";
 import type { RemoteFunctionStats } from "@/lib/remoteFunctions";
 import { runWithAiSql, type AiSqlStats } from "@/utils/aiSql/run.server";
-import { queryStatusOf, viaFromAuditLabel, type QueryVia } from "@/lib/queryLog";
+import { queryStatusOf, viaFromAuditLabel, type QuerySource, type QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
 import { stoppedMessage } from "@/lib/statementRun";
 import { loadDuckDbClient } from "@/utils/data/duckdbClient.server";
@@ -1528,7 +1528,18 @@ export async function runLakehouseStatement(
      * knows better than its audit label, and who caused it when that is not
      * `userId`.
      */
-    log?: { via?: QueryVia; actorUserId?: string };
+    log?: {
+      via?: QueryVia;
+      actorUserId?: string;
+      /** What it ran for: a dashboard and the widget on it. */
+      source?: QuerySource;
+      /**
+       * A check of a query already in the history (a faster version run to
+       * compare with the original): no row in the query log or the
+       * Lakehouse's own history. The audit event is still written.
+       */
+      notInHistory?: boolean;
+    };
     /**
      * Stops the statement when aborted (R699): Cancel on a statement the
      * Lakehouse editor runs in the background. A write stopped this way rolls
@@ -1594,7 +1605,7 @@ export async function runLakehouseStatement(
   ) => {
     // Every statement, whoever ran it, into its owner's query log (R531); a
     // cached answer ran nothing, so it is not a query.
-    if (!extra?.cached) {
+    if (!extra?.cached && !opts?.log?.notInHistory) {
       recordQueryRun({
         userId,
         actorUserId: opts?.log?.actorUserId,
@@ -1607,22 +1618,24 @@ export async function runLakehouseStatement(
         rowCount,
         durationMs: Date.now() - started,
         aiCostUsd: extra?.aiCostUsd ?? null,
+        source: opts?.log?.source,
       });
     }
-    void supabaseAdmin
-      .from("lakehouse_query_history")
-      .insert({
-        user_id: userId,
-        sql: sql.slice(0, 8000),
-        kind: classified.kind,
-        status,
-        row_count: rowCount,
-        duration_ms: Date.now() - started,
-        error: error?.slice(0, 2000) ?? null,
-        cached: extra?.cached ?? false,
-        retries: extra?.retries ?? 0,
-      })
-      .then(() => {});
+    if (!opts?.log?.notInHistory)
+      void supabaseAdmin
+        .from("lakehouse_query_history")
+        .insert({
+          user_id: userId,
+          sql: sql.slice(0, 8000),
+          kind: classified.kind,
+          status,
+          row_count: rowCount,
+          duration_ms: Date.now() - started,
+          error: error?.slice(0, 2000) ?? null,
+          cached: extra?.cached ?? false,
+          retries: extra?.retries ?? 0,
+        })
+        .then(() => {});
     auditEvent({
       userId,
       action: `lakehouse.${classified.kind}`,

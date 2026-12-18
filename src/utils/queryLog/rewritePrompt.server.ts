@@ -34,8 +34,10 @@ export function rewriteRequest(args: {
   figures: PlanFigures | null;
   measured: { rows: number | null; durationMs: number | null; bytesScanned: number | null };
   advice: Advice[];
-  /** The engine's refusal of a previous answer, when this is a second try. */
+  /** Why a previous answer was refused, when this is a second try. */
   refusal?: { sql: string; error: string } | null;
+  /** The statement is a dashboard widget's query: its chart reads its columns by name. */
+  forWidget?: boolean;
 }): string {
   const parts = [
     `ENGINE: ${engineLabel(args.engine)} (${args.engine})`,
@@ -56,9 +58,14 @@ export function rewriteRequest(args: {
       `WHAT A CHECK OF THE STATEMENT FOUND:\n${args.advice.map((a) => `- ${a.title}: ${a.detail}`).join("\n")}`,
     );
   }
+  if (args.forWidget) {
+    parts.push(
+      "THIS STATEMENT FEEDS A DASHBOARD CHART, which reads its columns by name and position: keep every output column, its exact name (alias) and its order. Both versions will be run and every row compared.",
+    );
+  }
   if (args.refusal) {
     parts.push(
-      `YOUR PREVIOUS ANSWER WAS REFUSED BY THE ENGINE.\nIt was:\n${args.refusal.sql}\nThe engine said: ${args.refusal.error}\nFix it, keeping to the rules.`,
+      `YOUR PREVIOUS ANSWER WAS REFUSED.\nIt was:\n${args.refusal.sql}\nWhy: ${args.refusal.error}\nFix it, keeping to the rules.`,
     );
   }
   parts.push("Reply now with ONE JSON object, as the instructions say.");

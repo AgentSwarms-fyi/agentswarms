@@ -210,7 +210,9 @@ describe("a governed metric", () => {
   it("reads the dashboard refresh's moment on the server", () => {
     const refresh = fs.readFileSync("src/utils/bi/refresh.server.ts", "utf8");
     const semantic = refresh.slice(refresh.indexOf("const r = await runSemanticQuery({"));
-    expect(semantic.slice(0, 1800)).toMatch(/maxRows: WIDGET_ROW_CAP,[\s\S]*?\n\s*lake,\n\s*\}\);/);
+    expect(semantic.slice(0, 1800)).toMatch(
+      /maxRows: WIDGET_ROW_CAP,[\s\S]*?\n\s*lake,\n\s*log: \{ source \},\n\s*\}\);/,
+    );
   });
 });
 
@@ -223,8 +225,8 @@ describe("a metric run from the editor", () => {
       'const moment = await lakePinFor(data.lakePin, "lakehouse", userId);',
     );
     expect(handler).toContain("pin = moment.pin;");
-    expect(handler).toContain(
-      "const res = await runSemanticQuery({ sb, userId, query: data.query, maxRows: 1000, lake });",
+    expect(handler).toMatch(
+      /const res = await runSemanticQuery\(\{\s*sb,\s*userId,\s*query: data\.query,\s*maxRows: 1000,\s*lake,/,
     );
     expect(handler.slice(0, 2500)).toContain("...(pin ? { lake_pin: pin } : {}),");
   });
@@ -277,7 +279,7 @@ describe("a metric run from the editor", () => {
     expect(refresh).toContain('(w.sql || w.source?.kind === "semantic") &&');
     expect(refresh).toMatch(/w\.source\?\.kind === "semantic"\s*\? await runMetric\(/);
     expect(refresh).toContain(
-      "? await runMetric(metricWidgetQuery(w.source, widgetRowCap()), lake)",
+      "? await runMetric(metricWidgetQuery(w.source, widgetRowCap()), lake, w.id)",
     );
     expect(refresh).toContain("...(metric ? { sql: metric.sql } : {}),");
     // The runner says whether it cut the rows; the widget keeps saying so.

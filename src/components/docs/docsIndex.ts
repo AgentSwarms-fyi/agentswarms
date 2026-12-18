@@ -750,7 +750,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
   {
     "route": "/docs/bi/building",
     "title": "Building a dashboard",
-    "description": "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, and how a widget gets its data.",
+    "description": "Building a dashboard: generating one, generating from a governed model, building a visual from fields with filters and calculated fields, how a widget gets its data, and what its query takes.",
     "terms": [
       "1/31/2025",
       "2024-11",
@@ -759,6 +759,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "2024-W45",
       "2025-01-31",
       "2026-07",
+      "20261231020000_query_log_source.sql",
       "AVG",
       "COUNT",
       "LOCAL_ENGINE=alasql",
@@ -863,6 +864,16 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "incremental",
         "text": "Incremental refresh",
+        "level": 3
+      },
+      {
+        "id": "query-performance",
+        "text": "Query performance: what each widget's query takes",
+        "level": 2
+      },
+      {
+        "id": "query-performance-faster",
+        "text": "Using a faster version",
         "level": 3
       }
     ]
@@ -2289,6 +2300,77 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "reliability",
         "text": "Staying connected",
         "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/data/query-performance",
+    "title": "Query monitoring and optimisation",
+    "description": "Find the queries that are slow or costly, read the plan their engine chose, act on the tips, and use a faster version that is checked before you see it: in Query history and on every dashboard.",
+    "terms": [
+      "20261231010000_query_history_plans.sql",
+      "20261231020000_query_log_source.sql"
+    ],
+    "headings": [
+      {
+        "id": "prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "where",
+        "text": "Where to look",
+        "level": 2
+      },
+      {
+        "id": "find",
+        "text": "Find what is slow or costly",
+        "level": 2
+      },
+      {
+        "id": "plan",
+        "text": "Read the plan",
+        "level": 2
+      },
+      {
+        "id": "tips",
+        "text": "Act on the tips",
+        "level": 2
+      },
+      {
+        "id": "faster",
+        "text": "Get a checked faster version",
+        "level": 2
+      },
+      {
+        "id": "dashboards",
+        "text": "Dashboards: each widget's queries",
+        "level": 2
+      },
+      {
+        "id": "prevent",
+        "text": "Catch it before it is saved",
+        "level": 2
+      },
+      {
+        "id": "who",
+        "text": "Who sees what",
+        "level": 2
+      },
+      {
+        "id": "retention",
+        "text": "How long it is kept",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "When something does not work",
+        "level": 2
+      },
+      {
+        "id": "related",
+        "text": "Related",
+        "level": 3
       }
     ]
   },
@@ -6959,6 +7041,114 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "k8s-verify",
         "text": "After any of them",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/self-hosting/moving-out",
+    "title": "Moving out of AgentSwarms",
+    "description": "Take every piece of your data and configuration out of AgentSwarms, step by step: what you own and where it is, how encryption affects each part, the backup, the lakehouse in open formats, datasets, definitions, conversations, checking the copy, and deleting what is left.",
+    "terms": [
+      "--catalog",
+      "--lake",
+      "--lake-mirror",
+      "--supabase",
+      "--yes",
+      ".env",
+      "/api/audit/export?stream=audit",
+      "PROVENANCE_SIGNING_SECRET",
+      "PROVIDER_CREDS_SECRET",
+      "manifest.json",
+      "runs",
+      "src/utils/lakehouse/core.server.ts",
+      "supabase-docker/docker",
+      "traces"
+    ],
+    "headings": [
+      {
+        "id": "prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "what-you-own",
+        "text": "What you own, and where it is",
+        "level": 2
+      },
+      {
+        "id": "encryption",
+        "text": "How encryption affects moving",
+        "level": 2
+      },
+      {
+        "id": "storage-encryption",
+        "text": "Encryption by the storage",
+        "level": 3
+      },
+      {
+        "id": "app-encryption",
+        "text": "Encryption by the app",
+        "level": 3
+      },
+      {
+        "id": "steps",
+        "text": "Step by step",
+        "level": 2
+      },
+      {
+        "id": "step-secrets",
+        "text": "1. Copy the secrets, and see what protects what",
+        "level": 3
+      },
+      {
+        "id": "step-retention",
+        "text": "2. Keep history from expiring while you move",
+        "level": 3
+      },
+      {
+        "id": "step-backup",
+        "text": "3. Take the full backup, and copy the file storage",
+        "level": 3
+      },
+      {
+        "id": "step-lakehouse",
+        "text": "4. Take the lakehouse in an open format",
+        "level": 3
+      },
+      {
+        "id": "step-datasets",
+        "text": "5. Take the uploaded datasets",
+        "level": 3
+      },
+      {
+        "id": "step-definitions",
+        "text": "6. Take the definitions",
+        "level": 3
+      },
+      {
+        "id": "step-conversations",
+        "text": "7. Take what was said and done",
+        "level": 3
+      },
+      {
+        "id": "step-check",
+        "text": "8. Check the copy before you rely on it",
+        "level": 3
+      },
+      {
+        "id": "step-delete",
+        "text": "9. Delete what is left, when you are sure",
+        "level": 3
+      },
+      {
+        "id": "gaps",
+        "text": "What does not come out on its own today",
+        "level": 2
+      },
+      {
+        "id": "checklist",
+        "text": "Checklist",
+        "level": 2
       }
     ]
   },

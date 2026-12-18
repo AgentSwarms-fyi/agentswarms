@@ -61,7 +61,7 @@ import { isFrequentCadence, nextRunAfter } from "@/lib/biScheduleCadence";
 import { chartCombine, measureCombiner } from "@/lib/biCombine";
 import { localEngineName } from "@/utils/data/localEngine.server";
 import { scanDatasetRows } from "@/utils/data/datasetRows.server";
-import type { QueryVia } from "@/lib/queryLog";
+import type { QuerySource, QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
 
 // One definition, shared with the client that creates the snapshot in the
@@ -289,16 +289,12 @@ async function loadLocalTable(t: LocalDataset, userId: string): Promise<LocalTab
 export async function runLocalSqlForUser(
   userId: string,
   sql: string,
-  /** What the query was for, for the query log (R531). */
-  log?: { via: QueryVia },
+  /** What the query was for, and the dashboard widget it ran for, for the query log (R531). */
+  log?: { via: QueryVia; source?: QuerySource },
 ): Promise<{ columns: string[]; rows: Record<string, unknown>[] }> {
   const started = Date.now();
   try {
-    const visible = await visibleLocalDatasets(userId);
-    const res = await runLocalSqlOnTables(
-      sql,
-      await loadTablesReadBy(sql, visible, (t) => loadLocalTable(t, userId)),
-    );
+    const res = await runLocalSqlUnrecorded(userId, sql);
     recordQueryRun({
       userId,
       via: log?.via,
@@ -307,6 +303,7 @@ export async function runLocalSqlForUser(
       ok: true,
       rowCount: res.rows.length,
       durationMs: Date.now() - started,
+      source: log?.source,
     });
     return res;
   } catch (e) {
@@ -318,9 +315,25 @@ export async function runLocalSqlForUser(
       ok: false,
       error: (e as Error)?.message ?? String(e),
       durationMs: Date.now() - started,
+      source: log?.source,
     });
     throw e;
   }
+}
+
+/**
+ * The same run with no row in the query log: a check of a query already
+ * there (a faster version compared with the widget's own), as a plan is.
+ */
+export async function runLocalSqlUnrecorded(
+  userId: string,
+  sql: string,
+): Promise<{ columns: string[]; rows: Record<string, unknown>[] }> {
+  const visible = await visibleLocalDatasets(userId);
+  return runLocalSqlOnTables(
+    sql,
+    await loadTablesReadBy(sql, visible, (t) => loadLocalTable(t, userId)),
+  );
 }
 
 /**
@@ -567,6 +580,8 @@ export async function runDashboardWidgets(args: {
    * own when the caller has none to share.
    */
   lake?: LakeMoment;
+  /** The dashboard, so each widget's query says what it ran for in the query log. */
+  dashboardId?: string;
 }): Promise<string[]> {
   const { userId, widgets } = args;
   const lake = args.lake ?? lakeMoment();
@@ -586,6 +601,9 @@ export async function runDashboardWidgets(args: {
   for (const w of widgets) {
     if (w.kind !== "chart") continue;
     if (!w.sql && w.source?.kind !== "semantic") continue;
+    const source: QuerySource | undefined = args.dashboardId
+      ? { id: args.dashboardId, item: w.id ?? null }
+      : undefined;
     try {
       let result: { columns: string[]; rows: Record<string, unknown>[]; truncated?: boolean };
       // Incremental only applies to SQL-backed widgets: a semantic widget
@@ -626,6 +644,7 @@ export async function runDashboardWidgets(args: {
           maxRows: WIDGET_ROW_CAP,
           // A metric over the lakehouse reads the refresh's moment too (R579).
           lake,
+          log: { source },
         });
         // The runner knows whether it cut (it fetched one past the cap);
         // the SQL paths below still infer it from the row count.
@@ -647,7 +666,7 @@ export async function runDashboardWidgets(args: {
         const asOf = conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
         const res = await executeWarehouseQuery(conn.config, sql, WIDGET_ROW_CAP, {
           userId,
-          log: { via: "dashboard", connection: conn },
+          log: { via: "dashboard", connection: conn, source },
           ...(asOf ? { asOfSnapshot: asOf } : {}),
         });
         result = { columns: res.columns.map((c) => c.name), rows: res.rows };
@@ -661,7 +680,7 @@ export async function runDashboardWidgets(args: {
         result = await runLocalSqlForUser(
           userId,
           widgetQuerySql(withParams(w), preserve, localDialect, inc),
-          { via: "dashboard" },
+          { via: "dashboard", source },
         );
       }
       applyResult(w, result, inc);
@@ -742,6 +761,7 @@ export async function refreshDashboardServer(dashboardId: string): Promise<{
     filters: dash.filters,
     incremental: true,
     lake,
+    dashboardId: dash.id,
   });
 
   // Data lands in the results store FIRST and unconditionally — per-widget
@@ -1215,7 +1235,10 @@ async function exactAlertValue(
   columnName: string,
   aggregation: string,
   lake?: LakeMoment,
+  /** The dashboard, for the query log: the check runs for it as a whole. */
+  dashboardId?: string,
 ): Promise<number | null> {
+  const source: QuerySource | undefined = dashboardId ? { id: dashboardId } : undefined;
   try {
     if (w.source?.kind === "warehouse" && w.source.connection_id) {
       const conn = await loadWarehouseConnectionForUser(
@@ -1230,7 +1253,7 @@ async function exactAlertValue(
       const asOf = lake && conn.config.provider === "lakehouse" ? await lake.snapshot() : null;
       const res = await executeWarehouseQuery(conn.config, sql, 1, {
         userId,
-        log: { via: "dashboard", connection: conn },
+        log: { via: "dashboard", connection: conn, source },
         ...(asOf ? { asOfSnapshot: asOf } : {}),
       });
       return scalarFrom(res.rows);
@@ -1242,7 +1265,7 @@ async function exactAlertValue(
     const dialect = await localEngineName();
     const sql = alertAggregateSql(w, columnName, aggregation, dialect as SqlDialect);
     if (!sql) return null;
-    const res = await runLocalSqlForUser(userId, sql, { via: "dashboard" });
+    const res = await runLocalSqlForUser(userId, sql, { via: "dashboard", source });
     return scalarFrom(res.rows);
   } catch (e) {
     console.warn(`[bi-alert] exact aggregate failed: ${(e as Error).message}`);
@@ -1315,7 +1338,7 @@ export async function evaluateAlerts(
     const value = partial
       ? basis === "forecast"
         ? null
-        : await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake)
+        : await exactAlertValue(widget, userId, a.column_name, a.aggregation, lake, dashboardId)
       : basis === "forecast"
         ? forecastAlertValue(widget, {
             column_name: a.column_name,
