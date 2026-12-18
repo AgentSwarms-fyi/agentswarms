@@ -16,6 +16,15 @@ development branch and may be ahead of the latest tag.
 
 ### Changed
 
+- **The app image no longer carries build tools.** Ten packages the build uses
+  (the CSS and router build plugins, the server bundler, the email preview tool,
+  a path plugin and four type-definition packages) were listed as run-time
+  dependencies, so the image kept them and the 177 packages they bring. They are
+  development dependencies now: the image installs 946 packages instead of 1,123,
+  and nothing the server loads changed (the same 108 packages, and the image's
+  own check that every one survives the prune). See
+  `docs/security/assessments/2026-12-18-dependencies.md`.
+
 - **The backup takes file storage too.** `npm run backup` now copies every file in
   every Storage bucket (the documents chat generated, the copies of uploaded
   datasets, profile pictures) into `storage/`, with `storage-objects.json` listing
@@ -144,6 +153,16 @@ development branch and may be ahead of the latest tag.
   cut off.
 
 ### Fixed
+
+- **Dependency security fixes.** The SQL Server driver could be sent into an
+  infinite loop by a server's packet size (tedious 20.4.1); the sanitizer behind
+  diagrams had two template bypasses (DOMPurify 3.5.1); semver's range parser
+  could be slowed (6.3.2, 7.8.6). Development tools moved past their own alerts:
+  the dev server (Vite 7.3.8, critical when reachable on a network), cross-spawn,
+  minimatch, glob, ws and engine.io. Two alerts stay, each with its reason in
+  `docs/security/assessments/2026-12-18-dependencies.md`: their fixes are new
+  major lines the packages that use them do not accept, and neither flaw is
+  reachable from what the app does.
 
 - **A notebook's first run waits for its kernel, and for its libraries.** On a busy
   server a kernel can take more than a minute to answer, and the page gave up after

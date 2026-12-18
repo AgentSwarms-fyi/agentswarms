@@ -40,6 +40,16 @@ const FLOORS: [name: string, floor: string, why: string][] = [
   // The first identity release that asks for msal-node 7 itself (^7.1.0), so
   // no override forces the pair.
   ["@azure/identity", "4.14.1", "the first release on msal-node 7"],
+  // The SQL Server driver. A server could send a packet size that sent the
+  // driver into an infinite loop. 20.4.1 is the fix; later 20.4 releases drop
+  // the date library it reads datetime values with, so stay on 20.4.1 until
+  // that change is tested against a real SQL Server (2026-12-18).
+  ["tedious", "20.4.1", "GHSA-2mw9-3rwf-qwcg"],
+  // Sanitizes the SVG mermaid draws in the browser.
+  ["dompurify", "3.5.0", "GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q"],
+  // Development only (npm run dev), but critical: a dev server reachable on
+  // the network ran code it was sent.
+  ["vite", "7.3.8", "GHSA-p4f5-76q4-ffq7"],
 ];
 
 /**
@@ -54,6 +64,11 @@ const AFFECTED: [name: string, from: string, fixedIn: string, why: string][] = [
   ["minimatch", "7.0.0", "11.0.1", "GHSA-g3hv-75wg-m249"],
   // >= 9.0.0, < 14.0.2: an aborted walk keeps reading directories.
   ["glob", "9.0.0", "14.0.2", "GHSA-3g3m-2fjr-6pw4"],
+  // Each line of semver has its own fix: 6.3.2 and 7.8.6.
+  ["semver", "6.0.0", "6.3.2", "GHSA-rfgr-cjwv-66j6"],
+  ["semver", "7.0.0", "7.8.6", "GHSA-rfgr-cjwv-66j6"],
+  // Windows command and argument injection; development tools only.
+  ["cross-spawn", "7.0.0", "7.1.1", "GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f"],
 ];
 
 describe("dependencies with a known advisory below a version", () => {
