@@ -22,6 +22,7 @@ import { ago, matches, until } from "@/lib/listFormat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultValue } from "@/components/data/ResultValue";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
+import { downloadBlob } from "@/lib/docGen/build";
 import { useServerFn } from "@tanstack/react-start";
 
 import { chainTargetsOf, describeChain } from "@/lib/etlChain";
@@ -70,6 +71,7 @@ import {
 import { toast } from "sonner";
 import {
   isStreamSource,
+  QUARANTINE_DAYS,
   validateStreamSource,
   type StreamSourceConfig,
 } from "@/utils/etl/streaming";
@@ -192,6 +194,10 @@ import {
   getEtlOverview,
   getEtlPipeline,
   getEtlRunLogs,
+  listEtlQuarantine,
+  exportEtlQuarantine,
+  deleteEtlQuarantine,
+  checkEtlSchemaRegistry,
   listEtlPipelines,
   listEtlRuns,
   getEtlPreview,
@@ -214,7 +220,13 @@ export const Route = createFileRoute("/_authenticated/etl")({
   head: () => ({ meta: [{ title: "ETL Pipelines — AgentSwarms" }] }),
   // `?new=1` starts a new pipeline and `?open=<id>` opens one in the editor —
   // how search results and the "New" menu link here (src/lib/pageIntent.ts).
-  validateSearch: (s: Record<string, unknown>) => readPageIntent(s),
+  validateSearch: (s: Record<string, unknown>) => ({
+    ...readPageIntent(s),
+    // The tab a pipeline opened by link starts on: an alert about quarantined
+    // messages links to its Quarantine tab. Every key is returned, undefined
+    // when unknown, or the router keeps the raw value.
+    tab: s.tab === "quarantine" || s.tab === "runs" ? (s.tab as "quarantine" | "runs") : undefined,
+  }),
 });
 
 // ── Shared bits ─────────────────────────────────────────────────────────────
@@ -273,6 +285,7 @@ function EtlPage() {
   const overviewFn = useServerFn(getEtlOverview);
   const [data, setData] = useState<OverviewData | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openTab, setOpenTab] = useState<"quarantine" | "runs" | null>(null);
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<"pipelines" | "runs">("pipelines");
   const [query, setQuery] = useState("");
@@ -333,6 +346,7 @@ function EtlPage() {
     },
     onOpen: (id) => {
       if (!data?.pipelines.some((p) => p.id === id)) return false;
+      setOpenTab(search.tab ?? null);
       setOpenId(id);
     },
   });
@@ -341,8 +355,10 @@ function EtlPage() {
     return (
       <PipelineEditor
         id={openId}
+        initialTab={openTab ?? undefined}
         onBack={() => {
           setOpenId(null);
+          setOpenTab(null);
           void reload();
         }}
       />
@@ -1112,7 +1128,12 @@ type EditorPipeline = {
   cron_expr: string | null;
   timezone: string | null;
   retry_count: number;
-  alerts: { on_failure: boolean; on_success: boolean; on_recovery: boolean } | null;
+  alerts: {
+    on_failure: boolean;
+    on_success: boolean;
+    on_recovery: boolean;
+    on_data_issue?: boolean;
+  } | null;
   allow_concurrent: boolean;
   default_params: Record<string, unknown> | null;
   run_after: string | null;
@@ -1125,7 +1146,16 @@ type EditorPipeline = {
   engine: "pandas" | "spark";
 };
 
-function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
+function PipelineEditor({
+  id,
+  onBack,
+  initialTab,
+}: {
+  id: string;
+  onBack: () => void;
+  /** The tab to start on, when a link asked for one. */
+  initialTab?: "quarantine" | "runs";
+}) {
   const { session } = useAuth();
   const token = session?.access_token ?? "";
   const { tokenRef, signedIn } = useTokenRef(token);
@@ -1140,7 +1170,7 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const [savedName, setSavedName] = useState("");
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
-  const [tab, setTab] = useState("build");
+  const [tab, setTab] = useState<string>(initialTab ?? "build");
   // Runs started from this editor; the Runs tab reloads on each (R607).
   const [runsStarted, setRunsStarted] = useState(0);
   // The fingerprint of the definition this editor opened or last saved
@@ -1183,6 +1213,7 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
             on_failure: true,
             on_success: false,
             on_recovery: true,
+            on_data_issue: true,
           },
           allow_concurrent: row.allow_concurrent ?? false,
           default_params: (row.default_params as Record<string, unknown> | null) ?? null,
@@ -1342,6 +1373,13 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
     );
   }
 
+  // A pipeline that reads a stream has a quarantine to show.
+  const graphNodes = p.mode === "visual" ? (p.graph?.nodes ?? []) : [];
+  const hasStreamSource = graphNodes.some(
+    (n) => n.kind === "source" && isStreamSource(n.config as { type?: string }),
+  );
+  const nodeLabels = Object.fromEntries(graphNodes.map((n) => [n.id, n.label || n.id]));
+
   return (
     <div className="flex h-canvas w-full flex-col gap-3 p-3 md:p-4">
       {stale && (
@@ -1429,6 +1467,9 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
         <TabsList className="w-fit">
           <TabsTrigger value="build">Build</TabsTrigger>
           <TabsTrigger value="runs">Runs</TabsTrigger>
+          {(hasStreamSource || tab === "quarantine") && (
+            <TabsTrigger value="quarantine">Quarantine</TabsTrigger>
+          )}
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
         <TabsContent value="build" className="mt-3 min-h-0 flex-1">
@@ -1450,6 +1491,9 @@ function PipelineEditor({ id, onBack }: { id: string; onBack: () => void }) {
         </TabsContent>
         <TabsContent value="runs" className="mt-3 min-h-0 flex-1 overflow-auto">
           <RunsTab pipelineId={p.id} runsStarted={runsStarted} />
+        </TabsContent>
+        <TabsContent value="quarantine" className="mt-3 min-h-0 flex-1 overflow-auto">
+          <QuarantineTab pipelineId={p.id} nodeLabels={nodeLabels} />
         </TabsContent>
         <TabsContent value="settings" className="mt-3 min-h-0 flex-1 overflow-auto">
           <SettingsTab p={p} onPatch={patch} onDeleted={onBack} onRestored={reloadPipeline} />
@@ -3490,9 +3534,57 @@ function StreamSourceFields({
           <SelectContent>
             <SelectItem value="json">JSON object per message (keys become columns)</SelectItem>
             <SelectItem value="text">Text (one value column)</SelectItem>
+            {cfg.type === "kafka" && (
+              <SelectItem value="registry">
+                Schema registry: Avro, Protobuf or JSON Schema
+              </SelectItem>
+            )}
           </SelectContent>
         </Select>
       </Field>
+      {cfg.type === "kafka" && cfg.format === "registry" && (
+        <>
+          <Field label="Schema registry URL">
+            <Input
+              aria-label="Schema registry URL"
+              className="h-8 font-mono text-xs"
+              value={cfg.registry_url ?? ""}
+              onChange={(e) => set({ registry_url: e.target.value })}
+              placeholder="http://schema-registry:8081"
+            />
+          </Field>
+          {secretField(
+            "Registry username secret (optional)",
+            "registry_username_secret",
+            cfg.registry_username_secret ?? "",
+            "REGISTRY_USERNAME",
+          )}
+          {secretField(
+            "Registry password secret (optional)",
+            "registry_password_secret",
+            cfg.registry_password_secret ?? "",
+            "REGISTRY_PASSWORD",
+          )}
+          <RegistryCheckPanel cfg={cfg} />
+        </>
+      )}
+      {cfg.format !== "text" && (
+        <Field label="Unreadable messages">
+          <Select
+            value={cfg.bad_messages ?? "keep"}
+            onValueChange={(v) => set({ bad_messages: v })}
+          >
+            <SelectTrigger aria-label="Unreadable messages" className="h-8">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="quarantine">Set aside in the quarantine, and go on</SelectItem>
+              <SelectItem value="fail">Stop the run</SelectItem>
+              <SelectItem value="keep">Keep as text in a value column</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Field label="Messages per run">
           <Input
@@ -3519,10 +3611,119 @@ function StreamSourceFields({
         Each run reads from where the previous run durably loaded, up to the message cap or until
         the stream goes quiet, and stores the new positions as its watermark - a failed run re-reads
         the same messages. Rows carry the payload's fields plus _stream_* columns. The broker or
-        service host must be on the sandbox egress allow-list (Admin → Developer runtime).
+        service host must be on the sandbox egress allow-list (Admin → Developer runtime), and so
+        must a schema registry's.
       </p>
       {problem && <p className="text-[11px] text-destructive">{problem}</p>}
     </>
+  );
+}
+
+type RegistryCheckResult = Awaited<ReturnType<typeof checkEtlSchemaRegistry>>;
+
+/**
+ * "Check the registry": whether this pipeline can reach it, the topic's
+ * subject, its compatibility level, and each recent version against the one
+ * before (registryCheck.server.ts). Asked as the signed-in owner, held to the
+ * egress rule a run is held to.
+ */
+function RegistryCheckPanel({ cfg }: { cfg: Extract<StreamSourceConfig, { type: "kafka" }> }) {
+  const { session } = useAuth();
+  const token = session?.access_token ?? "";
+  const checkFn = useServerFn(checkEtlSchemaRegistry);
+  const [result, setResult] = useState<RegistryCheckResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const ready = Boolean(cfg.registry_url?.trim() && cfg.topic.trim());
+  const run = async () => {
+    setChecking(true);
+    try {
+      setResult(
+        await checkFn({
+          data: {
+            access_token: token,
+            url: cfg.registry_url ?? "",
+            topic: cfg.topic,
+            username_secret: cfg.registry_username_secret ?? "",
+            password_secret: cfg.registry_password_secret ?? "",
+          },
+        }),
+      );
+    } catch (e) {
+      setResult({ ok: false, error: (e as Error).message });
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-md border p-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-muted-foreground">
+          {ready
+            ? "Reach the registry and read the topic's schema history."
+            : "Give the topic and the registry URL to check them."}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 shrink-0"
+          disabled={!ready || checking}
+          onClick={() => void run()}
+        >
+          {checking ? "Checking…" : "Check the registry"}
+        </Button>
+      </div>
+      {result && !result.ok && (
+        <div className="space-y-1 text-[11px] text-destructive">
+          <p>{result.error}</p>
+          {"subjects" in result && result.subjects?.length ? (
+            <p className="text-muted-foreground">
+              Subjects it has: <span className="font-mono">{result.subjects.join(", ")}</span>
+            </p>
+          ) : null}
+        </div>
+      )}
+      {result?.ok && (
+        <div className="space-y-1.5">
+          <p className="text-[11px]">
+            <span className="font-mono">{result.subject}</span> ·{" "}
+            {countOf(result.total_versions, "version")} · compatibility{" "}
+            <span className="font-medium">{result.compatibility ?? "not given"}</span>
+          </p>
+          <ol className="space-y-1">
+            {[...result.versions].reverse().map((v, i, all) => (
+              <li key={v.version} className="rounded bg-muted/50 px-2 py-1 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">Version {v.version}</span>
+                  <span className="text-muted-foreground">
+                    id {v.id} · {v.type}
+                  </span>
+                  {v.compatible === true && (
+                    <Badge variant="outline" className="h-4 px-1 text-[10px] text-emerald-600">
+                      compatible with {all[i + 1] ? `version ${all[i + 1].version}` : "the last"}
+                    </Badge>
+                  )}
+                  {v.compatible === false && (
+                    <Badge variant="outline" className="h-4 px-1 text-[10px] text-red-600">
+                      not compatible with{" "}
+                      {all[i + 1] ? `version ${all[i + 1].version}` : "the last"}
+                    </Badge>
+                  )}
+                </div>
+                {v.changes ? (
+                  <p className="text-muted-foreground">{v.changes}</p>
+                ) : v.fields ? (
+                  <p className="text-muted-foreground">
+                    {countOf(Object.keys(v.fields).length, "field")}
+                    {i === all.length - 1 ? "" : ", none changed"}
+                  </p>
+                ) : null}
+                {v.messages.length > 0 && <p className="text-red-600">{v.messages[0]}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -3872,6 +4073,241 @@ function RunsTab({
         </DialogContent>
       </Dialog>
     </Card>
+  );
+}
+
+// ── Quarantine tab ──────────────────────────────────────────────────────────
+
+/** One message a stream source set aside, as listed: the message itself is fetched only to download. */
+type QuarantineRow = {
+  id: string;
+  run_id: string | null;
+  node_id: string;
+  source: string | null;
+  position: string;
+  message_time: string | null;
+  schema_id: number | null;
+  reason: string;
+  payload_bytes: number;
+  kept: boolean;
+  created_at: string;
+};
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Messages the pipeline's stream sources could not read, set aside by its
+ * runs (streamFindings.server.ts). Listed without their contents; Download
+ * opens them, as JSON lines with the payload in base64, for fixing and
+ * sending again. Kept 30 days.
+ */
+function QuarantineTab({
+  pipelineId,
+  nodeLabels,
+}: {
+  pipelineId: string;
+  nodeLabels: Record<string, string>;
+}) {
+  const { session } = useAuth();
+  const token = session?.access_token ?? "";
+  const listFn = useServerFn(listEtlQuarantine);
+  const exportFn = useServerFn(exportEtlQuarantine);
+  const deleteFn = useServerFn(deleteEtlQuarantine);
+  const [data, setData] = useState<{ rows: QuarantineRow[]; total: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await listFn({ data: { access_token: token, pipeline_id: pipelineId } }));
+    } catch (e) {
+      setData((prev) => prev ?? { rows: [], total: 0 });
+      toast.error("Could not load the quarantine", { description: (e as Error).message });
+    }
+  }, [token, pipelineId, listFn]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const download = async (ids?: string[]) => {
+    setBusy(true);
+    try {
+      const res = await exportFn({ data: { access_token: token, pipeline_id: pipelineId, ids } });
+      downloadBlob(
+        new Blob([res.text], { type: "application/x-ndjson" }),
+        ids?.length === 1
+          ? `quarantined-message-${ids[0].slice(0, 8)}.jsonl`
+          : `quarantined-messages-${pipelineId.slice(0, 8)}.jsonl`,
+      );
+      toast.success(`Downloaded ${countOf(res.count, "message")}`, {
+        description: res.unreadable
+          ? `${countOf(res.unreadable, "message")} could not be opened and ${res.unreadable === 1 ? "is" : "are"} listed without ${res.unreadable === 1 ? "its" : "their"} contents.`
+          : "One JSON object per line; the payload is in base64.",
+      });
+    } catch (e) {
+      toast.error("Could not download the messages", { description: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (ids?: string[]) => {
+    const n = ids?.length ?? data?.total ?? 0;
+    const ok = await confirmAsk({
+      title: ids?.length === 1 ? "Delete this message?" : `Delete ${countOf(n, "message")}?`,
+      body: "They are deleted for good; the stream may no longer hold them. Download them first to keep a copy.",
+      actionLabel: "Delete",
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await deleteFn({ data: { access_token: token, pipeline_id: pipelineId, ids } });
+      toast.success(`Deleted ${countOf(res.deleted, "message")}`);
+      await load();
+    } catch (e) {
+      toast.error("Could not delete the messages", { description: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const columns: ListColumn<QuarantineRow>[] = [
+    {
+      id: "when",
+      header: "Set aside",
+      width: "13%",
+      cell: (r) => (
+        <span className="text-xs text-muted-foreground" title={r.created_at}>
+          {ago(r.created_at)}
+        </span>
+      ),
+      sort: (a, b) => a.created_at.localeCompare(b.created_at),
+    },
+    {
+      id: "where",
+      header: "From",
+      width: "24%",
+      cell: (r) => (
+        <div className="min-w-0">
+          <div className="truncate text-xs font-medium">{nodeLabels[r.node_id] ?? r.node_id}</div>
+          <div className="truncate font-mono text-[11px] text-muted-foreground">
+            {r.source ? `${r.source} · ` : ""}
+            {r.position}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "reason",
+      header: "Why",
+      width: "45%",
+      cell: (r) => (
+        <div className="min-w-0">
+          <div className="line-clamp-2 text-xs" title={r.reason}>
+            {r.reason}
+          </div>
+          {r.schema_id !== null && (
+            <div className="text-[11px] text-muted-foreground">schema {r.schema_id}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "size",
+      header: "Size",
+      width: "8%",
+      align: "right",
+      hideBelow: "md",
+      cell: (r) => (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {r.kept ? fmtBytes(r.payload_bytes) : "not kept"}
+        </span>
+      ),
+      sort: (a, b) => a.payload_bytes - b.payload_bytes,
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-3xl space-y-1">
+          <h3 className="text-sm font-medium">Messages set aside</h3>
+          <p className="text-xs text-muted-foreground">
+            Messages a stream source could not read: not in the schema registry&apos;s format, a
+            schema the registry does not have, a payload that does not decode with its schema, or
+            JSON that does not match. The run went on without them and moved past them. Each is kept{" "}
+            {QUARANTINE_DAYS} days, sealed under your key; download them to fix and send again.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={() => void load()} disabled={busy}>
+            <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void download()}
+            disabled={busy || !data?.total}
+          >
+            <ArrowDownToLine className="mr-1 h-3.5 w-3.5" /> Download all
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void remove()}
+            disabled={busy || !data?.total}
+          >
+            Delete all
+          </Button>
+        </div>
+      </div>
+      <ListTable
+        label="Quarantined messages"
+        rows={data?.rows ?? []}
+        columns={columns}
+        rowKey={(r) => r.id}
+        loading={data === null}
+        empty={
+          <p className="text-center text-sm text-muted-foreground">
+            Nothing set aside. A stream source set to quarantine what it cannot read puts those
+            messages here.
+          </p>
+        }
+        footer={
+          data && data.total > data.rows.length
+            ? `The newest ${data.rows.length} of ${data.total}; Download all has every one`
+            : data
+              ? countOf(data.total, "message")
+              : null
+        }
+        actionsWidth="12rem"
+        actions={(r) => (
+          <div className="flex justify-end gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Download the message at ${r.position}`}
+              disabled={busy || !r.kept}
+              onClick={() => void download([r.id])}
+            >
+              Download
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Delete the message at ${r.position}`}
+              disabled={busy}
+              onClick={() => void remove([r.id])}
+            >
+              Delete
+            </Button>
+          </div>
+        )}
+      />
+    </div>
   );
 }
 
@@ -4474,6 +4910,11 @@ function SettingsTab({
                 ["on_failure", "Run fails", "After every retry is exhausted."],
                 ["on_recovery", "Run recovers", "First success after a failure."],
                 ["on_success", "Every success", "Noisy on tight schedules — off by default."],
+                [
+                  "on_data_issue",
+                  "Data issues",
+                  "A new schema version, a change of shape a target logs, or messages set aside.",
+                ],
               ] as const
             ).map(([key, label, hint]) => (
               <div key={key} className="flex items-center justify-between">
@@ -4490,6 +4931,7 @@ function SettingsTab({
                         on_failure: p.alerts?.on_failure ?? true,
                         on_success: p.alerts?.on_success ?? false,
                         on_recovery: p.alerts?.on_recovery ?? true,
+                        on_data_issue: p.alerts?.on_data_issue ?? true,
                         [key]: v,
                       },
                     })

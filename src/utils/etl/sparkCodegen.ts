@@ -46,7 +46,10 @@ import {
   requirementsFor,
   ruleDesc,
   sourceFn,
+  streamHelpersFor,
+  streamInfoNodes,
   targetBlock,
+  warnsOnDrift,
   type EtlGraph,
   type EtlNode,
   type EtlSourceConfig,
@@ -776,25 +779,34 @@ function driftLines(node: EtlNode, c: { dataset: string; table: string; schema_p
   const policy =
     c.schema_policy === "warn" || c.schema_policy === "strict" ? c.schema_policy : "evolve";
   return [
-    `    _schemas['${node.id}'] = _schema_of(_sdf)`,
+    // An empty batch says nothing about shape. A quiet stream run's frame
+    // is its metadata columns alone: checked, it read as every payload column
+    // removed (strict stopped the run, warn logged it), and recorded, it made
+    // the next real batch read as every column added. So it is neither.
+    `    if not _sdf.isEmpty():`,
+    `        _schemas['${node.id}'] = _schema_of(_sdf)`,
     ...(policy !== "evolve"
       ? [
-          `    _prev_raw = os.environ.get('${envKey(node.id)}_SCHEMA')`,
-          `    if _prev_raw:`,
-          `        _prev = json.loads(_prev_raw)`,
-          `        _cur = _schemas['${node.id}']`,
-          `        _added = sorted(c for c in _cur if c not in _prev)`,
-          `        _removed = sorted(c for c in _prev if c not in _cur)`,
-          `        _retyped = sorted(f"{c}: {_prev[c]} -> {_cur[c]}" for c in _cur if c in _prev and _prev[c] != _cur[c])`,
-          `        if _added or _removed or _retyped:`,
-          `            _parts = []`,
-          `            if _added: _parts.append('added ' + ', '.join(_added))`,
-          `            if _removed: _parts.append('removed ' + ', '.join(_removed))`,
-          `            if _retyped: _parts.append('retyped ' + ', '.join(_retyped))`,
-          `            _msg = 'schema drift on ${c.dataset}.${c.table}: ' + '; '.join(_parts)`,
+          `        _prev_raw = os.environ.get('${envKey(node.id)}_SCHEMA')`,
+          `        if _prev_raw:`,
+          `            _prev = json.loads(_prev_raw)`,
+          `            _cur = _schemas['${node.id}']`,
+          `            _added = sorted(c for c in _cur if c not in _prev)`,
+          `            _removed = sorted(c for c in _prev if c not in _cur)`,
+          `            _retyped = sorted(f"{c}: {_prev[c]} -> {_cur[c]}" for c in _cur if c in _prev and _prev[c] != _cur[c])`,
+          `            if _added or _removed or _retyped:`,
+          `                _parts = []`,
+          `                if _added: _parts.append('added ' + ', '.join(_added))`,
+          `                if _removed: _parts.append('removed ' + ', '.join(_removed))`,
+          `                if _retyped: _parts.append('retyped ' + ', '.join(_retyped))`,
+          `                _msg = 'schema drift on ${c.dataset}.${c.table}: ' + '; '.join(_parts)`,
           ...(policy === "strict"
-            ? [`            raise RuntimeError('[schema] ' + _msg)`]
-            : [`            print('[schema] WARN ' + _msg)`]),
+            ? [`                raise RuntimeError('[schema] ' + _msg)`]
+            : [
+                `                print('[schema] WARN ' + _msg)`,
+                // Reported, so the platform can tell the owner once.
+                `                _drift['${node.id}'] = _msg`,
+              ]),
         ]
       : []),
   ];
@@ -1125,6 +1137,9 @@ export function compileSparkGraph(graph: EtlGraph): string {
       lines.push(``, sourceFn(n), ``);
     }
   }
+  // And its stream helpers, which those emitted sources call.
+  const streamHelpers = streamHelpersFor(order);
+  if (streamHelpers) lines.push(``, streamHelpers);
   for (const n of order.filter(
     (x) => x.kind === "source" && (x.config as { mode?: string }).mode === "cdc",
   )) {
@@ -1137,6 +1152,10 @@ export function compileSparkGraph(graph: EtlGraph): string {
   }
   for (const n of order.filter((x) => x.kind === "source" && isStreamSource(x.config))) {
     lines.push(`_stream_last_${n.id} = None`);
+  }
+  const reporting = streamInfoNodes(order);
+  for (const n of reporting) {
+    lines.push(`_stream_info_${n.id} = None`);
   }
 
   const incremental = order.filter(
@@ -1152,6 +1171,7 @@ export function compileSparkGraph(graph: EtlGraph): string {
   // through for an ordinary run, a loop for a continuous one.
   lines.push(``, `def _tick(inputs=None):`);
   if (incremental.length) lines.push(`    _watermarks = {}`);
+  if (reporting.length) lines.push(`    _streams = {}`);
   lines.push(`    _cols = {}`);
   for (const n of order) {
     const ins = incoming.get(n.id)!;
@@ -1178,6 +1198,12 @@ export function compileSparkGraph(graph: EtlGraph): string {
           `    if _stream_last_${n.id}:`,
           `        _watermarks['${n.id}'] = _stream_last_${n.id}`,
         );
+        if (reporting.includes(n)) {
+          lines.push(
+            `    if _stream_info_${n.id} is not None:`,
+            `        _streams['${n.id}'] = _stream_info_${n.id}`,
+          );
+        }
       }
       const inc = (n.config as { incremental?: { cursor_column?: string } }).incremental;
       if (inc?.cursor_column) {
@@ -1199,7 +1225,7 @@ export function compileSparkGraph(graph: EtlGraph): string {
   for (const n of order.filter((x) => x.kind !== "target")) {
     lines.push(`    _cols['${n.id}'] = [str(_c) for _c in f_${n.id}.columns]`);
   }
-  lines.push(`    _loads = []`, `    _schemas = {}`);
+  lines.push(`    _loads = []`, `    _schemas = {}`, `    _drift = {}`);
   for (const n of order.filter((x) => x.kind === "target")) {
     const inputId = incoming.get(n.id)![0];
     const inputNode = order.find((x) => x.id === inputId);
@@ -1243,13 +1269,28 @@ export function compileSparkGraph(graph: EtlGraph): string {
     `        'lineage_sources': ${JSON.stringify(lineageSourcesOf(order))},`.replace(/"/g, "'"),
     ...(gates.length ? [`        'quality': _quality,`] : []),
     ...(incremental.length ? [`        'watermarks': _watermarks,`] : []),
+    ...(reporting.length ? [`        'streams': _streams,`] : []),
+    ...(warnsOnDrift(order) ? [`        'drift': _drift,`] : []),
     `    }`,
     `    print('[etl] ' + json.dumps(metrics))`,
     `    return metrics`,
   );
   lines.push(
     ``,
-    continuousWrapper(Object.fromEntries(incremental.map((n) => [n.id, envKey(n.id)]))),
+    continuousWrapper(
+      Object.fromEntries(incremental.map((n) => [n.id, envKey(n.id)])),
+      Object.fromEntries(
+        order
+          .filter(
+            (n) =>
+              n.kind === "target" &&
+              ["warn", "strict"].includes(
+                (n.config as { schema_policy?: string }).schema_policy ?? "",
+              ),
+          )
+          .map((n) => [n.id, envKey(n.id)]),
+      ),
+    ),
   );
   return lines.join("\n") + "\n";
 }

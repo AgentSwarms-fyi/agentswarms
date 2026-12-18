@@ -477,6 +477,91 @@ kernel network itself (the same Docker network, a VPC peering, or
 proxy like every other web call. The runtime image ships `confluent-kafka`,
 `boto3` and `google-cloud-pubsub`.
 
+**Every column any message had.** A batch's columns are every key any of its
+messages carried, in the order first seen. Until 2026-12-19 they were the
+first message's keys alone, so a field only later messages had (a new schema
+version's, a key added upstream) was dropped from the whole batch.
+
+### Schema registry (Avro, Protobuf, JSON Schema)
+
+A Kafka node's **Payload** can be **Schema registry**: the message is in the
+registry's wire format (a zero byte, a four-byte schema id, then the encoded
+body), and the run decodes it with the schema the registry holds under that
+id. Avro, Protobuf and JSON Schema are all read, in the same topic if a
+producer mixes them. Any Confluent-compatible registry API works: Confluent
+Platform and Cloud, Karapace, and Apicurio's compatibility endpoint. Give the
+node the registry's **URL** and, when it asks for basic authentication (an
+API key and secret on Confluent Cloud), the two **secrets by name** that hold
+them; they resolve into `ETL_<NODE>_REGISTRY_USERNAME` and
+`ETL_<NODE>_REGISTRY_PASSWORD` like every other stream credential. The
+registry is HTTP, so its host goes through the egress proxy and must be on
+the **sandbox egress allow-list** with the brokers.
+
+- **Avro** is read with `fastavro`, pinned and installed for the run (the
+  runtime image has the other two decoders already). References to schemas
+  in other subjects are fetched and resolved; logical types arrive as dates,
+  timestamps and decimals. It comes from PyPI, which the sandbox may always
+  reach; an install with no route to PyPI adds `fastavro==1.14.0` to its
+  runtime image.
+- **Protobuf** messages carry message indexes after the schema id, so one
+  schema with several messages, or nested ones, works. The reader takes the
+  registry's own descriptor where it serves one (`format=serialized`), and
+  otherwise reads the `.proto` text itself: Karapace 6.2 answers 500 for the
+  descriptor of any schema that imports another subject. Timestamps and
+  wrapper types read as values; a oneof member, a proto3 `optional` or a
+  message field that was not set is empty, not its default.
+- **JSON Schema** messages are JSON, validated against their schema. A
+  message that does not match is unreadable (below), and the reason names
+  the field and the rule it broke (`qty fails minimum 1`), never the value.
+- A **key** written through the registry is decoded too, into
+  `_stream_key` as text; a key in any other form reads as text. Keys are never
+  quarantined.
+- Each row carries `_stream_schema_id`. The schemas a run met (subject,
+  version, fields) are kept per node, so a later run that meets a new one
+  tells the owner which fields changed (see [Alerts](#alerts)).
+
+**Check the registry**, in the node's editor, asks the registry from the app:
+whether it answers, the topic's subject (`<topic>-value`, the topic name
+strategy), its compatibility level, and its recent versions, each with the
+fields it changed and the registry's own verdict on whether it is compatible
+with the version before. The check is held to the run's rule: a registry
+whose host a run could not reach is refused, saying so, rather than answering
+"works" for a pipeline every run of which would fail.
+
+A registry that cannot be reached, or refuses the credentials, fails the run
+(the retry ladder tries again, and the messages are read again); it is the
+messages, not the registry, that a node sets aside.
+
+### Unreadable messages and the quarantine
+
+**Unreadable messages** on a stream node decides what happens to a message
+that cannot become a row: not in the registry's format, a schema id the
+registry does not have, a body that does not decode with its schema, JSON that
+fails its JSON Schema, or, on a JSON node, bytes that are not UTF-8 JSON.
+
+| Setting                                    | What happens                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Set aside in the quarantine, and go on** | The default for a new node. The message is kept on the pipeline's **Quarantine** tab; the run loads the rest.                                      |
+| **Stop the run**                           | The run fails at the first one, naming its position and reason. Nothing is loaded; the next run reads it again.                                    |
+| **Keep as text in a value column**         | The message becomes a row with one `value` column. How every node behaved before there was a choice, and still how a node saved before it behaves. |
+
+Set-aside messages are posted to the platform **before** the run loads
+anything. If that post fails the run stops, so the position never moves past
+a message kept nowhere; one message is kept once however often it is read,
+because the quarantine holds one row per pipeline, node and position
+(`p<partition>@<offset>`, `<shard>@<sequence>`, or the Pub/Sub message id).
+A set-aside message still moves the position past it, and counts toward
+_messages per run_, so a topic full of bad messages drains in bounded runs.
+
+The **Quarantine** tab lists them, newest first, with where each came from
+and why. **Download** gives them as JSON lines, the bytes in base64 (up to the
+first 16 KB of each, with its full size), to fix and send again; **Delete**
+removes them. Each message and its key are sealed under the owner's key, as an
+inbox notification is; the reason beside it names a rule and a schema id,
+never a value. A run keeps at most 1,000 and counts the rest, and every
+message is purged after 30 days. A run that sets any aside tells the owner
+once, with the first reason.
+
 ## Auto-ingest from object storage
 
 An object-storage source reads its whole prefix on every run. That is right
@@ -730,7 +815,11 @@ one pipeline per table.
 Each pipeline has an alert policy (Settings → Alerts): **run fails** (on by
 default, fires only after the retry ladder is exhausted), **run recovers**
 (on by default — the first success after a failure), and **every success**
-(off by default; noisy on tight schedules). Delivery goes through the
+(off by default; noisy on tight schedules), and **data issues** (on by default):
+a stream node meeting a registry schema it had not read before, with the
+fields that changed; a `warn` target logging [schema drift](#schema-drift);
+and a run setting messages aside in the quarantine, once per run. A
+continuous run says each as it happens, not at its rollover. Delivery goes through the
 platform's notification chokepoint: an in-app notification row plus a
 best-effort mirror to every Slack / Teams / Discord / generic-webhook channel
 connected on the Integrations page. A dead webhook never fails the run —
@@ -872,7 +961,16 @@ load**: added columns, removed columns, retyped columns.
   the destination still holds the previous run's data, because nothing was
   written yet.
 - `warn` prints the same message as a `[schema] WARN` log line and loads anyway,
-  updating the stored baseline.
+  updating the stored baseline, and tells the owner (the **data issues** alert).
+
+**An empty batch is neither checked nor recorded.** A quiet stream run's frame
+is its `_stream_*` columns alone. Until 2026-12-19 it was checked like any
+other: `strict` stopped the run with every payload column "removed", `warn`
+logged it, and the metadata-only shape became the baseline, so the next real
+batch read as every column "added". A **continuous** run now also moves the
+baseline after every tick's load; before, each tick compared with the shape
+the run started with, and one change was reported on every tick until the
+run rolled over.
 
 Verified live: a strict target loaded orders.csv (baseline stored), a second
 run with one derived column added aborted naming exactly `added audit_flag`,

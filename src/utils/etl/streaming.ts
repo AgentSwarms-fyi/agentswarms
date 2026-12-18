@@ -60,8 +60,23 @@ export const STREAM_SOURCE_LABELS: Record<StreamSourceType, string> = {
   pubsub: "Google Pub/Sub subscription",
 };
 
-/** How a message's payload becomes columns. */
-export type StreamPayloadFormat = "json" | "text";
+/**
+ * How a message's payload becomes columns. "registry" is the Confluent wire
+ * format: a magic byte, a four-byte schema id, then Avro, Protobuf or JSON
+ * Schema, decoded with the schema the registry holds under that id (Kafka).
+ */
+export type StreamPayloadFormat = "json" | "text" | "registry";
+
+/**
+ * What a message that cannot become a row does: set aside in the pipeline's
+ * quarantine while the run goes on, the run stops, or it is kept as text in
+ * one `value` column. Keeping is how every node behaved before there was a
+ * choice, and still the answer for a node saved before it.
+ */
+export const BAD_MESSAGE_POLICIES = ["quarantine", "fail", "keep"] as const;
+/** Days a quarantined message is kept (the migration's purge says the same). */
+export const QUARANTINE_DAYS = 30;
+export type BadMessagePolicy = (typeof BAD_MESSAGE_POLICIES)[number];
 
 export type KafkaSourceConfig = {
   type: "kafka";
@@ -79,6 +94,17 @@ export type KafkaSourceConfig = {
   /** Secret names (Settings → Secrets) holding the SASL username and password. */
   username_secret: string;
   password_secret: string;
+  /**
+   * The schema registry's base URL, for the "registry" payload: any
+   * Confluent-compatible API (Confluent, Karapace, Apicurio's compatibility
+   * endpoint). Absent on nodes saved before it existed.
+   */
+  registry_url?: string;
+  /** Secret names holding the registry's basic-auth username and password; both empty for none. */
+  registry_username_secret?: string;
+  registry_password_secret?: string;
+  /** What a message that cannot become a row does; absent means "keep". */
+  bad_messages?: BadMessagePolicy;
 };
 
 export type KinesisSourceConfig = {
@@ -94,6 +120,8 @@ export type KinesisSourceConfig = {
   secret_key_secret: string;
   /** Custom endpoint (LocalStack et al.); empty on AWS. */
   endpoint: string;
+  /** What a message that cannot become a row does; absent means "keep". */
+  bad_messages?: BadMessagePolicy;
 };
 
 export type PubSubSourceConfig = {
@@ -105,6 +133,8 @@ export type PubSubSourceConfig = {
   idle_ms: number;
   /** Secret name holding the service-account JSON. */
   credentials_secret: string;
+  /** What a message that cannot become a row does; absent means "keep". */
+  bad_messages?: BadMessagePolicy;
 };
 
 export type StreamSourceConfig = KafkaSourceConfig | KinesisSourceConfig | PubSubSourceConfig;
@@ -130,6 +160,10 @@ export function defaultStreamConfig(type: StreamSourceType): StreamSourceConfig 
         sasl_mechanism: "SCRAM-SHA-256",
         username_secret: "",
         password_secret: "",
+        registry_url: "",
+        registry_username_secret: "",
+        registry_password_secret: "",
+        bad_messages: "quarantine",
       };
     case "kinesis":
       return {
@@ -143,6 +177,7 @@ export function defaultStreamConfig(type: StreamSourceType): StreamSourceConfig 
         access_key_secret: "",
         secret_key_secret: "",
         endpoint: "",
+        bad_messages: "quarantine",
       };
     case "pubsub":
       return {
@@ -153,6 +188,7 @@ export function defaultStreamConfig(type: StreamSourceType): StreamSourceConfig 
         max_messages: 10_000,
         idle_ms: 5_000,
         credentials_secret: "",
+        bad_messages: "quarantine",
       };
   }
 }
@@ -163,6 +199,15 @@ const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 export function validateStreamSource(cfg: StreamSourceConfig): string | null {
   if (!(cfg.max_messages > 0)) return "Messages per run must be a positive number.";
   if (!(cfg.idle_ms >= 0)) return "The idle wait must be zero or more milliseconds.";
+  if (
+    cfg.bad_messages !== undefined &&
+    !(BAD_MESSAGE_POLICIES as readonly string[]).includes(cfg.bad_messages)
+  ) {
+    return "An unreadable message is quarantined, stops the run, or is kept as text.";
+  }
+  if (cfg.format === "registry" && cfg.type !== "kafka") {
+    return "A schema registry payload is read from Kafka topics.";
+  }
   const secretOk = (s: string) => !s || SECRET_NAME.test(s);
   switch (cfg.type) {
     case "kafka": {
@@ -175,6 +220,24 @@ export function validateStreamSource(cfg: StreamSourceConfig): string | null {
       }
       if (!secretOk(cfg.username_secret) || !secretOk(cfg.password_secret)) {
         return "A secret name is letters, digits and underscores.";
+      }
+      if (cfg.format === "registry") {
+        const url = (cfg.registry_url ?? "").trim();
+        if (!url) return "The schema registry URL is required (http://host:8081 or https://...).";
+        if (!/^https?:\/\/[^/\s]+/i.test(url) || /\s/.test(url)) {
+          return "The schema registry URL starts with http:// or https:// and has no spaces.";
+        }
+        if (/^https?:\/\/[^/]*@/i.test(url)) {
+          return "Put the registry's username and password in secrets, not in its URL.";
+        }
+        const user = cfg.registry_username_secret ?? "";
+        const pass = cfg.registry_password_secret ?? "";
+        if (Boolean(user) !== Boolean(pass)) {
+          return "The registry needs both its username and password secrets, or neither.";
+        }
+        if (!secretOk(user) || !secretOk(pass)) {
+          return "A secret name is letters, digits and underscores.";
+        }
       }
       return null;
     }
@@ -215,6 +278,52 @@ export const STREAM_META_COLUMNS: Record<StreamSourceType, string[]> = {
 };
 
 /**
+ * The Avro decoder a registry node installs, pinned: the runtime image has
+ * protobuf and jsonschema already, not fastavro, and an unpinned name would
+ * pull whatever was released that morning. 1.14.0 was released 2026-12-02.
+ */
+export const FASTAVRO_REQUIREMENT = "fastavro==1.14.0";
+
+/** Whether a node decodes through a schema registry. */
+export function usesRegistry(cfg: StreamSourceConfig): cfg is KafkaSourceConfig {
+  return cfg.type === "kafka" && cfg.format === "registry";
+}
+
+/** The node's policy for a message it cannot read; a node saved before the choice keeps it. */
+export function badMessagePolicy(cfg: StreamSourceConfig): BadMessagePolicy {
+  return cfg.bad_messages && (BAD_MESSAGE_POLICIES as readonly string[]).includes(cfg.bad_messages)
+    ? cfg.bad_messages
+    : "keep";
+}
+
+/**
+ * Whether the node's code needs the stream helpers (streamPython.ts): a
+ * registry to decode through, or a policy other than keeping as text. A node
+ * that needs neither is emitted as it was before they existed.
+ */
+export function streamNeedsHelpers(cfg: StreamSourceConfig): boolean {
+  return usesRegistry(cfg) || badMessagePolicy(cfg) !== "keep";
+}
+
+/** The columns of a node's empty frame: its metadata, and the schema id when it decodes one. */
+export function streamMetaColumns(cfg: StreamSourceConfig): string[] {
+  return usesRegistry(cfg)
+    ? [...STREAM_META_COLUMNS.kafka, "_stream_schema_id"]
+    : STREAM_META_COLUMNS[cfg.type];
+}
+
+/** The registry URL's host name, for the egress allow-list. */
+export function registryHost(url: string): string {
+  return url
+    .trim()
+    .replace(/^[a-z]+:\/\//i, "")
+    .split("/")[0]
+    .replace(/^.*@/, "")
+    .replace(/:\d+$/, "")
+    .replace(/^\[|\]$/g, "");
+}
+
+/**
  * The secrets a node needs, as (env variable, secret name) pairs the runner
  * resolves as the owner into the node's env stem.
  */
@@ -224,12 +333,20 @@ export function streamSecretEnv(
 ): { env: string; secret: string }[] {
   switch (cfg.type) {
     case "kafka":
-      return cfg.security.startsWith("sasl")
-        ? [
-            { env: `${stem}_SASL_USERNAME`, secret: cfg.username_secret },
-            { env: `${stem}_SASL_PASSWORD`, secret: cfg.password_secret },
-          ]
-        : [];
+      return [
+        ...(cfg.security.startsWith("sasl")
+          ? [
+              { env: `${stem}_SASL_USERNAME`, secret: cfg.username_secret },
+              { env: `${stem}_SASL_PASSWORD`, secret: cfg.password_secret },
+            ]
+          : []),
+        ...(usesRegistry(cfg) && cfg.registry_username_secret && cfg.registry_password_secret
+          ? [
+              { env: `${stem}_REGISTRY_USERNAME`, secret: cfg.registry_username_secret },
+              { env: `${stem}_REGISTRY_PASSWORD`, secret: cfg.registry_password_secret },
+            ]
+          : []),
+      ];
     case "kinesis":
       return [
         { env: `${stem}_ACCESS_KEY_ID`, secret: cfg.access_key_secret },
@@ -244,17 +361,21 @@ export function streamSecretEnv(
 export function streamEgressHosts(cfg: StreamSourceConfig): string[] {
   switch (cfg.type) {
     case "kafka":
-      return cfg.brokers
-        .split(",")
-        .map(
-          (b) =>
-            b
-              .trim()
-              .replace(/^[a-z]+:\/\//i, "")
-              .split("/")[0]
-              .split(":")[0],
-        )
-        .filter(Boolean);
+      return [
+        ...cfg.brokers
+          .split(",")
+          .map(
+            (b) =>
+              b
+                .trim()
+                .replace(/^[a-z]+:\/\//i, "")
+                .split("/")[0]
+                .split(":")[0],
+          )
+          .filter(Boolean),
+        // The registry is HTTP: it goes through the egress proxy like any web call.
+        ...(usesRegistry(cfg) ? [registryHost(cfg.registry_url ?? "")].filter(Boolean) : []),
+      ];
     case "kinesis": {
       if (cfg.endpoint.trim()) {
         const host = cfg.endpoint
@@ -300,8 +421,32 @@ export function serializeStreamCursor(cursor: Record<string, string | number>): 
 const pyStr = (s: string) => JSON.stringify(s);
 
 /** The payload parser, shared by the three readers. */
-function payloadLines(format: StreamPayloadFormat): string[] {
-  return format === "json"
+function payloadLines(cfg: StreamSourceConfig, stem: string): string[] {
+  if (usesRegistry(cfg)) {
+    return [
+      `    _reg = _Registry(os.environ['${stem}_REGISTRY_URL'], os.environ.get('${stem}_REGISTRY_USERNAME', ''), os.environ.get('${stem}_REGISTRY_PASSWORD', ''), ${pyStr(cfg.topic.trim())})`,
+      `    def _payload(raw):`,
+      `        row, _sid = _reg.decode(raw)`,
+      `        row = dict(row)`,
+      `        row['_stream_schema_id'] = _sid`,
+      `        return row`,
+    ];
+  }
+  if (cfg.format === "json" && streamNeedsHelpers(cfg)) {
+    // Strict: bytes that are not UTF-8, or text that is not JSON, are
+    // unreadable, where the older parser replaced and kept them as text.
+    return [
+      `    def _payload(raw):`,
+      `        if raw is None:`,
+      `            return {}`,
+      `        try:`,
+      `            v = _json.loads(raw.decode('utf-8') if isinstance(raw, (bytes, bytearray)) else str(raw))`,
+      `        except Exception as _e:`,
+      `            raise _Unreadable('is not JSON (' + type(_e).__name__ + ')')`,
+      `        return v if isinstance(v, dict) else {'value': v}`,
+    ];
+  }
+  return cfg.format === "json"
     ? [
         `    def _payload(raw):`,
         `        if raw is None:`,
@@ -327,24 +472,75 @@ function payloadLines(format: StreamPayloadFormat): string[] {
  * is the node's env prefix. The generated code never commits offsets to the
  * broker: the position it reports becomes the engine cursor when the run's
  * load has committed.
+ *
+ * A node that decodes through a registry, or does anything but keep an
+ * unreadable message as text, calls the stream helpers (streamPython.ts) and
+ * reports `_stream_info_<node>`: how many messages it quarantined and, with a
+ * registry, the schemas it met. A message set aside still moves the position
+ * past it, and counts toward the node's message cap, so a topic of nothing but
+ * bad messages drains in bounded runs instead of one unbounded one.
  */
 export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSourceConfig): string {
+  const v2 = streamNeedsHelpers(cfg);
+  const registry = usesRegistry(cfg);
+  // Messages taken from the stream so far: rows, plus those set aside.
+  const taken = v2 ? "(len(rows) + _bad.count)" : "len(rows)";
+  const sourceName =
+    cfg.type === "kafka"
+      ? cfg.topic.trim()
+      : cfg.type === "kinesis"
+        ? cfg.stream.trim()
+        : cfg.subscription.trim();
   const head = [
     `def _src_${nodeId}():`,
-    `    global _stream_last_${nodeId}`,
+    v2
+      ? `    global _stream_last_${nodeId}, _stream_info_${nodeId}`
+      : `    global _stream_last_${nodeId}`,
     `    import json as _json, time as _time`,
     `    _cursor = _json.loads(os.environ.get('${stem}_CURSOR') or '{}')`,
     `    _max = ${Math.max(1, Math.floor(cfg.max_messages))}`,
     `    _idle = ${Math.max(0, cfg.idle_ms) / 1000}`,
-    ...payloadLines(cfg.format),
+    ...(v2
+      ? [`    _bad = _StreamBad('${nodeId}', '${badMessagePolicy(cfg)}', ${pyStr(sourceName)})`]
+      : []),
+    ...payloadLines(cfg, stem),
     `    rows = []`,
     `    nxt = dict(_cursor)`,
   ];
   const tail = (meta: string[]) => [
+    // Set aside BEFORE the load: a quarantine that cannot be recorded stops
+    // the run here, so the position never moves past a message kept nowhere.
+    ...(v2
+      ? [
+          `    _bad.flush()`,
+          `    _stream_info_${nodeId} = {'quarantined': _bad.count, 'first_reason': (_bad.rows[0]['reason'] if _bad.rows else None)${registry ? ", 'schemas': _reg.seen" : ""}}`,
+        ]
+      : []),
     `    _stream_last_${nodeId} = _json.dumps(nxt, sort_keys=True) if nxt else None`,
     `    print('[etl] stream: ' + str(len(rows)) + ' message(s)')`,
-    `    return pd.DataFrame(rows, columns=(list(rows[0].keys()) if rows else ${JSON.stringify(meta)}))`,
+    // Every key any message had, in the order first seen. The columns were
+    // once the FIRST message's keys alone, so a field only later messages
+    // carried (a newer schema version's, a JSON key added upstream) was
+    // dropped from the whole batch without a word.
+    `    return pd.DataFrame(rows, columns=(list(dict.fromkeys(k for r in rows for k in r)) if rows else ${JSON.stringify(meta)}))`,
   ];
+  // What a reader does with one message's payload: the row, or, on the newer
+  // path, the policy's answer for one it cannot read (None: set aside).
+  const takeRow = (
+    pad: string,
+    raw: string,
+    position: string,
+    key: string,
+    ts: string,
+  ): string[] =>
+    v2
+      ? [
+          `${pad}try:`,
+          `${pad}    row = _payload(${raw})`,
+          `${pad}except _Unreadable as _e:`,
+          `${pad}    row = _bad.take(_e, ${position}, ${raw}, ${key}, ${ts})`,
+        ]
+      : [`${pad}row = _payload(${raw})`];
   switch (cfg.type) {
     case "kafka": {
       const sasl = cfg.security.startsWith("sasl");
@@ -378,7 +574,7 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `        c.assign([TopicPartition(_topic, p, int(_cursor[str(p)]) if str(p) in _cursor else ${cfg.start === "earliest" ? "OFFSET_BEGINNING" : "OFFSET_END"}) for p in parts])`,
         `        eof = set()`,
         `        deadline = _time.monotonic() + _idle`,
-        `        while len(rows) < _max:`,
+        `        while ${taken} < _max:`,
         `            msg = c.poll(1.0)`,
         `            if msg is None:`,
         `                if _time.monotonic() > deadline:`,
@@ -392,18 +588,43 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `                    continue`,
         `                raise RuntimeError('Kafka: ' + str(msg.error()))`,
         `            deadline = _time.monotonic() + _idle`,
-        `            row = _payload(msg.value())`,
-        `            _k = msg.key()`,
-        `            row['_stream_topic'] = msg.topic()`,
-        `            row['_stream_partition'] = msg.partition()`,
-        `            row['_stream_offset'] = msg.offset()`,
-        `            row['_stream_key'] = _k.decode('utf-8', 'replace') if isinstance(_k, (bytes, bytearray)) else _k`,
-        `            row['_stream_timestamp'] = msg.timestamp()[1]`,
-        `            rows.append(row)`,
-        `            nxt[str(msg.partition())] = msg.offset() + 1`,
+        ...(v2
+          ? [
+              `            _k = msg.key()`,
+              registry
+                ? `            _kt = _reg.key_text(_k)`
+                : `            _kt = _k.decode('utf-8', 'replace') if isinstance(_k, (bytes, bytearray)) else _k`,
+              ...takeRow(
+                "            ",
+                "msg.value()",
+                "'p' + str(msg.partition()) + '@' + str(msg.offset())",
+                "_kt",
+                "msg.timestamp()[1]",
+              ),
+              `            nxt[str(msg.partition())] = msg.offset() + 1`,
+              `            if row is None:`,
+              `                continue`,
+              `            row['_stream_topic'] = msg.topic()`,
+              `            row['_stream_partition'] = msg.partition()`,
+              `            row['_stream_offset'] = msg.offset()`,
+              `            row['_stream_key'] = _kt`,
+              `            row['_stream_timestamp'] = msg.timestamp()[1]`,
+              `            rows.append(row)`,
+            ]
+          : [
+              `            row = _payload(msg.value())`,
+              `            _k = msg.key()`,
+              `            row['_stream_topic'] = msg.topic()`,
+              `            row['_stream_partition'] = msg.partition()`,
+              `            row['_stream_offset'] = msg.offset()`,
+              `            row['_stream_key'] = _k.decode('utf-8', 'replace') if isinstance(_k, (bytes, bytearray)) else _k`,
+              `            row['_stream_timestamp'] = msg.timestamp()[1]`,
+              `            rows.append(row)`,
+              `            nxt[str(msg.partition())] = msg.offset() + 1`,
+            ]),
         `    finally:`,
         `        c.close()`,
-        ...tail(STREAM_META_COLUMNS.kafka),
+        ...tail(streamMetaColumns(cfg)),
       ].join("\n");
     }
     case "kinesis":
@@ -425,15 +646,15 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `        if not token:`,
         `            break`,
         `    for shard in shards:`,
-        `        if len(rows) >= _max:`,
+        `        if ${taken} >= _max:`,
         `            break`,
         `        if shard in _cursor:`,
         `            it = k.get_shard_iterator(StreamName=_stream, ShardId=shard, ShardIteratorType='AFTER_SEQUENCE_NUMBER', StartingSequenceNumber=str(_cursor[shard]))['ShardIterator']`,
         `        else:`,
         `            it = k.get_shard_iterator(StreamName=_stream, ShardId=shard, ShardIteratorType=${pyStr(cfg.start === "latest" ? "LATEST" : "TRIM_HORIZON")})['ShardIterator']`,
         `        deadline = _time.monotonic() + _idle`,
-        `        while it and len(rows) < _max:`,
-        `            r = k.get_records(ShardIterator=it, Limit=min(1000, _max - len(rows)))`,
+        `        while it and ${taken} < _max:`,
+        `            r = k.get_records(ShardIterator=it, Limit=min(1000, _max - ${taken}))`,
         `            it = r.get('NextShardIterator')`,
         `            recs = r.get('Records', [])`,
         `            if not recs:`,
@@ -443,14 +664,34 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `                continue`,
         `            deadline = _time.monotonic() + _idle`,
         `            for rec in recs:`,
-        `                row = _payload(rec['Data'])`,
-        `                row['_stream_shard'] = shard`,
-        `                row['_stream_sequence'] = rec['SequenceNumber']`,
-        `                row['_stream_key'] = rec.get('PartitionKey')`,
-        `                row['_stream_timestamp'] = rec['ApproximateArrivalTimestamp'].isoformat() if rec.get('ApproximateArrivalTimestamp') else None`,
-        `                rows.append(row)`,
-        `                nxt[shard] = rec['SequenceNumber']`,
-        ...tail(STREAM_META_COLUMNS.kinesis),
+        ...(v2
+          ? [
+              ...takeRow(
+                "                ",
+                "rec['Data']",
+                "shard + '@' + str(rec['SequenceNumber'])",
+                "rec.get('PartitionKey')",
+                "rec['ApproximateArrivalTimestamp'].isoformat() if rec.get('ApproximateArrivalTimestamp') else None",
+              ),
+              `                nxt[shard] = rec['SequenceNumber']`,
+              `                if row is None:`,
+              `                    continue`,
+              `                row['_stream_shard'] = shard`,
+              `                row['_stream_sequence'] = rec['SequenceNumber']`,
+              `                row['_stream_key'] = rec.get('PartitionKey')`,
+              `                row['_stream_timestamp'] = rec['ApproximateArrivalTimestamp'].isoformat() if rec.get('ApproximateArrivalTimestamp') else None`,
+              `                rows.append(row)`,
+            ]
+          : [
+              `                row = _payload(rec['Data'])`,
+              `                row['_stream_shard'] = shard`,
+              `                row['_stream_sequence'] = rec['SequenceNumber']`,
+              `                row['_stream_key'] = rec.get('PartitionKey')`,
+              `                row['_stream_timestamp'] = rec['ApproximateArrivalTimestamp'].isoformat() if rec.get('ApproximateArrivalTimestamp') else None`,
+              `                rows.append(row)`,
+              `                nxt[shard] = rec['SequenceNumber']`,
+            ]),
+        ...tail(streamMetaColumns(cfg)),
       ].join("\n");
     case "pubsub":
       return [
@@ -461,8 +702,8 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `    sub = pubsub_v1.SubscriberClient(credentials=_creds)`,
         `    path = sub.subscription_path(${pyStr(cfg.project.trim())}, ${pyStr(cfg.subscription.trim())})`,
         `    deadline = _time.monotonic() + _idle`,
-        `    while len(rows) < _max:`,
-        `        resp = sub.pull(request={'subscription': path, 'max_messages': min(1000, _max - len(rows))}, timeout=max(5, _idle))`,
+        `    while ${taken} < _max:`,
+        `        resp = sub.pull(request={'subscription': path, 'max_messages': min(1000, _max - ${taken})}, timeout=max(5, _idle))`,
         `        if not resp.received_messages:`,
         `            if _time.monotonic() > deadline:`,
         `                break`,
@@ -471,19 +712,38 @@ export function streamSourcePython(nodeId: string, stem: string, cfg: StreamSour
         `        ack_ids = []`,
         `        for rm in resp.received_messages:`,
         `            m = rm.message`,
-        `            row = _payload(m.data)`,
-        `            row['_stream_message_id'] = m.message_id`,
-        `            row['_stream_publish_time'] = m.publish_time.isoformat() if m.publish_time else None`,
-        `            row['_stream_attributes'] = _json.dumps(dict(m.attributes)) if m.attributes else None`,
-        `            rows.append(row)`,
-        `            ack_ids.append(rm.ack_id)`,
+        ...(v2
+          ? [
+              ...takeRow(
+                "            ",
+                "m.data",
+                "str(m.message_id)",
+                "(m.ordering_key or None)",
+                "m.publish_time.isoformat() if m.publish_time else None",
+              ),
+              `            ack_ids.append(rm.ack_id)`,
+              `            if row is None:`,
+              `                continue`,
+              `            row['_stream_message_id'] = m.message_id`,
+              `            row['_stream_publish_time'] = m.publish_time.isoformat() if m.publish_time else None`,
+              `            row['_stream_attributes'] = _json.dumps(dict(m.attributes)) if m.attributes else None`,
+              `            rows.append(row)`,
+            ]
+          : [
+              `            row = _payload(m.data)`,
+              `            row['_stream_message_id'] = m.message_id`,
+              `            row['_stream_publish_time'] = m.publish_time.isoformat() if m.publish_time else None`,
+              `            row['_stream_attributes'] = _json.dumps(dict(m.attributes)) if m.attributes else None`,
+              `            rows.append(row)`,
+              `            ack_ids.append(rm.ack_id)`,
+            ]),
         `        # Pub/Sub has no replayable position: a message is acknowledged as it`,
         `        # is read, so a run that fails after this point loses it. Use a`,
         `        # dead-letter topic on the subscription, or Kafka, when that matters.`,
         `        if ack_ids and os.environ.get('AGENTSWARMS_ETL_PREVIEW') != '1':`,
         `            sub.acknowledge(request={'subscription': path, 'ack_ids': ack_ids})`,
-        `    nxt = {'acked': int(_cursor.get('acked', 0)) + len(rows)}`,
-        ...tail(STREAM_META_COLUMNS.pubsub),
+        `    nxt = {'acked': int(_cursor.get('acked', 0)) + ${v2 ? "len(rows) + _bad.count" : "len(rows)"}}`,
+        ...tail(streamMetaColumns(cfg)),
       ].join("\n");
   }
 }

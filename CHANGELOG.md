@@ -14,6 +14,34 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Added
+
+- **Kafka sources read a schema registry: Avro, Protobuf and JSON Schema.** A
+  Kafka node's payload can be Schema registry: each message names the schema
+  it was written with, and the run decodes it with that schema from any
+  Confluent-compatible registry (Confluent, Karapace, Apicurio's compatibility
+  API), with optional basic-auth secrets. References to other subjects are
+  resolved, keys written through the registry are decoded, and every row
+  carries `_stream_schema_id`. Protobuf is read from the registry's descriptor,
+  or from the `.proto` text where the registry will not give one (Karapace 6.2
+  refuses for a schema with references). **Check the registry** in the node's
+  editor shows whether the pipeline can reach it, the topic's subject, its
+  compatibility level, and each recent version with the fields it changed and
+  the registry's verdict; it is held to the run's egress allow-list.
+
+- **Unreadable stream messages are set aside, not lost or loaded as junk.** A
+  stream node now chooses what happens to a message it cannot read: set it
+  aside in the pipeline's new Quarantine tab and go on (the default for new
+  nodes), stop the run, or keep it as text (how nodes saved before behave).
+  Set-aside messages are recorded before the load, once per position, sealed
+  under the owner's key, kept 30 days, and downloadable as JSON lines to fix
+  and send again; the reason names the rule broken, never a value.
+
+- **Data-issue alerts.** A pipeline tells its owner when a stream starts using
+  a schema version it has not read before (with the fields that changed), when
+  a target set to warn sees its data change shape (until now a log line), and
+  when a run sets messages aside. On by default; Data issues on the Alerts card.
+
 ### Changed
 
 - **The app image no longer carries build tools.** Ten packages the build uses
@@ -154,6 +182,19 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A stream batch keeps every field any message had.** A Kafka, Kinesis or
+  Pub/Sub batch took its columns from its first message, so a field only later
+  messages carried (a new schema version's, a key added upstream) was dropped
+  from the whole batch without a word.
+
+- **A quiet stream run no longer reads as schema drift.** A storage or database
+  target set to warn or strict checked an empty batch like any other: strict
+  stopped the run with every column "removed", and the metadata-only shape
+  became the baseline, so the next real batch read as every column added. An
+  empty batch is now neither checked nor recorded, and a continuous run moves
+  its drift baseline after every tick instead of reporting one change on every
+  tick until it rolled over.
+
 - **The test suite's Python checks no longer time out under load.** Three tests
   run the generated Python in the sandbox's runtime image, each snippet in a
   container of its own. Starting one took 46 s idle and several minutes under
@@ -231,6 +272,11 @@ development branch and may be ahead of the latest tag.
   outside upload host.
 
 ### Upgrading
+
+- **Migration `20261231030000_etl_quarantine.sql`** adds the quarantine table
+  stream nodes set unreadable messages aside in. Apply it before a pipeline
+  uses Quarantine: until then a run that sets one aside stops, saying the
+  messages could not be recorded, and reads them again next time.
 
 - **Apply migration `20261231010000_query_history_plans.sql`** (Query history plans
   and retention). Until it is applied, a plan or a suggestion is shown but not kept with

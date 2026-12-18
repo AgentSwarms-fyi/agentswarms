@@ -214,6 +214,77 @@ function EtlBuildingPage() {
         save time with this exact guidance rather than failing inside a container.
       </Callout>
 
+      <H2 id="streams">Streams, schema registries and unreadable messages</H2>
+      <P>
+        A Kafka, Kinesis or Pub/Sub source reads its stream in batches from where the last run
+        loaded (<DocLink to="/docs/etl/running">Running</DocLink> covers schedules and continuous
+        runs). On a Kafka node, <strong>Payload</strong> says how a message becomes a row: a JSON
+        object whose keys become columns, text in one <C>value</C> column, or{" "}
+        <strong>Schema registry</strong>.
+      </P>
+      <P>
+        With a schema registry, each message names the schema it was written with, and the run reads
+        it with that schema from the registry: <strong>Avro</strong>, <strong>Protobuf</strong> and{" "}
+        <strong>JSON Schema</strong>, even mixed in one topic. Any Confluent-compatible registry
+        works: Confluent, Karapace, or Apicurio&apos;s compatibility API. A row carries the
+        message&apos;s fields, its <C>_stream_*</C> details and <C>_stream_schema_id</C>; a key
+        written through the registry is read too.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Schema registry URL",
+            body: "The registry's address, such as http://schema-registry:8081. Its host must be on the sandbox egress allow-list, as the brokers' must.",
+          },
+          {
+            name: "Registry username and password secrets",
+            body: "Optional. The secrets, by name, holding its basic-auth username and password; on Confluent Cloud, the API key and secret. Both or neither.",
+          },
+          {
+            name: "Check the registry",
+            body: "Asks the registry now: whether this pipeline can reach it, the topic's subject (<topic>-value), its compatibility level, and its recent versions, each with the fields it changed and whether the registry finds it compatible with the one before.",
+          },
+          {
+            name: "Unreadable messages",
+            body: "What happens to a message that cannot become a row (below).",
+          },
+        ]}
+      />
+      <P>
+        A message is <strong>unreadable</strong> when it is not in the registry&apos;s format, names
+        a schema the registry does not have, does not decode with its schema, fails its JSON Schema,
+        or, on a JSON node, is not JSON.
+      </P>
+      <Table
+        headers={["Unreadable messages", "What happens"]}
+        rows={[
+          [
+            "Set aside in the quarantine, and go on",
+            "The default for a new node. The message waits on the pipeline's Quarantine tab, with why; the run loads everything else and moves past it.",
+          ],
+          [
+            "Stop the run",
+            "The run fails at the first one, naming where it is and why. Nothing is loaded, and the next run reads it again.",
+          ],
+          [
+            "Keep as text in a value column",
+            "The message becomes a row with one value column. How a node saved before this setting existed behaves.",
+          ],
+        ]}
+      />
+      <P>
+        Messages set aside are kept before anything is loaded, so none is lost if the run fails
+        later. They are listed on the{" "}
+        <DocLink to="/docs/etl/operating#quarantine-tab">Quarantine tab</DocLink> for 30 days, and
+        the first run that sets any aside tells you. When a stream starts using a schema version the
+        pipeline has not read before, you are told which fields it changed.
+      </P>
+      <Callout kind="info" title="Every field any message had">
+        A batch keeps every field any of its messages had. Before 19 December 2026 a batch kept only
+        its first message&apos;s fields, so a field that only later messages carried, such as a new
+        schema version&apos;s, was dropped from the whole batch.
+      </Callout>
+
       <H2 id="credentials">Credentials and secrets</H2>
       <P>
         Storage nodes resolve their catalog source&apos;s credentials; database nodes resolve their

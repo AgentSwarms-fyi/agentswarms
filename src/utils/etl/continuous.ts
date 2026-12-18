@@ -103,15 +103,24 @@ export function exactlyOnceEligible(
  * the positions that committed WITH the rows, not from the report the
  * platform may never have received.
  */
-export function continuousWrapper(cursorEnv: Record<string, string>): string {
-  const map =
+export function continuousWrapper(
+  cursorEnv: Record<string, string>,
+  schemaEnv: Record<string, string> = {},
+): string {
+  const pyMap = (m: Record<string, string>) =>
     "{" +
-    Object.entries(cursorEnv)
+    Object.entries(m)
       .map(([node, stem]) => `${JSON.stringify(node)}: ${JSON.stringify(stem)}`)
       .join(", ") +
     "}";
+  const map = pyMap(cursorEnv);
   return [
     `_CURSOR_ENV = ${map}`,
+    // Targets that judge drift against the last load's shape (warn, strict):
+    // that shape is read from env, so each tick's load moves it there. Before,
+    // every tick of a run compared with the shape the run STARTED with, so one
+    // change was reported on every tick until the run rolled over.
+    `_SCHEMA_ENV = ${pyMap(schemaEnv)}`,
     `_tick_loads = None`,
     `_EXACTLY_ONCE = os.environ.get('ETL_EXACTLY_ONCE') == '1'`,
     `_PIPELINE_ID = os.environ.get('ETL_PIPELINE_ID', '')`,
@@ -213,6 +222,19 @@ export function continuousWrapper(cursorEnv: Record<string, string>): string {
     `        for k in ('schemas', 'lineage_sources'):`,
     `            if k in m:`,
     `                total[k] = m[k]`,
+    `        for k, v in (m.get('schemas') or {}).items():`,
+    `            _stem = _SCHEMA_ENV.get(k)`,
+    `            if _stem:`,
+    `                os.environ[_stem + '_SCHEMA'] = json.dumps(v)`,
+    `        # What the stream sources set aside and the schemas they met, over the`,
+    `        # whole run; drift is this tick's alone, so it is told once.`,
+    `        for k, v in (m.get('streams') or {}).items():`,
+    `            _s = total.setdefault('streams', {}).setdefault(k, {'quarantined': 0, 'schemas': {}})`,
+    `            _s['quarantined'] += int((v or {}).get('quarantined') or 0)`,
+    `            _s['schemas'].update((v or {}).get('schemas') or {})`,
+    `            if not _s.get('first_reason') and (v or {}).get('first_reason'):`,
+    `                _s['first_reason'] = v['first_reason']`,
+    `        total['drift'] = m.get('drift') or {}`,
     `        if 'quality' in m:`,
     `            # Gate outcomes are per tick; keeping every tick's would grow without bound.`,
     `            total['quality'] = list(m['quality'])`,
@@ -226,7 +248,7 @@ export function continuousWrapper(cursorEnv: Record<string, string>): string {
     `    print('[etl] continuous: rolling over after ' + str(total['ticks']) + ' tick(s), ' + str(total['rows_loaded']) + ' row(s)')`,
     `    metrics = dict(total)`,
     `    metrics['targets'] = [{'target': k, 'fqn': k, 'rows': v, 'load_id': None} for k, v in total['targets'].items()]`,
-    `    print('[etl] ' + json.dumps(metrics))`,
+    `    print('[etl] ' + json.dumps(metrics, default=str))`,
     `    return metrics`,
     ``,
     `def entrypoint(inputs=None):`,

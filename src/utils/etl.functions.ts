@@ -94,6 +94,8 @@ const UpsertSchema = z.object({
       on_failure: z.boolean(),
       on_success: z.boolean(),
       on_recovery: z.boolean(),
+      // A new registry schema, drift a "warn" target logged, messages set aside.
+      on_data_issue: z.boolean().optional(),
     })
     .optional(),
   allow_concurrent: z.boolean().optional(),
@@ -840,6 +842,125 @@ export const getEtlRunLogs = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!run) throw new Error("Run not found");
     return { logs: run.logs ?? "", error: run.error, status: run.status };
+  });
+
+// ── Quarantine ──────────────────────────────────────────────────────────────
+//
+// Stream messages the pipeline could not read, set aside by its runs
+// (streamFindings.server.ts). The owner's alone, like the runs.
+
+export const listEtlQuarantine = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        pipeline_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(1000).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const userId = await resolveCaller(data.access_token);
+    const { listQuarantine } = await import("@/utils/etl/streamFindings.server");
+    return listQuarantine(userId, data.pipeline_id, data.limit ?? 200);
+  });
+
+export const exportEtlQuarantine = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        pipeline_id: z.string().uuid(),
+        ids: z.array(z.string().uuid()).max(1000).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const userId = await resolveCaller(data.access_token);
+    const { exportQuarantine } = await import("@/utils/etl/streamFindings.server");
+    const out = await exportQuarantine(userId, data.pipeline_id, data.ids);
+    // The messages themselves leave the platform here, opened: recorded.
+    auditEvent({
+      userId,
+      action: "etl.quarantine.export",
+      resourceType: "etl_pipeline",
+      resourceId: data.pipeline_id,
+      detail: { messages: out.count, unreadable: out.unreadable },
+    });
+    return out;
+  });
+
+export const deleteEtlQuarantine = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        pipeline_id: z.string().uuid(),
+        ids: z.array(z.string().uuid()).max(1000).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const userId = await resolveCaller(data.access_token);
+    const { deleteQuarantine } = await import("@/utils/etl/streamFindings.server");
+    const deleted = await deleteQuarantine(userId, data.pipeline_id, data.ids);
+    auditEvent({
+      userId,
+      action: "etl.quarantine.delete",
+      resourceType: "etl_pipeline",
+      resourceId: data.pipeline_id,
+      detail: { messages: deleted, all: !data.ids?.length },
+    });
+    return { deleted };
+  });
+
+// ── Schema registry check ───────────────────────────────────────────────────
+
+/**
+ * A Kafka node's "Check the registry": reachability, the topic's subject, its
+ * compatibility level and each version against the one before
+ * (registryCheck.server.ts). Held to the run's own egress rule.
+ */
+export const checkEtlSchemaRegistry = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        url: z.string().min(1).max(2048),
+        topic: z.string().min(1).max(255),
+        subject: z.string().max(255).optional(),
+        username_secret: z
+          .string()
+          .regex(/^[A-Za-z][A-Za-z0-9_]*$/, "A secret name is letters, digits and underscores.")
+          .max(128)
+          .optional()
+          .or(z.literal("")),
+        password_secret: z
+          .string()
+          .regex(/^[A-Za-z][A-Za-z0-9_]*$/, "A secret name is letters, digits and underscores.")
+          .max(128)
+          .optional()
+          .or(z.literal("")),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const userId = await resolveCaller(data.access_token);
+    const { rateLimited } = await import("@/utils/rateLimit.server");
+    if (rateLimited(`etl-registry-check:${userId}`, 20)) {
+      return {
+        ok: false as const,
+        error: "Too many registry checks in a minute. Try again shortly.",
+      };
+    }
+    const { checkSchemaRegistry } = await import("@/utils/etl/registryCheck.server");
+    return checkSchemaRegistry(userId, {
+      url: data.url,
+      topic: data.topic,
+      subject: data.subject,
+      username_secret: data.username_secret || undefined,
+      password_secret: data.password_secret || undefined,
+    });
   });
 
 // ── External trigger token ──────────────────────────────────────────────────

@@ -791,23 +791,31 @@ describe("open-table formats", () => {
 // ── Alert policy ────────────────────────────────────────────────────────────
 
 describe("etlAlertPolicy", () => {
-  it("pre-migration rows get failure+recovery on, success off", () => {
+  it("pre-migration rows get failure+recovery on, success off, data issues on", () => {
     expect(etlAlertPolicy({})).toEqual({
       on_failure: true,
       on_success: false,
       on_recovery: true,
+      on_data_issue: true,
     });
     expect(etlAlertPolicy({ alerts: null })).toEqual({
       on_failure: true,
       on_success: false,
       on_recovery: true,
+      on_data_issue: true,
     });
   });
 
   it("explicit choices are honored, including switching the defaults off", () => {
     expect(
+      etlAlertPolicy({
+        alerts: { on_failure: false, on_success: true, on_recovery: false, on_data_issue: false },
+      }),
+    ).toEqual({ on_failure: false, on_success: true, on_recovery: false, on_data_issue: false });
+    // A policy saved before data issues existed has them on.
+    expect(
       etlAlertPolicy({ alerts: { on_failure: false, on_success: true, on_recovery: false } }),
-    ).toEqual({ on_failure: false, on_success: true, on_recovery: false });
+    ).toEqual({ on_failure: false, on_success: true, on_recovery: false, on_data_issue: true });
   });
 
   it("junk in the column degrades to the defaults, not a crash", () => {
@@ -815,6 +823,7 @@ describe("etlAlertPolicy", () => {
       on_failure: true,
       on_success: false,
       on_recovery: true,
+      on_data_issue: true,
     });
   });
 });

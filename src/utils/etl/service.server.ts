@@ -49,6 +49,7 @@ import {
   isStreamSource,
   streamEgressHosts,
   streamSecretEnv,
+  usesRegistry,
   validateStreamSource,
 } from "@/utils/etl/streaming";
 import { egressPortRefusal, egressReaches, staticEgressHost } from "@/utils/notebookRuntime/egress";
@@ -289,6 +290,7 @@ export async function resolveRunEnv(
     if (cfg.type === "kafka") {
       env[`${stem}_BROKERS`] = cfg.brokers.trim();
       env[`${stem}_TOPIC`] = cfg.topic.trim();
+      if (usesRegistry(cfg)) env[`${stem}_REGISTRY_URL`] = (cfg.registry_url ?? "").trim();
     }
     for (const { env: name, secret } of streamSecretEnv(stem, cfg)) {
       // The run's environment is readable by the pipeline's own code, so this
@@ -791,7 +793,13 @@ export async function dropCdcSlots(pipeline: EtlPipelineRow): Promise<void> {
   }
 }
 
-export type EtlAlertPolicy = { on_failure: boolean; on_success: boolean; on_recovery: boolean };
+export type EtlAlertPolicy = {
+  on_failure: boolean;
+  on_success: boolean;
+  on_recovery: boolean;
+  /** A new registry schema, drift a "warn" target logged, messages set aside. */
+  on_data_issue: boolean;
+};
 
 /** The pipeline's alert policy, with pre-migration rows getting the defaults. */
 export function etlAlertPolicy(pipeline: { alerts?: unknown }): EtlAlertPolicy {
@@ -800,6 +808,7 @@ export function etlAlertPolicy(pipeline: { alerts?: unknown }): EtlAlertPolicy {
     on_failure: raw.on_failure !== false,
     on_success: raw.on_success === true,
     on_recovery: raw.on_recovery !== false,
+    on_data_issue: raw.on_data_issue !== false,
   };
 }
 
@@ -1698,6 +1707,17 @@ export async function persistEtlWatermarks(
   return failed;
 }
 
+/** How many messages a run's metrics say its stream sources set aside. */
+export function quarantinedIn(metrics: unknown): number {
+  const streams = (metrics as { streams?: Record<string, { quarantined?: unknown }> } | null)
+    ?.streams;
+  if (!streams || typeof streams !== "object") return 0;
+  return Object.values(streams).reduce(
+    (n, s) => n + (typeof s?.quarantined === "number" ? s.quarantined : 0),
+    0,
+  );
+}
+
 /**
  * A continuous run reports after every tick: positions to persist, counters
  * to show. Nothing here ends the run — the sandbox's final callback does.
@@ -1708,10 +1728,30 @@ export async function recordEtlProgress(
 ): Promise<void> {
   const { data: run } = await supabaseAdmin
     .from("etl_runs")
-    .select("id, status, pipeline_id, user_id")
+    .select("id, status, pipeline_id, user_id, metrics")
     .eq("id", runId)
     .maybeSingle();
   if (!run || run.status !== "running") return;
+  if (progress.streams || progress.drift) {
+    // A continuous run is told about as it goes, not twelve hours later at
+    // its rollover; the run's previous report says what was already told.
+    const { data: pipeline } = await supabaseAdmin
+      .from("etl_pipelines")
+      .select("id, user_id, name, alerts")
+      .eq("id", run.pipeline_id)
+      .maybeSingle();
+    if (pipeline) {
+      await import("@/utils/etl/streamFindings.server")
+        .then((m) =>
+          m.reportStreamFindings(pipeline, progress, {
+            quarantineAlready: quarantinedIn(run.metrics),
+          }),
+        )
+        .catch((e: Error) =>
+          console.warn(`[etl] run ${runId}: stream findings not reported: ${e.message}`),
+        );
+    }
+  }
   const watermarks = progress.watermarks;
   if (watermarks && typeof watermarks === "object") {
     await persistEtlWatermarks(
@@ -1937,6 +1977,16 @@ export async function finalizeEtlRun(
           );
         }
       }
+    }
+
+    // What the stream sources and targets found. A continuous run told the
+    // owner at each tick (recordEtlProgress), so its rollover says nothing new.
+    if (!(metrics as { continuous?: boolean } | null)?.continuous) {
+      await import("@/utils/etl/streamFindings.server")
+        .then((m) => m.reportStreamFindings(pipeline, metrics))
+        .catch((e: Error) =>
+          console.warn(`[etl] run ${etlRunId}: stream findings not reported: ${e.message}`),
+        );
     }
 
     if (pipeline.dest_catalog_source_id) {

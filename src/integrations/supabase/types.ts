@@ -3071,6 +3071,54 @@ export type Database = {
           },
         ];
       };
+      etl_quarantine: {
+        Row: {
+          id: string;
+          pipeline_id: string;
+          run_id: string | null;
+          user_id: string;
+          node_id: string;
+          source: string | null;
+          position: string;
+          message_time: string | null;
+          schema_id: number | null;
+          reason: string;
+          message: Json | null;
+          payload_bytes: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          pipeline_id: string;
+          run_id?: string | null;
+          user_id: string;
+          node_id: string;
+          source?: string | null;
+          position: string;
+          message_time?: string | null;
+          schema_id?: number | null;
+          reason: string;
+          message?: Json | null;
+          payload_bytes?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          pipeline_id?: string;
+          run_id?: string | null;
+          user_id?: string;
+          node_id?: string;
+          source?: string | null;
+          position?: string;
+          message_time?: string | null;
+          schema_id?: number | null;
+          reason?: string;
+          message?: Json | null;
+          payload_bytes?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       etl_runs: {
         Row: {
           attempt: number;
@@ -10005,6 +10053,10 @@ export type Database = {
           latest_id: string;
           latest_at: string;
         }[];
+      };
+      purge_expired_etl_quarantine: {
+        Args: never;
+        Returns: number;
       };
       purge_expired_trash: {
         Args: never;

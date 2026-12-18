@@ -136,6 +136,33 @@ function EtlOperatingPage() {
         ]}
       />
 
+      <H3 id="quarantine-tab">The Quarantine tab</H3>
+      <P>
+        A pipeline that reads a stream has a <strong>Quarantine</strong> tab: the messages its runs
+        could not read and set aside, newest first. Each row says when, which node and where in the
+        stream (<C>p0@1042</C> is partition 0, offset 1042), and why, such as{" "}
+        <em>schema id 999999 is not in the registry</em> or{" "}
+        <em>does not match JSON schema 7: qty fails minimum 1</em>. The reason names a rule and a
+        schema, never a value from the message.
+      </P>
+      <Table
+        headers={["Action", "What it does"]}
+        rows={[
+          [
+            "Download, Download all",
+            "The messages as JSON lines: where each came from, why, its key, and its bytes in base64 (the first 16 KB, with the full size). Fix them and send them again.",
+          ],
+          ["Delete, Delete all", "Removes them, after asking. The stream may no longer hold them."],
+          ["Refresh", "Reloads the list."],
+        ]}
+      />
+      <P>
+        Messages are kept 30 days, sealed under your key like your inbox; a run keeps up to 1,000
+        and counts the rest. The first run that sets any aside sends an alert, as does a stream that
+        starts using a new schema version, or a target set to warn that sees its data change shape.
+        Turn these off with <strong>Data issues</strong> on the Alerts card.
+      </P>
+
       <H2 id="sizing">Data-size limits and machine sizing</H2>
       <P>
         Each run executes in <strong>one sandbox container</strong> as an in-memory process — there

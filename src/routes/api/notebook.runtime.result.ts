@@ -30,6 +30,8 @@ export const Route = createFileRoute("/api/notebook/runtime/result")({
           partial?: boolean;
           /** A continuous run's per-tick report: positions and counters. */
           progress?: unknown;
+          /** Stream messages a running pipeline set aside (streamPython.ts). */
+          quarantine?: unknown;
         };
         try {
           body = await request.json();
@@ -53,6 +55,18 @@ export const Route = createFileRoute("/api/notebook/runtime/result")({
             await import("@/utils/etl/service.server")
               .then((m) => m.appendPartialLogs(session.etl_run_id as string, body.logs as string))
               .catch(() => {});
+          }
+          // Quarantined messages are answered, not acknowledged blindly: the
+          // sandbox stops its run unless they were kept, so none is lost.
+          if (body.quarantine !== undefined) {
+            if (!session?.etl_run_id) {
+              return json(404, { ok: false, error: "This session is not a pipeline run." });
+            }
+            const kept = await import("@/utils/etl/streamFindings.server")
+              .then((m) => m.recordEtlQuarantine(session.etl_run_id as string, body.quarantine))
+              .catch((e: Error) => ({ ok: false as const, error: e.message }));
+            if (!kept.ok) return json(500, { ok: false, error: kept.error });
+            return json(200, { ok: true, quarantine_ok: true, stored: kept.stored });
           }
           if (session?.etl_run_id && body.progress && typeof body.progress === "object") {
             await import("@/utils/etl/service.server")

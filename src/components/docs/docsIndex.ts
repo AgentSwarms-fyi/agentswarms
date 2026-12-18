@@ -2783,12 +2783,15 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ETL_DEST_BUCKET_URL",
       "ETL_DEST_ENDPOINT_URL",
       "ETL_DEST_SECRET_ACCESS_KEY",
+      "_stream_*",
+      "_stream_schema_id",
       "append",
       "entrypoint(inputs=None)",
       "merge",
       "orders_daily",
       "raw/orders/*.csv",
-      "replace"
+      "replace",
+      "value"
     ],
     "headings": [
       {
@@ -2819,6 +2822,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "connections",
         "text": "Connections and supported systems",
+        "level": 2
+      },
+      {
+        "id": "streams",
+        "text": "Streams, schema registries and unreadable messages",
         "level": 2
       },
       {
@@ -2871,7 +2879,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "docker",
       "e2b",
       "ecs",
-      "k8s"
+      "k8s",
+      "p0@1042"
     ],
     "headings": [
       {
@@ -2887,6 +2896,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "runs-tab",
         "text": "Reading the Runs tab",
+        "level": 3
+      },
+      {
+        "id": "quarantine-tab",
+        "text": "The Quarantine tab",
         "level": 3
       },
       {

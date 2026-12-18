@@ -151,9 +151,12 @@ describe("the code a run executes", () => {
   });
 
   it("json payloads become columns and a bad payload survives as a value", () => {
-    const py = streamSourcePython("n1", "ETL_N1", kafka({ format: "json" }));
+    // "keep": the behaviour of every node saved before there was a choice. A
+    // new node quarantines instead (schemaRegistry.test.ts).
+    const py = streamSourcePython("n1", "ETL_N1", kafka({ format: "json", bad_messages: "keep" }));
     expect(py).toContain("return v if isinstance(v, dict) else {'value': v}");
     expect(py).toContain("return {'value': s}");
+    expect(py).not.toContain("_StreamBad");
     const text = streamSourcePython("n1", "ETL_N1", kafka({ format: "text" }));
     expect(text).not.toContain("_json.loads(s)");
   });

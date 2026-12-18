@@ -41,11 +41,15 @@ export const DLT_FILE_EXT: Record<TargetFileFormat, string> = {
 };
 
 import {
+  FASTAVRO_REQUIREMENT,
   isStreamSource,
+  streamNeedsHelpers,
   streamSourcePython,
+  usesRegistry,
   validateStreamSource,
   type StreamSourceConfig,
 } from "@/utils/etl/streaming";
+import { streamHelpersPython } from "@/utils/etl/streamPython";
 import {
   catalogAssetLineage,
   isCatalogAsset,
@@ -628,6 +632,35 @@ export function assertSourceConfigured(node: EtlNode, c: EtlSourceConfig): void 
   if (c.type === "database" && c.mode === "query" && blank(c.query)) {
     throw new Error(`${who} has no query`);
   }
+}
+
+/** Whether any target logs schema drift and goes on ("warn"): its drift is reported in metrics. */
+export function warnsOnDrift(nodes: EtlNode[]): boolean {
+  return nodes.some(
+    (n) => n.kind === "target" && (n.config as { schema_policy?: string }).schema_policy === "warn",
+  );
+}
+
+/** A source node's config as it runs: a catalog asset as what it resolved to. */
+function runningSourceConfig(n: EtlNode): unknown {
+  const c = n.config as EtlSourceConfig;
+  return isCatalogAsset(c) ? unwrapSourceConfig(c) : c;
+}
+
+/** The stream sources whose code reports `_stream_info_<node>` (streamNeedsHelpers). */
+export function streamInfoNodes(nodes: EtlNode[]): EtlNode[] {
+  return nodes.filter((n) => {
+    if (n.kind !== "source") return false;
+    const c = runningSourceConfig(n) as { type?: string };
+    return isStreamSource(c) && streamNeedsHelpers(c);
+  });
+}
+
+/** The stream helpers (streamPython.ts) a program's sources need, or null when none does. */
+export function streamHelpersFor(nodes: EtlNode[]): string | null {
+  const configs = streamInfoNodes(nodes).map((n) => runningSourceConfig(n) as StreamSourceConfig);
+  if (!configs.length) return null;
+  return streamHelpersPython({ registry: configs.some(usesRegistry) });
 }
 
 export function sourceFn(node: EtlNode): string {
@@ -1492,25 +1525,34 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
   const driftLines = [
     // The frame's schema, captured for every target: metrics.schemas answers
     // "what shape did this run load" even when no policy is set.
-    `    _schemas['${node.id}'] = {str(c): str(t) for c, t in zip(${input}.columns, ${input}.dtypes)}`,
+    // An empty batch says nothing about shape. A quiet stream run's frame
+    // is its metadata columns alone: checked, it read as every payload column
+    // removed (strict stopped the run, warn logged it), and recorded, it made
+    // the next real batch read as every column added. So it is neither.
+    `    if len(${input}.index):`,
+    `        _schemas['${node.id}'] = {str(c): str(t) for c, t in zip(${input}.columns, ${input}.dtypes)}`,
     ...(policy !== "evolve"
       ? [
-          `    _prev_raw = os.environ.get('${envKey(node.id)}_SCHEMA')`,
-          `    if _prev_raw:`,
-          `        _prev = json.loads(_prev_raw)`,
-          `        _cur = _schemas['${node.id}']`,
-          `        _added = sorted(c for c in _cur if c not in _prev)`,
-          `        _removed = sorted(c for c in _prev if c not in _cur)`,
-          `        _retyped = sorted(f"{c}: {_prev[c]} -> {_cur[c]}" for c in _cur if c in _prev and _prev[c] != _cur[c])`,
-          `        if _added or _removed or _retyped:`,
-          `            _parts = []`,
-          `            if _added: _parts.append('added ' + ', '.join(_added))`,
-          `            if _removed: _parts.append('removed ' + ', '.join(_removed))`,
-          `            if _retyped: _parts.append('retyped ' + ', '.join(_retyped))`,
-          `            _msg = 'schema drift on ${dataset}.${table}: ' + '; '.join(_parts)`,
+          `        _prev_raw = os.environ.get('${envKey(node.id)}_SCHEMA')`,
+          `        if _prev_raw:`,
+          `            _prev = json.loads(_prev_raw)`,
+          `            _cur = _schemas['${node.id}']`,
+          `            _added = sorted(c for c in _cur if c not in _prev)`,
+          `            _removed = sorted(c for c in _prev if c not in _cur)`,
+          `            _retyped = sorted(f"{c}: {_prev[c]} -> {_cur[c]}" for c in _cur if c in _prev and _prev[c] != _cur[c])`,
+          `            if _added or _removed or _retyped:`,
+          `                _parts = []`,
+          `                if _added: _parts.append('added ' + ', '.join(_added))`,
+          `                if _removed: _parts.append('removed ' + ', '.join(_removed))`,
+          `                if _retyped: _parts.append('retyped ' + ', '.join(_retyped))`,
+          `                _msg = 'schema drift on ${dataset}.${table}: ' + '; '.join(_parts)`,
           ...(policy === "strict"
-            ? [`            raise RuntimeError('[schema] ' + _msg)`]
-            : [`            print('[schema] WARN ' + _msg)`]),
+            ? [`                raise RuntimeError('[schema] ' + _msg)`]
+            : [
+                `                print('[schema] WARN ' + _msg)`,
+                // Reported, so the platform can tell the owner once.
+                `                _drift['${node.id}'] = _msg`,
+              ]),
         ]
       : []),
   ].join("\n");
@@ -1716,6 +1758,8 @@ export function compileGraph(graph: EtlGraph): string {
     lines.push(``, `_quality = []`);
     for (const n of gates) lines.push(``, gateFn(n), ``);
   }
+  const streamHelpers = streamHelpersFor(order);
+  if (streamHelpers) lines.push(``, streamHelpers);
   for (const n of order.filter((x) => x.kind === "source")) {
     lines.push(``, sourceFn(n), ``);
   }
@@ -1732,6 +1776,8 @@ export function compileGraph(graph: EtlGraph): string {
   for (const n of order.filter((x) => x.kind === "source" && isStreamSource(x.config))) {
     lines.push(`_stream_last_${n.id} = None`);
   }
+  const reporting = streamInfoNodes(order);
+  for (const n of reporting) lines.push(`_stream_info_${n.id} = None`);
   for (const n of order.filter((x) => x.kind === "source" && isAutoIngest(x.config))) {
     lines.push(`_files_last_${n.id} = None`);
   }
@@ -1776,6 +1822,7 @@ export function compileGraph(graph: EtlGraph): string {
   lines.push(``, `def _tick(inputs=None):`);
   lines.push(`    global _PARAMS`, `    _PARAMS = dict(inputs or {})`);
   if (incremental.length) lines.push(`    _watermarks = {}`);
+  if (reporting.length) lines.push(`    _streams = {}`);
   lines.push(`    _cols = {}`);
   for (const n of order) {
     const ins = incoming.get(n.id)!;
@@ -1806,6 +1853,14 @@ export function compileGraph(graph: EtlGraph): string {
           `    if _stream_last_${n.id}:`,
           `        _watermarks['${n.id}'] = _stream_last_${n.id}`,
         );
+        if (reporting.includes(n)) {
+          // What the node set aside and, with a registry, the schemas it met:
+          // the platform keeps the count and alerts on a schema it has not seen.
+          lines.push(
+            `    if _stream_info_${n.id} is not None:`,
+            `        _streams['${n.id}'] = _stream_info_${n.id}`,
+          );
+        }
       }
       if (isAutoIngest(n.config)) {
         // The file ledger: reported only when files were read, so an idle
@@ -1858,7 +1913,7 @@ export function compileGraph(graph: EtlGraph): string {
   if (hasStorageTarget) lines.push(`    from dlt.destinations import filesystem`);
   if (hasDbTarget) lines.push(`    from dlt.destinations import sqlalchemy as sqlalchemy_dest`);
   lines.push(`    _loads = []`);
-  lines.push(`    _schemas = {}`);
+  lines.push(`    _schemas = {}`, `    _drift = {}`);
   for (const n of order.filter((x) => x.kind === "target")) {
     const inputId = incoming.get(n.id)![0];
     const inputNode = order.find((x) => x.id === inputId);
@@ -1880,13 +1935,28 @@ export function compileGraph(graph: EtlGraph): string {
       ? [`        'quality': _quality,`]
       : []),
     ...(incremental.length ? [`        'watermarks': _watermarks,`] : []),
+    ...(reporting.length ? [`        'streams': _streams,`] : []),
+    ...(warnsOnDrift(order) ? [`        'drift': _drift,`] : []),
     `    }`,
-    `    print('[etl] ' + json.dumps(metrics))`,
+    `    print('[etl] ' + json.dumps(metrics, default=str))`,
     `    return metrics`,
   );
   lines.push(
     ``,
-    continuousWrapper(Object.fromEntries(incremental.map((n) => [n.id, envKey(n.id)]))),
+    continuousWrapper(
+      Object.fromEntries(incremental.map((n) => [n.id, envKey(n.id)])),
+      Object.fromEntries(
+        order
+          .filter(
+            (n) =>
+              n.kind === "target" &&
+              ["warn", "strict"].includes(
+                (n.config as { schema_policy?: string }).schema_policy ?? "",
+              ),
+          )
+          .map((n) => [n.id, envKey(n.id)]),
+      ),
+    ),
   );
   return lines.join("\n") + "\n";
 }
@@ -1976,6 +2046,9 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
     lines.push(``, `_quality = []`);
     for (const n of gates) lines.push(``, gateFn(n), ``);
   }
+  // A stream source's helpers too: the preview is a second compiler.
+  const streamHelpers = streamHelpersFor(slice);
+  if (streamHelpers) lines.push(``, streamHelpers);
   for (const n of slice.filter((x) => x.kind === "source")) {
     lines.push(``, sourceFn(n), ``);
   }
@@ -2057,6 +2130,7 @@ export function requirementsFor(graph: EtlGraph): string {
         if (c.format === "xlsx") reqs.add("openpyxl");
       }
       if (c.type === "http_api") reqs.add("requests");
+      if (isStreamSource(c) && usesRegistry(c)) reqs.add(FASTAVRO_REQUIREMENT);
       if (c.type === "platform_dataset") reqs.add("requests");
       if (c.type === "ingest") reqs.add("requests");
       if (c.type === "lakehouse") reqs.add("duckdb>=1.4");
