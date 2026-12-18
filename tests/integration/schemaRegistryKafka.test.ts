@@ -201,9 +201,16 @@ const env = { ETL_N1_BROKERS: BROKERS, ETL_N1_REGISTRY_URL: REGISTRY, ETL_N1_TOP
 type Call = {
   columns: string[];
   rows: Record<string, unknown>[];
-  info: { quarantined: number; first_reason: string | null; schemas: Record<string, Record<string, unknown>> };
+  info: {
+    quarantined: number;
+    first_reason: string | null;
+    schemas: Record<string, Record<string, unknown>>;
+  };
   cursor: string | null;
-  posts: { auth: string; body: { quarantine: { node: string; rows: Record<string, unknown>[] } } }[];
+  posts: {
+    auth: string;
+    body: { quarantine: { node: string; rows: Record<string, unknown>[] } };
+  }[];
 };
 const calls = (out: string): Call[] =>
   out
@@ -225,7 +232,9 @@ describe.skipIf(!NETWORK || !IMAGE)("a Kafka topic read through a real schema re
 
       // Five rows, in the order written; every column any of them had.
       expect(first.rows.map((r) => r.id ?? r.sku)).toEqual(["A-1", "A-2", "A-3", "P-1", "S-1"]);
-      expect(first.columns).toEqual(expect.arrayContaining(["coupon", "tags", "sku", "qty", "_stream_schema_id"]));
+      expect(first.columns).toEqual(
+        expect.arrayContaining(["coupon", "tags", "sku", "qty", "_stream_schema_id"]),
+      );
       const [a1, a2, a3, p1, s1] = first.rows;
       expect(a1.total).toEqual({ currency: "EUR", cents: 1250 });
       expect(String(a1.at)).toMatch(/^2026-12-19T09:30:00/);
@@ -253,7 +262,12 @@ describe.skipIf(!NETWORK || !IMAGE)("a Kafka topic read through a real schema re
       // What it met, for the new-schema alert: subjects and versions as the registry has them.
       const seen = Object.values(first.info.schemas);
       expect(seen.map((s) => `${s.type} ${s.subject} v${s.version}`).sort()).toEqual(
-        [`AVRO ${TOPIC}-value v1`, `AVRO ${TOPIC}-value v2`, `JSON ${TOPIC}-jvalue v1`, `PROTOBUF ${TOPIC}-pvalue v1`].sort(),
+        [
+          `AVRO ${TOPIC}-value v1`,
+          `AVRO ${TOPIC}-value v2`,
+          `JSON ${TOPIC}-jvalue v1`,
+          `PROTOBUF ${TOPIC}-pvalue v1`,
+        ].sort(),
       );
 
       // The next run starts past everything, set-aside messages included.
@@ -264,9 +278,15 @@ describe.skipIf(!NETWORK || !IMAGE)("a Kafka topic read through a real schema re
     },
   );
 
-  it("a node set to stop the run stops at the first message it cannot read", { timeout: 600_000 }, async () => {
-    const out = await inRig(reader(kafka({ bad_messages: "fail" }), 1), env);
-    expect(out).toContain("STOPPED [stream] message p0@5 cannot be read: does not match JSON schema");
-    expect(calls(out)).toEqual([]);
-  });
+  it(
+    "a node set to stop the run stops at the first message it cannot read",
+    { timeout: 600_000 },
+    async () => {
+      const out = await inRig(reader(kafka({ bad_messages: "fail" }), 1), env);
+      expect(out).toContain(
+        "STOPPED [stream] message p0@5 cannot be read: does not match JSON schema",
+      );
+      expect(calls(out)).toEqual([]);
+    },
+  );
 });
