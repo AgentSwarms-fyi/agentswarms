@@ -1186,7 +1186,12 @@ function LandingPage() {
         </Section>
       </main>
 
-      <SiteFooter />
+      {/* Above the backdrop, as <main> is: SilkBackdrop is a fixed layer at
+          z-0, which paints over anything not positioned, so the footer was
+          laid out (and clickable) but hidden under the silk. */}
+      <div className="relative z-10">
+        <SiteFooter />
+      </div>
     </div>
   );
 }
