@@ -36,6 +36,9 @@ describe("every query run for somebody says what it was for", () => {
     expect(calls.length).toBeGreaterThan(15);
     for (const c of calls) {
       if (!/userId/.test(c.text)) continue; // housekeeping: nobody's history
+      // A check run kept out of the history (a faster version compared with
+      // a widget's own query) records nothing, so it has no "why" to give.
+      if (/notInHistory:\s*true/.test(c.text)) continue;
       // `log: { via: "…" }`, or a choice of two such (the editor's run of a
       // dashboard widget is a dashboard query, else a workbench one).
       expect(c.text, c.at).toMatch(/log:\s*(?:\w+\s*\?\s*)?\{\s*via:\s*"[a-z_]+"/);
