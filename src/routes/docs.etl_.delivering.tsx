@@ -172,7 +172,7 @@ function EtlDeliveringPage() {
           },
           {
             title: "Change data capture from PostgreSQL",
-            body: "A database source in CDC mode streams inserts, updates and deletes from a logical-replication slot the engine creates and manages. Point it at a Delta merge target and you get a continuously-applied mirror of the source table — deletes included.",
+            body: "A database source in CDC mode streams inserts, updates and deletes from a logical-replication slot the engine creates and manages. The events pass through row-wise steps; a merge target applies them, the latest per key winning, as a mirror, with flagged deletes, or as a history of every version.",
           },
           {
             title: "Failures reach you where you work",

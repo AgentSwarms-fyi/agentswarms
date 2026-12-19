@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "etl-merge-strategies",
+    date: "2026-12-20",
+    title: "Merge strategies, and change data capture through steps",
+    body: "Merge your way on every target: newer-wins, replace by value, flagged deletes, history, or your own SQL. Change events pass through filters and other row-wise steps, deletes included.",
+    link: { to: "/docs/etl/building" },
+    cta: "Read about merging",
+  },
+  {
     id: "etl-friendly-fields",
     date: "2026-12-19",
     title: "Filter rows by conditions, and merge your way",

@@ -2785,6 +2785,14 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ETL_DEST_BUCKET_URL",
       "ETL_DEST_ENDPOINT_URL",
       "ETL_DEST_SECRET_ACCESS_KEY",
+      "_cdc_",
+      "_cdc_action",
+      "_cdc_deleted",
+      "_cdc_lsn",
+      "_cdc_seq",
+      "_dlt_id",
+      "_dlt_load_id",
+      "_dlt_version",
       "_stream_*",
       "_stream_schema_id",
       "append",
@@ -2819,6 +2827,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "merging",
         "text": "Merging into a target",
+        "level": 3
+      },
+      {
+        "id": "cdc",
+        "text": "Change data capture",
         "level": 3
       },
       {

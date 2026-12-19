@@ -15,6 +15,46 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Merge strategies, and change data capture through steps
+
+Driven on 8080 in the Browser pane after hot deploys, signed in as the owner.
+A throwaway PostgreSQL 16.16 container with wal2json was put on the sandbox
+network as `etl-pg.local` and on the egress allow-list for the test, with the
+owner's go-ahead, and taken off after (the list is back to its nine entries).
+The connection's password is a test secret, `E2E_PG_PASSWORD`, made for it.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Connect PostgreSQL `E2E test PostgreSQL` (`etl-pg.local`, database `etl`) | Tested on save | "Connection verified — SELECT 1 succeeded. Reached direct to 172.19.0.7 (private)." |
+| New pipeline `shop_orders_cdc`: Database source on it, Read: Change data capture, `public.shop_orders` | What CDC needs, said | "Needs on the source: wal_level = logical; the wal2json plugin installed and, on servers that have the setting, listed in output_plugin_libraries; …" |
+| Filter rows (`amount > 0`), then two Lakehouse targets in `bike_reports`, Merge, key `order_id` | Each knows its rows are change events | "These rows are change events: the latest per key wins, and a delete deletes its row" (mirror); "…a delete closes the current version" (history) |
+| How rows merge, opened | Seven strategies | All seven listed; Keep history shows valid-from and valid-to, and Close rows a run does not bring is off and unavailable for change events |
+| Run 1 (snapshot) | Orders with a positive amount | Succeeded, 6 rows: 3 orders to each target |
+| At the source: order 1 updated twice, 2 deleted, 5 and 6 (amount 0) inserted; run 2 | The latest change per key, the delete applied | Succeeded, 8 rows (4 events per target) |
+| `order_mirror`, read back | 1 (150, refunded), 4, 5 | Exactly those; 2 deleted, 3 and 6 filtered out; no `_cdc_` column |
+| `order_history`, read back | Every version, with validity | 1: the old version closed and the new one current; 2: closed by its delete, no new version; 4 and 5 current |
+| `bike_reports` in the object explorer | No staging table left | 4 tables |
+| Choose what happens to matching and new keys, on a narrow panel | The name readable | **F1**: it was cut off; it now wraps |
+
+Before the 8080 run, every strategy was run end to end, each run in a fresh
+dlt folder as a sandbox has, against PostgreSQL 16.16, MySQL 8.4.11, MariaDB
+11.4.13 and SQL Server 2022 (CU27): upsert, delete-matching/insert-new,
+update-only, insert-only, newer-wins (run twice), a missing target created,
+replace by value, soft delete with a deleted-at time, history with a change
+and with a full extract, and the owner's own SQL. 11 of 11 on each. Change
+data capture from PostgreSQL through a filter, a quality gate, a select and a
+derive into PostgreSQL, as a mirror, with flagged deletes and as history,
+then a quiet run: 7 of 7. What those runs found is fixed and in the
+CHANGELOG: dlt's SQLAlchemy cursor has no description (every MySQL helper
+merge took the table for missing), a full-extract history kept a merge key
+an earlier run stored, a filter and a quality gate dropped delete events, a
+quiet run into a history table failed, and current PostgreSQL releases need
+wal2json listed in `output_plugin_libraries`.
+
+Kept for review: pipelines `shop_orders_cdc` and `stations_merged`, tables
+`bike_reports.order_mirror` and `bike_reports.order_history`, the connection
+`E2E test PostgreSQL` and its secret (the container is stopped).
+
 ## 2026-12-19 — ETL editor: Filter rows by conditions, merges your way, new targets
 
 Driven on 8080 in the Browser pane after hot deploys, signed in as the owner,

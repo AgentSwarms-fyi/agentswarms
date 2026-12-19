@@ -205,35 +205,72 @@ function EtlBuildingPage() {
 
       <H3 id="merging">Merging into a target</H3>
       <P>
-        Write mode <strong>Merge</strong> matches incoming rows to the target&apos;s by key and says
-        what happens to each. <strong>By key</strong> picks the key columns and two actions; left as
-        they come, it updates matching rows and inserts new ones, as it always has.
+        Write mode <strong>Merge</strong> says what the run&apos;s rows do to the rows already
+        there. Pick a strategy under <strong>How rows merge</strong>; the editor lists only the ones
+        the target takes. In each run the last row per key is the one that counts.
       </P>
       <Table
-        headers={["When a key matches a row", "When a key is new"]}
+        headers={["Strategy", "What happens", "You pick"]}
         rows={[
-          ["Update the row with the new values", "Insert it as a new row"],
-          ["Delete the row", "Skip it"],
-          ["Leave the row as it is", ""],
+          [
+            "Update matching rows, insert new ones",
+            "A row whose key is already there is replaced; a new key is added. The default.",
+            "The primary key",
+          ],
+          [
+            "Choose what happens to matching and new keys",
+            "A matching key updates, deletes or leaves its row; a new key is inserted or skipped.",
+            "The key and the two actions",
+          ],
+          [
+            "Update a row only when a column is newer",
+            "A matching row is replaced only when the run's row is greater in that column (a timestamp or a version); a new key is added.",
+            "The key and the column",
+          ],
+          [
+            "Replace the rows for each value that arrives",
+            "Every row whose value in the chosen columns arrives is deleted, then the run's rows go in: a day's rows replace that day's.",
+            "The columns; no key",
+          ],
+          [
+            "Mark deleted rows instead of removing them",
+            "A row marked deleted sets a flag column, and a deleted-at time if you name one; the rest update and insert. The table gains the columns it lacks.",
+            "The key, the column that marks a row deleted (true, 1, yes, y or deleted) and the flag column",
+          ],
+          [
+            "Keep history (type 2)",
+            "A changed row is closed (its valid-to time is set) and a new version added; the current version has no valid-to time. Rows a run does not bring stay current, unless each run reads the whole table and Close rows a run does not bring is on.",
+            "The key and the two validity columns",
+          ],
+          ["Your own SQL", "Your statements over {{target}} and {{source}}, below.", "The SQL"],
         ]}
       />
       <Shot
+        src="/docs-shots/etl/merge-strategies.png"
+        alt="How rows merge, open: Update matching rows, insert new ones; Choose what happens to matching and new keys; Update a row only when a column is newer; Replace the rows for each value that arrives; Mark deleted rows instead of removing them; Keep history (type 2); Your own SQL"
+        width={378}
+        height={292}
+      />
+      <Shot
         src="/docs-shots/etl/merge-by-key.png"
-        alt="A Lakehouse target in write mode Merge (upsert): How rows merge, By key: choose what happens; primary key station_id; When a key matches a row, Delete the row; When a key is new, Skip it"
+        alt="Choose what happens to matching and new keys: primary key station_id; When a key matches a row, Delete the row; When a key is new, Skip it"
         width={310}
-        height={336}
+        height={318}
       />
       <P>
-        <strong>With a MERGE statement</strong> takes one statement of your own, which starts{" "}
-        <C>MERGE INTO {"{{target}}"}</C> and reads <C>{"{{source}}"}</C>, a table holding the
-        run&apos;s rows. It is checked when you save. On a Lakehouse target it runs as you, with the
-        query editor&apos;s rights (your schemas, the policies, never a mount), and takes one WHEN
-        MATCHED action, an UPDATE or a DELETE, beside WHEN NOT MATCHED; the rows&apos; table is
+        <strong>Your own SQL</strong> names the two tables by placeholder: <C>{"{{target}}"}</C>,
+        the target&apos;s table, and <C>{"{{source}}"}</C>, a table holding the run&apos;s rows. It
+        is checked when you save. On a <strong>Lakehouse</strong> target it is one MERGE, run as you
+        with the query editor&apos;s rights (your schemas, the policies, never a mount), taking one
+        WHEN MATCHED action, an UPDATE or a DELETE, beside WHEN NOT MATCHED; the rows&apos; table is
         dropped after, and the statement runs before the run&apos;s positions are kept, so a run
-        stopped after it merges the same rows again next time. On a database target it runs in the
-        database, in its own SQL, with the connection&apos;s sign-in; the rows&apos; table sits next
-        to the target as <C>&lt;table&gt;__stage_&lt;step&gt;</C> and is emptied after, so the next
-        run can load it again.
+        stopped after it merges the same rows again next time. On a <strong>database</strong> target
+        it is one or more statements, separated by semicolons, in the database&apos;s own SQL, run
+        in order in one transaction where the database has them, with the connection&apos;s sign-in.
+        MySQL and MariaDB have no MERGE: write <C>UPDATE … JOIN</C>, <C>INSERT … SELECT</C> or{" "}
+        <C>DELETE … JOIN</C>, as the starting SQL does. A table a run created has dlt&apos;s{" "}
+        <C>_dlt_load_id</C> and <C>_dlt_id</C> columns, and <C>_dlt_id</C> may not be empty: insert
+        both.
       </P>
       <Code lang="sql">{`MERGE INTO {{target}} AS t
 USING {{source}} AS s
@@ -242,15 +279,70 @@ WHEN MATCHED AND s.status = 'cancelled' THEN DELETE
 WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
       <Shot
         src="/docs-shots/etl/merge-statement.png"
-        alt="The same target With a MERGE statement: MERGE INTO {{target}} AS t USING {{source}} AS s ON t.station_id = s.station_id WHEN MATCHED AND s.docks <= 35 THEN DELETE WHEN NOT MATCHED THEN INSERT BY NAME, and the note on what {{target}} and {{source}} are"
+        alt="Your own SQL on a Lakehouse target: MERGE INTO {{target}} AS t USING {{source}} AS s ON t.station_id = s.station_id WHEN MATCHED AND s.docks <= 35 THEN DELETE WHEN NOT MATCHED THEN INSERT BY NAME, and the note on what {{target}} and {{source}} are"
         width={310}
-        height={416}
+        height={456}
       />
       <P>
-        Actions other than update-and-insert, and a statement of your own, need a database with
-        MERGE: PostgreSQL 15 or later, SQL Server, Azure Synapse, Snowflake, BigQuery or Databricks.
-        Elsewhere (MySQL and its kin) the editor says so and a merge updates and inserts.
+        <strong>Where each runs.</strong> On the lakehouse every strategy runs in the app, as
+        statements over the run&apos;s own columns, in the load&apos;s transaction. On a database,
+        update-and-insert, replace by value and history are dlt&apos;s own; the rest load the
+        run&apos;s rows into a staging table next to the target,{" "}
+        <C>&lt;table&gt;__stage_&lt;step&gt;</C>, emptied after and kept for the next run, and merge
+        as MERGE on SQL Server, Azure Synapse, Snowflake, BigQuery and Databricks, and as UPDATE,
+        DELETE and INSERT on the PostgreSQL and MySQL families, where MERGE is missing or new.
+        StarRocks and Doris take dlt&apos;s own three. Every strategy has been run end to end
+        against PostgreSQL 16, MySQL 8.4, MariaDB 11.4 and SQL Server 2022.
       </P>
+
+      <H3 id="cdc">Change data capture</H3>
+      <P>
+        A Database source with <strong>Read: Change data capture</strong> reads the table&apos;s
+        change log: every insert, update and delete, each as a row with <C>_cdc_action</C> (I, U or
+        D), <C>_cdc_deleted</C>, <C>_cdc_lsn</C> (where in the log) and <C>_cdc_seq</C> (the order
+        to apply them in). The first run reads the whole table, unless{" "}
+        <strong>Initial snapshot</strong> is off; each run after reads what changed since the last
+        run that loaded, and a run that stops reads the same changes again, so none is lost. A
+        preview never creates the slot or takes the snapshot.
+      </P>
+      <Table
+        headers={["Source", "How", "Needs on the source"]}
+        rows={[
+          [
+            "PostgreSQL, Timescale, AlloyDB",
+            "wal2json logical decoding, one replication slot per source, made by the engine",
+            "wal_level = logical; wal2json installed and, on servers that have the setting, listed in output_plugin_libraries; a user with the REPLICATION role (rds_replication on RDS); a free replication slot",
+          ],
+          [
+            "CockroachDB, Greenplum, YugabyteDB",
+            "Not offered: they have no wal2json",
+            "Read incrementally on a cursor column instead",
+          ],
+        ]}
+      />
+      <P>
+        <strong>Through steps.</strong> Filter, Select, Rename, Derive, Fill nulls, Drop nulls,
+        Sort, Limit, Quality gate, SQL and Python pass the events on, their <C>_cdc_</C> columns
+        with them. A delete carries the key alone, so a Filter always lets it through (deleting a
+        row the filter kept out deletes nothing), and a Quality gate&apos;s column rules judge only
+        the live events; a unique rule is refused on events, since a row changed twice in a run is
+        two events with one key. Aggregate, Join, Union and De-duplicate would mix inserts, updates
+        and deletes, and refuse them: load the changes into a table first, then read that table. If
+        a SQL or Python step drops the <C>_cdc_</C> columns, the load stops rather than guess. On
+        the Spark engine the events go straight to their target.
+      </P>
+      <P>
+        <strong>Into a target.</strong> Merge applies them, the latest event per key winning: a
+        delete deletes the row, sets the flag (Mark deleted rows) or closes the current version
+        (Keep history), and no <C>_cdc_</C> column lands in a Lakehouse table. Append keeps every
+        event as a row: a change log.
+      </P>
+      <Shot
+        src="/docs-shots/etl/merge-history.png"
+        alt="A Lakehouse target fed by change events, Keep history (type 2): the note that the latest event per key wins and a delete closes the current version; primary key order_id; Valid from column valid_from, Valid to column valid_to; Close rows a run does not bring, off and unavailable for change events"
+        width={310}
+        height={424}
+      />
 
       <H3 id="new-targets">A target that does not exist yet</H3>
       <Table
@@ -273,6 +365,12 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
         A new name is checked as you type it, with the rule it breaks; a lakehouse name that does
         not fit is offered one that does.
       </P>
+      <Callout kind="info" title="A table a pipeline made, dropped by hand">
+        dlt keeps a record of the tables it made in each dataset (its <C>_dlt_version</C> table) and
+        makes a table only when that record changes. Drop one of its tables by hand and the next run
+        fails with the table missing. Drop the dataset&apos;s dlt tables with it, or load into a new
+        table name.
+      </Callout>
       <H3 id="code">Code</H3>
       <P>
         A full-height Python editor. The contract is small: define <C>entrypoint(inputs=None)</C>,

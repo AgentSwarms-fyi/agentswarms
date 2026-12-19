@@ -30,6 +30,20 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Merge strategies on every target, and change data capture through
+  steps.** A Merge target takes a strategy: update and insert, chosen actions
+  for matching and new keys, update only when a column is newer, replace the
+  rows for each value that arrives, flag deleted rows instead of removing
+  them, keep history (type 2), or your own SQL, which on a database may be
+  several statements in its own dialect. The lakehouse runs every one; a
+  database runs dlt's own three and the rest through a staging table, as
+  MERGE where the database has it and as UPDATE, DELETE and INSERT on the
+  PostgreSQL and MySQL families. Change events from a CDC source now pass
+  through row-wise steps (a filter lets deletes through, a quality gate
+  judges live events), and every merge target applies them, the latest per
+  key winning: into the lakehouse, a delete used to land as a row. Checked
+  end to end against PostgreSQL, MySQL, MariaDB and SQL Server.
+
 - **Friendlier ETL editor: Filter rows by conditions, merges your way, new
   targets on the spot.** Filter rows is built from conditions (a column, an
   operator, a value; all or any), with the typed condition kept for what

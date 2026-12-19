@@ -2787,8 +2787,9 @@ function NodePanel({
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Reads a PostgreSQL logical-replication slot (wal2json) the engine creates and
-                manages. Rows carry _cdc_action / _cdc_deleted / _cdc_lsn; a merge target with
-                primary keys applies updates and deletes automatically.
+                manages. Rows carry _cdc_action, _cdc_deleted, _cdc_lsn and _cdc_seq, and pass
+                through row-wise steps; a merge target with primary keys applies the latest change
+                per key, deletes included.
               </p>
             </>
           )}

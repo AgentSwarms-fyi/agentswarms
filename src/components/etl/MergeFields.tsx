@@ -94,7 +94,11 @@ export function MergeFields({
             });
           }}
         >
-          <SelectTrigger aria-label="How rows merge" className="h-8 text-xs">
+          {/* The strategies' names are long; they wrap rather than cut off. */}
+          <SelectTrigger
+            aria-label="How rows merge"
+            className="h-auto min-h-8 whitespace-normal py-1.5 text-left text-xs [&>span]:line-clamp-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

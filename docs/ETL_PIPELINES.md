@@ -101,23 +101,51 @@ env-var binding through Settings → secret bindings still works.
   the left ones. Only graphs refused before compile differently.
 - **Fill nulls** takes `value_kind` (text, number, true, false); unset, a value
   that reads as a number is one, as before.
-- **Merge options.** `src/lib/etlMerge.ts`: `merge.when_matched` (update,
-  delete, nothing) and `merge.when_not_matched` (insert, nothing), or
-  `merge.mode: custom` with `merge.sql`, a MERGE into `{{target}}` using
-  `{{source}}`, checked at save. Unset, a merge compiles exactly as before.
-  - Lakehouse: the app runs it (`sandboxLake.server.ts`). The other pairs of
-    actions are one MERGE each, columns BY NAME, in the load's transaction. A
-    custom statement runs through `runLakehouseStatement` as the owner,
-    against `_etl_stage_<node>_<id>` in the target's schema, dropped after,
-    before the run's positions commit. One WHEN MATCHED action (DuckLake).
-  - Database: `src/utils/etl/warehouseMerge.ts`. dlt loads the rows into
-    `<table>__stage_<node>`, one MERGE runs through dlt's SQL client, and the
-    staging table is emptied, not dropped: dlt creates a table only when its
-    stored schema changes, so a dropped one would not come back on the next
-    run. The target's columns are read from the database, so a table dlt did
-    not create merges too. A missing target is created by the first run that
-    inserts. Only PostgreSQL 15+, SQL Server, Synapse, Snowflake, BigQuery
-    and Databricks take it; elsewhere only update-and-insert compiles.
+- **Merge strategies.** `src/lib/etlMerge.ts`, `merge.strategy`: `upsert`
+  (the default; compiled exactly as before), `actions` (`when_matched`:
+  update, delete, nothing; `when_not_matched`: insert, nothing), `newer`
+  (`newer_column`), `replace_by` (`replace_by` columns, no key), `soft_delete`
+  (`deleted_when`, `deleted_flag`, `deleted_at`), `scd2` (`valid_from`,
+  `valid_to`, `close_missing`) and `custom` (`sql`). Options saved before
+  strategies (`mode: custom`, actions alone) keep their meaning. Which target
+  takes which is `src/lib/etlProviders.ts`; checked at save by
+  `mergeProblem`. In each run the last row per key counts.
+  - Lakehouse: the app runs every strategy (`sandboxLake.server.ts`
+    `strategyStatements`), deletes first, then the live rows, as plain
+    statements over the run's own columns in the load's transaction; DuckLake
+    takes one WHEN MATCHED action per MERGE. A custom MERGE runs through
+    `runLakehouseStatement` as the owner, against `_etl_stage_<node>_<id>` in
+    the target's schema, dropped after, before the run's positions commit.
+  - Database: dlt runs `upsert`, `replace_by` (delete-insert on a merge key)
+    and `scd2` itself. With the key as merge key, rows a run does not bring
+    stay current; `close_missing` clears a merge key an earlier run stored
+    in dlt's schema. The rest go through `src/utils/etl/warehouseMerge.ts`:
+    dlt loads the rows into `<table>__stage_<node>`; the statements run
+    through dlt's SQL client in one transaction where it has them — MERGE on
+    SQL Server, Synapse, Snowflake, BigQuery and Databricks, UPDATE, DELETE
+    and INSERT on the PostgreSQL and MySQL families (MERGE is new in
+    PostgreSQL 15 and absent from MySQL, CockroachDB, Greenplum and
+    YugabyteDB). The staging table is emptied, not dropped: dlt creates a
+    table only when its stored schema changes, so a dropped one would not
+    come back on the next run. The target's columns are read from the
+    database (`_get_columns`, since dlt's SQLAlchemy cursor has no
+    description), so a table dlt did not create merges too. A missing target
+    is created by the first run with rows to insert. StarRocks and Doris take
+    dlt's three only.
+  - Checked end to end against PostgreSQL 16.16, MySQL 8.4, MariaDB 11.4 and
+    SQL Server 2022, each run in a fresh dlt folder as a sandbox has.
+- **Change events through steps.** `cdcLineage` (codegen) marks a CDC source
+  and every row-wise step it feeds (filter, select, rename, derive,
+  fill_nulls, drop_nulls, sort, limit, quality_gate, sql, python); an
+  aggregate, join, union or dedupe fed by one is refused. A select keeps the
+  `_cdc_` columns, a filter lets every delete through, a quality gate's
+  column rules judge only live events (a unique rule is refused). A target
+  fed by the lineage applies the events: dlt's hard-delete and dedup hints
+  (by `_cdc_seq`) for update-and-insert; the helper's marker for the other
+  strategies; `_cdc_split` and `_history_close` for history (dlt's delete
+  hint would add a new current version marked deleted); and the lakehouse's
+  `cdc` load, which keeps no `_cdc_` column. On Spark, events go straight to
+  a target.
 - **New targets.** The lakehouse target's New schema… creates the schema there
   and then (`createLakehouseSchema`); a new table is created by the first
   run. Database and storage targets check new names as typed and say what the
@@ -809,7 +837,8 @@ snapshot AFTER slot creation so nothing falls in the gap, and hands each run
 last run's durably-loaded LSN as the cursor: a run first CONSUMES the slot up
 to that LSN, then PEEKS everything newer — a crash between read and load
 re-reads the same changes rather than losing them (at-least-once). Rows carry
-`_cdc_action` (I/U/D), `_cdc_deleted` and `_cdc_lsn`.
+`_cdc_action` (I/U/D), `_cdc_deleted`, `_cdc_lsn` and `_cdc_seq`, the order
+the slot gave them (the LSN as text does not sort: `0/9` after `0/10`).
 
 What the target does with the log is the target's choice:
 
@@ -818,11 +847,18 @@ What the target does with the log is the target's choice:
   upsert merge handles inserts and updates, and an explicit transactional
   delete pass applies `_cdc_deleted` rows (dlt's delta upsert has no
   hard-delete path of its own — its merge builder only update/inserts).
+- **Merge into a database or the lakehouse** — by the target's strategy (see
+  Filter rows, merges and new targets above): a mirror, flagged deletes, or a
+  history of every version.
 
 Deleting a pipeline drops its slots best-effort — a leaked slot would make
-the source database retain WAL forever. Requirements: PostgreSQL family with
-`wal_level = logical` and the wal2json plugin (Debian/Ubuntu:
-`postgresql-<v>-wal2json`), plus TCP reachability from the runtime network.
+the source database retain WAL forever. Requirements: PostgreSQL, Timescale
+or AlloyDB with `wal_level = logical` and the wal2json plugin (Debian/Ubuntu:
+`postgresql-<v>-wal2json`); on releases that have `output_plugin_libraries`
+(current PostgreSQL minors), wal2json listed there, or slot creation fails
+with "library "wal2json" may not be used as an output plugin"; plus TCP
+reachability from the runtime network. CockroachDB, Greenplum and YugabyteDB
+have no wal2json and are refused, saying so.
 
 Verified live against a wal2json Postgres: snapshot, then three mutation
 rounds — the Delta mirror matched the source table exactly (inserts, updates
