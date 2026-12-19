@@ -14,6 +14,16 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Upgrading
+
+- **Apply migration `20270101000000_deleted_account_notice.sql`** (deleted
+  accounts). It adds a trigger on `auth.users` that keeps, for each deleted
+  account, a SHA-256 of its address and when it was deleted, for 30 days by
+  default (Admin → IAM → Settings → Data retention → Deleted accounts; 0 keeps
+  nothing). Until it is applied, every other part of this fix works and the
+  sign-in page says "Invalid login credentials" for a deleted account, as
+  before.
+
 ### Changed
 
 - **The front page speaks to the business that runs it, mostly in pictures.** It used
@@ -108,6 +118,19 @@ development branch and may be ahead of the latest tag.
   self-hosted data and AI platform, the sign-in page and the header's logo no longer say
   "school" or "learning", and social previews use the install's own image instead of an
   outside upload host.
+- **A deleted account is signed out on every device.** Signed in on two
+  devices with the account deleted on the first, the second stayed signed in
+  with no data and opened the first-sign-in dialog asking for a name. Auth
+  answers that browser's token with `user_not_found`, which the session check
+  did not treat as the end of the session. It now signs the browser out and
+  the sign-in page says "Your account was deleted". The check also runs as the
+  app opens, not only after the first minute, and the first-sign-in dialog no
+  longer opens on a profile it could not read or for an account Auth no longer
+  knows.
+- **Signing in with a deleted account's address says it was deleted.** It said
+  "Invalid login credentials", as for a mistyped password. For the window an
+  admin sets (30 days by default) the sign-in page now says when the account was
+  deleted. An address that has an account again is not affected.
 
 ## 2.0.0 — 2026-12-17
 

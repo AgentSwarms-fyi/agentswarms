@@ -14,11 +14,33 @@ const HOOK_URI = "pg-functions://postgres/public/license_access_token_hook";
 describe("the migration", () => {
   const sql = rd(MIGRATION);
 
-  it("is the newest, so it runs after the tables it reads", () => {
+  it("runs after the tables it reads", () => {
+    // It was the newest when it shipped, and this asserted exactly that. The
+    // claim is about order, though: a migration after it that creates nothing
+    // it reads leaves the claim true, and `supabase db push` refuses a new
+    // migration dated BEFORE one an install has already applied, so later ones
+    // have to sort after it. What must not happen is a table it reads arriving
+    // after it.
     const versions = readdirSync("supabase/migrations")
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    expect(versions.at(-1)).toBe(MIGRATION.split("/").pop());
+    const at = versions.indexOf(MIGRATION.split("/").pop()!);
+    expect(at, "the seat licensing migration is missing").toBeGreaterThan(-1);
+    const reads = new Set(
+      [...sql.matchAll(/\b(?:public|auth)\.([a-z_][a-z0-9_]*)\b/g)].map((m) => m[1]),
+    );
+    expect(reads.has("user_roles"), "found none of the tables it reads").toBe(true);
+    for (const later of versions.slice(at + 1)) {
+      const src = rd(`supabase/migrations/${later}`);
+      for (const m of src.matchAll(
+        /CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public|auth)\.([a-z_][a-z0-9_]*)/gi,
+      )) {
+        expect(
+          reads.has(m[1]),
+          `${later} creates ${m[1]}, which seat licensing reads, after it`,
+        ).toBe(false);
+      }
+    }
   });
 
   it("keeps the licence and the seats from every client", () => {

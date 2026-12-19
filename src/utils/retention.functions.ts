@@ -5,7 +5,9 @@
 // saved a change without auditing it.
 //
 // Rules and defaults live in src/lib/retention.ts; the purges in
-// observability/retention.server.ts and audit.server.ts.
+// observability/retention.server.ts and audit.server.ts. The deleted-account
+// window (how long the sign-in page says an address belonged to a deleted
+// account) is purged in the database: migration 20270101000000.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -13,6 +15,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import {
   AUDIT_RETENTION_DEFAULT_DAYS,
+  DELETED_ACCOUNT_MIGRATION,
+  DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,
+  DELETED_ACCOUNT_NOTICE_MIN_DAYS,
   PROVENANCE_MAX_DAYS,
   PROVENANCE_RETENTION_DEFAULT_DAYS,
   RETENTION_MAX_DAYS,
@@ -38,6 +43,12 @@ export type RetentionSettings = {
   /** Present only while records written under a different earlier rule remain. */
   earlierTraces: EarlierRule | null;
   earlierAudit: EarlierRule | null;
+  /**
+   * Days the sign-in page says an address belonged to a deleted account; 0 =
+   * off. Null while migration 20270101000000 is not applied: the card says so
+   * and the other windows still work.
+   */
+  deletedAccountDays: number | null;
 };
 
 type Failure = { ok: false; error: string };
@@ -54,10 +65,30 @@ type SettingsRow = {
   earlier_audit_retention_days: number | null;
 };
 
+const MISSING_SCHEMA = /column|does not exist|schema cache/i;
+
 function missingMigration(message: string): string {
-  return /column|does not exist|schema cache/i.test(message)
+  return MISSING_SCHEMA.test(message)
     ? `The retention settings are not in the database yet: apply migration ${RETENTION_MIGRATION}.`
     : message;
+}
+
+/**
+ * The deleted-account window, read on its own so that an install without its
+ * migration keeps the rest of the card: null when the column is not there
+ * yet. Any other failure throws, as a failed read is not the default.
+ */
+async function readDeletedAccountDays(): Promise<number | null> {
+  const { data, error } = await supabaseAdmin
+    .from("iam_settings")
+    .select("deleted_account_notice_days")
+    .eq("id", true)
+    .maybeSingle();
+  if (error) {
+    if (MISSING_SCHEMA.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return Number(data?.deleted_account_notice_days ?? DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS);
 }
 
 /**
@@ -101,7 +132,7 @@ export const retentionGetSettings = createServerFn({ method: "POST" })
       const traceDays = Number(s.trace_retention_days ?? TRACE_RETENTION_DEFAULT_DAYS);
       const auditDays = Number(s.audit_retention_days ?? AUDIT_RETENTION_DEFAULT_DAYS);
       const rulesFrom = s.retention_rules_from ?? null;
-      const [earlierTraces, earlierAudit] = await Promise.all([
+      const [earlierTraces, earlierAudit, deletedAccountDays] = await Promise.all([
         earlierRule(
           "execution_traces",
           s.earlier_trace_retention_days ?? null,
@@ -109,6 +140,7 @@ export const retentionGetSettings = createServerFn({ method: "POST" })
           rulesFrom,
         ),
         earlierRule("audit_events", s.earlier_audit_retention_days ?? null, auditDays, rulesFrom),
+        readDeletedAccountDays(),
       ]);
       return {
         ok: true,
@@ -117,6 +149,7 @@ export const retentionGetSettings = createServerFn({ method: "POST" })
         provenanceDays: Number(s.provenance_retention_days ?? PROVENANCE_RETENTION_DEFAULT_DAYS),
         earlierTraces,
         earlierAudit,
+        deletedAccountDays,
       };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "Failed" };
@@ -140,6 +173,17 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
         traceDays: days(RETENTION_MAX_DAYS, "Traces and runs").optional(),
         auditDays: days(RETENTION_MAX_DAYS, "Audit log").optional(),
         provenanceDays: days(PROVENANCE_MAX_DAYS, "Answer evidence").optional(),
+        // 0 is allowed here, unlike the windows above: it turns the notice off.
+        deletedAccountDays: z
+          .number({ message: "Deleted accounts must be a number of days." })
+          .int({ message: "Deleted accounts must be a whole number of days." })
+          .min(DELETED_ACCOUNT_NOTICE_MIN_DAYS, {
+            message: `Deleted accounts must be at least ${DELETED_ACCOUNT_NOTICE_MIN_DAYS} days.`,
+          })
+          .max(RETENTION_MAX_DAYS, {
+            message: `Deleted accounts can be at most ${RETENTION_MAX_DAYS} days.`,
+          })
+          .optional(),
         /** Apply the current rule to records written before it began. Deletes. */
         applyToEarlier: z.enum(["traces", "audit"]).optional(),
       })
@@ -154,12 +198,26 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
     if (data.traceDays !== undefined) patch.trace_retention_days = data.traceDays;
     if (data.auditDays !== undefined) patch.audit_retention_days = data.auditDays;
     if (data.provenanceDays !== undefined) patch.provenance_retention_days = data.provenanceDays;
+    if (data.deletedAccountDays !== undefined) {
+      patch.deleted_account_notice_days = data.deletedAccountDays;
+    }
     if (data.applyToEarlier === "traces") patch.earlier_trace_retention_days = null;
     if (data.applyToEarlier === "audit") patch.earlier_audit_retention_days = null;
     if (Object.keys(patch).length === 1) return { ok: true };
 
     const { error } = await supabaseAdmin.from("iam_settings").update(patch).eq("id", true);
-    if (error) return { ok: false, error: missingMigration(error.message) };
+    if (error) {
+      if (
+        data.deletedAccountDays !== undefined &&
+        /deleted_account_notice_days/.test(error.message)
+      ) {
+        return {
+          ok: false,
+          error: `The deleted-account setting is not in the database yet: apply migration ${DELETED_ACCOUNT_MIGRATION}.`,
+        };
+      }
+      return { ok: false, error: missingMigration(error.message) };
+    }
     auditEvent({
       userId: guard.userId,
       actorEmail: guard.email,
@@ -169,6 +227,7 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
         trace_retention_days: data.traceDays,
         audit_retention_days: data.auditDays,
         provenance_retention_days: data.provenanceDays,
+        deleted_account_notice_days: data.deletedAccountDays,
         apply_to_earlier: data.applyToEarlier,
       },
     });
@@ -182,6 +241,12 @@ export const retentionUpdateSettings = createServerFn({ method: "POST" })
       ]);
       await purgeTraces(true);
       await purgeAuditEvents(true);
+      // A shorter deleted-account window removes the older records now, not
+      // at the next deletion.
+      if (data.deletedAccountDays !== undefined) {
+        const { error: purgeError } = await supabaseAdmin.rpc("purge_deleted_accounts");
+        if (purgeError) throw new Error(purgeError.message);
+      }
     })().catch((e) =>
       console.warn("[retention] purge after save failed:", e instanceof Error ? e.message : e),
     );

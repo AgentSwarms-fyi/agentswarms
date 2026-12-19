@@ -137,8 +137,10 @@ function AccountDoc() {
               <>
                 <strong>Delete my account</strong> opens a dialog in which you type <C>DELETE</C>.
                 It deletes the account and everything it owns (agents, swarms, knowledge bases,
-                chats, traces and credentials), signs you out, and cannot be undone. The audit trail
-                keeps what you did (below).
+                chats, traces and credentials), signs you out, and cannot be undone. Any other phone
+                or computer still signed in is signed out too, and its sign-in page says the account
+                was deleted. For 30 days, or as long as an admin sets under Data retention, signing
+                in with the address says the same. The audit trail keeps what you did (below).
               </>
             ),
           },

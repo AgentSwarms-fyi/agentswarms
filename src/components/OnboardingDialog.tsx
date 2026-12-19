@@ -56,12 +56,21 @@ export function OnboardingDialog() {
     let cancelled = false;
     (async () => {
       setChecking(true);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("first_name,last_name,organization,display_name")
         .eq("user_id", user.id)
         .maybeSingle();
       if (cancelled) return;
+      // A read that failed is not a profile without a name. FOUND FROM THE UI:
+      // the account deleted on another device, this one's reads were refused,
+      // and the dialog greeted the person as new, asking for a name. The
+      // session check signs such a browser out (use-ended-session-sign-out);
+      // this only keeps the dialog shut meanwhile.
+      if (error) {
+        setChecking(false);
+        return;
+      }
 
       const row = data as {
         first_name?: string | null;
@@ -72,6 +81,18 @@ export function OnboardingDialog() {
       // A stored name made only of spaces or invisible characters is no name.
       const hasName = !!(tidyName(row?.first_name ?? "") && tidyName(row?.last_name ?? ""));
       if (!hasName) {
+        // No profile row also reads as no name, and a deleted account has none:
+        // where the database does not refuse an ended session's token, the read
+        // above succeeds and finds nothing. Ask Auth whether the account still
+        // stands before greeting anyone as new.
+        // caller-lookup: any refusal or failure only keeps the dialog shut this
+        // time; signing out is decided by use-ended-session-sign-out.
+        const { error: accountError } = await supabase.auth.getUser();
+        if (cancelled) return;
+        if (accountError) {
+          setChecking(false);
+          return;
+        }
         // Pre-fill from OAuth metadata when available
         const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
         const metaFull =
