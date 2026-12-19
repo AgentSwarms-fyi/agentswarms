@@ -301,9 +301,11 @@ function RegistryPage() {
               </p>
             }
             noMatch={
-              <p className="text-center text-sm text-muted-foreground">
-                Nothing matches “{query}”.
-              </p>
+              query.trim() ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  Nothing matches “{query}”.
+                </p>
+              ) : undefined
             }
             footer={`${shown.length} of ${data.schemas.length} schema${data.schemas.length === 1 ? "" : "s"} · new schemas start ${modeLabel(data.registry.default_compatibility)}`}
           />

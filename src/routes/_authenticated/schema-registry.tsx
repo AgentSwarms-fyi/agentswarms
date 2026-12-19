@@ -215,9 +215,11 @@ function SchemaRegistryPage() {
             loading={items === null}
             empty={null}
             noMatch={
-              <p className="text-center text-sm text-muted-foreground">
-                Nothing matches “{query}”.
-              </p>
+              query.trim() ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  Nothing matches “{query}”.
+                </p>
+              ) : undefined
             }
             footer={
               items

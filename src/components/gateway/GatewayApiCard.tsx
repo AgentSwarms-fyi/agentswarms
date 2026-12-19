@@ -328,6 +328,10 @@ reply = client.chat.completions.create(
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(reply.choices[0].message.content)`;
+  const registryProps = (key: string) =>
+    `schema.registry.url=${origin}/api/schema-registry/<registry id>
+basic.auth.credentials.source=USER_INFO
+basic.auth.user.info=key:${key}`;
   const metricsCurl = (key: string) =>
     `curl ${baseUrl}/metrics -H "Authorization: Bearer ${key}"
 curl ${baseUrl}/metrics/query \\
@@ -346,7 +350,8 @@ curl ${baseUrl}/metrics/query \\
           An OpenAI-compatible endpoint in front of your agents and connected models. Point any
           OpenAI SDK at the base URL below with a key from this list; every call runs as you, under
           your model rules, budgets, guardrails, traces and audit trail. A key with the metrics
-          scope also answers governed semantic-layer queries at /metrics and /metrics/query.
+          scope also answers governed semantic-layer queries at /metrics and /metrics/query, and one
+          with the schemas scopes reads (or writes) your schema registries through their addresses.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -378,24 +383,42 @@ curl ${baseUrl}/metrics/query \\
               </p>
             ) : null}
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">curl</span>
-                  <CopyButton text={curl(minted.key)} />
+              {minted.scopes.includes("agents") || minted.scopes.includes("models") ? (
+                <>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">curl</span>
+                      <CopyButton text={curl(minted.key)} />
+                    </div>
+                    <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px] leading-snug">
+                      {curl(minted.key)}
+                    </pre>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Python (openai SDK)</span>
+                      <CopyButton text={python(minted.key)} />
+                    </div>
+                    <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px] leading-snug">
+                      {python(minted.key)}
+                    </pre>
+                  </div>
+                </>
+              ) : null}
+              {minted.scopes.includes("schemas") || minted.scopes.includes("schemas_write") ? (
+                <div className="space-y-1 md:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">
+                      Kafka client settings (Data engineering → Schema Registry shows each
+                      registry&apos;s address)
+                    </span>
+                    <CopyButton text={registryProps(minted.key)} />
+                  </div>
+                  <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px] leading-snug">
+                    {registryProps(minted.key)}
+                  </pre>
                 </div>
-                <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px] leading-snug">
-                  {curl(minted.key)}
-                </pre>
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Python (openai SDK)</span>
-                  <CopyButton text={python(minted.key)} />
-                </div>
-                <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px] leading-snug">
-                  {python(minted.key)}
-                </pre>
-              </div>
+              ) : null}
               {minted.scopes.includes("metrics") ? (
                 <div className="space-y-1 md:col-span-2">
                   <div className="flex items-center justify-between">
@@ -709,38 +732,45 @@ curl ${baseUrl}/metrics/query \\
                 </div>
               </div>
             ) : null}
-            <div className="space-y-1">
-              <Label htmlFor="gw-fallback">Fallback chain</Label>
-              <Textarea
-                id="gw-fallback"
-                value={fallbacks}
-                onChange={(e) => setFallbacks(e.target.value)}
-                rows={2}
-                className="font-mono text-xs"
-                placeholder={"openrouter/openai/gpt-4o-mini\nopenrouter/google/gemini-2.5-flash"}
-              />
-              <p className="text-xs text-muted-foreground">
-                Tried in order when the requested model fails with a provider error, before the
-                instance-wide chain. One provider/model per line.
-              </p>
-            </div>
-            <label className="flex items-start gap-2 rounded-md border p-3">
-              <Checkbox
-                id="gw-cache"
-                checked={semanticCache}
-                onCheckedChange={(v) => setSemanticCache(v === true)}
-                className="mt-0.5"
-              />
-              <span className="text-sm">
-                Answer repeated questions from the semantic cache
-                <span className="block text-xs text-muted-foreground">
-                  A question close enough in meaning to one this key already asked is answered from
-                  the stored answer instead of the provider. Single-question calls only, nothing
-                  that used a tool, and never across users, agents or system prompts. Leave off if
-                  every call must reach the model.
-                </span>
-              </span>
-            </label>
+            {/* Model settings mean nothing to a key that only reads metrics or schemas. */}
+            {scopes.includes("agents") || scopes.includes("models") ? (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="gw-fallback">Fallback chain</Label>
+                  <Textarea
+                    id="gw-fallback"
+                    value={fallbacks}
+                    onChange={(e) => setFallbacks(e.target.value)}
+                    rows={2}
+                    className="font-mono text-xs"
+                    placeholder={
+                      "openrouter/openai/gpt-4o-mini\nopenrouter/google/gemini-2.5-flash"
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Tried in order when the requested model fails with a provider error, before the
+                    instance-wide chain. One provider/model per line.
+                  </p>
+                </div>
+                <label className="flex items-start gap-2 rounded-md border p-3">
+                  <Checkbox
+                    id="gw-cache"
+                    checked={semanticCache}
+                    onCheckedChange={(v) => setSemanticCache(v === true)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-sm">
+                    Answer repeated questions from the semantic cache
+                    <span className="block text-xs text-muted-foreground">
+                      A question close enough in meaning to one this key already asked is answered
+                      from the stored answer instead of the provider. Single-question calls only,
+                      nothing that used a tool, and never across users, agents or system prompts.
+                      Leave off if every call must reach the model.
+                    </span>
+                  </span>
+                </label>
+              </>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
                 <Label htmlFor="gw-rate">Calls per minute</Label>

@@ -3622,7 +3622,7 @@ function StreamSourceFields({
         the stream goes quiet, and stores the new positions as its watermark - a failed run re-reads
         the same messages. Rows carry the payload's fields plus _stream_* columns. The broker or
         service host must be on the sandbox egress allow-list (Admin → Developer runtime), and so
-        must a schema registry's.
+        must another schema registry's; one of the app&apos;s own registries needs no entry.
       </p>
       {problem && <p className="text-[11px] text-destructive">{problem}</p>}
     </>

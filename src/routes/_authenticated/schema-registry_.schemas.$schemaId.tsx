@@ -61,7 +61,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { ago } from "@/lib/listFormat";
 import { cn } from "@/lib/utils";
-import { FORMAT_LABELS, type SchemaFormat } from "@/utils/schemaRegistry/compat";
+import { FORMAT_LABELS, prettyDefinition, type SchemaFormat } from "@/utils/schemaRegistry/compat";
 import {
   checkRegistryVersion,
   deleteRegistrySchema,
@@ -164,7 +164,11 @@ function SchemaPage() {
     if (!data || !tokenRef.current) return;
     const typed = await promptAsk({
       title: `Delete ${data.schema.name}?`,
-      body: `All ${data.schema.versions} version${data.schema.versions === 1 ? "" : "s"} go for good, and messages written with them can no longer be read through this registry. Type the schema's name to delete it.`,
+      body: `${
+        data.schema.versions === 1
+          ? "Its only version goes for good, and messages written with it"
+          : `All ${data.schema.versions} versions go for good, and messages written with them`
+      } can no longer be read through this registry. Type the schema's name to delete it.`,
       actionLabel: "Delete schema",
       input: { placeholder: data.schema.name, required: true },
     });
@@ -422,6 +426,7 @@ function SchemaPage() {
                     setTab("versions");
                     void load();
                   }}
+                  onRefused={() => void load()}
                 />
               </TabsContent>
             ) : null}
@@ -585,10 +590,13 @@ function NewVersionPanel({
   tokenRef,
   data,
   onRegistered,
+  onRefused,
 }: {
   tokenRef: { current: string | undefined };
   data: Loaded;
   onRegistered: () => void;
+  /** A registration refused and kept as an attempt: reload, staying on this tab. */
+  onRefused: () => void;
 }) {
   const checkFn = useServerFn(checkRegistryVersion);
   const registerFn = useServerFn(registerRegistryVersion);
@@ -602,6 +610,8 @@ function NewVersionPanel({
   );
   const [metadata, setMetadata] = useState<[string, string][]>([]);
   const [result, setResult] = useState<VersionCheck | null>(null);
+  // Whether the result is a registration's (kept, or kept as refused) or a check's.
+  const [registered, setRegistered] = useState(false);
   const [checkedText, setCheckedText] = useState<string | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -634,10 +644,14 @@ function NewVersionPanel({
           });
       if (!res.ok) return setProblem(res.error);
       setResult(res.result);
+      setRegistered(register);
       setCheckedText(definition);
       if (register && res.result.outcome === "created") {
         toast.success(`Kept as version ${res.result.version} (id ${res.result.id})`);
         onRegistered();
+      } else if (register && res.result.outcome === "incompatible") {
+        // Kept as a refused attempt: the Versions tab shows it now, not on reload.
+        onRefused();
       } else if (register && res.result.outcome === "existing") {
         toast.info(`That is version ${res.result.version} already; nothing new was kept`);
       }
@@ -691,7 +705,8 @@ function NewVersionPanel({
         {showDiff && data.latest_definition ? (
           <SideBySide
             before={data.latest_definition}
-            after={definition}
+            // Laid out as the stored versions are, so a one-line paste compares line by line.
+            after={prettyDefinition(data.schema.format as SchemaFormat, definition)}
             beforeLabel={`Version ${data.schema.latest_version}`}
             afterLabel="The new version"
           />
@@ -724,13 +739,21 @@ function NewVersionPanel({
             {problem}
           </p>
         ) : null}
-        {result ? <CheckResult result={result} stale={stale} /> : null}
+        {result ? <CheckResult result={result} stale={stale} registered={registered} /> : null}
       </aside>
     </div>
   );
 }
 
-function CheckResult({ result, stale }: { result: VersionCheck; stale: boolean }) {
+function CheckResult({
+  result,
+  stale,
+  registered,
+}: {
+  result: VersionCheck;
+  stale: boolean;
+  registered: boolean;
+}) {
   const good = result.outcome === "compatible" || result.outcome === "created";
   const same = result.outcome === "existing";
   const title =
@@ -782,7 +805,9 @@ function CheckResult({ result, stale }: { result: VersionCheck; stale: boolean }
       ) : null}
       {result.outcome === "incompatible" ? (
         <p className="text-xs text-muted-foreground">
-          Refused attempts are kept on the Versions tab with these reasons.
+          {registered
+            ? "Refused, and kept as a refused attempt on the Versions tab with these reasons."
+            : "Registering it would be refused, and the attempt kept on the Versions tab with these reasons."}
         </p>
       ) : null}
     </div>
