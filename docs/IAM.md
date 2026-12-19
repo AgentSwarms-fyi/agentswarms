@@ -75,11 +75,11 @@ It manages:
   for anonymous visitors and are checked against the owner's effective rules
   on every request — and reflected in the model pickers.
 
-- **Shares** — grant users or groups **read-only** access to any of fourteen
+- **Shares** — grant users or groups **read-only** access to any of fifteen
   resource types: knowledge base, SQL data table, secret, BI dashboard,
   semantic model, catalog source, integration, LLM key/credential,
   **database & warehouse connection**, **app source**, **AI analyst**,
-  **lakehouse schema**, **ML model** or **ontology**;
+  **lakehouse schema**, **ML model**, **ontology** or **schema registry**;
   recipients' agents can search/query them but never modify them. (A Sheets
   workbook is shared from the workbook itself, to view or to edit: see
   [Sheets → Sharing](./SHEETS.md#sharing).) A shared
@@ -96,7 +96,10 @@ It manages:
   **ontology** grant gives its published version: the grantee explores, asks,
   proposes and requests actions as themselves, and its row filter
   (`Type.property`) and mask (`Customer.email`) apply in every query — see
-  [Enterprise Ontology](./ENTERPRISE_ONTOLOGY.md#access-sharing-and-policy). Dataset and dashboard grants also
+  [Enterprise Ontology](./ENTERPRISE_ONTOLOGY.md#access-sharing-and-policy). A
+  **schema registry** grant lets the grantee read its schemas and versions on
+  the page and through the registry API with their own keys; registering,
+  changing and deleting stay with its owner ([Schema registry](./SCHEMA_REGISTRY.md)). Dataset and dashboard grants also
   take a **row filter** (only rows whose column matches the listed values) and
   a **column mask** (named columns are removed entirely, not blanked). Both
   are enforced **inside the database** — a grantee cannot read a shared
