@@ -65,6 +65,7 @@ import { integrationHosts } from "@/utils/providers/integrationHosts";
 import { encryptedProviderHosts } from "@/utils/providers/credentialHosts";
 import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { savedSecretField, suggestSecretName } from "@/lib/secretRefs";
+import { ChatGPTPlanCard } from "@/components/integrations/ChatGPTPlanCard";
 
 // Providers we can live-test against the real upstream API.
 // bedrock/azure/vertex/oci use signed requests and live in the encrypted
@@ -994,6 +995,7 @@ export function ProviderCredentialsPanel() {
           {readNotice}
         </div>
       )}
+      <ChatGPTPlanCard />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {LLM_PROVIDERS.map((provider) => (
           <Card

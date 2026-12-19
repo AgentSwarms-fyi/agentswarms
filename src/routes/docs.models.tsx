@@ -87,7 +87,7 @@ function ModelsPage() {
         difference between "some vendor sees this" and "the vendor we approved sees this".
       </Callout>
 
-      <H3 id="providers">Supported providers — all 15</H3>
+      <H3 id="providers">Supported providers — all 16</H3>
       <P>
         These are the provider ids the chat route accepts. Anything else is rejected before a call
         is made.
@@ -133,6 +133,11 @@ function ModelsPage() {
             <C key="n">vllm</C>,
             "vLLM",
             "Base URL of your vLLM server. Self-hosted open-weight models at scale.",
+          ],
+          [
+            <C key="o">chatgpt_plan</C>,
+            "ChatGPT plan",
+            "Official Sign in with ChatGPT OAuth; eligible accounts use the public Responses API.",
           ],
         ]}
       />

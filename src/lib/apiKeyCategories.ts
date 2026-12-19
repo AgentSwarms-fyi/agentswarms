@@ -214,7 +214,8 @@ export const API_KEY_CATEGORIES: ApiKeyCategory[] = [
   {
     id: "providers",
     label: "LLM provider keys",
-    description: "OpenAI, Anthropic, Gemini and other model providers — BYOK, per-provider.",
+    description:
+      "OpenAI, Anthropic, Gemini, ChatGPT plan and other model providers — per-provider.",
     icon: Cloud,
     route: "/integrations",
     group: "stored",
@@ -227,6 +228,7 @@ export const API_KEY_CATEGORIES: ApiKeyCategory[] = [
         table: "integrations",
         filters: [{ column: "type", op: "eq", value: "llm_provider" }, ACTIVE],
       },
+      { table: "chatgpt_connections", filters: [ACTIVE] },
     ],
   },
   {

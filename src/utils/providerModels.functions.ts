@@ -13,6 +13,7 @@ import { resolveOpenAICompatTransport } from "@/utils/providers/credentials.serv
 import { isBiCompatProvider, isTextModelId } from "@/utils/providers/modelChoice";
 import type { ProviderId } from "@/utils/providers/types";
 import { callerFailure } from "@/utils/callerLookup.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type ProviderModelInfo = {
   id: string;
@@ -142,6 +143,28 @@ export const listProviderModels = createServerFn({ method: "POST" })
         return { ok: true, models };
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Failed to list models" };
+      }
+    },
+  );
+
+/** ChatGPT plan models are account-specific and never receive a browser token. */
+export const listChatGPTPlanModels = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({
+      context,
+    }): Promise<{ ok: true; models: ProviderModelInfo[] } | { ok: false; error: string }> => {
+      try {
+        const { listChatGPTPlanModels: list } = await import("@/utils/chatgptPlan.server");
+        return {
+          ok: true,
+          models: (await list(context.userId)).map((m) => ({ id: m.id, name: m.name })),
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : "Failed to list ChatGPT models",
+        };
       }
     },
   );

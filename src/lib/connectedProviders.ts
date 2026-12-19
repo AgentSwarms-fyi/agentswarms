@@ -14,6 +14,7 @@ export const ALWAYS_CONNECTED = "openrouter";
 
 type Credential = { provider: string | null; is_active: boolean | null };
 type Integration = { provider: string | null; type: string | null; is_active: boolean | null };
+type ChatGPTConnection = { sharing?: boolean; is_active?: boolean };
 
 /**
  * OpenRouter, every provider with an active key, and every active LLM-provider
@@ -22,6 +23,7 @@ type Integration = { provider: string | null; type: string | null; is_active: bo
 export function connectedLlmProviders(
   credentials: readonly Credential[] | null | undefined,
   integrations: readonly Integration[] | null | undefined,
+  chatgptConnections: readonly ChatGPTConnection[] | null | undefined = [],
 ): Set<string> {
   const connected = new Set<string>([ALWAYS_CONNECTED]);
   for (const r of credentials ?? []) {
@@ -29,6 +31,9 @@ export function connectedLlmProviders(
   }
   for (const r of integrations ?? []) {
     if (r.type === "llm_provider" && r.is_active !== false && r.provider) connected.add(r.provider);
+  }
+  if ((chatgptConnections ?? []).some((r) => r.sharing && r.is_active !== false)) {
+    connected.add("chatgpt_plan");
   }
   return connected;
 }

@@ -1752,6 +1752,117 @@ export type Database = {
         };
         Relationships: [];
       };
+      chatgpt_connections: {
+        Row: {
+          client_id: string;
+          created_at: string;
+          credentials: Json;
+          email: string | null;
+          ext_agent_host_id: string;
+          expires_at: string | null;
+          id: string;
+          is_active: boolean;
+          is_selected: boolean;
+          last_used_at: string | null;
+          name: string | null;
+          picture: string | null;
+          scopes: string[];
+          subject: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          client_id: string;
+          created_at?: string;
+          credentials: Json;
+          email?: string | null;
+          ext_agent_host_id: string;
+          expires_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          is_selected?: boolean;
+          last_used_at?: string | null;
+          name?: string | null;
+          picture?: string | null;
+          scopes?: string[];
+          subject: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          client_id?: string;
+          created_at?: string;
+          credentials?: Json;
+          email?: string | null;
+          ext_agent_host_id?: string;
+          expires_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          is_selected?: boolean;
+          last_used_at?: string | null;
+          name?: string | null;
+          picture?: string | null;
+          scopes?: string[];
+          subject?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      chatgpt_host_config: {
+        Row: {
+          created_at: string;
+          ext_agent_host_id: string;
+          id: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          ext_agent_host_id: string;
+          id?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          ext_agent_host_id?: string;
+          id?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      chatgpt_oauth_attempts: {
+        Row: {
+          client_id: string;
+          context: Json;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          redirect_uri: string;
+          state: string;
+          user_id: string;
+        };
+        Insert: {
+          client_id: string;
+          context: Json;
+          created_at?: string;
+          expires_at: string;
+          id?: string;
+          redirect_uri: string;
+          state: string;
+          user_id: string;
+        };
+        Update: {
+          client_id?: string;
+          context?: Json;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          redirect_uri?: string;
+          state?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       budget_limits: {
         Row: {
           alert_thresholds: number[];

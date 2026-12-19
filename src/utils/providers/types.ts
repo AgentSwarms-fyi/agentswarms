@@ -15,6 +15,7 @@ export type ProviderId =
   | "groq"
   | "vllm"
   | "nvidia"
+  | "chatgpt_plan"
   | "claude_aws";
 
 export type ChatMessage = {
@@ -42,6 +43,7 @@ export type ProviderModel = {
 };
 
 export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
+  chatgpt_plan: [],
   bedrock: [
     { id: "anthropic.claude-3-5-sonnet-20241022-v2:0", label: "Claude 3.5 Sonnet" },
     { id: "anthropic.claude-3-5-haiku-20241022-v1:0", label: "Claude 3.5 Haiku" },
@@ -200,6 +202,7 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
 };
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
+  chatgpt_plan: "ChatGPT plan",
   bedrock: "AWS Bedrock",
   vertex: "Google Vertex AI",
   anthropic: "Anthropic (direct)",
