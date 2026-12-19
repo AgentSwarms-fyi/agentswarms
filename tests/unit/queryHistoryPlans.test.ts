@@ -463,7 +463,8 @@ describe("the server half", () => {
       drivers.indexOf("export async function explainWarehouseQuery("),
       drivers.indexOf("async function bigqueryPlan("),
     );
-    expect(explain).toContain("assertReadOnlySql(sql)");
+    // With the provider: the guard reads quotes as that engine does (sqlLexer.ts).
+    expect(explain).toContain("assertReadOnlySql(sql, config.provider)");
     expect(explain).toContain("await assertWarehouseNetwork(config)");
     expect(explain).toContain("withWarehouseSlot(opts.userId");
     expect(explain).not.toContain("recordQueryRun(");

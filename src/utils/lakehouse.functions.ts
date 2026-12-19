@@ -69,6 +69,15 @@ async function resolveCaller(accessToken: string): Promise<string> {
 
 const TABLE_NAME = LAKEHOUSE_TABLE_NAME;
 
+/**
+ * A catalog name as SQL text and as a quoted name, escaped. Table and schema
+ * names are held to [a-z0-9_] where they are created, but these statements
+ * run on the lakehouse's own connection, which reads every schema: they do
+ * not lean on every place a name can come from having kept that rule.
+ */
+const sqlText = (v: string) => `'${v.replace(/'/g, "''")}'`;
+const sqlName = (v: string) => `"${v.replace(/"/g, '""')}"`;
+
 /** Identifier already validated by schemaName or tableName — safe to quote. */
 function qi(ident: string): string {
   return `"${ident}"`;
@@ -101,7 +110,7 @@ export const getLakehouseOverview = createServerFn({ method: "POST" })
 
     const c = await lakehouseConnection();
     try {
-      const names = allowed.map((s) => `'${s.name}'`).join(", ");
+      const names = allowed.map((s) => sqlText(s.name)).join(", ");
       const cols = await (
         await c.run(
           `SELECT table_schema, table_name, count(*)::INT AS cols
@@ -119,7 +128,7 @@ export const getLakehouseOverview = createServerFn({ method: "POST" })
         const union = capped
           .map(
             (r) =>
-              `SELECT '${String(r[0])}' AS s, '${String(r[1])}' AS t, count(*)::BIGINT AS n FROM "${String(r[0])}"."${String(r[1])}"`,
+              `SELECT ${sqlText(String(r[0]))} AS s, ${sqlText(String(r[1]))} AS t, count(*)::BIGINT AS n FROM ${sqlName(String(r[0]))}.${sqlName(String(r[1]))}`,
           )
           .join(" UNION ALL ");
         try {

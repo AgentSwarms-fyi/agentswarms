@@ -15,6 +15,7 @@
 // Shared by the editor and the server; touches no database.
 
 import { SQL_FUNCTION_NAME_RE, isSqlFunctionType, type SqlFunctionParam } from "@/lib/sqlFunctions";
+import { codeTokens, DUCKDB_RULES, lexSql } from "@/lib/sqlLexer";
 
 export const SQL_PROCEDURE_MAX_STATEMENTS = 50;
 export const SQL_PROCEDURE_BODY_MAX = 20_000;
@@ -25,53 +26,26 @@ export type SqlProcedureDef = {
   body: string;
 };
 
-/** The index just past a quoted run that starts at `i`, a doubled quote kept inside. */
-function pastQuoted(text: string, i: number, quote: string): number {
-  let j = i + 1;
-  while (j < text.length) {
-    if (text[j] === quote && text[j + 1] === quote) {
-      j += 2;
-      continue;
-    }
-    if (text[j] === quote) return j + 1;
-    j++;
-  }
-  return text.length;
-}
-
-/** The index past a comment that starts at `i`, or `i` when none does. */
-function pastComment(text: string, i: number): number {
-  if (text[i] === "-" && text[i + 1] === "-") {
-    const nl = text.indexOf("\n", i);
-    return nl === -1 ? text.length : nl + 1;
-  }
-  if (text[i] === "/" && text[i + 1] === "*") {
-    const end = text.indexOf("*/", i + 2);
-    return end === -1 ? text.length : end + 2;
-  }
-  return i;
-}
-
 /**
  * Walk `text` outside literals, quoted names and comments, calling `visit`
  * with each index there. Returns nothing; visit may record what it sees.
+ *
+ * Read with DuckDB's own rules (sqlLexer.ts), as the engine that runs the
+ * statements reads them. This used to know only '…' and $$…$$, so in
+ * `E'\' $p '` (one string to DuckDB) it took $p to be outside the string and
+ * wrote an argument into the middle of a string literal, where the quote that
+ * opens the argument's literal ended the owner's string instead.
  */
 function walkCode(text: string, visit: (i: number) => number | void): void {
+  const code = new Uint8Array(text.length);
+  for (const t of lexSql(text, DUCKDB_RULES).tokens) {
+    if (t.kind === "string" || t.kind === "name" || t.kind === "comment") continue;
+    code.fill(1, t.start, t.end);
+  }
   let i = 0;
   while (i < text.length) {
-    const c = pastComment(text, i);
-    if (c !== i) {
-      i = c;
-      continue;
-    }
-    const ch = text[i]!;
-    if (ch === "'" || ch === '"') {
-      i = pastQuoted(text, i, ch);
-      continue;
-    }
-    if (ch === "$" && text[i + 1] === "$") {
-      const end = text.indexOf("$$", i + 2);
-      i = end === -1 ? text.length : end + 2;
+    if (!code[i]) {
+      i++;
       continue;
     }
     const next = visit(i);
@@ -90,7 +64,7 @@ export function splitStatements(body: string): string[] {
   for (const cut of [...cuts, body.length]) {
     const stmt = body.slice(from, cut).trim();
     // A statement that is only comments is no statement.
-    if (stmt && stmt.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, "").trim()) out.push(stmt);
+    if (stmt && codeTokens(lexSql(stmt, DUCKDB_RULES).tokens).length) out.push(stmt);
     from = cut + 1;
   }
   return out;

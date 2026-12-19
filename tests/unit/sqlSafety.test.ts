@@ -235,7 +235,6 @@ describe("a column named after a keyword is not a mutation", () => {
   // eventually persuades someone to weaken it.
   for (const sql of [
     'SELECT "update" FROM t',
-    "SELECT `delete` FROM t",
     'SELECT t."drop" AS d FROM t WHERE t."create" > 1',
   ]) {
     it(`allows ${sql}`, () => {
@@ -243,6 +242,19 @@ describe("a column named after a keyword is not a mutation", () => {
       expect(checkWarehouseReadOnlySql(sql).ok, "warehouse").toBe(true);
     });
   }
+
+  it("allows a backticked `delete` where backticks quote a name, and nowhere else", () => {
+    // Backticks quote a name in MySQL, BigQuery, Databricks and ClickHouse. In
+    // DuckDB and PostgreSQL a backtick is an operator character, so there the
+    // word is the keyword DELETE: a guard that read it as a name would read
+    // the text differently from the engine that runs it.
+    const sql = "SELECT `delete` FROM t";
+    for (const provider of ["mysql", "mariadb", "bigquery", "databricks", "clickhouse"]) {
+      expect(checkWarehouseReadOnlySql(sql, provider).ok, provider).toBe(true);
+    }
+    expect(checkWarehouseReadOnlySql(sql, "postgres").ok).toBe(false);
+    expect(checkLocalReadOnlySql(sql).ok).toBe(false);
+  });
 
   it("does not let a quoted identifier hide a real statement", () => {
     // The stripping must not become a way to smuggle one past.
