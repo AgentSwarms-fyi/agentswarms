@@ -173,13 +173,15 @@ development branch and may be ahead of the latest tag.
   lakehouse statement and a warehouse query knew only `'…'` strings with `''` as the
   escape. A DuckDB or PostgreSQL escape string such as `E'\''` ends after one quote, so
   the checks saw one statement where the database saw two, and a table function or a
-  second statement after it was never checked. Tagged dollar quotes, nested comments, `$`
-  inside a name and a line comment ending at a carriage return did the same. Every check
-  now reads SQL with one lexer that follows each database's rules (MySQL, SQL Server,
-  BigQuery, Snowflake, Databricks, ClickHouse and Oracle included) and refuses SQL it
-  cannot read to the end. The lakehouse also asks DuckDB to count the statements right
-  before it runs them, and PostgreSQL-family connections send queries with the extended
-  protocol, so the database itself refuses a second statement. Found while fixing it: a
+  second statement after it was never checked. Tagged dollar quotes, nested comments,
+  `$` inside a name and a line comment ending at a carriage return did the same. Every
+  check now reads SQL with one lexer that follows each database's rules (MySQL, SQL
+  Server, BigQuery, Snowflake, Databricks, ClickHouse and Oracle included) and refuses
+  SQL it cannot read to the end. The lakehouse also asks DuckDB to count the statements
+  right before it runs them, Explain and Query history's plans included, and
+  PostgreSQL-family connections send queries with the extended protocol, so the database
+  itself refuses a second statement. Query history reads a plan's SQL and a faster
+  version with the rules of the database the query ran on. Found while fixing it: a
   lakehouse write's read check missed a table after a comma or inside a bracketed join,
   a file named where a table goes, and an unqualified name such as `duckdb_views`; a CTE
   name excused the same name outside its scope in a SELECT; and `SELECT … INTO` passed

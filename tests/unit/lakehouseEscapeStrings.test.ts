@@ -292,6 +292,17 @@ describe("the wiring", () => {
     expect(check).toBeLessThan(run.indexOf("conn.runAndReadUntil(text"));
   });
 
+  it("asks the engine for the statement count before Explain runs a statement", () => {
+    // profileLakehouseSql runs EXPLAIN ANALYZE with c.run, which runs every
+    // statement in the text: the same engine check as a run goes first.
+    const profile = readFileSync("src/utils/lakehouse/profile.server.ts", "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/^\s*\/\/.*$/gm, " ");
+    const check = profile.indexOf("await assertOneStatement(c, clean);");
+    expect(check, "the engine check is gone from Explain").toBeGreaterThan(-1);
+    expect(check).toBeLessThan(profile.indexOf("EXPLAIN ANALYZE ${clean}"));
+  });
+
   it("refuses unreadable text in the classifier and file or bare reads in a write", () => {
     const classify = code.slice(code.indexOf("export function classifyStatement"));
     expect(classify.slice(0, 600)).toMatch(/sqlTextProblem\(rawSql\)[\s\S]{0,80}throw new Error/);

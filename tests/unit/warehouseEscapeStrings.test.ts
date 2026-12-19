@@ -124,4 +124,20 @@ describe("the wiring", () => {
     expect(body).toContain("client.query(oneStatementQuery(sql))");
     expect(body, "a query sent as plain text again").not.toMatch(/\.query\(sql\)/);
   });
+
+  it("a plan and a faster version are read with their engine's rules too", () => {
+    // Query history asks a warehouse for a plan (explainWarehouseQuery) and
+    // checks a rewrite before planning it (rewriteIsRead). Without the
+    // provider both read under every engine's rules and refused queries that
+    // ran, such as PostgreSQL's E'it\'s'.
+    const plan = drivers.slice(drivers.indexOf("export async function explainWarehouseQuery("));
+    expect(plan.slice(0, plan.indexOf("\n}\n"))).toContain(
+      "assertReadOnlySql(sql, config.provider)",
+    );
+    const insights = readFileSync("src/utils/queryLog/insights.server.ts", "utf8");
+    const read = insights.slice(insights.indexOf("export function rewriteIsRead("));
+    expect(read.slice(0, read.indexOf("\n}\n"))).toContain(
+      "checkWarehouseReadOnlySql(sql, engine)",
+    );
+  });
 });

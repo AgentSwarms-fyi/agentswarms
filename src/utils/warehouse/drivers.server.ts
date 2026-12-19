@@ -1363,7 +1363,9 @@ export async function explainWarehouseQuery(
   if (config.provider === "lakehouse") {
     throw new Error("The Lakehouse's plans are read from the Lakehouse itself");
   }
-  const safeSql = assertReadOnlySql(sql);
+  // Read with the quoting rules of the engine it goes to, as a run is: without
+  // the provider, a query that ran (`E'it\'s'` on PostgreSQL) gets no plan.
+  const safeSql = assertReadOnlySql(sql, config.provider);
   const label = engineLabel(config.provider);
   const limited = <T>(fn: () => Promise<T>) =>
     withWarehouseSlot(opts.userId, () =>
