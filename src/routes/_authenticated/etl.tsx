@@ -3656,16 +3656,18 @@ function RegistryCheckPanel({ cfg }: { cfg: Extract<StreamSourceConfig, { type: 
   };
   return (
     <div className="space-y-2 rounded-md border p-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-muted-foreground">
+      {/* Stacked, not side by side: the node panel is narrow, and the hint
+          beside the button wrapped to a word a line. */}
+      <div className="space-y-1.5">
+        <p className="text-[11px] text-muted-foreground">
           {ready
             ? "Reach the registry and read the topic's schema history."
             : "Give the topic and the registry URL to check them."}
-        </span>
+        </p>
         <Button
           size="sm"
           variant="outline"
-          className="h-7 shrink-0"
+          className="h-7 w-full"
           disabled={!ready || checking}
           onClick={() => void run()}
         >
@@ -4121,6 +4123,10 @@ function QuarantineTab({
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    // The session's token is empty for a moment on mount: asking then is
+    // refused ("expected string to have >=1 characters") and showed as an
+    // error, though the list loaded a moment later. Wait for it.
+    if (!token) return;
     try {
       setData(await listFn({ data: { access_token: token, pipeline_id: pipelineId } }));
     } catch (e) {
