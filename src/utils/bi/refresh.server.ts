@@ -64,6 +64,7 @@ import { scanDatasetRows } from "@/utils/data/datasetRows.server";
 import type { QuerySource, QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
 import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
+import { sandboxAlasql } from "@/utils/data/alasqlSandbox.server";
 
 // One definition, shared with the client that creates the snapshot in the
 // first place — a second copy here is how the two silently drift apart.
@@ -96,7 +97,8 @@ let alasqlModule: any = null;
 function loadAlasql(): any {
   if (!alasqlModule) {
     const require = createRequire(import.meta.url);
-    alasqlModule = require("alasql");
+    // Its file and URL readers off (alasqlSandbox.server.ts).
+    alasqlModule = sandboxAlasql(require("alasql"));
   }
   return alasqlModule;
 }

@@ -310,6 +310,8 @@ type Frame = {
   recursive: boolean;
   /** CTE names defined at this level and visible from here down. */
   ctes: Set<string>;
+  /** The last table word at this level: a USING after JOIN names columns. */
+  lastTableWord: string | null;
 };
 
 type TablePositions = {
@@ -348,7 +350,14 @@ function tablePositions(sql: string): TablePositions {
   const afterBody = new Map<number, { frame: Frame; name: string }>();
 
   const frames: Frame[] = [
-    { list: null, args: false, withList: false, recursive: false, ctes: new Set() },
+    {
+      list: null,
+      args: false,
+      withList: false,
+      recursive: false,
+      ctes: new Set(),
+      lastTableWord: null,
+    },
   ];
   const top = () => frames[frames.length - 1]!;
   const inScope = (name: string) => frames.some((f) => f.ctes.has(name.toLowerCase()));
@@ -447,7 +456,14 @@ function tablePositions(sql: string): TablePositions {
         }
       } else if (isPunct(t, "(")) {
         // A parenthesised join or a subquery: what opens it is a table too.
-        frames.push({ list: at, args: false, withList: false, recursive: false, ctes: new Set() });
+        frames.push({
+          list: at,
+          args: false,
+          withList: false,
+          recursive: false,
+          ctes: new Set(),
+          lastTableWord: null,
+        });
         item = at;
         continue;
       }
@@ -459,7 +475,14 @@ function tablePositions(sql: string): TablePositions {
         isNameToken(prev) &&
         !(prev.kind === "word" && NOT_A_FUNCTION.has(upper(prev))) &&
         !QUERY_START.has(upper(code[k + 1]));
-      frames.push({ list: null, args, withList: false, recursive: false, ctes: new Set() });
+      frames.push({
+        list: null,
+        args,
+        withList: false,
+        recursive: false,
+        ctes: new Set(),
+        lastTableWord: null,
+      });
       continue;
     }
     if (isPunct(t, ")")) {
@@ -490,9 +513,15 @@ function tablePositions(sql: string): TablePositions {
       // `FROM t PIVOT (sum(v) FOR k IN (…))`: the "(" holds the pivot, not a table.
       if (word.includes("PIVOT") && isPunct(code[k + 1], "(")) continue;
       if (word === "FROM" || word === "USING") frame.list = "tables";
-      // `JOIN … USING (id)` names columns. MERGE and DELETE … USING (SELECT …)
-      // read through it: a qualified name or a file there is still found.
-      item = word === "USING" && isPunct(code[k + 1], "(") ? "lenient" : "tables";
+      // `JOIN … USING (id)` names columns, so its brackets hold no table.
+      // DELETE … USING and MERGE … USING name a table, and a bracket there
+      // opens a subquery or a bracketed join like in any FROM. They used to
+      // be read the JOIN way: `MERGE INTO own.t USING (duckdb_views CROSS
+      // JOIN own.u) s …` read the catalog view without the unqualified-name
+      // check, and copied every view's definition into the caller's table.
+      const joinColumns = word === "USING" && frame.lastTableWord === "JOIN";
+      frame.lastTableWord = word;
+      item = joinColumns && isPunct(code[k + 1], "(") ? "lenient" : "tables";
       continue;
     }
     if (END_OF_LIST.has(word)) frame.list = null;

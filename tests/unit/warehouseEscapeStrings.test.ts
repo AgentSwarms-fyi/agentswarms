@@ -120,8 +120,11 @@ describe("the wiring", () => {
     expect(oneStatementQuery("SELECT 1")).toEqual({ text: "SELECT 1", queryMode: "extended" });
     const pg = drivers.slice(drivers.indexOf("async function pgQuery("));
     const body = pg.slice(0, pg.indexOf("\n}\n"));
-    expect(body).toContain("pool.query(oneStatementQuery(sql))");
-    expect(body).toContain("client.query(oneStatementQuery(sql))");
+    // Both paths go through readOnlyQuery, which sends the statement this way
+    // (warehouseReadOnlySession.test.ts holds the rest of it).
+    expect(body.match(/readOnlyQuery\(client, sql\)/g)).toHaveLength(2);
+    const ro = drivers.slice(drivers.indexOf("export async function readOnlyQuery("));
+    expect(ro.slice(0, ro.indexOf("\n}\n"))).toContain("session.query(oneStatementQuery(sql))");
     expect(body, "a query sent as plain text again").not.toMatch(/\.query\(sql\)/);
   });
 

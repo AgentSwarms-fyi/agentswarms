@@ -246,7 +246,17 @@ them go through `assertPublicUrl` / `safeFetch` in `utils/ssrfGuard.server.ts`.
 - Warehouse queries are **read-only**: only `SELECT` / `WITH` / `SHOW` /
   `DESCRIBE` / `EXPLAIN` are accepted, enforced server-side in
   `utils/warehouse/drivers.server.ts`. A `DROP` is refused with an explicit
-  message.
+  message. The check reads quotes and comments the way each database does
+  (`src/lib/sqlLexer.ts`). On SQL Server, where a statement needs no `;` to
+  follow another, it also refuses SQL Server's statement words (`SHUTDOWN`,
+  `BACKUP`, `KILL`, `DBCC`, …), pinned by `tests/unit/tsqlBatchStatements.test.ts`.
+- **PostgreSQL-family queries run in a `READ ONLY` transaction that is rolled
+  back.** A text check cannot see what a function does, so a `SELECT` that
+  calls one which writes, or `setval()`, is refused by the database itself;
+  and a setting (`set_config`) or an advisory lock a query takes does not stay
+  on the pooled connection for the next person who uses it. Pinned by
+  `tests/unit/warehouseReadOnlySession.test.ts`, and against a real server by
+  `tests/integration/pgOneStatement.test.ts`.
 - Result size and runtime are capped (`WAREHOUSE_MAX_ROWS`,
   `WAREHOUSE_ABS_MAX_ROWS`, `WAREHOUSE_QUERY_TIMEOUT_MS` — see
   `docs/SCALE_AND_LIMITS.md`). Aggregates push down into the warehouse; a
@@ -261,6 +271,9 @@ them go through `assertPublicUrl` / `safeFetch` in `utils/ssrfGuard.server.ts`.
   back on. That closes local file reads **and** outbound HTTP from inside a
   query — `read_csv('http://169.254.169.254/…')` cannot reach cloud metadata.
   Pinned by `tests/unit/duckdbSandbox.test.ts`, which drives the real engine.
+  With `LOCAL_ENGINE=alasql`, AlaSQL's file and URL readers (`TXT()`,
+  `CSV()`, `JSON()`, `XLSX()`, …) and writers are switched off
+  (`src/utils/data/alasqlSandbox.server.ts`).
 - **Object-store queries never reach the networked engine.** Reading `s3://`
   requires network access, and there is no DuckDB setting that grants it while
   denying the local filesystem. So the engine that reads a bucket runs only
@@ -455,3 +468,9 @@ Stated plainly because you will ask:
   operator-initiated.
 - **Encryption at rest is not end-to-end.** The server decrypts credentials in
   order to use them, so a compromised server process can read them in memory.
+- **The read-only query check is not a database permission.** PostgreSQL-family
+  queries run in a read-only transaction; queries to MySQL, SQL Server and the
+  other warehouses rely on the text check and on what the connection's account
+  may do, and nothing in the app stops a function that reaches outside its
+  session (PostgreSQL's `dblink`, for one). Connect a database user that can
+  only read, as [docs/DATA_SOURCES.md](./docs/DATA_SOURCES.md) asks.

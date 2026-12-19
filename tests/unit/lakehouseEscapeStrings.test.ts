@@ -168,6 +168,38 @@ describe("a write may not read a file or an unqualified name", () => {
     }
   });
 
+  it("refuses a catalog view inside DELETE … USING (…) and MERGE … USING (…)", async () => {
+    // FOUND IN THE 2026-12-19 REVIEW. A bracket after these USINGs was read
+    // as JOIN … USING's column list, so a bare name in it was never checked.
+    // DuckDB reads a table there, and this MERGE copied every view's
+    // definition, every user's, into the caller's own table:
+    const merge =
+      "MERGE INTO own.copied USING (duckdb_views CROSS JOIN own.t) s ON false WHEN NOT MATCHED THEN INSERT VALUES (s.sql)";
+    await c.run(
+      "CREATE TABLE own.copied (v VARCHAR); CREATE VIEW main.theirs AS SELECT 'salary 250000' AS note",
+    );
+    await c.run(merge);
+    const copied = (await (await c.run("SELECT v FROM own.copied")).getRows()).flat().join(" ");
+    expect(copied, "the engine reads the catalog there").toContain("salary 250000");
+    await c.run("DROP VIEW main.theirs; DROP TABLE own.copied");
+
+    for (const sql of [
+      merge,
+      "DELETE FROM own.t USING (duckdb_views CROSS JOIN own.u) WHERE duckdb_views.sql LIKE '%x%'",
+      "DELETE FROM own.t USING own.u, (duckdb_tables CROSS JOIN own.v) WHERE true",
+    ]) {
+      expect(tableReadRefusal(sql), sql).toMatch(/Qualify "duckdb_/);
+    }
+    // JOIN … USING (…) still names columns, also inside those brackets.
+    for (const sql of [
+      "DELETE FROM own.t USING (own.u JOIN own.v USING (id)) WHERE true",
+      "MERGE INTO own.t USING (own.u JOIN own.v USING (id, k)) s ON s.id = own.t.id WHEN MATCHED THEN DELETE",
+      "INSERT INTO own.t SELECT a FROM own.u JOIN own.v USING (id) JOIN own.w USING (k)",
+    ]) {
+      expect(tableReadRefusal(sql), sql).toBeNull();
+    }
+  });
+
   it("allows a CTE only where DuckDB sees it", () => {
     // Each refused form reads the CATALOG's v, checked against DuckDB below.
     for (const sql of [
@@ -301,6 +333,18 @@ describe("the wiring", () => {
     const check = profile.indexOf("await assertOneStatement(c, clean);");
     expect(check, "the engine check is gone from Explain").toBeGreaterThan(-1);
     expect(check).toBeLessThan(profile.indexOf("EXPLAIN ANALYZE ${clean}"));
+  });
+
+  it("escapes catalog names in the statements the overview and the crawler build", () => {
+    for (const file of [
+      "src/utils/lakehouse.functions.ts",
+      "src/utils/catalog/crawler.server.ts",
+    ]) {
+      const src = readFileSync(file, "utf8");
+      expect(src, file).not.toMatch(/'\$\{String\(r\[[01]\]\)\}'/);
+      expect(src, file).not.toMatch(/`'\$\{(s|sch)\.name\}'`/);
+      expect(src, file).toContain("sqlName(String(r[0]))}.${sqlName(String(r[1]))}");
+    }
   });
 
   it("refuses unreadable text in the classifier and file or bare reads in a write", () => {

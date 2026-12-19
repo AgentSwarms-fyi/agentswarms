@@ -21,7 +21,13 @@
 // mechanism, which is the lesson the first paragraph of this comment had
 // already learned once.
 
-import { DUCKDB_RULES, lexSql, warehouseLexRules, type SqlLexRules } from "@/lib/sqlLexer";
+import {
+  DUCKDB_RULES,
+  lexSql,
+  TSQL_RULES,
+  warehouseLexRules,
+  type SqlLexRules,
+} from "@/lib/sqlLexer";
 
 /**
  * Statements that must never reach a local engine, whatever the leading verb.
@@ -32,6 +38,43 @@ import { DUCKDB_RULES, lexSql, warehouseLexRules, type SqlLexRules } from "@/lib
  */
 const MUTATION_RE =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|TRUNCATE|REPLACE|GRANT|REVOKE|MERGE|CALL|EXEC|EXECUTE|INTO)\b/i;
+
+/**
+ * SQL Server statements that can follow a SELECT in the same text.
+ *
+ * SQL Server needs no `;` between statements, and the driver sends the text as
+ * one batch (tedious's execSql), so `SELECT 1 SHUTDOWN WITH NOWAIT` is two
+ * statements there. The `;` check cannot see that, and MUTATION_RE names only
+ * the statements every dialect shares. These passed the warehouse guard:
+ *
+ *   SELECT 1 BACKUP DATABASE sales TO DISK = '\\host\share\sales.bak'
+ *   SELECT 1 KILL 57                    SELECT 1 DISABLE TRIGGER ALL ON t
+ *   SELECT 1 DBCC CHECKIDENT ('t', RESEED, 1)
+ *   SELECT 1 DECLARE @p varbinary(16) … WRITETEXT t.notes @p 'changed'
+ *
+ * Each word below but RECEIVE is RESERVED in T-SQL, so no query can use it
+ * as a bare name: refusing it costs a read nothing (a column called that is
+ * written in brackets, which blanks it). RECEIVE takes messages off a Service
+ * Broker queue for good, so it is refused as a word too. USE is allowed in
+ * the `USE HINT` and `USE PLAN` query hints. The other statements whose first
+ * word is not reserved are matched as phrases, so a column called `disable`
+ * or `send` still reads.
+ */
+const TSQL_STATEMENT_RE = new RegExp(
+  [
+    String.raw`\b(BACKUP|RESTORE|SHUTDOWN|KILL|DBCC|DECLARE|BEGIN|COMMIT|ROLLBACK|SAVE|WAITFOR|WRITETEXT|UPDATETEXT|DENY|RECONFIGURE|SETUSER|REVERT|OPEN|CLOSE|DEALLOCATE|CHECKPOINT|BULK|SET|IF|WHILE|GOTO|RAISERROR|RECEIVE)\b`,
+    String.raw`\b(USE)\b(?!\s+(?:HINT|PLAN)\b)`,
+    String.raw`\b((?:ENABLE|DISABLE)\s+TRIGGER|(?:SEND\s+ON|MOVE|GET|END)\s+CONVERSATION)\b`,
+  ].join("|"),
+  "i",
+);
+
+/** The first SQL Server statement word in `structure`, or null. */
+function tsqlStatement(structure: string): string | null {
+  const m = TSQL_STATEMENT_RE.exec(structure);
+  if (!m) return null;
+  return (m[1] ?? m[2] ?? m[3] ?? m[0]).replace(/\s+/g, " ").toUpperCase();
+}
 
 /**
  * The first denylisted word that is structure, or null.
@@ -166,6 +209,21 @@ function checkReadOnly(
         ok: false,
         reason: `Only read-only queries are allowed — found "${mutation}". A column with that name goes in double quotes: "${mutation.toLowerCase()}".`,
       };
+    }
+
+    // Read as SQL Server (its own connections, or a provider not named),
+    // where a statement needs no `;` to follow another.
+    if (rules === TSQL_RULES) {
+      const statement = tsqlStatement(structure);
+      if (statement) {
+        const hint = statement.includes(" ")
+          ? ""
+          : ` A column with that name goes in brackets: [${statement.toLowerCase()}].`;
+        return {
+          ok: false,
+          reason: `Only read-only queries are allowed — found "${statement}"${as}. SQL Server runs a second statement written after a query, with or without a semicolon.${hint}`,
+        };
+      }
     }
   }
 

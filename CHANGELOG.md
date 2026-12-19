@@ -169,6 +169,40 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A read-only warehouse query can no longer write through a function.** The guard in
+  front of a warehouse reads words, and a plain `SELECT` can still change things through
+  what it calls. On PostgreSQL, `SELECT purge_orders()` ran a function that deleted
+  rows, `SELECT setval('orders_id_seq', 1)` reset a sequence, and
+  `SELECT set_config('TimeZone', …, false)` stayed on the pooled connection, so the next
+  person's query on it got its times in another zone; the last held with a role that
+  could only read, too, as did an advisory lock. PostgreSQL-family queries now run in a
+  `READ ONLY` transaction that is rolled back, with any advisory lock released before
+  the connection goes back to the pool: the database refuses the write, and the setting
+  does not outlive the query. Connect a database user that can only read all the same
+  (SECURITY.md).
+
+- **SQL Server runs only the query, not a statement written after it.** SQL Server needs
+  no `;` between statements and the driver sends a query as one batch, so
+  `SELECT 1 SHUTDOWN WITH NOWAIT` passed the read-only guard as one query, and so did
+  `KILL`, `BACKUP DATABASE … TO DISK`, `DISABLE TRIGGER`, `DBCC CHECKIDENT`,
+  `WRITETEXT`, `DENY` and `RECEIVE`. For SQL Server and Azure Synapse the guard now also
+  refuses SQL Server's statement words. They are reserved there, so no query uses one as
+  a bare name; a column of that name goes in brackets, and the refusal says so.
+
+- **A lakehouse write cannot read the catalog through `MERGE … USING (…)`.** A bracket
+  after `DELETE … USING` or `MERGE … USING` was read like `JOIN … USING (id)`, as a list
+  of columns, so a name in it was not checked:
+  `MERGE INTO mine.t USING (duckdb_views CROSS JOIN mine.u) s …` copied the definition
+  of every view in the engine, everyone's, into the caller's table. Only `JOIN … USING`
+  names columns now, and an unqualified name in the others is refused as it is anywhere
+  else.
+
+- **SQL on AlaSQL cannot stop the server.** With `LOCAL_ENGINE=alasql`,
+  `SELECT * FROM TXT('anything')` passed the read-only check, and AlaSQL's file reader
+  then threw outside the query, which stopped the server process; a URL had the server
+  fetch it first. AlaSQL's file and URL readers and writers are switched off on the
+  server: the tables a query reads are handed to it.
+
 - **SQL guards read quotes the way the database does.** The checks in front of a
   lakehouse statement and a warehouse query knew only `'…'` strings with `''` as the
   escape. A DuckDB or PostgreSQL escape string such as `E'\''` ends after one quote, so

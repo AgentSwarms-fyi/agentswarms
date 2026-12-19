@@ -804,6 +804,44 @@ export function oneStatementQuery(sql: string): import("pg").QueryConfig {
   return config;
 }
 
+/** The part of a pg Client or pooled client that readOnlyQuery uses. */
+export type PgSession = {
+  query: (q: string | import("pg").QueryConfig) => Promise<unknown>;
+};
+
+/**
+ * Run one user statement in a READ ONLY transaction that is always rolled
+ * back, and leave the session as it was found.
+ *
+ * The text check in front of a warehouse reads words, and a plain SELECT can
+ * still change things through the functions it calls. Measured on
+ * PostgreSQL 18 with the guard in front:
+ *
+ *   SELECT purge_orders()                       a function that deletes: ran
+ *   SELECT setval('orders_id_seq', 1)           the next inserts collide
+ *   SELECT set_config('TimeZone', 'x', false)   the pooled session keeps it,
+ *                                               so the next user's times move
+ *   SELECT pg_advisory_lock(42)                 held after the query ends
+ *
+ * The last two hold with a SELECT-only role too, and a pool is shared by
+ * everyone who uses the connection. In a READ ONLY transaction PostgreSQL
+ * refuses every write, a function's included ("cannot execute … in a
+ * read-only transaction"); the ROLLBACK undoes a set_config made inside it;
+ * and session-level advisory locks, which a rollback keeps, are released.
+ * A database role that can only read is still the real boundary (SECURITY.md):
+ * this does not stop what reaches outside the session, such as dblink.
+ */
+export async function readOnlyQuery(session: PgSession, sql: string): Promise<PgResultLike> {
+  await session.query("BEGIN READ ONLY");
+  try {
+    return (await session.query(oneStatementQuery(sql))) as PgResultLike;
+  } finally {
+    await session.query("ROLLBACK");
+    // Not every engine in the family has advisory locks (CockroachDB).
+    await session.query("SELECT pg_advisory_unlock_all()").catch(() => {});
+  }
+}
+
 async function pgQuery(
   config: PgLike,
   sql: string,
@@ -813,8 +851,18 @@ async function pgQuery(
   // 27.1ms opening a connection each time — see scripts/bench-pool.ts.
   const pool = (await getPool("postgres", config)) as import("pg").Pool | null;
   if (pool) {
-    const res = await pool.query(oneStatementQuery(sql));
-    return shapePgResult(res as PgResultLike, maxRows);
+    const client = await pool.connect();
+    let res: PgResultLike;
+    try {
+      res = await readOnlyQuery(client, sql);
+    } catch (e) {
+      // Not put back: a session that failed may not have been rolled back,
+      // and a pooled session is the next query's, whoever runs it.
+      client.release(true);
+      throw e;
+    }
+    client.release();
+    return shapePgResult(res, maxRows);
   }
 
   const { Client } = await import("pg");
@@ -831,7 +879,7 @@ async function pgQuery(
   });
   await client.connect();
   try {
-    return shapePgResult((await client.query(oneStatementQuery(sql))) as PgResultLike, maxRows);
+    return shapePgResult(await readOnlyQuery(client, sql), maxRows);
   } finally {
     await client.end();
   }
