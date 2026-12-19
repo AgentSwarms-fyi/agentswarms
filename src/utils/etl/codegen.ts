@@ -1898,9 +1898,12 @@ export function compileGraph(graph: EtlGraph): string {
     };
     if (c.type !== "database") continue;
     if (n.kind === "source" && c.mode === "cdc") {
-      if (dbFamily(c.provider) !== "postgres")
+      const cap = pipelineCapability(c.provider);
+      if (!cap?.cdc)
         throw new Error(
-          `CDC source "${n.label || n.id}" needs a PostgreSQL-family connection — logical replication is what feeds it.`,
+          cap?.cdcWhyNot
+            ? `CDC source "${n.label || n.id}": ${cap.cdcWhyNot}.`
+            : `CDC source "${n.label || n.id}" needs a PostgreSQL connection — logical replication is what feeds it.`,
         );
       if (!c.table?.trim())
         throw new Error(`CDC source "${n.label || n.id}" needs a table (schema.table)`);

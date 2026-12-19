@@ -724,7 +724,10 @@ describe("change data capture", () => {
   it("cdc is refused off postgres families and without a table", () => {
     const bad = cdcGraph(deltaMergeTarget);
     (bad.nodes[0].config as { provider?: string }).provider = "mysql";
-    expect(() => compileGraph(bad)).toThrow(/PostgreSQL-family/);
+    expect(() => compileGraph(bad)).toThrow(/change data capture is not available for it yet/);
+    // A PostgreSQL-wire database without wal2json says so.
+    (bad.nodes[0].config as { provider?: string }).provider = "cockroachdb";
+    expect(() => compileGraph(bad)).toThrow(/CockroachDB has no wal2json/);
     const noTable = cdcGraph(deltaMergeTarget);
     (noTable.nodes[0].config as { table?: string }).table = "";
     expect(() => compileGraph(noTable)).toThrow(/needs a table/);

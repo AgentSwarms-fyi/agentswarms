@@ -2717,9 +2717,22 @@ function NodePanel({
               <SelectContent>
                 <SelectItem value="table">Whole table</SelectItem>
                 <SelectItem value="query">SQL query</SelectItem>
-                <SelectItem value="cdc">Change data capture</SelectItem>
+                <SelectItem
+                  value="cdc"
+                  disabled={!!c.provider && !pipelineCapability(c.provider as string)?.cdc}
+                >
+                  Change data capture
+                </SelectItem>
               </SelectContent>
             </Select>
+            {c.provider && !pipelineCapability(c.provider as string)?.cdc ? (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Change data capture:{" "}
+                {pipelineCapability(c.provider as string)?.cdcWhyNot ??
+                  "not available for this connection"}
+                .
+              </p>
+            ) : null}
           </Field>
           {c.mode === "table" || c.mode === "cdc" ? (
             <WarehouseTablePicker
