@@ -21,6 +21,14 @@ export const QUERY_HISTORY_MAX_DAYS = 90;
 export const QUERY_HISTORY_MIGRATION = "20261231010000";
 /** The evidence floor: records behind an answer someone was given (EU AI Act Art. 26(6)). */
 export const PROVENANCE_RETENTION_DEFAULT_DAYS = 183;
+/**
+ * How long the sign-in page says an address belonged to a deleted account
+ * (migration 20270101000000). 0 turns the notice off and keeps nothing.
+ */
+export const DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS = 30;
+export const DELETED_ACCOUNT_NOTICE_MIN_DAYS = 0;
+/** The migration the deleted-account notice arrives with, named when it is missing. */
+export const DELETED_ACCOUNT_MIGRATION = "20270101000000";
 
 export const RETENTION_MIN_DAYS = 1;
 export const RETENTION_MAX_DAYS = 365;
@@ -98,10 +106,11 @@ export function retentionDaysProblem(
   label: string,
   value: string,
   max = RETENTION_MAX_DAYS,
+  min = RETENTION_MIN_DAYS,
 ): string | null {
   const n = Number(value.trim());
-  if (value.trim() === "" || !Number.isInteger(n) || n < RETENTION_MIN_DAYS || n > max) {
-    return `${label}: enter a whole number of days from ${RETENTION_MIN_DAYS} to ${max.toLocaleString()}.`;
+  if (value.trim() === "" || !Number.isInteger(n) || n < min || n > max) {
+    return `${label}: enter a whole number of days from ${min} to ${max.toLocaleString()}.`;
   }
   return null;
 }

@@ -701,6 +701,12 @@ function AnalyticsDoc() {
             "1 – 3,650 days",
           ],
           [
+            "Deleted accounts",
+            "How long the sign-in page tells someone their account was deleted, instead of a wrong-password error. Only a hash of the address is kept, and 0 turns the notice off and keeps nothing.",
+            "30 days",
+            "0 – 365 days",
+          ],
+          [
             <C key="b">AUDIT_ARCHIVE_ON_PURGE</C>,
             "Environment variable: the audit-archive lines. Set it to 0, false or no to skip them if you export through the API instead.",
             "on",
