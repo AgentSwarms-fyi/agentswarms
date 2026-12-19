@@ -366,6 +366,55 @@ describe("change events, through row-wise steps", () => {
     expect(cdcLineage(through({ type: "dedupe" }, dbTarget())).blocked[0]?.type).toBe("dedupe");
   });
 
+  it("lets a quality gate judge live events only, and refuses uniqueness on events", () => {
+    const gated = compileGraph(
+      through(
+        {
+          type: "quality_gate",
+          rules: [{ check: "not_null", column: "amount", severity: "drop" }],
+        },
+        dbTarget(),
+      ),
+    );
+    // A delete carries the key alone: a not-null rule would drop it otherwise.
+    expect(gated).toMatch(/_m0 = \(.*\) & _live\(df\)/);
+    expect(() =>
+      compileGraph(
+        through(
+          { type: "quality_gate", rules: [{ check: "unique", column: "id", severity: "fail" }] },
+          dbTarget(),
+        ),
+      ),
+    ).toThrow(/checks uniqueness on change events/);
+    // A gate whose rows are not events is as it was.
+    expect(
+      compileGraph({
+        nodes: [
+          {
+            id: "n1",
+            kind: "source",
+            label: "orders",
+            config: { type: "lakehouse", mode: "table", schema: "a", table: "o" },
+          },
+          {
+            id: "q",
+            kind: "transform",
+            label: "gate",
+            config: {
+              type: "quality_gate",
+              rules: [{ check: "unique", column: "id", severity: "fail" }],
+            },
+          },
+          { id: "n2", kind: "target", label: "out", config: dbTarget() },
+        ],
+        edges: [
+          { id: "e1", from: "n1", to: "q" },
+          { id: "e2", from: "q", to: "n2" },
+        ],
+      } as unknown as EtlGraph),
+    ).not.toContain("_live");
+  });
+
   it("keeps history from change events: dlt versions, the helper closes deletes", () => {
     const code = compileGraph(graph(dbTarget({ strategy: "scd2" }), CDC_SOURCE));
     expect(code).toContain("_live, _gone = _cdc_split(f_n1, ['id'])");

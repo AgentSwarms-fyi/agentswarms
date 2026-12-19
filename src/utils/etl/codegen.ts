@@ -1081,12 +1081,25 @@ function ruleMask(r: QualityRule): string {
  * every rule's outcome is appended to the run-level _quality metric, and the
  * severity decides what a violation does — abort, log, or drop the rows.
  */
-function gateFn(node: EtlNode): string {
+function gateFn(node: EtlNode, cdc = false): string {
   const c = node.config as Extract<EtlTransformConfig, { type: "quality_gate" }>;
   const label = (node.label ?? node.id).replace(/[\r\n]/g, " ");
   const rules = c.rules ?? [];
   if (!rules.length) throw new Error(`Quality gate "${label}" has no rules`);
+  // Change events: a row changed twice in a run is two events with one key,
+  // so uniqueness cannot hold on them; it holds on the table they merge into.
+  if (cdc && rules.some((r) => r.check === "unique")) {
+    throw new Error(
+      `Quality gate "${label}" checks uniqueness on change events, where a key changed twice in a run appears twice. Check uniqueness on the target table instead.`,
+    );
+  }
   const lines = [`def _gate_${node.id}(df):`];
+  // A delete event carries the key alone: the column rules judge the live ones.
+  if (cdc) {
+    lines.push(
+      `    _live = lambda d: ~d['_cdc_deleted'].fillna(False).astype(bool) if '_cdc_deleted' in d.columns else pd.Series(True, index=d.index)`,
+    );
+  }
   rules.forEach((r, i) => {
     if (!QUALITY_CHECKS.includes(r.check))
       throw new Error(`Unknown quality check "${r.check}" in gate "${label}"`);
@@ -1119,7 +1132,7 @@ function gateFn(node: EtlNode): string {
       return;
     }
     lines.push(
-      `    _m${i} = ${ruleMask(r)}`,
+      cdc ? `    _m${i} = (${ruleMask(r)}) & _live(df)` : `    _m${i} = ${ruleMask(r)}`,
       `    _n${i} = int(_m${i}.sum())`,
       `    _quality.append({'gate': ${pyStr(label)}, 'rule': ${pyStr(desc)}, 'violations': _n${i}, 'severity': ${pyStr(sev)}, 'rows': int(len(df))})`,
       `    if _n${i}:`,
@@ -1982,7 +1995,7 @@ export function compileGraph(graph: EtlGraph): string {
   if (gates.length) {
     // Rule outcomes accumulate here and surface as the run's `quality` metric.
     lines.push(``, `_quality = []`);
-    for (const n of gates) lines.push(``, gateFn(n), ``);
+    for (const n of gates) lines.push(``, gateFn(n, cdc.has(n.id)), ``);
   }
   const streamHelpers = streamHelpersFor(order);
   if (streamHelpers) lines.push(``, streamHelpers);
@@ -2269,7 +2282,7 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
   }
   if (gates.length) {
     lines.push(``, `_quality = []`);
-    for (const n of gates) lines.push(``, gateFn(n), ``);
+    for (const n of gates) lines.push(``, gateFn(n, cdc.has(n.id)), ``);
   }
   // A stream source's helpers too: the preview is a second compiler.
   const streamHelpers = streamHelpersFor(slice);
