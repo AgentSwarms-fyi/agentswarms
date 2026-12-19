@@ -187,28 +187,25 @@ function SchemaPage() {
     {
       id: "version",
       header: "Version",
-      width: "15%",
+      width: "22%",
+      // The id under the number, not in a column of its own: the table stays
+      // readable in a narrow window, beside the sidebar.
       cell: (v) =>
         v.status === "failed" ? (
           <span className="inline-flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
-            <XCircle className="h-3.5 w-3.5" /> Refused
+            <XCircle className="h-3.5 w-3.5 shrink-0" /> Refused
           </span>
         ) : (
-          <span className="whitespace-nowrap text-sm font-medium tabular-nums">
-            Version {v.version}
-            {v.version === data?.schema.checkpoint ? (
-              <span className="ml-1.5 align-middle">
-                <Chip>checkpoint</Chip>
-              </span>
-            ) : null}
-          </span>
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium tabular-nums">
+              <span className="whitespace-nowrap">Version {v.version}</span>
+              {v.version === data?.schema.checkpoint ? <Chip>checkpoint</Chip> : null}
+            </div>
+            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              id {v.global_id}
+            </p>
+          </div>
         ),
-    },
-    {
-      id: "id",
-      header: "Id",
-      hideBelow: "sm",
-      cell: (v) => <span className="font-mono text-xs tabular-nums">{v.global_id ?? "—"}</span>,
     },
     {
       id: "what",
@@ -250,7 +247,7 @@ function SchemaPage() {
     {
       id: "when",
       header: "Registered",
-      hideBelow: "md",
+      hideBelow: "lg",
       cell: (v) => (
         <span className="text-xs text-muted-foreground" title={v.created_at}>
           {ago(v.status === "failed" ? v.last_attempt_at : v.created_at)}
@@ -322,7 +319,7 @@ function SchemaPage() {
             }
           />
 
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             {[
               [
                 "Latest",
@@ -336,8 +333,10 @@ function SchemaPage() {
                 `${data.used_by.length} pipeline node${data.used_by.length === 1 ? "" : "s"}`,
               ],
             ].map(([k, v]) => (
-              <div key={k} className="rounded-lg border bg-card px-3 py-2">
-                <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{k}</dt>
+              <div key={k} className="min-w-0 rounded-lg border bg-card px-3 py-2">
+                <dt className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {k}
+                </dt>
                 <dd className="text-sm font-medium tabular-nums">{v}</dd>
               </div>
             ))}

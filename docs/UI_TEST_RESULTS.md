@@ -15,6 +15,77 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-19 — The built-in Schema Registry: page, API and a pipeline
+
+Driven on 8080 in the Browser pane after a hot deploy and the migration
+`20261231040000_schema_registry.sql`, signed in as the owner. The API was
+driven with the Confluent Python client (`confluent-kafka` 2.16.2 with its
+schema registry client and Avro serializer) from a throwaway container, with
+two test gateway keys made for the round on this install and revoked after.
+For the pipeline the rig broker (`apache/kafka` 4.4.0, `sr-kafka.local`) was
+started and put on the egress allow-list with the owner's go-ahead, then
+taken off and stopped.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Data engineering in the menu | Schema Registry after Data Catalog | There |
+| The page with nothing in it | What it is, and New registry | "Start with a registry", three points, New registry |
+| New registry `shop-dev` | Its page, its address | Created; the address, Copy address, the client settings |
+| New schema `shop-money` (Avro) | Version 1 | Version 1, id 1, the checkpoint |
+| New schema `shop-orders-value` naming `shop.Money` without a reference | Refused, saying where | "Order.total: the type "shop.Money" is not defined here or in a reference" |
+| The same with the reference, and metadata `owner: payments` | Version 1 | Version 1, id 2, the metadata chip |
+| New version adding a required `region` | Not compatible | "It cannot read data written with version 1: Order.region: the reader needs this field, it has no default, and the writer does not write it"; fields: added region (string) |
+| Register it anyway | Refused, kept | Refused; on the Versions tab after a reload (**F2**) with "tried 1 time" |
+| New version adding an optional `coupon` | Compatible, kept | "Compatible: it can be registered", added coupon (null\|string); kept as version 2, id 3 |
+| Compare with version 1, in the editor | Side by side | "1 line changed, 25 removed": the pasted text was not laid out (**F3**) |
+| Compare tab, version 1 to 2 | The coupon lines added | "8 added", in green, the rest line for line |
+| Settings: Full, all versions | The checkpoint moves | Compatibility "Full, all versions", checkpoint version 2 |
+| A refused attempt, viewed | Its reasons and fields | The reason, the fields, the reference, the definition |
+| Metadata key `constructor` | Refused | "\"constructor\" cannot be a metadata key"; `source: checkout` saved |
+| The Confluent client against the address | The protocol | 27 of 27: register, same id for the same definition, 409 with the reason, compatibility, lookup, an Avro message serialized with the registry and read back by id, mode and read-only (42205), a read-only key refused (403), an unknown key (401), JSON Schema and Protobuf, the compiled Protobuf form refused (422), soft then permanent deletes |
+| The key dialog with only the schema scopes | What a schema key needs | The model fallback chain and semantic cache shown, and chat examples after (**F4**) |
+| A pipeline: Kafka `orders-builtin`, Registry `shop-dev` | No address, no secrets | The registry field lists `shop-dev`; the address and secret fields go; Check the registry: orders-builtin-value, 1 version, BACKWARD, id 2 |
+| Run now | 3 rows, 1 set aside | Succeeded, 3 rows; 1 quarantined; the run read the reference through the API with its own token, and named orders-builtin-value though id 2 is also shop-orders-value's |
+| Read by | The pipeline | orders_builtin_registry, topic orders-builtin, its values |
+| Delete `shop-money`, typing its name | Refused: referenced | "shop-money is referenced by 3 versions of other schemas; delete those first" |
+| Share with a group, then stop | Listed, then gone | sheets-share-test listed; after Stop sharing, "Only you." |
+| The registry's list with no schemas | Its empty message | "Nothing matches “”." (**F1**) |
+
+**F1**: an empty list showed the search's "Nothing matches" message. That
+message now shows only while a search is typed.
+
+**F2**: a refused registration appeared only after a reload. The Versions tab
+now shows it at once, and a check that only checks says that registering would
+refuse it, instead of saying the attempt was kept.
+
+**F3**: the editor's comparison laid the stored version out and the pasted
+text not. Both are laid out now, so they compare line by line.
+
+**F4**: a key with only schema scopes was shown model settings and chat
+examples. Those now show only for a key that calls models, and a schema key
+gets the Kafka client settings. Also: deleting a one-version schema says "its
+only version", and the stream node's hint no longer says a built-in registry
+needs an allow-list entry.
+
+**F5**: at 800 pixels with the sidebar open, the schemas table's columns ran
+into each other, the version table's id sat on top of "What changed", and the
+schema's tiles broke "Full, all versions" over two lines. The id now sits
+under the version number, the extra columns give way below desktop width, and
+the tiles go three to a row.
+
+Checked again after the fixes, on the same install: a one-line definition is
+laid out beside version 2 ("4 added", the region lines); registering it shows
+the refused attempt on Versions at once, "Refused, and kept…"; a check alone
+says "Registering it would be refused, and the attempt kept…"; a new, empty
+registry `orders-test` says "No schemas yet"; and a key with only the
+Schemas scope ticked shows no fallback chain or semantic cache. The panel
+shown after a schema key is made was not seen again: that needs a third test
+key.
+
+Kept for review: registries `shop-dev` with its five schemas and `orders-test` (empty), pipeline
+`orders_builtin_registry` with its run, table `live_test.orders_builtin`, and
+the rig broker `sr-kafka` (stopped).
+
 ## 2026-12-19 — A Kafka topic read through a schema registry, with a quarantine
 
 Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner,

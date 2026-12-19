@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Prereqs,
+  Shot,
   Steps,
   Table,
 } from "@/components/docs/DocsShell";
@@ -79,6 +80,13 @@ function SchemaRegistryDocs() {
         its <strong>address</strong>, the base URL producers and consumers are given; the address
         carries the registry&apos;s id, so renaming it changes nothing for them.
       </P>
+      <Shot
+        src="/docs-shots/schema-registry/registry.png"
+        alt="The shop-dev registry: Edit, Share, Delete and New schema; the Connect producers and consumers card with Make a key, the registry's address and Copy address; and its schemas with their format, latest version and id, and how many versions and refused attempts each has"
+        width={694}
+        height={744}
+        caption="A registry's page: the address its clients are given, and its schemas."
+      />
       <Table
         headers={["On the registry's page", "What it does"]}
         rows={[
@@ -207,12 +215,26 @@ function SchemaRegistryDocs() {
           },
         ]}
       />
+      <Shot
+        src="/docs-shots/schema-registry/check.png"
+        alt="New version of shop-orders-value after Check compatibility: the reference to shop-money version 1, the mode Full, all versions, checked from version 2, and a Not compatible note: added region (string); it cannot read data written with version 2 because Order.region has no default; registering it would be refused and the attempt kept"
+        width={694}
+        height={484}
+        caption="A check that changes nothing: the field changes, each reason, and what registering would do."
+      />
       <P>
         A version that is refused is <strong>kept as a refused attempt</strong>, with its reasons
         and how many times it was tried, whether it came from the page or from a producer. It has no
         number and no id; it shows on the Versions tab, so a producer&apos;s refused change can be
         read, compared and fixed. Up to 50 are kept a schema, the oldest going first.
       </P>
+      <Shot
+        src="/docs-shots/schema-registry/versions.png"
+        alt="The shop-orders-value schema: tiles for latest version 2, id 3, compatibility Full, all versions, checkpoint version 2 and read by 0 pipeline nodes; the Versions tab lists two refused attempts with their reasons, version 2 (the checkpoint, id 3, added coupon, source: checkout) and version 1 (id 2, owner: payments)"
+        width={704}
+        height={594}
+        caption="A schema's versions, newest first. Refused attempts carry their reason and how often they were tried; versions carry their id and metadata."
+      />
 
       <H2 id="compare">Comparing versions</H2>
       <P>
@@ -220,6 +242,13 @@ function SchemaRegistryDocs() {
         included; <strong>Compare with the one before</strong> on a version opens it there. Avro and
         JSON Schema are laid out indented so key order does not show as a change.
       </P>
+      <Shot
+        src="/docs-shots/schema-registry/compare.png"
+        alt="Compare, version 1 to version 2 of shop-orders-value: the two definitions side by side with line numbers, the lines adding the optional coupon field marked with a plus and tinted green on the version 2 side"
+        width={694}
+        height={716}
+        caption="Version 1 against version 2: the coupon field's eight lines added, the rest the same."
+      />
 
       <H2 id="metadata">Metadata</H2>
       <P>

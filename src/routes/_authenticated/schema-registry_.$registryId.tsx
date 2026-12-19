@@ -176,25 +176,29 @@ function RegistryPage() {
     {
       id: "format",
       header: "Format",
-      hideBelow: "sm",
+      hideBelow: "md",
       cell: (s) => <Chip>{FORMAT_LABELS[s.format as SchemaFormat] ?? s.format}</Chip>,
     },
     {
       id: "mode",
       header: "Compatibility",
-      hideBelow: "md",
+      hideBelow: "lg",
       cell: (s) => <span className="text-sm">{modeLabel(s.compatibility, s.read_only)}</span>,
     },
     {
       id: "latest",
       header: "Latest",
       cell: (s) => (
-        <span className="whitespace-nowrap text-sm tabular-nums">
-          {s.latest_version ? `Version ${s.latest_version}` : "No versions"}
+        <div className="text-sm tabular-nums">
+          <span className="whitespace-nowrap">
+            {s.latest_version ? `Version ${s.latest_version}` : "No versions"}
+          </span>
           {s.latest_id ? (
-            <span className="text-xs text-muted-foreground"> · id {s.latest_id}</span>
+            <span className="block font-mono text-[11px] text-muted-foreground">
+              id {s.latest_id}
+            </span>
           ) : null}
-        </span>
+        </div>
       ),
       sort: (a, b) => (a.latest_version ?? 0) - (b.latest_version ?? 0),
     },
@@ -202,7 +206,7 @@ function RegistryPage() {
       id: "versions",
       header: "Versions",
       align: "right",
-      hideBelow: "sm",
+      hideBelow: "md",
       cell: (s) => (
         <span className="whitespace-nowrap tabular-nums">
           {s.versions}
@@ -220,7 +224,7 @@ function RegistryPage() {
     {
       id: "updated",
       header: "Changed",
-      hideBelow: "md",
+      hideBelow: "lg",
       cell: (s) => (
         <span className="whitespace-nowrap text-xs text-muted-foreground" title={s.updated_at}>
           {ago(s.updated_at)}

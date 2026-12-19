@@ -135,7 +135,7 @@ function SchemaRegistryPage() {
     {
       id: "mode",
       header: "New schemas start",
-      hideBelow: "md",
+      hideBelow: "lg",
       cell: (r) => <span className="text-sm">{modeLabel(r.default_compatibility)}</span>,
     },
     {
@@ -156,7 +156,7 @@ function SchemaRegistryPage() {
     {
       id: "updated",
       header: "Changed",
-      hideBelow: "md",
+      hideBelow: "lg",
       cell: (r) => (
         <span className="whitespace-nowrap text-xs text-muted-foreground" title={r.updated_at}>
           {ago(r.updated_at)}
