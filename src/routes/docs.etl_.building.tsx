@@ -175,6 +175,12 @@ function EtlBuildingPage() {
         <C>&apos;0123&apos;</C>); a list is separated by commas; <C>{"{{params.name}}"}</C> works as
         a value. The step shows the condition it runs, so nothing is hidden.
       </P>
+      <Shot
+        src="/docs-shots/etl/filter-rows.png"
+        alt="Filter rows, Build it: Keep rows that match all of these; rider_type is one of member; minutes is greater than 30; Add condition; and the line Runs as rider_type in ['member'] and minutes > 30"
+        width={310}
+        height={490}
+      />
       <Table
         headers={["Operator", "Keeps a row when the column"]}
         rows={[
@@ -211,6 +217,12 @@ function EtlBuildingPage() {
           ["Leave the row as it is", ""],
         ]}
       />
+      <Shot
+        src="/docs-shots/etl/merge-by-key.png"
+        alt="A Lakehouse target in write mode Merge (upsert): How rows merge, By key: choose what happens; primary key station_id; When a key matches a row, Delete the row; When a key is new, Skip it"
+        width={310}
+        height={336}
+      />
       <P>
         <strong>With a MERGE statement</strong> takes one statement of your own, which starts{" "}
         <C>MERGE INTO {"{{target}}"}</C> and reads <C>{"{{source}}"}</C>, a table holding the
@@ -228,6 +240,12 @@ USING {{source}} AS s
 ON t.order_id = s.order_id
 WHEN MATCHED AND s.status = 'cancelled' THEN DELETE
 WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
+      <Shot
+        src="/docs-shots/etl/merge-statement.png"
+        alt="The same target With a MERGE statement: MERGE INTO {{target}} AS t USING {{source}} AS s ON t.station_id = s.station_id WHEN MATCHED AND s.docks <= 35 THEN DELETE WHEN NOT MATCHED THEN INSERT BY NAME, and the note on what {{target}} and {{source}} are"
+        width={310}
+        height={416}
+      />
       <P>
         Actions other than update-and-insert, and a statement of your own, need a database with
         MERGE: PostgreSQL 15 or later, SQL Server, Azure Synapse, Snowflake, BigQuery or Databricks.

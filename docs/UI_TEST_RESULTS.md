@@ -15,6 +15,43 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-19 — ETL editor: Filter rows by conditions, merges your way, new targets
+
+Driven on 8080 in the Browser pane after hot deploys, signed in as the owner,
+on the built-in lakehouse. Counts were read back in the Lakehouse query editor,
+not from the run list.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| New pipeline `orders_by_rows`: Lakehouse source `bikeshare.bike_station_days`, Filter rows | The source's columns in the condition's column list with no preview | The 8 columns listed; the default `amount > 0` read back as one row |
+| Build `rider_type` is one of `member` and `minutes` is greater than 30 | The condition it runs | "Runs as rider_type in ['member'] and minutes > 30"; Write it shows the same text |
+| Write a mixed and/or condition, back to Build it | It stays text, and says so | "Rows cannot hold this condition; it stays as written" with Start over with rows |
+| Aggregate with no group-by, sum of minutes | One row over all rows | Run succeeded, 1 row; `SELECT` gave 249057739, the expected total |
+| Lakehouse target, New schema "Bike Reports" | The rule, a fitting name, created on the spot | Rule shown, "Use bike_reports", "Schema bike_reports created" |
+| New table "Member Minutes!" | The rule and a fitting name | "Use member_minutes"; the note that the first run creates it |
+| New pipeline `stations_merged`: `bikeshare.bike_stations` (480 rows), Preview before saving | The preview runs | Found **F1**: "Node not found in this graph". Fixed: Preview saves first; a new, unsaved Select step then previewed its rows after a "Saved" toast |
+| Filter `docks > 30`, target `bike_reports.stations` (new), Replace | Seeded | 284 rows |
+| Merge, key `station_id` picked from the list, Delete the row / Skip it, filter `docks > 50` | Matching rows deleted, nothing added | 54 rows in; table 230 = 284 − 54, none over 50 docks |
+| With a MERGE statement holding two WHEN MATCHED | Refused at save, saying why | "This merge has more than one WHEN MATCHED; a lakehouse table takes one…" |
+| `WHEN MATCHED AND s.docks <= 35 THEN DELETE WHEN NOT MATCHED THEN INSERT BY NAME`, filter `docks > 0` | Its own MERGE, run as the owner | 480 rows in; table 424 = expected 424, none of 31–35 docks left, 424 distinct keys, no staging table left in the schema |
+| Database target on a PostgreSQL connection, Merge | The same choices; nothing changes when both actions do nothing | Leave / Skip: "This merge leaves matching rows and skips new ones, so it changes nothing." |
+| Database target, With a MERGE statement | A starting statement and what `{{source}}` is | The template and the note that the staging table is emptied after; **F2** below |
+
+**F1** fixed in this round (preview of an unsaved step). **F2**: the first
+database template used `<column>` placeholders and left out dlt's
+`_dlt_load_id` and `_dlt_id`, which a table made by a run has, `_dlt_id` not
+null; it now names the step's columns and those two.
+
+The database merge helper was also run against dlt 1.33.0 with its DuckDB
+destination in the runtime image, a fresh pipeline folder per run as a
+sandbox has: a missing target created by the first insert; update and skip;
+delete and insert on a second load with dlt's schema unchanged (which a
+dropped staging table would have failed, so it is now emptied instead); the
+owner's MERGE; and a MERGE into a missing table refused by name.
+
+Kept for review: pipelines `orders_by_rows` and `stations_merged`, schema
+`bike_reports` with tables `member_minutes` and `stations`.
+
 ## 2026-12-19 — Connected schema registries: the page, a pipeline, sign-in
 
 Driven on 8080 in the Browser pane after a hot deploy and the migration

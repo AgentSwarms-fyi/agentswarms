@@ -2779,6 +2779,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Building a pipeline",
     "description": "Build a pipeline on the visual canvas, in code, or with AI; the systems it connects to; and how its credentials are kept as secrets.",
     "terms": [
+      "'0123'",
+      "<table>__stage_<step>",
       "ETL_DEST_ACCESS_KEY_ID",
       "ETL_DEST_BUCKET_URL",
       "ETL_DEST_ENDPOINT_URL",
@@ -2807,6 +2809,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "canvas",
         "text": "The visual canvas",
+        "level": 3
+      },
+      {
+        "id": "filter-rows",
+        "text": "Filter rows",
+        "level": 3
+      },
+      {
+        "id": "merging",
+        "text": "Merging into a target",
+        "level": 3
+      },
+      {
+        "id": "new-targets",
+        "text": "A target that does not exist yet",
         "level": 3
       },
       {
