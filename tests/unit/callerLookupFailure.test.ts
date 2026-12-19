@@ -25,7 +25,7 @@ import {
 } from "@/utils/callerLookup.server";
 
 const CHECK_FAILED =
-  /^Could not check who you are just now \(.+\)\. Nothing was done; try again in a moment\.$/;
+  /^Could not check who you are just now\. Nothing was done; try again in a moment\.$/;
 
 describe("telling a refusal from a lookup that failed", () => {
   it("a refusal keeps the call site's own message, and 401", () => {

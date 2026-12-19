@@ -22,10 +22,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { selectAllPages } from "@/lib/pagedSelect";
+import { selectAllPages, type PagedResult } from "@/lib/pagedSelect";
 import {
   DASHBOARD_RANGES,
   DASHBOARD_SCOPES,
+  SPEND_UNREAD_TEXT,
   allowedScopes,
   personLabel,
   resolveRange,
@@ -198,18 +199,29 @@ export const dashboardOverview = createServerFn({ method: "POST" })
     // therefore $1.84 of spend instead of $5.77 — a 68% undercount, in a panel
     // whose whole job is to attribute cost to people and teams. The same page
     // showed $5.77 in the Team spend table, which goes through an aggregate.
-    const { rows: rowsRaw, truncated } = await selectAllPages<TraceRow>(() => {
-      // A fresh builder per page: Supabase query builders are single-use, and
-      // reusing one returns page 0 forever.
-      const q = supabaseAdmin
-        .from("execution_traces")
-        .select(
-          "user_id, cost_usd, tokens_in, tokens_out, latency_ms, status, llm_model, created_at",
-        )
-        .gte("created_at", from)
-        .lt("created_at", to);
-      return userIds ? q.in("user_id", userIds) : q;
-    });
+    //
+    // A read that fails says so in words for the person. The database's own
+    // message (a statement timeout, a missing column) went to the panel as it
+    // was; it belongs in the server log.
+    let page: PagedResult<TraceRow>;
+    try {
+      page = await selectAllPages<TraceRow>(() => {
+        // A fresh builder per page: Supabase query builders are single-use, and
+        // reusing one returns page 0 forever.
+        const q = supabaseAdmin
+          .from("execution_traces")
+          .select(
+            "user_id, cost_usd, tokens_in, tokens_out, latency_ms, status, llm_model, created_at",
+          )
+          .gte("created_at", from)
+          .lt("created_at", to);
+        return userIds ? q.in("user_id", userIds) : q;
+      });
+    } catch (e) {
+      console.error("dashboardOverview: reading execution_traces failed:", e);
+      throw new Error(SPEND_UNREAD_TEXT);
+    }
+    const { rows: rowsRaw, truncated } = page;
     const rows = rowsRaw;
 
     const ok = rows.filter((r) => r.status === "success").length;
