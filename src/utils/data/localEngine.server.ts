@@ -22,6 +22,7 @@ import { registerPrepFns } from "@/lib/alasqlPrepFns";
 import { explainEngineFailure } from "@/lib/engineErrors";
 import { assertLocalReadOnlySql } from "@/lib/sqlSafety";
 import type { ColumnDef } from "@/lib/datasetParse";
+import { sandboxAlasql } from "@/utils/data/alasqlSandbox.server";
 
 export type LocalRow = Record<string, unknown>;
 
@@ -132,7 +133,8 @@ let alasqlModule: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function loadAlasql(): any {
   if (!alasqlModule) {
-    alasqlModule = createRequire(import.meta.url)("alasql");
+    // Its file and URL readers off (alasqlSandbox.server.ts).
+    alasqlModule = sandboxAlasql(createRequire(import.meta.url)("alasql"));
   }
   return alasqlModule;
 }

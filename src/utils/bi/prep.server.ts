@@ -41,6 +41,7 @@ import {
   scanDatasetRows,
   type DatasetRow,
 } from "@/utils/data/datasetRows.server";
+import { sandboxAlasql } from "@/utils/data/alasqlSandbox.server";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -64,7 +65,8 @@ let alasqlModule: any = null;
 export function loadAlasql(): any {
   if (!alasqlModule) {
     const require = createRequire(import.meta.url);
-    alasqlModule = require("alasql");
+    // Its file and URL readers off (alasqlSandbox.server.ts).
+    alasqlModule = sandboxAlasql(require("alasql"));
   }
   return alasqlModule;
 }

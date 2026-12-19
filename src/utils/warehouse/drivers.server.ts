@@ -114,9 +114,13 @@ const POLL_TIMEOUT_MS = 60_000;
  * `WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d` passed it. It now
  * delegates to lib/sqlSafety, which the local engines already use, so the two
  * cannot drift apart again.
+ *
+ * `provider` is the engine the text goes to: it decides how quotes and
+ * comments are read (MySQL escapes with a backslash, SQL Server nests
+ * comments, …). Without it the text must pass under every engine's rules.
  */
-export function assertReadOnlySql(sql: string): string {
-  const verdict = checkWarehouseReadOnlySql(sql);
+export function assertReadOnlySql(sql: string, provider?: string): string {
+  const verdict = checkWarehouseReadOnlySql(sql, provider);
   if (!verdict.ok) throw new Error(verdict.reason);
   return verdict.sql;
 }
@@ -777,6 +781,67 @@ function shapePgResult(
   return { columns, data, truncated: all.length > maxRows };
 }
 
+/**
+ * A user's statement as node-postgres sends it: with the EXTENDED protocol.
+ *
+ * Sent as plain text (the simple protocol), PostgreSQL runs every statement
+ * the text holds, one after another, so the only thing standing between a
+ * second statement and the database was the text check in front of it. The
+ * E'' report showed that check could be read differently from the server:
+ * `SELECT E'\''; DROP TABLE t; --'` was one statement to it and two to
+ * PostgreSQL, and the DROP ran. With the extended protocol the server itself
+ * refuses more than one ("cannot insert multiple commands into a prepared
+ * statement"), so the text check is no longer the only line.
+ *
+ * Every engine in the postgres family takes it (pg's own `queryMode`); the
+ * typings do not list the option yet, hence the widened type.
+ */
+export function oneStatementQuery(sql: string): import("pg").QueryConfig {
+  const config: import("pg").QueryConfig & { queryMode: "extended" } = {
+    text: sql,
+    queryMode: "extended",
+  };
+  return config;
+}
+
+/** The part of a pg Client or pooled client that readOnlyQuery uses. */
+export type PgSession = {
+  query: (q: string | import("pg").QueryConfig) => Promise<unknown>;
+};
+
+/**
+ * Run one user statement in a READ ONLY transaction that is always rolled
+ * back, and leave the session as it was found.
+ *
+ * The text check in front of a warehouse reads words, and a plain SELECT can
+ * still change things through the functions it calls. Measured on
+ * PostgreSQL 18 with the guard in front:
+ *
+ *   SELECT purge_orders()                       a function that deletes: ran
+ *   SELECT setval('orders_id_seq', 1)           the next inserts collide
+ *   SELECT set_config('TimeZone', 'x', false)   the pooled session keeps it,
+ *                                               so the next user's times move
+ *   SELECT pg_advisory_lock(42)                 held after the query ends
+ *
+ * The last two hold with a SELECT-only role too, and a pool is shared by
+ * everyone who uses the connection. In a READ ONLY transaction PostgreSQL
+ * refuses every write, a function's included ("cannot execute … in a
+ * read-only transaction"); the ROLLBACK undoes a set_config made inside it;
+ * and session-level advisory locks, which a rollback keeps, are released.
+ * A database role that can only read is still the real boundary (SECURITY.md):
+ * this does not stop what reaches outside the session, such as dblink.
+ */
+export async function readOnlyQuery(session: PgSession, sql: string): Promise<PgResultLike> {
+  await session.query("BEGIN READ ONLY");
+  try {
+    return (await session.query(oneStatementQuery(sql))) as PgResultLike;
+  } finally {
+    await session.query("ROLLBACK");
+    // Not every engine in the family has advisory locks (CockroachDB).
+    await session.query("SELECT pg_advisory_unlock_all()").catch(() => {});
+  }
+}
+
 async function pgQuery(
   config: PgLike,
   sql: string,
@@ -786,8 +851,18 @@ async function pgQuery(
   // 27.1ms opening a connection each time — see scripts/bench-pool.ts.
   const pool = (await getPool("postgres", config)) as import("pg").Pool | null;
   if (pool) {
-    const res = await pool.query(sql);
-    return shapePgResult(res as PgResultLike, maxRows);
+    const client = await pool.connect();
+    let res: PgResultLike;
+    try {
+      res = await readOnlyQuery(client, sql);
+    } catch (e) {
+      // Not put back: a session that failed may not have been rolled back,
+      // and a pooled session is the next query's, whoever runs it.
+      client.release(true);
+      throw e;
+    }
+    client.release();
+    return shapePgResult(res, maxRows);
   }
 
   const { Client } = await import("pg");
@@ -804,7 +879,7 @@ async function pgQuery(
   });
   await client.connect();
   try {
-    return shapePgResult((await client.query(sql)) as PgResultLike, maxRows);
+    return shapePgResult(await readOnlyQuery(client, sql), maxRows);
   } finally {
     await client.end();
   }
@@ -1237,7 +1312,7 @@ export async function executeWarehouseQuery(
   if (opts.asOfSnapshot !== undefined && config.provider !== "lakehouse") {
     throw new Error(`${config.provider} keeps no snapshots to read a moment from`);
   }
-  const safeSql = assertReadOnlySql(sql);
+  const safeSql = assertReadOnlySql(sql, config.provider);
   const cappedRows = Math.min(Math.max(1, maxRows ?? warehouseMaxRows()), warehouseAbsMaxRows());
   // Reset once a slot is held: time queued behind other queries is not this
   // query's time (it used to be counted, against the comment below).
@@ -1336,7 +1411,9 @@ export async function explainWarehouseQuery(
   if (config.provider === "lakehouse") {
     throw new Error("The Lakehouse's plans are read from the Lakehouse itself");
   }
-  const safeSql = assertReadOnlySql(sql);
+  // Read with the quoting rules of the engine it goes to, as a run is: without
+  // the provider, a query that ran (`E'it\'s'` on PostgreSQL) gets no plan.
+  const safeSql = assertReadOnlySql(sql, config.provider);
   const label = engineLabel(config.provider);
   const limited = <T>(fn: () => Promise<T>) =>
     withWarehouseSlot(opts.userId, () =>
