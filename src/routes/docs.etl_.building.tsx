@@ -235,7 +235,7 @@ function EtlBuildingPage() {
         items={[
           {
             name: "Registry",
-            body: "One of the app's own registries (yours, or one shared with you), or another registry by its address. A built-in registry needs no address, secrets or allow-list entry: the run reads it through the app as the pipeline's owner.",
+            body: "A registry on the Schema Registry page (yours, or one shared with you; kept there or connected), or another registry by its address. One from the page needs no address, secrets or allow-list entry: the run reads it through the app as the pipeline's owner, and the app asks a connected one through its connection.",
           },
           {
             name: "Schema registry URL",

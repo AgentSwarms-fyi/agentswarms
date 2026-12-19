@@ -4,6 +4,10 @@
 // it are the protocol's (subjects, versions, ids, compatibility, config,
 // mode), with its bodies and error codes.
 //
+// A connected registry (one the team runs elsewhere) answers here too: the
+// reads and lookups are passed to it through its connection, as its owner
+// (remote.server.ts proxyConnectedRequest); changes go to its own address.
+//
 // Who calls: a gateway key with the "schemas" scope reads, "schemas_write"
 // also registers and changes; a key is sent as Bearer, or as the password of
 // Basic auth (what basic.auth.user.info sends). A pipeline run reads with its
@@ -196,6 +200,11 @@ export async function handleRegistryRequest(
       .split("/")
       .filter(Boolean)
       .map((p) => decodeURIComponent(p));
+    if (registry.kind === "connected") {
+      // A registry the team runs elsewhere: read through its connection, as its owner.
+      const { proxyConnectedRequest } = await import("./remote.server");
+      return await proxyConnectedRequest(request, registry.id, registry.user_id, parts);
+    }
     const method = request.method.toUpperCase();
     const deletedToo = url.searchParams.get("deleted") === "true";
     const needWrite = (): Response | null =>

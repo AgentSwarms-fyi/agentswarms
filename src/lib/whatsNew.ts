@@ -23,10 +23,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "schema-registry-connected",
+    date: "2026-12-19",
+    title: "Connect the schema registry you already run",
+    body: "Show a registry your team runs elsewhere beside the ones kept here: its schemas and versions, compared and checked the same way, read with your secrets and shared without them. Pipelines pick it from the same list.",
+    link: { to: "/docs/schema-registry" },
+    cta: "Connect a registry",
+  },
+  {
     id: "schema-registry",
     date: "2026-12-19",
     title: "A schema registry, checked on every change",
-    body: "Keep your streams' Avro, Protobuf and JSON Schema schemas under Data engineering, with every new version checked for compatibility before producers use it. Kafka clients reach it with a gateway key, and pipelines read it with no address or secrets.",
+    body: "Keep your streams' Avro, Protobuf and JSON Schema schemas under Data engineering, each new version checked for compatibility first. Kafka clients use it with a gateway key; pipelines need no secrets.",
     link: { to: "/docs/schema-registry" },
     cta: "Read about the Schema Registry",
   },

@@ -761,9 +761,13 @@ describe("the wiring", () => {
     expect(rd("src/utils/etl/service.server.ts")).toContain(
       'if (usesRegistry(cfg)) env[`${stem}_REGISTRY_URL`] = (cfg.registry_url ?? "").trim();',
     );
+    // The check and a connected registry share one client, held to that rule.
     const check = rd("src/utils/etl/registryCheck.server.ts");
-    expect(check).toContain("if (!(await reachableByRuns(host)))");
-    expect(check).toContain("assertPublicUrl(base, { allowPrivate: true })");
-    expect(check.indexOf("reachableByRuns(host)")).toBeLessThan(check.indexOf("safeFetch("));
+    expect(check).toContain("r.openRemote(");
+    expect(check).toContain("{ ownSecretsOnly: true }");
+    const remote = rd("src/utils/schemaRegistry/remote.server.ts");
+    expect(remote).toContain("if (!(await reachableByRuns(host)))");
+    expect(remote).toContain("assertPublicUrl(base, { allowPrivate: true })");
+    expect(remote.indexOf("reachableByRuns(host)")).toBeLessThan(remote.indexOf("safeFetch("));
   });
 });

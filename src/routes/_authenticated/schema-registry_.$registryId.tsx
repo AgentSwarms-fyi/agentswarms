@@ -1,7 +1,9 @@
 // Data engineering -> Schema Registry -> one registry: its schemas, how
 // producers and consumers reach it, and (for its owner) adding schemas,
-// sharing, settings and deleting. One schema's versions are on
-// schema-registry_.schemas.$schemaId.
+// sharing, settings and deleting. A connected registry (one the team runs
+// elsewhere) shows its subjects the same way, with its connection's state;
+// its owner edits the connection and disconnects it here. One schema's
+// versions are on schema-registry_.schemas.$schemaId.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -10,6 +12,7 @@ import {
   FileCode2,
   KeyRound,
   Pencil,
+  Plug,
   Plus,
   RefreshCw,
   Share2,
@@ -29,6 +32,8 @@ import {
 import { PageHeader } from "@/components/PageHeader";
 import {
   CompatibilityField,
+  ConnectionFields,
+  connectionProblem,
   CopyButton,
   DefinitionField,
   EXAMPLE_DEFINITIONS,
@@ -38,6 +43,7 @@ import {
   modeLabel,
   ReferencesField,
   referencesOut,
+  type ConnectionDraft,
   type ModeChoice,
   type RefDraft,
 } from "@/components/schemaRegistry/parts";
@@ -98,27 +104,36 @@ function RegistryPage() {
   const [dialog, setDialog] = useState<null | "schema" | "edit" | "share">(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!tokenRef.current) return;
-    setRefreshing(true);
-    try {
-      const res = await getFn({ data: { access_token: tokenRef.current, id: registryId } });
-      if (res.ok) {
-        setData(res);
-        setError(null);
-      } else setError(res.error);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [getFn, tokenRef, registryId]);
+  const load = useCallback(
+    async (fresh = false) => {
+      if (!tokenRef.current) return;
+      setRefreshing(true);
+      try {
+        const res = await getFn({
+          data: { access_token: tokenRef.current, id: registryId, fresh },
+        });
+        if (res.ok) {
+          setData(res);
+          setError(null);
+        } else setError(res.error);
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [getFn, tokenRef, registryId],
+  );
 
   useEffect(() => {
     if (signedIn) void load();
   }, [signedIn, load]);
 
   const own = data?.registry.access === "own";
+  const connection = data?.registry.connection ?? null;
+  const isConnected = data?.registry.kind === "connected";
+  // A connected registry takes new schemas from here only when its owner allows it.
+  const canAdd = own && (!isConnected || !!connection?.allow_writes);
   const baseUrl =
     typeof window === "undefined"
       ? ""
@@ -133,6 +148,19 @@ function RegistryPage() {
 
   const remove = async () => {
     if (!data || !tokenRef.current) return;
+    if (isConnected) {
+      const ok = await confirmAsk({
+        title: `Disconnect ${data.registry.name}?`,
+        body: "Its schemas stay in the registry, untouched. This page, the people it is shared with and the pipelines that read it through this connection lose it.",
+        actionLabel: "Disconnect",
+      });
+      if (!ok) return;
+      const res = await deleteFn({ data: { access_token: tokenRef.current, id: registryId } });
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(`Disconnected ${data.registry.name}`);
+      void navigate({ to: "/schema-registry" });
+      return;
+    }
     const typed = await promptAsk({
       title: `Delete ${data.registry.name}?`,
       body: `Its ${data.schemas.length} schema${data.schemas.length === 1 ? "" : "s"} and every version go for good, and producers using its address stop finding them. Type the registry's name to delete it.`,
@@ -150,7 +178,7 @@ function RegistryPage() {
     void navigate({ to: "/schema-registry" });
   };
 
-  const columns: ListColumn<RegistrySchemaSummary>[] = [
+  const allColumns: ListColumn<RegistrySchemaSummary>[] = [
     {
       id: "name",
       header: "Schema",
@@ -177,7 +205,8 @@ function RegistryPage() {
       id: "format",
       header: "Format",
       hideBelow: "md",
-      cell: (s) => <Chip>{FORMAT_LABELS[s.format as SchemaFormat] ?? s.format}</Chip>,
+      cell: (s) =>
+        s.format ? <Chip>{FORMAT_LABELS[s.format as SchemaFormat] ?? s.format}</Chip> : "—",
     },
     {
       id: "mode",
@@ -191,7 +220,11 @@ function RegistryPage() {
       cell: (s) => (
         <div className="text-sm tabular-nums">
           <span className="whitespace-nowrap">
-            {s.latest_version ? `Version ${s.latest_version}` : "No versions"}
+            {s.latest_version
+              ? `Version ${s.latest_version}`
+              : isConnected && !s.format
+                ? "—"
+                : "No versions"}
           </span>
           {s.latest_id ? (
             <span className="block font-mono text-[11px] text-muted-foreground">
@@ -209,7 +242,7 @@ function RegistryPage() {
       hideBelow: "md",
       cell: (s) => (
         <span className="whitespace-nowrap tabular-nums">
-          {s.versions}
+          {isConnected && !s.format ? "—" : s.versions}
           {s.failed ? (
             <span
               className="ml-1 text-xs text-amber-600 dark:text-amber-400"
@@ -233,6 +266,8 @@ function RegistryPage() {
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
     },
   ];
+  // A connected registry does not say when a schema last changed.
+  const columns = allColumns.filter((c) => !(isConnected && c.id === "updated"));
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
@@ -256,13 +291,25 @@ function RegistryPage() {
           <PageHeader
             title={data.registry.name}
             description={data.registry.description || undefined}
-            meta={!own ? <Chip>Shared with you to read</Chip> : undefined}
+            meta={
+              isConnected || !own ? (
+                <span className="flex flex-wrap gap-1.5">
+                  {isConnected ? (
+                    <Chip>
+                      <Plug className="mr-1 inline h-3 w-3" />
+                      Connected
+                    </Chip>
+                  ) : null}
+                  {!own ? <Chip>Shared with you to read</Chip> : null}
+                </span>
+              ) : undefined
+            }
             actions={
               <>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => void load()}
+                  onClick={() => void load(true)}
                   disabled={refreshing}
                   aria-label="Refresh"
                   title="Refresh"
@@ -278,18 +325,38 @@ function RegistryPage() {
                       <Share2 className="mr-1.5 h-4 w-4" /> Share
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => void remove()}>
-                      <Trash2 className="mr-1.5 h-4 w-4" /> Delete
+                      {isConnected ? (
+                        <>
+                          <Plug className="mr-1.5 h-4 w-4" /> Disconnect
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 className="mr-1.5 h-4 w-4" /> Delete
+                        </>
+                      )}
                     </Button>
-                    <Button onClick={() => setDialog("schema")}>
-                      <Plus className="mr-1.5 h-4 w-4" /> New schema
-                    </Button>
+                    {canAdd ? (
+                      <Button onClick={() => setDialog("schema")}>
+                        <Plus className="mr-1.5 h-4 w-4" /> New schema
+                      </Button>
+                    ) : null}
                   </>
                 ) : null}
               </>
             }
           />
 
-          <Connect baseUrl={baseUrl} own={own} />
+          {isConnected ? (
+            <ConnectedCard
+              baseUrl={baseUrl}
+              connection={connection}
+              reachError={data.reach_error}
+              own={own}
+              onEdit={() => setDialog("edit")}
+            />
+          ) : (
+            <Connect baseUrl={baseUrl} own={own} />
+          )}
 
           <ListToolbar search={query} onSearch={setQuery} placeholder="Search schemas" />
           <ListTable
@@ -299,9 +366,13 @@ function RegistryPage() {
             rowKey={(s) => s.id}
             empty={
               <p className="text-center text-sm text-muted-foreground">
-                {own
-                  ? "No schemas yet. Add one with its first version, or let a producer register one through the address above."
-                  : "No schemas yet."}
+                {isConnected
+                  ? data.reach_error
+                    ? "Its schemas show once the registry can be read."
+                    : "The registry has no schemas yet."
+                  : own
+                    ? "No schemas yet. Add one with its first version, or let a producer register one through the address above."
+                    : "No schemas yet."}
               </p>
             }
             noMatch={
@@ -311,7 +382,15 @@ function RegistryPage() {
                 </p>
               ) : undefined
             }
-            footer={`${shown.length} of ${data.schemas.length} schema${data.schemas.length === 1 ? "" : "s"} · new schemas start ${modeLabel(data.registry.default_compatibility)}`}
+            footer={
+              isConnected
+                ? `${shown.length} of ${data.schemas.length} schema${data.schemas.length === 1 ? "" : "s"}${
+                    data.detailed && data.schemas.length > data.detailed
+                      ? ` · versions read for the first ${data.detailed}`
+                      : ""
+                  }${connection?.compatibility ? ` · the registry's compatibility: ${modeLabel(connection.compatibility)}` : ""}`
+                : `${shown.length} of ${data.schemas.length} schema${data.schemas.length === 1 ? "" : "s"} · new schemas start ${modeLabel(data.registry.default_compatibility)}`
+            }
           />
         </>
       ) : !error ? (
@@ -325,7 +404,10 @@ function RegistryPage() {
             onClose={() => setDialog(null)}
             tokenRef={tokenRef}
             registryId={registryId}
-            defaultMode={data.registry.default_compatibility as ModeChoice}
+            defaultMode={
+              (connection?.compatibility ?? data.registry.default_compatibility) as ModeChoice
+            }
+            connected={isConnected}
             onCreated={(id) =>
               void navigate({ to: "/schema-registry/schemas/$schemaId", params: { schemaId: id } })
             }
@@ -335,7 +417,7 @@ function RegistryPage() {
             onClose={() => setDialog(null)}
             tokenRef={tokenRef}
             registry={data.registry}
-            onSaved={() => void load()}
+            onSaved={() => void load(true)}
           />
           <ShareDialog
             open={dialog === "share"}
@@ -399,12 +481,107 @@ basic.auth.user.info=key:<a gateway key with the schemas scope>`;
   );
 }
 
+/** A connected registry: where it is, whether it was reached, and the app's address for reading it. */
+function ConnectedCard({
+  baseUrl,
+  connection,
+  reachError,
+  own,
+  onEdit,
+}: {
+  baseUrl: string;
+  connection: Loaded["registry"]["connection"];
+  reachError: string | null;
+  own: boolean;
+  onEdit: () => void;
+}) {
+  const properties = `schema.registry.url=${baseUrl}
+basic.auth.credentials.source=USER_INFO
+basic.auth.user.info=key:<a gateway key with the schemas scope>`;
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="space-y-1">
+        <h2 className="text-sm font-medium">Connected registry</h2>
+        <p className="max-w-3xl text-xs text-muted-foreground">
+          Its schemas stay in the registry at the address below, where producers keep using it. This
+          page reads it as {own ? "you" : "its owner"}
+          {connection?.allow_writes
+            ? ", and its owner may add schemas, register versions and change compatibility from here; the registry checks each one."
+            : ", and only reads it."}{" "}
+          Pipelines here pick it in a Kafka step&apos;s Registry field and read it through the app:
+          their runs need neither its secrets nor an allow-list entry of their own.
+        </p>
+      </div>
+      {connection ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/40 px-2 py-1.5 font-mono text-xs">
+            {connection.url}
+          </code>
+          <span className="text-xs text-muted-foreground">
+            {connection.auth === "basic"
+              ? "Username and password"
+              : connection.auth === "bearer"
+                ? "Token"
+                : "No sign-in"}
+            {connection.checked_at && !reachError ? ` · read ${ago(connection.checked_at)}` : ""}
+          </span>
+        </div>
+      ) : null}
+      {reachError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+        >
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="min-w-0 space-y-1">
+            <p className="font-medium">The registry could not be read just now</p>
+            <p className="break-words text-muted-foreground">{reachError}</p>
+            {own ? (
+              <Button variant="outline" size="sm" onClick={onEdit}>
+                <Pencil className="mr-1.5 h-4 w-4" /> Edit the connection
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <details className="text-xs">
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          Read it through the app
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p className="max-w-3xl text-muted-foreground">
+            Tools that only read and look schemas up can use the app&apos;s address with a gateway
+            key (the <strong>schemas</strong> scope) instead of the registry&apos;s own sign-in.
+            Registering, changing and deleting go to the registry&apos;s own address.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/40 px-2 py-1.5 font-mono text-xs">
+              {baseUrl}
+            </code>
+            <CopyButton text={baseUrl} label="Copy address" />
+            <Button asChild variant="outline" size="sm">
+              <Link to="/integrations" search={{ tab: "gateway" }}>
+                <KeyRound className="mr-1.5 h-4 w-4" /> Make a key
+              </Link>
+            </Button>
+          </div>
+          <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-[11px] leading-5">
+            {properties}
+          </pre>
+          <CopyButton text={properties} label="Copy settings" />
+        </div>
+      </details>
+    </section>
+  );
+}
+
 function NewSchemaDialog({
   open,
   onClose,
   tokenRef,
   registryId,
   defaultMode,
+  connected,
   onCreated,
 }: {
   open: boolean;
@@ -412,6 +589,8 @@ function NewSchemaDialog({
   tokenRef: { current: string | undefined };
   registryId: string;
   defaultMode: ModeChoice;
+  /** A connected registry: the first version is registered there; no description or metadata. */
+  connected: boolean;
   onCreated: (id: string) => void;
 }) {
   const createFn = useServerFn(createRegistrySchema);
@@ -483,9 +662,10 @@ function NewSchemaDialog({
         <DialogHeader>
           <DialogTitle>New schema</DialogTitle>
           <DialogDescription>
-            A schema and its first version. Name it as its producers will: a Kafka topic&apos;s
-            value schema is <code>&lt;topic&gt;-value</code>, its key schema{" "}
-            <code>&lt;topic&gt;-key</code>.
+            A schema and its first version
+            {connected ? ", registered in the connected registry" : ""}. Name it as its producers
+            will: a Kafka topic&apos;s value schema is <code>&lt;topic&gt;-value</code>, its key
+            schema <code>&lt;topic&gt;-key</code>.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 md:grid-cols-2">
@@ -500,16 +680,23 @@ function NewSchemaDialog({
             />
           </div>
           <FormatField id="ns-format" value={format} onChange={changeFormat} />
-          <CompatibilityField id="ns-mode" value={mode} onChange={setMode} />
-          <div className="space-y-1.5 md:col-span-2">
-            <Label htmlFor="ns-desc">Description (optional)</Label>
-            <Input
-              id="ns-desc"
-              value={description}
-              maxLength={2000}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
+          <CompatibilityField
+            id="ns-mode"
+            value={mode}
+            onChange={setMode}
+            allowDisabled={!connected}
+          />
+          {connected ? null : (
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="ns-desc">Description (optional)</Label>
+              <Input
+                id="ns-desc"
+                value={description}
+                maxLength={2000}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+          )}
           <div className="md:col-span-2">
             <DefinitionField
               id="ns-def"
@@ -524,9 +711,11 @@ function NewSchemaDialog({
           <div className="md:col-span-2">
             <ReferencesField value={refs} onChange={setRefs} format={format} />
           </div>
-          <div className="md:col-span-2">
-            <MetadataField value={metadata} onChange={setMetadata} />
-          </div>
+          {connected ? null : (
+            <div className="md:col-span-2">
+              <MetadataField value={metadata} onChange={setMetadata} />
+            </div>
+          )}
         </div>
         {problem ? (
           <p
@@ -566,9 +755,19 @@ function EditRegistryDialog({
   onSaved: () => void;
 }) {
   const saveFn = useServerFn(updateSchemaRegistry);
+  const isConnected = registry.kind === "connected";
+  const draftOf = (r: Loaded["registry"]): ConnectionDraft => ({
+    url: r.connection?.url ?? "",
+    auth: (r.connection?.auth as ConnectionDraft["auth"]) ?? "none",
+    username_secret: r.connection?.username_secret ?? "",
+    password_secret: r.connection?.password_secret ?? "",
+    token_secret: r.connection?.token_secret ?? "",
+    allow_writes: r.connection?.allow_writes ?? false,
+  });
   const [name, setName] = useState(registry.name);
   const [description, setDescription] = useState(registry.description);
   const [mode, setMode] = useState<ModeChoice>(registry.default_compatibility as ModeChoice);
+  const [connection, setConnection] = useState<ConnectionDraft>(draftOf(registry));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -576,7 +775,10 @@ function EditRegistryDialog({
     setName(registry.name);
     setDescription(registry.description);
     setMode(registry.default_compatibility as ModeChoice);
+    setConnection(draftOf(registry));
   }, [open, registry]);
+
+  const missing = isConnected ? connectionProblem(connection) : null;
 
   const submit = async () => {
     if (!tokenRef.current) return;
@@ -588,7 +790,9 @@ function EditRegistryDialog({
           id: registry.id,
           name: name.trim(),
           description: description.trim(),
-          default_compatibility: mode === "DISABLED" ? "BACKWARD" : mode,
+          ...(isConnected
+            ? { connection }
+            : { default_compatibility: mode === "DISABLED" ? "BACKWARD" : mode }),
         },
       });
       if (!res.ok) return void toast.error(res.error);
@@ -604,10 +808,14 @@ function EditRegistryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Edit registry</DialogTitle>
-          <DialogDescription>Its address stays the same when its name changes.</DialogDescription>
+          <DialogTitle>{isConnected ? "Edit connection" : "Edit registry"}</DialogTitle>
+          <DialogDescription>
+            {isConnected
+              ? "A new address or sign-in is tried before it is kept."
+              : "Its address stays the same when its name changes."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -629,20 +837,33 @@ function EditRegistryDialog({
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          <CompatibilityField
-            id="er-mode"
-            label="New schemas start with"
-            value={mode}
-            onChange={setMode}
-            allowDisabled={false}
-          />
+          {isConnected ? (
+            <ConnectionFields
+              id="er-conn"
+              value={connection}
+              onChange={setConnection}
+              tokenRef={tokenRef}
+            />
+          ) : (
+            <CompatibilityField
+              id="er-mode"
+              label="New schemas start with"
+              value={mode}
+              onChange={setMode}
+              allowDisabled={false}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
-            Save
+          <Button
+            onClick={() => void submit()}
+            disabled={busy || !name.trim() || !!missing}
+            title={missing ?? undefined}
+          >
+            {busy ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -729,7 +950,8 @@ function ShareDialog({
           <DialogTitle>Share this registry</DialogTitle>
           <DialogDescription>
             People and groups it is shared with read its schemas here and through its address with
-            their own keys. Only you add, change and delete.
+            their own keys. Only you add, change and delete. A connected registry is read through
+            your connection: they never see its secrets.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

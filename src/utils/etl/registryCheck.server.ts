@@ -15,13 +15,8 @@
 // beside it are this module's reading of the two schemas, for a person to
 // scan; they name fields and types, never values.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { egressReaches } from "@/utils/notebookRuntime/egress";
-import { platformEgressHosts } from "@/utils/notebookRuntime/egressApply.server";
-import { internalAppUrl, noProxyList } from "@/utils/notebookRuntime/service.server";
-import { resolveSecretRefs } from "@/utils/secrets.server";
-import { assertPublicUrl, safeFetch } from "@/utils/ssrfGuard.server";
-import { registryHost } from "@/utils/etl/streaming";
 import { describeFieldChanges, schemaFields } from "@/utils/etl/registrySchema";
+import type { RemoteCall } from "@/utils/schemaRegistry/remote.server";
 
 /** Versions shown, newest last. */
 export const REGISTRY_CHECK_VERSIONS = 10;
@@ -51,32 +46,11 @@ export type RegistryCheck =
     }
   | { ok: false; error: string; subjects?: string[] };
 
-const SR_ACCEPT = "application/vnd.schemaregistry.v1+json, application/json";
-
-/** May a run of this user's pipelines reach the host? The run's own rule. */
-async function reachableByRuns(host: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("notebook_runtime_settings")
-    .select("egress_allowlist")
-    .eq("id", true)
-    .maybeSingle();
-  const allowed = new Set<string>([
-    ...((data?.egress_allowlist ?? []) as string[]),
-    ...platformEgressHosts(),
-    ...noProxyList(internalAppUrl()).split(","),
-  ]);
-  return egressReaches(allowed, host);
+async function remote() {
+  return import("@/utils/schemaRegistry/remote.server");
 }
 
-async function secretValue(userId: string, name: string | undefined): Promise<string> {
-  if (!name) return "";
-  const value = await resolveSecretRefs(userId, `{{secret:${name}}}`);
-  if (!value || value === `{{secret:${name}}}`) {
-    throw new Error(`The secret "${name}" is not set for this account (Settings → Secrets).`);
-  }
-  return value;
-}
-
+/** A registry named by its address in the node, reached as the pipeline's owner with their own secrets. */
 export async function checkSchemaRegistry(
   userId: string,
   input: {
@@ -87,64 +61,34 @@ export async function checkSchemaRegistry(
     password_secret?: string;
   },
 ): Promise<RegistryCheck> {
-  const base = input.url.trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/[^/\s]+/i.test(base)) {
-    return { ok: false, error: "The registry URL starts with http:// or https://." };
-  }
-  if (/^https?:\/\/[^/]*@/i.test(base)) {
-    return {
-      ok: false,
-      error: "Put the registry's username and password in secrets, not in its URL.",
-    };
-  }
-  const host = registryHost(base);
-  if (!(await reachableByRuns(host))) {
-    return {
-      ok: false,
-      error:
-        `${host} is not on the sandbox egress allow-list, so this pipeline's runs could not reach it either. ` +
-        "An administrator adds it under Admin → Developer runtime → Egress allow-list.",
-    };
-  }
-  const guard = await assertPublicUrl(base, { allowPrivate: true });
-  if (!guard.ok) return { ok: false, error: `The registry URL is refused: ${guard.error}` };
-
-  let auth = "";
+  const r = await remote();
+  let call: RemoteCall;
   try {
-    const user = await secretValue(userId, input.username_secret);
-    const pass = await secretValue(userId, input.password_secret);
-    if (user || pass) auth = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
-
-  const call = async (
-    path: string,
-    init: { method?: string; body?: unknown } = {},
-  ): Promise<{ status: number; body: unknown }> => {
-    const res = await safeFetch(base + path, {
-      method: init.method ?? "GET",
-      headers: {
-        Accept: SR_ACCEPT,
-        ...(init.body !== undefined
-          ? { "Content-Type": "application/vnd.schemaregistry.v1+json" }
-          : {}),
-        ...(auth ? { Authorization: auth } : {}),
+    const user = input.username_secret ?? "";
+    const pass = input.password_secret ?? "";
+    call = await r.openRemote(
+      userId,
+      {
+        url: input.url,
+        auth: user || pass ? "basic" : "none",
+        username_secret: user,
+        password_secret: pass,
+        token_secret: "",
       },
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-      allowPrivate: true,
-      maxBodyBytes: 4 * 1024 * 1024,
-      signal: AbortSignal.timeout(15_000),
-    });
-    const text = await res.text();
-    let body: unknown = null;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = null;
-    }
-    return { status: res.status, body };
-  };
+      // A run resolves only the owner's own secrets; the check is held to the same.
+      { ownSecretsOnly: true },
+    );
+  } catch (e) {
+    return { ok: false, error: e instanceof r.RemoteRefusal ? e.message : String(e) };
+  }
+  return checkSubject(call, input);
+}
+
+/** The topic's subject in a registry, each newest version judged by the registry against the one before. */
+async function checkSubject(
+  call: RemoteCall,
+  input: { topic: string; subject?: string },
+): Promise<RegistryCheck> {
   const enc = encodeURIComponent;
 
   try {
@@ -238,12 +182,7 @@ export async function checkSchemaRegistry(
     }
     return { ok: true, subject, compatibility, versions, total_versions: all.length };
   } catch (e) {
-    const err = e as Error;
-    const why =
-      err.name === "TimeoutError" || err.name === "AbortError"
-        ? "it did not answer within 15 seconds"
-        : err.message;
-    return { ok: false, error: `The registry could not be reached: ${why}.` };
+    return { ok: false, error: (e as Error).message };
   }
 }
 
@@ -260,6 +199,18 @@ export async function checkBuiltinRegistry(
   const compat = await import("@/utils/schemaRegistry/compat");
   const found = await core.registryAccess(userId, input.registry_id);
   if (!found) return { ok: false, error: "That schema registry is gone, or not shared with you." };
+  if (found.registry.kind === "connected") {
+    // A connected registry: asked as its owner, through its connection.
+    const r = await remote();
+    try {
+      const conn = await r.connectionOf(found.registry.id);
+      if (!conn) return { ok: false, error: "That registry's connection is missing." };
+      const call = await r.openRemote(found.registry.user_id, r.connectionSettings(conn));
+      return await checkSubject(call, input);
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
   const subject = (input.subject ?? "").trim() || `${input.topic.trim()}-value`;
   const schema = await core.schemaByName(found.registry.id, subject);
   if (!schema) {

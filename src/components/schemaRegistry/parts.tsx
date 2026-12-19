@@ -1,11 +1,15 @@
 // The Schema Registry pages' shared pieces: the compatibility choice, the
-// definition editor, references, metadata pairs and the side-by-side
-// comparison of two versions.
-import { Check, Copy, Minus, Plus } from "lucide-react";
+// definition editor, references, metadata pairs, the side-by-side
+// comparison of two versions, and a connected registry's address and
+// sign-in.
+import { useServerFn } from "@tanstack/react-start";
+import { Check, CircleAlert, Copy, Minus, PlugZap, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -26,6 +30,7 @@ import {
   type SchemaFormat,
 } from "@/utils/schemaRegistry/compat";
 import { diffLines, diffSummary } from "@/utils/schemaRegistry/lineDiff";
+import { testRegistryConnection } from "@/utils/schemaRegistry.functions";
 
 /** A schema's mode as one choice: the seven modes, or "Disabled" (no new versions). */
 export type ModeChoice = CompatibilityMode | "DISABLED";
@@ -36,7 +41,7 @@ export const modeChoiceOf = (compatibility: string, readOnly: boolean): ModeChoi
 export const modeLabel = (compatibility: string, readOnly = false): string =>
   readOnly
     ? READ_ONLY_LABEL.label
-    : (COMPATIBILITY_LABELS[compatibility as CompatibilityMode]?.label ?? compatibility);
+    : (COMPATIBILITY_LABELS[compatibility as CompatibilityMode]?.label ?? (compatibility || "—"));
 
 export function CompatibilityField({
   id,
@@ -450,5 +455,210 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
       {done ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
       {label ?? (done ? "Copied" : "Copy")}
     </Button>
+  );
+}
+
+// ── A connected registry ────────────────────────────────────────────────────
+
+export type ConnectionDraft = {
+  url: string;
+  auth: "none" | "basic" | "bearer";
+  username_secret: string;
+  password_secret: string;
+  token_secret: string;
+  allow_writes: boolean;
+};
+
+export const EMPTY_CONNECTION: ConnectionDraft = {
+  url: "",
+  auth: "none",
+  username_secret: "",
+  password_secret: "",
+  token_secret: "",
+  allow_writes: false,
+};
+
+/** What is missing before the connection can be tried, or null. */
+export function connectionProblem(c: ConnectionDraft): string | null {
+  if (!c.url.trim()) return "Give the registry's address.";
+  if (c.auth === "basic" && (!c.username_secret || !c.password_secret))
+    return "Choose the secrets holding the username and the password.";
+  if (c.auth === "bearer" && !c.token_secret) return "Choose the secret holding the token.";
+  return null;
+}
+
+/**
+ * A registry the team runs elsewhere: its address, how the app signs in (the
+ * owner's secrets, by name), whether changes are allowed from here, and a
+ * test that reaches it and keeps nothing.
+ */
+export function ConnectionFields({
+  id,
+  value,
+  onChange,
+  tokenRef,
+}: {
+  id: string;
+  value: ConnectionDraft;
+  onChange: (next: ConnectionDraft) => void;
+  tokenRef: { current: string | undefined };
+}) {
+  const testFn = useServerFn(testRegistryConnection);
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<
+    | { ok: true; subjects: number; sample: string[]; compatibility: string | null }
+    | { ok: false; error: string }
+    | null
+  >(null);
+  const set = (patch: Partial<ConnectionDraft>) => {
+    setResult(null);
+    onChange({ ...value, ...patch });
+  };
+  const missing = connectionProblem(value);
+
+  const test = async () => {
+    if (!tokenRef.current || missing) return;
+    setTesting(true);
+    setResult(null);
+    try {
+      setResult(await testFn({ data: { access_token: tokenRef.current, connection: value } }));
+    } catch (e) {
+      setResult({ ok: false, error: (e as Error).message });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor={`${id}-url`}>Address</Label>
+        <Input
+          id={`${id}-url`}
+          className="font-mono text-xs"
+          value={value.url}
+          maxLength={2000}
+          placeholder="https://schema-registry.example.com"
+          onChange={(e) => set({ url: e.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">
+          Any registry that speaks the Confluent registry protocol. Its host must be on the egress
+          allow-list (Admin → Developer runtime), which an administrator keeps.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${id}-auth`}>Sign-in</Label>
+        <Select
+          value={value.auth}
+          onValueChange={(v) => set({ auth: v as ConnectionDraft["auth"] })}
+        >
+          <SelectTrigger id={`${id}-auth`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            <SelectItem value="basic">Username and password (basic auth)</SelectItem>
+            <SelectItem value="bearer">Token (Bearer)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {value.auth === "basic" ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Username secret</Label>
+            <SecretSelect
+              format="name"
+              ownedOnly
+              aria-label="Username secret"
+              value={value.username_secret}
+              onChange={(v) => set({ username_secret: v })}
+              suggestedName="REGISTRY_USERNAME"
+              purpose="For a connected schema registry's username."
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Password secret</Label>
+            <SecretSelect
+              format="name"
+              ownedOnly
+              aria-label="Password secret"
+              value={value.password_secret}
+              onChange={(v) => set({ password_secret: v })}
+              suggestedName="REGISTRY_PASSWORD"
+              purpose="For a connected schema registry's password."
+            />
+          </div>
+        </div>
+      ) : value.auth === "bearer" ? (
+        <div className="space-y-1.5">
+          <Label>Token secret</Label>
+          <SecretSelect
+            format="name"
+            ownedOnly
+            aria-label="Token secret"
+            value={value.token_secret}
+            onChange={(v) => set({ token_secret: v })}
+            suggestedName="REGISTRY_TOKEN"
+            purpose="For a connected schema registry's token."
+          />
+        </div>
+      ) : null}
+      {value.auth !== "none" ? (
+        <p className="text-xs text-muted-foreground">
+          Your own secrets. The app signs in with them when it reads the registry for you, for
+          people you share it with and for pipeline runs; their values never reach a page or a run.
+        </p>
+      ) : null}
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox
+          checked={value.allow_writes}
+          onCheckedChange={(v) => set({ allow_writes: v === true })}
+          aria-label="Allow changes from here"
+          className="mt-0.5"
+        />
+        <span>
+          Allow changes from here
+          <span className="block text-xs text-muted-foreground">
+            Off, the app only reads it. On, you can add schemas, register versions and change a
+            schema&apos;s compatibility from these pages; the registry still checks each one.
+            Deleting stays in the registry.
+          </span>
+        </span>
+      </label>
+      <div className="space-y-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void test()}
+          disabled={testing || !!missing}
+          title={missing ?? undefined}
+        >
+          <PlugZap className="mr-1.5 h-4 w-4" /> {testing ? "Testing…" : "Test connection"}
+        </Button>
+        {result ? (
+          result.ok ? (
+            <p
+              role="status"
+              className="flex items-start gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"
+            >
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Reached it: {result.subjects} schema{result.subjects === 1 ? "" : "s"}
+                {result.sample.length
+                  ? ` (${result.sample.join(", ")}${result.subjects > result.sample.length ? ", …" : ""})`
+                  : ""}
+                {result.compatibility ? `, compatibility ${modeLabel(result.compatibility)}` : ""}.
+              </span>
+            </p>
+          ) : (
+            <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
+              <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{result.error}</span>
+            </p>
+          )
+        ) : null}
+      </div>
+    </div>
   );
 }

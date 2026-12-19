@@ -7979,6 +7979,7 @@ export type Database = {
           name: string;
           description: string;
           default_compatibility: string;
+          kind: string;
           created_at: string;
           updated_at: string;
         };
@@ -7988,6 +7989,7 @@ export type Database = {
           name: string;
           description?: string;
           default_compatibility?: string;
+          kind?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -7997,7 +7999,53 @@ export type Database = {
           name?: string;
           description?: string;
           default_compatibility?: string;
+          kind?: string;
           created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      schema_registry_connections: {
+        Row: {
+          registry_id: string;
+          url: string;
+          auth: string;
+          username_secret: string;
+          password_secret: string;
+          token_secret: string;
+          allow_writes: boolean;
+          checked_at: string | null;
+          check_error: string | null;
+          subjects: number | null;
+          compatibility: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          registry_id: string;
+          url: string;
+          auth?: string;
+          username_secret?: string;
+          password_secret?: string;
+          token_secret?: string;
+          allow_writes?: boolean;
+          checked_at?: string | null;
+          check_error?: string | null;
+          subjects?: number | null;
+          compatibility?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          registry_id?: string;
+          url?: string;
+          auth?: string;
+          username_secret?: string;
+          password_secret?: string;
+          token_secret?: string;
+          allow_writes?: boolean;
+          checked_at?: string | null;
+          check_error?: string | null;
+          subjects?: number | null;
+          compatibility?: string | null;
           updated_at?: string;
         };
         Relationships: [];

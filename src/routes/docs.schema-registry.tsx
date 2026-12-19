@@ -23,7 +23,7 @@ export const Route = createFileRoute("/docs/schema-registry")({
       {
         name: "description",
         content:
-          "Keep the schemas your streams' messages are written with: registries, schemas and versions, the eight compatibility modes and the checkpoint, comparing versions, metadata, the registry API for Kafka clients, pipelines, sharing and deleting.",
+          "Keep the schemas your streams' messages are written with, or connect the registry you already run: registries, schemas and versions, the eight compatibility modes and the checkpoint, comparing versions, metadata, the registry API for Kafka clients, pipelines, sharing and deleting.",
       },
       { property: "og:title", content: "Schema Registry — AgentSwarms Documentation" },
       { property: "og:description", content: "Schemas for your streams, checked on every change." },
@@ -49,7 +49,9 @@ function SchemaRegistryDocs() {
         <strong>versions</strong>. A message on a Kafka topic carries the id of the version it was
         written with, so a consumer reads it with exactly that version. A new version is kept only
         when it is compatible with the versions before it under the schema&apos;s mode, so a change
-        that would break the readers is refused before any producer writes with it. Find it under{" "}
+        that would break the readers is refused before any producer writes with it. A registry is
+        kept here, or <DocLink to="/docs/schema-registry#connected">connected</DocLink>: one your
+        team already runs, shown on the same pages. Find it under{" "}
         <strong>Data engineering → Schema Registry</strong>.
       </P>
 
@@ -68,6 +70,12 @@ function SchemaRegistryDocs() {
           <>
             For a pipeline that reads a topic, a Kafka source in{" "}
             <DocLink to="/docs/etl/building#streams">an ETL pipeline</DocLink>.
+          </>,
+          <>
+            To connect a registry you already run: its address, its host on the egress allow-list
+            (an administrator adds it under <strong>Admin → Developer runtime</strong>), and, if it
+            asks for a sign-in, the username and password or token in your own{" "}
+            <DocLink to="/docs/secrets">Secrets</DocLink>.
           </>,
         ]}
       />
@@ -106,6 +114,76 @@ function SchemaRegistryDocs() {
           ],
         ]}
       />
+
+      <H2 id="connected">Connecting a registry you already run</H2>
+      <P>
+        A team that already runs a schema registry (Confluent Platform or Cloud, Karapace, Redpanda,
+        Apicurio&apos;s compatible API, or any server that speaks the Confluent registry protocol)
+        can show it here beside the registries kept here. Its schemas stay where they are and its
+        producers keep using its own address; the app reads it, as you, through its API.
+      </P>
+      <Steps
+        items={[
+          {
+            title: "New registry, then Connect a registry",
+            body: "Give it a name and, if you like, a description.",
+          },
+          {
+            title: "Its address",
+            body: "The registry's base address, such as https://schema-registry.example.com or http://schema-registry:8081, with no username or password in it. Its host must be on the egress allow-list: the app never calls a host the administrator has not allowed.",
+          },
+          {
+            title: "Sign-in",
+            body: "None; a username and password (basic auth, as Confluent Cloud's API key and secret are sent); or a token, sent as Bearer. Each is the name of one of your own secrets, read when a call is made.",
+          },
+          {
+            title: "Allow changes from here (off unless you tick it)",
+            body: "Off, the app only reads it. On, you can add schemas, register versions and change a schema's compatibility from these pages; the registry checks each one under its own rules. Deleting always stays in the registry.",
+          },
+          {
+            title: "Test connection, then Connect registry",
+            body: "The test reaches it and keeps nothing: how many schemas it holds and its compatibility. Connecting tries again before anything is kept, so a typo or a refused sign-in is said there and then.",
+          },
+        ]}
+      />
+      <Table
+        headers={["On a connected registry", "What happens"]}
+        rows={[
+          [
+            "Its schemas",
+            "Listed by name, with format, newest version and id, how many versions and compatibility for the first 200; the rest by name. Read again a minute after the last time, or on Refresh.",
+          ],
+          [
+            "A schema's versions",
+            "Its newest 50, with what changed between them, comparing and viewing as for a registry kept here. When and by whom a version came is the registry's own to say, and it does not.",
+          ],
+          [
+            "Check compatibility",
+            "The registry's own verdict, nothing kept, for everyone who may read it. A registry that only checks against one version is asked against the newest, and the result says so.",
+          ],
+          [
+            "Register version, New schema, Settings",
+            "With changes allowed, its owner's: sent to the registry, which keeps or refuses it. A refusal is not kept here.",
+          ],
+          [
+            "Edit",
+            "Its name, description, address, sign-in and whether changes are allowed. A new address or sign-in is tried before it is kept.",
+          ],
+          [
+            "Disconnect",
+            "Forgets the connection here. Nothing in the registry changes; pipelines that read through it stop finding it.",
+          ],
+        ]}
+      />
+      <P>
+        Shared with someone, a connected registry is read through your connection: they see its
+        schemas, never its secrets or their names. When it cannot be reached, its page says why (the
+        host not allowed, the sign-in refused, no answer within 15 seconds) and its owner can edit
+        the connection there; the list marks it <strong>Not reached</strong>. Connecting, changing
+        the connection and every change made from here are in the audit log as{" "}
+        <C>schema_registry.connection.*</C> and <C>schema_registry.*</C>, with the host, never the
+        secrets.
+      </P>
 
       <H2 id="schemas">Schemas and their first version</H2>
       <P>
@@ -318,6 +396,12 @@ basic.auth.user.info=key:<gateway key with the schemas scope>`}</Code>
           ],
         ]}
       />
+      <P>
+        A connected registry has an address here too. Through it, tools that only read and look
+        schemas up (the reads above, <C>POST /subjects/{"{name}"}</C> and the compatibility check)
+        reach it with a gateway key instead of its own sign-in; registering, changing and deleting
+        are refused there and go to its own address.
+      </P>
       <Callout kind="info" title="The wire format">
         Messages carry the Confluent framing: a zero byte, the four-byte id, then the payload (for
         Protobuf, the message indexes first). Ids are numbers unique to the app; one definition
@@ -328,13 +412,15 @@ basic.auth.user.info=key:<gateway key with the schemas scope>`}</Code>
       <H2 id="pipelines">Reading a topic in a pipeline</H2>
       <P>
         On a Kafka source, set <strong>Payload</strong> to <strong>Schema registry</strong> and pick
-        the registry under <strong>Registry</strong>: one of yours, one shared with you, or another
-        registry by its address. A built-in registry needs no egress allow-list entry and no
-        secrets: the run reads it through the app as the pipeline&apos;s owner, who must still be
-        able to read it when the run starts. <strong>Check the registry</strong> reads the
-        topic&apos;s value schema and its newest versions there and then. Unreadable messages go
-        where the node says (<DocLink to="/docs/etl/building#streams">Streams</DocLink>), and the
-        schema page&apos;s <strong>Read by</strong> tab lists your pipelines that read it.
+        the registry under <strong>Registry</strong>: one of yours, one shared with you, a connected
+        one, or another registry by its address. A registry picked from this page, kept here or
+        connected, needs no egress allow-list entry for the run and no secrets in it: the run reads
+        it through the app as the pipeline&apos;s owner, who must still be able to read it when the
+        run starts, and the app asks a connected one through its connection.{" "}
+        <strong>Check the registry</strong> reads the topic&apos;s value schema and its newest
+        versions there and then. Unreadable messages go where the node says (
+        <DocLink to="/docs/etl/building#streams">Streams</DocLink>), and the schema page&apos;s{" "}
+        <strong>Read by</strong> tab lists your pipelines that read it.
       </P>
 
       <H2 id="deleting">Deleting</H2>
@@ -352,6 +438,11 @@ basic.auth.user.info=key:<gateway key with the schemas scope>`}</Code>
             "DELETE /subjects/{name}: soft, then permanent.",
           ],
           ["A refused attempt", "Deleted, after asking.", "—"],
+          [
+            "A connected registry",
+            "Disconnect forgets the connection; its schemas are deleted in the registry itself.",
+            "Refused through the app's address.",
+          ],
         ]}
       />
       <P>
@@ -370,6 +461,9 @@ basic.auth.user.info=key:<gateway key with the schemas scope>`}</Code>
           ["Refused attempts kept a schema", "50, the oldest going first"],
           ["Registry name", "80 characters: letters, digits, spaces, dots, dashes, underscores"],
           ["Schema name", "255 characters"],
+          ["A connected registry's schemas read in detail", "200; the rest listed by name"],
+          ["A connected schema's versions read", "The newest 50"],
+          ["A connected registry's answer", "4 MB, within 15 seconds"],
         ]}
       />
 

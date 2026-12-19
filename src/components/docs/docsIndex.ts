@@ -6278,6 +6278,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "orders-test",
       "schema.registry.url",
       "schema_registry.*",
+      "schema_registry.connection.*",
       "shop-orders-value"
     ],
     "headings": [
@@ -6289,6 +6290,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "registries",
         "text": "Registries",
+        "level": 2
+      },
+      {
+        "id": "connected",
+        "text": "Connecting a registry you already run",
         "level": 2
       },
       {

@@ -4,7 +4,9 @@
 // versions, and a new version is kept only when it is compatible with the
 // ones before it under the schema's mode. Producers and consumers reach a
 // registry through its API (the Confluent protocol) with a gateway key, and
-// pipelines read it to decode their topics. This page lists the caller's
+// pipelines read it to decode their topics. A registry is kept here, or
+// connected: one the team already runs elsewhere, read (and, when its owner
+// allows, changed) through its own API. This page lists the caller's
 // registries and the ones shared with them; one registry is
 // schema-registry_.$registryId.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -13,6 +15,7 @@ import {
   BookMarked,
   CircleAlert,
   GitCompareArrows,
+  Plug,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -29,7 +32,15 @@ import {
   type ListColumn,
 } from "@/components/list/ListPage";
 import { PageHeader } from "@/components/PageHeader";
-import { CompatibilityField, modeLabel, type ModeChoice } from "@/components/schemaRegistry/parts";
+import {
+  CompatibilityField,
+  ConnectionFields,
+  connectionProblem,
+  EMPTY_CONNECTION,
+  modeLabel,
+  type ConnectionDraft,
+  type ModeChoice,
+} from "@/components/schemaRegistry/parts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -113,11 +124,29 @@ function SchemaRegistryPage() {
       width: "40%",
       cell: (r) => (
         <NameCell
-          icon={<BookMarked className="h-4 w-4" />}
+          icon={
+            r.kind === "connected" ? (
+              <Plug className="h-4 w-4" />
+            ) : (
+              <BookMarked className="h-4 w-4" />
+            )
+          }
           name={r.name}
-          description={r.description || null}
+          description={
+            r.kind === "connected"
+              ? [r.host ? `Connected to ${r.host}` : "Connected", r.description]
+                  .filter(Boolean)
+                  .join(" · ")
+              : r.description || null
+          }
           badge={
-            r.access === "read" ? <Chip>Shared{r.owner ? ` by ${r.owner}` : ""}</Chip> : undefined
+            r.access === "read" ? (
+              <Chip>Shared{r.owner ? ` by ${r.owner}` : ""}</Chip>
+            ) : r.kind === "connected" && r.reach_error ? (
+              <span title={r.reach_error}>
+                <Chip>Not reached</Chip>
+              </span>
+            ) : undefined
           }
           link={(children) => (
             <Link
@@ -136,32 +165,45 @@ function SchemaRegistryPage() {
       id: "mode",
       header: "New schemas start",
       hideBelow: "lg",
-      cell: (r) => <span className="text-sm">{modeLabel(r.default_compatibility)}</span>,
+      cell: (r) => (
+        <span className="text-sm">
+          {r.kind === "connected" ? "As the registry says" : modeLabel(r.default_compatibility)}
+        </span>
+      ),
     },
     {
       id: "schemas",
       header: "Schemas",
       align: "right",
-      cell: (r) => <span className="tabular-nums">{r.schemas}</span>,
-      sort: (a, b) => a.schemas - b.schemas,
+      cell: (r) => <span className="tabular-nums">{r.schemas ?? "—"}</span>,
+      sort: (a, b) => (a.schemas ?? -1) - (b.schemas ?? -1),
     },
     {
       id: "versions",
       header: "Versions",
       align: "right",
       hideBelow: "sm",
-      cell: (r) => <span className="tabular-nums">{r.versions}</span>,
-      sort: (a, b) => a.versions - b.versions,
+      // A connected registry's versions are counted on its page, not here.
+      cell: (r) => <span className="tabular-nums">{r.versions ?? "—"}</span>,
+      sort: (a, b) => (a.versions ?? -1) - (b.versions ?? -1),
     },
     {
       id: "updated",
       header: "Changed",
       hideBelow: "lg",
-      cell: (r) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground" title={r.updated_at}>
-          {ago(r.updated_at)}
-        </span>
-      ),
+      cell: (r) =>
+        r.kind === "connected" ? (
+          <span
+            className="whitespace-nowrap text-xs text-muted-foreground"
+            title={r.reach_error ?? r.reached_at ?? undefined}
+          >
+            {r.reached_at ? `Read ${ago(r.reached_at)}` : "Not read yet"}
+          </span>
+        ) : (
+          <span className="whitespace-nowrap text-xs text-muted-foreground" title={r.updated_at}>
+            {ago(r.updated_at)}
+          </span>
+        ),
       sort: (a, b) => a.updated_at.localeCompare(b.updated_at),
     },
   ];
@@ -223,7 +265,7 @@ function SchemaRegistryPage() {
             }
             footer={
               items
-                ? `${shown.length} of ${items.length} registr${items.length === 1 ? "y" : "ies"} · ${items.reduce((n, r) => n + r.schemas, 0)} schemas · ${items.reduce((n, r) => n + r.versions, 0)} versions`
+                ? `${shown.length} of ${items.length} registr${items.length === 1 ? "y" : "ies"} · ${items.reduce((n, r) => n + (r.schemas ?? 0), 0)} schemas`
                 : null
             }
           />
@@ -259,6 +301,11 @@ function Onboarding({ onCreate }: { onCreate: () => void }) {
       title: "Producers, consumers and pipelines read the same thing",
       body: "Kafka serializers register and look up schemas through the registry API with a gateway key; pipelines decode a topic's Avro, Protobuf or JSON Schema messages by their schema id.",
     },
+    {
+      icon: Plug,
+      title: "Or connect the registry you already run",
+      body: "Point at its address: its schemas and versions show here beside the ones kept here, compared and checked the same way, and pipelines read it without its secrets.",
+    },
   ];
   return (
     <div className="space-y-4 rounded-xl border bg-card p-6">
@@ -266,10 +313,11 @@ function Onboarding({ onCreate }: { onCreate: () => void }) {
         <h2 className="text-base font-semibold">Start with a registry</h2>
         <p className="text-sm text-muted-foreground">
           A registry holds the schemas of one team, product or environment. Make one, add a schema
-          with its first version, and point producers at its address.
+          with its first version, and point producers at its address; or connect a registry you
+          already run.
         </p>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {pillars.map((p) => (
           <div key={p.title} className="space-y-1.5 rounded-lg border p-4">
             <p.icon className="h-4 w-4 text-primary" />
@@ -297,18 +345,24 @@ function NewRegistryDialog({
   onCreated: (id: string) => void;
 }) {
   const createFn = useServerFn(createSchemaRegistry);
+  const [kind, setKind] = useState<"builtin" | "connected">("builtin");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [mode, setMode] = useState<ModeChoice>("BACKWARD");
+  const [connection, setConnection] = useState<ConnectionDraft>(EMPTY_CONNECTION);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (open) {
+      setKind("builtin");
       setName("");
       setDescription("");
       setMode("BACKWARD");
+      setConnection(EMPTY_CONNECTION);
     }
   }, [open]);
+
+  const missing = kind === "connected" ? connectionProblem(connection) : null;
 
   const submit = async () => {
     if (!tokenRef.current) return;
@@ -320,13 +374,16 @@ function NewRegistryDialog({
           name: name.trim(),
           description: description.trim(),
           default_compatibility: mode === "DISABLED" ? "BACKWARD" : mode,
+          ...(kind === "connected" ? { connection } : {}),
         },
       });
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      toast.success(`Registry ${name.trim()} created`);
+      toast.success(
+        kind === "connected" ? `Connected ${name.trim()}` : `Registry ${name.trim()} created`,
+      );
       onClose();
       onCreated(res.id);
     } catch (e) {
@@ -338,14 +395,45 @@ function NewRegistryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New registry</DialogTitle>
           <DialogDescription>
-            A home for schemas. Its address, for producers and consumers, is on its page.
+            A home for schemas, or a registry you already run, shown here beside the others.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <div
+            role="radiogroup"
+            aria-label="Kind of registry"
+            className="grid gap-2 sm:grid-cols-2"
+          >
+            {(
+              [
+                [
+                  "builtin",
+                  "Keep schemas here",
+                  "Its address is on its page, for producers and consumers.",
+                ],
+                ["connected", "Connect a registry", "One you already run: its schemas stay there."],
+              ] as const
+            ).map(([k, title, hint]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={cn(
+                  "rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  kind === k ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+                )}
+              >
+                <span className="block text-sm font-medium">{title}</span>
+                <span className="block text-xs text-muted-foreground">{hint}</span>
+              </button>
+            ))}
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="sr-name">Name</Label>
             <Input
@@ -367,20 +455,33 @@ function NewRegistryDialog({
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          <CompatibilityField
-            id="sr-mode"
-            label="New schemas start with"
-            value={mode}
-            onChange={setMode}
-            allowDisabled={false}
-          />
+          {kind === "builtin" ? (
+            <CompatibilityField
+              id="sr-mode"
+              label="New schemas start with"
+              value={mode}
+              onChange={setMode}
+              allowDisabled={false}
+            />
+          ) : (
+            <ConnectionFields
+              id="sr-conn"
+              value={connection}
+              onChange={setConnection}
+              tokenRef={tokenRef}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()} disabled={busy || !name.trim()}>
-            Create registry
+          <Button
+            onClick={() => void submit()}
+            disabled={busy || !name.trim() || !!missing}
+            title={missing ?? undefined}
+          >
+            {kind === "connected" ? (busy ? "Connecting…" : "Connect registry") : "Create registry"}
           </Button>
         </DialogFooter>
       </DialogContent>

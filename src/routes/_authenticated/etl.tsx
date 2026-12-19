@@ -3622,7 +3622,8 @@ function StreamSourceFields({
         the stream goes quiet, and stores the new positions as its watermark - a failed run re-reads
         the same messages. Rows carry the payload's fields plus _stream_* columns. The broker or
         service host must be on the sandbox egress allow-list (Admin → Developer runtime), and so
-        must another schema registry's; one of the app&apos;s own registries needs no entry.
+        must a schema registry named by its address; one picked from the Schema Registry page, kept
+        there or connected, needs nothing more.
       </p>
       {problem && <p className="text-[11px] text-destructive">{problem}</p>}
     </>
@@ -3646,7 +3647,7 @@ function RegistryChoice({ value, onChange }: { value: string; onChange: (id: str
   const token = session?.access_token ?? "";
   const listFn = useServerFn(listSchemaRegistries);
   const [registries, setRegistries] = useState<
-    { id: string; name: string; shared: boolean }[] | null
+    { id: string; name: string; shared: boolean; connected: boolean }[] | null
   >(null);
   useEffect(() => {
     if (!token) return;
@@ -3655,7 +3656,12 @@ function RegistryChoice({ value, onChange }: { value: string; onChange: (id: str
       .then((res) => {
         if (live && res.ok) {
           setRegistries(
-            res.registries.map((r) => ({ id: r.id, name: r.name, shared: r.access === "read" })),
+            res.registries.map((r) => ({
+              id: r.id,
+              name: r.name,
+              shared: r.access === "read",
+              connected: r.kind === "connected",
+            })),
           );
         }
       })
@@ -3675,7 +3681,10 @@ function RegistryChoice({ value, onChange }: { value: string; onChange: (id: str
           {(registries ?? []).map((r) => (
             <SelectItem key={r.id} value={r.id}>
               {r.name}
-              {r.shared ? " (shared with you)" : ""}
+              {[r.connected ? "connected" : "", r.shared ? "shared with you" : ""]
+                .filter(Boolean)
+                .join(", ")
+                .replace(/^(.+)$/, " ($1)")}
             </SelectItem>
           ))}
           {!known ? <SelectItem value={value}>A registry you can no longer see</SelectItem> : null}
@@ -3684,11 +3693,11 @@ function RegistryChoice({ value, onChange }: { value: string; onChange: (id: str
       </Select>
       {registries && registries.length === 0 ? (
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Keep schemas here under{" "}
+          Keep schemas here, or connect the registry you run, under{" "}
           <Link to="/schema-registry" className="underline">
             Data engineering → Schema Registry
           </Link>
-          , or name another registry&apos;s address.
+          ; or name another registry&apos;s address.
         </p>
       ) : null}
     </Field>

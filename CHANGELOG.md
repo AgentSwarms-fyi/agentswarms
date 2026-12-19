@@ -30,6 +30,18 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Connect the schema registry you already run.** New registry → Connect a
+  registry shows a registry the team runs elsewhere (anything speaking the
+  Confluent registry protocol) on the same pages: its schemas, their
+  versions, what changed between them, comparing and the registry's own
+  compatibility check. The app reads it as the owner, by the names of the
+  owner's secrets, and only when its host is on the egress allow-list;
+  registering versions, adding schemas and changing compatibility from here
+  are off until its owner allows them, and deleting stays in the registry.
+  It can be shared to read without its secrets, and pipelines pick it like a
+  registry kept here: their runs read it through the app, with no secrets and
+  no allow-list entry of their own.
+
 - **Kafka sources read a schema registry: Avro, Protobuf and JSON Schema.** A
   Kafka node's payload can be Schema registry: each message names the schema
   it was written with, and the run decodes it with that schema from any
@@ -304,6 +316,12 @@ development branch and may be ahead of the latest tag.
   outside upload host.
 
 ### Upgrading
+
+- **Migration `20261231050000_schema_registry_connections.sql`** lets a
+  registry be connected rather than kept here: a kind on each registry, and a
+  table only the server reads for how to reach a connected one. Until it is
+  applied, connecting a registry is refused, saying it could not be created;
+  registries kept here work as before.
 
 - **Migration `20261231040000_schema_registry.sql`** adds the Schema
   Registry's tables, makes a registry shareable, and lets gateway keys hold

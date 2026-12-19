@@ -389,7 +389,8 @@ export async function createSchema(args: {
   via: Via;
 }): Promise<SchemaRow> {
   const name = args.name.trim();
-  if (!name || name.length > 255 || /[\u0000-\u001f\u007f]/.test(name)) {
+  const control = [...name].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f);
+  if (!name || name.length > 255 || control) {
     throw new SchemaDefinitionError(
       "a schema name is 1 to 255 characters, without control characters",
     );

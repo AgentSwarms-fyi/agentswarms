@@ -126,6 +126,10 @@ function SchemaPage() {
   }, [signedIn, load]);
 
   const own = data?.registry.access === "own";
+  // What this page offers: a connected registry's schema is read here, and
+  // changed here only as far as its owner allows; deletes stay in that registry.
+  const caps = data?.capabilities;
+  const connected = caps?.kind === "connected";
   const available = useMemo(
     () => (data?.versions ?? []).filter((v) => v.status === "available" && !v.deleted),
     [data],
@@ -183,7 +187,7 @@ function SchemaPage() {
     void navigate({ to: "/schema-registry/$registryId", params: { registryId: data.registry.id } });
   };
 
-  const columns: ListColumn<RegistryVersionView>[] = [
+  const allColumns: ListColumn<RegistryVersionView>[] = [
     {
       id: "version",
       header: "Version",
@@ -257,6 +261,8 @@ function SchemaPage() {
       ),
     },
   ];
+  // A connected registry does not say when or by whom a version came.
+  const columns = allColumns.filter((c) => !(connected && c.id === "when"));
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
@@ -291,7 +297,12 @@ function SchemaPage() {
             title={data.schema.name}
             description={data.schema.description || undefined}
             meta={
-              <Chip>{FORMAT_LABELS[data.schema.format as SchemaFormat] ?? data.schema.format}</Chip>
+              <span className="flex flex-wrap gap-1.5">
+                <Chip>
+                  {FORMAT_LABELS[data.schema.format as SchemaFormat] ?? data.schema.format}
+                </Chip>
+                {connected ? <Chip>In a connected registry</Chip> : null}
+              </span>
             }
             actions={
               <>
@@ -305,21 +316,26 @@ function SchemaPage() {
                 >
                   <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
                 </Button>
-                {own ? (
-                  <>
-                    <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-                      <Settings2 className="mr-1.5 h-4 w-4" /> Settings
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => void removeSchema()}>
-                      <Trash2 className="mr-1.5 h-4 w-4" /> Delete
-                    </Button>
-                  </>
+                {caps?.settings ? (
+                  <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
+                    <Settings2 className="mr-1.5 h-4 w-4" /> Settings
+                  </Button>
+                ) : null}
+                {caps?.deletes ? (
+                  <Button variant="ghost" size="sm" onClick={() => void removeSchema()}>
+                    <Trash2 className="mr-1.5 h-4 w-4" /> Delete
+                  </Button>
                 ) : null}
               </>
             }
           />
 
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <dl
+            className={cn(
+              "grid grid-cols-2 gap-3 md:grid-cols-3",
+              caps?.checkpoint ? "xl:grid-cols-5" : "xl:grid-cols-4",
+            )}
+          >
             {[
               [
                 "Latest",
@@ -327,7 +343,7 @@ function SchemaPage() {
               ],
               ["Id", data.schema.latest_id ? String(data.schema.latest_id) : "—"],
               ["Compatibility", modeLabel(data.schema.compatibility, data.schema.read_only)],
-              ["Checkpoint", `Version ${data.schema.checkpoint}`],
+              ...(caps?.checkpoint ? [["Checkpoint", `Version ${data.schema.checkpoint}`]] : []),
               [
                 "Read by",
                 `${data.used_by.length} pipeline node${data.used_by.length === 1 ? "" : "s"}`,
@@ -357,8 +373,8 @@ function SchemaPage() {
                 columns={columns}
                 rowKey={(v) => v.id}
                 empty={<p className="text-center text-sm text-muted-foreground">No versions.</p>}
-                footer={`${data.schema.versions} version${data.schema.versions === 1 ? "" : "s"}${data.schema.failed ? ` · ${data.schema.failed} refused attempt${data.schema.failed === 1 ? "" : "s"}, kept with why` : ""}`}
-                actionsWidth={own ? "13rem" : "8rem"}
+                footer={`${data.schema.versions} version${data.schema.versions === 1 ? "" : "s"}${data.schema.failed ? ` · ${data.schema.failed} refused attempt${data.schema.failed === 1 ? "" : "s"}, kept with why` : ""}${data.versions_read ? ` · the newest ${data.versions_read} shown` : ""}`}
+                actionsWidth={caps?.metadata || caps?.deletes ? "13rem" : "8rem"}
                 actions={(v) => (
                   <div className="flex justify-end gap-0.5">
                     <Button
@@ -379,7 +395,7 @@ function SchemaPage() {
                     >
                       <GitCompareArrows className="h-4 w-4" />
                     </Button>
-                    {own && v.status === "available" ? (
+                    {caps?.metadata && v.status === "available" ? (
                       <Button
                         size="icon"
                         variant="ghost"
@@ -390,7 +406,7 @@ function SchemaPage() {
                         <Tags className="h-4 w-4" />
                       </Button>
                     ) : null}
-                    {own ? (
+                    {caps?.deletes ? (
                       <Button
                         size="icon"
                         variant="ghost"
@@ -650,7 +666,7 @@ function NewVersionPanel({
         onRegistered();
       } else if (register && res.result.outcome === "incompatible") {
         // Kept as a refused attempt: the Versions tab shows it now, not on reload.
-        onRefused();
+        if (data.capabilities.keeps_refused) onRefused();
       } else if (register && res.result.outcome === "existing") {
         toast.info(`That is version ${res.result.version} already; nothing new was kept`);
       }
@@ -663,6 +679,7 @@ function NewVersionPanel({
 
   const stale = result !== null && checkedText !== definition;
   const readOnly = data.schema.read_only;
+  const caps = data.capabilities;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -697,10 +714,22 @@ function NewVersionPanel({
             <GitCompareArrows className="mr-1.5 h-4 w-4" />{" "}
             {showDiff ? "Hide comparison" : `Compare with version ${data.schema.latest_version}`}
           </Button>
-          <Button onClick={() => void run(true)} disabled={busy || !definition.trim() || readOnly}>
-            Register version
-          </Button>
+          {caps.register ? (
+            <Button
+              onClick={() => void run(true)}
+              disabled={busy || !definition.trim() || readOnly}
+            >
+              Register version
+            </Button>
+          ) : null}
         </div>
+        {!caps.register && caps.kind === "connected" ? (
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            This connection only reads: the check asks the registry and keeps nothing. Turn on
+            “Allow changes from here” in the registry&apos;s Edit to register versions from here.
+          </p>
+        ) : null}
         {showDiff && data.latest_definition ? (
           <SideBySide
             before={data.latest_definition}
@@ -715,7 +744,7 @@ function NewVersionPanel({
           onChange={setRefs}
           format={data.schema.format as SchemaFormat}
         />
-        <MetadataField value={metadata} onChange={setMetadata} />
+        {caps.metadata ? <MetadataField value={metadata} onChange={setMetadata} /> : null}
       </div>
       <aside className="space-y-3">
         <div className="rounded-lg border bg-card p-3 text-sm">
@@ -723,11 +752,15 @@ function NewVersionPanel({
             {modeLabel(data.schema.compatibility, data.schema.read_only)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {data.schema.compatibility.endsWith("_TRANSITIVE")
-              ? `Checked against every version from version ${data.schema.checkpoint} (the checkpoint) on.`
-              : data.schema.compatibility === "NONE"
-                ? "Not checked: any definition is kept."
-                : `Checked against the newest version, ${data.schema.latest_version}.`}
+            {caps.kind === "connected"
+              ? data.schema.compatibility === "NONE"
+                ? "The registry does not check it: any definition is kept."
+                : "The registry checks it under this mode, against the versions the mode names."
+              : data.schema.compatibility.endsWith("_TRANSITIVE")
+                ? `Checked against every version from version ${data.schema.checkpoint} (the checkpoint) on.`
+                : data.schema.compatibility === "NONE"
+                  ? "Not checked: any definition is kept."
+                  : `Checked against the newest version, ${data.schema.latest_version}.`}
           </p>
         </div>
         {problem ? (
@@ -738,7 +771,14 @@ function NewVersionPanel({
             {problem}
           </p>
         ) : null}
-        {result ? <CheckResult result={result} stale={stale} registered={registered} /> : null}
+        {result ? (
+          <CheckResult
+            result={result}
+            stale={stale}
+            registered={registered}
+            keepsRefused={caps.keeps_refused}
+          />
+        ) : null}
       </aside>
     </div>
   );
@@ -748,10 +788,13 @@ function CheckResult({
   result,
   stale,
   registered,
+  keepsRefused,
 }: {
   result: VersionCheck;
   stale: boolean;
   registered: boolean;
+  /** Kept here: a refused version is kept with its reasons. A connected registry keeps nothing. */
+  keepsRefused: boolean;
 }) {
   const good = result.outcome === "compatible" || result.outcome === "created";
   const same = result.outcome === "existing";
@@ -804,9 +847,13 @@ function CheckResult({
       ) : null}
       {result.outcome === "incompatible" ? (
         <p className="text-xs text-muted-foreground">
-          {registered
-            ? "Refused, and kept as a refused attempt on the Versions tab with these reasons."
-            : "Registering it would be refused, and the attempt kept on the Versions tab with these reasons."}
+          {!keepsRefused
+            ? registered
+              ? "The registry refused it; nothing was kept."
+              : "Registering it would be refused by the registry."
+            : registered
+              ? "Refused, and kept as a refused attempt on the Versions tab with these reasons."
+              : "Registering it would be refused, and the attempt kept on the Versions tab with these reasons."}
         </p>
       ) : null}
     </div>
@@ -964,26 +1011,36 @@ function SettingsDialog({
 
   const modeChanged =
     (mode === "DISABLED" ? data.schema.compatibility : mode) !== data.schema.compatibility;
+  // A connected registry's schema: its compatibility alone is set from here, in that registry.
+  const connected = data.capabilities.kind === "connected";
 
   const save = async () => {
     if (!tokenRef.current) return;
     setBusy(true);
     try {
       const res = await saveFn({
-        data: {
-          access_token: tokenRef.current,
-          schema_id: data.schema.id,
-          ...(mode === "DISABLED"
-            ? { read_only: true }
-            : { read_only: false, compatibility: mode }),
-          ...(Number(checkpoint) !== data.schema.checkpoint
-            ? { checkpoint: Number(checkpoint) }
-            : {}),
-          description: description.trim(),
-        },
+        data: connected
+          ? {
+              access_token: tokenRef.current,
+              schema_id: data.schema.id,
+              ...(mode !== "DISABLED" ? { compatibility: mode } : {}),
+            }
+          : {
+              access_token: tokenRef.current,
+              schema_id: data.schema.id,
+              ...(mode === "DISABLED"
+                ? { read_only: true }
+                : { read_only: false, compatibility: mode }),
+              ...(Number(checkpoint) !== data.schema.checkpoint
+                ? { checkpoint: Number(checkpoint) }
+                : {}),
+              description: description.trim(),
+            },
       });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`Saved. Checkpoint: version ${res.checkpoint}`);
+      toast.success(
+        connected ? "Saved in the registry" : `Saved. Checkpoint: version ${res.checkpoint}`,
+      );
       onClose();
       onSaved();
     } finally {
@@ -997,42 +1054,52 @@ function SettingsDialog({
         <DialogHeader>
           <DialogTitle>Schema settings</DialogTitle>
           <DialogDescription>
-            A new mode applies to versions registered from now on; the ones kept are not checked
-            again.
+            {connected
+              ? "Set in the connected registry, for versions registered there from now on."
+              : "A new mode applies to versions registered from now on; the ones kept are not checked again."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <CompatibilityField id="ss-mode" value={mode} onChange={setMode} />
-          <div className="space-y-1.5">
-            <Label htmlFor="ss-cp">Checkpoint</Label>
-            <Select value={checkpoint} onValueChange={setCheckpoint}>
-              <SelectTrigger id="ss-cp">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {numbers.map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    Version {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              The &ldquo;all versions&rdquo; modes compare with every version from this one on.
-              {modeChanged && Number(checkpoint) === data.schema.checkpoint
-                ? ` A new mode moves it to the newest version, ${data.schema.latest_version}, unless you pick one here.`
-                : ""}
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ss-desc">Description</Label>
-            <Input
-              id="ss-desc"
-              value={description}
-              maxLength={2000}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
+          <CompatibilityField
+            id="ss-mode"
+            value={mode}
+            onChange={setMode}
+            allowDisabled={!connected}
+          />
+          {connected ? null : (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="ss-cp">Checkpoint</Label>
+                <Select value={checkpoint} onValueChange={setCheckpoint}>
+                  <SelectTrigger id="ss-cp">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {numbers.map((n) => (
+                      <SelectItem key={n} value={String(n)}>
+                        Version {n}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  The &ldquo;all versions&rdquo; modes compare with every version from this one on.
+                  {modeChanged && Number(checkpoint) === data.schema.checkpoint
+                    ? ` A new mode moves it to the newest version, ${data.schema.latest_version}, unless you pick one here.`
+                    : ""}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ss-desc">Description</Label>
+                <Input
+                  id="ss-desc"
+                  value={description}
+                  maxLength={2000}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+            </>
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>

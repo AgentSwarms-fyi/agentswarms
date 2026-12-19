@@ -101,9 +101,11 @@ export type KafkaSourceConfig = {
    */
   registry_url?: string;
   /**
-   * A built-in registry (Data engineering -> Schema Registry), by id, in
-   * place of registry_url. The run reads it through the app with its own
-   * session token, as the pipeline's owner: no egress entry, no secrets.
+   * A registry on the Schema Registry page (Data engineering), by id, in
+   * place of registry_url: one kept here, or one connected there. The run
+   * reads it through the app with its own session token, as the pipeline's
+   * owner: no egress entry, no secrets. A connected registry is asked by the
+   * app, through its connection.
    */
   registry_builtin?: string;
   /** Secret names holding the registry's basic-auth username and password; both empty for none. */
