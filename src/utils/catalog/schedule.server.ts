@@ -18,6 +18,7 @@ import {
   type CatalogSourceRow,
   type CrawlChanges,
 } from "./crawler.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MIN_PROCESS_INTERVAL_MS = 60_000;
 const SOURCES_PER_RUN = 3;
@@ -50,13 +51,16 @@ export async function processDueCatalogCrawls(force = false): Promise<number> {
   processing = true;
   lastProcessed = now;
   try {
-    const { data: due } = await supabaseAdmin
-      .from("catalog_sources")
-      .select("*")
-      .neq("crawl_schedule", "manual")
-      .lte("next_crawl_at", new Date().toISOString())
-      .order("next_crawl_at")
-      .limit(SOURCES_PER_RUN);
+    const { data: due } = await notDeletedOwners(
+      supabaseAdmin
+        .from("catalog_sources")
+        .select("*")
+        .neq("crawl_schedule", "manual")
+        .lte("next_crawl_at", new Date().toISOString())
+        .order("next_crawl_at")
+        .limit(SOURCES_PER_RUN),
+      await deletedOwnerIds(),
+    );
     let ran = 0;
     for (const source of (due ?? []) as CatalogSourceRow[]) {
       // Push the next run out first so a hard failure can't tight-loop.

@@ -40,6 +40,7 @@ import {
   type MlOutcomeSource,
 } from "@/lib/mlEvaluation";
 import { ML_PRIMARY_METRIC } from "./types";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 export type MlEvaluationRow = Database["public"]["Tables"]["ml_evaluations"]["Row"];
 
@@ -318,15 +319,19 @@ export async function runDueEvaluations(): Promise<{ evaluated: number; failed: 
   if (!modelIds.length) return { evaluated: 0, failed: 0 };
   const sweepSize = await perSweep();
 
-  const { data: candidates } = await supabaseAdmin
-    .from("ml_predictions")
-    .select("id, model_id, user_id, created_at")
-    .in("model_id", modelIds)
-    .eq("kind", "batch")
-    .eq("status", "succeeded")
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(sweepSize * 4);
+  // A deleted account's predictions are not evaluated on its behalf.
+  const { data: candidates } = await notDeletedOwners(
+    supabaseAdmin
+      .from("ml_predictions")
+      .select("id, model_id, user_id, created_at")
+      .in("model_id", modelIds)
+      .eq("kind", "batch")
+      .eq("status", "succeeded")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(sweepSize * 4),
+    await deletedOwnerIds(),
+  );
   if (!candidates?.length) return { evaluated: 0, failed: 0 };
 
   const { data: recent } = await supabaseAdmin

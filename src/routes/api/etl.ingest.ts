@@ -15,6 +15,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { envInt, rateLimitedGlobal } from "@/utils/rateLimit.server";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -79,6 +80,10 @@ export const Route = createFileRoute("/api/etl/ingest")({
         ) {
           return json({ error: "Not found" }, 404);
         }
+        // A deleted account's tokens stop while it can still be recovered
+        // (src/utils/accountDeletion.server.ts).
+        const ownerGone = await deletedOwnerRefusal(String(pipeline.user_id));
+        if (ownerGone) return json({ error: ownerGone.error }, ownerGone.status);
 
         if (await rateLimitedGlobal("etl-ingest", envInt("ETL_INGEST_PER_MIN", 600))) {
           return json({ error: "Rate limit exceeded, try again shortly" }, 429);

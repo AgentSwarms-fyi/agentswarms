@@ -35,6 +35,7 @@ import { lakehouseConfig, lakehouseConnection, redactLakehouseSecrets } from "./
 import { applyTablePolicies, loadPolicies, type TablePolicy } from "./policies.server";
 import { presignS3Get, s3DeleteObject, s3ObjectSize, type S3Target } from "./presign.server";
 import { lakeCredentials } from "@/utils/lakehouse/lakeCredentials.server";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 
 // --- Rows ------------------------------------------------------------------------
 
@@ -160,6 +161,16 @@ export async function authenticateShare(request: Request): Promise<ShareAuth> {
     .eq("id", tok.share_id)
     .maybeSingle();
   if (!share) return deny("This share no longer exists");
+  // A deleted account shares nothing while it can still be recovered.
+  const ownerGone = await deletedOwnerRefusal(share.user_id);
+  if (ownerGone)
+    return {
+      ok: false,
+      response:
+        ownerGone.status === 403
+          ? deny(ownerGone.error).response
+          : shareFail(503, "SERVICE_UNAVAILABLE", ownerGone.error),
+    };
   void supabaseAdmin
     .from("lakehouse_share_tokens")
     .update({ last_used_at: new Date().toISOString(), use_count: (tok.use_count ?? 0) + 1 })

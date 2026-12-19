@@ -14,6 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { envInt, rateLimitedGlobal } from "@/utils/rateLimit.server";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -62,6 +63,10 @@ export const Route = createFileRoute("/api/etl/run")({
         ) {
           return json({ error: "Not found" }, 404);
         }
+        // A deleted account's tokens stop while it can still be recovered
+        // (src/utils/accountDeletion.server.ts).
+        const ownerGone = await deletedOwnerRefusal(String(pipeline.user_id));
+        if (ownerGone) return json({ error: ownerGone.error }, ownerGone.status);
         if (!pipeline.is_active) return json({ error: "Pipeline is disabled" }, 409);
 
         // Global limiter: the ceiling is a documented number, so it must hold

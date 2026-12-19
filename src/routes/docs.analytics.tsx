@@ -701,6 +701,12 @@ function AnalyticsDoc() {
             "1 – 3,650 days",
           ],
           [
+            "Deleted accounts",
+            "How long a deleted account is kept so an admin can recover it in Users, with the same email, password and everything it owns, before it is permanently deleted. Meanwhile the sign-in page says it was deleted. A change applies to accounts deleted from then on; 0 deletes at once, with no recovery.",
+            "30 days",
+            "0 – 365 days",
+          ],
+          [
             <C key="b">AUDIT_ARCHIVE_ON_PURGE</C>,
             "Environment variable: the audit-archive lines. Set it to 0, false or no to skip them if you export through the API instead.",
             "on",

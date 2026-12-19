@@ -12,6 +12,7 @@ import {
   startEtlRun,
   type EtlPipelineRow,
 } from "./service.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 /** Fallback only — the effective value comes from Admin -> Developer runtime. */
 const DEFAULT_PIPELINES_PER_SWEEP = 3;
@@ -61,7 +62,7 @@ export async function processDueEtlPipelines(force = false): Promise<number> {
     .limit(perSweep);
   if (!force) query = query.lte("next_run_at", nowIso);
 
-  const { data: due } = await query;
+  const { data: due } = await notDeletedOwners(query, await deletedOwnerIds());
   let started = 0;
   for (const pipeline of (due ?? []) as EtlPipelineRow[]) {
     // The clock advance doubles as a compare-and-set CLAIM: only the sweep
@@ -93,13 +94,16 @@ export async function processDueEtlPipelines(force = false): Promise<number> {
   started += await keepContinuousPipelinesAlive(perSweep);
   // Retry attempts. These are ordinary starts of an existing run row, so the
   // overlap guard, audit trail and logs all see one logical run.
-  const { data: retries } = await supabaseAdmin
-    .from("etl_runs")
-    .select("id, pipeline_id")
-    .eq("status", "retrying")
-    .lte("retry_at", nowIso)
-    .order("retry_at", { ascending: true })
-    .limit(RETRIES_PER_SWEEP);
+  const { data: retries } = await notDeletedOwners(
+    supabaseAdmin
+      .from("etl_runs")
+      .select("id, pipeline_id, user_id")
+      .eq("status", "retrying")
+      .lte("retry_at", nowIso)
+      .order("retry_at", { ascending: true })
+      .limit(RETRIES_PER_SWEEP),
+    await deletedOwnerIds(),
+  );
   for (const r of retries ?? []) {
     const ok = await restartEtlAttempt(r.id);
     if (ok) started++;
@@ -151,13 +155,16 @@ export async function processDueEtlPipelines(force = false): Promise<number> {
  * is restarted too — after a backoff, not every sixty seconds.
  */
 export async function keepContinuousPipelinesAlive(limit: number): Promise<number> {
-  const { data: pipelines } = await supabaseAdmin
-    .from("etl_pipelines")
-    .select("*")
-    .eq("is_active", true)
-    .eq("schedule", CONTINUOUS_SCHEDULE)
-    .order("updated_at", { ascending: true })
-    .limit(Math.max(1, limit));
+  const { data: pipelines } = await notDeletedOwners(
+    supabaseAdmin
+      .from("etl_pipelines")
+      .select("*")
+      .eq("is_active", true)
+      .eq("schedule", CONTINUOUS_SCHEDULE)
+      .order("updated_at", { ascending: true })
+      .limit(Math.max(1, limit)),
+    await deletedOwnerIds(),
+  );
   let started = 0;
   for (const pipeline of (pipelines ?? []) as EtlPipelineRow[]) {
     const { count } = await supabaseAdmin

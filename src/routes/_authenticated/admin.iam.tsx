@@ -10,6 +10,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import {
   Ban,
   BarChart3,
+  RotateCcw,
   Layers,
   Building2,
   Check,
@@ -129,6 +130,8 @@ import {
   iamListSsoProviders,
   iamListUserAttributes,
   iamListUsers,
+  iamPurgeUser,
+  iamRecoverUser,
   iamRemoveGroupMember,
   iamSetUserAttribute,
   iamRevokeSuperadmin,
@@ -191,6 +194,9 @@ function AdminIamPage() {
   const listSso = useServerFn(iamListSsoProviders);
 
   const [users, setUsers] = useState<IamUserRow[] | null>(null);
+  // Days a deleted account stays recoverable (Data retention → Deleted
+  // accounts); 0 deletes at once. Worded into the Delete dialog.
+  const [deletionWindowDays, setDeletionWindowDays] = useState(0);
   const [groups, setGroups] = useState<IamGroupRow[] | null>(null);
   const [rules, setRules] = useState<IamModelRuleRow[] | null>(null);
   const [grants, setGrants] = useState<IamGrantRow[] | null>(null);
@@ -224,6 +230,7 @@ function AdminIamPage() {
         if (!res.ok) return setError(res.error);
         if (!st.ok) return setError(st.error);
         setUsers(u.users);
+        setDeletionWindowDays(u.deletion_window_days);
         setGroups(g.groups);
         setRules(r.rules);
         setGrants(gr.grants);
@@ -359,7 +366,14 @@ function AdminIamPage() {
         </TabsList>
 
         <TabsContent value="users" className="mt-4">
-          <UsersTab token={token!} selfId={user.id} users={users} groups={groups} reload={reload} />
+          <UsersTab
+            token={token!}
+            selfId={user.id}
+            users={users}
+            groups={groups}
+            deletionWindowDays={deletionWindowDays}
+            reload={reload}
+          />
         </TabsContent>
         <TabsContent value="groups" className="mt-4">
           <GroupsTab token={token!} users={users} groups={groups} reload={reload} />
@@ -415,17 +429,21 @@ function UsersTab({
   selfId,
   users,
   groups,
+  deletionWindowDays,
   reload,
 }: {
   token: string;
   selfId: string;
   users: IamUserRow[];
   groups: IamGroupRow[];
+  deletionWindowDays: number;
   reload: () => void;
 }) {
   const createUser = useServerFn(iamCreateUser);
   const setBan = useServerFn(iamSetUserBan);
   const deleteUser = useServerFn(iamDeleteUser);
+  const recoverUser = useServerFn(iamRecoverUser);
+  const purgeUser = useServerFn(iamPurgeUser);
   const grantSuper = useServerFn(iamGrantSuperadmin);
   const revokeSuper = useServerFn(iamRevokeSuperadmin);
   const addMember = useServerFn(iamAddGroupMember);
@@ -441,6 +459,9 @@ function UsersTab({
   const [copied, setCopied] = useState(false);
   const [groupsFor, setGroupsFor] = useState<IamUserRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IamUserRow | null>(null);
+  // A deleted account to delete permanently now, without waiting.
+  const [purgeTarget, setPurgeTarget] = useState<IamUserRow | null>(null);
+  const deletedCount = users.filter((u) => u.deleted).length;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -508,6 +529,13 @@ function UsersTab({
           <UserPlus className="h-3.5 w-3.5" /> Add user
         </Button>
       </div>
+      {deletedCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {deletedCount} deleted {deletedCount === 1 ? "account stays" : "accounts stay"} here until{" "}
+          {deletedCount === 1 ? "its" : "their"} recovery date, then{" "}
+          {deletedCount === 1 ? "is" : "are"} permanently deleted. Recover one from its ⋯ menu.
+        </p>
+      ) : null}
 
       <Card>
         <CardContent className="p-0">
@@ -558,44 +586,65 @@ function UsersTab({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {u.is_superadmin ? (
-                        <Badge className="gap-1 bg-primary/15 text-primary border-primary/30 text-[10px]">
-                          <ShieldCheck className="h-3 w-3" /> Superadmin
-                        </Badge>
-                      ) : null}
-                      {u.banned ? (
+                    {u.deleted ? (
+                      // Deleted but recoverable: what happened and when it ends,
+                      // in place of the badges below (its ban is the deletion's).
+                      <div className="space-y-0.5">
                         <Badge variant="destructive" className="text-[10px]">
-                          Banned
+                          Deleted
                         </Badge>
-                      ) : null}
-                      {u.invite_pending ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          Invite pending
-                        </Badge>
-                      ) : null}
-                      {/* Seat licensing (Admin → Licence): the root admin is free. */}
-                      {u.seat === "root" ? (
-                        <Badge variant="outline" className="text-[10px]" title="Free, never a seat">
-                          Root admin
-                        </Badge>
-                      ) : u.seat === "held" ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          Seat
-                        </Badge>
-                      ) : u.seat === "none" && !u.banned ? (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-muted-foreground"
-                          title="Takes a seat at their next sign-in, if one is free"
-                        >
-                          No seat
-                        </Badge>
-                      ) : null}
-                      {!u.is_superadmin && !u.banned && !u.invite_pending ? (
-                        <span className="text-xs text-muted-foreground">Active</span>
-                      ) : null}
-                    </div>
+                        <div className="text-[11px] leading-snug text-muted-foreground">
+                          {format(new Date(u.deleted.deleted_at), "d MMM yyyy")} by{" "}
+                          {u.deleted.by_self ? "themselves" : (u.deleted.by_email ?? "an admin")}.
+                          <br />
+                          Recoverable until{" "}
+                          {format(new Date(u.deleted.purge_after), "d MMM yyyy, HH:mm")}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {u.is_superadmin ? (
+                          <Badge className="gap-1 bg-primary/15 text-primary border-primary/30 text-[10px]">
+                            <ShieldCheck className="h-3 w-3" /> Superadmin
+                          </Badge>
+                        ) : null}
+                        {u.banned ? (
+                          <Badge variant="destructive" className="text-[10px]">
+                            Banned
+                          </Badge>
+                        ) : null}
+                        {u.invite_pending ? (
+                          <Badge variant="outline" className="text-[10px]">
+                            Invite pending
+                          </Badge>
+                        ) : null}
+                        {/* Seat licensing (Admin → Licence): the root admin is free. */}
+                        {u.seat === "root" ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px]"
+                            title="Free, never a seat"
+                          >
+                            Root admin
+                          </Badge>
+                        ) : u.seat === "held" ? (
+                          <Badge variant="outline" className="text-[10px]">
+                            Seat
+                          </Badge>
+                        ) : u.seat === "none" && !u.banned ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-muted-foreground"
+                            title="Takes a seat at their next sign-in, if one is free"
+                          >
+                            No seat
+                          </Badge>
+                        ) : null}
+                        {!u.is_superadmin && !u.banned && !u.invite_pending ? (
+                          <span className="text-xs text-muted-foreground">Active</span>
+                        ) : null}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {u.last_sign_in_at
@@ -618,67 +667,97 @@ function UsersTab({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuItem onClick={() => setGroupsFor(u)}>
-                          Manage groups
-                        </DropdownMenuItem>
-                        {u.is_superadmin ? (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              act(
-                                () =>
-                                  revokeSuper({
-                                    data: { access_token: token, user_id: u.user_id },
-                                  }),
-                                "Superadmin revoked",
-                              )
-                            }
-                          >
-                            Revoke superadmin
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              act(
-                                () =>
-                                  grantSuper({
-                                    data: { access_token: token, user_id: u.user_id },
-                                  }),
-                                "Superadmin granted",
-                              )
-                            }
-                          >
-                            Make superadmin
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        {u.user_id !== selfId ? (
+                        {u.deleted ? (
+                          // A deleted account offers only these two: anything
+                          // else would act on an account that is not in use.
                           <>
                             <DropdownMenuItem
                               onClick={() =>
                                 act(
                                   () =>
-                                    setBan({
-                                      data: {
-                                        access_token: token,
-                                        user_id: u.user_id,
-                                        banned: !u.banned,
-                                      },
+                                    recoverUser({
+                                      data: { access_token: token, user_id: u.user_id },
                                     }),
-                                  u.banned ? "User unbanned" : "User banned",
+                                  `${u.email ?? "Account"} recovered. Same email and password work again.`,
                                 )
                               }
                             >
-                              <Ban className="h-3.5 w-3.5 mr-2" />
-                              {u.banned ? "Unban user" : "Ban user"}
+                              <RotateCcw className="h-3.5 w-3.5 mr-2" /> Recover account
                             </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => setDeleteTarget(u)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete user
-                            </DropdownMenuItem>
+                            {u.user_id !== selfId ? (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => setPurgeTarget(u)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete permanently now
+                              </DropdownMenuItem>
+                            ) : null}
                           </>
-                        ) : null}
+                        ) : (
+                          <>
+                            <DropdownMenuItem onClick={() => setGroupsFor(u)}>
+                              Manage groups
+                            </DropdownMenuItem>
+                            {u.is_superadmin ? (
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  act(
+                                    () =>
+                                      revokeSuper({
+                                        data: { access_token: token, user_id: u.user_id },
+                                      }),
+                                    "Superadmin revoked",
+                                  )
+                                }
+                              >
+                                Revoke superadmin
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  act(
+                                    () =>
+                                      grantSuper({
+                                        data: { access_token: token, user_id: u.user_id },
+                                      }),
+                                    "Superadmin granted",
+                                  )
+                                }
+                              >
+                                Make superadmin
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            {u.user_id !== selfId ? (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    act(
+                                      () =>
+                                        setBan({
+                                          data: {
+                                            access_token: token,
+                                            user_id: u.user_id,
+                                            banned: !u.banned,
+                                          },
+                                        }),
+                                      u.banned ? "User unbanned" : "User banned",
+                                    )
+                                  }
+                                >
+                                  <Ban className="h-3.5 w-3.5 mr-2" />
+                                  {u.banned ? "Unban user" : "Ban user"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={() => setDeleteTarget(u)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete user
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -849,8 +928,9 @@ function UsersTab({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget?.email}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes the account and everything it owns (agents, swarms, knowledge
-              bases, data tables, traces). This cannot be undone.
+              {deletionWindowDays > 0
+                ? `They are signed out on every device and cannot sign in, and their keys, embeds, links and schedules stop. For ${deletionWindowDays} ${deletionWindowDays === 1 ? "day" : "days"} the account stays here as Deleted and you can recover it, with everything it owns. After that it and everything it owns (agents, swarms, knowledge bases, data tables, traces) are permanently deleted.`
+                : "This permanently deletes the account and everything it owns (agents, swarms, knowledge bases, data tables, traces). This cannot be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -868,6 +948,39 @@ function UsersTab({
               }}
             >
               Delete user
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete a deleted account permanently now */}
+      <AlertDialog open={!!purgeTarget} onOpenChange={(o) => !o && setPurgeTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {purgeTarget?.email} permanently now?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It could be recovered until{" "}
+              {purgeTarget?.deleted
+                ? format(new Date(purgeTarget.deleted.purge_after), "d MMM yyyy")
+                : "its recovery date"}
+              . Deleting it now removes the account and everything it owns (agents, swarms,
+              knowledge bases, data tables, traces) at once, and it can no longer be recovered.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!purgeTarget) return;
+                void act(
+                  () => purgeUser({ data: { access_token: token, user_id: purgeTarget.user_id } }),
+                  "Account permanently deleted",
+                );
+                setPurgeTarget(null);
+              }}
+            >
+              Delete permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

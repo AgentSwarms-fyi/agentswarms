@@ -153,6 +153,36 @@ It manages:
   > `GOTRUE_SAML_PRIVATE_KEY`. The SSO tab detects and explains this if it's
   > not enabled yet.
 
+### Deleting an account, and recovering it
+
+Deleting an account (Admin → IAM → Delete, or the person's own **Delete my
+account**) holds it for the window in **Admin → IAM → Settings → Data
+retention → Deleted accounts** (30 days by default):
+
+- It is banned and its sessions end: every browser still signed in to it signs
+  out within a minute, at once when its tab comes back into view, and as soon
+  as the app is opened, and says "Your account was deleted".
+- Nothing it owns is touched, but nothing acts as it either: its API keys,
+  embeds, published dashboards, Delta Sharing tokens, workflow and ETL trigger
+  tokens, Slack and Teams apps and scheduled work all stop.
+- Admin → IAM lists it as **Deleted**, with when, by whom and until when.
+  **Recover account** gives it back with the same email and password, and
+  everything above works again. **Delete permanently now** does not wait.
+  Ban, Unban and Make superadmin are refused for it, over SCIM too.
+- Signing in with its address says when it was deleted and until when an
+  administrator can recover it. An email tells the person the same, and
+  another when it is recovered, where a mailer is configured.
+
+When the window ends the maintenance pass deletes it for good, with
+everything it owns, and it leaves the list. A window of 0 deletes at once,
+with no recovery. A change to the window applies to accounts deleted from then
+on. SCIM `DELETE /Users/{id}` stays an immediate, permanent delete, since the
+identity provider keeps its own recycle bin; after it, and after any other
+permanent delete, the sign-in page still says the account was deleted for the
+window, from a SHA-256 of the address (never the address). Migrations
+`20270101000000_deleted_account_notice.sql` and
+`20270102000000_account_recovery.sql` add this.
+
 ### Who is asking: a refusal versus a check that failed
 
 Every server function and API route first asks whose token it was handed, through

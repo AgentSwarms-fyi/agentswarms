@@ -439,6 +439,17 @@ async function applyState(
   }
   if (after.active !== before.active) {
     if (!after.active) await assertNotProtected(u.id, "deactivate");
+    // A deleted account is held by its ban until an admin recovers it or its
+    // window ends (src/utils/accountDeletion.server.ts). Reactivating it here
+    // would give a deleted account its sign-in back past Recover.
+    if (after.active) {
+      const { readAccountDeletion } = await import("@/utils/accountDeletion.server");
+      if (await readAccountDeletion(u.id))
+        throw new ScimError(
+          409,
+          "This account was deleted in AgentSwarms. An administrator can recover it in Admin → IAM until its recovery window ends.",
+        );
+    }
     authPatch.ban_duration = after.active ? "none" : BAN_DURATION;
     changes.active = after.active;
   }
