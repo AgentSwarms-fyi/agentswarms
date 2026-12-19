@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/notebook/runtime/result")({
         // The batch runner scrubs what it posts with the values it was handed
         // (R292), and appendPartialLogs scrubs again with the current ones.
         if (body.partial) {
-          const { data: session } = await supabaseAdmin
+          const { data: session, error: lookupError } = await supabaseAdmin
             .from("notebook_runtime_sessions")
             .select("etl_run_id, inputs")
             .eq("id", claims.sid)
@@ -59,6 +59,15 @@ export const Route = createFileRoute("/api/notebook/runtime/result")({
           // Quarantined messages are answered, not acknowledged blindly: the
           // sandbox stops its run unless they were kept, so none is lost.
           if (body.quarantine !== undefined) {
+            // A lookup that failed is not "no such run": answer 503 with the
+            // reason, so the run's error says the platform could not be reached
+            // rather than that the run is not a pipeline run.
+            if (lookupError) {
+              return json(503, {
+                ok: false,
+                error: `The run could not be looked up: ${lookupError.message}`,
+              });
+            }
             if (!session?.etl_run_id) {
               return json(404, { ok: false, error: "This session is not a pipeline run." });
             }

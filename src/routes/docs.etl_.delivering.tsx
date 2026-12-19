@@ -188,7 +188,7 @@ function EtlDeliveringPage() {
           },
           {
             title: "Schema drift is caught before the load",
-            body: "Targets can evolve silently (default), warn, or fail on drift. Strict targets compare the incoming frame against last run's stored shape and abort before writing — the error names exactly which columns were added, removed or retyped.",
+            body: "Targets can evolve silently (default), warn, or fail on drift. Strict targets compare the incoming frame against last run's stored shape and abort before writing — the error names exactly which columns were added, removed or retyped. Under evolve and warn, a new column reaches a lakehouse table: it is added, nullable, in the same transaction as the rows, and the rows already there read NULL in it.",
           },
           {
             title: "Quality gates keep bad rows out",

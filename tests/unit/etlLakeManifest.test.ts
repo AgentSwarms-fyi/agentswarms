@@ -42,12 +42,35 @@ describe("an ETL run's lakehouse manifest", () => {
       s2: { label: "s2", sql: "SELECT 1 AS x" },
       s3: { label: "s3", sql: 'SELECT * FROM "sales"."refunds"' },
     });
+    const w = { addColumns: true };
     expect(m.writes).toEqual({
-      t1: { label: "t1", schema: "mine", table: "out", mode: "append", primaryKey: [] },
-      t2: { label: "t2", schema: "mine", table: "keyed", mode: "upsert", primaryKey: ["id"] },
-      t3: { label: "t3", schema: "mine", table: "snap", mode: "replace", primaryKey: [] },
+      t1: { label: "t1", schema: "mine", table: "out", mode: "append", primaryKey: [], ...w },
+      t2: { label: "t2", schema: "mine", table: "keyed", mode: "upsert", primaryKey: ["id"], ...w },
+      t3: { label: "t3", schema: "mine", table: "snap", mode: "replace", primaryKey: [], ...w },
     });
     expect(m.cursors).toBeUndefined();
+  });
+
+  it("adds new columns for an evolve or warn target, never for a strict one", () => {
+    const policy = (schema_policy?: string) =>
+      etlLakeManifest(
+        { id: "p1", schedule: "manual" },
+        {
+          nodes: [
+            tgt("t", {
+              type: "lakehouse",
+              schema: "mine",
+              table: "out",
+              write_mode: "append",
+              schema_policy,
+            }),
+          ],
+        },
+      )!.writes.t!.addColumns;
+    expect(policy(undefined)).toBe(true);
+    expect(policy("evolve")).toBe(true);
+    expect(policy("warn")).toBe(true);
+    expect(policy("strict")).toBe(false);
   });
 
   it("gives a preview no loads", () => {

@@ -130,9 +130,27 @@ export const TRIGGER_LABEL: Record<RunTrigger, string> = {
   change_feed: "On new rows in a change feed",
 };
 
+/** A line where Python names the exception: "RuntimeError: …", "pkg.SomeError: …". */
+const EXCEPTION_LINE_RE = /^[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Warning)\b:?/;
+
 /**
- * A failure in one line a person can read: the last line of a traceback
- * (where Python puts the exception), without terminal colours, cut at 200.
+ * The line of a traceback that says why: the last one naming an exception,
+ * else the last line. Not simply the last line: an engine's message can run
+ * on after it, and the end of `RuntimeError: lakehouse: Binder Error: Table
+ * "shop_orders" does not have a column with name "coupon"` is the hint
+ * `Did you mean: "customer"`, which was all the run list showed (found in
+ * the schema registry's UI test, 2026-12-19).
+ */
+export function exceptionLine(lines: readonly string[]): string | undefined {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (EXCEPTION_LINE_RE.test(lines[i]!)) return lines[i];
+  }
+  return lines[lines.length - 1];
+}
+
+/**
+ * A failure in one line a person can read: a traceback's exception line
+ * (exceptionLine), without terminal colours, cut at 200.
  */
 export function oneLineError(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -144,7 +162,7 @@ export function oneLineError(raw: string | null | undefined): string | null {
     .filter(Boolean);
   if (!lines.length) return null;
   const tb = lines.findIndex((l) => l.startsWith("Traceback (most recent call last)"));
-  const line = tb >= 0 ? lines[lines.length - 1] : lines[0];
+  const line = tb >= 0 ? exceptionLine(lines.slice(tb + 1))! : lines[0];
   const one = line.replace(/\s+/g, " ");
   return one.length > 200 ? `${one.slice(0, 199)}…` : one;
 }

@@ -546,8 +546,10 @@ fails its JSON Schema, or, on a JSON node, bytes that are not UTF-8 JSON.
 | **Keep as text in a value column**         | The message becomes a row with one `value` column. How every node behaved before there was a choice, and still how a node saved before it behaves. |
 
 Set-aside messages are posted to the platform **before** the run loads
-anything. If that post fails the run stops, so the position never moves past
-a message kept nowhere; one message is kept once however often it is read,
+anything. A post the platform could not take for a moment (a 5xx answer, or no
+answer) is tried twice more, two and four seconds apart; a refusal is not. If
+it still fails the run stops with the platform's reason, so the position never
+moves past a message kept nowhere; one message is kept once however often it is read,
 because the quarantine holds one row per pipeline, node and position
 (`p<partition>@<offset>`, `<shard>@<sequence>`, or the Pub/Sub message id).
 A set-aside message still moves the position past it, and counts toward
@@ -962,6 +964,17 @@ load**: added columns, removed columns, retyped columns.
   written yet.
 - `warn` prints the same message as a `[schema] WARN` log line and loads anyway,
   updating the stored baseline, and tells the owner (the **data issues** alert).
+
+**A new column reaches a lakehouse table.** Under `evolve` and `warn`, a load
+that brings a column its table lacks adds it first, as a nullable column of the
+type it was staged as, in the same transaction as the rows; the rows already
+there read NULL in it. Until 2026-12-19 such a load failed with `Table "…" does
+not have a column with name "…"`, so a topic whose registry schema gained an
+optional field stopped its pipeline. Under `strict` the run stopped before the
+load, and a write from a notebook (`lake.write`) still refuses a column the
+table does not have. A nested type is written from the engine's own
+description of it, every field name quoted; a column the engine cannot name
+plainly fails the load and says to add it to the table first.
 
 **An empty batch is neither checked nor recorded.** A quiet stream run's frame
 is its `_stream_*` columns alone. Until 2026-12-19 it was checked like any

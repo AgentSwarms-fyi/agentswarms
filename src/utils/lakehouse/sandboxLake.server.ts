@@ -27,7 +27,7 @@
 // written by the engine under it.
 import { randomUUID } from "node:crypto";
 
-import type { DuckDBConnection } from "@duckdb/node-api";
+import { DuckDBTypeId, type DuckDBConnection, type DuckDBType } from "@duckdb/node-api";
 
 import { auditEvent } from "@/utils/audit.server";
 import {
@@ -97,6 +97,13 @@ export type LakeWrite = {
   table: string;
   mode: LakeWriteMode;
   primaryKey: string[];
+  /**
+   * Add the columns a load brings that the table lacks, before it lands: a
+   * pipeline target's "evolve" and "warn" policies, which load whatever
+   * arrives. Unset (a notebook's write, a "strict" target, a session started
+   * before 2026-12-19), a new column fails the load as it did before.
+   */
+  addColumns?: boolean;
 };
 /** What one sandbox session may do in the lake, fixed when its environment is resolved. */
 export type LakeManifest = {
@@ -479,14 +486,25 @@ async function writeRefusal(
   return sheetOwnedRefusal([{ schema: w.schema, table: w.table }]);
 }
 
-function loadStatements(w: LakeWrite, src: string, rows: number): string[] {
+/**
+ * One load's statements: `create` makes the table when there is none yet, and
+ * `load` puts the rows in. Columns the table lacks are added between the two
+ * (addedColumns), so the table they are compared with always exists.
+ */
+function loadStatements(
+  w: LakeWrite,
+  src: string,
+  rows: number,
+): { create: string | null; load: string[] } {
   const fq = `${qi(w.schema)}.${qi(w.table)}`;
-  if (w.mode === "replace") return [`CREATE OR REPLACE TABLE ${fq} AS SELECT * FROM ${src}`];
+  if (w.mode === "replace") {
+    return { create: null, load: [`CREATE OR REPLACE TABLE ${fq} AS SELECT * FROM ${src}`] };
+  }
   // An empty batch loads nothing and must not shape the table.
-  if (!rows) return [];
+  if (!rows) return { create: null, load: [] };
   const create = `CREATE TABLE IF NOT EXISTS ${fq} AS SELECT * FROM ${src} WHERE false`;
   const insert = `INSERT INTO ${fq} BY NAME SELECT * FROM ${src}`;
-  if (w.mode === "append") return [create, insert];
+  if (w.mode === "append") return { create, load: [insert] };
   if (!w.primaryKey.length) throw new Error(`Target "${w.label}": an upsert needs a primary key`);
   const keys = w.primaryKey.map(qi).join(", ");
   // The incoming keys are QUALIFIED. Bare, a key column the rows lack binds
@@ -494,11 +512,99 @@ function loadStatements(w: LakeWrite, src: string, rows: number): string[] {
   // the DELETE matches every row (found building the gateway: a merge whose
   // frame had lost its key emptied the table). Qualified, it fails to bind.
   const incoming = w.primaryKey.map((k) => `_in.${qi(k)}`).join(", ");
-  return [
+  return {
     create,
-    `DELETE FROM ${fq} WHERE (${keys}) IN (SELECT ${incoming} FROM ${src} AS _in)`,
-    insert,
-  ];
+    load: [`DELETE FROM ${fq} WHERE (${keys}) IN (SELECT ${incoming} FROM ${src} AS _in)`, insert],
+  };
+}
+
+/** Scalar type names as the engine prints them: words, digits, underscores and spaces only. */
+const PLAIN_TYPE_RE = /^[A-Z][A-Z0-9_]*(?: [A-Z][A-Z0-9_]*)*$/;
+
+/**
+ * A column type as DDL, rebuilt from the engine's own description of it.
+ *
+ * The type comes from Parquet the sandbox wrote, so a STRUCT's field names and
+ * an ENUM's values are the sandbox's text. The engine's printed form of a
+ * nested type is not quoted for DDL, so it is never pasted in: names are
+ * quoted here, an ENUM lands as VARCHAR, and anything else must be a plain
+ * type name.
+ */
+export function columnTypeSql(t: DuckDBType): string {
+  switch (t.typeId) {
+    case DuckDBTypeId.DECIMAL: {
+      const d = t as unknown as { width: number; scale: number };
+      return `DECIMAL(${Math.trunc(Number(d.width))}, ${Math.trunc(Number(d.scale))})`;
+    }
+    case DuckDBTypeId.LIST:
+      return `${columnTypeSql((t as unknown as { valueType: DuckDBType }).valueType)}[]`;
+    case DuckDBTypeId.ARRAY: {
+      const a = t as unknown as { valueType: DuckDBType; length: number };
+      return `${columnTypeSql(a.valueType)}[${Math.trunc(Number(a.length))}]`;
+    }
+    case DuckDBTypeId.MAP: {
+      const m = t as unknown as { keyType: DuckDBType; valueType: DuckDBType };
+      return `MAP(${columnTypeSql(m.keyType)}, ${columnTypeSql(m.valueType)})`;
+    }
+    case DuckDBTypeId.STRUCT: {
+      const s = t as unknown as {
+        entryNames: readonly string[];
+        entryTypes: readonly DuckDBType[];
+      };
+      const fields = s.entryNames.map((n, i) => `${qi(n)} ${columnTypeSql(s.entryTypes[i]!)}`);
+      return `STRUCT(${fields.join(", ")})`;
+    }
+    case DuckDBTypeId.UNION: {
+      const u = t as unknown as {
+        memberTags: readonly string[];
+        memberTypes: readonly DuckDBType[];
+      };
+      const members = u.memberTags.map((n, i) => `${qi(n)} ${columnTypeSql(u.memberTypes[i]!)}`);
+      return `UNION(${members.join(", ")})`;
+    }
+    // An ENUM's values are the sandbox's text; a column of nothing but NULLs
+    // has no type yet. Both land as text, which any later batch can fill.
+    case DuckDBTypeId.ENUM:
+    case DuckDBTypeId.SQLNULL:
+      return "VARCHAR";
+    default: {
+      const name = String(t.toString()).toUpperCase();
+      if (!PLAIN_TYPE_RE.test(name))
+        throw new Error(`a column type the lakehouse cannot add: ${name}`);
+      return name;
+    }
+  }
+}
+
+/**
+ * The columns a load brings that its table does not have, as ALTER TABLE
+ * statements, in the order the load has them. Names compare as the engine
+ * compares them, without case. A stream whose registry schema gained an
+ * optional field failed here with `Table "…" does not have a column with name
+ * "coupon"`, under the "evolve" policy that promises to load whatever arrives
+ * (found in the schema registry's UI test, 2026-12-19).
+ */
+async function addedColumns(c: DuckDBConnection, w: LakeWrite, src: string): Promise<string[]> {
+  const fq = `${qi(w.schema)}.${qi(w.table)}`;
+  const have = new Set(
+    (await c.run(`SELECT * FROM ${fq} LIMIT 0`)).columnNames().map((n) => n.toLowerCase()),
+  );
+  const staged = await c.run(`SELECT * FROM ${src} LIMIT 0`);
+  const types = staged.columnTypes();
+  const out: string[] = [];
+  for (const [i, name] of staged.columnNames().entries()) {
+    if (have.has(name.toLowerCase())) continue;
+    let type: string;
+    try {
+      type = columnTypeSql(types[i]!);
+    } catch (e) {
+      throw new Error(
+        `Target "${w.label}": the rows bring a new column "${name}", and ${(e as Error).message}; add it to the table first`,
+      );
+    }
+    out.push(`ALTER TABLE ${fq} ADD COLUMN ${qi(name)} ${type}`);
+  }
+  return out;
 }
 
 /** At most this many document columns per load; more is not a frame, it is a mistake. */
@@ -657,7 +763,14 @@ export async function lakeCommit(args: {
         await c.run("BEGIN TRANSACTION");
         try {
           for (const [i, p] of plan.entries()) {
-            for (const s of loadStatements(p.w, sources[i]!, counted[i]!.rows)) await c.run(s);
+            const s = loadStatements(p.w, sources[i]!, counted[i]!.rows);
+            if (s.create) {
+              await c.run(s.create);
+              if (p.w.addColumns) {
+                for (const add of await addedColumns(c, p.w, sources[i]!)) await c.run(add);
+              }
+            }
+            for (const stmt of s.load) await c.run(stmt);
           }
           if (cursorEntries.length && args.manifest.cursors) {
             await c.run('CREATE SCHEMA IF NOT EXISTS "_agentswarms"');

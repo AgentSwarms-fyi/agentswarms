@@ -1511,9 +1511,12 @@ async function failOrRetry(
     detail: { run_id: runId, attempts: run.attempt, error: errorMessage.slice(0, 500) },
   });
   if (etlAlertPolicy(pipeline).on_failure) {
+    // The reason, not the traceback's first line: a run that failed in Python
+    // read "Traceback (most recent call last): File …" in the bell.
+    const { errorLead } = await import("@/lib/mlConsole");
     void notifyUser(pipeline.user_id, {
       title: `Pipeline "${pipeline.name}" failed`,
-      body: `${errorMessage.slice(0, 450)} (after ${run.attempt} attempt${run.attempt > 1 ? "s" : ""})`,
+      body: `${errorLead(errorMessage, 450)} (after ${run.attempt} attempt${run.attempt > 1 ? "s" : ""})`,
       link: "/etl",
     }).catch(() => {});
   }

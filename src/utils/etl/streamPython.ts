@@ -77,21 +77,38 @@ class _StreamBad:
             print('[etl] stream: ' + str(self.count) + ' message(s) cannot be read and would be quarantined; the first, '
                   + self.rows[0]['position'] + ': ' + self.rows[0]['reason'])
             return
+        import time as _time
         import httpx as _hx
         for i in range(0, len(self.rows), 100):
-            r = _hx.post(
-                os.environ['AGENTSWARMS_ORIGIN'].rstrip('/') + '/api/notebook/runtime/result',
-                json={'partial': True, 'quarantine': {'node': self.node, 'rows': self.rows[i:i + 100]}},
-                headers={'Authorization': 'Bearer ' + os.environ.get('AGENTSWARMS_TOKEN', '')},
-                timeout=60,
-            )
-            ok = False
-            try:
-                ok = r.status_code == 200 and bool((r.json() or {}).get('quarantine_ok'))
-            except Exception:
-                ok = False
-            if not ok:
-                raise RuntimeError('[stream] the quarantined messages could not be recorded (HTTP ' + str(r.status_code)
+            # A platform that cannot be reached for a moment is tried again;
+            # a refusal (4xx) is not, and either way the run stops rather
+            # than load past messages that were not kept.
+            why = ''
+            for attempt in range(3):
+                if attempt:
+                    _time.sleep(2 * attempt)
+                try:
+                    r = _hx.post(
+                        os.environ['AGENTSWARMS_ORIGIN'].rstrip('/') + '/api/notebook/runtime/result',
+                        json={'partial': True, 'quarantine': {'node': self.node, 'rows': self.rows[i:i + 100]}},
+                        headers={'Authorization': 'Bearer ' + os.environ.get('AGENTSWARMS_TOKEN', '')},
+                        timeout=60,
+                    )
+                except _hx.HTTPError as e:
+                    why = type(e).__name__
+                    continue
+                try:
+                    answer = r.json() or {}
+                except Exception:
+                    answer = {}
+                if r.status_code == 200 and answer.get('quarantine_ok'):
+                    why = ''
+                    break
+                why = 'HTTP ' + str(r.status_code) + (': ' + str(answer['error'])[:300] if answer.get('error') else '')
+                if r.status_code < 500:
+                    break
+            if why:
+                raise RuntimeError('[stream] the quarantined messages could not be recorded (' + why
                                    + '), so the run stops and the next one reads them again')
         kept = '' if len(self.rows) == self.count else ' (' + str(len(self.rows)) + ' kept, the rest counted)'
         print('[etl] stream: ' + str(self.count) + ' message(s) quarantined' + kept)

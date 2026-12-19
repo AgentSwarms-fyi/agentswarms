@@ -43,6 +43,7 @@ export function etlLakeManifest(
                 table?: string;
                 write_mode?: string;
                 primary_key?: string[];
+                schema_policy?: string;
               };
               return [
                 n.id,
@@ -57,6 +58,9 @@ export function etlLakeManifest(
                         ? ("replace" as const)
                         : ("append" as const),
                   primaryKey: c.primary_key ?? [],
+                  // "evolve" (the default) and "warn" load whatever arrives,
+                  // a new column included; "strict" stopped the run before this.
+                  addColumns: c.schema_policy !== "strict",
                 },
               ];
             }),

@@ -14,6 +14,7 @@ import {
   mergeRuns,
   normalizeStatus,
   normalizeTrigger,
+  exceptionLine,
   oneLineError,
   RUN_KINDS,
   runCounts,
@@ -76,6 +77,23 @@ describe("a failure in one line", () => {
       "PermissionError: Forbidden",
     ].join("\n");
     expect(oneLineError(tb)).toBe("PermissionError: Forbidden");
+  });
+
+  it("names the exception, not the hint the engine printed after it", () => {
+    // The schema registry's UI test, 2026-12-19: the run list read only
+    // `Did you mean: "customer"`.
+    const tb = [
+      "Traceback (most recent call last):",
+      '  File "<notebook>", line 66, in _lake_call',
+      'RuntimeError: lakehouse: Binder Error: Table "shop_orders" does not have a column with name "coupon"',
+      "",
+      'Did you mean: "customer"',
+    ].join("\n");
+    expect(oneLineError(tb)).toBe(
+      'RuntimeError: lakehouse: Binder Error: Table "shop_orders" does not have a column with name "coupon"',
+    );
+    expect(exceptionLine(["a", "b"])).toBe("b");
+    expect(exceptionLine(["KeyError: 'x'", "note"])).toBe("KeyError: 'x'");
   });
 
   it("drops terminal colours, joins spaces, and cuts a long line", () => {

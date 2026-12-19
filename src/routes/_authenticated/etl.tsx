@@ -26,6 +26,7 @@ import { downloadBlob } from "@/lib/docGen/build";
 import { useServerFn } from "@tanstack/react-start";
 
 import { chainTargetsOf, describeChain } from "@/lib/etlChain";
+import { exceptionLine } from "@/lib/runs";
 import { placeNode, shouldChain } from "@/lib/etlGraphEdit";
 import { CANVAS_MIN_ZOOM } from "@/lib/swarmLayout";
 import CodeMirror from "@uiw/react-codemirror";
@@ -3877,12 +3878,13 @@ function CodeBuilder({
 // ── Runs tab ────────────────────────────────────────────────────────────────
 
 /** The line worth reading first: a traceback's LAST line names the error. */
+/** The line of a run's error that says why: a traceback's exception line, else the last. */
 function lastErrorLine(err: string): string {
   const lines = err
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-  return lines[lines.length - 1] ?? err;
+  return exceptionLine(lines) ?? err;
 }
 
 function RunsTab({

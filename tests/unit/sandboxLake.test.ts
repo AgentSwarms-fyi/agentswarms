@@ -8,7 +8,18 @@
 // to a local directory instead of the bucket, and the owners' policies come
 // from a stubbed policy table. What a read returns is read back from the
 // Parquet the app wrote; what a commit did is read back from the tables.
-import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
+import {
+  DuckDBDecimalType,
+  DuckDBEnumType,
+  DuckDBInstance,
+  DuckDBListType,
+  DuckDBMapType,
+  DuckDBStructType,
+  DuckDBTypeId,
+  TIMESTAMPTZ,
+  VARCHAR,
+  type DuckDBConnection,
+} from "@duckdb/node-api";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -684,6 +695,154 @@ describe("a commit", () => {
       /Not a staging batch/,
     );
     expect(await q("SELECT count(*) FROM sales.orders")).toEqual([[3n]]);
+  });
+});
+
+// Found in the schema registry's UI test (2026-12-19): a topic whose schema
+// gained an optional field failed its load with `Table "shop_orders" does not
+// have a column with name "coupon"`, under the "evolve" policy that promises
+// to load whatever arrives.
+describe("a load that brings columns its table lacks", () => {
+  const evolving = (addColumns: boolean | undefined) => {
+    const m = manifest();
+    return {
+      ...m,
+      writes: {
+        e_append: { ...m.writes.t_append, table: "evolve_out", addColumns },
+        e_upsert: { ...m.writes.t_upsert, table: "evolve_keyed", addColumns },
+      },
+    };
+  };
+  const commitTo = async (m: ReturnType<typeof evolving>, id: string, select: string) =>
+    lake.lakeCommit({
+      userId: READER,
+      sessionId: SID,
+      manifest: m,
+      loads: [await stage(id, select, m)],
+      via: "test",
+      io,
+    });
+  const columns = async (table: string) =>
+    q(
+      `SELECT column_name, data_type FROM information_schema.columns
+       WHERE table_schema = 'mine' AND table_name = '${table}' ORDER BY ordinal_position`,
+    );
+
+  it("adds them, typed as staged, before an append; the older rows read NULL", async () => {
+    const m = evolving(true);
+    await commitTo(m, "e_append", "SELECT 1 AS id, 'a' AS v");
+    await commitTo(
+      m,
+      "e_append",
+      `SELECT 2 AS id, 'b' AS v, 'WINTER' AS coupon,
+              {'currency': 'EUR', 'odd "name"': 5} AS total, [1, 2] AS tags`,
+    );
+    expect(await columns("evolve_out")).toEqual([
+      ["id", "INTEGER"],
+      ["v", "VARCHAR"],
+      ["coupon", "VARCHAR"],
+      ["total", 'STRUCT(currency VARCHAR, "odd ""name""" INTEGER)'],
+      ["tags", "INTEGER[]"],
+    ]);
+    expect(await q("SELECT id, coupon, total.currency FROM mine.evolve_out ORDER BY id")).toEqual([
+      [1, null, null],
+      [2, "WINTER", "EUR"],
+    ]);
+  });
+
+  it("adds them before a merge too, and leaves a column the rows lack alone", async () => {
+    const m = evolving(true);
+    await commitTo(m, "e_upsert", "SELECT * FROM (VALUES (1, 'x'), (2, 'y')) t(id, v)");
+    await commitTo(m, "e_upsert", "SELECT 2 AS id, 'Y2' AS note");
+    expect(await q("SELECT id, v, note FROM mine.evolve_keyed ORDER BY id")).toEqual([
+      [1, "x", null],
+      [2, null, "Y2"],
+    ]);
+  });
+
+  it("fails as before when the write does not ask for it, a strict target's or a notebook's", async () => {
+    const m = evolving(undefined);
+    await expect(
+      commitTo(m, "e_append", "SELECT 3 AS id, 'c' AS v, 'SPRING' AS promo"),
+    ).rejects.toThrow(/does not have a column with name "promo"/);
+    expect((await columns("evolve_out")).map((c) => c[0])).not.toContain("promo");
+  });
+
+  it("writes a nested type from the engine's description, every name quoted", () => {
+    // A name that would end the type and start a statement if pasted in.
+    const struct = new DuckDBStructType(
+      ['x" INTEGER); DROP TABLE mine.out; --', "ok"],
+      [VARCHAR, new DuckDBListType(new DuckDBDecimalType(18, 3))],
+    );
+    expect(lake.columnTypeSql(struct)).toBe(
+      'STRUCT("x"" INTEGER); DROP TABLE mine.out; --" VARCHAR, "ok" DECIMAL(18, 3)[])',
+    );
+    expect(lake.columnTypeSql(new DuckDBEnumType(["a'); --"], DuckDBTypeId.UTINYINT))).toBe(
+      "VARCHAR",
+    );
+    expect(lake.columnTypeSql(new DuckDBMapType(VARCHAR, TIMESTAMPTZ))).toBe(
+      "MAP(VARCHAR, TIMESTAMP WITH TIME ZONE)",
+    );
+  });
+
+  // The lakehouse is a DuckLake, which refuses SQL plain tables allow: the
+  // same loads, on one, with the ALTERs inside the load's transaction.
+  describe("on a real DuckLake", () => {
+    let lakeInst: DuckDBInstance;
+    let lakeDir: string;
+    const plain = () => db.engine;
+    let before: ReturnType<typeof plain>;
+    const onLake = async (sql: string) => {
+      const c = await lakeInst.connect();
+      try {
+        await c.run("USE lake");
+        return await (await c.run(sql)).getRows();
+      } finally {
+        c.closeSync();
+      }
+    };
+    beforeAll(async () => {
+      before = db.engine;
+      lakeDir = mkdtempSync(path.join(tmpdir(), "evolve-lake-")).replace(/\\/g, "/");
+      lakeInst = await DuckDBInstance.create(":memory:");
+      const c = await lakeInst.connect();
+      await c.run(
+        `LOAD ducklake; ATTACH 'ducklake:${lakeDir}/cat.ducklake' AS lake (DATA_PATH '${lakeDir}/data');
+         USE lake; CREATE SCHEMA mine;`,
+      );
+      c.closeSync();
+      db.engine = async () => {
+        const conn = await lakeInst.connect();
+        await conn.run("USE lake");
+        return conn as DuckDBConnection;
+      };
+    });
+    afterAll(() => {
+      db.engine = before;
+      rmSync(lakeDir, { recursive: true, force: true });
+    });
+
+    it("adds the new columns and loads the rows, append and merge alike", async () => {
+      const m = evolving(true);
+      await commitTo(m, "e_append", "SELECT 1 AS id, 'a' AS v");
+      await commitTo(
+        m,
+        "e_append",
+        `SELECT 2 AS id, 'b' AS v, 'WINTER' AS coupon, {'currency': 'EUR', 'cents': 5} AS total`,
+      );
+      expect(
+        await onLake("SELECT id, coupon, total.cents FROM mine.evolve_out ORDER BY id"),
+      ).toEqual([
+        [1, null, null],
+        [2, "WINTER", 5],
+      ]);
+      await commitTo(m, "e_upsert", "SELECT * FROM (VALUES (1, 'x'), (2, 'y')) t(id, v)");
+      await commitTo(m, "e_upsert", "SELECT 2 AS id, 'Y2' AS note");
+      expect(await onLake("SELECT id, v, note FROM mine.evolve_keyed ORDER BY id")).toEqual([
+        [1, "x", null],
+        [2, null, "Y2"],
+      ]);
+    });
   });
 });
 

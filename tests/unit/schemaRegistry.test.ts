@@ -488,6 +488,58 @@ describe("the decoders, run", () => {
       expect(out).toContain("would be quarantined; the first, p0@3");
     },
   );
+
+  it(
+    "posting the quarantine: tried again when the platform answers 5xx, not when it refuses, and the reason is the run's error",
+    { timeout: pythonTimeoutMs(RUNNER) },
+    async () => {
+      if (!RUNNER) return;
+      const out = await runPython(
+        RUNNER,
+        program(
+          [
+            "import json, threading",
+            "from http.server import BaseHTTPRequestHandler, HTTPServer",
+            "ANSWERS, POSTS = [], []",
+            "class H(BaseHTTPRequestHandler):",
+            "    def do_POST(self):",
+            "        self.rfile.read(int(self.headers['Content-Length']))",
+            "        code, body = ANSWERS.pop(0)",
+            "        POSTS.append(code)",
+            "        out = json.dumps(body).encode()",
+            "        self.send_response(code); self.send_header('Content-Type', 'application/json')",
+            "        self.send_header('Content-Length', str(len(out))); self.end_headers(); self.wfile.write(out)",
+            "    def log_message(self, *a):",
+            "        pass",
+            "srv = HTTPServer(('127.0.0.1', 0), H)",
+            "threading.Thread(target=srv.serve_forever, daemon=True).start()",
+            "os.environ['AGENTSWARMS_ORIGIN'] = 'http://127.0.0.1:' + str(srv.server_address[1])",
+            "os.environ['AGENTSWARMS_TOKEN'] = 'run-token'",
+            "os.environ.pop('AGENTSWARMS_ETL_PREVIEW', None)",
+            "err = _Unreadable('not in the schema registry format', None)",
+            "def attempt(answers):",
+            "    ANSWERS[:] = answers; POSTS.clear()",
+            "    q = _StreamBad('n1', 'quarantine', 'orders')",
+            "    q.take(err, 'p0@1', b'x', None, 0)",
+            "    try:",
+            "        q.flush(); return 'KEPT ' + str(POSTS)",
+            "    except RuntimeError as e:",
+            "        return 'STOPPED ' + str(POSTS) + ' ' + str(e)",
+            "print('BLIP', attempt([(503, {'error': 'busy'}), (200, {'ok': True, 'quarantine_ok': True})]))",
+            "print('REFUSED', attempt([(404, {'error': 'This session is not a pipeline run.'})]))",
+            "print('DOWN', attempt([(503, {'error': 'The run could not be looked up: fetch failed'})] * 3))",
+          ].join("\n"),
+        ),
+      );
+      expect(out).toContain("BLIP KEPT [503, 200]");
+      expect(out).toContain(
+        "REFUSED STOPPED [404] [stream] the quarantined messages could not be recorded (HTTP 404: This session is not a pipeline run.)",
+      );
+      expect(out).toContain(
+        "DOWN STOPPED [503, 503, 503] [stream] the quarantined messages could not be recorded (HTTP 503: The run could not be looked up: fetch failed), so the run stops",
+      );
+    },
+  );
 });
 
 // ── The quarantine and the alerts ───────────────────────────────────────────
@@ -683,8 +735,10 @@ describe("the wiring", () => {
       "return json(200, { ok: true, quarantine_ok: true, stored: kept.stored });",
     );
     expect(streamHelpersPython({ registry: false })).toContain(
-      "ok = r.status_code == 200 and bool((r.json() or {}).get('quarantine_ok'))",
+      "if r.status_code == 200 and answer.get('quarantine_ok'):",
     );
+    // A lookup that failed is said as such, not as "not a pipeline run".
+    expect(route).toContain("if (lookupError) {");
   });
 
   it("the table is the owner's to read and delete, written by the server alone, and purged after 30 days", () => {

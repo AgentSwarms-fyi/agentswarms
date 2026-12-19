@@ -182,6 +182,24 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **A new column reaches a lakehouse table.** A pipeline appending or merging
+  into a lakehouse table failed when its rows brought a column the table did
+  not have (`does not have a column with name "coupon"`), under the default
+  "evolve" schema policy that promises to load whatever arrives. Such a column
+  is now added, nullable, in the same transaction as the rows; a "strict"
+  target and a notebook's `lake.write` still refuse it. Found when a topic's
+  registry schema gained an optional field.
+
+- **A failed run's reason reads as its reason.** The run list and the Runs page
+  showed a traceback's last line, which for an engine error is often a hint
+  (`Did you mean: "customer"`); they now show the line naming the exception.
+  The failure alert showed the start of the traceback; it now gives the reason.
+
+- **Setting messages aside survives a moment's outage.** The post of
+  quarantined messages is tried again on a 5xx answer or no answer, and a
+  platform that could not look the run up says so (503 with the reason)
+  instead of answering "not a pipeline run".
+
 - **A stream batch keeps every field any message had.** A Kafka, Kinesis or
   Pub/Sub batch took its columns from its first message, so a field only later
   messages carried (a new schema version's, a key added upstream) was dropped
