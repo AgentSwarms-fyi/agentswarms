@@ -56,7 +56,7 @@ export function MergeFields({
               ? setMerge({
                   ...merge,
                   mode: "custom",
-                  sql: merge?.sql?.trim() ? merge.sql : mergeTemplate(primaryKey, where),
+                  sql: merge?.sql?.trim() ? merge.sql : mergeTemplate(primaryKey, where, columns),
                 })
               : setMerge({ ...merge, mode: "keys" })
           }
@@ -89,7 +89,7 @@ export function MergeFields({
             rows.{" "}
             {where === "lakehouse"
               ? "It is dropped after. The statement runs as you, with the Lakehouse query editor's rights, and takes one WHEN MATCHED action (an UPDATE or a DELETE) beside WHEN NOT MATCHED. A table that does not exist yet is made first."
-              : "It sits next to the target as <table>__stage_<step> and is emptied after. The statement runs in the database with the connection's sign-in, in its own SQL. The table must exist: run once with Append, or create it."}
+              : "It sits next to the target as <table>__stage_<step> and is emptied after. The statement runs in the database with the connection's sign-in, in its own SQL. The table must exist: run once with Append, or create it. A table a run created has dlt's _dlt_load_id and _dlt_id columns; insert them too, as the starting statement does."}
           </p>
         </div>
       ) : (

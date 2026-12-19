@@ -982,7 +982,9 @@ describe("compilePreview", () => {
 
   it("refuses unknown nodes and validates the full graph first", () => {
     // A step the editor has not saved yet: say so, and what to do.
-    expect(() => compilePreview(g, "nope")).toThrow(/not in the saved pipeline\. Save it, then preview/);
+    expect(() => compilePreview(g, "nope")).toThrow(
+      /not in the saved pipeline\. Save it, then preview/,
+    );
     const broken: EtlGraph = {
       nodes: [
         node("a", "source", { type: "python", code: "df = None" }),

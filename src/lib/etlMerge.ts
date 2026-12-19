@@ -86,27 +86,64 @@ export function mergeProblem(
 }
 
 /** A starting statement, with the keys when there are some. */
+/** A column name as dlt writes it to a database: lowercase snake_case. */
+function dltName(name: string): string {
+  return (
+    name
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, "_")
+      .replace(/^_+|_+$/g, "") || name
+  );
+}
+
+/**
+ * A starting statement. A database template names the columns the step is
+ * known to carry, plus dlt's _dlt_load_id and _dlt_id: a table a pipeline run
+ * created has both, and _dlt_id may not be empty.
+ */
 export function mergeTemplate(
   primaryKey: string[] | undefined,
   where: "lakehouse" | "database",
+  columns: string[] = [],
 ): string {
-  const keys = primaryKey?.length ? primaryKey : ["id"];
+  const keys = (primaryKey?.length ? primaryKey : ["id"]).map((k) =>
+    where === "database" ? dltName(k) : k,
+  );
   const on = keys.map((k) => `t.${k} = s.${k}`).join(" AND ");
-  return where === "lakehouse"
-    ? [
-        "MERGE INTO {{target}} AS t",
-        "USING {{source}} AS s",
-        `ON ${on}`,
-        "WHEN MATCHED THEN UPDATE BY NAME",
-        "WHEN NOT MATCHED THEN INSERT BY NAME",
-      ].join("\n")
-    : [
-        "MERGE INTO {{target}} AS t",
-        "USING {{source}} AS s",
-        `ON ${on}`,
-        "WHEN MATCHED THEN UPDATE SET <column> = s.<column>",
-        "WHEN NOT MATCHED THEN INSERT (<columns>) VALUES (s.<columns>)",
-      ].join("\n");
+  if (where === "lakehouse") {
+    return [
+      "MERGE INTO {{target}} AS t",
+      "USING {{source}} AS s",
+      `ON ${on}`,
+      "WHEN MATCHED THEN UPDATE BY NAME",
+      "WHEN NOT MATCHED THEN INSERT BY NAME",
+    ].join("\n");
+  }
+  const cols = [...new Set(columns.map(dltName))].filter((c) => !c.startsWith("_dlt_"));
+  if (!cols.length) {
+    return [
+      "MERGE INTO {{target}} AS t",
+      "USING {{source}} AS s",
+      `ON ${on}`,
+      "WHEN MATCHED THEN UPDATE SET <column> = s.<column>",
+      "WHEN NOT MATCHED THEN INSERT (<columns>, _dlt_load_id, _dlt_id)",
+      "  VALUES (s.<columns>, s._dlt_load_id, s._dlt_id)",
+    ].join("\n");
+  }
+  const keySet = new Set(keys);
+  const sets = cols.filter((c) => !keySet.has(c));
+  const all = [...cols, "_dlt_load_id", "_dlt_id"];
+  return [
+    "MERGE INTO {{target}} AS t",
+    "USING {{source}} AS s",
+    `ON ${on}`,
+    ...(sets.length
+      ? [`WHEN MATCHED THEN UPDATE SET ${sets.map((c) => `${c} = s.${c}`).join(", ")}`]
+      : []),
+    `WHEN NOT MATCHED THEN INSERT (${all.join(", ")})`,
+    `  VALUES (${all.map((c) => `s.${c}`).join(", ")})`,
+  ].join("\n");
 }
 
 /** The statement with its two placeholders replaced by real, quoted names. */

@@ -106,6 +106,18 @@ describe("the merge's rules, at save", () => {
     expect(mergeProblem({ mode: "custom", sql: two }, [], "database")).toBeNull();
   });
 
+  it("starts a database statement from the step's columns, with dlt's own two", () => {
+    const sql = mergeTemplate(["Station ID"], "database", ["Station ID", "docks", "areaName"]);
+    expect(sql).toContain("ON t.station_id = s.station_id");
+    expect(sql).toContain("WHEN MATCHED THEN UPDATE SET docks = s.docks, area_name = s.area_name");
+    expect(sql).toContain(
+      "INSERT (station_id, docks, area_name, _dlt_load_id, _dlt_id)\n  VALUES (s.station_id, s.docks, s.area_name, s._dlt_load_id, s._dlt_id)",
+    );
+    expect(mergeProblem({ mode: "custom", sql }, [], "database")).toBeNull();
+    // No columns known: placeholders, still naming dlt's two.
+    expect(mergeTemplate(["id"], "database")).toContain("_dlt_load_id, _dlt_id");
+  });
+
   it("fills the placeholders, and the template names the keys", () => {
     expect(fillMerge("MERGE INTO {{ target }} USING {{source}};", '"a"."b"', '"a"."s"')).toBe(
       'MERGE INTO "a"."b" USING "a"."s"',
