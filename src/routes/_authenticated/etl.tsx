@@ -78,12 +78,14 @@ import {
   type StreamSourceConfig,
 } from "@/utils/etl/streaming";
 
+import { FilterBuilder, type FilterConfig } from "@/components/etl/FilterBuilder";
 import {
   AggregationsEditor,
   ColumnChips,
   ColumnCombo,
   RenameEditor,
 } from "@/components/etl/TransformFields";
+import { knownSourceColumns, propagateColumns } from "@/lib/etlColumns";
 import {
   SOURCE_TYPES,
   TARGET_TYPES,
@@ -1988,6 +1990,17 @@ function CanvasBuilder({
       setColumnsByNode((prev) => ({ ...prev, [nodeId]: columns })),
     [],
   );
+  // Every node's columns: a preview's, else what a source picker kept on the
+  // node, else worked out step by step from upstream (src/lib/etlColumns.ts),
+  // so a picker two steps below a source lists columns before any preview.
+  const knownColumns = useMemo(() => {
+    const known: Record<string, string[]> = {};
+    for (const n of graph.nodes) {
+      const kept = knownSourceColumns(n);
+      if (kept.length) known[n.id] = kept;
+    }
+    return propagateColumns(graph, { ...known, ...columnsByNode });
+  }, [graph, columnsByNode]);
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -2248,7 +2261,7 @@ function CanvasBuilder({
             pipelineId={pipelineId}
             destCatalogSourceId={destCatalogSourceId}
             paramTokens={paramTokens}
-            columnsByNode={columnsByNode}
+            columnsByNode={knownColumns}
             onColumns={rememberColumns}
             onChange={updateSelected}
             onDelete={() => {
@@ -2396,6 +2409,10 @@ function NodePanel({
   const remember = (cols?: string[]) => {
     if (cols?.length) onColumns(node.id, cols);
   };
+  // The same columns kept on the source node, so the next visit to the editor
+  // still knows them (src/lib/etlColumns.ts). The run ignores them.
+  const keep = (cols?: string[]) =>
+    node.kind === "source" && cols?.length ? { known_columns: cols.slice(0, 500) } : {};
 
   return (
     <div className="space-y-3">
@@ -2522,6 +2539,7 @@ function NodePanel({
                   set({
                     ...(v.schema !== undefined ? { schema: v.schema } : {}),
                     ...(v.table !== undefined ? { table: v.table } : {}),
+                    ...keep(v.columns),
                   });
                   remember(v.columns);
                 }}
@@ -2606,6 +2624,7 @@ function NodePanel({
                 {
                   ...cfg,
                   incremental: c.incremental as { cursor_column: string } | undefined,
+                  ...keep(cols),
                 } as EtlNode["config"],
                 node.label && node.label !== "Data Catalog asset"
                   ? node.label
@@ -2639,6 +2658,7 @@ function NodePanel({
               set({
                 ...(v.path !== undefined ? { path: v.path } : {}),
                 ...(v.format ? { format: v.format } : {}),
+                ...keep(v.columns),
               });
               remember(v.columns);
             }}
@@ -2684,7 +2704,11 @@ function NodePanel({
                   v.schema ?? ((c.schema as string) || qualifiedParts(c.table as string).schema);
                 const table = v.table ?? qualifiedParts(c.table as string).table;
                 // The compiler reads `table`; it is qualified only once both are picked.
-                set({ schema, table: schema && table ? `${schema}.${table}` : "" });
+                set({
+                  schema,
+                  table: schema && table ? `${schema}.${table}` : "",
+                  ...keep(v.columns),
+                });
                 remember(v.columns);
               }}
             />
@@ -2823,24 +2847,31 @@ function NodePanel({
         </Field>
       )}
       {c.type === "filter" && (
-        <Field label="Condition (query syntax)">
-          <TemplateText
-            value={(c.expr as string) ?? ""}
-            onChange={(expr) => set({ expr })}
-            tokens={[...etlColumnTokens(upstreamColumns, "pandas"), ...paramTokens]}
-            ariaLabel="Condition"
-            menuLabel="Insert"
-            menuAriaLabel="Insert a column or parameter into the condition"
-            searchPlaceholder="Search columns and parameters…"
-            placeholder="amount > 0 and country == 'DE'"
-            emptyNote={<>Columns appear once a preview has run upstream. {ETL_PARAM_EMPTY}</>}
-            hint={
-              <>
-                {ETL_PARAM_HINT} Quote it where the condition needs a string:{" "}
-                <code className="font-mono">{"country == '{{params.country}}'"}</code>.
-              </>
+        <Field label="Keep rows where">
+          <FilterBuilder
+            config={c as FilterConfig}
+            columns={upstreamColumns}
+            onChange={(patch) => set(patch)}
+            textEditor={
+              <TemplateText
+                value={(c.expr as string) ?? ""}
+                onChange={(expr) => set({ expr })}
+                tokens={[...etlColumnTokens(upstreamColumns, "pandas"), ...paramTokens]}
+                ariaLabel="Condition"
+                menuLabel="Insert"
+                menuAriaLabel="Insert a column or parameter into the condition"
+                searchPlaceholder="Search columns and parameters…"
+                placeholder="amount > 0 and country == 'DE'"
+                emptyNote={<>Columns appear once a preview has run upstream. {ETL_PARAM_EMPTY}</>}
+                hint={
+                  <>
+                    {ETL_PARAM_HINT} Quote it where the condition needs a string:{" "}
+                    <code className="font-mono">{"country == '{{params.country}}'"}</code>.
+                  </>
+                }
+                className="h-8"
+              />
             }
-            className="h-8"
           />
         </Field>
       )}
@@ -2998,14 +3029,46 @@ function NodePanel({
       )}
       {c.type === "fill_nulls" && (
         <>
-          <Field label="Fill value">
-            <Input
-              aria-label="Fill value"
-              className="h-8 font-mono text-xs"
-              value={(c.value as string) ?? ""}
-              onChange={(e) => set({ value: e.target.value })}
-            />
+          <Field label="Fill with">
+            <Select
+              value={(c.value_kind as string) ?? "auto"}
+              onValueChange={(v) =>
+                set({
+                  value_kind: v === "auto" ? undefined : v,
+                  ...(v === "true" || v === "false" ? { value: v } : {}),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Fill with" className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">A value (a number stays a number)</SelectItem>
+                <SelectItem value="text">Text</SelectItem>
+                <SelectItem value="number">A number</SelectItem>
+                <SelectItem value="true">True</SelectItem>
+                <SelectItem value="false">False</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
+          {c.value_kind !== "true" && c.value_kind !== "false" ? (
+            <Field label="Fill value">
+              <Input
+                aria-label="Fill value"
+                className="h-8 font-mono text-xs"
+                inputMode={c.value_kind === "number" ? "decimal" : undefined}
+                value={(c.value as string) ?? ""}
+                placeholder={
+                  c.value_kind === "number"
+                    ? "0"
+                    : c.value_kind === "text"
+                      ? "unknown"
+                      : "0 or unknown"
+                }
+                onChange={(e) => set({ value: e.target.value })}
+              />
+            </Field>
+          ) : null}
           <Field label="Columns">
             <ColumnChips
               value={(c.columns as string[]) ?? []}
@@ -3134,24 +3197,17 @@ function NodePanel({
               </div>
               <Field label={SAAS_TARGETS[c.vendor as SaasTargetVendor].idLabel}>
                 {/*
-                  Typed, not picked from a list: an upstream node's columns are
-                  often unknown until it runs (a Python source, a SQL step), and
-                  a Select with no matching option renders a configured target
-                  as blank. Known columns are offered as suggestions instead.
+                  Picked from the known columns, or typed: an upstream node's
+                  columns can be unknown until it runs (a Python source, a SQL
+                  step), so the picker takes a name it does not list.
                 */}
-                <Input
-                  aria-label={SAAS_TARGETS[c.vendor as SaasTargetVendor].idLabel}
-                  className="h-8 font-mono text-xs"
-                  list={`saas-cols-${node.id}`}
+                <ColumnCombo
                   value={(c.id_column as string) ?? ""}
-                  onChange={(e) => set({ id_column: e.target.value })}
+                  onChange={(id_column) => set({ id_column })}
+                  columns={upstreamColumns}
                   placeholder="the column that identifies a record"
+                  className="h-8"
                 />
-                <datalist id={`saas-cols-${node.id}`}>
-                  {upstreamColumns.map((col) => (
-                    <option key={col} value={col} />
-                  ))}
-                </datalist>
               </Field>
               <p className="text-[11px] text-muted-foreground">
                 {SAAS_TARGETS[c.vendor as SaasTargetVendor].idHint}

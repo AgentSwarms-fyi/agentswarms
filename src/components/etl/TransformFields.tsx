@@ -46,8 +46,8 @@ export type ColumnHints = string[];
 
 function hintNote(columns: ColumnHints): string {
   return columns.length
-    ? `${columns.length} column(s) from the last preview`
-    : "Run Preview data to load column names — or type them";
+    ? `${columns.length} column(s) known here`
+    : "Pick a source table, or run Preview data, to list column names — or type them";
 }
 
 // ── One column ──────────────────────────────────────────────────────────────

@@ -152,7 +152,13 @@ export type EtlTransformConfig =
   | { type: "limit"; n: number }
   | { type: "sort"; by: string[]; descending?: boolean }
   | { type: "aggregate"; group_by: string[]; aggs: { column: string; fn: AggFn; as: string }[] }
-  | { type: "fill_nulls"; value: string; columns?: string[] }
+  | {
+      type: "fill_nulls";
+      value: string;
+      columns?: string[];
+      /** Absent: a value that reads as a number is one, else text (as before). */
+      value_kind?: "text" | "number" | "true" | "false";
+    }
   | { type: "drop_nulls"; columns?: string[] }
   | {
       type: "join";
@@ -1213,6 +1219,31 @@ export function lakeGatewayFn(): string {
   ].join("\n");
 }
 
+/** A fill value as Python: as its kind says, else a number when it reads as one (as before). */
+export function fillLiteral(
+  node: EtlNode,
+  c: { value: string; value_kind?: "text" | "number" | "true" | "false" },
+): string {
+  const raw = c.value ?? "";
+  if (c.value_kind === "true") return "True";
+  if (c.value_kind === "false") return "False";
+  if (c.value_kind === "text") return pyStr(raw);
+  const num = Number(raw);
+  // Exactly the old rule when no kind is set, so a pipeline compiles as it did.
+  const isNum = raw !== "" && Number.isFinite(num);
+  if (c.value_kind === "number" && (!isNum || !raw.trim())) {
+    throw new Error(
+      `Transform "${node.label || node.id}" fills with a number, and "${raw}" is not one`,
+    );
+  }
+  return isNum ? String(num) : pyStr(raw);
+}
+
+/** A join's right keys: its own, else the left keys (same-named keys). */
+export function joinRightKeys(c: { left_on: string[]; right_on?: string[] }): string[] {
+  return c.right_on?.length ? c.right_on : c.left_on;
+}
+
 /** The expression list for pandas named aggregation. */
 function aggArgs(aggs: { column: string; fn: AggFn; as: string }[]): string {
   return aggs
@@ -1248,10 +1279,13 @@ export function assertTransformConfigured(node: EtlNode, c: EtlTransformConfig):
   if (c.type === "derive" && blank(c.column)) throw new Error(`${who} has no column name`);
   if (c.type === "derive" && blank(c.expr)) throw new Error(`${who} has no expression`);
   if (c.type === "sort" && empty(c.by)) throw new Error(`${who} has no columns to sort by`);
-  if (c.type === "aggregate" && empty(c.group_by))
-    throw new Error(`${who} has no group-by columns`);
-  if (c.type === "aggregate" && empty(c.aggs)) throw new Error(`${who} has no aggregations`);
-  if (c.type === "join" && (empty(c.left_on) || empty(c.right_on))) {
+  // An aggregate with no group-by runs over every row, and one with no
+  // aggregations gives its groups: each alone has a meaning, as the editor
+  // says. Neither is nothing.
+  if (c.type === "aggregate" && empty(c.group_by) && empty(c.aggs))
+    throw new Error(`${who} has no group-by columns and no aggregations`);
+  // The right keys default to the left keys, as the editor says.
+  if (c.type === "join" && empty(c.left_on)) {
     throw new Error(`${who} needs a key column on both sides`);
   }
   if (c.type === "sql" && blank(c.query)) throw new Error(`${who} has no query`);
@@ -1283,12 +1317,17 @@ function transformExpr(node: EtlNode, ins: string[]): string {
       return `${one}.head(${Math.max(0, Math.floor(c.n))})`;
     case "sort":
       return `${one}.sort_values([${c.by.map((x) => pyStr(x)).join(", ")}], ascending=${c.descending ? "False" : "True"}).reset_index(drop=True)`;
-    case "aggregate":
-      return `${one}.groupby([${c.group_by.map((x) => pyStr(x)).join(", ")}], dropna=False).agg(${aggArgs(c.aggs)}).reset_index()`;
+    case "aggregate": {
+      const keys = c.group_by.map((x) => pyStr(x)).join(", ");
+      // No group-by: one row over every row. No aggregations: the groups alone.
+      if (!c.group_by.length)
+        return `${one}.assign(_all=0).groupby('_all').agg(${aggArgs(c.aggs)}).reset_index(drop=True)`;
+      if (!c.aggs.length)
+        return `${one}.groupby([${keys}], dropna=False).size().reset_index()[[${keys}]]`;
+      return `${one}.groupby([${keys}], dropna=False).agg(${aggArgs(c.aggs)}).reset_index()`;
+    }
     case "fill_nulls": {
-      const raw = c.value ?? "";
-      const num = Number(raw);
-      const lit = raw !== "" && Number.isFinite(num) ? String(num) : pyStr(raw);
+      const lit = fillLiteral(node, c);
       return c.columns?.length
         ? `${one}.fillna({${c.columns.map((x) => `${pyStr(x)}: ${lit}`).join(", ")}})`
         : `${one}.fillna(${lit})`;
@@ -1301,7 +1340,11 @@ function transformExpr(node: EtlNode, ins: string[]): string {
       // Left side: explicit choice, else the first incoming edge.
       const left = c.left_node && ins.includes(c.left_node) ? c.left_node : ins[0];
       const right = ins.find((x) => x !== left) ?? ins[1];
-      return `${f(left)}.merge(${f(right)}, how=${pyStr(c.how)}, left_on=[${c.left_on.map((x) => pyStr(x)).join(", ")}], right_on=[${c.right_on.map((x) => pyStr(x)).join(", ")}])`;
+      return `${f(left)}.merge(${f(right)}, how=${pyStr(c.how)}, left_on=[${c.left_on.map((x) => pyStr(x)).join(", ")}], right_on=[${joinRightKeys(
+        c,
+      )
+        .map((x) => pyStr(x))
+        .join(", ")}])`;
     }
     case "union":
       return `pd.concat([${ins.map((x) => f(x)).join(", ")}], ignore_index=True)`;

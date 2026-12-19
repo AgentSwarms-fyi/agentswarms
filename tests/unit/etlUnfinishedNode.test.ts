@@ -174,14 +174,9 @@ const TRANSFORMS: [string, Record<string, unknown>, RegExp][] = [
   ["derive (no expression)", { type: "derive", column: "net", expr: "" }, /has no expression/],
   ["sort", { type: "sort", by: [] }, /has no columns to sort by/],
   [
-    "aggregate (no group-by)",
-    { type: "aggregate", group_by: [], aggs: [{ column: "amount", fn: "sum", as: "total" }] },
-    /has no group-by columns/,
-  ],
-  [
-    "aggregate (no aggregations)",
-    { type: "aggregate", group_by: ["country"], aggs: [] },
-    /has no aggregations/,
+    "aggregate (no group-by and no aggregations)",
+    { type: "aggregate", group_by: [], aggs: [] },
+    /has no group-by columns and no aggregations/,
   ],
   ["sql", { type: "sql", query: "" }, /has no query/],
 ];
@@ -194,7 +189,7 @@ describe("an unfinished transform is refused at compile", () => {
     });
   }
 
-  it("a join with a key on one side only is refused", () => {
+  it("a join with no left key is refused; no right key means the left keys", () => {
     // Two inputs, so it needs its own graph — and this is the shape somebody
     // actually leaves behind: the left keys picked, the right ones forgotten.
     const g = {
@@ -215,7 +210,7 @@ describe("an unfinished transform is refused at compile", () => {
           id: "n3",
           kind: "transform",
           label: "half-done",
-          config: { type: "join", how: "inner", left_on: ["id"], right_on: [] },
+          config: { type: "join", how: "inner", left_on: [], right_on: ["id"] },
         },
         {
           id: "n4",
@@ -232,6 +227,9 @@ describe("an unfinished transform is refused at compile", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
     expect(() => compileGraph(g)).toThrow(/Transform "half-done" needs a key column on both sides/);
+    // The editor says an empty right side means the left keys, and it does.
+    g.nodes[2].config = { type: "join", how: "inner", left_on: ["id"], right_on: [] };
+    expect(compileGraph(g)).toContain("left_on=['id'], right_on=['id']");
   });
 });
 
@@ -242,6 +240,14 @@ describe("a transform whose empty field MEANS something still compiles", () => {
     ["fill nulls across every column", { type: "fill_nulls", value: "0", columns: [] }],
     ["drop nulls across every column", { type: "drop_nulls", columns: [] }],
     ["python with code", { type: "python", code: "return df" }],
+    [
+      "aggregate with no group-by (over every row)",
+      { type: "aggregate", group_by: [], aggs: [{ column: "amount", fn: "sum", as: "total" }] },
+    ],
+    [
+      "aggregate with no aggregations (the groups)",
+      { type: "aggregate", group_by: ["country"], aggs: [] },
+    ],
   ];
   for (const [name, config] of ok) {
     it(`${name} compiles`, () => {

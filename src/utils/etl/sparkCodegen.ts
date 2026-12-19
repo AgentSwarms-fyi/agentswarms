@@ -38,7 +38,9 @@ import {
   compileGraph,
   dbFamily,
   envKey,
+  fillLiteral,
   indent,
+  joinRightKeys,
   lakeGatewayFn,
   lineageSourcesOf,
   pyIdent,
@@ -641,12 +643,12 @@ function transform(node: EtlNode, ins: string[]): string {
         pyIdent(a.as, "Aggregate output name");
       }
       const aggs = `[${c.aggs.map((a) => `(${pyStr(a.as)}, ${pyStr(a.column)}, ${pyStr(a.fn)})`).join(", ")}]`;
+      // No aggregations: the groups alone. No group-by: _agg groups by nothing, one row.
+      if (!c.aggs.length) return `${one}.select(${cols(c.group_by)}).distinct()`;
       return `_agg(${one}, [${cols(c.group_by)}], ${aggs})`;
     }
     case "fill_nulls": {
-      const raw = c.value ?? "";
-      const num = Number(raw);
-      const lit = raw !== "" && Number.isFinite(num) ? String(num) : pyStr(raw);
+      const lit = fillLiteral(node, c);
       return `_fill(${one}, ${lit}, [${cols(c.columns ?? [])}])`;
     }
     case "drop_nulls":
@@ -654,10 +656,11 @@ function transform(node: EtlNode, ins: string[]): string {
     case "join": {
       const left = c.left_node && ins.includes(c.left_node) ? c.left_node : ins[0];
       const right = ins.find((x) => x !== left) ?? ins[1];
-      if (c.left_on.length !== c.right_on.length || !c.left_on.length) {
+      const rightOn = joinRightKeys(c);
+      if (c.left_on.length !== rightOn.length || !c.left_on.length) {
         throw new Error(`Join "${label}" needs the same number of left and right key columns`);
       }
-      return `_merge(${f(left)}, ${f(right)}, ${pyStr(c.how)}, [${cols(c.left_on)}], [${cols(c.right_on)}])`;
+      return `_merge(${f(left)}, ${f(right)}, ${pyStr(c.how)}, [${cols(c.left_on)}], [${cols(rightOn)}])`;
     }
     case "union": {
       // Aligned by name with missing columns as nulls, as pd.concat does.

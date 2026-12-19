@@ -38,6 +38,14 @@ import { catalogListStorageTables } from "@/utils/catalog.functions";
 import { useInsertAtCaret } from "@/hooks/use-insert-at-caret";
 import { ETL_PARAM_EMPTY, ETL_PARAM_HINT } from "@/lib/etlParams";
 import { etlListLakehouseTables, etlListWarehouseTables } from "@/utils/etl.functions";
+import { createLakehouseSchema } from "@/utils/lakehouse.functions";
+import {
+  fittingTableName,
+  LAKEHOUSE_NAME,
+  LAKEHOUSE_NAME_RULE,
+  LAKEHOUSE_TABLE_NAME,
+  LAKEHOUSE_TABLE_RULE,
+} from "@/lib/lakehousePolicyInput";
 import {
   describeResolvedSource,
   resolveCatalogAsset,
@@ -273,7 +281,7 @@ type LakehouseListing = {
 };
 
 /** Schemas and tables the caller can reach, from information_schema alone: fast on a cold engine. */
-function useLakehouseTables(token: string) {
+function useLakehouseTables(token: string, round = 0) {
   const fn = useServerFn(etlListLakehouseTables);
   const [listing, setListing] = useState<LakehouseListing>({
     enabled: true,
@@ -297,7 +305,7 @@ function useLakehouseTables(token: string) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, round]);
   return { ...listing, loaded, error };
 }
 
@@ -418,19 +426,22 @@ export function WarehouseTablePicker({
     <>
       <PickField label={schemaLabel}>
         {newSchema ? (
-          <NameField
-            value={schema}
-            onValue={(v) => onChange({ schema: v, table: "" })}
-            placeholder="new_schema"
-            onPick={
-              schemas.length
-                ? () => {
-                    setNewSchema(false);
-                    onChange({ schema: "", table: "" });
-                  }
-                : undefined
-            }
-          />
+          <div className="space-y-1">
+            <NameField
+              value={schema}
+              onValue={(v) => onChange({ schema: v, table: "" })}
+              placeholder="new_schema"
+              onPick={
+                schemas.length
+                  ? () => {
+                      setNewSchema(false);
+                      onChange({ schema: "", table: "" });
+                    }
+                  : undefined
+              }
+            />
+            <NewNameNote name={schema} what="schema" />
+          </div>
         ) : (
           <Picker
             value={knownSchema ? schema : ""}
@@ -457,19 +468,22 @@ export function WarehouseTablePicker({
       </PickField>
       <PickField label="Table">
         {newTable || newSchema ? (
-          <NameField
-            value={table}
-            onValue={(v) => onChange({ table: v })}
-            placeholder="new_table"
-            onPick={
-              !newSchema && inSchema.length
-                ? () => {
-                    setNewTable(false);
-                    onChange({ table: "" });
-                  }
-                : undefined
-            }
-          />
+          <div className="space-y-1">
+            <NameField
+              value={table}
+              onValue={(v) => onChange({ table: v })}
+              placeholder="new_table"
+              onPick={
+                !newSchema && inSchema.length
+                  ? () => {
+                      setNewTable(false);
+                      onChange({ table: "" });
+                    }
+                  : undefined
+              }
+            />
+            <NewNameNote name={table} what="table" />
+          </div>
         ) : (
           <Picker
             value={knownTable ? table : ""}
@@ -499,6 +513,39 @@ export function WarehouseTablePicker({
   );
 }
 
+/**
+ * Under a new database schema or table name: the rule a target's name is held
+ * to (the compiler's), or what the first run does with it. On the default
+ * engine the run creates a missing schema and table; a JDBC write on the
+ * Spark engine creates the table but not its schema.
+ */
+function NewNameNote({
+  name,
+  what,
+}: {
+  name: string;
+  what: "schema" | "table" | "dataset" | "file table";
+}) {
+  if (!name) return null;
+  const noun = what === "file table" ? "table" : what;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+    return (
+      <p className="text-[11px] text-red-500">
+        A {noun} name here is letters, digits and _, not starting with a digit.
+      </p>
+    );
+  }
+  const note =
+    what === "schema"
+      ? "A new schema: the first run creates it, and the table in it (the connection's user needs the right to). On the Spark engine, create the schema in the database first."
+      : what === "table"
+        ? "A new table: the first run creates it, with the columns it brings."
+        : what === "dataset"
+          ? "A new dataset: the first run writes its folder in the bucket."
+          : "A new table: the first run writes it in the dataset.";
+  return <p className="text-[11px] text-muted-foreground">{note}</p>;
+}
+
 // ── Lakehouse: schema → table ───────────────────────────────────────────────
 
 /**
@@ -523,11 +570,30 @@ export function LakehousePicker({
   /** False for a SQL-query source: only the schema is picked. */
   withTable?: boolean;
 }) {
-  const { enabled, schemas, tables, loaded, error } = useLakehouseTables(token);
+  const [round, setRound] = useState(0);
+  const { enabled, schemas, tables, loaded, error } = useLakehouseTables(token, round);
   const offered = allowNew ? schemas.filter((s) => s.writable) : schemas;
   const inSchema = tables.filter((t) => t.schema === schema);
   const knownTable = inSchema.some((t) => t.table === table);
   const [newTable, setNewTable] = useState(false);
+  const [newSchema, setNewSchema] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const createSchemaFn = useServerFn(createLakehouseSchema);
+  const createSchema = async (name: string) => {
+    setCreating(true);
+    try {
+      await createSchemaFn({ data: { access_token: token, name } });
+      toast.success(`Schema ${name} created`);
+      setNewSchema(null);
+      setRound((r) => r + 1);
+      setNewTable(true);
+      onChange({ schema: name, table: "" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not create the schema");
+    } finally {
+      setCreating(false);
+    }
+  };
   useEffect(() => {
     if (loaded && table && !knownTable) setNewTable(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -543,45 +609,96 @@ export function LakehousePicker({
   return (
     <>
       <PickField label="Lakehouse schema">
-        <Picker
-          value={schema}
-          onChange={(v) => onChange({ schema: v, table: "" })}
-          placeholder="Choose a schema"
-          options={offered.map((s) => ({
-            value: s.name,
-            label: s.name,
-            hint: [
-              plural(tables.filter((t) => t.schema === s.name).length, "table"),
-              s.writable ? "" : "read-only mount",
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          }))}
-          loading={!loaded}
-          error={error}
-          empty={
-            allowNew
-              ? "No schema you can write to — create one under Lakehouse."
-              : "No lakehouse schemas you can reach — create one under Lakehouse, or ask for a share."
-          }
-        />
+        {newSchema !== null ? (
+          <div className="space-y-1">
+            <NameField
+              value={newSchema}
+              onValue={(v) => setNewSchema(v.toLowerCase())}
+              placeholder="new_schema"
+              onPick={() => setNewSchema(null)}
+            />
+            {newSchema && !LAKEHOUSE_NAME.test(newSchema) ? (
+              <p className="text-[11px] text-red-500">Schema name: {LAKEHOUSE_NAME_RULE}.</p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Created now, owned by you, like New schema on the Lakehouse page.
+              </p>
+            )}
+            <button
+              type="button"
+              className="rounded-md border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+              disabled={!newSchema || !LAKEHOUSE_NAME.test(newSchema) || creating}
+              onClick={() => void createSchema(newSchema)}
+            >
+              {creating ? "Creating…" : "Create schema"}
+            </button>
+          </div>
+        ) : (
+          <Picker
+            value={schema}
+            onChange={(v) => {
+              if (v === NEW_ENTRY) {
+                setNewSchema("");
+                return;
+              }
+              onChange({ schema: v, table: "" });
+            }}
+            extra={allowNew ? { value: NEW_ENTRY, label: "New schema…" } : undefined}
+            placeholder="Choose a schema"
+            options={offered.map((s) => ({
+              value: s.name,
+              label: s.name,
+              hint: [
+                plural(tables.filter((t) => t.schema === s.name).length, "table"),
+                s.writable ? "" : "read-only mount",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
+            loading={!loaded}
+            error={error}
+            empty={
+              allowNew
+                ? "No schema you can write to yet — pick New schema…"
+                : "No lakehouse schemas you can reach — create one under Lakehouse, or ask for a share."
+            }
+          />
+        )}
       </PickField>
       {withTable ? (
         <PickField label="Table">
           {newTable ? (
-            <NameField
-              value={table}
-              onValue={(v) => onChange({ table: v.toLowerCase() })}
-              placeholder="new_table"
-              onPick={
-                inSchema.length
-                  ? () => {
-                      setNewTable(false);
-                      onChange({ table: "" });
-                    }
-                  : undefined
-              }
-            />
+            <div className="space-y-1">
+              <NameField
+                value={table}
+                onValue={(v) => onChange({ table: v.toLowerCase() })}
+                placeholder="new_table"
+                onPick={
+                  inSchema.length
+                    ? () => {
+                        setNewTable(false);
+                        onChange({ table: "" });
+                      }
+                    : undefined
+                }
+              />
+              {table && !LAKEHOUSE_TABLE_NAME.test(table) ? (
+                <p className="text-[11px] text-red-500">
+                  Table name: {LAKEHOUSE_TABLE_RULE}.{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => onChange({ table: fittingTableName(table) })}
+                  >
+                    Use {fittingTableName(table)}
+                  </button>
+                </p>
+              ) : table ? (
+                <p className="text-[11px] text-muted-foreground">
+                  A new table: the first run creates it, with the columns it brings.
+                </p>
+              ) : null}
+            </div>
           ) : (
             <Picker
               value={knownTable ? table : ""}
@@ -806,19 +923,22 @@ export function StorageTargetPicker({
     <div className="grid grid-cols-2 gap-2">
       <PickField label="Dataset">
         {newDataset || (!loading && datasets.length === 0) ? (
-          <NameField
-            value={dataset}
-            onValue={(v) => onChange({ dataset: v })}
-            placeholder="etl"
-            onPick={
-              datasets.length
-                ? () => {
-                    setNewDataset(false);
-                    onChange({ dataset: "", table: "" });
-                  }
-                : undefined
-            }
-          />
+          <div className="space-y-1">
+            <NameField
+              value={dataset}
+              onValue={(v) => onChange({ dataset: v })}
+              placeholder="etl"
+              onPick={
+                datasets.length
+                  ? () => {
+                      setNewDataset(false);
+                      onChange({ dataset: "", table: "" });
+                    }
+                  : undefined
+              }
+            />
+            <NewNameNote name={dataset} what="dataset" />
+          </div>
         ) : (
           <Picker
             value={knownDataset ? dataset : ""}
@@ -844,19 +964,22 @@ export function StorageTargetPicker({
       </PickField>
       <PickField label="Table">
         {newDataset || newTable || (!loading && inDataset.length === 0) ? (
-          <NameField
-            value={table}
-            onValue={(v) => onChange({ table: v })}
-            placeholder="output"
-            onPick={
-              !newDataset && inDataset.length
-                ? () => {
-                    setNewTable(false);
-                    onChange({ table: "" });
-                  }
-                : undefined
-            }
-          />
+          <div className="space-y-1">
+            <NameField
+              value={table}
+              onValue={(v) => onChange({ table: v })}
+              placeholder="output"
+              onPick={
+                !newDataset && inDataset.length
+                  ? () => {
+                      setNewTable(false);
+                      onChange({ table: "" });
+                    }
+                  : undefined
+              }
+            />
+            <NewNameNote name={table} what="file table" />
+          </div>
         ) : (
           <Picker
             value={knownTable ? table : ""}
