@@ -21,7 +21,7 @@ Driven on 8080 in the Browser pane after hot deploys, signed in as the owner.
 A throwaway PostgreSQL 16.16 container with wal2json was put on the sandbox
 network as `etl-pg.local` and on the egress allow-list for the test, with the
 owner's go-ahead, and taken off after (the list is back to its nine entries).
-The connection's password is a test secret, `E2E_PG_PASSWORD`, made for it.
+The connection's password is a test secret made for it, named E2E_PG_PASSWORD.
 
 | Step | Expected | Result |
 | --- | --- | --- |
