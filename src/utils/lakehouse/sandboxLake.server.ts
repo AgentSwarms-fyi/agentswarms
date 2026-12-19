@@ -116,6 +116,26 @@ export type LakeWrite = {
    * staging table holding this run's rows. Checked for its shape at save.
    */
   customMerge?: string;
+  /**
+   * The rows are change events (a CDC source, through row-wise steps): the
+   * latest per key by _cdc_seq wins, a delete deletes (or flags, or closes),
+   * and no _cdc_ column lands in the table.
+   */
+  cdc?: boolean;
+  /** A merge strategy past update-and-insert (src/lib/etlMerge.ts). */
+  strategy?: "newer" | "replace_by" | "soft_delete" | "scd2";
+  /** newer: a matching row is replaced only when this column is greater in the run's row. */
+  newerColumn?: string;
+  /** replace_by: every row whose values in these columns arrive is replaced. */
+  replaceBy?: string[];
+  /** soft_delete: the run's column marking a row deleted; the flag set; the time set. */
+  deletedWhen?: string;
+  deletedFlag?: string;
+  deletedAt?: string;
+  /** scd2: the validity columns; close rows a run does not bring. */
+  validFrom?: string;
+  validTo?: string;
+  closeMissing?: boolean;
 };
 /** What one sandbox session may do in the lake, fixed when its environment is resolved. */
 export type LakeManifest = {
@@ -503,12 +523,17 @@ async function writeRefusal(
  * `load` puts the rows in. Columns the table lacks are added between the two
  * (addedColumns), so the table they are compared with always exists.
  */
-function loadStatements(
+export function loadStatements(
   w: LakeWrite,
   src: string,
   rows: number,
-): { create: string | null; load: string[] } {
+  cols: string[] = [],
+  now: Date = new Date(),
+): { create: string | null; load: string[]; shape?: string } {
   const fq = `${qi(w.schema)}.${qi(w.table)}`;
+  if (w.mode === "upsert" && rows && (w.cdc || w.strategy)) {
+    return strategyStatements(w, fq, src, cols, now);
+  }
   if (w.mode === "replace") {
     return { create: null, load: [`CREATE OR REPLACE TABLE ${fq} AS SELECT * FROM ${src}`] };
   }
@@ -549,6 +574,174 @@ function loadStatements(
       `MERGE INTO ${fq} AS _t USING (SELECT * FROM ${src}) AS _in ON (${on})${whenMatched}${whenNew}`,
     ],
   };
+}
+
+/** Columns that carry change events; none of them lands in a table. */
+const isCdcColumn = (c: string) => c.toLowerCase().startsWith("_cdc_");
+
+/** Where a run column marking a row deleted reads as deleted: true, 1, yes, y, t, deleted. */
+function truthySql(col: string): string {
+  return `lower(trim(CAST(${qi(col)} AS VARCHAR))) IN ('1', '1.0', 'true', 't', 'yes', 'y', 'deleted', 'd')`;
+}
+
+/**
+ * A merge by strategy, or of change events, as statements over the run's own
+ * columns. Deletes first (a delete, a flag, or a closed version), then the
+ * live rows by the strategy. Plain statements rather than MERGE where one
+ * can do: the lakehouse takes one WHEN MATCHED action per MERGE.
+ */
+function strategyStatements(
+  w: LakeWrite,
+  fq: string,
+  src: string,
+  cols: string[],
+  now: Date,
+): { create: string; load: string[]; shape: string } {
+  const lower = cols.map((c) => c.toLowerCase());
+  const has = (c: string) => lower.includes(c.toLowerCase());
+  const keys = w.primaryKey;
+  const flag = w.deletedFlag || "is_deleted";
+  const at = w.deletedAt || "";
+  const vf = w.validFrom || "valid_from";
+  const vt = w.validTo || "valid_to";
+  const extra =
+    w.strategy === "soft_delete"
+      ? [flag, ...(at ? [at] : [])]
+      : w.strategy === "scd2"
+        ? [vf, vt]
+        : [];
+  const extraLower = extra.map((c) => c.toLowerCase());
+  const data = cols.filter((c) => !isCdcColumn(c) && !extraLower.includes(c.toLowerCase()));
+  if (!data.length)
+    throw new Error(`Target "${w.label}": the rows to merge have no columns to load`);
+  const list = (prefix = "") => data.map((c) => `${prefix}${qi(c)}`).join(", ");
+  const keyList = (prefix = "") => keys.map((k) => `${prefix}${qi(k)}`).join(", ");
+
+  let rel = src;
+  let deleted: string | null = null;
+  if (w.cdc) {
+    for (const c of ["_cdc_deleted", "_cdc_seq"]) {
+      if (!has(c)) {
+        throw new Error(
+          `Target "${w.label}": the change events lost their ${c} column on the way here (a SQL or Python step can drop it), so deletes and their order are unknown — nothing was loaded`,
+        );
+      }
+    }
+    // The latest event per key, in the order the source read them.
+    rel = `(SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY ${keyList()} ORDER BY "_cdc_seq" DESC) AS "_cdc_rn" FROM ${src}) WHERE "_cdc_rn" = 1)`;
+    deleted = `coalesce("_cdc_deleted", false)`;
+  } else if (w.strategy === "soft_delete" && w.deletedWhen) {
+    if (!has(w.deletedWhen)) {
+      throw new Error(
+        `Target "${w.label}": the rows have no "${w.deletedWhen}" column, which marks a row deleted — nothing was loaded`,
+      );
+    }
+    deleted = `coalesce(${truthySql(w.deletedWhen)}, false)`;
+  }
+  const live = `(SELECT ${list()} FROM ${rel} WHERE ${deleted ? `NOT ${deleted}` : "true"})`;
+  const gone = deleted ? `(SELECT ${keyList()} FROM ${rel} WHERE ${deleted})` : null;
+  const ts = `TIMESTAMP '${now.toISOString().replace("T", " ").replace("Z", "")}'`;
+  const inKeys = (relation: string) =>
+    `(${keyList()}) IN (SELECT ${keyList("_k.")} FROM ${relation} AS _k)`;
+  const on = keys.map((k) => `_t.${qi(k)} = _in.${qi(k)}`).join(" AND ");
+
+  const extraSelect =
+    w.strategy === "soft_delete"
+      ? `, false AS ${qi(flag)}${at ? `, NULL::TIMESTAMP AS ${qi(at)}` : ""}`
+      : w.strategy === "scd2"
+        ? `, NULL::TIMESTAMP AS ${qi(vf)}, NULL::TIMESTAMP AS ${qi(vt)}`
+        : "";
+  const create = `CREATE TABLE IF NOT EXISTS ${fq} AS SELECT ${list()}${extraSelect} FROM ${src} WHERE false`;
+  const load: string[] = [];
+  if (w.strategy === "soft_delete") {
+    load.push(`ALTER TABLE ${fq} ADD COLUMN IF NOT EXISTS ${qi(flag)} BOOLEAN`);
+    if (at) load.push(`ALTER TABLE ${fq} ADD COLUMN IF NOT EXISTS ${qi(at)} TIMESTAMP`);
+  }
+  if (w.strategy === "scd2") {
+    load.push(`ALTER TABLE ${fq} ADD COLUMN IF NOT EXISTS ${qi(vf)} TIMESTAMP`);
+    load.push(`ALTER TABLE ${fq} ADD COLUMN IF NOT EXISTS ${qi(vt)} TIMESTAMP`);
+  }
+
+  // The rows that delete.
+  if (gone) {
+    if (w.strategy === "soft_delete") {
+      load.push(
+        `UPDATE ${fq} SET ${qi(flag)} = true${at ? `, ${qi(at)} = ${ts}` : ""} WHERE ${inKeys(gone)}`,
+      );
+    } else if (w.strategy === "scd2") {
+      load.push(`UPDATE ${fq} SET ${qi(vt)} = ${ts} WHERE ${qi(vt)} IS NULL AND ${inKeys(gone)}`);
+    } else {
+      load.push(`DELETE FROM ${fq} WHERE ${inKeys(gone)}`);
+    }
+  }
+
+  // The live rows, by the strategy.
+  const insertAll = `INSERT INTO ${fq} BY NAME SELECT * FROM ${live}`;
+  const replaceMatching = `DELETE FROM ${fq} WHERE ${inKeys(live)}`;
+  switch (w.strategy) {
+    case "newer": {
+      const n = qi(w.newerColumn ?? "");
+      load.push(
+        `DELETE FROM ${fq} WHERE (${keyList()}) IN (SELECT ${keyList("_in.")} FROM ${live} AS _in JOIN ${fq} AS _t ON ${on} WHERE _in.${n} > _t.${n} OR _t.${n} IS NULL)`,
+        `INSERT INTO ${fq} BY NAME SELECT _in.* FROM ${live} AS _in WHERE NOT EXISTS (SELECT 1 FROM ${fq} AS _t WHERE ${on})`,
+      );
+      break;
+    }
+    case "replace_by": {
+      const by = (w.replaceBy ?? []).map(qi).join(", ");
+      const byIn = (w.replaceBy ?? []).map((c) => `_k.${qi(c)}`).join(", ");
+      load.push(
+        `DELETE FROM ${fq} WHERE (${by}) IN (SELECT DISTINCT ${byIn} FROM ${live} AS _k)`,
+        insertAll,
+      );
+      break;
+    }
+    case "soft_delete":
+      load.push(
+        replaceMatching,
+        `INSERT INTO ${fq} BY NAME SELECT *, false AS ${qi(flag)} FROM ${live}`,
+      );
+      break;
+    case "scd2": {
+      const compare = data.filter((c) => !keys.some((k) => k.toLowerCase() === c.toLowerCase()));
+      const changed = compare.length
+        ? compare.map((c) => `_in.${qi(c)} IS DISTINCT FROM _t.${qi(c)}`).join(" OR ")
+        : "false";
+      // A changed row closes; then every key without a current version gets one.
+      load.push(
+        `UPDATE ${fq} SET ${qi(vt)} = ${ts} WHERE ${qi(vt)} IS NULL AND (${keyList()}) IN (SELECT ${keyList("_in.")} FROM ${live} AS _in JOIN ${fq} AS _t ON ${on} AND _t.${qi(vt)} IS NULL WHERE ${changed})`,
+        `INSERT INTO ${fq} BY NAME SELECT _in.*, ${ts} AS ${qi(vf)}, NULL::TIMESTAMP AS ${qi(vt)} FROM ${live} AS _in WHERE NOT EXISTS (SELECT 1 FROM ${fq} AS _t WHERE ${on} AND _t.${qi(vt)} IS NULL)`,
+      );
+      if (w.closeMissing) {
+        load.push(
+          `UPDATE ${fq} SET ${qi(vt)} = ${ts} WHERE ${qi(vt)} IS NULL AND (${keyList()}) NOT IN (SELECT ${keyList("_k.")} FROM ${live} AS _k)`,
+        );
+      }
+      break;
+    }
+    default: {
+      // Change events with the actions a merge by key takes (update and insert unless chosen).
+      const matched = w.whenMatched ?? "update";
+      const notMatched = w.whenNotMatched ?? "insert";
+      if (matched === "update" && notMatched === "insert") load.push(replaceMatching, insertAll);
+      else if (matched === "delete" && notMatched === "nothing") load.push(replaceMatching);
+      else if (matched === "nothing" && notMatched === "nothing") {
+        throw new Error(
+          `Target "${w.label}": a merge that leaves and skips every row changes nothing`,
+        );
+      } else {
+        const whenMatched =
+          matched === "update"
+            ? " WHEN MATCHED THEN UPDATE BY NAME"
+            : matched === "delete"
+              ? " WHEN MATCHED THEN DELETE"
+              : "";
+        const whenNew = notMatched === "insert" ? " WHEN NOT MATCHED THEN INSERT BY NAME" : "";
+        load.push(`MERGE INTO ${fq} AS _t USING ${live} AS _in ON (${on})${whenMatched}${whenNew}`);
+      }
+    }
+  }
+  return { create, load, shape: `(SELECT ${list()} FROM ${src})` };
 }
 
 /** Scalar type names as the engine prints them: words, digits, underscores and spaces only. */
@@ -839,32 +1032,39 @@ export async function lakeCommit(args: {
       done = await withTimeout(c, async () => {
         const counted: { id: string; rows: number }[] = [];
         const sources: string[] = [];
+        const columns: string[][] = [];
         for (const p of plan) {
           const src = await documentSource(c, p);
           sources.push(src);
           const r = await (await c.run(`SELECT count(*) FROM ${src}`)).getRows();
           const rows = Number(r[0]?.[0] ?? 0);
+          let names: string[] = [];
           if (p.w.mode === "upsert" && rows) {
-            const cols = (await (await c.run(`DESCRIBE SELECT * FROM ${src}`)).getRows()).map(
-              (row) => String(row[0]).toLowerCase(),
+            names = (await (await c.run(`DESCRIBE SELECT * FROM ${src}`)).getRows()).map((row) =>
+              String(row[0]),
             );
-            const missing = p.w.primaryKey.filter((k) => !cols.includes(k.toLowerCase()));
+            const cols = names.map((n) => n.toLowerCase());
+            const needed = p.w.strategy === "replace_by" ? (p.w.replaceBy ?? []) : p.w.primaryKey;
+            const missing = needed.filter((k) => !cols.includes(k.toLowerCase()));
             if (missing.length) {
               throw new Error(
-                `Target "${p.w.label}": the rows to merge have no ${missing.map((m) => `"${m}"`).join(", ")} column, which its primary key needs — nothing was loaded`,
+                `Target "${p.w.label}": the rows to merge have no ${missing.map((m) => `"${m}"`).join(", ")} column, which ${p.w.strategy === "replace_by" ? "it replaces rows by" : "its primary key needs"} — nothing was loaded`,
               );
             }
           }
+          columns.push(names);
           counted.push({ id: p.id, rows });
         }
         await c.run("BEGIN TRANSACTION");
         try {
           for (const [i, p] of plan.entries()) {
-            const s = loadStatements(p.w, sources[i]!, counted[i]!.rows);
+            const s = loadStatements(p.w, sources[i]!, counted[i]!.rows, columns[i]);
             if (s.create) {
               await c.run(s.create);
               if (p.w.addColumns) {
-                for (const add of await addedColumns(c, p.w, sources[i]!)) await c.run(add);
+                // A strategy's shape: the run's columns without change-event ones.
+                for (const add of await addedColumns(c, p.w, s.shape ?? sources[i]!))
+                  await c.run(add);
               }
             }
             for (const stmt of s.load) await c.run(stmt);

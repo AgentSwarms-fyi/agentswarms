@@ -1443,3 +1443,146 @@ describe("a merge that says what to do with matching and new keys", () => {
     ).toEqual([[0n]]);
   });
 });
+
+// Strategies past update-and-insert, and change events (src/lib/etlMerge.ts),
+// run on a real DuckLake: plain statements, deletes first, then the live rows.
+describe("a merge by strategy, and of change events", () => {
+  const merging = (extra: Record<string, unknown>) => {
+    const m = manifest();
+    return {
+      ...m,
+      writes: { m_x: { ...m.writes.t_upsert, table: "merged", addColumns: true, ...extra } },
+    };
+  };
+  const into = async (m: ReturnType<typeof merging>, select: string) =>
+    lake.lakeCommit({
+      userId: READER,
+      sessionId: SID,
+      manifest: m,
+      loads: [await stage("m_x", select, m)],
+      via: "test",
+      io,
+    });
+  const fresh = async (seed?: string) => {
+    await q("DROP TABLE IF EXISTS mine.merged");
+    if (seed) await q(`CREATE TABLE mine.merged AS ${seed}`);
+  };
+  const SEED3 = "SELECT * FROM (VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)) t(id, v, n)";
+
+  it("updates a row only when the run's row is newer", async () => {
+    await fresh(SEED3);
+    await into(
+      merging({ strategy: "newer", newerColumn: "n" }),
+      "SELECT * FROM (VALUES (2, 'old', 5), (3, 'new', 31), (4, 'd', 1)) t(id, v, n)",
+    );
+    expect(await q("SELECT id, v, n FROM mine.merged ORDER BY id")).toEqual([
+      [1, "a", 10],
+      [2, "b", 20],
+      [3, "new", 31],
+      [4, "d", 1],
+    ]);
+  });
+
+  it("replaces the rows for each value that arrives", async () => {
+    await fresh("SELECT * FROM (VALUES ('d1', 1), ('d1', 2), ('d2', 3)) t(day, n)");
+    await into(
+      merging({ strategy: "replace_by", replaceBy: ["day"], primaryKey: [] }),
+      "SELECT * FROM (VALUES ('d1', 9)) t(day, n)",
+    );
+    expect(await q("SELECT day, n FROM mine.merged ORDER BY day, n")).toEqual([
+      ["d1", 9],
+      ["d2", 3],
+    ]);
+  });
+
+  it("flags a row marked deleted, adding the flag column", async () => {
+    await fresh(
+      "SELECT * FROM (VALUES (1, 'a', 10, NULL::VARCHAR), (2, 'b', 20, NULL::VARCHAR)) t(id, v, n, gone)",
+    );
+    await into(
+      merging({ strategy: "soft_delete", deletedWhen: "gone", deletedFlag: "is_deleted" }),
+      "SELECT * FROM (VALUES (1, 'a', 10, 'yes'), (2, 'B', 99, NULL), (3, 'c', 30, 'no')) t(id, v, n, gone)",
+    );
+    expect(await q("SELECT id, v, n, is_deleted FROM mine.merged ORDER BY id")).toEqual([
+      [1, "a", 10, true],
+      [2, "B", 99, false],
+      [3, "c", 30, false],
+    ]);
+  });
+
+  it("keeps history: a changed row closes and a new version opens; missing rows close on request", async () => {
+    await fresh();
+    const h = (extra = {}) =>
+      merging({ strategy: "scd2", validFrom: "valid_from", validTo: "valid_to", ...extra });
+    await into(h(), "SELECT * FROM (VALUES (1, 'a'), (2, 'b')) t(id, v)");
+    await into(h(), "SELECT * FROM (VALUES (1, 'a2'), (2, 'b')) t(id, v)");
+    expect(
+      await q("SELECT id, v, valid_to IS NULL FROM mine.merged ORDER BY id, valid_from"),
+    ).toEqual([
+      [1, "a", false],
+      [1, "a2", true],
+      [2, "b", true],
+    ]);
+    // A full extract without key 2 closes it.
+    await into(h({ closeMissing: true }), "SELECT * FROM (VALUES (1, 'a2')) t(id, v)");
+    expect(await q("SELECT id, v FROM mine.merged WHERE valid_to IS NULL ORDER BY id")).toEqual([
+      [1, "a2"],
+    ]);
+  });
+
+  const EVENTS =
+    "SELECT * FROM (VALUES (2, 'x', 1, false, 1), (2, 'B', 99, false, 2), (3, 'c', 30, true, 3), (5, 'e', 50, false, 4)) t(id, v, n, _cdc_deleted, _cdc_seq)";
+
+  it("applies change events: the latest per key wins, a delete deletes, no _cdc_ column lands", async () => {
+    await fresh(SEED3);
+    await into(merging({ cdc: true }), EVENTS);
+    expect(await q("SELECT id, v, n FROM mine.merged ORDER BY id")).toEqual([
+      [1, "a", 10],
+      [2, "B", 99],
+      [5, "e", 50],
+    ]);
+    const cols = (await q("DESCRIBE mine.merged")).map((r) => String(r[0]));
+    expect(cols.some((c) => c.startsWith("_cdc_"))).toBe(false);
+  });
+
+  it("a delete event flags its row under a soft delete, and closes it under history", async () => {
+    await fresh(SEED3);
+    await into(merging({ cdc: true, strategy: "soft_delete", deletedFlag: "is_deleted" }), EVENTS);
+    expect(await q("SELECT id, is_deleted FROM mine.merged ORDER BY id")).toEqual([
+      [1, null],
+      [2, false],
+      [3, true],
+      [5, false],
+    ]);
+    await fresh();
+    const h = merging({
+      cdc: true,
+      strategy: "scd2",
+      validFrom: "valid_from",
+      validTo: "valid_to",
+    });
+    await into(
+      h,
+      "SELECT * FROM (VALUES (2, 'b', 20, false, 1), (3, 'c', 30, false, 2)) t(id, v, n, _cdc_deleted, _cdc_seq)",
+    );
+    await into(h, EVENTS);
+    expect(
+      await q("SELECT id, v, valid_to IS NULL FROM mine.merged ORDER BY id, valid_from"),
+    ).toEqual([
+      [2, "b", false],
+      [2, "B", true],
+      [3, "c", false],
+      [5, "e", true],
+    ]);
+  });
+
+  it("refuses change events that lost their order on the way", async () => {
+    await fresh(SEED3);
+    await expect(
+      into(
+        merging({ cdc: true }),
+        "SELECT * FROM (VALUES (2, 'B', 99, false)) t(id, v, n, _cdc_deleted)",
+      ),
+    ).rejects.toThrow(/lost their _cdc_seq column/);
+  });
+});

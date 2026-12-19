@@ -65,8 +65,17 @@ import {
   type SaasTargetConfig,
   type SaasTargetVendor,
 } from "@/lib/saasTargets";
-import { isCustomMerge, mergeActions, mergeProblem, type MergeOptions } from "@/lib/etlMerge";
-import { MERGE_PROVIDERS, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
+import {
+  DEFAULT_DELETED_FLAG,
+  DEFAULT_VALID_FROM,
+  DEFAULT_VALID_TO,
+  mergeActions,
+  mergeProblem,
+  mergeStrategy,
+  type MergeOptions,
+} from "@/lib/etlMerge";
+import { closesHistory, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
+import { pipelineCapability } from "@/lib/etlProviders";
 import { continuousWrapper, isAutoIngest } from "./continuous";
 
 export type EtlSourceConfig =
@@ -462,6 +471,68 @@ type Analysis = {
   order: EtlNode[];
   incoming: Map<string, string[]>; // nodeId -> upstream ids, edge order preserved
 };
+
+/**
+ * Steps change events pass through: each row stays one row and keeps its
+ * columns, so a delete is still a delete when it reaches the target.
+ */
+const CDC_PASS = new Set([
+  "filter",
+  "select",
+  "rename",
+  "derive",
+  "fill_nulls",
+  "drop_nulls",
+  "sort",
+  "limit",
+  "quality_gate",
+  "sql",
+  "python",
+]);
+
+/**
+ * The nodes whose rows are change events: a CDC source, and every row-wise
+ * step fed by one. `blocked` names the steps that would mix inserts, updates
+ * and deletes (an aggregate, a join, a union, a de-duplicate). Works on an
+ * unfinished graph, for the editor.
+ */
+export function cdcLineage(graph: EtlGraph): {
+  ids: Set<string>;
+  blocked: { id: string; label: string; type: string }[];
+} {
+  const nodes = graph.nodes ?? [];
+  const edges = graph.edges ?? [];
+  const ids = new Set<string>();
+  const blocked: { id: string; label: string; type: string }[] = [];
+  for (const n of nodes) {
+    if (n.kind === "source" && (effectiveConfig(n) as { mode?: string }).mode === "cdc")
+      ids.add(n.id);
+  }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const n of nodes) {
+      if (n.kind !== "transform" || ids.has(n.id) || blocked.some((b) => b.id === n.id)) continue;
+      if (!edges.some((e) => e.to === n.id && ids.has(e.from))) continue;
+      const type = String((n.config as { type?: string }).type ?? "");
+      if (CDC_PASS.has(type)) ids.add(n.id);
+      else blocked.push({ id: n.id, label: n.label || n.id, type });
+      changed = true;
+    }
+  }
+  return { ids, blocked };
+}
+
+/** The lineage, refusing a step that cannot carry change events. */
+function cdcIds(graph: EtlGraph): Set<string> {
+  const { ids, blocked } = cdcLineage(graph);
+  const b = blocked[0];
+  if (b) {
+    throw new Error(
+      `"${b.label}" (${b.type}) cannot take change events from a CDC source: it would mix inserts, updates and deletes. Load the changes into a table first, then read that table in another pipeline.`,
+    );
+  }
+  return ids;
+}
 
 export function analyzeGraph(graph: EtlGraph): Analysis {
   const nodes = graph.nodes ?? [];
@@ -877,7 +948,7 @@ export function sourceFn(node: EtlNode): string {
       // CDC was the one that was missed.
       `        if not exists and os.environ.get('AGENTSWARMS_ETL_PREVIEW') == '1':`,
       `            print('[etl] cdc: preview only — slot not created, no snapshot taken')`,
-      `            return pd.DataFrame(columns=['_cdc_action', '_cdc_deleted', '_cdc_lsn'])`,
+      `            return pd.DataFrame(columns=['_cdc_action', '_cdc_deleted', '_cdc_lsn', '_cdc_seq'])`,
       `        if not exists:`,
       `            con.execute(sa.text("SELECT pg_create_logical_replication_slot(:s, 'wal2json')"), {'s': slot})`,
       `            print('[etl] cdc: created slot ' + slot)`,
@@ -887,6 +958,7 @@ export function sourceFn(node: EtlNode): string {
             `            snap['_cdc_action'] = 'I'`,
             `            snap['_cdc_deleted'] = False`,
             `            snap['_cdc_lsn'] = '0/0'`,
+            `            snap['_cdc_seq'] = 0`,
             `            print('[etl] cdc: initial snapshot ' + str(len(snap)) + ' row(s)')`,
             `            _cdc_last_${node.id} = None`,
             `            return snap`,
@@ -906,10 +978,13 @@ export function sourceFn(node: EtlNode): string {
       `            row['_cdc_action'] = ch['action']`,
       `            row['_cdc_deleted'] = ch['action'] == 'D'`,
       `            row['_cdc_lsn'] = lsn`,
+      // The order to apply them in: the slot's, as read. The LSN as text does
+      // not sort ('0/9' after '0/10'), so the latest change per key could lose.
+      `            row['_cdc_seq'] = len(rows) + 1`,
       `            rows.append(row)`,
       `    _cdc_last_${node.id} = last`,
       `    print('[etl] cdc: ' + str(len(rows)) + ' change(s) from slot ' + slot)`,
-      `    return pd.DataFrame(rows, columns=(list(rows[0].keys()) if rows else ['_cdc_action', '_cdc_deleted', '_cdc_lsn']))`,
+      `    return pd.DataFrame(rows, columns=(list(rows[0].keys()) if rows else ['_cdc_action', '_cdc_deleted', '_cdc_lsn', '_cdc_seq']))`,
     ].join("\n");
   }
   if (c.type === "database") {
@@ -1297,7 +1372,7 @@ export function assertTransformConfigured(node: EtlNode, c: EtlTransformConfig):
   if (c.type === "sql" && blank(c.query)) throw new Error(`${who} has no query`);
 }
 
-function transformExpr(node: EtlNode, ins: string[]): string {
+function transformExpr(node: EtlNode, ins: string[], cdc = false): string {
   const c = node.config as EtlTransformConfig;
   assertTransformConfigured(node, c);
   const f = (id: string) => `f_${id}`;
@@ -1305,8 +1380,13 @@ function transformExpr(node: EtlNode, ins: string[]): string {
   switch (c.type) {
     case "filter":
       return `${one}.query(${pyTemplate(c.expr)})`;
-    case "select":
-      return `${one}[[${c.columns.map((x) => pyStr(x)).join(", ")}]]`;
+    case "select": {
+      const picked = c.columns.map((x) => pyStr(x)).join(", ");
+      // Change events keep their _cdc_ columns, or a delete stops being one.
+      return cdc
+        ? `${one}[[${picked}] + [_c for _c in ${one}.columns if str(_c).startswith('_cdc_') and _c not in (${picked},)]]`
+        : `${one}[[${picked}]]`;
+    }
     case "rename": {
       const pairs = Object.entries(c.mapping)
         .map(([a, b]) => `${pyStr(a)}: ${pyStr(b)}`)
@@ -1434,7 +1514,7 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
     const table = pyIdent(c.table, "Lakehouse table");
     if (c.write_mode === "merge") {
       // The app merges (sandboxLake.server.ts); what it runs is checked here, at save.
-      const why = mergeProblem(c.merge, c.primary_key, "lakehouse");
+      const why = mergeProblem(c.merge, c.primary_key, "lakehouse", { cdc: cdcInput });
       if (why) throw new Error(`Merge into "${node.label || node.id}" ${why}`);
     }
     for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
@@ -1545,14 +1625,21 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
   const key = envKey(node.id);
   const dataset = pyIdent(c.dataset, "Target dataset");
   const table = pyIdent(c.table, "Target table");
+  const strategy = c.type === "database" ? mergeStrategy(c.merge) : "upsert";
+  const dialect = c.type === "database" ? (pipelineCapability(c.provider)?.dialect ?? null) : null;
   if (c.type === "database" && c.write_mode === "merge") {
-    const why = mergeProblem(c.merge, c.primary_key, "database");
+    const why = mergeProblem(c.merge, c.primary_key, "database", { cdc: cdcInput, dialect });
     if (why) throw new Error(`Merge on target "${node.label || node.id}" ${why}`);
-    if (usesWarehouseMerge(c) && !MERGE_PROVIDERS.has(c.provider ?? "")) {
+    if (closesHistory(c, cdcInput) && !dialect) {
       throw new Error(
-        `Merge on target "${node.label || node.id}": this database has no MERGE statement, so it updates matching rows and inserts new ones. Choose those actions, or a PostgreSQL 15+, SQL Server, Synapse, Snowflake, BigQuery or Databricks connection.`,
+        `Merge on target "${node.label || node.id}": history from change events closes deleted rows with SQL this database's merge does not speak here; choose another strategy`,
       );
     }
+    for (const k of [
+      ...(c.merge?.replace_by ?? []),
+      ...(c.merge?.newer_column ? [c.merge.newer_column] : []),
+    ])
+      pyIdent(k, "Merge column");
   } else if (c.write_mode === "merge" && !c.primary_key?.length) {
     throw new Error(`Merge on target "${node.label || node.id}" needs primary key columns`);
   }
@@ -1565,18 +1652,30 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
     // Open-table formats: dlt's filesystem destination writes a Delta table
     // (delta-rs) or an Iceberg table (pyiceberg) instead of loose files.
     ...(tableFormat ? [`        table_format='${tableFormat}',`] : []),
-    // A merge target fed by CDC applies the log correctly: latest event per
-    // key wins (dedup on LSN, descending) and delete events delete the row.
-    ...(cdcInput && c.write_mode === "merge"
+    // A merge target fed by CDC applies the log correctly: the latest event
+    // per key wins (by _cdc_seq, the order read) and delete events delete the
+    // row. Only the hints whose columns the rows still carry.
+    ...(cdcInput && c.write_mode === "merge" && strategy === "upsert"
       ? [
-          `        columns={'_cdc_lsn': {'dedup_sort': 'desc'}, '_cdc_deleted': {'hard_delete': True}},`,
+          `        columns={_k: _v for _k, _v in {'_cdc_seq': {'dedup_sort': 'desc'}, '_cdc_deleted': {'hard_delete': True}}.items() if _k in ${input}.columns},`,
         ]
       : []),
-    c.write_mode === "merge"
-      ? // Delta only implements the upsert merge strategy — and upsert is also
-        // what makes the hard_delete hint actually delete rows.
-        `        write_disposition={'disposition': 'merge'${tableFormat === "delta" ? ", 'strategy': 'upsert'" : ""}},\n        primary_key=[${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}],`
-      : `        write_disposition=${pyStr(c.write_mode)},`,
+    c.write_mode !== "merge"
+      ? `        write_disposition=${pyStr(c.write_mode)},`
+      : strategy === "replace_by"
+        ? // Every row whose value in these columns arrives is deleted, then the run's rows go in.
+          `        write_disposition={'disposition': 'merge', 'strategy': 'delete-insert'},\n        merge_key=[${(c.type === "database" ? (c.merge?.replace_by ?? []) : []).map((k) => pyStr(k)).join(", ")}],`
+        : strategy === "scd2" && c.type === "database"
+          ? // History: dlt closes a changed row and adds the new version. With the
+            // key as merge key, rows missing from a run stay current (checked on
+            // dlt 1.33); without it, a run is a full extract and closes them.
+            `        write_disposition={'disposition': 'merge', 'strategy': 'scd2', 'validity_column_names': [${pyStr(c.merge?.valid_from || DEFAULT_VALID_FROM)}, ${pyStr(c.merge?.valid_to || DEFAULT_VALID_TO)}]},` +
+            (c.merge?.close_missing
+              ? ""
+              : `\n        merge_key=[${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}],`)
+          : // Delta only implements the upsert merge strategy — and upsert is also
+            // what makes the hard_delete hint actually delete rows.
+            `        write_disposition={'disposition': 'merge'${tableFormat === "delta" ? ", 'strategy': 'upsert'" : ""}},\n        primary_key=[${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}],`,
   ].join("\n");
 
   const policy =
@@ -1639,22 +1738,42 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
         : `    dest = sqlalchemy_dest(os.environ['${key}_URL'])`;
 
   if (c.type === "database" && usesWarehouseMerge(c)) {
-    // Another pair of actions, or the owner's own MERGE: staged and merged in
-    // the warehouse (warehouseMerge.ts). The frame's schema is recorded and
-    // its drift policy applied as for any other target.
+    // A strategy dlt does not run itself: staged and merged in the database
+    // (warehouseMerge.ts). The frame's schema is recorded and its drift
+    // policy applied as for any other target.
     for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
     const { matched, notMatched } = mergeActions(c.merge);
-    const custom = isCustomMerge(c.merge) ? pyStr(c.merge?.sql ?? "") : "None";
+    const m = c.merge ?? {};
+    const opt = (v: string | undefined) => (v?.trim() ? pyStr(v.trim()) : "None");
+    const o = [
+      `'label': ${pyStr(node.label || node.id)}`,
+      `'keys': [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}]`,
+      `'strategy': '${strategy}'`,
+      `'matched': '${matched}'`,
+      `'not_matched': '${notMatched}'`,
+      `'custom': ${strategy === "custom" ? pyStr(m.sql ?? "") : "None"}`,
+      `'dialect': '${dialect}'`,
+      `'cdc': ${cdcInput ? "True" : "False"}`,
+      `'newer': ${opt(m.newer_column)}`,
+      `'deleted_when': ${opt(m.deleted_when)}`,
+      `'flag': ${pyStr(m.deleted_flag?.trim() || DEFAULT_DELETED_FLAG)}`,
+      `'deleted_at': ${opt(m.deleted_at)}`,
+    ].join(", ");
     return [
       driftLines,
-      `    # target ${node.id}: database → ${dataset}.${table} (merge: ${isCustomMerge(c.merge) ? "its own MERGE" : `${matched} matching, ${notMatched} new`})`,
+      `    # target ${node.id}: database → ${dataset}.${table} (merge: ${strategy === "actions" ? `${matched} matching, ${notMatched} new` : strategy})`,
       dest,
       `    pipe = dlt.pipeline(pipeline_name='${dataset}_${table}', destination=dest, dataset_name='${dataset}')`,
       `    if len(${input}.index):`,
-      `        _merge_into(pipe, ${input}, '${table}', '${table}__stage_${node.id}', [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}], '${matched}', '${notMatched}', ${custom}, ${pyStr(node.label || node.id)}, ${dbFamily(c.provider) === "tds" ? "True" : "False"})`,
+      `        _merge_into(pipe, ${input}, '${table}', '${table}__stage_${node.id}', {${o}})`,
       `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': '${dataset}.${table}', 'rows': int(len(${input})), 'load_id': None})`,
     ].join("\n");
   }
+  // History from change events: dlt keeps the history of the live rows, and
+  // a delete closes its key's current row (dlt's delete hint would add a new
+  // current version marked deleted instead; checked on dlt 1.33).
+  const history = c.type === "database" && closesHistory(c, cdcInput);
+  const loadFrame = history ? "_live" : input;
 
   const run =
     c.type === "object_storage"
@@ -1680,11 +1799,21 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
     `    # target ${node.id}: ${c.type === "object_storage" ? "object storage" : "database"} → ${dataset}.${table}`,
     dest,
     `    pipe = dlt.pipeline(pipeline_name='${dataset}_${table}', destination=dest, dataset_name='${dataset}')`,
+    ...(history
+      ? [
+          `    _live, _gone = _cdc_split(${input}, [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}])`,
+        ]
+      : []),
     `    resource = dlt.resource(`,
-    `        ${input}.to_dict('records'),`,
+    `        ${loadFrame}.to_dict('records'),`,
     resourceArgs,
     `    )`,
     run,
+    ...(history
+      ? [
+          `    _history_close(pipe, _gone, '${table}', '${table}__stage_${node.id}', {'keys': [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}], 'valid_to': ${pyStr((c as { merge?: MergeOptions }).merge?.valid_to || DEFAULT_VALID_TO)}, 'dialect': '${dialect}'})`,
+        ]
+      : []),
     ...(cdcDeltaApply ? [cdcDeltaApply] : []),
     `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': ${
       c.type === "object_storage"
@@ -1744,6 +1873,7 @@ export function lineageSourcesOf(order: EtlNode[]): string[] {
 
 export function compileGraph(graph: EtlGraph): string {
   const { order, incoming } = analyzeGraph(graph);
+  const cdc = cdcIds(graph);
 
   const needsSql = order.some(
     (n) => n.kind === "transform" && (n.config as EtlTransformConfig).type === "sql",
@@ -1799,7 +1929,14 @@ export function compileGraph(graph: EtlGraph): string {
     ``,
   ];
 
-  if (order.some((n) => n.kind === "target" && usesWarehouseMerge(n.config as never))) {
+  if (
+    order.some(
+      (n) =>
+        n.kind === "target" &&
+        (usesWarehouseMerge(n.config as never) ||
+          closesHistory(n.config as never, cdc.has(incoming.get(n.id)?.[0] ?? ""))),
+    )
+  ) {
     lines.push(...WAREHOUSE_MERGE_PY);
   }
   if (needsSql) {
@@ -1966,7 +2103,7 @@ export function compileGraph(graph: EtlGraph): string {
       //   PYTHON — the author's own code may build rows out of nothing.
       const kind_ = (n.config as { type?: string }).type;
       if (kind_ === "union" || kind_ === "python") {
-        lines.push(`    f_${n.id} = ${transformExpr(n, ins)}`);
+        lines.push(`    f_${n.id} = ${transformExpr(n, ins, cdc.has(n.id))}`);
       } else {
         // The input's columns are the best-known schema, so the skip keeps
         // them: `iloc[0:0]` is no rows with the shape intact, which cascades
@@ -1976,7 +2113,7 @@ export function compileGraph(graph: EtlGraph): string {
           `    if ${ins.map((i) => `_empty(f_${i})`).join(" or ")}:`,
           `        f_${n.id} = f_${ins[0]}.iloc[0:0]`,
           `    else:`,
-          `        f_${n.id} = ${transformExpr(n, ins)}`,
+          `        f_${n.id} = ${transformExpr(n, ins, cdc.has(n.id))}`,
         );
       }
     }
@@ -1995,10 +2132,8 @@ export function compileGraph(graph: EtlGraph): string {
   lines.push(`    _loads = []`);
   lines.push(`    _schemas = {}`, `    _drift = {}`);
   for (const n of order.filter((x) => x.kind === "target")) {
-    const inputId = incoming.get(n.id)![0];
-    const inputNode = order.find((x) => x.id === inputId);
-    const cdcInput = (inputNode?.config as { mode?: string } | undefined)?.mode === "cdc";
-    lines.push(``, targetBlock(n, `f_${inputId}`, cdcInput));
+    const inputId = incoming.get(n.id)![0]!;
+    lines.push(``, targetBlock(n, `f_${inputId}`, cdc.has(inputId)));
   }
 
   lines.push(
@@ -2057,6 +2192,7 @@ const PREVIEW_RESULT_ROWS = 50;
  */
 export function compilePreview(graph: EtlGraph, nodeId: string): string {
   const { order, incoming } = analyzeGraph(graph);
+  const cdc = cdcIds(graph);
   const selected = order.find((n) => n.id === nodeId);
   if (!selected) throw new Error("This step is not in the saved pipeline. Save it, then preview.");
 
@@ -2149,7 +2285,7 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
       //   PYTHON — the author's own code may build rows out of nothing.
       const kind_ = (n.config as { type?: string }).type;
       if (kind_ === "union" || kind_ === "python") {
-        lines.push(`    f_${n.id} = ${transformExpr(n, ins)}`);
+        lines.push(`    f_${n.id} = ${transformExpr(n, ins, cdc.has(n.id))}`);
       } else {
         // The input's columns are the best-known schema, so the skip keeps
         // them: `iloc[0:0]` is no rows with the shape intact, which cascades
@@ -2159,7 +2295,7 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
           `    if ${ins.map((i) => `_empty(f_${i})`).join(" or ")}:`,
           `        f_${n.id} = f_${ins[0]}.iloc[0:0]`,
           `    else:`,
-          `        f_${n.id} = ${transformExpr(n, ins)}`,
+          `        f_${n.id} = ${transformExpr(n, ins, cdc.has(n.id))}`,
         );
       }
     }

@@ -81,7 +81,7 @@ import {
 import { FilterBuilder, type FilterConfig } from "@/components/etl/FilterBuilder";
 import { MergeFields } from "@/components/etl/MergeFields";
 import type { MergeOptions } from "@/lib/etlMerge";
-import { MERGE_PROVIDERS } from "@/utils/etl/warehouseMerge";
+import { mergeStrategiesFor, pipelineCapability } from "@/lib/etlProviders";
 import {
   AggregationsEditor,
   ColumnChips,
@@ -175,6 +175,7 @@ import { readPageIntent } from "@/lib/pageIntent";
 import { cn } from "@/lib/utils";
 import {
   AGG_FNS,
+  cdcLineage,
   compileGraph,
   codeTemplate,
   dbFamily,
@@ -2381,6 +2382,11 @@ function NodePanel({
   // A transform is configured against the columns arriving from upstream, not
   // its own output — those don't exist until it runs. Fall back to this node's
   // own known columns for a source, where input and output are the same thing.
+  // The rows reaching this node are change events (a CDC source, through row-wise steps).
+  const cdcInput = useMemo(() => {
+    const from = graph.edges.find((e) => e.to === node.id)?.from;
+    return !!from && cdcLineage(graph).ids.has(from);
+  }, [graph, node.id]);
   const upstreamColumns = useMemo(() => {
     const ins = graph.edges.filter((e) => e.to === node.id).map((e) => e.from);
     const seen = new Set<string>();
@@ -2613,6 +2619,8 @@ function NodePanel({
                   primaryKey={(c.primary_key as string[]) ?? []}
                   columns={upstreamColumns}
                   where="lakehouse"
+                  strategies={mergeStrategiesFor({ kind: "lakehouse" })}
+                  cdc={cdcInput}
                   onChange={(patch) => set(patch)}
                 />
               )}
@@ -3404,7 +3412,12 @@ function NodePanel({
                 primaryKey={(c.primary_key as string[]) ?? []}
                 columns={upstreamColumns}
                 where="database"
-                hasMerge={MERGE_PROVIDERS.has((c.provider as string) ?? "")}
+                strategies={mergeStrategiesFor({
+                  kind: "database",
+                  provider: c.provider as string | undefined,
+                })}
+                dialect={pipelineCapability(c.provider as string | undefined)?.dialect ?? null}
+                cdc={cdcInput}
                 onChange={(patch) => set(patch)}
               />
             ) : c.write_mode === "merge" ? (

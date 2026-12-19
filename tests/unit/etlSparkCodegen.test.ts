@@ -278,13 +278,21 @@ describe("compileSparkGraph — sources", () => {
       table: "t",
     });
     const union = node("u", "transform", { type: "union" });
+    // Change events go to a target of their own: a union would mix them with rows.
+    const changes = node("t2", "target", {
+      type: "object_storage",
+      dataset: "etl",
+      table: "order_changes",
+      format: "parquet",
+      write_mode: "append",
+    });
     const g: EtlGraph = {
-      nodes: [http, cdc, lake, union, PARQUET_TGT],
+      nodes: [http, cdc, lake, union, PARQUET_TGT, changes],
       edges: [
         { id: "e1", from: "h", to: "u" },
-        { id: "e2", from: "c", to: "u" },
         { id: "e3", from: "l", to: "u" },
         { id: "e4", from: "u", to: "t1" },
+        { id: "e5", from: "c", to: "t2" },
       ],
     };
     const code = compileSparkGraph(g);
@@ -295,9 +303,7 @@ describe("compileSparkGraph — sources", () => {
     expect(code).toContain("def _lake_read(node_id):");
     expect(code).toContain("return _lake_read('l')");
     expect(code).not.toContain("_lakehouse_con");
-    expect(code).toContain(
-      "f_u = f_h.unionByName(f_c, allowMissingColumns=True).unionByName(f_l, allowMissingColumns=True)",
-    );
+    expect(code).toContain("f_u = f_h.unionByName(f_l, allowMissingColumns=True)");
     assertParsesAsPython(code);
   });
 });

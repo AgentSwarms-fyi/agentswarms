@@ -60,6 +60,7 @@ import {
   type QualityRule,
   type SourceFileFormat,
 } from "@/utils/etl/codegen";
+import { cdcLineage } from "@/utils/etl/codegen";
 import { continuousWrapper } from "./continuous";
 import { SPARK_CONNECT_FN, sparkConnectClientFragment } from "./sparkConnectClient";
 import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
@@ -221,6 +222,14 @@ export function sparkSqlScopeRefusal(query: string, label: string): string | nul
  * otherwise fail inside a cluster after the data had been read.
  */
 export function sparkRefusal(graph: EtlGraph): string | null {
+  // Steps run on the cluster there, as Spark columns: change events would
+  // lose their _cdc_ columns, and a delete would land as a row.
+  const cdc = cdcLineage(graph).ids;
+  for (const n of graph.nodes ?? []) {
+    if (n.kind === "transform" && cdc.has(n.id)) {
+      return `Step "${n.label || n.id}": on the Spark engine, change events from a CDC source go straight to their target. To pass them through steps, run the pipeline on the default engine.`;
+    }
+  }
   for (const n of graph.nodes ?? []) {
     if (n.kind === "transform") {
       const t = n.config as EtlTransformConfig;
