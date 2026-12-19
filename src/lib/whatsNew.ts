@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "etl-friendly-fields",
+    date: "2026-12-19",
+    title: "Filter rows by conditions, and merge your way",
+    body: "Build a filter from a column, an operator and a value; pick columns before any preview; choose what a merge does with matching and new keys, or write the MERGE; create a lakehouse schema from the target.",
+    link: { to: "/docs/etl/building" },
+    cta: "Read about building pipelines",
+  },
+  {
     id: "schema-registry-connected",
     date: "2026-12-19",
     title: "Connect the schema registry you already run",

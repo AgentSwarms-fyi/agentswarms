@@ -1556,25 +1556,6 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
   } else if (c.write_mode === "merge" && !c.primary_key?.length) {
     throw new Error(`Merge on target "${node.label || node.id}" needs primary key columns`);
   }
-  if (c.type === "database" && usesWarehouseMerge(c)) {
-    for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
-    const native = nativeWarehouseTarget(c.provider);
-    const { matched, notMatched } = mergeActions(c.merge);
-    const custom = isCustomMerge(c.merge) ? pyStr(c.merge?.sql ?? "") : "None";
-    return [
-      `    # target ${node.id}: database → ${dataset}.${table} (merge: ${isCustomMerge(c.merge) ? "its own MERGE" : `${matched} matching, ${notMatched} new`})`,
-      native
-        ? [
-            `    _dc = json.loads(os.environ['${key}_DEST_CREDS'])`,
-            `    dest = dlt.destinations.${native}(credentials=_dc['credentials'], **_dc.get('kwargs', {}))`,
-          ].join("\n")
-        : `    dest = sqlalchemy_dest(os.environ['${key}_URL'])`,
-      `    pipe = dlt.pipeline(pipeline_name='${dataset}_${table}', destination=dest, dataset_name='${dataset}')`,
-      `    if len(${input}.index):`,
-      `        _merge_into(pipe, ${input}, '${table}', '${table}__stage_${node.id}', [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}], '${matched}', '${notMatched}', ${custom}, ${pyStr(node.label || node.id)}, ${dbFamily(c.provider) === "tds" ? "True" : "False"})`,
-      `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': '${dataset}.${table}', 'rows': int(len(${input})), 'load_id': None})`,
-    ].join("\n");
-  }
   const tableFormat =
     c.type === "object_storage" && (c.table_format === "delta" || c.table_format === "iceberg")
       ? c.table_format
@@ -1656,6 +1637,24 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
             `    dest = dlt.destinations.${native}(credentials=_dc['credentials'], **_dc.get('kwargs', {}))`,
           ].join("\n")
         : `    dest = sqlalchemy_dest(os.environ['${key}_URL'])`;
+
+  if (c.type === "database" && usesWarehouseMerge(c)) {
+    // Another pair of actions, or the owner's own MERGE: staged and merged in
+    // the warehouse (warehouseMerge.ts). The frame's schema is recorded and
+    // its drift policy applied as for any other target.
+    for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
+    const { matched, notMatched } = mergeActions(c.merge);
+    const custom = isCustomMerge(c.merge) ? pyStr(c.merge?.sql ?? "") : "None";
+    return [
+      driftLines,
+      `    # target ${node.id}: database → ${dataset}.${table} (merge: ${isCustomMerge(c.merge) ? "its own MERGE" : `${matched} matching, ${notMatched} new`})`,
+      dest,
+      `    pipe = dlt.pipeline(pipeline_name='${dataset}_${table}', destination=dest, dataset_name='${dataset}')`,
+      `    if len(${input}.index):`,
+      `        _merge_into(pipe, ${input}, '${table}', '${table}__stage_${node.id}', [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}], '${matched}', '${notMatched}', ${custom}, ${pyStr(node.label || node.id)}, ${dbFamily(c.provider) === "tds" ? "True" : "False"})`,
+      `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': '${dataset}.${table}', 'rows': int(len(${input})), 'load_id': None})`,
+    ].join("\n");
+  }
 
   const run =
     c.type === "object_storage"
@@ -2059,7 +2058,7 @@ const PREVIEW_RESULT_ROWS = 50;
 export function compilePreview(graph: EtlGraph, nodeId: string): string {
   const { order, incoming } = analyzeGraph(graph);
   const selected = order.find((n) => n.id === nodeId);
-  if (!selected) throw new Error("Node not found in this graph");
+  if (!selected) throw new Error("This step is not in the saved pipeline. Save it, then preview.");
 
   // The frame to show: a target shows what would be loaded into it.
   const frameNode = selected.kind === "target" ? (incoming.get(selected.id) ?? [])[0] : selected.id;

@@ -1486,6 +1486,7 @@ function PipelineEditor({
               destCatalogSourceId={p.dest_catalog_source_id}
               defaultParams={p.default_params}
               graph={p.graph ?? starterGraph()}
+              beforePreview={() => (dirty ? save() : Promise.resolve(true))}
               onChange={(graph) => patch({ graph, requirements: requirementsFor(graph) })}
               onEject={(code) => {
                 patch({ mode: "code", source_code: code });
@@ -1658,10 +1659,13 @@ function PlatformDatasetPicker({
 function NodePreview({
   pipelineId,
   nodeId,
+  beforePreview,
   onColumns,
 }: {
   pipelineId: string;
   nodeId: string;
+  /** Saves unsaved edits first; the preview runs what is saved. */
+  beforePreview?: () => Promise<boolean>;
   /** Column names this preview resolved, so the field editors can offer them. */
   onColumns?: (nodeId: string, columns: string[]) => void;
 }) {
@@ -1682,6 +1686,9 @@ function NodePreview({
   }, []);
 
   const run = async () => {
+    // The preview runs the saved pipeline: save edits first, as Run now does.
+    // A save that fails has said why in its own toast.
+    if (beforePreview && !(await beforePreview())) return;
     setState("running");
     setError(null);
     setResult(null);
@@ -1967,6 +1974,7 @@ const NODE_TYPES = { etl: EtlFlowNode };
 function CanvasBuilder({
   graph,
   pipelineId,
+  beforePreview,
   onChange,
   onEject,
   destCatalogSourceId,
@@ -1974,6 +1982,8 @@ function CanvasBuilder({
 }: {
   graph: EtlGraph;
   pipelineId: string;
+  /** Saves unsaved edits first: a preview runs the saved pipeline. False when the save failed. */
+  beforePreview?: () => Promise<boolean>;
   onChange: (g: EtlGraph) => void;
   onEject: (code: string) => void;
   /** The pipeline's default storage destination (Settings), for targets that pick no bucket. */
@@ -2262,6 +2272,7 @@ function CanvasBuilder({
             node={selected}
             graph={graph}
             pipelineId={pipelineId}
+            beforePreview={beforePreview}
             destCatalogSourceId={destCatalogSourceId}
             paramTokens={paramTokens}
             columnsByNode={knownColumns}
@@ -2328,6 +2339,7 @@ function NodePanel({
   node,
   graph,
   pipelineId,
+  beforePreview,
   onChange,
   onDelete,
   columnsByNode,
@@ -2338,6 +2350,7 @@ function NodePanel({
   node: EtlNode;
   graph: EtlGraph;
   pipelineId: string;
+  beforePreview?: () => Promise<boolean>;
   /** `{{params.x}}` this pipeline can reference (R496). */
   paramTokens: TemplateToken[];
   onChange: (config: EtlNode["config"], label?: string) => void;
@@ -2444,7 +2457,12 @@ function NodePanel({
           className="h-8"
         />
       </div>
-      <NodePreview pipelineId={pipelineId} nodeId={node.id} onColumns={onColumns} />
+      <NodePreview
+        pipelineId={pipelineId}
+        nodeId={node.id}
+        beforePreview={beforePreview}
+        onColumns={onColumns}
+      />
 
       {needsStorage && (
         <div>

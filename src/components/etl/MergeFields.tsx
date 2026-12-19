@@ -86,10 +86,10 @@ export function MergeFields({
           <p className="text-[11px] text-muted-foreground">
             <code className="font-mono">{"{{target}}"}</code> is this target&apos;s table;{" "}
             <code className="font-mono">{"{{source}}"}</code> is a table holding this run&apos;s
-            rows, dropped after.{" "}
+            rows.{" "}
             {where === "lakehouse"
-              ? "It runs as you, with the Lakehouse query editor's rights, and takes one WHEN MATCHED action (an UPDATE or a DELETE) beside WHEN NOT MATCHED. A table that does not exist yet is made first."
-              : "It runs in the database with the connection's sign-in, in its own SQL. The table must exist: run once with Append, or create it."}
+              ? "It is dropped after. The statement runs as you, with the Lakehouse query editor's rights, and takes one WHEN MATCHED action (an UPDATE or a DELETE) beside WHEN NOT MATCHED. A table that does not exist yet is made first."
+              : "It sits next to the target as <table>__stage_<step> and is emptied after. The statement runs in the database with the connection's sign-in, in its own SQL. The table must exist: run once with Append, or create it."}
           </p>
         </div>
       ) : (

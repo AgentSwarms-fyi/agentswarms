@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   C,
   Callout,
+  Code,
   DocLink,
   DocsHeader,
   FieldList,
@@ -133,7 +134,7 @@ function EtlBuildingPage() {
           },
           {
             name: "Transforms",
-            body: "Filter, select, rename, derive, join (inner/left/right/outer), union, aggregate (group by with sum/mean/min/max/count/…), sort, deduplicate, fill or drop nulls, limit, quality gate (validate columns; fail, warn or drop on violation), SQL over the incoming frame, or custom Python.",
+            body: "Filter (built from conditions, or written), select, rename, derive, join (inner/left/right/outer; empty right keys use the left ones), union, aggregate (group by with sum/mean/min/max/count/…; no group-by runs over every row, no aggregations gives the groups), sort, deduplicate, fill nulls (with a value, text, a number, true or false) or drop them, limit, quality gate (validate columns; fail, warn or drop on violation), SQL over the incoming frame, or custom Python.",
           },
           {
             name: "Targets",
@@ -141,11 +142,13 @@ function EtlBuildingPage() {
               <>
                 Object storage (Parquet, CSV or JSONL under{" "}
                 <C>&lt;bucket&gt;/&lt;dataset&gt;/&lt;table&gt;/</C>) or a database/warehouse table
-                — each with <C>replace</C>, <C>append</C> or <C>merge</C> (upsert on primary keys).
-                SQL-family databases load over SQLAlchemy; Snowflake, BigQuery and Databricks load
-                through their native bulk paths using the connection you already added. Bucket
-                targets can also write Delta Lake or Iceberg tables instead of plain files, and a
-                Lakehouse target writes ACID, snapshotted tables into the built-in warehouse.
+                — each with <C>replace</C>, <C>append</C> or <C>merge</C> (by key, with the actions
+                you choose, or a MERGE statement of your own:{" "}
+                <DocLink to="/docs/etl/building#merging">Merging</DocLink>). SQL-family databases
+                load over SQLAlchemy; Snowflake, BigQuery and Databricks load through their native
+                bulk paths using the connection you already added. Bucket targets can also write
+                Delta Lake or Iceberg tables instead of plain files, and a Lakehouse target writes
+                ACID, snapshotted tables into the built-in warehouse.
               </>
             ),
           },
@@ -158,8 +161,99 @@ function EtlBuildingPage() {
         regions. Every one is a picker, each level narrowing the next, and a target that may create
         something offers <em>New …</em> before asking for a name. Each pick reports its columns, so
         the incremental cursor, the merge keys and the transforms downstream are picked too, before
-        any preview has run. What stays a field is what only you know: a URL, a topic, an
+        any preview has run. Each step after that works out its own columns from its settings (a
+        select&apos;s list, a rename&apos;s names, a join&apos;s two sides), so a picker three steps
+        down lists them too. What stays a field is what only you know: a URL, a topic, an
         expression, a query.
+      </P>
+
+      <H3 id="filter-rows">Filter rows</H3>
+      <P>
+        <strong>Build it</strong> keeps the rows where conditions hold: each is a column, an
+        operator and a value, and the rows that match <em>all</em> of them, or <em>any</em>, go on.
+        A number compares as a number; text that looks like one goes in quotes (
+        <C>&apos;0123&apos;</C>); a list is separated by commas; <C>{"{{params.name}}"}</C> works as
+        a value. The step shows the condition it runs, so nothing is hidden.
+      </P>
+      <Table
+        headers={["Operator", "Keeps a row when the column"]}
+        rows={[
+          ["equals, does not equal", "is, or is not, the value"],
+          ["is greater than, is at least, is less than, is at most", "compares so with the value"],
+          ["is between", "is from the first value to the second, both included"],
+          ["is one of, is none of", "is, or is not, any value in the list"],
+          [
+            "contains, starts with, ends with",
+            "holds the text, case by case; an empty cell does not",
+          ],
+          ["is empty, is not empty", "has no value, or has one"],
+          ["is true, is false", "is true, or false; an empty cell is neither"],
+        ]}
+      />
+      <P>
+        <strong>Write it</strong> takes the condition as text, in the query syntax (
+        <C>amount &gt; 0 and country == &apos;DE&apos;</C>), for what rows cannot say: brackets,
+        arithmetic, or <em>and</em> mixed with <em>or</em>. A written condition of simple shape
+        reads back into rows when you switch.
+      </P>
+
+      <H3 id="merging">Merging into a target</H3>
+      <P>
+        Write mode <strong>Merge</strong> matches incoming rows to the target&apos;s by key and says
+        what happens to each. <strong>By key</strong> picks the key columns and two actions; left as
+        they come, it updates matching rows and inserts new ones, as it always has.
+      </P>
+      <Table
+        headers={["When a key matches a row", "When a key is new"]}
+        rows={[
+          ["Update the row with the new values", "Insert it as a new row"],
+          ["Delete the row", "Skip it"],
+          ["Leave the row as it is", ""],
+        ]}
+      />
+      <P>
+        <strong>With a MERGE statement</strong> takes one statement of your own, which starts{" "}
+        <C>MERGE INTO {"{{target}}"}</C> and reads <C>{"{{source}}"}</C>, a table holding the
+        run&apos;s rows. It is checked when you save. On a Lakehouse target it runs as you, with the
+        query editor&apos;s rights (your schemas, the policies, never a mount), and takes one WHEN
+        MATCHED action, an UPDATE or a DELETE, beside WHEN NOT MATCHED; the rows&apos; table is
+        dropped after, and the statement runs before the run&apos;s positions are kept, so a run
+        stopped after it merges the same rows again next time. On a database target it runs in the
+        database, in its own SQL, with the connection&apos;s sign-in; the rows&apos; table sits next
+        to the target as <C>&lt;table&gt;__stage_&lt;step&gt;</C> and is emptied after, so the next
+        run can load it again.
+      </P>
+      <Code lang="sql">{`MERGE INTO {{target}} AS t
+USING {{source}} AS s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.status = 'cancelled' THEN DELETE
+WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
+      <P>
+        Actions other than update-and-insert, and a statement of your own, need a database with
+        MERGE: PostgreSQL 15 or later, SQL Server, Azure Synapse, Snowflake, BigQuery or Databricks.
+        Elsewhere (MySQL and its kin) the editor says so and a merge updates and inserts.
+      </P>
+
+      <H3 id="new-targets">A target that does not exist yet</H3>
+      <Table
+        headers={["Target", "A new schema or dataset", "A new table"]}
+        rows={[
+          [
+            "Lakehouse",
+            "New schema… creates it there and then, owned by you",
+            "Named under New table…; the first run creates it with the columns it brings",
+          ],
+          [
+            "Database or warehouse",
+            "The first run creates it (the connection's user needs the right); on the Spark engine, create it first",
+            "The first run creates it; a merge with a MERGE statement needs it to exist",
+          ],
+          ["Object storage", "The first run writes its folder", "The first run writes it"],
+        ]}
+      />
+      <P>
+        A new name is checked as you type it, with the rule it breaks; a lakehouse name that does
+        not fit is offered one that does.
       </P>
       <H3 id="code">Code</H3>
       <P>

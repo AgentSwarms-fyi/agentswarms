@@ -82,6 +82,47 @@ A reverse-ETL target's bearer token is a secret picked by name on the node,
 resolved as the pipeline owner at run start and scrubbed from logs; the older
 env-var binding through Settings → secret bindings still works.
 
+## Filter rows, merges and new targets in the editor
+
+- **Columns before a preview.** `src/lib/etlColumns.ts` works out each
+  node's columns from the graph: what a source picker saw (kept on the node as
+  `known_columns`, which the run ignores), then each step's effect (a select's
+  list, a rename's names, a derive's column, an aggregate's groups and names,
+  a join's sides with pandas' `_x`/`_y`). A preview's columns win. A SQL or
+  Python step's output is unknown until previewed.
+- **Filter rows as conditions.** `src/lib/etlFilter.ts`: a column, an operator
+  (equals, compares, between, one of, contains, starts or ends with, empty,
+  true or false) and a value per row, joined by and or or. The rows are saved
+  as `builder` and written out as the step's `expr`, the query syntax both
+  engines already run, so compiled code is what typing the same condition
+  gives; a typed condition of simple shape reads back into rows.
+- **Aggregate and join as the editor says.** No group-by aggregates over
+  every row; no aggregations gives the groups; a join with no right keys uses
+  the left ones. Only graphs refused before compile differently.
+- **Fill nulls** takes `value_kind` (text, number, true, false); unset, a value
+  that reads as a number is one, as before.
+- **Merge options.** `src/lib/etlMerge.ts`: `merge.when_matched` (update,
+  delete, nothing) and `merge.when_not_matched` (insert, nothing), or
+  `merge.mode: custom` with `merge.sql`, a MERGE into `{{target}}` using
+  `{{source}}`, checked at save. Unset, a merge compiles exactly as before.
+  - Lakehouse: the app runs it (`sandboxLake.server.ts`). The other pairs of
+    actions are one MERGE each, columns BY NAME, in the load's transaction. A
+    custom statement runs through `runLakehouseStatement` as the owner,
+    against `_etl_stage_<node>_<id>` in the target's schema, dropped after,
+    before the run's positions commit. One WHEN MATCHED action (DuckLake).
+  - Database: `src/utils/etl/warehouseMerge.ts`. dlt loads the rows into
+    `<table>__stage_<node>`, one MERGE runs through dlt's SQL client, and the
+    staging table is emptied, not dropped: dlt creates a table only when its
+    stored schema changes, so a dropped one would not come back on the next
+    run. The target's columns are read from the database, so a table dlt did
+    not create merges too. A missing target is created by the first run that
+    inserts. Only PostgreSQL 15+, SQL Server, Synapse, Snowflake, BigQuery
+    and Databricks take it; elsewhere only update-and-insert compiles.
+- **New targets.** The lakehouse target's New schema… creates the schema there
+  and then (`createLakehouseSchema`); a new table is created by the first
+  run. Database and storage targets check new names as typed and say what the
+  first run does; a JDBC write on the Spark engine does not create a schema.
+
 ## Execution model
 
 A run is a **batch kernel on the notebook runtime** — the same container image,

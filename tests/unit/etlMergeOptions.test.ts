@@ -147,6 +147,15 @@ describe("a database target's merge, compiled", () => {
     );
   });
 
+  it("empties the staging table rather than dropping it, and reads the target's own columns", () => {
+    // dlt makes a table only when its stored schema changes: a staging table
+    // dropped here would not come back for the next run's load.
+    const code = compileGraph(db({ when_matched: "delete" }));
+    expect(code).toContain("_sql.execute_sql('DELETE FROM ' + _s + ' WHERE 1 = 1')");
+    expect(code).not.toContain("DROP TABLE IF EXISTS ' + _s");
+    expect(code).toContain("' WHERE 1 = 0') as _cur:");
+  });
+
   it("refuses actions past update-and-insert where the database has no MERGE", () => {
     expect(() => compileGraph(db({ when_matched: "delete" }, "mysql"))).toThrow(
       /has no MERGE statement/,

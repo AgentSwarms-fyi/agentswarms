@@ -30,6 +30,21 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Friendlier ETL editor: Filter rows by conditions, merges your way, new
+  targets on the spot.** Filter rows is built from conditions (a column, an
+  operator, a value; all or any), with the typed condition kept for what
+  rows cannot say. Column pickers list columns before any preview, worked out
+  step by step from what a source picker saw. A Merge target says what
+  happens to a matching key (update, delete, leave) and a new one (insert,
+  skip), or takes a MERGE statement of the owner's own against `{{target}}`
+  and `{{source}}`: on the lakehouse it runs as the owner with the query
+  editor's rights; on PostgreSQL 15+, SQL Server, Synapse, Snowflake,
+  BigQuery and Databricks it runs in the warehouse from a staging table.
+  The lakehouse target creates a new schema from its picker, and every
+  target checks a new name as it is typed. An aggregate with no group-by,
+  one with no aggregations and a join with no right keys now do what the
+  editor said; Fill nulls says what it fills with.
+
 - **Connect the schema registry you already run.** New registry → Connect a
   registry shows a registry the team runs elsewhere (anything speaking the
   Confluent registry protocol) on the same pages: its schemas, their

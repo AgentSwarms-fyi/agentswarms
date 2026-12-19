@@ -2,8 +2,8 @@
 // ones): another pair of actions, or the owner's MERGE statement. dlt loads
 // the run's rows into a staging table next to the target; one MERGE runs in
 // the warehouse, through dlt's SQL client with the target's own credentials;
-// the staging table goes. A target that does not exist yet is created by
-// the first run that inserts.
+// the staging table is emptied and stays for the next run. A target that does
+// not exist yet is created by the first run that inserts.
 //
 // Only warehouses with a MERGE statement take it: PostgreSQL 15 and later,
 // SQL Server, Azure Synapse, Snowflake, BigQuery and Databricks.
@@ -52,18 +52,20 @@ export const WAREHOUSE_MERGE_PY: string[] = [
   ``,
   `def _merge_into(pipe, frame, table, stage, keys, matched, not_matched, custom, label, tds):`,
   `    # Merge as the target says: this run's rows into a staging table, one`,
-  `    # MERGE in the warehouse, the staging table dropped.`,
+  `    # MERGE in the warehouse, the staging table emptied. It stays, empty:`,
+  `    # dlt creates a table only when its stored schema changes, so one`,
+  `    # dropped here would not be made again by the next run's load.`,
   `    import re`,
   `    from dlt.common.normalizers.naming.snake_case import NamingConvention`,
   `    nk = [NamingConvention().normalize_identifier(k) for k in keys]`,
+  `    _tcols = None`,
   `    with pipe.sql_client() as _sql:`,
-  `        _t = _sql.make_qualified_table_name(table)`,
   `        try:`,
-  `            _sql.execute_sql('SELECT 1 FROM ' + _t + ' WHERE 1 = 0')`,
-  `            _exists = True`,
+  `            with _sql.execute_query('SELECT * FROM ' + _sql.make_qualified_table_name(table) + ' WHERE 1 = 0') as _cur:`,
+  `                _tcols = [str(d[0]).lower() for d in _cur.description]`,
   `        except Exception:`,
-  `            _exists = False`,
-  `    if not _exists:`,
+  `            _tcols = None`,
+  `    if _tcols is None:`,
   `        if custom:`,
   `            raise RuntimeError('Target "' + label + '": its MERGE needs ' + table + ' to exist. Run once with write mode Append, or create the table in the database.')`,
   `        if not_matched == 'insert':`,
@@ -82,13 +84,14 @@ export const WAREHOUSE_MERGE_PY: string[] = [
   `                _stmt = re.sub(r'\\{\\{\\s*target\\s*\\}\\}', lambda _m: _t, custom, flags=re.I)`,
   `                _stmt = re.sub(r'\\{\\{\\s*source\\s*\\}\\}', lambda _m: _s, _stmt, flags=re.I).strip().rstrip(';')`,
   `            else:`,
-  `                _staged = list(pipe.default_schema.get_table_columns(stage))`,
-  `                _known = pipe.default_schema.get_table_columns(table)`,
-  `                _cols = [c for c in _staged if (c in _known if _known else not c.startswith('_dlt_'))]`,
+  `                _cols = [c for c in pipe.default_schema.get_table_columns(stage) if c.lower() in _tcols]`,
+  `                _missing = [k for k in nk if k not in _cols]`,
+  `                if _missing:`,
+  `                    raise RuntimeError('Target "' + label + '": ' + table + ' has no column ' + ', '.join(_missing) + ' to match rows on.')`,
   `                _stmt = _merge_sql(_t, _s, _cols, nk, matched, not_matched, q)`,
   `            _sql.execute_sql(_stmt + (';' if tds else ''))`,
   `            print('[etl] merge: ' + str(len(frame)) + ' row(s) merged into ' + table)`,
   `        finally:`,
-  `            _sql.execute_sql('DROP TABLE IF EXISTS ' + _s)`,
+  `            _sql.execute_sql('DELETE FROM ' + _s + ' WHERE 1 = 1')`,
   ``,
 ];
