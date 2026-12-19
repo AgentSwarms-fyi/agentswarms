@@ -7,6 +7,7 @@ import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { lakehouseSourceSql, type EtlNode } from "@/utils/etl/codegen";
 import { CONTINUOUS_SCHEDULE, exactlyOnceEligible } from "@/utils/etl/continuous";
 import type { LakeManifest } from "@/utils/lakehouse/sandboxLake.server";
+import { isCustomMerge, mergeActions, type MergeOptions } from "@/lib/etlMerge";
 
 type Node = { id: string; kind: string; config: unknown; label?: string };
 
@@ -44,7 +45,9 @@ export function etlLakeManifest(
                 write_mode?: string;
                 primary_key?: string[];
                 schema_policy?: string;
+                merge?: MergeOptions;
               };
+              const merging = c.write_mode === "merge";
               return [
                 n.id,
                 {
@@ -58,6 +61,15 @@ export function etlLakeManifest(
                         ? ("replace" as const)
                         : ("append" as const),
                   primaryKey: c.primary_key ?? [],
+                  // How the merge merges, from the saved graph, never from the sandbox.
+                  ...(merging && isCustomMerge(c.merge)
+                    ? { customMerge: c.merge?.sql ?? "" }
+                    : merging && c.merge
+                      ? {
+                          whenMatched: mergeActions(c.merge).matched,
+                          whenNotMatched: mergeActions(c.merge).notMatched,
+                        }
+                      : {}),
                   // "evolve" (the default) and "warn" load whatever arrives,
                   // a new column included; "strict" stopped the run before this.
                   addColumns: c.schema_policy !== "strict",

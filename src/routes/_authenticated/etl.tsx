@@ -79,6 +79,9 @@ import {
 } from "@/utils/etl/streaming";
 
 import { FilterBuilder, type FilterConfig } from "@/components/etl/FilterBuilder";
+import { MergeFields } from "@/components/etl/MergeFields";
+import type { MergeOptions } from "@/lib/etlMerge";
+import { MERGE_PROVIDERS } from "@/utils/etl/warehouseMerge";
 import {
   AggregationsEditor,
   ColumnChips,
@@ -2587,14 +2590,13 @@ function NodePanel({
                 </Select>
               </Field>
               {c.write_mode === "merge" && (
-                <Field label="Primary key columns">
-                  <ColumnChips
-                    value={(c.primary_key as string[]) ?? []}
-                    onChange={(primary_key) => set({ primary_key })}
-                    columns={upstreamColumns}
-                    emptyMeans="Pick the column(s) rows are matched on."
-                  />
-                </Field>
+                <MergeFields
+                  merge={c.merge as MergeOptions | undefined}
+                  primaryKey={(c.primary_key as string[]) ?? []}
+                  columns={upstreamColumns}
+                  where="lakehouse"
+                  onChange={(patch) => set(patch)}
+                />
               )}
             </>
           )}
@@ -3206,6 +3208,7 @@ function NodePanel({
                   onChange={(id_column) => set({ id_column })}
                   columns={upstreamColumns}
                   placeholder="the column that identifies a record"
+                  ariaLabel={SAAS_TARGETS[c.vendor as SaasTargetVendor].idLabel}
                   className="h-8"
                 />
               </Field>
@@ -3377,7 +3380,16 @@ function NodePanel({
                 </SelectContent>
               </Select>
             </Field>
-            {c.write_mode === "merge" && (
+            {c.write_mode === "merge" && c.type === "database" ? (
+              <MergeFields
+                merge={c.merge as MergeOptions | undefined}
+                primaryKey={(c.primary_key as string[]) ?? []}
+                columns={upstreamColumns}
+                where="database"
+                hasMerge={MERGE_PROVIDERS.has((c.provider as string) ?? "")}
+                onChange={(patch) => set(patch)}
+              />
+            ) : c.write_mode === "merge" ? (
               <Field label="Primary key columns">
                 <ColumnChips
                   value={(c.primary_key as string[]) ?? []}
@@ -3386,7 +3398,7 @@ function NodePanel({
                   emptyMeans="Pick the column(s) rows are matched on."
                 />
               </Field>
-            )}
+            ) : null}
             <Field label="Schema drift">
               <Select
                 value={(c.schema_policy as string) ?? "evolve"}

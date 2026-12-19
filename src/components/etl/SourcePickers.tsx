@@ -546,6 +546,12 @@ function NewNameNote({
   return <p className="text-[11px] text-muted-foreground">{note}</p>;
 }
 
+/** The nearest schema name that fits: a table's rule, starting with a letter. */
+function fittingSchemaName(name: string): string {
+  const t = fittingTableName(name).replace(/^_+/, "");
+  return /^[a-z]/.test(t) ? t : `s_${t}`.slice(0, 63);
+}
+
 // ── Lakehouse: schema → table ───────────────────────────────────────────────
 
 /**
@@ -618,7 +624,16 @@ export function LakehousePicker({
               onPick={() => setNewSchema(null)}
             />
             {newSchema && !LAKEHOUSE_NAME.test(newSchema) ? (
-              <p className="text-[11px] text-red-500">Schema name: {LAKEHOUSE_NAME_RULE}.</p>
+              <p className="text-[11px] text-red-500">
+                Schema name: {LAKEHOUSE_NAME_RULE}.{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => setNewSchema(fittingSchemaName(newSchema))}
+                >
+                  Use {fittingSchemaName(newSchema)}
+                </button>
+              </p>
             ) : (
               <p className="text-[11px] text-muted-foreground">
                 Created now, owned by you, like New schema on the Lakehouse page.

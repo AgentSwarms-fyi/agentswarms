@@ -104,6 +104,18 @@ export type LakeWrite = {
    * before 2026-12-19), a new column fails the load as it did before.
    */
   addColumns?: boolean;
+  /**
+   * A merge by key's two actions (src/lib/etlMerge.ts). Unset: update the
+   * matching rows and insert the new ones, as before.
+   */
+  whenMatched?: "update" | "delete" | "nothing";
+  whenNotMatched?: "insert" | "nothing";
+  /**
+   * A merge the pipeline's owner wrote: MERGE INTO {{target}} … USING
+   * {{source}} …, run as the owner, with the SQL editor's rights, against a
+   * staging table holding this run's rows. Checked for its shape at save.
+   */
+  customMerge?: string;
 };
 /** What one sandbox session may do in the lake, fixed when its environment is resolved. */
 export type LakeManifest = {
@@ -512,9 +524,30 @@ function loadStatements(
   // the DELETE matches every row (found building the gateway: a merge whose
   // frame had lost its key emptied the table). Qualified, it fails to bind.
   const incoming = w.primaryKey.map((k) => `_in.${qi(k)}`).join(", ");
+  const matched = w.whenMatched ?? "update";
+  const notMatched = w.whenNotMatched ?? "insert";
+  const removeMatching = `DELETE FROM ${fq} WHERE (${keys}) IN (SELECT ${incoming} FROM ${src} AS _in)`;
+  // Update and insert: as it always ran, so a pipeline loads as it did.
+  if (matched === "update" && notMatched === "insert")
+    return { create, load: [removeMatching, insert] };
+  if (matched === "delete" && notMatched === "nothing") return { create, load: [removeMatching] };
+  if (matched === "nothing" && notMatched === "nothing") {
+    throw new Error(`Target "${w.label}": a merge that leaves and skips every row changes nothing`);
+  }
+  // The other pairs are one MERGE each; columns by name, never by position.
+  const on = w.primaryKey.map((k) => `_t.${qi(k)} = _in.${qi(k)}`).join(" AND ");
+  const whenMatched =
+    matched === "update"
+      ? " WHEN MATCHED THEN UPDATE BY NAME"
+      : matched === "delete"
+        ? " WHEN MATCHED THEN DELETE"
+        : "";
+  const whenNew = notMatched === "insert" ? " WHEN NOT MATCHED THEN INSERT BY NAME" : "";
   return {
     create,
-    load: [`DELETE FROM ${fq} WHERE (${keys}) IN (SELECT ${incoming} FROM ${src} AS _in)`, insert],
+    load: [
+      `MERGE INTO ${fq} AS _t USING (SELECT * FROM ${src}) AS _in ON (${on})${whenMatched}${whenNew}`,
+    ],
   };
 }
 
@@ -680,6 +713,60 @@ const CURSOR_TABLE = '"_agentswarms"."etl_cursors"';
  * with them, in one transaction. A write conflict is retried on a fresh
  * connection: the staged files are still there, and nothing has committed.
  */
+/**
+ * One load through the owner's own MERGE statement: the rows go into a
+ * staging table in the target's schema, the statement runs with {{target}}
+ * and {{source}} filled in, as the owner, through runLakehouseStatement
+ * (their schemas, the policies, no mounts), and the staging table goes.
+ */
+async function customMerge(
+  userId: string,
+  via: string,
+  p: { id: string; w: LakeWrite; keys: string[]; src: string; documents?: string[] },
+): Promise<number> {
+  const fq = `${qi(p.w.schema)}.${qi(p.w.table)}`;
+  const stageName = `_etl_stage_${p.id.toLowerCase().replace(/[^a-z0-9_]/g, "_")}_${randomUUID().slice(0, 8)}`;
+  const stage = `${qi(p.w.schema)}.${qi(stageName)}`;
+  let rows = 0;
+  const c = await lakehouseConnection();
+  try {
+    await withTimeout(c, async () => {
+      const src = await documentSource(c, p);
+      rows = Number((await (await c.run(`SELECT count(*) FROM ${src}`)).getRows())[0]?.[0] ?? 0);
+      if (!rows) return;
+      // The target as any merge has it: made when there is none, given new columns.
+      await c.run(`CREATE TABLE IF NOT EXISTS ${fq} AS SELECT * FROM ${src} WHERE false`);
+      if (p.w.addColumns) for (const add of await addedColumns(c, p.w, src)) await c.run(add);
+      await c.run(`CREATE TABLE ${stage} AS SELECT * FROM ${src}`);
+    });
+  } finally {
+    c.closeSync();
+  }
+  if (!rows) return 0;
+  const { fillMerge } = await import("@/lib/etlMerge");
+  const { runLakehouseStatement } = await import("@/utils/lakehouse/core.server");
+  try {
+    await runLakehouseStatement(userId, fillMerge(p.w.customMerge ?? "", fq, stage), {
+      auditVia: via,
+      useCache: false,
+    });
+  } catch (e) {
+    throw new Error(
+      `Target "${p.w.label}": its MERGE statement: ${redactLakehouseSecrets((e as Error).message)}`,
+    );
+  } finally {
+    const d = await lakehouseConnection();
+    try {
+      await d.run(`DROP TABLE IF EXISTS ${stage}`);
+    } catch (e) {
+      console.warn(`[lakehouse] staging table ${stage} was not dropped: ${(e as Error).message}`);
+    } finally {
+      d.closeSync();
+    }
+  }
+  return rows;
+}
+
 export async function lakeCommit(args: {
   userId: string;
   sessionId: string;
@@ -734,6 +821,16 @@ export async function lakeCommit(args: {
     const why = await writeRefusal(args.userId, allowed, p.w);
     if (why) throw new Error(why);
   }
+
+  // A merge the owner wrote runs first, on its own: through the SQL editor's
+  // path, as the owner, so it reads and writes only what they may. It is not
+  // in the transaction below; a run that stops after it merges the same rows
+  // again next time, which a MERGE written as an upsert takes in its stride.
+  const customs = plan.filter((p) => p.w.mode === "upsert" && p.w.customMerge);
+  const merged: { id: string; rows: number }[] = [];
+  for (const p of customs)
+    merged.push({ id: p.id, rows: await customMerge(args.userId, args.via, p) });
+  plan.splice(0, plan.length, ...plan.filter((p) => !customs.includes(p)));
 
   let done: { id: string; rows: number }[] = [];
   for (let attempt = 0; ; attempt++) {
@@ -803,6 +900,8 @@ export async function lakeCommit(args: {
       c.closeSync();
     }
   }
+  done = [...merged, ...done];
+  plan.push(...customs);
 
   // The rows are committed; the staged copies have served their purpose. A
   // failed delete leaves rubbish for the sweep, never damage — but it is said

@@ -58,12 +58,15 @@ export function ColumnCombo({
   columns,
   placeholder = "column",
   className,
+  ariaLabel,
 }: {
   value: string;
   onChange: (v: string) => void;
   columns: ColumnHints;
   placeholder?: string;
   className?: string;
+  /** What the picker is for, for assistive technology: its value alone says nothing. */
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -84,6 +87,7 @@ export function ColumnCombo({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={ariaLabel ? `${ariaLabel}: ${value || "none chosen"}` : undefined}
           className={cn(
             "h-7 justify-between px-2 font-mono text-xs font-normal",
             !value && "text-muted-foreground",

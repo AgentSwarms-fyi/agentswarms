@@ -30,6 +30,8 @@ const db = vi.hoisted(() => ({
   policies: [] as Record<string, unknown>[],
   allowed: [] as { name: string; user_id: string }[],
   engine: null as null | (() => Promise<unknown>),
+  /** Statements a custom MERGE sent through the SQL editor's path, and as whom. */
+  statements: [] as { userId: string; sql: string; via?: string }[],
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -103,6 +105,21 @@ vi.mock("@/utils/lakehouse/core.server", async (orig) => {
     ...real,
     lakehouseConnection: () => db.engine!(),
     accessibleSchemas: async () => db.allowed,
+    // The SQL editor's guarded path opens its own connection; here it is the
+    // test lake, and every call is recorded with whom it ran as.
+    runLakehouseStatement: async (userId: string, sql: string, opts?: { auditVia?: string }) => {
+      db.statements.push({ userId, sql, via: opts?.auditVia });
+      const c = (await db.engine!()) as {
+        run: (s: string) => Promise<unknown>;
+        closeSync: () => void;
+      };
+      try {
+        await c.run(sql);
+      } finally {
+        c.closeSync();
+      }
+      return {};
+    },
     lakehouseConfig: () => ({
       catalogUrl: "postgres://x",
       dataUrl: "s3://lake/main",
@@ -1307,5 +1324,122 @@ describe("a model artifact", () => {
         userId: OWNER,
       }),
     ).rejects.toThrow(/declared no model artifacts/);
+  });
+});
+
+// Merge as the target says (src/lib/etlMerge.ts): a matching key updated,
+// deleted or left; a new one inserted or skipped; or the owner's own MERGE.
+describe("a merge that says what to do with matching and new keys", () => {
+  const merging = (extra: Record<string, unknown>) => {
+    const m = manifest();
+    return { ...m, writes: { m_x: { ...m.writes.t_upsert, table: "merged", ...extra } } };
+  };
+  const into = async (m: ReturnType<typeof merging>, select: string) =>
+    lake.lakeCommit({
+      userId: READER,
+      sessionId: SID,
+      manifest: m,
+      loads: [await stage("m_x", select, m)],
+      via: "test",
+      io,
+    });
+  const SEED = "SELECT * FROM (VALUES (1, 'a', 10), (2, 'b', 20)) t(id, v, n)";
+  // Columns in another order than the table's: matched by name, not position.
+  const NEXT = "SELECT * FROM (VALUES (99, 2, 'B'), (30, 3, 'c')) t(n, id, v)";
+  const rows = () => q("SELECT id, v, n FROM mine.merged ORDER BY id");
+
+  for (const [matched, notMatched, expected] of [
+    [
+      "update",
+      "nothing",
+      [
+        [1, "a", 10],
+        [2, "B", 99],
+      ],
+    ],
+    [
+      "delete",
+      "insert",
+      [
+        [1, "a", 10],
+        [3, "c", 30],
+      ],
+    ],
+    ["delete", "nothing", [[1, "a", 10]]],
+    [
+      "nothing",
+      "insert",
+      [
+        [1, "a", 10],
+        [2, "b", 20],
+        [3, "c", 30],
+      ],
+    ],
+    [
+      "update",
+      "insert",
+      [
+        [1, "a", 10],
+        [2, "B", 99],
+        [3, "c", 30],
+      ],
+    ],
+  ] as const) {
+    it(`a matching key: ${matched}; a new key: ${notMatched}`, async () => {
+      await q("DROP TABLE IF EXISTS mine.merged");
+      // Seeded directly: a merge that skips new keys cannot fill an empty table.
+      await q(`CREATE TABLE mine.merged AS ${SEED}`);
+      const m = merging({ whenMatched: matched, whenNotMatched: notMatched });
+      await into(m, NEXT);
+      expect(await rows()).toEqual(expected);
+    });
+  }
+
+  it("refuses a merge that would leave and skip every row", async () => {
+    const m = merging({ whenMatched: "nothing", whenNotMatched: "nothing" });
+    await expect(into(m, SEED)).rejects.toThrow(/changes nothing/);
+  });
+
+  it("runs the owner's MERGE as the reader, against a staging table it then drops", async () => {
+    await q("DROP TABLE IF EXISTS mine.merged");
+    db.statements = [];
+    const m = merging({
+      customMerge: `MERGE INTO {{target}} AS t USING {{source}} AS s ON t.id = s.id
+        WHEN MATCHED AND s.v = 'gone' THEN DELETE
+        WHEN NOT MATCHED THEN INSERT BY NAME;`,
+    });
+    // The first load makes the table, as any merge does, and inserts.
+    expect(await into(m, SEED)).toEqual({ loads: [{ id: "m_x", rows: 2 }] });
+    await into(m, "SELECT * FROM (VALUES (1, 'gone', 0), (5, 'e', 50)) t(id, v, n)");
+    expect(await rows()).toEqual([
+      [2, "b", 20],
+      [5, "e", 50],
+    ]);
+    expect(db.statements).toHaveLength(2);
+    expect(db.statements[0]!.userId).toBe(READER);
+    expect(db.statements[0]!.via).toBe("test");
+    expect(db.statements[0]!.sql).toMatch(
+      /^MERGE INTO "mine"\."merged" AS t USING "mine"\."_etl_stage_m_x_[0-9a-f]{8}" AS s ON/,
+    );
+    expect(db.statements[0]!.sql).not.toContain(";");
+    // No staging table is left behind.
+    expect(
+      await q(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'mine' AND table_name LIKE '_etl_stage_%'",
+      ),
+    ).toEqual([[0n]]);
+  });
+
+  it("says which target's MERGE failed, and drops its staging table all the same", async () => {
+    const m = merging({
+      customMerge:
+        "MERGE INTO {{target}} AS t USING {{source}} AS s ON t.nope = s.id WHEN MATCHED THEN DELETE",
+    });
+    await expect(into(m, SEED)).rejects.toThrow(/Target "Upsert": its MERGE statement: .*nope/i);
+    expect(
+      await q(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'mine' AND table_name LIKE '_etl_stage_%'",
+      ),
+    ).toEqual([[0n]]);
   });
 });

@@ -65,6 +65,8 @@ import {
   type SaasTargetConfig,
   type SaasTargetVendor,
 } from "@/lib/saasTargets";
+import { isCustomMerge, mergeActions, mergeProblem, type MergeOptions } from "@/lib/etlMerge";
+import { MERGE_PROVIDERS, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
 import { continuousWrapper, isAutoIngest } from "./continuous";
 
 export type EtlSourceConfig =
@@ -214,6 +216,8 @@ export type EtlTargetConfig =
       primary_key?: string[];
       /** evolve (default) loads whatever arrives; warn logs drift; strict aborts. */
       schema_policy?: "evolve" | "warn" | "strict";
+      /** How a merge merges (src/lib/etlMerge.ts); absent: update and insert by key, as before. */
+      merge?: MergeOptions;
     }
   | {
       /** Load into the built-in lakehouse — ACID, snapshotted, catalogued. */
@@ -222,6 +226,8 @@ export type EtlTargetConfig =
       table: string;
       write_mode: "replace" | "append" | "merge";
       primary_key?: string[];
+      /** How a merge merges (src/lib/etlMerge.ts); absent: update and insert by key, as before. */
+      merge?: MergeOptions;
     }
   | {
       /** Reverse ETL: push rows into an external API in JSON batches. */
@@ -1426,8 +1432,10 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
   if (c.type === "lakehouse") {
     const schema = pyIdent(c.schema, "Lakehouse schema");
     const table = pyIdent(c.table, "Lakehouse table");
-    if (c.write_mode === "merge" && !c.primary_key?.length) {
-      throw new Error(`Merge into "${node.label || node.id}" needs primary key columns`);
+    if (c.write_mode === "merge") {
+      // The app merges (sandboxLake.server.ts); what it runs is checked here, at save.
+      const why = mergeProblem(c.merge, c.primary_key, "lakehouse");
+      if (why) throw new Error(`Merge into "${node.label || node.id}" ${why}`);
     }
     for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
     return [
@@ -1537,8 +1545,35 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
   const key = envKey(node.id);
   const dataset = pyIdent(c.dataset, "Target dataset");
   const table = pyIdent(c.table, "Target table");
-  if (c.write_mode === "merge" && !c.primary_key?.length) {
+  if (c.type === "database" && c.write_mode === "merge") {
+    const why = mergeProblem(c.merge, c.primary_key, "database");
+    if (why) throw new Error(`Merge on target "${node.label || node.id}" ${why}`);
+    if (usesWarehouseMerge(c) && !MERGE_PROVIDERS.has(c.provider ?? "")) {
+      throw new Error(
+        `Merge on target "${node.label || node.id}": this database has no MERGE statement, so it updates matching rows and inserts new ones. Choose those actions, or a PostgreSQL 15+, SQL Server, Synapse, Snowflake, BigQuery or Databricks connection.`,
+      );
+    }
+  } else if (c.write_mode === "merge" && !c.primary_key?.length) {
     throw new Error(`Merge on target "${node.label || node.id}" needs primary key columns`);
+  }
+  if (c.type === "database" && usesWarehouseMerge(c)) {
+    for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
+    const native = nativeWarehouseTarget(c.provider);
+    const { matched, notMatched } = mergeActions(c.merge);
+    const custom = isCustomMerge(c.merge) ? pyStr(c.merge?.sql ?? "") : "None";
+    return [
+      `    # target ${node.id}: database → ${dataset}.${table} (merge: ${isCustomMerge(c.merge) ? "its own MERGE" : `${matched} matching, ${notMatched} new`})`,
+      native
+        ? [
+            `    _dc = json.loads(os.environ['${key}_DEST_CREDS'])`,
+            `    dest = dlt.destinations.${native}(credentials=_dc['credentials'], **_dc.get('kwargs', {}))`,
+          ].join("\n")
+        : `    dest = sqlalchemy_dest(os.environ['${key}_URL'])`,
+      `    pipe = dlt.pipeline(pipeline_name='${dataset}_${table}', destination=dest, dataset_name='${dataset}')`,
+      `    if len(${input}.index):`,
+      `        _merge_into(pipe, ${input}, '${table}', '${table}__stage_${node.id}', [${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}], '${matched}', '${notMatched}', ${custom}, ${pyStr(node.label || node.id)}, ${dbFamily(c.provider) === "tds" ? "True" : "False"})`,
+      `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': '${dataset}.${table}', 'rows': int(len(${input})), 'load_id': None})`,
+    ].join("\n");
   }
   const tableFormat =
     c.type === "object_storage" && (c.table_format === "delta" || c.table_format === "iceberg")
@@ -1765,6 +1800,9 @@ export function compileGraph(graph: EtlGraph): string {
     ``,
   ];
 
+  if (order.some((n) => n.kind === "target" && usesWarehouseMerge(n.config as never))) {
+    lines.push(...WAREHOUSE_MERGE_PY);
+  }
   if (needsSql) {
     lines.push(
       ``,

@@ -209,6 +209,7 @@ function ConditionRow({
           onChange={(column) => onChange({ column })}
           columns={columns}
           placeholder="column"
+          ariaLabel={`Condition ${n} column`}
           className="h-8 flex-1"
         />
         {onRemove ? (
