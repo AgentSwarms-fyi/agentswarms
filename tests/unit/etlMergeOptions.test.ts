@@ -291,7 +291,10 @@ describe("a database target's merge, compiled", () => {
     const code = compileGraph(db({ when_matched: "delete" }));
     expect(code).toContain("_sql.execute_sql('DELETE FROM ' + _s + ' WHERE 1 = 1'");
     expect(code).not.toContain("DROP TABLE IF EXISTS ' + _s");
-    expect(code).toContain("' WHERE 1 = 0') as _cur:");
+    expect(code).toContain("' WHERE 1 = 0')");
+    // dlt's SQLAlchemy cursor has no description: its columns come from _get_columns
+    // (found against MySQL, where every helper merge took the table for missing).
+    expect(code).toContain("lambda: _cur._get_columns()");
     // The helper imports dlt itself: the program imports it inside entrypoint.
     expect(code.split("def _merge_into")[1]).toContain("    import dlt\n");
   });
@@ -337,6 +340,9 @@ describe("change events, through row-wise steps", () => {
     const viaFilter = compileGraph(through({ type: "filter", expr: "amount > 0" }, dbTarget()));
     expect(viaFilter).toContain(
       "'_cdc_deleted': {'hard_delete': True}}.items() if _k in f_s.columns}",
+    );
+    expect(viaFilter).toContain(
+      "f_s = f_c[f_c.index.isin(f_c.query('amount > 0').index) | (f_c['_cdc_deleted'].fillna(False).astype(bool) if '_cdc_deleted' in f_c.columns else False)]",
     );
     const viaSelect = compileGraph(
       through({ type: "select", columns: ["id", "amount"] }, dbTarget()),

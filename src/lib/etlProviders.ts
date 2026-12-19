@@ -27,6 +27,8 @@ export type PipelineCapability = {
   cdc: CdcMethod | null;
   /** Why change data capture is not offered, when it is not. */
   cdcWhyNot?: string;
+  /** What the source needs set up for change data capture, as the editor says it. */
+  cdcNeeds?: string;
   /** Loads: through dlt's SQLAlchemy destination, or the warehouse's native bulk path. */
   target: "dlt" | "dlt_native" | null;
   /** The merge helper's dialect; null: the merge strategies dlt runs itself only. */
@@ -37,9 +39,13 @@ const NO_WAL2JSON =
   "has no wal2json logical decoding, so its change log cannot be read here; read it incrementally on a cursor column instead";
 const NO_CDC_YET = "change data capture is not available for it yet";
 
+const WAL2JSON_NEEDS =
+  "wal_level = logical; the wal2json plugin installed and, on servers that have the setting, listed in output_plugin_libraries; a user with the REPLICATION role (rds_replication on RDS); a free replication slot (one per pipeline source)";
+
 const PG = (cdc: boolean, why?: string): PipelineCapability => ({
   source: true,
   cdc: cdc ? "wal2json" : null,
+  ...(cdc ? { cdcNeeds: WAL2JSON_NEEDS } : {}),
   ...(why ? { cdcWhyNot: why } : {}),
   target: "dlt",
   dialect: "postgres",

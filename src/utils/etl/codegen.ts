@@ -1379,7 +1379,12 @@ function transformExpr(node: EtlNode, ins: string[], cdc = false): string {
   const one = f(ins[0]);
   switch (c.type) {
     case "filter":
-      return `${one}.query(${pyTemplate(c.expr)})`;
+      // A delete event carries the key alone (the old values only with full
+      // replica identity), so the condition cannot judge it: it always passes.
+      // Deleting a row the filter had kept out deletes nothing.
+      return cdc
+        ? `${one}[${one}.index.isin(${one}.query(${pyTemplate(c.expr)}).index) | (${one}['_cdc_deleted'].fillna(False).astype(bool) if '_cdc_deleted' in ${one}.columns else False)]`
+        : `${one}.query(${pyTemplate(c.expr)})`;
     case "select": {
       const picked = c.columns.map((x) => pyStr(x)).join(", ");
       // Change events keep their _cdc_ columns, or a delete stops being one.
@@ -1671,7 +1676,8 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
             // dlt 1.33); without it, a run is a full extract and closes them.
             `        write_disposition={'disposition': 'merge', 'strategy': 'scd2', 'validity_column_names': [${pyStr(c.merge?.valid_from || DEFAULT_VALID_FROM)}, ${pyStr(c.merge?.valid_to || DEFAULT_VALID_TO)}]},` +
             (c.merge?.close_missing
-              ? ""
+              ? // A merge key a past run stored stays in dlt's schema; cleared, so a run is a full extract.
+                `\n        columns={${(c.primary_key ?? []).map((k) => `${pyStr(k)}: {'merge_key': False}`).join(", ")}},`
               : `\n        merge_key=[${(c.primary_key ?? []).map((k) => pyStr(k)).join(", ")}],`)
           : // Delta only implements the upsert merge strategy — and upsert is also
             // what makes the hard_delete hint actually delete rows.

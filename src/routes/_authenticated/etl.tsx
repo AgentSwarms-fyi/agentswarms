@@ -2767,6 +2767,11 @@ function NodePanel({
           )}
           {c.mode === "cdc" && (
             <>
+              {pipelineCapability(c.provider as string | undefined)?.cdcNeeds ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Needs on the source: {pipelineCapability(c.provider as string)?.cdcNeeds}.
+                </p>
+              ) : null}
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-medium">Initial snapshot</div>

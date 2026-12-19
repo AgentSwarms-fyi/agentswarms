@@ -85,13 +85,22 @@ def _target_columns(pipe, table):
     # there is no such table yet.
     with pipe.sql_client() as _sql:
         try:
-            with _sql.execute_query('SELECT * FROM ' + _sql.make_qualified_table_name(table) + ' WHERE 1 = 0') as _cur:
-                _desc = getattr(_cur, 'description', None)
-                if _desc is None:
-                    _desc = _cur.native_cursor.description
-                return [str(d[0]).lower() for d in _desc]
-        except Exception:
+            _q = _sql.execute_query('SELECT * FROM ' + _sql.make_qualified_table_name(table) + ' WHERE 1 = 0')
+            _cur = _q.__enter__()
+        except Exception as _e:
+            print('[etl] merge: ' + table + ' not found (' + str(_e).splitlines()[0][:200] + ')')
             return None
+        try:
+            # dlt's cursors name their columns differently by client: the
+            # SQLAlchemy one has no description, a DB-API one has.
+            for _names in (lambda: _cur._get_columns(), lambda: [d[0] for d in _cur.description], lambda: [d[0] for d in _cur.native_cursor.description]):
+                try:
+                    return [str(n).lower() for n in _names()]
+                except Exception:
+                    continue
+            raise RuntimeError('the columns of ' + table + ' could not be read')
+        finally:
+            _q.__exit__(None, None, None)
 
 
 def _sql_type(d, kind):
@@ -311,7 +320,13 @@ def _merge_into(pipe, frame, table, stage, o):
 
 def _cdc_split(frame, keys):
     # Change events for a history table: the live rows to version, and the
-    # keys whose latest event is a delete.
+    # keys whose latest event is a delete. A quiet run has no rows, and may
+    # carry only the change-event columns.
+    if not len(frame.index):
+        return frame.iloc[0:0], frame.iloc[0:0]
+    missing = [k for k in keys if k not in frame.columns]
+    if missing:
+        raise RuntimeError('The change events have no ' + ', '.join(missing) + ' column, which the history key needs. Nothing was loaded.')
     f = _cdc_latest(frame, keys)
     if '_cdc_deleted' in f.columns:
         gone = f['_cdc_deleted'].map(_as_truthy).astype(bool)
