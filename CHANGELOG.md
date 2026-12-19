@@ -169,6 +169,18 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **With public sign-up off, an admin can add users again.** With Admin → IAM → Settings
+  set to invite-only, Add user (with a password or by invite) and SCIM provisioning all
+  failed, and Admin → IAM either blamed the licence ("No seat was free for this user",
+  on an install with free seats) or showed Auth's bare `signups_disabled`. The sign-up
+  policy was checked as the account was created, and Auth writes what marks it as
+  admin-added or invited a moment later, in the same transaction, so every admin-added
+  user looked like a stranger signing up. It is checked when the account's transaction
+  commits now: users an admin adds, SCIM provisions or someone invites get in, and a
+  stranger is refused as before. Add user says what refused a user instead of calling
+  every refusal a missing seat, and the sign-up page says the instance is invite-only
+  before anyone tries.
+
 - **Dependency security fixes.** The SQL Server driver could be sent into an
   infinite loop by a server's packet size (tedious 20.4.1); the sanitizer behind
   diagrams had two template bypasses (DOMPurify 3.5.1); semver's range parser
@@ -274,6 +286,10 @@ development branch and may be ahead of the latest tag.
   (30 days) applies to every install that has not chosen one, so set it to 0
   first if deleting should stay immediate and permanent. Until the migration is
   applied, deleting stays immediate and permanent, as before.
+- **Apply migration `20270103000000_signup_policy_at_commit.sql`** (the sign-up
+  policy, checked at commit). Until it is applied, adding a user, inviting one
+  or SCIM provisioning fails while public sign-up is off, as before, and Add
+  user now says so and what to do.
 
 ## 2.0.0 — 2026-12-17
 

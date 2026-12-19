@@ -138,7 +138,13 @@ It manages:
 
 - **Settings** — flip the instance to **invite-only**: public self-signup
   (including OAuth) is rejected at the database level, while invited,
-  admin-created, and SSO-provisioned users still get in.
+  admin-created, SCIM-provisioned and SSO-provisioned users still get in.
+  The check runs when the new account's transaction commits
+  (`20270103000000_signup_policy_at_commit.sql`), because Auth writes what
+  marks an account as admin-added or invited after it creates the row;
+  `deploy/ci/signup-policy/run.sh` shows it on a real Auth. The sign-up page
+  asks `/api/auth/signup-open` and says the instance is invite-only before
+  anyone tries.
 - **SSO** — connect enterprise identity providers (Okta, Auth0, Microsoft
   Entra ID, or any SAML 2.0 IdP) so users sign in with their work account.
   The tab shows the two values to paste into your IdP's SAML app (ACS URL

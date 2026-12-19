@@ -22,6 +22,21 @@ import {
   signedOutDeletedMessage,
 } from "@/lib/deletedAccount";
 
+const INVITE_ONLY_MESSAGE =
+  "This instance is invite-only. Ask your administrator for an invitation.";
+
+/**
+ * Is public sign-up on? Asked before a sign-up and again when one fails
+ * (src/routes/api/auth/signup-open.ts). An answer that cannot be had counts
+ * as on: the page tries, and the database decides.
+ */
+async function publicSignupOpen(): Promise<boolean> {
+  return fetch("/api/auth/signup-open")
+    .then((r) => (r.ok ? (r.json() as Promise<{ open?: boolean }>) : { open: true }))
+    .then((j) => j.open !== false)
+    .catch(() => true);
+}
+
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
@@ -199,11 +214,21 @@ function LoginPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
-        // Seat licensing: say so before an account is made that could not
-        // sign in. The answer is yes or no only.
-        const joinable = await fetch("/api/license/joinable")
-          .then((r) => (r.ok ? (r.json() as Promise<{ joinable?: boolean }>) : { joinable: true }))
-          .catch(() => ({ joinable: true }));
+        // Say so before an account is made that could not be made, or could
+        // not sign in: public sign-up off (invite-only), or no free seat. Each
+        // answer is yes or no only.
+        const [open, joinable] = await Promise.all([
+          publicSignupOpen(),
+          fetch("/api/license/joinable")
+            .then((r) =>
+              r.ok ? (r.json() as Promise<{ joinable?: boolean }>) : { joinable: true },
+            )
+            .catch(() => ({ joinable: true })),
+        ]);
+        if (!open) {
+          toast.error(INVITE_ONLY_MESSAGE);
+          return;
+        }
         if (joinable.joinable === false) {
           toast.error(
             "There is no free seat here for a new account. Ask the administrator to add one to the licence.",
@@ -261,9 +286,15 @@ function LoginPage() {
       let msg = err instanceof Error ? err.message : "Authentication failed";
       if (mode === "signin" && isBannedSignIn(err)) msg = DEACTIVATED_SIGN_IN_MESSAGE;
       // The IAM signup trigger raises "signups_disabled" when the instance is
-      // invite-only; Supabase surfaces it as a generic database error.
-      if (/signups_disabled|Database error saving new user/i.test(msg)) {
-        msg = "This instance is invite-only. Ask your administrator for an invitation.";
+      // invite-only. Auth reports it as a generic error, and since the policy
+      // is checked at commit (20270103000000) as "Unexpected failure", so a
+      // failed sign-up asks whether sign-up is still on (it may have been
+      // turned off since the check above).
+      if (
+        /signups_disabled|Database error saving new user/i.test(msg) ||
+        (mode === "signup" && !(await publicSignupOpen()))
+      ) {
+        msg = INVITE_ONLY_MESSAGE;
       }
       toast.error(msg);
     } finally {

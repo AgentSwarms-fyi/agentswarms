@@ -28,6 +28,7 @@ import {
 } from "@/utils/iam.server";
 import { deleteKeepingAtLeastOne } from "@/utils/lastOneGuard";
 import { groupMembershipChanged } from "@/utils/kms/membershipChanged.server";
+import { addUserRefusal, isDatabaseRefusal } from "@/lib/addUserRefusal";
 
 /**
  * A row-filter value is either a plain literal or a WELL-FORMED attribute
@@ -309,11 +310,15 @@ export const iamCreateUser = createServerFn({ method: "POST" })
           error: `Could not check the licence, so nobody was added: ${(e as Error).message}`,
         };
       }
-      // The database's own refusal, if two adds raced for the last seat.
-      const seatRefusal = (message: string | undefined) =>
-        /database error|license_no_seat/i.test(message ?? "")
-          ? "No seat was free for this user, so they were not added. Free a seat or apply a licence with more users on Admin → Licence."
-          : message;
+      // Auth refused the new user: a trigger on auth.users said no. A missing
+      // seat (two adds racing for the last one) is one reason, so the licence
+      // is asked again; anything else is said as what it is (addUserRefusal.ts).
+      const refusal = async (message: string | undefined, fallback: string) => {
+        if (!isDatabaseRefusal(message)) return message || fallback;
+        const { whyNoUserCanBeAdded } = await import("@/utils/license.server");
+        const why = await whyNoUserCanBeAdded().catch(() => null);
+        return addUserRefusal(message, why, fallback);
+      };
 
       if (data.password) {
         const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
@@ -324,7 +329,7 @@ export const iamCreateUser = createServerFn({ method: "POST" })
           user_metadata: data.display_name ? { full_name: data.display_name } : undefined,
         });
         if (error || !created.user)
-          return { ok: false, error: seatRefusal(error?.message) ?? "Create failed" };
+          return { ok: false, error: await refusal(error?.message, "Create failed") };
         auditEvent({
           userId: guard.userId,
           action: "iam.user.create",
@@ -343,7 +348,7 @@ export const iamCreateUser = createServerFn({ method: "POST" })
         },
       );
       if (error || !invited.user)
-        return { ok: false, error: seatRefusal(error?.message) ?? "Invite failed" };
+        return { ok: false, error: await refusal(error?.message, "Invite failed") };
       auditEvent({
         userId: guard.userId,
         action: "iam.user.create",
