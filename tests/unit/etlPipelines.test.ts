@@ -252,7 +252,8 @@ describe("compileGraph — validation", () => {
   it("refuses unsupported database providers with a message that names the way out", () => {
     const g: EtlGraph = {
       nodes: [
-        node("n1", "source", { type: "database", mode: "table", table: "t", provider: "bigquery" }),
+        // Oracle reads through ORDS until its direct connection; BigQuery is a source now.
+        node("n1", "source", { type: "database", mode: "table", table: "t", provider: "oracle" }),
         STORE_TGT,
       ],
       edges: [{ id: "e1", from: "n1", to: "n9" }],
@@ -1043,12 +1044,12 @@ describe("native warehouse targets", () => {
     }
   });
 
-  it("native providers stay refused as SOURCES", () => {
+  it("a provider that is no source yet stays refused as a SOURCE", () => {
     const g: EtlGraph = {
       nodes: [
         node("s", "source", {
           type: "database",
-          provider: "snowflake",
+          provider: "oracle",
           connection_id: "c1",
           mode: "table",
           table: "x",

@@ -62,6 +62,7 @@ import {
 } from "@/utils/etl/codegen";
 import { cdcLineage } from "@/utils/etl/codegen";
 import { continuousWrapper } from "./continuous";
+import { readerFor, READERS_PY } from "./readers";
 import { SPARK_CONNECT_FN, sparkConnectClientFragment } from "./sparkConnectClient";
 import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { toSparkSql } from "@/utils/etl/sparkExpr";
@@ -1145,7 +1146,16 @@ export function compileSparkGraph(graph: EtlGraph): string {
     } else {
       // The pandas compiler's own emitter for this node, lifted into Spark
       // in the entrypoint — one definition of what a CDC peek or a stream
-      // drain does, shared by both engines.
+      // drain does, shared by both engines. A warehouse read brings its
+      // reader along (once).
+      const cfg = effective(n) as { type?: string; provider?: string };
+      if (
+        cfg.type === "database" &&
+        readerFor(cfg.provider) &&
+        !lines.includes("def _read_snowflake(c, sql, args):")
+      ) {
+        lines.push(...READERS_PY);
+      }
       lines.push(``, sourceFn(n), ``);
     }
   }

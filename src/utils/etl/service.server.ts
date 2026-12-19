@@ -40,6 +40,8 @@ import {
 import { internalAppUrl, noProxyList } from "@/utils/notebookRuntime/service.server";
 import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { loadWarehouseConnectionForUser } from "@/utils/warehouse/connections.server";
+import { warehouseHosts } from "@/utils/warehouse/destinations";
+import { readerFor } from "@/utils/etl/readers";
 import type { WarehouseConfig } from "@/utils/warehouse/types";
 import { auditEvent } from "@/utils/audit.server";
 import { notifyUser } from "@/utils/notify.server";
@@ -125,6 +127,131 @@ export function nativeDestCreds(cfg: WarehouseConfig): {
     };
   }
   throw new Error(`No native pipeline destination for provider "${cfg.provider}"`);
+}
+
+/**
+ * What a warehouse source's reader needs in the sandbox (src/utils/etl/readers.ts),
+ * shaped for its client library, and the values to scrub from logs.
+ */
+export function readerCreds(cfg: WarehouseConfig): {
+  credentials: Record<string, unknown>;
+  secrets: string[];
+} {
+  const c = cfg as unknown as Record<string, string | undefined> & { provider: string };
+  const keep = (o: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
+  const secrets = (...v: (string | undefined)[]) => v.filter((x): x is string => !!x);
+  switch (c.provider) {
+    case "snowflake":
+      return {
+        credentials: keep({
+          account: c.account,
+          token: c.token,
+          warehouse: c.warehouse,
+          database: c.database,
+          schema: c.schema,
+          role: c.role,
+        }),
+        secrets: secrets(c.token),
+      };
+    case "bigquery": {
+      const sa = JSON.parse(c.service_account_json ?? "{}") as Record<string, unknown>;
+      return {
+        credentials: keep({
+          project_id: c.project_id,
+          service_account: sa,
+          location: c.location,
+          endpoint: c.endpoint,
+        }),
+        secrets: secrets(String(sa.private_key ?? "")),
+      };
+    }
+    case "databricks":
+      return {
+        credentials: keep({
+          server_hostname: (c.host ?? "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""),
+          http_path: `/sql/1.0/warehouses/${c.warehouse_id ?? ""}`,
+          access_token: c.token,
+          catalog: c.catalog,
+          schema: c.schema,
+        }),
+        secrets: secrets(c.token),
+      };
+    case "redshift":
+      return {
+        credentials: keep({
+          region: c.region,
+          access_key_id: c.access_key_id,
+          secret_access_key: c.secret_access_key,
+          database: c.database,
+          workgroup_name: c.workgroup_name,
+          cluster_identifier: c.cluster_identifier,
+          db_user: c.db_user,
+          endpoint: c.endpoint,
+        }),
+        secrets: secrets(c.secret_access_key),
+      };
+    case "clickhouse":
+      return {
+        credentials: keep({
+          url: c.url,
+          username: c.username,
+          password: c.password,
+          database: c.database,
+        }),
+        secrets: secrets(c.password),
+      };
+    case "trino":
+      return {
+        credentials: keep({
+          host: c.host,
+          port: c.port,
+          username: c.username,
+          password: c.password,
+          access_token: c.access_token,
+          catalog: c.catalog,
+          schema: c.schema,
+          ssl: c.ssl,
+        }),
+        secrets: secrets(c.password, c.access_token),
+      };
+    case "athena":
+      return {
+        credentials: keep({
+          region: c.region,
+          access_key_id: c.access_key_id,
+          secret_access_key: c.secret_access_key,
+          session_token: c.session_token,
+          database: c.database,
+          catalog: c.catalog,
+          workgroup: c.workgroup,
+          output_location: c.output_location,
+          endpoint: c.endpoint,
+        }),
+        secrets: secrets(c.secret_access_key, c.session_token),
+      };
+  }
+  throw new Error(`Connections to ${c.provider} are not read by pipelines in this release.`);
+}
+
+/**
+ * The hosts a warehouse reader reaches through the sandbox's egress proxy:
+ * the connection's own, and for Athena the bucket it writes results to.
+ */
+export function readerHosts(cfg: WarehouseConfig): string[] {
+  const c = cfg as unknown as Record<string, string | undefined> & { provider: string };
+  const hosts = warehouseHosts(cfg).map((h) => {
+    try {
+      return new URL(/^[a-z]+:\/\//i.test(h) ? h : `https://${h}`).hostname;
+    } catch {
+      return h;
+    }
+  });
+  if (c.provider === "athena" && c.output_location?.startsWith("s3://")) {
+    const bucket = c.output_location.slice(5).split("/")[0];
+    if (bucket) hosts.push(`${bucket}.s3.${c.region ?? "us-east-1"}.amazonaws.com`);
+  }
+  return hosts.filter(Boolean);
 }
 
 export function sqlalchemyUrlFor(cfg: WarehouseConfig): string {
@@ -322,7 +449,12 @@ export async function resolveRunEnv(
     }
   };
 
-  const databaseEnv = async (connectionId: string, stem: string, isTarget: boolean) => {
+  const databaseEnv = async (
+    connectionId: string,
+    stem: string,
+    isTarget: boolean,
+    node: EtlNode,
+  ) => {
     const conn = await loadWarehouseConnectionForUser(
       supabaseAdmin,
       { connectionId },
@@ -344,6 +476,16 @@ export async function resolveRunEnv(
     // starts: the sandbox reaches it over the same network (R424).
     const { assertWarehouseNetwork } = await import("@/utils/warehouse/network.server");
     await assertWarehouseNetwork(conn.config);
+    const reader = isTarget ? null : readerFor(conn.config.provider);
+    if (reader) {
+      // Its own client, over HTTPS through the egress proxy: the hosts must be
+      // on the allow-list, said before the run starts rather than in it.
+      await assertEgress(node, readerHosts(conn.config), "reads from");
+      const payload = readerCreds(conn.config);
+      env[`${stem}_CREDS`] = JSON.stringify(payload.credentials);
+      for (const v of payload.secrets) secretValues.push(v);
+      return;
+    }
     const native = isTarget ? nativeWarehouseTarget(conn.config.provider) : null;
     if (native) {
       const payload = nativeDestCreds(conn.config);
@@ -388,7 +530,7 @@ export async function resolveRunEnv(
       if (!c.connection_id) {
         throw new Error(`Node "${(node as EtlNode).label || node.id}" has no connection selected`);
       }
-      await databaseEnv(c.connection_id, stem, node.kind === "target");
+      await databaseEnv(c.connection_id, stem, node.kind === "target", node as EtlNode);
     }
     if (node.kind === "source" && isStreamSource(c)) {
       await streamEnv(node as EtlNode, c, stem);

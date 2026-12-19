@@ -81,14 +81,15 @@ export const PIPELINE_CAPABILITIES: Record<WarehouseProvider, PipelineCapability
   doris: MY(null),
   sqlserver: { source: true, cdc: null, cdcWhyNot: NO_CDC_YET, target: "dlt", dialect: "tsql" },
   azure_synapse: { source: true, cdc: null, cdcWhyNot: NO_CDC_YET, target: "dlt", dialect: "tsql" },
-  snowflake: { ...NONE, target: "dlt_native", dialect: "snowflake" },
-  bigquery: { ...NONE, target: "dlt_native", dialect: "bigquery" },
-  databricks: { ...NONE, target: "dlt_native", dialect: "databricks" },
-  redshift: NONE,
+  // Read through each warehouse's own client (src/utils/etl/readers.ts).
+  snowflake: { ...NONE, source: true, target: "dlt_native", dialect: "snowflake" },
+  bigquery: { ...NONE, source: true, target: "dlt_native", dialect: "bigquery" },
+  databricks: { ...NONE, source: true, target: "dlt_native", dialect: "databricks" },
+  redshift: { ...NONE, source: true },
+  clickhouse: { ...NONE, source: true },
+  trino: { ...NONE, source: true },
+  athena: { ...NONE, source: true },
   oracle: NONE,
-  clickhouse: NONE,
-  trino: NONE,
-  athena: NONE,
   // The built-in lakehouse is its own source and target type, not a connection.
   lakehouse: NONE,
 };

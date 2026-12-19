@@ -2520,13 +2520,14 @@ function NodePanel({
           </Select>
           {typeof c.provider === "string" &&
             c.provider &&
-            !dbFamily(c.provider) &&
-            !(node.kind === "target" && nativeWarehouseTarget(c.provider)) && (
+            !(node.kind === "target"
+              ? pipelineCapability(c.provider)?.target
+              : pipelineCapability(c.provider)?.source) && (
               <p className="mt-1 text-[11px] text-red-500">
-                {c.provider} connections aren&apos;t supported{" "}
+                {c.provider} connections aren&apos;t{" "}
                 {node.kind === "target"
-                  ? "as pipeline targets this release."
-                  : "as pipeline sources this release — stage through object storage instead."}
+                  ? "pipeline targets yet; stage through object storage instead."
+                  : "pipeline sources yet; stage through object storage instead."}
               </p>
             )}
           {typeof c.provider === "string" &&

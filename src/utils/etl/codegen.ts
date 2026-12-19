@@ -75,6 +75,7 @@ import {
   type MergeOptions,
 } from "@/lib/etlMerge";
 import { closesHistory, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
+import { bindSql, READER_REQUIREMENTS, readerFor, READERS_PY } from "./readers";
 import { pipelineCapability } from "@/lib/etlProviders";
 import { continuousWrapper, isAutoIngest } from "./continuous";
 
@@ -989,6 +990,55 @@ export function sourceFn(node: EtlNode): string {
   }
   if (c.type === "database") {
     const sql = c.mode === "table" ? `SELECT * FROM ${c.table ?? ""}` : (c.query ?? "");
+    const reader = readerFor(c.provider);
+    const argsOf = (names: { name: string; fallback: string }[]) =>
+      names.map((n, i) => `'p${i}': _param(${pyStr(n.name)}, ${pyStr(n.fallback)})`).join(", ");
+    if (reader) {
+      // A warehouse read through its own client (readers.ts): run parameters
+      // bound, the cursor a literal of the column's kind, a preview a sample.
+      const { text, names } = bindSql(sql, reader);
+      const col = (c.incremental?.cursor_column ?? "").replace(/[^A-Za-z0-9_."`]/g, "");
+      const pyformat = ["snowflake", "clickhouse", "athena"].includes(reader) && names.length > 0;
+      return [
+        head,
+        `    _c = json.loads(os.environ['${key}_CREDS'])`,
+        `    _sql = ${pyStr(text)}`,
+        `    _args = {${argsOf(names)}}`,
+        ...(col
+          ? [
+              `    _cur = os.environ.get('${key}_CURSOR')`,
+              `    if _cur:`,
+              `        _v = _lit('${reader}', _cur)${pyformat ? ".replace('%', '%%')" : ""}`,
+              `        _sql = 'SELECT * FROM (' + _sql + ') _inc WHERE ${col} > ' + _v`,
+            ]
+          : []),
+        `    if os.environ.get('AGENTSWARMS_ETL_PREVIEW') == '1':`,
+        `        _sql = 'SELECT * FROM (' + _sql + ') _pv LIMIT ${PREVIEW_SAMPLE_ROWS}'`,
+        `    return _read_${reader}(_c, _sql, _args)`,
+      ].join("\n");
+    }
+    if (hasParams(sql)) {
+      // Run parameters, bound as values: SQLAlchemy's :name, never pasted in.
+      const { text, names } = bindSql(sql, "sqlalchemy");
+      const col = (c.incremental?.cursor_column ?? "").replace(/[^A-Za-z0-9_."]/g, "");
+      return [
+        head,
+        `    import sqlalchemy as sa`,
+        `    engine = sa.create_engine(os.environ['${key}_URL'])`,
+        `    base_sql = ${pyStr(text)}`,
+        `    _args = {${argsOf(names)}}`,
+        ...(col
+          ? [
+              `    cursor = os.environ.get('${key}_CURSOR')`,
+              `    if cursor:`,
+              `        base_sql = f"SELECT * FROM ({base_sql}) _inc WHERE ${col} > :cursor"`,
+              `        _args['cursor'] = cursor`,
+            ]
+          : []),
+        `    with engine.connect() as conn:`,
+        `        return pd.read_sql(sa.text(base_sql), conn, params=_args)`,
+      ].join("\n");
+    }
     if (c.incremental?.cursor_column) {
       // Pushed-down incremental: the base query becomes a subquery filtered on
       // the cursor. The cursor VALUE rides a bind parameter; the column name
@@ -1928,8 +1978,9 @@ export function compileGraph(graph: EtlGraph): string {
         throw new Error(`CDC source "${n.label || n.id}" needs a table (schema.table)`);
     }
     if (!c.provider) continue;
-    const okAsTarget = n.kind === "target" && nativeWarehouseTarget(c.provider) !== null;
-    if (!dbFamily(c.provider) && !okAsTarget) {
+    const cap = pipelineCapability(c.provider);
+    const ok = n.kind === "target" ? !!cap?.target : !!cap?.source;
+    if (!ok) {
       throw new Error(
         n.kind === "target"
           ? `Connection provider "${c.provider}" is not supported as a pipeline target in this release. ` +
@@ -1960,6 +2011,19 @@ export function compileGraph(graph: EtlGraph): string {
     )
   ) {
     lines.push(...WAREHOUSE_MERGE_PY);
+  }
+  if (
+    order.some(
+      (n) =>
+        n.kind === "source" &&
+        readerFor(
+          (effectiveConfig(n) as { type?: string; provider?: string }).type === "database"
+            ? (effectiveConfig(n) as { provider?: string }).provider
+            : undefined,
+        ),
+    )
+  ) {
+    lines.push(...READERS_PY);
   }
   if (needsSql) {
     lines.push(
@@ -2256,6 +2320,19 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
     `import pandas as pd`,
     ``,
   ];
+  if (
+    order.some(
+      (n) =>
+        n.kind === "source" &&
+        readerFor(
+          (effectiveConfig(n) as { type?: string; provider?: string }).type === "database"
+            ? (effectiveConfig(n) as { provider?: string }).provider
+            : undefined,
+        ),
+    )
+  ) {
+    lines.push(...READERS_PY);
+  }
   if (needsSql) {
     lines.push(
       ``,
@@ -2373,9 +2450,14 @@ export function requirementsFor(graph: EtlGraph): string {
       if (c.type === "ingest") reqs.add("requests");
       if (c.type === "lakehouse") reqs.add("duckdb>=1.4");
       if (c.type === "database") {
-        reqs.add("sqlalchemy");
-        const fam = dbFamily(c.provider);
-        if (fam) reqs.add(FAMILY_DRIVER[fam]);
+        const reader = readerFor(c.provider);
+        if (reader) {
+          for (const r of READER_REQUIREMENTS[reader]) reqs.add(r);
+        } else {
+          reqs.add("sqlalchemy");
+          const fam = dbFamily(c.provider);
+          if (fam) reqs.add(FAMILY_DRIVER[fam]);
+        }
       }
     }
     if (n.kind === "transform" && c.type === "sql") reqs.add("duckdb>=1.4");

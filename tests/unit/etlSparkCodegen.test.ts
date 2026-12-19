@@ -256,7 +256,7 @@ describe("compileSparkGraph — sources", () => {
       type: "database",
       mode: "table",
       table: "t",
-      provider: "bigquery",
+      provider: "oracle",
     });
     const g = linear(src, PARQUET_TGT);
     expect(() => compileGraph(g)).toThrow(/not supported as a pipeline source/);
