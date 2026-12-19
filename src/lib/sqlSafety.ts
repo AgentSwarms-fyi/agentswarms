@@ -5,8 +5,8 @@
 // rejected stacking but had no denylist. Neither had both, and a security
 // check implemented twice is a security check that will drift.
 //
-// Pure and dependency-free so every caller — browser, server, and the
-// differential test harness — can apply exactly the same rule.
+// Pure so every caller — browser, server, and the differential test harness —
+// can apply exactly the same rule. Its one import, the SQL lexer, is pure too.
 //
 // The WAREHOUSE guard now lives here too, as checkWarehouseReadOnlySql. It
 // differs in ONE thing — it also permits SHOW / DESCRIBE / EXPLAIN, which are
@@ -21,9 +21,17 @@
 // mechanism, which is the lesson the first paragraph of this comment had
 // already learned once.
 
-/** Statements that must never reach a local engine, whatever the leading verb. */
+import { DUCKDB_RULES, lexSql, warehouseLexRules, type SqlLexRules } from "@/lib/sqlLexer";
+
+/**
+ * Statements that must never reach a local engine, whatever the leading verb.
+ *
+ * INTO was missing. `SELECT * INTO new_table FROM t` begins with SELECT and
+ * creates a table on PostgreSQL and SQL Server, and MySQL's `SELECT … INTO
+ * OUTFILE` writes a file on the database server. No read-only query needs it.
+ */
 const MUTATION_RE =
-  /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|TRUNCATE|REPLACE|GRANT|REVOKE|MERGE|CALL|EXEC|EXECUTE)\b/i;
+  /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|TRUNCATE|REPLACE|GRANT|REVOKE|MERGE|CALL|EXEC|EXECUTE|INTO)\b/i;
 
 /**
  * The first denylisted word that is structure, or null.
@@ -75,55 +83,28 @@ function structuralMutation(structure: string): string | null {
  * and ``SELECT `delete` FROM t`` are ordinary read-only queries against columns
  * that happen to be named after keywords, and both were refused.
  *
- * T-SQL's `[bracketed]` identifiers are deliberately NOT treated as quoting.
- * Brackets are array subscripting in the Postgres family, so treating them as
- * quoting would mean reading different things on different targets — and the
- * failure direction of leaving them is a rejected query, not an accepted one.
+ * WHICH CHARACTERS ARE CODE DEPENDS ON THE ENGINE, and this pass used to apply
+ * one set of rules to all of them. `SELECT E'\''; DROP TABLE t; --'` is one
+ * string to that rule and two statements to PostgreSQL, which reads a
+ * backslash in an E'' string as an escape. MySQL does the same in every
+ * string, SQL Server nests block comments and quotes names in [brackets],
+ * Snowflake has `//` comments. So the pass now reads the text with the rules
+ * of the engine it is going to (src/lib/sqlLexer.ts), and a text that cannot
+ * be read to the end under them is refused.
  */
-function structureOnly(sql: string): string {
-  let out = "";
-  let i = 0;
-  const n = sql.length;
-  /** Skip a quoted run that started at `i`, honouring a doubled `quote`. */
-  const skipQuoted = (quote: string) => {
-    i++;
-    while (i < n) {
-      if (sql[i] === quote && sql[i + 1] === quote) {
-        i += 2;
-        continue;
-      }
-      if (sql[i] === quote) {
-        i++;
-        return;
-      }
-      i++;
-    }
-  };
-  while (i < n) {
-    const ch = sql[i]!;
-    const next = sql[i + 1];
-    if (ch === "-" && next === "-") {
-      while (i < n && sql[i] !== "\n") i++;
-      out += " ";
-    } else if (ch === "/" && next === "*") {
-      const end = sql.indexOf("*/", i + 2);
-      i = end === -1 ? n : end + 2;
-      out += " ";
-    } else if (ch === "'" || ch === '"' || ch === "`") {
-      skipQuoted(ch);
-      out += ch + ch;
-    } else if (ch === "$" && next === "$") {
-      // An untagged dollar-quoted string (Postgres, DuckDB): its contents are
-      // data, so a `;` or a comment marker inside one is not structure.
-      const end = sql.indexOf("$$", i + 2);
-      i = end === -1 ? n : end + 2;
-      out += "''";
-    } else {
-      out += ch;
-      i++;
-    }
+function structureOnly(
+  sql: string,
+  rules: SqlLexRules,
+): { structure: string; problem: string | null } {
+  const { tokens, problem } = lexSql(sql, rules);
+  let structure = "";
+  for (const t of tokens) {
+    if (t.kind === "comment") structure += " ";
+    else if (t.kind === "string") structure += "''";
+    else if (t.kind === "name") structure += '""';
+    else structure += t.text;
   }
-  return out;
+  return { structure, problem };
 }
 
 export type SqlSafetyVerdict = { ok: true; sql: string } | { ok: false; reason: string };
@@ -148,28 +129,44 @@ export type SqlSafetyVerdict = { ok: true; sql: string } | { ok: false; reason: 
  * Azure SQL. That is write access to a customer's production warehouse through
  * a control that claims to be read-only.
  */
-function checkReadOnly(sql: string, verbs: RegExp, verbLabel: string): SqlSafetyVerdict {
+function checkReadOnly(
+  sql: string,
+  verbs: RegExp,
+  verbLabel: string,
+  ruleSets: readonly SqlLexRules[],
+): SqlSafetyVerdict {
   const trimmedOriginal = sql.trim().replace(/;+\s*$/, "");
-  const structure = structureOnly(trimmedOriginal).trim();
+  // Every rule set the target may read the text with: a statement passes only
+  // if it passes under each of them, so the check never reads it differently
+  // from the engine that runs it.
+  for (const rules of ruleSets) {
+    const { structure: raw, problem } = structureOnly(trimmedOriginal, rules);
+    const structure = raw.trim();
+    const as = ruleSets.length > 1 ? ` when read as ${rules.name}` : "";
 
-  if (!structure) return { ok: false, reason: "Empty SQL statement" };
+    if (problem) {
+      return { ok: false, reason: `This SQL has ${problem}${as}, so it was not run` };
+    }
 
-  // Stacked statements: one `;` left after trailing ones were trimmed means a
-  // second statement is hiding behind the first.
-  if (structure.includes(";")) {
-    return { ok: false, reason: "Only a single SQL statement is allowed per query" };
-  }
+    if (!structure) return { ok: false, reason: "Empty SQL statement" };
 
-  if (!verbs.test(structure)) {
-    return { ok: false, reason: `Only read-only queries (${verbLabel}) are allowed` };
-  }
+    // Stacked statements: one `;` left after trailing ones were trimmed means a
+    // second statement is hiding behind the first.
+    if (structure.includes(";")) {
+      return { ok: false, reason: "Only a single SQL statement is allowed per query" };
+    }
 
-  const mutation = structuralMutation(structure);
-  if (mutation) {
-    return {
-      ok: false,
-      reason: `Only read-only queries are allowed — found "${mutation}". A column with that name goes in double quotes: "${mutation.toLowerCase()}".`,
-    };
+    if (!verbs.test(structure)) {
+      return { ok: false, reason: `Only read-only queries (${verbLabel}) are allowed` };
+    }
+
+    const mutation = structuralMutation(structure);
+    if (mutation) {
+      return {
+        ok: false,
+        reason: `Only read-only queries are allowed — found "${mutation}". A column with that name goes in double quotes: "${mutation.toLowerCase()}".`,
+      };
+    }
   }
 
   return { ok: true, sql: trimmedOriginal };
@@ -184,7 +181,7 @@ function checkReadOnly(sql: string, verbs: RegExp, verbLabel: string): SqlSafety
  * SELECTs to the parser (the lakehouse editor already accepted them).
  */
 export function checkLocalReadOnlySql(sql: string): SqlSafetyVerdict {
-  return checkReadOnly(sql, /^(select|with|from)\b/i, "SELECT / WITH / FROM");
+  return checkReadOnly(sql, /^(select|with|from)\b/i, "SELECT / WITH / FROM", [DUCKDB_RULES]);
 }
 
 /**
@@ -195,12 +192,17 @@ export function checkLocalReadOnlySql(sql: string): SqlSafetyVerdict {
  * meaningless against a local one. That difference is the entire reason the
  * two guards exist separately — everything else is shared, so the denylist
  * cannot go missing from one of them again.
+ *
+ * `provider` picks the quoting rules the text is read with (sqlLexer.ts's
+ * WAREHOUSE_LEX_RULES). Without one, the text must pass under the rules of
+ * every engine this app talks to.
  */
-export function checkWarehouseReadOnlySql(sql: string): SqlSafetyVerdict {
+export function checkWarehouseReadOnlySql(sql: string, provider?: string): SqlSafetyVerdict {
   return checkReadOnly(
     sql,
     /^(select|with|show|describe|desc|explain)\b/i,
     "SELECT / WITH / SHOW / DESCRIBE / EXPLAIN",
+    warehouseLexRules(provider),
   );
 }
 

@@ -52,7 +52,15 @@ Once saved, a source is available everywhere:
 
 Every driver enforces read-only SQL: a single statement that starts with
 `SELECT` / `WITH` / `SHOW` / `DESCRIBE` / `EXPLAIN` after comments are
-stripped. This is a guardrail, **not** a substitute for permissions —
+stripped, with no word that writes (`INSERT`, `DELETE`, `INTO`, …) outside
+strings and quoted names. The check reads quotes and comments the way the
+connection's own database does: a backslash escape in MySQL, BigQuery and
+Snowflake strings, `E'…'` and `$tag$` strings in PostgreSQL, `[names]` and
+nested comments in SQL Server, `#` and `//` comments where the database has
+them. SQL it cannot read to the end, and MySQL's `/*! … */` comments (which
+MySQL runs), are refused. PostgreSQL-family connections also send each query
+with the extended protocol, so the server itself refuses a second statement.
+This is a guardrail, **not** a substitute for permissions —
 **always connect a read-only database user/role**. Result sets are row-capped
 (1,000 rows for data queries) and every value is normalised to a common
 `{ columns, rows }` shape.

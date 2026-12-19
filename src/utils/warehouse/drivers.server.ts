@@ -114,9 +114,13 @@ const POLL_TIMEOUT_MS = 60_000;
  * `WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d` passed it. It now
  * delegates to lib/sqlSafety, which the local engines already use, so the two
  * cannot drift apart again.
+ *
+ * `provider` is the engine the text goes to: it decides how quotes and
+ * comments are read (MySQL escapes with a backslash, SQL Server nests
+ * comments, …). Without it the text must pass under every engine's rules.
  */
-export function assertReadOnlySql(sql: string): string {
-  const verdict = checkWarehouseReadOnlySql(sql);
+export function assertReadOnlySql(sql: string, provider?: string): string {
+  const verdict = checkWarehouseReadOnlySql(sql, provider);
   if (!verdict.ok) throw new Error(verdict.reason);
   return verdict.sql;
 }
@@ -777,6 +781,29 @@ function shapePgResult(
   return { columns, data, truncated: all.length > maxRows };
 }
 
+/**
+ * A user's statement as node-postgres sends it: with the EXTENDED protocol.
+ *
+ * Sent as plain text (the simple protocol), PostgreSQL runs every statement
+ * the text holds, one after another, so the only thing standing between a
+ * second statement and the database was the text check in front of it. The
+ * E'' report showed that check could be read differently from the server:
+ * `SELECT E'\''; DROP TABLE t; --'` was one statement to it and two to
+ * PostgreSQL, and the DROP ran. With the extended protocol the server itself
+ * refuses more than one ("cannot insert multiple commands into a prepared
+ * statement"), so the text check is no longer the only line.
+ *
+ * Every engine in the postgres family takes it (pg's own `queryMode`); the
+ * typings do not list the option yet, hence the widened type.
+ */
+export function oneStatementQuery(sql: string): import("pg").QueryConfig {
+  const config: import("pg").QueryConfig & { queryMode: "extended" } = {
+    text: sql,
+    queryMode: "extended",
+  };
+  return config;
+}
+
 async function pgQuery(
   config: PgLike,
   sql: string,
@@ -786,7 +813,7 @@ async function pgQuery(
   // 27.1ms opening a connection each time — see scripts/bench-pool.ts.
   const pool = (await getPool("postgres", config)) as import("pg").Pool | null;
   if (pool) {
-    const res = await pool.query(sql);
+    const res = await pool.query(oneStatementQuery(sql));
     return shapePgResult(res as PgResultLike, maxRows);
   }
 
@@ -804,7 +831,7 @@ async function pgQuery(
   });
   await client.connect();
   try {
-    return shapePgResult((await client.query(sql)) as PgResultLike, maxRows);
+    return shapePgResult((await client.query(oneStatementQuery(sql))) as PgResultLike, maxRows);
   } finally {
     await client.end();
   }
@@ -1237,7 +1264,7 @@ export async function executeWarehouseQuery(
   if (opts.asOfSnapshot !== undefined && config.provider !== "lakehouse") {
     throw new Error(`${config.provider} keeps no snapshots to read a moment from`);
   }
-  const safeSql = assertReadOnlySql(sql);
+  const safeSql = assertReadOnlySql(sql, config.provider);
   const cappedRows = Math.min(Math.max(1, maxRows ?? warehouseMaxRows()), warehouseAbsMaxRows());
   // Reset once a slot is held: time queued behind other queries is not this
   // query's time (it used to be counted, against the comment below).
