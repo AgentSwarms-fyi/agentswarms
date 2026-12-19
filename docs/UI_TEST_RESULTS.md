@@ -15,6 +15,64 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-19 — A Kafka topic read through a schema registry, with a quarantine
+
+Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner,
+against a rig on the same Docker host: `apache/kafka` 4.4.0 and Karapace 6.2.4.
+For the test the two rig hosts were on the sandbox egress allow-list, with the
+owner's go-ahead (as `sr-kafka.local` and `sr-registry.local`: the list refuses
+a name without a dot), and were taken off again afterwards. The demo producer
+wrote, to topic `shop-orders`, three orders with an Avro schema whose `total`
+is a named `Money` record from another subject, a message sent as plain JSON,
+and one naming schema id 424242; later two more orders on version 2 of the
+schema, which adds an optional `coupon`. Pipeline `shop_orders_stream`: a Kafka
+node (Payload: schema registry; Unreadable messages: set aside) into the
+lakehouse table `live_test.shop_orders`, append.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Check the registry, before the allow-list entry | A refusal that names the fix | "sr-registry is not on the sandbox egress allow-list…" |
+| Check the registry, version 1 only | The subject, its level, its version | `shop-orders-value` · 1 version · compatibility BACKWARD; version 1, id 2, Avro, 4 fields |
+| Run now (the first) | 3 rows, 2 set aside, the run goes on | **Failed**: "the quarantined messages could not be recorded (HTTP 404)" (**F1**) |
+| Run now, again | The same messages, read again | Succeeded, 3 rows; log `stream: 2 message(s) quarantined`; cursor `{"0": 5}`; schema id 2 recorded as `shop-orders-value` v1 |
+| The bell | One quarantine alert, no schema alert yet | "set aside 2 message(s)… the first: not in the schema registry format (no magic byte and schema id)"; its link opens the pipeline on its Quarantine tab. No new-schema alert: the first run sets the baseline |
+| The Quarantine tab | Both, with value-free reasons | p0@3 "not in the schema registry format (no magic byte and schema id)", 51 B; p0@4 "schema id 424242 is not in the registry", schema 424242, 8 B. At 800 px the position was cut off and the size wrapped (**F4**) |
+| Version 2 produced, Run now | The 2 new orders, `coupon` added | **Failed**: `Table "shop_orders" does not have a column with name "coupon"`, and the run list showed only `Did you mean: "customer"` (**F2**, **F3**) |
+| Run now, after the fix | 2 rows, the column added | Succeeded, 2 rows; cursor `{"0": 7}`; the alert "a new schema arrived (shop-orders-value version 2)… added coupon (null\|string)" |
+| The table, from the Lakehouse query page | 5 rows; the older ones without a coupon | ORD-1 to ORD-3 (schema 2, offsets 0–2) coupon NULL; ORD-4 "WINTER10" and ORD-5 NULL (schema 3, offsets 5–6); `total.currency` and `total.cents` read from the nested record |
+| Check the registry, version 2 | Both versions, the change named | 2 versions; version 2, id 3, "compatible with version 1", "added coupon (null\|string)" |
+| Download (p0@3) | One JSON line, the bytes back | "Downloaded 1 message"; the line has key `bad-1`, 51 bytes, and the payload decodes to the plain-JSON message the producer sent |
+| Delete (p0@4) | Asked, then gone | "Delete this message?", then "Deleted 1 message"; 1 left. The dialog said "They are deleted" of one message (**F5**) |
+| The allow-list, afterwards | As it was | The original nine entries; the egress proxy reloaded with no rig host |
+
+**F1**: the first post of quarantined messages met a moment when the app could
+not reach its database, and the endpoint answered a failed lookup as "This
+session is not a pipeline run" (404). The lookup's failure is now a 503 with
+its reason, and the sandbox tries a 5xx or a lost connection twice more, two
+and four seconds apart; a refusal is not retried. Nothing was lost: the run
+stopped before loading, and the next one read the same messages.
+
+**F2**: a lakehouse load whose rows bring a column the table lacks failed,
+under the default "evolve" policy that promises to load whatever arrives. Such
+a column is now added, nullable, in the load's own transaction (checked on a
+real DuckLake as well as plain DuckDB); "strict" targets and a notebook's
+`lake.write` still refuse it. The type is rebuilt from the engine's type
+objects with every name quoted, because a nested type's field names come from
+the sandbox's file.
+
+**F3**: the run list and the Runs page showed a traceback's last line, here
+the engine's hint; they now show the line naming the exception, and the
+failure alert gives the reason rather than the start of the traceback.
+
+**F4**: the From column now shows the topic with the position under it, never
+cut; sizes stay on one line; the first column is "When".
+
+**F5**: one message is "it".
+
+Kept for review: pipeline `shop_orders_stream` with its runs, table
+`live_test.shop_orders`, the one quarantined message at p0@3, and the rig
+containers `sr-kafka` and `sr-registry`.
+
 ## 2026-12-18 — Download my data, and file storage in the backup
 
 Download my data was driven on 8080 in the Browser pane after a hot deploy,

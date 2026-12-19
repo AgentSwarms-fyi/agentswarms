@@ -250,6 +250,13 @@ function EtlBuildingPage() {
           },
         ]}
       />
+      <Shot
+        src="/docs-shots/etl/registry-check.png"
+        alt="Check the registry on a Kafka node: subject shop-orders-value, 2 versions, compatibility BACKWARD; version 2, id 3, Avro, marked compatible with version 1 and listing added coupon (null|string); version 1, id 2, Avro, 4 fields; below it, Unreadable messages set to Set aside in the quarantine, and go on"
+        width={306}
+        height={318}
+        caption="A topic whose schema gained an optional field. The check reads the registry as the pipeline would; the next run loaded the new coupon column into the table."
+      />
       <P>
         A message is <strong>unreadable</strong> when it is not in the registry&apos;s format, names
         a schema the registry does not have, does not decode with its schema, fails its JSON Schema,

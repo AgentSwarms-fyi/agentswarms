@@ -4166,7 +4166,10 @@ function QuarantineTab({
     const n = ids?.length ?? data?.total ?? 0;
     const ok = await confirmAsk({
       title: ids?.length === 1 ? "Delete this message?" : `Delete ${countOf(n, "message")}?`,
-      body: "They are deleted for good; the stream may no longer hold them. Download them first to keep a copy.",
+      body:
+        n === 1
+          ? "It is deleted for good; the stream may no longer hold it. Download it first to keep a copy."
+          : "They are deleted for good; the stream may no longer hold them. Download them first to keep a copy.",
       actionLabel: "Delete",
     });
     if (!ok) return;
@@ -4185,24 +4188,27 @@ function QuarantineTab({
   const columns: ListColumn<QuarantineRow>[] = [
     {
       id: "when",
-      header: "Set aside",
-      width: "13%",
+      header: "When",
+      width: "11%",
       cell: (r) => (
-        <span className="text-xs text-muted-foreground" title={r.created_at}>
+        <span className="whitespace-nowrap text-xs text-muted-foreground" title={r.created_at}>
           {ago(r.created_at)}
         </span>
       ),
       sort: (a, b) => a.created_at.localeCompare(b.created_at),
     },
     {
+      // The position is how a message is found again, so it is never cut:
+      // the topic (or the node, for a source without one) may be.
       id: "where",
       header: "From",
       width: "24%",
       cell: (r) => (
-        <div className="min-w-0">
-          <div className="truncate text-xs font-medium">{nodeLabels[r.node_id] ?? r.node_id}</div>
-          <div className="truncate font-mono text-[11px] text-muted-foreground">
-            {r.source ? `${r.source} · ` : ""}
+        <div className="min-w-0" title={nodeLabels[r.node_id] ?? r.node_id}>
+          <div className="truncate text-xs font-medium">
+            {r.source || nodeLabels[r.node_id] || r.node_id}
+          </div>
+          <div className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
             {r.position}
           </div>
         </div>
@@ -4230,7 +4236,7 @@ function QuarantineTab({
       align: "right",
       hideBelow: "md",
       cell: (r) => (
-        <span className="text-xs tabular-nums text-muted-foreground">
+        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
           {r.kept ? fmtBytes(r.payload_bytes) : "not kept"}
         </span>
       ),
@@ -4291,7 +4297,7 @@ function QuarantineTab({
               ? countOf(data.total, "message")
               : null
         }
-        actionsWidth="12rem"
+        actionsWidth="10rem"
         actions={(r) => (
           <div className="flex justify-end gap-1">
             <Button

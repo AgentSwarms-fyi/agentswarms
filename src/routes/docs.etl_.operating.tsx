@@ -139,12 +139,19 @@ function EtlOperatingPage() {
       <H3 id="quarantine-tab">The Quarantine tab</H3>
       <P>
         A pipeline that reads a stream has a <strong>Quarantine</strong> tab: the messages its runs
-        could not read and set aside, newest first. Each row says when, which node and where in the
-        stream (<C>p0@1042</C> is partition 0, offset 1042), and why, such as{" "}
+        could not read and set aside, newest first. Each row says when, the topic or stream it came
+        from and where in it (<C>p0@1042</C> is partition 0, offset 1042), and why, such as{" "}
         <em>schema id 999999 is not in the registry</em> or{" "}
         <em>does not match JSON schema 7: qty fails minimum 1</em>. The reason names a rule and a
         schema, never a value from the message.
       </P>
+      <Shot
+        src="/docs-shots/etl/quarantine-tab.png"
+        alt="The Quarantine tab of shop_orders_stream: two messages from shop-orders, at p0@3, not in the schema registry format (no magic byte and schema id), 51 B, and at p0@4, schema id 424242 is not in the registry, 8 B; each with Download and Delete, and Refresh, Download all and Delete all above"
+        width={714}
+        height={314}
+        caption="Two messages a run set aside while it loaded the rest: one sent as plain JSON, one naming a schema the registry does not have."
+      />
       <Table
         headers={["Action", "What it does"]}
         rows={[
