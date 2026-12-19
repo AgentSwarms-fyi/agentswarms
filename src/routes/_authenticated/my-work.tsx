@@ -220,7 +220,9 @@ function MyWorkPage() {
       {index.error ? (
         <Notice>
           <p className="font-medium">Your work could not be read.</p>
-          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{index.error}</p>
+          {/* Words for a person (use-object-index): the server's or the
+              browser's own text used to be printed here as code. */}
+          <p className="mt-1 text-sm text-muted-foreground">{index.error}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={index.refresh}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Try again
           </Button>
@@ -254,7 +256,7 @@ function MyWorkPage() {
               <Loader2 className="h-3 w-3 animate-spin" /> Still reading {stillReading}…
             </>
           ) : marks.error ? (
-            `Your favourites could not be read: ${marks.error}`
+            `Your favourites could not be read. ${marks.error}`
           ) : index.failed.length > 0 && !index.error ? (
             <>
               Not read just now:{" "}

@@ -155,7 +155,19 @@ describe("favourites and openings in the browser", () => {
     h.respond = () => ({ data: null, error: { code: "57014", message: "statement timeout" } });
     await ensureObjectMarks();
     expect(readObjectMarks().unavailable).toBe(false);
-    expect(readObjectMarks().error).toBe("statement timeout");
+    // In words, not the database's own text.
+    expect(readObjectMarks().error).toBe(
+      "This took too long and was stopped. Try again in a moment.",
+    );
+  });
+
+  it("says so in words when the read throws instead of answering", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.respond = () => Promise.reject(new TypeError("Failed to fetch"));
+    await ensureObjectMarks(true);
+    expect(readObjectMarks().error).toBe(
+      "Could not reach the server. Check your connection and try again.",
+    );
   });
 
   it("shows a star the moment it is pressed, then writes it", async () => {
@@ -183,21 +195,31 @@ describe("favourites and openings in the browser", () => {
     expect(h.toasts).toEqual([]);
   });
 
-  it("puts the star back, and says why, when it could not be saved", async () => {
+  it("puts the star back, and says why in words, when it could not be saved", async () => {
     await ensureObjectMarks();
     h.respond = (call) =>
-      call.op === "upsert" ? { data: null, error: { message: "permission denied" } } : OK;
+      call.op === "upsert"
+        ? {
+            data: null,
+            error: { code: "42501", message: "permission denied for table object_marks" },
+          }
+        : OK;
     await setStar("agent", "a1", true);
     expect(mark("agent:a1")).toBeUndefined();
-    expect(h.toasts).toEqual(["Could not add it to your favourites: permission denied"]);
+    // The database's own text is not the toast (userErrorMessage).
+    expect(h.toasts).toEqual([
+      "Could not add it to your favourites. You don't have permission for this.",
+    ]);
     // And the other way: a star that could not be taken off is still on.
     h.respond = () => OK;
     await setStar("agent", "a1", true);
     h.respond = (call) =>
-      call.op === "update" ? { data: null, error: { message: "offline" } } : OK;
+      call.op === "update" ? { data: null, error: { message: "TypeError: Failed to fetch" } } : OK;
     await setStar("agent", "a1", false);
     expect(mark("agent:a1")?.starredAt).toBeTruthy();
-    expect(h.toasts[1]).toBe("Could not take it out of your favourites: offline");
+    expect(h.toasts[1]).toBe(
+      "Could not take it out of your favourites. Could not reach the server. Check your connection and try again.",
+    );
   });
 
   it("takes a star off by clearing it, so when it was opened is kept", async () => {
@@ -283,10 +305,17 @@ describe("favourites and openings in the browser", () => {
     h.respond = rows([], [{ kind: "agent", object_id: "a1", starred_at: null, opened_at: day(3) }]);
     await ensureObjectMarks();
     h.respond = (call) =>
-      call.op === "delete" ? { data: null, error: { message: "offline" } } : OK;
+      call.op === "delete"
+        ? {
+            data: null,
+            error: { code: "57014", message: "canceling statement due to statement timeout" },
+          }
+        : OK;
     expect(await clearOpened()).toBe(false);
     expect(mark("agent:a1")?.openedAt).toBe(day(3));
-    expect(h.toasts).toEqual(["Could not clear what you opened: offline"]);
+    expect(h.toasts).toEqual([
+      "Could not clear what you opened. This took too long and was stopped. Try again in a moment.",
+    ]);
     // The second write is not attempted after the first failed.
     expect(writes()).toHaveLength(1);
   });

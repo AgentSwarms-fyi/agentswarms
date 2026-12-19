@@ -100,10 +100,13 @@ const RAW_TEXT: [RegExp, ErrorKind][] = [
     "offline",
   ],
   [
-    /\bjwt expired\b|\bjwserror\b|\binvalid jwt\b|\bjwt malformed\b|invalid refresh token|refresh_token_not_found|auth session missing/i,
+    /\bjwt expired\b|\bjwserror\b|\binvalid jwt\b|\bjwt malformed\b|invalid refresh token|refresh_token_not_found|auth session missing|^unauthorized\b/i,
     "session",
   ],
-  [/permission denied for|violates row-level security|insufficient_privilege/i, "permission"],
+  [
+    /\bpermission denied\b|violates row-level security|insufficient_privilege|^forbidden\b/i,
+    "permission",
+  ],
   [
     /relation "[^"]+" does not exist|column "?[\w.]+"? (of relation "[^"]+" )?does not exist|function [\w.]+\(.*\) does not exist|could not find the (table|function|relation|column)|in the schema cache|schema "[^"]+" does not exist/i,
     "notSetUp",
