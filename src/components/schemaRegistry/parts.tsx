@@ -49,14 +49,18 @@ export function CompatibilityField({
   onChange,
   allowDisabled = true,
   label = "Compatibility",
+  connected = false,
 }: {
   id: string;
   value: ModeChoice;
   onChange: (v: ModeChoice) => void;
   allowDisabled?: boolean;
   label?: string;
+  /** A connected registry's schema: it has no checkpoint, so the hints do not name one. */
+  connected?: boolean;
 }) {
-  const hint = value === "DISABLED" ? READ_ONLY_LABEL.hint : COMPATIBILITY_LABELS[value].hint;
+  const raw = value === "DISABLED" ? READ_ONLY_LABEL.hint : COMPATIBILITY_LABELS[value].hint;
+  const hint = connected ? raw.replace(" since the checkpoint", "") : raw;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -632,10 +636,12 @@ export function ConnectionFields({
           size="sm"
           onClick={() => void test()}
           disabled={testing || !!missing}
-          title={missing ?? undefined}
         >
           <PlugZap className="mr-1.5 h-4 w-4" /> {testing ? "Testing…" : "Test connection"}
         </Button>
+        {missing && value.url.trim() ? (
+          <p className="text-xs text-muted-foreground">{missing}</p>
+        ) : null}
         {result ? (
           result.ok ? (
             <p

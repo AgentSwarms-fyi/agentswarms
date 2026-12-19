@@ -3670,7 +3670,8 @@ function RegistryChoice({ value, onChange }: { value: string; onChange: (id: str
       live = false;
     };
   }, [listFn, token]);
-  const known = !value || (registries ?? []).some((r) => r.id === value);
+  // Until the list arrives, a chosen registry is not yet "one you can no longer see".
+  const known = !value || registries === null || registries.some((r) => r.id === value);
   return (
     <Field label="Registry">
       <Select value={value || "__url__"} onValueChange={(v) => onChange(v === "__url__" ? "" : v)}>

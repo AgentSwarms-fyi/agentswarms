@@ -140,7 +140,9 @@ kept here) and `remoteRules.ts` (the pure rules).
   registry (Refresh asks again). A schema's newest 50 versions, with field
   changes read here. Check compatibility is the registry's own verdict
   (`POST /compatibility/subjects/{name}/versions`, falling back to
-  `/versions/latest` on a registry without the first). With `allow_writes`,
+  `/versions/latest` on a registry without the first); when it refuses, the
+  reasons are also read here with the built-in rules under the subject's
+  mode, beside the registry's own words ("The registry says: ..."). With `allow_writes`,
   its owner registers versions, adds schemas and sets a schema's
   compatibility there; deleting is left to the registry. A schema's page key
   is `<registry id>:<subject>` (`keys.ts`).

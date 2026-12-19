@@ -15,6 +15,71 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-19 — Connected schema registries: the page, a pipeline, sign-in
+
+Driven on 8080 in the Browser pane after a hot deploy and the migration
+`20261231050000_schema_registry_connections.sql`, signed in as the owner,
+against the rig's Karapace 6.2.4 (`sr-registry.local:8081`) and Kafka 4.4.0
+(`sr-kafka.local`). Both hosts were put on the egress allow-list with the
+owner's go-ahead for the test and taken off after. For the sign-in part the
+rig's Karapace was recreated with basic auth on, a throwaway test user, and
+two test secrets made for it in the app, each marked as a test value.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| New registry → Connect a registry, before the allow-list entry | Refused, saying where to add it | "sr-registry.local is not on the sandbox egress allow-list, so the app does not call it. An administrator adds it under Admin → Developer runtime → Egress allow-list." |
+| Test connection, after the entry | What it holds, nothing kept | "Reached it: 2 schemas (shop-money, shop-orders-value), compatibility Backward." |
+| Connect registry `shop-karapace` (changes off) | Its page | "Connected" chip; the card says it only reads; both schemas with format, compatibility, newest version and id, versions; no New schema |
+| `shop-orders-value` | Versions, field changes | Version 2 "added coupon (null\|string)", the `shop.Money` reference read through the registry; View shows fields, reference and definition |
+| Compare 1 → 2 | Side by side | "8 added", the coupon lines |
+| Check a version adding a required `region` (read-only) | The registry's verdict, nothing kept | Not compatible, "Registering it would be refused by the registry"; the registry's own words were only "region" (**F1**), and a note about checking against the newest only showed under Backward (**F2**) |
+| Edit → Allow changes from here | New schema shows | Saved; the card says its owner may change it from here |
+| New schema `shop-customers-value` (JSON Schema) | Registered in Karapace | Version 1, id 4, in a connected registry |
+| Settings → Backward, all versions | Set in Karapace | "Saved in the registry"; Karapace answers backward-transitive; the hint named a checkpoint a connected registry does not have (**F3**) |
+| Register the `region` version | Refused, nothing kept | "Incompatible schema, compatibility_mode=BACKWARD. Incompatibilities: region"; "The registry refused it; nothing was kept." |
+| Register a version adding an optional `channel` | Kept | "Kept as version 3 (id 5)"; Versions shows it at once, "added channel (string)" |
+| Pipeline `shop_orders_connected`: topic `shop-orders`, Registry `shop-karapace (connected)` | Checked and run through the app | Check the registry: 3 versions, each compatible with the one before; Run now succeeded, 10 rows into `live_test.orders_connected`, 4 plain-text messages quarantined; ids 2 and 3 resolved to `shop-orders-value` versions 1 and 2 through the app's address with the run's own token |
+| Read by | The pipeline | `shop_orders_connected`, topic `shop-orders`, its values; tile "1 pipeline node" |
+| Karapace recreated with basic auth | Not reached, why, and where to fix it | "The registry could not be read just now: The registry refused the connection's sign-in (HTTP 401): check its secrets." with Edit the connection |
+| Edit connection → username and password, both secrets made from the picker | Reached, saved | "Reached it: 3 schemas …"; saved; "Username and password · read just now"; `shop-customers-value` shows "Backward, all versions" |
+| Connect `orders-prod` read-only, then Disconnect | Gone here, untouched there | No New schema; "Disconnect orders-prod? Its schemas stay in the registry, untouched…"; the list keeps 3 registries |
+| The audit | Connection events, no secrets | `schema_registry.connection.create` ×2 and `.update` ×2 with the host, sign-in kind, "secrets changed" and allow-changes; the disconnected registry's connection row went with it |
+
+**F1**: a refusal from Karapace says only the field's name. The app now also
+reads why with the built-in rules under the subject's mode ("It cannot read
+data written with version 4: Order.region: the reader needs this field, it
+has no default, and the writer does not write it"), with the registry's own
+words beneath as "The registry says: region".
+
+**F2**: "checked against the newest version only" showed under Backward, which
+checks only the newest anyway. It now shows only for an "all versions" mode.
+
+**F3**: the mode hints for a connected schema no longer name a checkpoint.
+
+**F4**: the Registry field of a pipeline's Kafka step said "A registry you can
+no longer see" until the list arrived; it waits for the list now. Also: the
+kind choice in New registry carries its names for assistive technology, and
+a disabled Test connection says what is missing beside it instead of in a
+tooltip that replaced the button's name.
+
+**F5**: when a subject's oldest version left is not version 1, What changed
+showed "—"; it now says it is the oldest version the registry still has. (The
+rig's broker keeps its data in `/tmp` and lost Karapace's first two versions
+of `shop-orders-value` across a restart; the page showed what the registry
+held.)
+
+Checked again after the fixes: the `region` check on version 4 gives the reason
+above and "The registry says: region", with no note under Backward.
+
+Not seen this round: the app's address for a connected registry with a
+gateway key (it needs a test key); a run's reads went through it with the
+run's own token, and the pass-through rules are unit tests.
+
+Kept for review: the connected registry `shop-karapace` (changes allowed, basic
+sign-in), the pipeline `shop_orders_connected` with its run, the table
+`live_test.orders_connected`, and the two test secrets. The rig (`sr-kafka`,
+`sr-registry`) is stopped, Karapace back without sign-in.
+
 ## 2026-12-19 — The built-in Schema Registry: page, API and a pipeline
 
 Driven on 8080 in the Browser pane after a hot deploy and the migration

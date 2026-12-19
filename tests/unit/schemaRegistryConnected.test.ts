@@ -182,6 +182,14 @@ describe("guards around a connection", () => {
     );
   });
 
+  it("says why a version is refused in the app's own words, beside the registry's", () => {
+    const view = rd("src/utils/schemaRegistry/connected.server.ts");
+    expect(view).toContain("const saysTheRegistry = (m: string) => `The registry says: ${m}`;");
+    expect(view).toContain("...(await reasons()), ...r.messages.map(saysTheRegistry)");
+    // "Checked against the newest only" is said only where the mode names more.
+    expect(view).toContain('v.against === "latest" && mode.endsWith("_TRANSITIVE")');
+  });
+
   it("changes a connected registry only when its owner allows it from here", () => {
     const fns = rd("src/utils/schemaRegistry.functions.ts");
     expect(fns.match(/conn\?\.allow_writes/g)?.length ?? 0).toBeGreaterThanOrEqual(3);

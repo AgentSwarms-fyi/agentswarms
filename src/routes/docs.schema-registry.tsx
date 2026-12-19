@@ -122,6 +122,13 @@ function SchemaRegistryDocs() {
         can show it here beside the registries kept here. Its schemas stay where they are and its
         producers keep using its own address; the app reads it, as you, through its API.
       </P>
+      <Shot
+        src="/docs-shots/schema-registry/connect.png"
+        alt="New registry with Connect a registry chosen: the name orders-prod, the address http://sr-registry.local:8081, sign-in by username and password from two secrets, Allow changes from here off, and Test connection's answer: reached it, 3 schemas, compatibility Backward"
+        width={500}
+        height={670}
+        caption="Connecting a registry: its address, the secrets it signs in with, and a test that keeps nothing."
+      />
       <Steps
         items={[
           {
@@ -159,7 +166,7 @@ function SchemaRegistryDocs() {
           ],
           [
             "Check compatibility",
-            "The registry's own verdict, nothing kept, for everyone who may read it. A registry that only checks against one version is asked against the newest, and the result says so.",
+            "The registry's own verdict, nothing kept, for everyone who may read it. When it refuses, the reasons are read here as for a registry kept here (which field, and why), with the registry's own words beside them. An \"all versions\" mode on a registry that only checks against one version at a time is asked against the newest, and the result says so.",
           ],
           [
             "Register version, New schema, Settings",
@@ -174,6 +181,20 @@ function SchemaRegistryDocs() {
             "Forgets the connection here. Nothing in the registry changes; pipelines that read through it stop finding it.",
           ],
         ]}
+      />
+      <Shot
+        src="/docs-shots/schema-registry/connected.png"
+        alt="The connected registry shop-karapace: Edit, Share, Disconnect and New schema; the Connected registry card with its address, its sign-in and when it was last read; and its three schemas with format, newest version and id, and how many versions"
+        width={694}
+        height={716}
+        caption="A connected registry: its schemas stay where they are, read through its own API."
+      />
+      <Shot
+        src="/docs-shots/schema-registry/connected-check.png"
+        alt="Check compatibility on a connected schema: Not compatible, the field added (region), the reason read here (it cannot read data written with version 4, because Order.region has no default), the registry's own words, and that registering would be refused by the registry"
+        width={694}
+        height={430}
+        caption="The registry decides; the reasons are read here too, beside its own words."
       />
       <P>
         Shared with someone, a connected registry is read through your connection: they see its

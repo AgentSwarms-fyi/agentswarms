@@ -12,7 +12,15 @@ import type {
   VersionCheck,
 } from "@/utils/schemaRegistry.functions";
 
-import { prettyDefinition, type SchemaFormat } from "./compat";
+import {
+  checkCompatibility,
+  COMPATIBILITY_MODES,
+  parseSchema,
+  prettyDefinition,
+  type CompatibilityMode,
+  type ParsedSchema,
+  type SchemaFormat,
+} from "./compat";
 import type { RegistryRow } from "./core.server";
 import { connectedSchemaKey, connectedVersionId, parseConnectedVersionId } from "./keys";
 import {
@@ -26,9 +34,11 @@ import {
   remoteFields,
   remoteRegister,
   remoteSetCompatibility,
+  resolveRemoteReferences,
   remoteSubject,
   remoteSubjects,
   remoteVersion,
+  subjectCompatibility,
   SUBJECTS_DETAILED,
   VERSIONS_READ,
   type ConnectionRow,
@@ -156,10 +166,17 @@ export async function connectedSchemaView(
     if (!found) return { ok: false, error: `${registry.name} has no schema named ${subject}` };
     const views: RegistryVersionView[] = [];
     let before: Record<string, string> | null = null;
-    for (const v of found.versions) {
+    for (const [i, v] of found.versions.entries()) {
       const fields = await remoteFields(call, v);
+      // The oldest one read, when it is not version 1, has nothing here to compare with.
       const changes =
-        fields && before ? describeFieldChanges(before, fields) || "no field changes" : null;
+        fields && before
+          ? describeFieldChanges(before, fields) || "no field changes"
+          : i === 0 && v.version !== 1
+            ? found.total > found.versions.length
+              ? "Older versions are not read here"
+              : "The oldest version the registry still has"
+            : null;
       if (fields) before = fields;
       views.push({
         id: connectedVersionId(v.version),
@@ -247,6 +264,57 @@ async function pinReferences(
   return out;
 }
 
+/**
+ * Why a candidate would not be compatible, read here with the same rules a
+ * registry kept here uses, under the subject's mode: the registry's own verdict
+ * decides, and its words are often terse (a field's name), so these say which
+ * field and why. Empty when they cannot be read or find nothing.
+ */
+async function localReasons(
+  call: RemoteCall,
+  subject: string,
+  mode: string,
+  candidate: { format: SchemaFormat; definition: string; references: RemoteReference[] },
+  newest: {
+    version: number;
+    format: SchemaFormat;
+    definition: string;
+    references: RemoteReference[];
+  } | null,
+): Promise<string[]> {
+  if (!(COMPATIBILITY_MODES as readonly string[]).includes(mode) || !newest) return [];
+  try {
+    const parsed = parseSchema(
+      candidate.format,
+      candidate.definition,
+      await resolveRemoteReferences(call, candidate.references),
+    );
+    const versions = mode.endsWith("_TRANSITIVE")
+      ? [...((await remoteSubject(call, subject))?.versions ?? [])].reverse()
+      : [newest];
+    const previous: { version: number; parsed: ParsedSchema }[] = [];
+    for (const v of versions) {
+      try {
+        previous.push({
+          version: v.version,
+          parsed: parseSchema(
+            v.format,
+            v.definition,
+            await resolveRemoteReferences(call, v.references),
+          ),
+        });
+      } catch {
+        // A version this app cannot read is left to the registry's verdict.
+      }
+    }
+    return checkCompatibility(mode as CompatibilityMode, parsed, previous).messages;
+  } catch {
+    return [];
+  }
+}
+
+const saysTheRegistry = (m: string) => `The registry says: ${m}`;
+
 /** Check a candidate version (dry run), or register it; the registry decides. */
 export async function connectedCheckOrRegister(
   registry: RegistryRow,
@@ -272,6 +340,16 @@ export async function connectedCheckOrRegister(
     });
     const changes =
       before && after ? describeFieldChanges(before, after) || "no field changes" : null;
+
+    const mode = (await subjectCompatibility(call, subject)) ?? "";
+    const reasons = () =>
+      localReasons(
+        call,
+        subject,
+        mode,
+        { format, definition: input.definition, references: refs },
+        newest,
+      );
 
     if (!input.register) {
       const v = await remoteCheck(call, subject, format, input.definition, refs);
@@ -299,8 +377,9 @@ export async function connectedCheckOrRegister(
           },
         };
       }
+      // Only an "all versions" mode names more than the newest version.
       const note =
-        v.against === "latest"
+        v.against === "latest" && mode.endsWith("_TRANSITIVE")
           ? [
               "The registry checked it against the newest version only: it does not check against all of them in one call.",
             ]
@@ -309,7 +388,11 @@ export async function connectedCheckOrRegister(
         ok: true,
         result: {
           outcome: v.kind,
-          messages: [...v.messages, ...note],
+          messages: [
+            ...(v.kind === "incompatible" ? await reasons() : []),
+            ...v.messages.map(saysTheRegistry),
+            ...note,
+          ],
           version: null,
           id: null,
           changes,
@@ -333,7 +416,13 @@ export async function connectedCheckOrRegister(
     if (r.kind === "incompatible") {
       return {
         ok: true,
-        result: { outcome: "incompatible", messages: r.messages, version: null, id: null, changes },
+        result: {
+          outcome: "incompatible",
+          messages: [...(await reasons()), ...r.messages.map(saysTheRegistry)],
+          version: null,
+          id: null,
+          changes,
+        },
       };
     }
     if (r.kind === "invalid") {

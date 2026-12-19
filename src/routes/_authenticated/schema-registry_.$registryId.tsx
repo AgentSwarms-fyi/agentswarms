@@ -685,6 +685,7 @@ function NewSchemaDialog({
             value={mode}
             onChange={setMode}
             allowDisabled={!connected}
+            connected={connected}
           />
           {connected ? null : (
             <div className="space-y-1.5 md:col-span-2">
@@ -858,11 +859,7 @@ function EditRegistryDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() => void submit()}
-            disabled={busy || !name.trim() || !!missing}
-            title={missing ?? undefined}
-          >
+          <Button onClick={() => void submit()} disabled={busy || !name.trim() || !!missing}>
             {busy ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>

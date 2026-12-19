@@ -1065,6 +1065,7 @@ function SettingsDialog({
             value={mode}
             onChange={setMode}
             allowDisabled={!connected}
+            connected={connected}
           />
           {connected ? null : (
             <>

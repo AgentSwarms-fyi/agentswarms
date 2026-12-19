@@ -423,6 +423,7 @@ function NewRegistryDialog({
                 type="button"
                 role="radio"
                 aria-checked={kind === k}
+                aria-label={title}
                 onClick={() => setKind(k)}
                 className={cn(
                   "rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -476,11 +477,7 @@ function NewRegistryDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() => void submit()}
-            disabled={busy || !name.trim() || !!missing}
-            title={missing ?? undefined}
-          >
+          <Button onClick={() => void submit()} disabled={busy || !name.trim() || !!missing}>
             {kind === "connected" ? (busy ? "Connecting…" : "Connect registry") : "Create registry"}
           </Button>
         </DialogFooter>
