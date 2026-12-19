@@ -290,7 +290,18 @@ export async function resolveRunEnv(
     if (cfg.type === "kafka") {
       env[`${stem}_BROKERS`] = cfg.brokers.trim();
       env[`${stem}_TOPIC`] = cfg.topic.trim();
-      if (usesRegistry(cfg)) env[`${stem}_REGISTRY_URL`] = (cfg.registry_url ?? "").trim();
+      if (usesRegistry(cfg) && cfg.registry_builtin) {
+        // The app's own registry, reached as the app is: the run reads it with
+        // its session token, as the pipeline's owner, who must be able to.
+        const { registryAccess } = await import("@/utils/schemaRegistry/core.server");
+        if (!(await registryAccess(pipeline.user_id, cfg.registry_builtin))) {
+          throw new Error(
+            `Node "${node.label || node.id}": the schema registry it reads is gone, or no longer shared with the pipeline's owner`,
+          );
+        }
+        env[`${stem}_REGISTRY_URL`] =
+          `${internalAppUrl()}/api/schema-registry/${cfg.registry_builtin}`;
+      } else if (usesRegistry(cfg)) env[`${stem}_REGISTRY_URL`] = (cfg.registry_url ?? "").trim();
     }
     for (const { env: name, secret } of streamSecretEnv(stem, cfg)) {
       // The run's environment is readable by the pipeline's own code, so this

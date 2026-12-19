@@ -355,7 +355,8 @@ export async function resolveGrantedResourceIds(
     | "warehouse_connection"
     | "saas_connection"
     | "ml_model"
-    | "ontology",
+    | "ontology"
+    | "schema_registry",
 ): Promise<Set<string>> {
   const [membershipsRes, grantsRes] = await Promise.all([
     sb.from("iam_group_members").select("group_id").eq("user_id", userId),

@@ -926,7 +926,9 @@ export const checkEtlSchemaRegistry = createServerFn({ method: "POST" })
     z
       .object({
         access_token: z.string().min(1),
-        url: z.string().min(1).max(2048),
+        // A built-in registry by id, or another by its URL.
+        registry_builtin: z.string().uuid().optional(),
+        url: z.string().min(1).max(2048).optional(),
         topic: z.string().min(1).max(255),
         subject: z.string().max(255).optional(),
         username_secret: z
@@ -953,7 +955,17 @@ export const checkEtlSchemaRegistry = createServerFn({ method: "POST" })
         error: "Too many registry checks in a minute. Try again shortly.",
       };
     }
-    const { checkSchemaRegistry } = await import("@/utils/etl/registryCheck.server");
+    const { checkSchemaRegistry, checkBuiltinRegistry } =
+      await import("@/utils/etl/registryCheck.server");
+    if (data.registry_builtin) {
+      return checkBuiltinRegistry(userId, {
+        registry_id: data.registry_builtin,
+        topic: data.topic,
+        subject: data.subject,
+      });
+    }
+    if (!data.url)
+      return { ok: false as const, error: "Give the registry's URL, or choose a registry." };
     return checkSchemaRegistry(userId, {
       url: data.url,
       topic: data.topic,

@@ -4,6 +4,7 @@
 // out of DocsShell.tsx).
 import {
   Activity,
+  BookMarked,
   BadgeCheck,
   Blocks,
   BookOpen,
@@ -183,6 +184,7 @@ export const DOCS_GROUPS: DocGroup[] = [
         icon: Gauge,
         parent: "/docs/data",
       },
+      { to: "/docs/schema-registry", label: "Schema Registry", icon: BookMarked },
       { to: "/docs/data-prep", label: "Data preparation", icon: Workflow },
       { to: "/docs/etl", label: "ETL Pipelines", icon: Waypoints },
       {

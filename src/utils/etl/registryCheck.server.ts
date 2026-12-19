@@ -30,7 +30,9 @@ export type RegistryVersion = {
   version: number;
   id: number;
   type: string;
-  fields: Record<string, string> | null;
+  /** How many top-level fields it has. A count, not the names: a field named
+   *  "constructor" would break the transport's object encoding. */
+  field_count: number | null;
   /** Field changes from the version before, in words; empty for the first shown. */
   changes: string;
   /** The registry's verdict against the version before; null for the first, or when it would not say. */
@@ -224,7 +226,15 @@ export async function checkSchemaRegistry(
           messages = (b.messages ?? []).map(String).slice(0, 5);
         }
       }
-      versions.push({ version, id: raw.id, type, fields, changes, compatible, messages });
+      versions.push({
+        version,
+        id: raw.id,
+        type,
+        field_count: fields ? Object.keys(fields).length : null,
+        changes,
+        compatible,
+        messages,
+      });
     }
     return { ok: true, subject, compatibility, versions, total_versions: all.length };
   } catch (e) {
@@ -235,4 +245,77 @@ export async function checkSchemaRegistry(
         : err.message;
     return { ok: false, error: `The registry could not be reached: ${why}.` };
   }
+}
+
+/**
+ * The same check against a built-in registry, read from the database as the
+ * pipeline's owner would read it: the topic's value schema, its mode, and its
+ * newest ten versions, each judged against the one before under that mode.
+ */
+export async function checkBuiltinRegistry(
+  userId: string,
+  input: { registry_id: string; topic: string; subject?: string },
+): Promise<RegistryCheck> {
+  const core = await import("@/utils/schemaRegistry/core.server");
+  const compat = await import("@/utils/schemaRegistry/compat");
+  const found = await core.registryAccess(userId, input.registry_id);
+  if (!found) return { ok: false, error: "That schema registry is gone, or not shared with you." };
+  const subject = (input.subject ?? "").trim() || `${input.topic.trim()}-value`;
+  const schema = await core.schemaByName(found.registry.id, subject);
+  if (!schema) {
+    const { data } = await supabaseAdmin
+      .from("schema_registry_schemas")
+      .select("name")
+      .eq("registry_id", found.registry.id)
+      .order("name")
+      .limit(200);
+    const names = (data ?? []).map((d) => d.name);
+    const near = names.filter((n) => n.startsWith(input.topic.trim())).slice(0, 10);
+    return {
+      ok: false,
+      error: `${found.registry.name} has no schema named ${subject}.`,
+      ...(near.length || names.length ? { subjects: near.length ? near : names.slice(0, 10) } : {}),
+    };
+  }
+  const format = schema.format as import("@/utils/schemaRegistry/compat").SchemaFormat;
+  const live = (await core.liveVersions(schema.id)).slice(0, 10).reverse();
+  const parsed: (import("@/utils/schemaRegistry/compat").ParsedSchema | null)[] = [];
+  for (const v of live) {
+    try {
+      const refs = await core.resolveReferences(found.registry.id, core.referencesOf(v));
+      parsed.push(compat.parseSchema(format, v.definition, refs.resolved));
+    } catch {
+      parsed.push(null);
+    }
+  }
+  const mode = schema.compatibility.replace(
+    "_TRANSITIVE",
+    "",
+  ) as import("@/utils/schemaRegistry/compat").CompatibilityMode;
+  const versions: RegistryVersion[] = live.map((v, i) => {
+    const p = parsed[i];
+    const fields = p ? compat.topFields(p) : null;
+    const prev = i > 0 ? parsed[i - 1] : null;
+    const prevFields = prev ? compat.topFields(prev) : null;
+    const verdict =
+      p && prev
+        ? compat.checkCompatibility(mode, p, [{ version: live[i - 1]!.version!, parsed: prev }])
+        : null;
+    return {
+      version: v.version!,
+      id: v.global_id!,
+      type: format,
+      field_count: fields ? Object.keys(fields).length : null,
+      changes: fields && prevFields ? describeFieldChanges(prevFields, fields) : "",
+      compatible: verdict ? verdict.compatible : null,
+      messages: verdict ? verdict.messages.slice(0, 5) : [],
+    };
+  });
+  return {
+    ok: true,
+    subject,
+    compatibility: schema.read_only ? "DISABLED" : schema.compatibility,
+    versions,
+    total_versions: (await core.liveVersions(schema.id)).length,
+  };
 }

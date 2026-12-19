@@ -33,6 +33,7 @@ const DETAIL_ROUTES: Record<string, string> = {
   "/mcp-builder/": "mcp-builder_.$appId.tsx",
   "/notebooks/py/": "notebooks.py.$pyNotebookId.tsx",
   "/ontology/": "ontology_.$ontologyId.tsx",
+  "/schema-registry/": "schema-registry_.$registryId.tsx",
   "/sheets/": "sheets_.$workbookId.tsx",
 };
 

@@ -497,6 +497,14 @@ them; they resolve into `ETL_<NODE>_REGISTRY_USERNAME` and
 registry is HTTP, so its host goes through the egress proxy and must be on
 the **sandbox egress allow-list** with the brokers.
 
+The **Registry** field also lists the app's own registries (Data engineering →
+Schema Registry, [SCHEMA_REGISTRY.md](./SCHEMA_REGISTRY.md)), the caller's and
+the ones shared with them. A built-in registry needs no URL, no secrets and no
+allow-list entry: the run reads it through the app with its own session
+token, as the pipeline's owner, who must still be able to read it when the
+run starts (a run whose owner can no longer see it fails before it starts,
+saying so). The node stores the registry's id as `registry_builtin`.
+
 - **Avro** is read with `fastavro`, pinned and installed for the run (the
   runtime image has the other two decoders already). References to schemas
   in other subjects are fetched and resolved; logical types arrive as dates,

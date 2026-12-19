@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "schema-registry",
+    date: "2026-12-19",
+    title: "A schema registry, checked on every change",
+    body: "Keep your streams' Avro, Protobuf and JSON Schema schemas under Data engineering, with every new version checked for compatibility before producers use it. Kafka clients reach it with a gateway key, and pipelines read it with no address or secrets.",
+    link: { to: "/docs/schema-registry" },
+    cta: "Read about the Schema Registry",
+  },
+  {
     id: "field-names",
     date: "2026-12-06",
     title: "Every field says what it is",

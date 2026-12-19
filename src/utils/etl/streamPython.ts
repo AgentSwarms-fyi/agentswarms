@@ -398,9 +398,11 @@ class _Registry:
     does not have, or that does not decode with it, is unreadable and goes where the node says.
     """
 
-    def __init__(self, url, user, password, topic=''):
+    def __init__(self, url, user, password, topic='', token=''):
         self.url = url.rstrip('/')
         self.user, self.password = user, password
+        # A built-in registry (the app's own) is read with the run's session token.
+        self.token = token
         # The topic the node reads: a registry gives one schema id to every subject that registered
         # the same schema, and the subject reported for it should be this topic's own.
         self.topic = topic
@@ -413,7 +415,9 @@ class _Registry:
     def _get(self, path, soft=False):
         import urllib.request as _ur, urllib.error as _ue, base64 as _b64
         req = _ur.Request(self.url + path, headers={'Accept': 'application/vnd.schemaregistry.v1+json, application/json'})
-        if self.user:
+        if self.token:
+            req.add_header('Authorization', 'Bearer ' + self.token)
+        elif self.user:
             req.add_header('Authorization', 'Basic ' + _b64.b64encode((self.user + ':' + self.password).encode('utf-8')).decode('ascii'))
         try:
             with _ur.urlopen(req, timeout=30) as r:

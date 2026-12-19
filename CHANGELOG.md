@@ -16,6 +16,20 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **A schema registry of the app's own.** Data engineering → Schema Registry
+  keeps registries of Avro, Protobuf and JSON Schema schemas and their
+  versions. A new version is kept only when it is compatible with the ones
+  before it under the schema's mode: backward, forward or full, against the
+  version before or every version since a checkpoint, none, or disabled (no
+  new versions), each format by its own rules. Refused attempts are kept with
+  their reasons; any two versions compare side by side; each version carries
+  up to 10 metadata pairs; registries are shared with people and groups to
+  read. Each registry has an address that speaks the Confluent schema
+  registry protocol, so Kafka serializers, connectors and tools register and
+  read through it with a gateway key (new scopes: schemas, schemas_write),
+  and a Kafka pipeline node can read a built-in registry with no address,
+  secrets or allow-list entry.
+
 - **Kafka sources read a schema registry: Avro, Protobuf and JSON Schema.** A
   Kafka node's payload can be Schema registry: each message names the schema
   it was written with, and the run decodes it with that schema from any
@@ -290,6 +304,12 @@ development branch and may be ahead of the latest tag.
   outside upload host.
 
 ### Upgrading
+
+- **Migration `20261231040000_schema_registry.sql`** adds the Schema
+  Registry's tables, makes a registry shareable, and lets gateway keys hold
+  the schemas and schemas_write scopes. Until it is applied, the Schema
+  Registry page says its registries could not be loaded, and the rest of the
+  app is unchanged.
 
 - **Migration `20261231030000_etl_quarantine.sql`** adds the quarantine table
   stream nodes set unreadable messages aside in. Apply it before a pipeline

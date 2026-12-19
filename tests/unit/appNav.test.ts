@@ -151,6 +151,8 @@ describe("the rail the docs checker reads", () => {
     const engineering = titlesOf("Data engineering");
     expect(engineering).toEqual([
       "Data Catalog",
+      // The shape of the streams' messages, beside the catalog (2026-12-19).
+      "Schema Registry",
       "ETL Pipelines",
       "Lakehouse",
       "SQL Models",
@@ -305,7 +307,10 @@ describe("a group is a job", () => {
     // "Model Registry" beside "ML Models" sent people looking for a trained
     // model to the catalogue of hosted ones, and back.
     const titles = ALL_GROUPS.flatMap((g) => g.items.map((i) => i.title));
-    expect(titles.filter((t) => /registry/i.test(t))).toEqual([]);
+    // The one registry on the rail is of message schemas, asked for by that
+    // name and kept in Data engineering (2026-12-19); models are never called one.
+    expect(titles.filter((t) => /registry/i.test(t))).toEqual(["Schema Registry"]);
+    expect(navGroupForPath("/schema-registry")?.label).toBe("Data engineering");
     expect(navItemForPath("/model-registry")?.title).toBe("AI Model Catalog");
     expect(navGroupForPath("/model-registry")?.label).toBe("Integrations");
     expect(navItemForPath("/ml")?.title).toBe("ML Models");

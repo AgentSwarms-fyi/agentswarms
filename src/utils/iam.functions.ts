@@ -1215,6 +1215,7 @@ export const iamCreateGrant = createServerFn({ method: "POST" })
           "lakehouse_schema",
           "ml_model",
           "ontology",
+          "schema_registry",
         ]),
         resource_id: z.string().uuid(),
         principal_type: z.enum(["user", "group"]),

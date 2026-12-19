@@ -6267,6 +6267,83 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ]
   },
   {
+    "route": "/docs/schema-registry",
+    "title": "Schema Registry",
+    "description": "Keep the shape of your streams' messages in one place, check every change before producers use it, and read topics in pipelines by schema id.",
+    "terms": [
+      "<topic>-key",
+      "<topic>-value",
+      "metadata.properties",
+      "orders-prod",
+      "orders-test",
+      "schema.registry.url",
+      "schema_registry.*",
+      "shop-orders-value"
+    ],
+    "headings": [
+      {
+        "id": "before",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "registries",
+        "text": "Registries",
+        "level": 2
+      },
+      {
+        "id": "schemas",
+        "text": "Schemas and their first version",
+        "level": 2
+      },
+      {
+        "id": "compatibility",
+        "text": "Compatibility modes",
+        "level": 2
+      },
+      {
+        "id": "checkpoint",
+        "text": "The checkpoint",
+        "level": 3
+      },
+      {
+        "id": "new-version",
+        "text": "Registering a new version",
+        "level": 2
+      },
+      {
+        "id": "compare",
+        "text": "Comparing versions",
+        "level": 2
+      },
+      {
+        "id": "metadata",
+        "text": "Metadata",
+        "level": 2
+      },
+      {
+        "id": "connect",
+        "text": "Connecting producers and consumers",
+        "level": 2
+      },
+      {
+        "id": "pipelines",
+        "text": "Reading a topic in a pipeline",
+        "level": 2
+      },
+      {
+        "id": "deleting",
+        "text": "Deleting",
+        "level": 2
+      },
+      {
+        "id": "limits",
+        "text": "Limits",
+        "level": 2
+      }
+    ]
+  },
+  {
     "route": "/docs/secrets",
     "title": "Secrets",
     "description": "A vault for the credentials the platform uses on your behalf. Store once, reference by name, rotate in one place.",

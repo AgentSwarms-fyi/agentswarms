@@ -100,6 +100,12 @@ export type KafkaSourceConfig = {
    * endpoint). Absent on nodes saved before it existed.
    */
   registry_url?: string;
+  /**
+   * A built-in registry (Data engineering -> Schema Registry), by id, in
+   * place of registry_url. The run reads it through the app with its own
+   * session token, as the pipeline's owner: no egress entry, no secrets.
+   */
+  registry_builtin?: string;
   /** Secret names holding the registry's basic-auth username and password; both empty for none. */
   registry_username_secret?: string;
   registry_password_secret?: string;
@@ -221,7 +227,15 @@ export function validateStreamSource(cfg: StreamSourceConfig): string | null {
       if (!secretOk(cfg.username_secret) || !secretOk(cfg.password_secret)) {
         return "A secret name is letters, digits and underscores.";
       }
-      if (cfg.format === "registry") {
+      if (cfg.format === "registry" && cfg.registry_builtin) {
+        if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            cfg.registry_builtin,
+          )
+        ) {
+          return "Choose one of your schema registries.";
+        }
+      } else if (cfg.format === "registry") {
         const url = (cfg.registry_url ?? "").trim();
         if (!url) return "The schema registry URL is required (http://host:8081 or https://...).";
         if (!/^https?:\/\/[^/\s]+/i.test(url) || /\s/.test(url)) {
@@ -340,7 +354,10 @@ export function streamSecretEnv(
               { env: `${stem}_SASL_PASSWORD`, secret: cfg.password_secret },
             ]
           : []),
-        ...(usesRegistry(cfg) && cfg.registry_username_secret && cfg.registry_password_secret
+        ...(usesRegistry(cfg) &&
+        !cfg.registry_builtin &&
+        cfg.registry_username_secret &&
+        cfg.registry_password_secret
           ? [
               { env: `${stem}_REGISTRY_USERNAME`, secret: cfg.registry_username_secret },
               { env: `${stem}_REGISTRY_PASSWORD`, secret: cfg.registry_password_secret },
@@ -374,7 +391,10 @@ export function streamEgressHosts(cfg: StreamSourceConfig): string[] {
           )
           .filter(Boolean),
         // The registry is HTTP: it goes through the egress proxy like any web call.
-        ...(usesRegistry(cfg) ? [registryHost(cfg.registry_url ?? "")].filter(Boolean) : []),
+        // A built-in registry is the app itself, which a run reaches directly.
+        ...(usesRegistry(cfg) && !cfg.registry_builtin
+          ? [registryHost(cfg.registry_url ?? "")].filter(Boolean)
+          : []),
       ];
     case "kinesis": {
       if (cfg.endpoint.trim()) {
@@ -424,7 +444,8 @@ const pyStr = (s: string) => JSON.stringify(s);
 function payloadLines(cfg: StreamSourceConfig, stem: string): string[] {
   if (usesRegistry(cfg)) {
     return [
-      `    _reg = _Registry(os.environ['${stem}_REGISTRY_URL'], os.environ.get('${stem}_REGISTRY_USERNAME', ''), os.environ.get('${stem}_REGISTRY_PASSWORD', ''), ${pyStr(cfg.topic.trim())})`,
+      // A built-in registry reads with the run's own session token.
+      `    _reg = _Registry(os.environ['${stem}_REGISTRY_URL'], os.environ.get('${stem}_REGISTRY_USERNAME', ''), os.environ.get('${stem}_REGISTRY_PASSWORD', ''), ${pyStr(cfg.topic.trim())}${cfg.registry_builtin ? ", os.environ.get('AGENTSWARMS_TOKEN', '')" : ""})`,
       `    def _payload(raw):`,
       `        row, _sid = _reg.decode(raw)`,
       `        row = dict(row)`,

@@ -7972,6 +7972,138 @@ export type Database = {
         };
         Relationships: [];
       };
+      schema_registries: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          description: string;
+          default_compatibility: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          description?: string;
+          default_compatibility?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          description?: string;
+          default_compatibility?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      schema_registry_schemas: {
+        Row: {
+          id: string;
+          registry_id: string;
+          name: string;
+          format: string;
+          compatibility: string;
+          read_only: boolean;
+          checkpoint: number;
+          description: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          registry_id: string;
+          name: string;
+          format: string;
+          compatibility?: string;
+          read_only?: boolean;
+          checkpoint?: number;
+          description?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          registry_id?: string;
+          name?: string;
+          format?: string;
+          compatibility?: string;
+          read_only?: boolean;
+          checkpoint?: number;
+          description?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      schema_registry_versions: {
+        Row: {
+          id: string;
+          schema_id: string;
+          registry_id: string;
+          status: string;
+          version: number | null;
+          global_id: number | null;
+          definition: string;
+          refs: Json;
+          fingerprint: string;
+          reason: string | null;
+          attempts: number;
+          metadata: Json;
+          created_by: string | null;
+          created_via: string;
+          created_at: string;
+          last_attempt_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          schema_id: string;
+          registry_id: string;
+          status: string;
+          version?: number | null;
+          global_id?: number | null;
+          definition: string;
+          refs?: Json;
+          fingerprint: string;
+          reason?: string | null;
+          attempts?: number;
+          metadata?: Json;
+          created_by?: string | null;
+          created_via?: string;
+          created_at?: string;
+          last_attempt_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          schema_id?: string;
+          registry_id?: string;
+          status?: string;
+          version?: number | null;
+          global_id?: number | null;
+          definition?: string;
+          refs?: Json;
+          fingerprint?: string;
+          reason?: string | null;
+          attempts?: number;
+          metadata?: Json;
+          created_by?: string | null;
+          created_via?: string;
+          created_at?: string;
+          last_attempt_at?: string;
+          deleted_at?: string | null;
+        };
+        Relationships: [];
+      };
       semantic_model_versions: {
         Row: {
           changed_by: string | null;
@@ -10057,6 +10189,31 @@ export type Database = {
       purge_expired_etl_quarantine: {
         Args: never;
         Returns: number;
+      };
+      schema_registry_add_version: {
+        Args: {
+          p_schema_id: string;
+          p_expected_latest: number;
+          p_definition: string;
+          p_refs: Json;
+          p_fingerprint: string;
+          p_metadata: Json;
+          p_created_by: string | null;
+          p_created_via: string;
+        };
+        Returns: Database["public"]["Tables"]["schema_registry_versions"]["Row"];
+      };
+      schema_registry_record_failure: {
+        Args: {
+          p_schema_id: string;
+          p_definition: string;
+          p_refs: Json;
+          p_fingerprint: string;
+          p_reason: string;
+          p_created_by: string | null;
+          p_created_via: string;
+        };
+        Returns: undefined;
       };
       purge_expired_trash: {
         Args: never;

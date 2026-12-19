@@ -320,7 +320,7 @@ describe("the wiring", () => {
 
   it("the scope, the allow-list column and the audit trigger exist, and the key functions keep the list honest", () => {
     expect(rd("src/utils/gateway/keys.ts")).toContain(
-      'export const GATEWAY_KEY_SCOPES = ["agents", "models", "metrics"] as const;',
+      'export const GATEWAY_KEY_SCOPES = ["agents", "models", "metrics", "schemas", "schemas_write"] as const;',
     );
     const mig = rd("supabase/migrations/20260868000000_gateway_metrics.sql");
     expect(mig).toContain("CHECK (scopes <@ ARRAY['agents', 'models', 'metrics']::text[]");

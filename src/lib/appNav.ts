@@ -189,6 +189,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       // 1. Find it.
       { title: "Data Catalog", url: "/data-sql", icon: Database, formerly: "Data & SQL" },
+      // 1b. Say what its messages look like: the schemas streams and
+      // pipelines read, beside the catalog of what there is (2026-12-19).
+      { title: "Schema Registry", url: "/schema-registry", icon: BookMarked },
       // 2. Move it.
       { title: "ETL Pipelines", url: "/etl", icon: Waypoints },
       // 3. Store it.

@@ -6,7 +6,7 @@
 // side panel, with the compiled Python one toggle away. Code mode is a
 // full-height editor with AI generate/refine through the shared
 // provider+model picker, so IAM model rules apply here exactly as in BI.
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { PageHeader } from "@/components/PageHeader";
 import { BlankArt, StartRow } from "@/components/list/StartRow";
 import { PatternArt } from "@/components/etl/PatternArt";
@@ -27,6 +27,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { chainTargetsOf, describeChain } from "@/lib/etlChain";
 import { exceptionLine } from "@/lib/runs";
+import { listSchemaRegistries } from "@/utils/schemaRegistry.functions";
 import { placeNode, shouldChain } from "@/lib/etlGraphEdit";
 import { CANVAS_MIN_ZOOM } from "@/lib/swarmLayout";
 import CodeMirror from "@uiw/react-codemirror";
@@ -3545,27 +3546,35 @@ function StreamSourceFields({
       </Field>
       {cfg.type === "kafka" && cfg.format === "registry" && (
         <>
-          <Field label="Schema registry URL">
-            <Input
-              aria-label="Schema registry URL"
-              className="h-8 font-mono text-xs"
-              value={cfg.registry_url ?? ""}
-              onChange={(e) => set({ registry_url: e.target.value })}
-              placeholder="http://schema-registry:8081"
-            />
-          </Field>
-          {secretField(
-            "Registry username secret (optional)",
-            "registry_username_secret",
-            cfg.registry_username_secret ?? "",
-            "REGISTRY_USERNAME",
-          )}
-          {secretField(
-            "Registry password secret (optional)",
-            "registry_password_secret",
-            cfg.registry_password_secret ?? "",
-            "REGISTRY_PASSWORD",
-          )}
+          <RegistryChoice
+            value={cfg.registry_builtin ?? ""}
+            onChange={(id) => set({ registry_builtin: id })}
+          />
+          {!cfg.registry_builtin ? (
+            <>
+              <Field label="Schema registry URL">
+                <Input
+                  aria-label="Schema registry URL"
+                  className="h-8 font-mono text-xs"
+                  value={cfg.registry_url ?? ""}
+                  onChange={(e) => set({ registry_url: e.target.value })}
+                  placeholder="http://schema-registry:8081"
+                />
+              </Field>
+              {secretField(
+                "Registry username secret (optional)",
+                "registry_username_secret",
+                cfg.registry_username_secret ?? "",
+                "REGISTRY_USERNAME",
+              )}
+              {secretField(
+                "Registry password secret (optional)",
+                "registry_password_secret",
+                cfg.registry_password_secret ?? "",
+                "REGISTRY_PASSWORD",
+              )}
+            </>
+          ) : null}
           <RegistryCheckPanel cfg={cfg} />
         </>
       )}
@@ -3628,25 +3637,85 @@ type RegistryCheckResult = Awaited<ReturnType<typeof checkEtlSchemaRegistry>>;
  * before (registryCheck.server.ts). Asked as the signed-in owner, held to the
  * egress rule a run is held to.
  */
+/**
+ * Which registry a Kafka node reads: one of the caller's built-in registries
+ * (Data engineering -> Schema Registry), or another, by its address.
+ */
+function RegistryChoice({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { session } = useAuth();
+  const token = session?.access_token ?? "";
+  const listFn = useServerFn(listSchemaRegistries);
+  const [registries, setRegistries] = useState<
+    { id: string; name: string; shared: boolean }[] | null
+  >(null);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    void listFn({ data: { access_token: token } })
+      .then((res) => {
+        if (live && res.ok) {
+          setRegistries(
+            res.registries.map((r) => ({ id: r.id, name: r.name, shared: r.access === "read" })),
+          );
+        }
+      })
+      .catch(() => live && setRegistries([]));
+    return () => {
+      live = false;
+    };
+  }, [listFn, token]);
+  const known = !value || (registries ?? []).some((r) => r.id === value);
+  return (
+    <Field label="Registry">
+      <Select value={value || "__url__"} onValueChange={(v) => onChange(v === "__url__" ? "" : v)}>
+        <SelectTrigger aria-label="Registry" className="h-8">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(registries ?? []).map((r) => (
+            <SelectItem key={r.id} value={r.id}>
+              {r.name}
+              {r.shared ? " (shared with you)" : ""}
+            </SelectItem>
+          ))}
+          {!known ? <SelectItem value={value}>A registry you can no longer see</SelectItem> : null}
+          <SelectItem value="__url__">Another registry, by its address</SelectItem>
+        </SelectContent>
+      </Select>
+      {registries && registries.length === 0 ? (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Keep schemas here under{" "}
+          <Link to="/schema-registry" className="underline">
+            Data engineering → Schema Registry
+          </Link>
+          , or name another registry&apos;s address.
+        </p>
+      ) : null}
+    </Field>
+  );
+}
+
 function RegistryCheckPanel({ cfg }: { cfg: Extract<StreamSourceConfig, { type: "kafka" }> }) {
   const { session } = useAuth();
   const token = session?.access_token ?? "";
   const checkFn = useServerFn(checkEtlSchemaRegistry);
   const [result, setResult] = useState<RegistryCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
-  const ready = Boolean(cfg.registry_url?.trim() && cfg.topic.trim());
+  const ready = Boolean((cfg.registry_builtin || cfg.registry_url?.trim()) && cfg.topic.trim());
   const run = async () => {
     setChecking(true);
     try {
       setResult(
         await checkFn({
-          data: {
-            access_token: token,
-            url: cfg.registry_url ?? "",
-            topic: cfg.topic,
-            username_secret: cfg.registry_username_secret ?? "",
-            password_secret: cfg.registry_password_secret ?? "",
-          },
+          data: cfg.registry_builtin
+            ? { access_token: token, registry_builtin: cfg.registry_builtin, topic: cfg.topic }
+            : {
+                access_token: token,
+                url: cfg.registry_url ?? "",
+                topic: cfg.topic,
+                username_secret: cfg.registry_username_secret ?? "",
+                password_secret: cfg.registry_password_secret ?? "",
+              },
         }),
       );
     } catch (e) {
@@ -3663,7 +3732,9 @@ function RegistryCheckPanel({ cfg }: { cfg: Extract<StreamSourceConfig, { type: 
         <p className="text-[11px] text-muted-foreground">
           {ready
             ? "Reach the registry and read the topic's schema history."
-            : "Give the topic and the registry URL to check them."}
+            : cfg.registry_builtin
+              ? "Give the topic to check it."
+              : "Give the topic and the registry URL to check them."}
         </p>
         <Button
           size="sm"
@@ -3714,9 +3785,9 @@ function RegistryCheckPanel({ cfg }: { cfg: Extract<StreamSourceConfig, { type: 
                 </div>
                 {v.changes ? (
                   <p className="text-muted-foreground">{v.changes}</p>
-                ) : v.fields ? (
+                ) : v.field_count !== null ? (
                   <p className="text-muted-foreground">
-                    {countOf(Object.keys(v.fields).length, "field")}
+                    {countOf(v.field_count, "field")}
                     {i === all.length - 1 ? "" : ", none changed"}
                   </p>
                 ) : null}

@@ -11,9 +11,18 @@ export const GATEWAY_KEY_PREFIX = "gw_";
  * `agent:<id or name>`. `models`: a connected model called directly, addressed
  * as `<provider>/<model>`, within the owner's IAM model rules. `metrics`: the
  * semantic layer - the models the owner may read, listed and queried over
- * HTTP (GET /metrics, POST /metrics/query).
+ * HTTP (GET /metrics, POST /metrics/query). `schemas`: the schema registries the
+ * owner may read, through the registry API (subjects, versions, ids,
+ * compatibility checks). `schemas_write`: register versions, change a schema's
+ * settings and delete, in the owner's own registries.
  */
-export const GATEWAY_KEY_SCOPES = ["agents", "models", "metrics"] as const;
+export const GATEWAY_KEY_SCOPES = [
+  "agents",
+  "models",
+  "metrics",
+  "schemas",
+  "schemas_write",
+] as const;
 export type GatewayKeyScope = (typeof GATEWAY_KEY_SCOPES)[number];
 
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";

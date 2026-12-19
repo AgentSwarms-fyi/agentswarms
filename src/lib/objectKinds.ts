@@ -44,6 +44,7 @@ export type ObjectKindId =
   | "knowledge_base"
   | "mcp_app"
   | "dataset"
+  | "schema_registry"
   | "etl_pipeline"
   | "lakehouse_table"
   | "sql_model"
@@ -297,6 +298,20 @@ export const OBJECT_KINDS: ObjectKind[] = [
       hint: "The things your business is about and how they connect",
       section: "Data",
       link: newOn("/ontology"),
+    },
+  },
+  {
+    id: "schema_registry",
+    label: "Schema registry",
+    plural: "Schema registries",
+    icon: BookMarked,
+    page: "/schema-registry",
+    open: (e) => ({ to: `/schema-registry/${e.id}` }),
+    create: {
+      title: "Schema registry",
+      hint: "The schemas your streams' messages are written with, checked on every change",
+      section: "Data",
+      link: newOn("/schema-registry"),
     },
   },
   {

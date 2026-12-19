@@ -170,6 +170,14 @@ export const TABLE_SOURCES: TableSource[] = [
     keep: (r, userId) => r.user_id === userId || r.published_version != null,
   },
   {
+    kind: "schema_registry",
+    table: "schema_registries",
+    name: "name",
+    detail: "description",
+    time: "updated_at",
+    owner: "user_id",
+  },
+  {
     kind: "data_monitor",
     table: "data_monitors",
     name: "name",

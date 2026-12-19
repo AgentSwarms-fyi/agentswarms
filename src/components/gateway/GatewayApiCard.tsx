@@ -49,6 +49,8 @@ const SCOPE_LABEL: Record<GatewayKeyScope, string> = {
   agents: "Agents (model = agent:<name or id>)",
   models: "Models (model = <provider>/<model>)",
   metrics: "Metrics (the semantic layer: GET /metrics, POST /metrics/query)",
+  schemas: "Schemas (read the schema registries you may see)",
+  schemas_write: "Schemas, write (register versions in your own registries)",
 };
 
 function relTime(iso: string | null): string {

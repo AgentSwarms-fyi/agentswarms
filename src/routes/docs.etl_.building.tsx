@@ -225,16 +225,21 @@ function EtlBuildingPage() {
       <P>
         With a schema registry, each message names the schema it was written with, and the run reads
         it with that schema from the registry: <strong>Avro</strong>, <strong>Protobuf</strong> and{" "}
-        <strong>JSON Schema</strong>, even mixed in one topic. Any Confluent-compatible registry
-        works: Confluent, Karapace, or Apicurio&apos;s compatibility API. A row carries the
-        message&apos;s fields, its <C>_stream_*</C> details and <C>_stream_schema_id</C>; a key
-        written through the registry is read too.
+        <strong>JSON Schema</strong>, even mixed in one topic. The app&apos;s own{" "}
+        <DocLink to="/docs/schema-registry">Schema Registry</DocLink> works, and so does any other
+        Confluent-compatible registry: Confluent, Karapace, or Apicurio&apos;s compatibility API. A
+        row carries the message&apos;s fields, its <C>_stream_*</C> details and{" "}
+        <C>_stream_schema_id</C>; a key written through the registry is read too.
       </P>
       <FieldList
         items={[
           {
+            name: "Registry",
+            body: "One of the app's own registries (yours, or one shared with you), or another registry by its address. A built-in registry needs no address, secrets or allow-list entry: the run reads it through the app as the pipeline's owner.",
+          },
+          {
             name: "Schema registry URL",
-            body: "The registry's address, such as http://schema-registry:8081. Its host must be on the sandbox egress allow-list, as the brokers' must.",
+            body: "Another registry's address, such as http://schema-registry:8081. Its host must be on the sandbox egress allow-list, as the brokers' must.",
           },
           {
             name: "Registry username and password secrets",
