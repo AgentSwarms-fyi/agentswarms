@@ -79,7 +79,7 @@ const FIELDS: {
   {
     key: "deletedAccountDays",
     label: "Deleted accounts",
-    help: "How long the sign-in page tells someone their account was deleted, instead of a wrong-password error. Only a hash of the address is kept. 0 turns this off and keeps nothing.",
+    help: "How long a deleted account is kept so you can recover it in Users (same email and password, everything it owns), before it is permanently deleted. Meanwhile the sign-in page says it was deleted. A change applies to accounts deleted from then on. 0 deletes at once, with no recovery.",
     max: RETENTION_MAX_DAYS,
     min: DELETED_ACCOUNT_NOTICE_MIN_DAYS,
     builtIn: DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,

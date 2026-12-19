@@ -22,8 +22,10 @@ export const QUERY_HISTORY_MIGRATION = "20261231010000";
 /** The evidence floor: records behind an answer someone was given (EU AI Act Art. 26(6)). */
 export const PROVENANCE_RETENTION_DEFAULT_DAYS = 183;
 /**
- * How long the sign-in page says an address belonged to a deleted account
- * (migration 20270101000000). 0 turns the notice off and keeps nothing.
+ * How long a deleted account is kept, recoverable by an admin, before it is
+ * permanently deleted; the sign-in page says it was deleted for as long
+ * (migrations 20270101000000 and 20270102000000). 0 deletes at once, with no
+ * recovery, and keeps nothing.
  */
 export const DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS = 30;
 export const DELETED_ACCOUNT_NOTICE_MIN_DAYS = 0;

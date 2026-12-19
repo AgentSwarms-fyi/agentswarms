@@ -121,7 +121,7 @@ export const biGetPublicDashboard = createServerFn({ method: "POST" })
         const { data: row, error } = await supabaseAdmin
           .from("bi_dashboards")
           .select(
-            "id, name, description, widgets, layout, pages, filters, theme, updated_at, published",
+            "id, user_id, name, description, widgets, layout, pages, filters, theme, updated_at, published",
           )
           .eq("public_slug", data.slug)
           .maybeSingle();
@@ -129,6 +129,11 @@ export const biGetPublicDashboard = createServerFn({ method: "POST" })
         if (!row || !row.published) {
           return { ok: false, error: "This dashboard does not exist or is no longer published." };
         }
+        // A deleted account's published dashboards are not shown while it can
+        // still be recovered (src/utils/accountDeletion.server.ts).
+        const { deletedOwnerRefusal } = await import("@/utils/accountDeletion.server");
+        const ownerGone = await deletedOwnerRefusal(row.user_id);
+        if (ownerGone) return { ok: false, error: ownerGone.error };
         // Usage analytics: anonymous public views are stamped with the
         // service role (bi_touch_view trusts service-role callers). An open
         // page picking up new data is the same view, not another (R576).
@@ -143,7 +148,7 @@ export const biGetPublicDashboard = createServerFn({ method: "POST" })
         // sanitiser strips everything a public payload must not carry.
         const { hydrateDashboardAdmin } = await import("@/utils/bi/results.server");
         const hydrated = await hydrateDashboardAdmin(row.id, row);
-        const { id: _id, published: _published, ...rest } = hydrated;
+        const { id: _id, published: _published, user_id: _owner, ...rest } = hydrated;
         // Anyone with the slug can read this, so strip the query behind each
         // widget (raw SQL, warehouse connection ids) — see sanitizePublicWidgets.
         const dashboard = {
@@ -215,7 +220,7 @@ export const biPublicDashboardStamp = createServerFn({ method: "POST" })
       try {
         const { data: row, error } = await supabaseAdmin
           .from("bi_dashboards")
-          .select("id, updated_at, published")
+          .select("id, user_id, updated_at, published")
           .eq("public_slug", data.slug)
           .maybeSingle();
         if (error) return { ok: false, error: error.message };
@@ -228,6 +233,11 @@ export const biPublicDashboardStamp = createServerFn({ method: "POST" })
             gone: true,
           };
         }
+        // A deleted owner's link is not gone: the account can still be
+        // recovered, so an open page keeps asking and picks up again.
+        const { deletedOwnerRefusal } = await import("@/utils/accountDeletion.server");
+        const ownerGone = await deletedOwnerRefusal(row.user_id);
+        if (ownerGone) return { ok: false, error: ownerGone.error };
         return { ok: true, stamp: await dashboardDataStamp(row.id, row.updated_at) };
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Failed" };

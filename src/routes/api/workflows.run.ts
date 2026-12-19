@@ -22,6 +22,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
 import { envInt, rateLimitedGlobal } from "@/utils/rateLimit.server";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
@@ -99,6 +100,10 @@ export const Route = createFileRoute("/api/workflows/run")({
           }
           return json({ error: "Not found" }, 404);
         }
+        // A deleted account's tokens stop while it can still be recovered
+        // (src/utils/accountDeletion.server.ts).
+        const ownerGone = await deletedOwnerRefusal(String(workflow.user_id));
+        if (ownerGone) return json({ error: ownerGone.error }, ownerGone.status);
         if (body.sync !== undefined && typeof body.sync !== "boolean") {
           return json({ error: "sync must be true or false" }, 400);
         }

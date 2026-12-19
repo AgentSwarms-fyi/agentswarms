@@ -14,6 +14,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { executeSwarmServer } from "@/utils/swarmExecute.server";
 import { resolveDeployedGraph } from "@/lib/swarmPublish";
 import { resolveInternalOrigin } from "@/utils/internalOrigin.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 export type ScheduleRow = {
   id: string;
@@ -116,12 +117,15 @@ export async function processDueSwarmSchedules(force = false): Promise<number> {
   if (processing) return 0;
   processing = true;
   try {
-    const { data: rows, error } = await supabaseAdmin
-      .from("swarm_schedules")
-      .select(
-        "id, user_id, swarm_id, input, input_state, interval_minutes, reject_approvals, last_run_at",
-      )
-      .eq("is_active", true);
+    const { data: rows, error } = await notDeletedOwners(
+      supabaseAdmin
+        .from("swarm_schedules")
+        .select(
+          "id, user_id, swarm_id, input, input_state, interval_minutes, reject_approvals, last_run_at",
+        )
+        .eq("is_active", true),
+      await deletedOwnerIds(),
+    );
     if (error || !rows || rows.length === 0) return 0;
 
     const now = Date.now();

@@ -45,6 +45,7 @@ import { alertStarts } from "@/utils/workflows/alertTriggers.server";
 import type { MlModelRow } from "./access.server";
 import type { MlEvaluationRow } from "./evaluate.server";
 import { ML_PRIMARY_METRIC } from "./types";
+import { isDeletedOwner } from "@/utils/accountDeletion.server";
 
 const PAGE = 1000;
 /** Requests read to count the rows a version answered online in the window. */
@@ -407,6 +408,8 @@ export async function runOnlineEvaluations(
       .eq("id", modelId)
       .maybeSingle();
     if (!model) continue;
+    // A deleted account's models are not evaluated on its behalf.
+    if (await isDeletedOwner(model.user_id)) continue;
     const res = await evaluateOnline(
       model as MlModelRow,
       versionId,

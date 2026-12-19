@@ -10,6 +10,16 @@ import { USER_ATTR_TOKEN_RE } from "@/lib/semanticPolicy";
 import { sharedUseNote } from "@/lib/secretHosts";
 import { auditEvent } from "@/utils/audit.server";
 import {
+  deleteAccount,
+  deletionDay,
+  deletionWindowDays,
+  listAccountDeletions,
+  purgeAccountNow,
+  readAccountDeletion,
+  recoverAccount,
+  tellAccountHolder,
+} from "@/utils/accountDeletion.server";
+import {
   isBootstrapAdmin,
   isProtectedAccount,
   readSuperadminRoleRow,
@@ -43,6 +53,17 @@ export type IamUserRow = {
   group_ids: string[];
   /** Seat licensing: the root admin (free), holds a seat, or none. Null without licensing. */
   seat: "root" | "held" | "none" | null;
+  /**
+   * Set while the account is deleted but still recoverable (migration
+   * 20270102000000): when, by whom, and when it is deleted for good.
+   */
+  deleted: {
+    deleted_at: string;
+    purge_after: string;
+    /** True when the person deleted their own account. */
+    by_self: boolean;
+    by_email: string | null;
+  } | null;
 };
 
 export type IamGroupRow = {
@@ -157,12 +178,23 @@ function isBanned(u: AdminUser): boolean {
 
 export const iamListUsers = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({ access_token: z.string().min(1) }).parse(input))
-  .handler(async ({ data }): Promise<IamError | { ok: true; users: IamUserRow[] }> => {
-    const guard = await requireSuperadmin(data.access_token);
-    if (!guard.ok) return guard;
+  .handler(
+    async ({
+      data,
+    }): Promise<IamError | { ok: true; users: IamUserRow[]; deletion_window_days: number }> => {
+      const guard = await requireSuperadmin(data.access_token);
+      if (!guard.ok) return guard;
 
-    const [authUsers, { data: profiles }, { data: roles }, { data: memberships }, seats, counts] =
-      await Promise.all([
+      const [
+        authUsers,
+        { data: profiles },
+        { data: roles },
+        { data: memberships },
+        seats,
+        counts,
+        deletions,
+        windowDays,
+      ] = await Promise.all([
         listAllAuthUsers(),
         supabaseAdmin.from("profiles").select("user_id, display_name"),
         supabaseAdmin.from("user_roles").select("user_id, role"),
@@ -170,45 +202,82 @@ export const iamListUsers = createServerFn({ method: "POST" })
         // Seat licensing; both fail harmlessly where its migration is not applied.
         supabaseAdmin.from("license_seats").select("user_id"),
         supabaseAdmin.rpc("license_counts"),
+        // Deleted but recoverable accounts, listed as Deleted with Recover.
+        listAccountDeletions(),
+        deletionWindowDays(),
       ]);
-    const licensing = !seats.error && !counts.error;
-    const seated = new Set((seats.data ?? []).map((r) => r.user_id));
-    const rootId = counts.data?.[0]?.root_user_id ?? null;
+      const licensing = !seats.error && !counts.error;
+      const seated = new Set((seats.data ?? []).map((r) => r.user_id));
+      const rootId = counts.data?.[0]?.root_user_id ?? null;
 
-    const nameByUser = new Map((profiles ?? []).map((p) => [p.user_id, p.display_name]));
-    const superadmins = new Set(
-      (roles ?? []).filter((r) => r.role === "superadmin").map((r) => r.user_id),
-    );
-    const groupsByUser = new Map<string, string[]>();
-    for (const m of memberships ?? []) {
-      const list = groupsByUser.get(m.user_id) ?? [];
-      list.push(m.group_id);
-      groupsByUser.set(m.user_id, list);
-    }
+      const nameByUser = new Map((profiles ?? []).map((p) => [p.user_id, p.display_name]));
+      const superadmins = new Set(
+        (roles ?? []).filter((r) => r.role === "superadmin").map((r) => r.user_id),
+      );
+      const groupsByUser = new Map<string, string[]>();
+      for (const m of memberships ?? []) {
+        const list = groupsByUser.get(m.user_id) ?? [];
+        list.push(m.group_id);
+        groupsByUser.set(m.user_id, list);
+      }
 
-    const users: IamUserRow[] = authUsers
-      .map((u) => ({
-        user_id: u.id,
-        email: u.email ?? null,
-        display_name: nameByUser.get(u.id) ?? null,
-        created_at: u.created_at ?? null,
-        last_sign_in_at: u.last_sign_in_at ?? null,
-        banned: isBanned(u),
-        invite_pending: Boolean(u.invited_at && !u.last_sign_in_at),
-        is_superadmin: superadmins.has(u.id),
-        group_ids: groupsByUser.get(u.id) ?? [],
-        seat: !licensing
-          ? null
-          : u.id === rootId
-            ? ("root" as const)
-            : seated.has(u.id)
-              ? ("held" as const)
-              : ("none" as const),
-      }))
-      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+      const users: IamUserRow[] = authUsers
+        .map((u) => ({
+          user_id: u.id,
+          email: u.email ?? null,
+          display_name: nameByUser.get(u.id) ?? null,
+          created_at: u.created_at ?? null,
+          last_sign_in_at: u.last_sign_in_at ?? null,
+          banned: isBanned(u),
+          invite_pending: Boolean(u.invited_at && !u.last_sign_in_at),
+          is_superadmin: superadmins.has(u.id),
+          group_ids: groupsByUser.get(u.id) ?? [],
+          seat: !licensing
+            ? null
+            : u.id === rootId
+              ? ("root" as const)
+              : seated.has(u.id)
+                ? ("held" as const)
+                : ("none" as const),
+          deleted: deletedRow(deletions.get(u.id)),
+        }))
+        .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
 
-    return { ok: true, users };
-  });
+      return { ok: true, users, deletion_window_days: windowDays };
+    },
+  );
+
+function deletedRow(
+  d: Awaited<ReturnType<typeof readAccountDeletion>> | undefined,
+): IamUserRow["deleted"] {
+  if (!d) return null;
+  return {
+    deleted_at: d.deleted_at,
+    purge_after: d.purge_after,
+    by_self: d.deleted_by === null,
+    by_email: d.deleted_by_email,
+  };
+}
+
+/**
+ * A deleted account's own ban is what keeps it deleted; lifting it, or making
+ * it a superadmin, would hand a deleted account its sign-in back past Recover.
+ * Throws when the check itself fails: an unverifiable state refuses.
+ */
+async function deletedRefusal(userId: string, what: string): Promise<IamError | null> {
+  try {
+    return (await readAccountDeletion(userId))
+      ? { ok: false, error: `This account is deleted. Recover it before you ${what}.` }
+      : null;
+  } catch (e) {
+    return {
+      ok: false,
+      error: `Could not check whether this account is deleted, so nothing changed: ${
+        e instanceof Error ? e.message : String(e)
+      }`,
+    };
+  }
+}
 
 export const iamCreateUser = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
@@ -315,6 +384,10 @@ export const iamSetUserBan = createServerFn({ method: "POST" })
       }
     }
 
+    // After the protection check, whose refusal reads first.
+    const deleted = await deletedRefusal(data.user_id, data.banned ? "ban it" : "unban it");
+    if (deleted) return deleted;
+
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
       ban_duration: data.banned ? BAN_DURATION : "none",
     });
@@ -355,7 +428,7 @@ export const iamDeleteUser = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z.object({ access_token: z.string().min(1), user_id: z.string().uuid() }).parse(input),
   )
-  .handler(async ({ data }): Promise<IamError | { ok: true }> => {
+  .handler(async ({ data }): Promise<IamError | { ok: true; notice?: string }> => {
     const guard = await requireSuperadmin(data.access_token);
     if (!guard.ok) return guard;
     if (data.user_id === guard.userId) return { ok: false, error: "You cannot delete yourself" };
@@ -374,13 +447,120 @@ export const iamDeleteUser = createServerFn({ method: "POST" })
       };
     }
 
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
-    if (error) return { ok: false, error: error.message };
+    // Held for the recovery window (or deleted at once when it is 0); see
+    // src/utils/accountDeletion.server.ts.
+    let outcome: Awaited<ReturnType<typeof deleteAccount>>;
+    try {
+      outcome = await deleteAccount(data.user_id, { id: guard.userId, email: guard.email });
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
     auditEvent({
       userId: guard.userId,
+      actorEmail: guard.email,
       action: "iam.user.delete",
       resourceType: "user",
       resourceId: data.user_id,
+      detail:
+        outcome.kind === "held"
+          ? { recoverable_until: outcome.purgeAfter }
+          : { recoverable_until: null },
+    });
+    if (outcome.kind === "held") {
+      if (!outcome.already) {
+        const held = await readAccountDeletion(data.user_id).catch(() => null);
+        tellAccountHolder(held?.email, {
+          kind: "held",
+          purgeAfter: outcome.purgeAfter,
+          byAdmin: true,
+        });
+      }
+      return {
+        ok: true,
+        notice: `It stays in this list as Deleted, and you can recover it until ${deletionDay(
+          outcome.purgeAfter,
+        )}. After that it is deleted permanently.`,
+      };
+    }
+    return { ok: true };
+  });
+
+/**
+ * Recover a deleted account inside its window: its sign-in, sessions-to-be,
+ * API keys, embeds, links and schedules work again, with the same email and
+ * password, and everything it owned is as it was.
+ */
+export const iamRecoverUser = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), user_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }): Promise<IamError | { ok: true; notice?: string }> => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) return guard;
+    let recovered: Awaited<ReturnType<typeof recoverAccount>>;
+    try {
+      recovered = await recoverAccount(data.user_id);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    auditEvent({
+      userId: guard.userId,
+      actorEmail: guard.email,
+      action: "iam.user.recover",
+      resourceType: "user",
+      resourceId: data.user_id,
+      resourceName: recovered.email ?? undefined,
+      detail: { still_banned: recovered.stillBanned },
+    });
+    tellAccountHolder(recovered.email, { kind: "recovered" });
+    const notices: string[] = [];
+    if (recovered.stillBanned)
+      notices.push("It was banned before it was deleted, and that ban still applies.");
+    // Seat licensing: the deletion freed its seat; it takes one again at its
+    // next sign-in, if one is free (as after Unban).
+    try {
+      const { forgetLicenseCache, licenseView } = await import("@/utils/license.server");
+      forgetLicenseCache();
+      const v = await licenseView();
+      const s = v.status;
+      const noSeat =
+        s.state === "expired" ||
+        s.state === "admin_only" ||
+        (s.state === "active" && v.seatsUsed >= s.key.seats);
+      if (noSeat && v.rootUserId !== data.user_id)
+        notices.push("No seat is free, so they cannot sign in until one is.");
+    } catch {
+      // Licensing not installed yet: nothing to add.
+    }
+    return notices.length ? { ok: true, notice: notices.join(" ") } : { ok: true };
+  });
+
+/**
+ * Delete a deleted account permanently now, without waiting for its window.
+ * It and everything it owns are gone, and it leaves the list.
+ */
+export const iamPurgeUser = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z.object({ access_token: z.string().min(1), user_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }): Promise<IamError | { ok: true }> => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) return guard;
+    if (data.user_id === guard.userId) return { ok: false, error: "You cannot delete yourself" };
+    let held: Awaited<ReturnType<typeof purgeAccountNow>>;
+    try {
+      held = await purgeAccountNow(data.user_id);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    auditEvent({
+      userId: guard.userId,
+      actorEmail: guard.email,
+      action: "iam.user.purge",
+      resourceType: "user",
+      resourceId: data.user_id,
+      resourceName: held.email ?? undefined,
+      detail: { deleted_at: held.deleted_at, purge_after: held.purge_after },
     });
     return { ok: true };
   });
@@ -394,6 +574,8 @@ export const iamGrantSuperadmin = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<IamError | { ok: true }> => {
     const guard = await requireSuperadmin(data.access_token);
     if (!guard.ok) return guard;
+    const deleted = await deletedRefusal(data.user_id, "make it a superadmin");
+    if (deleted) return deleted;
     const { error } = await supabaseAdmin
       .from("user_roles")
       .upsert(

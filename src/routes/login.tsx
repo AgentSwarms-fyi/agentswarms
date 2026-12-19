@@ -14,9 +14,12 @@ import { publicConfig } from "@/lib/publicConfig";
 import { loginGate } from "@/lib/loginGate";
 import { signedOutMessage, takeSignedOutBecause, takeSignedOutEmail } from "@/lib/endedSession";
 import {
+  DEACTIVATED_SIGN_IN_MESSAGE,
   deletedAccountMessage,
   deletedAccountNotice,
+  isBannedSignIn,
   isWrongCredentials,
+  signedOutDeletedMessage,
 } from "@/lib/deletedAccount";
 
 export const Route = createFileRoute("/login")({
@@ -107,12 +110,13 @@ function LoginPage() {
   useEffect(() => {
     const reason = takeSignedOutBecause();
     if (reason) setSignedOutNotice(signedOutMessage(reason));
-    // A session whose refresh was refused may belong to a deleted account:
-    // Auth refuses both the same way. Ask, and say so when it was.
+    // A session that ended, or an account banned, may be a deleted account:
+    // Auth answers those the same way. Ask, and say so when it was, with the
+    // date until which an administrator can still recover it.
     const lastEmail = takeSignedOutEmail();
-    if (reason === "session_ended" && lastEmail) {
-      void deletedAccountNotice(lastEmail).then((deletedAt) => {
-        if (deletedAt) setSignedOutNotice(signedOutMessage("account_deleted"));
+    if (reason && reason !== "password_changed" && lastEmail) {
+      void deletedAccountNotice(lastEmail).then((notice) => {
+        if (notice) setSignedOutNotice(signedOutDeletedMessage(notice));
       });
     }
     // Single sign-on and Google/Apple come back here with the refusal in the
@@ -243,13 +247,19 @@ function LoginPage() {
       // A deleted account has no password left to be wrong about: say it was
       // deleted, for as long as the admin's window lasts
       // (src/lib/deletedAccount.ts), instead of "Invalid login credentials".
-      const deletedAt =
-        mode === "signin" && isWrongCredentials(err) ? await deletedAccountNotice(email) : null;
-      if (deletedAt) {
-        setSignedOutNotice(deletedAccountMessage(deletedAt));
+      //
+      // A deleted account that can still be recovered is banned, and Auth
+      // answers "User is banned" for any password, before checking it.
+      const notice =
+        mode === "signin" && (isWrongCredentials(err) || isBannedSignIn(err))
+          ? await deletedAccountNotice(email)
+          : null;
+      if (notice) {
+        setSignedOutNotice(deletedAccountMessage(notice));
         return;
       }
       let msg = err instanceof Error ? err.message : "Authentication failed";
+      if (mode === "signin" && isBannedSignIn(err)) msg = DEACTIVATED_SIGN_IN_MESSAGE;
       // The IAM signup trigger raises "signups_disabled" when the instance is
       // invite-only; Supabase surfaces it as a generic database error.
       if (/signups_disabled|Database error saving new user/i.test(msg)) {

@@ -22,6 +22,7 @@ import {
   type MonitorConfig,
   type MonitorKind,
 } from "@/utils/dataMonitors/core";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 export type DataMonitorRow = Database["public"]["Tables"]["data_monitors"]["Row"];
 export type DataMonitorRunRow = Database["public"]["Tables"]["data_monitor_runs"]["Row"];
@@ -435,7 +436,7 @@ export async function processDueDataMonitors(force = false): Promise<number> {
     .order("next_run_at", { ascending: true })
     .limit(settings.dataMonitorsPerSweep);
   if (!force) query = query.lte("next_run_at", nowIso);
-  const { data: due } = await query;
+  const { data: due } = await notDeletedOwners(query, await deletedOwnerIds());
   let ran = 0;
   for (const m of (due ?? []) as DataMonitorRow[]) {
     let claim = supabaseAdmin

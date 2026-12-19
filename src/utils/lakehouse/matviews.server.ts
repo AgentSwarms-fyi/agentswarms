@@ -35,6 +35,7 @@ import {
   lakehouseTableExists,
   stripSqlComments,
 } from "@/utils/lakehouse/core.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 export type MaterializedView = {
   id: string;
@@ -445,7 +446,7 @@ export async function processDueMaterializedViews(force = false): Promise<number
     .limit(VIEWS_PER_SWEEP);
   if (!force) query = query.lte("next_run_at", nowIso);
 
-  const { data: due } = await query;
+  const { data: due } = await notDeletedOwners(query, await deletedOwnerIds());
   let refreshed = 0;
   for (const row of (due ?? []) as MaterializedView[]) {
     // Advancing the clock IS the claim: only the sweep that still sees the

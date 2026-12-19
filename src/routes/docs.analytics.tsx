@@ -702,7 +702,7 @@ function AnalyticsDoc() {
           ],
           [
             "Deleted accounts",
-            "How long the sign-in page tells someone their account was deleted, instead of a wrong-password error. Only a hash of the address is kept, and 0 turns the notice off and keeps nothing.",
+            "How long a deleted account is kept so an admin can recover it in Users, with the same email, password and everything it owns, before it is permanently deleted. Meanwhile the sign-in page says it was deleted. A change applies to accounts deleted from then on; 0 deletes at once, with no recovery.",
             "30 days",
             "0 – 365 days",
           ],

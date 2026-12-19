@@ -151,12 +151,14 @@ function AccountDoc() {
             body: (
               <>
                 <strong>Delete my account</strong> opens a dialog in which you type <C>DELETE</C>.
-                It deletes the account and everything it owns (agents, swarms, knowledge bases,
-                chats, traces and credentials), signs you out, and cannot be undone. Any other phone
-                or computer still signed in is signed out too, and its sign-in page says the account
-                was deleted. For 30 days, or as long as an admin sets under Data retention, signing
-                in with the address says the same. The audit trail keeps what you did (below).
-                Download your data first if you want to keep it.
+                You are signed out on every device, and every other phone or computer says the
+                account was deleted. For 30 days, or as long as an admin sets under Data retention,
+                an administrator can recover it on request, with the same email, password and
+                everything in it; signing in meanwhile says when it was deleted and until when it
+                can be recovered. After that the account and everything it owns (agents, swarms,
+                knowledge bases, chats, traces and credentials) are permanently deleted. With the
+                window set to 0 it is deleted at once and cannot be recovered. The audit trail keeps
+                what you did (below). Download your data first if you want to keep it.
               </>
             ),
           },
@@ -223,18 +225,25 @@ function AccountDoc() {
 
       <H2 id="deletion">Deletion and departure</H2>
       <Callout kind="warn">
-        Deleting a user cascades to the content they own. If someone leaves and their agents,
-        collections or dashboards matter, transfer or duplicate them first — or <strong>ban</strong>{" "}
-        the account instead, which blocks sign-in while preserving everything.
+        Deleting a user deletes the content they own once their recovery window ends (Data retention
+        → Deleted accounts, 30 days by default). If someone leaves and their agents, collections or
+        dashboards matter, transfer or duplicate them first — or <strong>ban</strong> the account
+        instead, which blocks sign-in while preserving everything.
       </Callout>
       <P>Ban is almost always the right first move when someone leaves:</P>
       <Table
         headers={["", "Ban", "Delete"]}
         rows={[
           ["Can sign in", "No", "No"],
-          ["Their agents, collections, dashboards", "Kept", "Deleted with them"],
-          ["Grants they held", "Inert while banned", "Removed"],
-          ["Reversible", "Yes — unban", "No"],
+          [
+            "Their agents, collections, dashboards",
+            "Kept",
+            "Kept until the recovery window ends, then deleted with them",
+          ],
+          ["Their keys, embeds, links and schedules", "Keys stop", "All stop until recovered"],
+          ["Grants they held", "Inert while banned", "Inert, then removed"],
+          ["Shown in Admin → IAM", "As Banned", "As Deleted, until the window ends"],
+          ["Reversible", "Yes — unban", "Yes — Recover, until the window ends"],
         ]}
       />
       <Callout kind="info" title="The audit trail outlives the account">

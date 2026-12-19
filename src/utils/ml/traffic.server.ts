@@ -50,6 +50,7 @@ import { auditEvent } from "@/utils/audit.server";
 import { getPlatformResources } from "@/utils/notebookRuntime/config.server";
 import { notifyUser } from "@/utils/notify.server";
 import { alertStarts } from "@/utils/workflows/alertTriggers.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 const PAGE = 1000;
 /** Models looked at per pass of the hourly check. */
@@ -190,11 +191,14 @@ export async function runTrafficDriftChecks(
   now: Date = new Date(),
 ): Promise<{ checked: number; alerted: number }> {
   const since = new Date(now.getTime() - TRAFFIC_WINDOW_HOURS * 3_600_000).toISOString();
-  const { data: models } = await supabaseAdmin
-    .from("ml_models")
-    .select("id, user_id, name")
-    .order("updated_at", { ascending: false })
-    .limit(MODELS_PER_PASS);
+  const { data: models } = await notDeletedOwners(
+    supabaseAdmin
+      .from("ml_models")
+      .select("id, user_id, name")
+      .order("updated_at", { ascending: false })
+      .limit(MODELS_PER_PASS),
+    await deletedOwnerIds(),
+  );
   const limits = await getPlatformResources();
   let checked = 0;
   let alerted = 0;

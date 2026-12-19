@@ -32,6 +32,8 @@ export function useEndedSessionSignOut(): void {
       try {
         done = await signOutIfSessionEnded({
           hasSession: async () => !!(await supabase.auth.getSession()).data.session,
+          sessionEmail: async () =>
+            (await supabase.auth.getSession()).data.session?.user.email ?? null,
           // caller-lookup: only Auth's "session gone" answer acts; any other,
           // a failed check included, leaves the person signed in.
           userError: async () => (await supabase.auth.getUser()).error,

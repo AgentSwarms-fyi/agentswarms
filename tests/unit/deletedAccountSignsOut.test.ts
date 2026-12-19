@@ -228,8 +228,10 @@ describe("a refresh refused for a deleted account", () => {
   it("the login page asks about that address and says the account was deleted", () => {
     const login = read("src/routes/login.tsx");
     expect(login).toContain("const lastEmail = takeSignedOutEmail();");
+    // Any reason but a password change: a held account (accountRecovery.test.ts)
+    // ends its sessions and is banned, so it can arrive as either.
     expect(login).toMatch(
-      /if \(reason === "session_ended" && lastEmail\) \{\s+void deletedAccountNotice\(lastEmail\)\.then\(\(deletedAt\) => \{\s+if \(deletedAt\) setSignedOutNotice\(signedOutMessage\("account_deleted"\)\);/,
+      /if \(reason && reason !== "password_changed" && lastEmail\) \{\s+void deletedAccountNotice\(lastEmail\)\.then\(\(notice\) => \{\s+if \(notice\) setSignedOutNotice\(signedOutDeletedMessage\(notice\)\);/,
     );
   });
 });
@@ -241,11 +243,11 @@ describe("the sign-in page, for an address whose account was deleted", () => {
     expect(caught).toBeGreaterThan(-1);
     const handler = login.slice(caught, login.indexOf("} finally {", caught));
     expect(handler).toMatch(
-      /const deletedAt =\s+mode === "signin" && isWrongCredentials\(err\) \? await deletedAccountNotice\(email\) : null;/,
+      /const notice =\s+mode === "signin" && \(isWrongCredentials\(err\) \|\| isBannedSignIn\(err\)\)\s+\? await deletedAccountNotice\(email\)\s+: null;/,
     );
     // The notice replaces the error toast, before it is built.
     expect(handler).toMatch(
-      /if \(deletedAt\) \{\s+setSignedOutNotice\(deletedAccountMessage\(deletedAt\)\);\s+return;\s+\}\s+let msg =/,
+      /if \(notice\) \{\s+setSignedOutNotice\(deletedAccountMessage\(notice\)\);\s+return;\s+\}\s+let msg =/,
     );
   });
 
@@ -260,19 +262,22 @@ describe("the sign-in page, for an address whose account was deleted", () => {
   });
 
   it("says when, in plain words", () => {
-    expect(deletedAccountMessage("2026-12-17T10:00:00Z")).toBe(
-      "This account was deleted on 17 Dec 2026, so it can no longer be used to sign in.",
-    );
-    expect(deletedAccountMessage("not a date")).toBe(
+    expect(
+      deletedAccountMessage({ deletedAt: "2026-12-17T10:00:00Z", recoverableUntil: null }),
+    ).toBe("This account was deleted on 17 Dec 2026, so it can no longer be used to sign in.");
+    expect(deletedAccountMessage({ deletedAt: "not a date", recoverableUntil: null })).toBe(
       "This account was deleted, so it can no longer be used to sign in.",
     );
   });
 
   it("posts the address to the public route and reads the date back", async () => {
-    const fetcher = vi.fn(async () => Response.json({ deletedAt: "2026-12-17T10:00:00Z" }));
-    expect(await deletedAccountNotice("  me@x.io ", fetcher as unknown as typeof fetch)).toBe(
-      "2026-12-17T10:00:00Z",
+    const fetcher = vi.fn(async () =>
+      Response.json({ deletedAt: "2026-12-17T10:00:00Z", recoverableUntil: null }),
     );
+    expect(await deletedAccountNotice("  me@x.io ", fetcher as unknown as typeof fetch)).toEqual({
+      deletedAt: "2026-12-17T10:00:00Z",
+      recoverableUntil: null,
+    });
     expect(fetcher).toHaveBeenCalledWith(DELETED_ACCOUNT_ROUTE, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -347,15 +352,24 @@ describe("the public route", () => {
     });
 
   it("asks the database function, as the service role, with the address", async () => {
-    lookup.mockResolvedValue({ data: "2026-12-17T10:00:00+00:00", error: null });
+    lookup.mockResolvedValue({
+      data: { deleted_at: "2026-12-17T10:00:00+00:00", recoverable_until: null },
+      error: null,
+    });
     const res = await ask({ email: " me@x.io " });
-    expect(await res.json()).toEqual({ deletedAt: "2026-12-17T10:00:00+00:00" });
+    expect(await res.json()).toEqual({
+      deletedAt: "2026-12-17T10:00:00+00:00",
+      recoverableUntil: null,
+    });
     expect(lookup).toHaveBeenCalledWith("deleted_account_notice", { p_email: "me@x.io" });
   });
 
   it("answers null for an address with no recent deletion", async () => {
     lookup.mockResolvedValue({ data: null, error: null });
-    expect(await (await ask({ email: "me@x.io" })).json()).toEqual({ deletedAt: null });
+    expect(await (await ask({ email: "me@x.io" })).json()).toEqual({
+      deletedAt: null,
+      recoverableUntil: null,
+    });
   });
 
   it("answers null, not an error, before the migration or on a failed read", async () => {
@@ -366,7 +380,7 @@ describe("the public route", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const res = await ask({ email: "me@x.io" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ deletedAt: null });
+    expect(await res.json()).toEqual({ deletedAt: null, recoverableUntil: null });
     warn.mockRestore();
   });
 
@@ -377,7 +391,7 @@ describe("the public route", () => {
     ["not json"],
     [{ email: `${"a".repeat(260)}@x.io` }],
   ])("does not look up %j", async (body) => {
-    expect(await (await ask(body)).json()).toEqual({ deletedAt: null });
+    expect(await (await ask(body)).json()).toEqual({ deletedAt: null, recoverableUntil: null });
     expect(lookup).not.toHaveBeenCalled();
   });
 

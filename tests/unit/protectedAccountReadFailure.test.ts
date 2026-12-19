@@ -34,6 +34,8 @@ const admin = vi.hoisted(() => ({
   },
   deleted: [] as string[],
   banned: [] as string[],
+  /** Accounts held as deleted, recoverable (accountRecovery.test.ts). */
+  held: [] as string[],
 }));
 
 // The server functions run without TanStack Start's server runtime, which its
@@ -63,6 +65,13 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: {
       from: () => chain(),
+      rpc: async (name: string, args: { p_user?: string }) => {
+        if (name === "account_soft_delete" && args.p_user) admin.held.push(args.p_user);
+        return {
+          data: { deleted_at: "2026-12-17T00:00:00Z", purge_after: "2027-01-16T00:00:00Z" },
+          error: null,
+        };
+      },
       auth: {
         admin: {
           getUserById: async () => admin.getUserById,
@@ -104,6 +113,7 @@ function reset() {
   admin.getUserById = { data: { user: null }, error: null };
   admin.deleted = [];
   admin.banned = [];
+  admin.held = [];
 }
 
 describe("isProtectedAccount", () => {
@@ -165,15 +175,18 @@ describe("the destructive admin actions, when the protection cannot be read", ()
 
   it("still deletes an ordinary account when the read works", async () => {
     // The guard has to refuse the unreadable case WITHOUT refusing the normal
-    // one, or it is just an outage with a tidier message.
+    // one, or it is just an outage with a tidier message. Deleting now holds
+    // the account for its recovery window (accountRecovery.test.ts) rather
+    // than deleting it for good at once.
     reset();
     const { iamDeleteUser } = await import("@/utils/iam.functions");
     expect(
       await iamDeleteUser({
         data: { access_token: "t", user_id: "22222222-2222-4222-8222-222222222222" },
       }),
-    ).toEqual({ ok: true });
-    expect(admin.deleted).toEqual(["22222222-2222-4222-8222-222222222222"]);
+    ).toEqual({ ok: true, notice: expect.stringMatching(/you can recover it until 16 Jan 2027/) });
+    expect(admin.held).toEqual(["22222222-2222-4222-8222-222222222222"]);
+    expect(admin.deleted, "not deleted for good").toEqual([]);
   });
 
   it("still refuses a real superadmin with the demote-first message", async () => {

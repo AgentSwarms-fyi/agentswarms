@@ -43,6 +43,7 @@ import {
   type SqlModel,
   type SqlModelTest,
 } from "@/lib/sqlModels";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 /** The row as the table stores it. */
 export type SqlModelRow = SqlModel & {
@@ -595,7 +596,7 @@ export async function processDueSqlModels(force = false): Promise<number> {
     .order("next_run_at", { ascending: true })
     .limit(50);
   if (!force) query = query.lte("next_run_at", nowIso);
-  const { data: due } = await query;
+  const { data: due } = await notDeletedOwners(query, await deletedOwnerIds());
   if (!due?.length) return 0;
 
   /** Owner -> the model names whose clock this sweep actually won. */

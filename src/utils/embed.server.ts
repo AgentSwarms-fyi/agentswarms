@@ -25,6 +25,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
 import { domainAllowed, hostnameOf, requestOriginAllowed } from "@/utils/embedOrigin";
 import { checkFailed } from "@/utils/callerLookup.server";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 
 // Re-exported so existing importers keep working.
 export { domainAllowed, hostnameOf, requestOriginAllowed };
@@ -84,6 +85,12 @@ export async function validateEmbedKey(opts: {
   // An unknown key can't be attributed to an owner, so there is nobody to
   // audit it against — the rate limiter is the control for key-guessing.
   if (!row) return { ok: false, status: 404, error: "This embed key does not exist." };
+
+  // A deleted account's embeds stop while it can still be recovered, and work
+  // again if it is (src/utils/accountDeletion.server.ts). Not audited: the
+  // owner cannot read an audit trail from a deleted account.
+  const ownerGone = await deletedOwnerRefusal(row.user_id);
+  if (ownerGone) return { ok: false, ...ownerGone };
 
   // Denials are the security-relevant events on this surface: without them a
   // disabled key being hammered, or an unauthorized site trying to use

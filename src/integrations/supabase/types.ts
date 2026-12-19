@@ -33,6 +33,36 @@ export type Database = {
   };
   public: {
     Tables: {
+      account_deletions: {
+        Row: {
+          banned_until_before: string | null;
+          deleted_at: string;
+          deleted_by: string | null;
+          deleted_by_email: string | null;
+          email: string | null;
+          purge_after: string;
+          user_id: string;
+        };
+        Insert: {
+          banned_until_before?: string | null;
+          deleted_at?: string;
+          deleted_by?: string | null;
+          deleted_by_email?: string | null;
+          email?: string | null;
+          purge_after: string;
+          user_id: string;
+        };
+        Update: {
+          banned_until_before?: string | null;
+          deleted_at?: string;
+          deleted_by?: string | null;
+          deleted_by_email?: string | null;
+          email?: string | null;
+          purge_after?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       agent_limits: {
         Row: {
           agent_id: string;
@@ -9709,6 +9739,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      account_recover: {
+        Args: { p_user: string };
+        Returns: Json;
+      };
+      account_soft_delete: {
+        Args: { p_actor: string | null; p_actor_email: string | null; p_user: string };
+        Returns: Json;
+      };
       admin_spend_by_user: {
         Args: { _since: string };
         Returns: {
@@ -9755,7 +9793,7 @@ export type Database = {
       concurrency_release: { Args: { _id: string }; Returns: undefined };
       deleted_account_notice: {
         Args: { p_email: string };
-        Returns: string | null;
+        Returns: Json;
       };
       deleted_account_notice_window: {
         Args: never;

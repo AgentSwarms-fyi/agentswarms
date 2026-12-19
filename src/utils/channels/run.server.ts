@@ -123,6 +123,12 @@ export async function answerForTarget(args: {
   surface: ChannelSurface;
   decisionId?: string;
 }): Promise<TargetAnswer> {
+  // Slack and Teams answer as the app's owner; a deleted owner's apps say so
+  // instead, while the account can still be recovered
+  // (src/utils/accountDeletion.server.ts).
+  const { deletedOwnerRefusal } = await import("@/utils/accountDeletion.server");
+  const ownerGone = await deletedOwnerRefusal(args.ownerId);
+  if (ownerGone) return { ok: false, error: ownerGone.error };
   if (args.target.type === "agent") {
     const res = await answerAsAgent({
       ownerId: args.ownerId,

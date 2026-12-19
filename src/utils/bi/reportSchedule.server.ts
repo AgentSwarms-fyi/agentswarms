@@ -43,6 +43,7 @@ import {
 } from "@/lib/biReportSchedule";
 import { fillParamTokens } from "@/lib/biReports";
 import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 /** A schedule row as stored. */
 export type ReportScheduleRow = {
@@ -523,13 +524,16 @@ export async function processDueReportSchedules(force = false): Promise<number> 
   processing = true;
   lastProcessed = now;
   try {
-    const { data: due, error } = await supabaseAdmin
-      .from("bi_report_schedules")
-      .select("*")
-      .eq("enabled", true)
-      .lte("next_run_at", new Date().toISOString())
-      .order("next_run_at")
-      .limit(SCHEDULES_PER_PASS);
+    const { data: due, error } = await notDeletedOwners(
+      supabaseAdmin
+        .from("bi_report_schedules")
+        .select("*")
+        .eq("enabled", true)
+        .lte("next_run_at", new Date().toISOString())
+        .order("next_run_at")
+        .limit(SCHEDULES_PER_PASS),
+      await deletedOwnerIds(),
+    );
     if (error) {
       // Before the migration is applied the table does not exist; that is not
       // a failed pass, there is simply nothing to send.

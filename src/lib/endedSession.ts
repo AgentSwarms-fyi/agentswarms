@@ -21,14 +21,23 @@
 // so a token whose user is gone is answered "user_not_found" (403), never
 // "session_not_found", and nothing here read that as the end of the session.
 // Now it signs the browser out and the login page says the account was deleted.
+//
+// A DELETED ACCOUNT THAT CAN STILL BE RECOVERED is held by a ban and its
+// sessions are deleted (src/utils/accountDeletion.server.ts), so Auth answers
+// "session_not_found" or "user_banned". The browser keeps the session's
+// address, and the login page asks whether that account was deleted, to say so
+// and until when an administrator can recover it. A plain ban ("user_banned")
+// now signs the browser out too, as deactivating an account promises.
 
 /** Why this browser was signed out, for the login page. */
-export type SignedOutReason = "password_changed" | "session_ended" | "account_deleted";
+export type SignedOutReason =
+  "password_changed" | "session_ended" | "account_deleted" | "account_deactivated";
 
 const REASONS: readonly SignedOutReason[] = [
   "password_changed",
   "session_ended",
   "account_deleted",
+  "account_deactivated",
 ];
 
 /** Dispatched on window when a request to Supabase comes back 401 or 403. */
@@ -49,6 +58,9 @@ export function signedOutMessage(reason: SignedOutReason): string {
   }
   if (reason === "account_deleted") {
     return "Your account was deleted, so you were signed out on this device.";
+  }
+  if (reason === "account_deactivated") {
+    return "Your account was deactivated by an administrator, so you were signed out on this device.";
   }
   return "You were signed out because your session ended: your password was changed, or someone signed out of all devices. Sign in again.";
 }
@@ -113,6 +125,15 @@ export function isDeletedAccount(error: unknown): boolean {
 }
 
 /**
+ * Whether an error from Auth says the account is banned: deactivated by an
+ * admin, or deleted and held until it is recovered or its window ends.
+ */
+export function isBannedAccount(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  return (error as { code?: unknown }).code === "user_banned";
+}
+
+/**
  * The address of the session stored in this browser whose refresh token is
  * `refreshToken`. supabase-js keeps the session under `sb-<ref>-auth-token`;
  * matching on the token picks the one this request was for. It is read before
@@ -148,8 +169,16 @@ function refreshTokenOf(init: RequestInit | undefined): string | null {
   }
 }
 
-/** Auth's codes for a refresh refused because the session behind it is gone. */
-const ENDED_REFRESH_CODES = ["refresh_token_not_found", "session_not_found", "session_expired"];
+/**
+ * Auth's codes for a refresh refused because the session behind it is gone,
+ * or its account is banned (deactivated, or deleted and held).
+ */
+const ENDED_REFRESH_CODES = [
+  "refresh_token_not_found",
+  "session_not_found",
+  "session_expired",
+  "user_banned",
+];
 
 function urlOf(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
@@ -175,7 +204,9 @@ export function announcingRefusals(inner: typeof fetch): typeof fetch {
         const body = (await res.clone().json()) as { error_code?: unknown; code?: unknown };
         const code = body.error_code ?? body.code;
         if (typeof code === "string" && ENDED_REFRESH_CODES.includes(code)) {
-          rememberSignedOutBecause("session_ended");
+          rememberSignedOutBecause(
+            code === "user_banned" ? "account_deactivated" : "session_ended",
+          );
           // A deleted account's refresh is refused the same way, so keep the
           // address: the login page asks whether it was deleted.
           const token = refreshTokenOf(init);
@@ -195,6 +226,11 @@ export interface SessionCheck {
   hasSession(): Promise<boolean>;
   /** The error Auth's /user answers with, or null when the session stands. */
   userError(): Promise<unknown>;
+  /**
+   * The signed-in address, read before Auth is asked (asking may drop the
+   * session), so the login page can ask whether its account was deleted.
+   */
+  sessionEmail?(): Promise<string | null>;
   signOutHere(): Promise<void>;
   toLogin(): void;
 }
@@ -207,14 +243,18 @@ export interface SessionCheck {
  */
 export async function signOutIfSessionEnded(c: SessionCheck): Promise<boolean> {
   if (!(await c.hasSession())) return false;
+  const email = c.sessionEmail ? await c.sessionEmail().catch(() => null) : null;
   const error = await c.userError();
   const reason: SignedOutReason | null = isDeletedAccount(error)
     ? "account_deleted"
-    : isEndedSession(error)
-      ? "session_ended"
-      : null;
+    : isBannedAccount(error)
+      ? "account_deactivated"
+      : isEndedSession(error)
+        ? "session_ended"
+        : null;
   if (!reason) return false;
   rememberSignedOutBecause(reason);
+  if (email) rememberSignedOutEmail(email);
   // supabase-js has dropped the session already; this makes sure, and only
   // here: the other sessions are someone else's business.
   await c.signOutHere();

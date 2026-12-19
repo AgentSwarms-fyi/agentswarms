@@ -1146,6 +1146,27 @@ async function chatPost(request: Request): Promise<Response> {
     }
     const userId = caller;
 
+    // A server-side run (scheduled swarm, workflow, embed, chat app) for an
+    // account that is deleted but still recoverable spends nothing on its
+    // behalf. A browser call cannot get here for one: its sessions were ended
+    // and its sign-in is refused (src/utils/accountDeletion.server.ts).
+    if (isInternalRun && userId) {
+      const { deletedOwnerRefusal } = await import("@/utils/accountDeletion.server");
+      const ownerGone = await deletedOwnerRefusal(userId);
+      if (ownerGone) {
+        return new Response(
+          JSON.stringify({
+            error: ownerGone.status === 403 ? "account_deleted" : "owner_check_failed",
+            message: ownerGone.error,
+          }),
+          {
+            status: ownerGone.status,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          },
+        );
+      }
+    }
+
     if (userId) {
       const chosen = await chooseModel(
         userId,

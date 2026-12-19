@@ -45,6 +45,7 @@ import {
 import type { AlertRunDetail } from "@/lib/workflowAlerts";
 import { auditEvent } from "@/utils/audit.server";
 import { DETACHED, pollNode, startNode, type Settled } from "./adapters.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 export type WorkflowRow = {
   id: string;
@@ -736,7 +737,7 @@ export async function processDueWorkflows(force = false): Promise<number> {
   if (!force) query = query.lte("next_run_at", nowIso);
   if (running.size > 0) query = query.or(`overlap.neq.queue,id.not.in.(${[...running].join(",")})`);
 
-  const { data: due } = await query;
+  const { data: due } = await notDeletedOwners(query, await deletedOwnerIds());
   let started = 0;
   for (const workflow of (due ?? []) as unknown as WorkflowRow[]) {
     const nextAt = nextWorkflowRunAt(
@@ -779,13 +780,17 @@ export async function processDueWorkflows(force = false): Promise<number> {
 
 /** Take a pass over every run still in flight. */
 export async function advanceLiveWorkflowRuns(): Promise<number> {
-  const { data: live } = await supabaseAdmin
-    .from("workflow_runs")
-    .select("id")
-    .eq("state", "running")
-    .order("started_at", { ascending: true })
-    .limit(runsPerSweep());
+  const { data: live } = await notDeletedOwners(
+    supabaseAdmin
+      .from("workflow_runs")
+      .select("id, user_id")
+      .eq("state", "running")
+      .order("started_at", { ascending: true })
+      .limit(runsPerSweep()),
+    await deletedOwnerIds(),
+  );
   let advanced = 0;
+  // A deleted account's runs wait where they are, and go on if it is recovered.
   for (const run of live ?? []) {
     try {
       await advanceWorkflowRun(String(run.id));

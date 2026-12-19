@@ -26,6 +26,7 @@ import {
 } from "@/utils/chat/sealedThreads.server";
 import { computeNextRun, runLocalSqlForUser } from "@/utils/bi/refresh.server";
 import { lakeMoment, type LakeMoment } from "@/utils/lakehouse/lakeMoment.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 /** How many schedules one pass will process. */
 const SCHEDULES_PER_RUN = 10;
@@ -151,13 +152,16 @@ export async function processDueAnalyses(force = false): Promise<number> {
   processing = true;
   lastProcessed = now;
   try {
-    const { data: due } = await supabaseAdmin
-      .from("ai_analyst_schedules")
-      .select("*")
-      .eq("enabled", true)
-      .lte("next_run_at", new Date().toISOString())
-      .order("next_run_at")
-      .limit(SCHEDULES_PER_RUN);
+    const { data: due } = await notDeletedOwners(
+      supabaseAdmin
+        .from("ai_analyst_schedules")
+        .select("*")
+        .eq("enabled", true)
+        .lte("next_run_at", new Date().toISOString())
+        .order("next_run_at")
+        .limit(SCHEDULES_PER_RUN),
+      await deletedOwnerIds(),
+    );
 
     let ran = 0;
     for (const s of due ?? []) {
