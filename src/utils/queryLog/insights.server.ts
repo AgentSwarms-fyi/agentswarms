@@ -179,7 +179,9 @@ export function rewriteIsRead(
   sql: string,
 ): { ok: true } | { ok: false; why: string } {
   const local = ["lakehouse", "local", "browser", "objectstore", "spark"].includes(engine);
-  const verdict = local ? checkLocalReadOnlySql(sql) : checkWarehouseReadOnlySql(sql);
+  // A warehouse query's engine is its provider (executeWarehouseQuery logs
+  // config.provider), so the rewrite is read with that engine's quoting rules.
+  const verdict = local ? checkLocalReadOnlySql(sql) : checkWarehouseReadOnlySql(sql, engine);
   if (verdict.ok) return { ok: true };
   return { ok: false, why: verdict.reason };
 }

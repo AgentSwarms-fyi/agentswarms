@@ -11,6 +11,7 @@ import type { LakehouseProfile } from "@/lib/lakehouseProfile";
 export async function profileLakehouseSql(userId: string, sql: string): Promise<LakehouseProfile> {
   const {
     accessibleSchemas,
+    assertOneStatement,
     assertSchemasAllowed,
     classifyStatement,
     lakehouseConnection,
@@ -40,6 +41,9 @@ export async function profileLakehouseSql(userId: string, sql: string): Promise<
         `Explain cannot run a statement that calls remote functions (${named}): it runs the statement once, without their answers. Run the statement itself to see its rows and timing.`,
     );
     const clean = stripSqlComments(sql).replace(/;\s*$/, "");
+    // `c.run` runs every statement in the text, so the engine counts them
+    // first, as it does before a statement runs (runLakehouseStatement).
+    await assertOneStatement(c, clean);
     const textRows = await (await c.run(`EXPLAIN ANALYZE ${clean}`)).getRows();
     const plan = textRows.map((r) => String(r[r.length - 1])).join("\n");
 

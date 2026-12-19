@@ -626,13 +626,21 @@ reaches the engine, at one chokepoint (`runLakehouseStatement`):
 
 1. **One statement per request**, classified select / DML / DDL. Anything
    else — `ATTACH`, `COPY`, `SET`, `PRAGMA`, `INSTALL`, transactions — is
-   refused by construction.
+   refused by construction. Every check reads the SQL with DuckDB's own
+   quoting rules (`src/lib/sqlLexer.ts`: `E'\''` escape strings, `$tag$`
+   quotes, nested comments, `$` inside names), and text that cannot be read
+   to the end — a string or comment that never closes — is refused. Right
+   before it runs, the engine itself counts the statements in the text, and
+   anything but one is refused.
 2. **SELECTs are parsed to an AST** with DuckDB's own `json_serialize_sql`;
    every base-table reference must resolve to a schema the caller owns or
-   holds a grant on. CTE names are exempt; unqualified table names are
-   refused as ambiguous; table functions (`read_parquet`, `postgres_scan`,
-   …) are refused because the engine-level S3 secret would otherwise let any
-   user read any path the deployment can (pure generators like `range` pass).
+   holds a grant on. CTE names are exempt where DuckDB sees the CTE: after
+   its own body in its WITH (inside it only when the WITH is `RECURSIVE`) and
+   in the query below; the same name anywhere else is the catalog's.
+   Unqualified table names are refused as ambiguous; table functions
+   (`read_parquet`, `postgres_scan`, …) are refused because the engine-level
+   S3 secret would otherwise let any user read any path the deployment can
+   (pure generators like `range` pass).
 3. **Writes must be schema-qualified** and target an accessible schema.
    Pipelines and other sandboxes reach the lake through the same rules, run by
    the app for them: see [Sandbox lakehouse access](./SANDBOX_LAKEHOUSE_ACCESS.md).
@@ -640,6 +648,13 @@ reaches the engine, at one chokepoint (`runLakehouseStatement`):
    will not parse a write into an AST, so every name the statement calls is
    compared with every table function the engine lists in
    `duckdb_functions()`; the pure generators pass, as they do in a SELECT.
+   What a write reads is every name in a table position — after `FROM`,
+   `JOIN`, `USING`, `PIVOT`, `SUMMARIZE` and the like, after a comma in a
+   `FROM` list and inside the brackets of a bracketed join — and each must be
+   in a schema the caller may read. A file named where a table goes
+   (`FROM 'data.parquet'`) and an unqualified name that is no CTE (DuckDB's
+   catalog views, such as `duckdb_views`, answer to those) are refused, as
+   in a SELECT.
 4. Row caps (10k default) and an interrupt-based timeout bound every query.
 5. **Tables a Sheets table sheet holds** (an uploaded file, rows imported
    from a connection) are read, never changed, here: every write path asks
