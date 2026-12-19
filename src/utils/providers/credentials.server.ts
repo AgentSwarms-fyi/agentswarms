@@ -53,6 +53,7 @@ export const IMAGE_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>([
   "ollama",
   "nvidia",
   "qwen",
+  "deepseek",
 ]);
 
 // Providers whose credentials live in the legacy `integrations` table
@@ -80,6 +81,7 @@ const LEGACY_PROVIDERS = new Set<ProviderId>([
   "qwen",
   "vllm",
   "nvidia",
+  "deepseek",
 ]);
 
 async function loadLegacyConfig(userId: string, provider: ProviderId) {
@@ -251,6 +253,7 @@ function getEnvOpenRouterKey(): string | null {
 // streaming without tools.
 const OPENAI_COMPAT_PROVIDERS = new Set<ProviderId>([
   "openai",
+  "deepseek",
   "gemini",
   "grok",
   "groq",
@@ -290,6 +293,7 @@ const PROVIDER_LABELS: Partial<Record<ProviderId, string>> = {
   gemini: "Google Gemini",
   grok: "Grok",
   groq: "Groq",
+  deepseek: "DeepSeek",
   qwen: "Qwen",
   vllm: "vLLM",
   nvidia: "NVIDIA NIM",
@@ -384,6 +388,14 @@ export async function resolveOpenAICompatTransport(args: {
           endpointUrl: `${baseUrl.replace(/\/+$/, "")}/chat/completions`,
           apiKey: cleanKey,
           organizationId: typeof cfg.organization_id === "string" ? cfg.organization_id : undefined,
+        };
+      }
+      case "deepseek": {
+        // DeepSeek's public OpenAI-compatible base URL has no `/v1` suffix.
+        const baseUrl = baseUrlOverride || "https://api.deepseek.com";
+        return {
+          endpointUrl: `${baseUrl.replace(/\/+$/, "")}/chat/completions`,
+          apiKey: cleanKey,
         };
       }
       case "gemini": {
@@ -573,6 +585,25 @@ async function streamLegacyProvider(args: {
         maxTokens,
         organizationId,
         providerLabel: gateway ? `OpenAI via Gateway` : "OpenAI",
+      });
+    }
+    case "deepseek": {
+      if (!cleanApiKey && !gateway)
+        throw new Error("DeepSeek API key is missing in your Integrations entry.");
+      const baseUrl =
+        gateway?.baseUrl ||
+        (typeof cfg.base_url === "string" && cfg.base_url
+          ? cfg.base_url
+          : "https://api.deepseek.com");
+      return openAICompatChatStream({
+        baseUrl,
+        apiKey: gateway?.apiKey || cleanApiKey,
+        modelId,
+        systemPrompt,
+        messages,
+        temperature,
+        maxTokens,
+        providerLabel: gateway ? "DeepSeek via Gateway" : "DeepSeek",
       });
     }
     case "gemini": {

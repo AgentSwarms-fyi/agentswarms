@@ -12,6 +12,7 @@
 export const BI_COMPAT_PROVIDERS = [
   "openrouter",
   "openai",
+  "deepseek",
   "gemini",
   "grok",
   "groq",

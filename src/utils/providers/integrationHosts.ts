@@ -15,6 +15,7 @@ export const PROVIDER_DEFAULT_BASE_URL: Readonly<Record<string, string>> = {
   openai: "https://api.openai.com/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
   grok: "https://api.x.ai/v1",
+  deepseek: "https://api.deepseek.com",
   groq: "https://api.groq.com/openai/v1",
   openrouter: "https://openrouter.ai/api/v1",
   qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",

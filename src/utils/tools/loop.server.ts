@@ -42,6 +42,8 @@ type GatewayMessage = {
   }[];
   tool_call_id?: string;
   name?: string;
+  /** DeepSeek requires this field to be replayed with tool results in thinking mode. */
+  reasoning_content?: string | null;
 };
 
 const MAX_ITERATIONS = 8;
@@ -884,6 +886,7 @@ export async function streamChatWithTools(opts: {
       role: "assistant",
       content: msg.content ?? "",
       tool_calls: toolCalls,
+      reasoning_content: msg.reasoning_content ?? undefined,
     });
 
     // Execute the round's tool calls CONCURRENTLY — the model batches

@@ -60,6 +60,15 @@ export const TEXT_COST_TABLE: Record<string, TokenPrice> = {
   "meta-llama/Meta-Llama-3.1-70B-Instruct": { in: 0.00012, out: 0.0003 },
   "meta-llama/Meta-Llama-3.1-8B-Instruct": { in: 0.00002, out: 0.00005 },
   "deepseek/deepseek-chat": { in: 0.00028, out: 0.00042 },
+  // DeepSeek's direct API peak cache-miss rates for DeepSeek Flash are
+  // $0.30/M input and $1.20/M output. Keep this conservative fallback until
+  // the generated catalogue carries the current direct model id.
+  "deepseek-flash": { in: 0.0003, out: 0.0012 },
+  "deepseek:deepseek-flash": { in: 0.0003, out: 0.0012 },
+  // DeepSeek V4 Pro peak cache-miss rates are $1.32/M input and $3.96/M
+  // output. The bare entry also covers the swarm fallback estimator, which
+  // predates provider-qualified pricing.
+  "deepseek-v4-pro": { in: 0.00132, out: 0.00396 },
   "mistralai/mistral-large": { in: 0.002, out: 0.006 },
   "mistralai/mistral-large-2-instruct": { in: 0.002, out: 0.006 },
   "mistralai/Mistral-7B-Instruct-v0.3": { in: 0.00003, out: 0.00006 },

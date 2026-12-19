@@ -13,6 +13,7 @@ export const GATEWAY_PROVIDERS = [
   "qwen",
   "grok",
   "openai",
+  "deepseek",
   "gemini",
   "ollama",
   "openrouter",

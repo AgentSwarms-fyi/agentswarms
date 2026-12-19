@@ -15,7 +15,7 @@ export const SUPPORTED_PROVIDER_SLUGS: ReadonlySet<string> = new Set([
   "alibaba", // Qwen via DashScope
   "meta", // served via Bedrock / Groq / vLLM / OpenRouter / NVIDIA NIM
   "mistral", // served via Bedrock / Groq / vLLM / OpenRouter / NVIDIA NIM
-  "deepseek", // served via Groq / vLLM / OpenRouter / NVIDIA NIM
+  "deepseek", // direct DeepSeek API plus Groq / vLLM / OpenRouter / NVIDIA NIM
   "nvidia", // NVIDIA NIM (build.nvidia.com) — Nemotron family, free tier
   // Anything routable via OpenRouter is effectively supported too —
   // most other providers are reachable through it.

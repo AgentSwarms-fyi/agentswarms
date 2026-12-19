@@ -106,6 +106,7 @@ const VALID_PROVIDERS: ProviderId[] = [
   "qwen",
   "grok",
   "openai",
+  "deepseek",
   "gemini",
   "ollama",
   "openrouter",

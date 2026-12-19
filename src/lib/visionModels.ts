@@ -41,6 +41,7 @@ const BY_PROVIDER: Record<string, Rule> = {
   claude_aws: CLAUDE,
   gemini: GEMINI,
   grok: GROK,
+  deepseek: { yes: /^deepseek-flash(?:$|-)/ },
   groq: LLAMA,
   qwen: QWEN,
   ollama: {

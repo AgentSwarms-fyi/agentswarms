@@ -17,6 +17,7 @@ import { containsSecretRef } from "@/lib/secretRefs";
 // Providers we support live-testing for.
 const ProviderEnum = z.enum([
   "openai",
+  "deepseek",
   "anthropic",
   "gemini",
   "grok",
