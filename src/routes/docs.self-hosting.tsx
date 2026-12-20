@@ -171,8 +171,8 @@ function SelfHostingPage() {
         never builds. Leave it empty and the images are built from your checkout. Check out the
         release&apos;s tag either way, since the migrations come from the checkout.
       </P>
-      <Code lang="bash">{`git fetch --tags && git checkout v2.0.0
-# in .env:  AGENTSWARMS_VERSION="2.0.0"
+      <Code lang="bash">{`git fetch --tags && git checkout v2.1.0
+# in .env:  AGENTSWARMS_VERSION="2.1.0"
 bash scripts/setup.sh`}</Code>
       <P>
         A version that cannot be pulled stops the setup rather than building your checkout under the
@@ -181,7 +181,7 @@ bash scripts/setup.sh`}</Code>
         air-gapped install. Observability → Monitoring shows which release each instance runs, or
         &ldquo;built from source&rdquo;. To check a signature:
       </P>
-      <Code lang="bash">{`cosign verify ghcr.io/agentswarms-fyi/agentswarms:2.0.0 \\
+      <Code lang="bash">{`cosign verify ghcr.io/agentswarms-fyi/agentswarms:2.1.0 \\
   --certificate-identity-regexp '^https://github\\.com/AgentSwarms-fyi/agentswarms/\\.github/workflows/release\\.yml@refs/tags/v' \\
   --certificate-oidc-issuer https://token.actions.githubusercontent.com`}</Code>
       <P>

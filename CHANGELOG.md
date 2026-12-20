@@ -14,6 +14,63 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2.1.0 — 2026-12-20
+
+AgentSwarms 2.1.0 is the release for running it on AWS. Testers who deployed 2.0.0 on a
+real account reported forty findings, in the deploys and in the app, and this release
+answers each of them. An AWS deployment can now run without a key of yours for three
+things: models through Amazon Bedrock, web search through Bedrock AgentCore, and mail
+through Amazon SES, which carries sign-in mail too. The guides price every size in six regions. Pipelines capture
+changes from, read and load the databases and warehouses people run, with every way of
+merging, and read streams through a schema registry, built in or your own. Query history
+shows a query's plan and a faster version of it, and a dashboard can use that version.
+Large knowledge bases are indexed whole and answer from the passage that matters. A
+deleted account can be recovered, and everything can be exported and moved out. The
+front, About, Architecture and Security pages are new. Read Upgrading before you move:
+13 migrations to apply in order, and on AWS a sender for your mail.
+
+### Upgrading
+
+**Apply these migrations, in order.** The app starts without them, and each part
+below works as it did before until its own is applied.
+
+| Migration | For | Until it is applied |
+| --- | --- | --- |
+| `20261231010000_query_history_plans.sql` | Query history's plans and retention | A plan or a suggestion is shown but not kept, and history follows the trace rule |
+| `20261231020000_query_log_source.sql` | Which dashboard and widget a query ran for | A dashboard's Query performance panel says so |
+| `20261231030000_etl_quarantine.sql` | Unreadable stream messages set aside | A run that sets one aside stops, and reads it again next time |
+| `20261231040000_schema_registry.sql` | The Schema Registry, its shares and gateway scopes | Its page says the registries could not be loaded |
+| `20261231050000_schema_registry_connections.sql` | Connecting a registry you already run | Connecting one is refused |
+| `20270101000000_deleted_account_notice.sql` | Saying at sign-in that an account was deleted | It says "Invalid login credentials" |
+| `20270102000000_account_recovery.sql` | Recovering a deleted account | Deleting stays immediate and permanent |
+| `20270103000000_signup_policy_at_commit.sql` | Adding people while public sign-up is off | Adding, inviting and SCIM fail, and Add user says why |
+| `20270104000000_kb_index_jobs.sql` | Indexing a document in the background, with its progress | Documents are indexed inside the request |
+| `20270105000000_kb_search_depth.sql` | Search in large knowledge bases, and for whole sentences | Keyword search asks for every word of a question at once |
+| `20270106000000_lakehouse_statement_limit.sql` | The limit on one person's running Lakehouse statements | Several sent at the same moment can pass it |
+| `20270107000000_kb_search_names.sql` | Finding a setting, clause or part number by its name | Such a name counts as its separate words |
+| `20270108000000_tavily_integration.sql` | Tavily under Integrations | Saving a Tavily key is refused |
+
+- **Deleted accounts are now held for 30 days**, then removed for good, on every
+  install that has not chosen a window (Admin → IAM → Settings → Data retention →
+  Deleted accounts). Set it to 0 first if deleting should stay immediate. The app
+  also keeps a SHA-256 of a deleted account's address for that long.
+- An install that followed `main` and already applied `20270101000000` to
+  `20270103000000` applies the earlier ones with `supabase db push --include-all`.
+
+On AWS:
+
+- **Mail.** Sign-in mail now goes through the app. A deployment with neither `smtp`
+  nor a Resend key gets an Amazon SES identity: with no domain, AWS mails
+  `admin_email` a link to open. If the account has verified that sender already,
+  set `email_identity_exists = true`; for no mail at all, `email_provider =
+  "none"`. `terraform output mail` says what is left to do.
+- Run `terraform init -upgrade`: the roots use one more provider (`hashicorp/http`).
+  The app's secret gains two keys, for single sign-on and for signing that mail.
+- The ECS hosts of `dev` and `xsmall` change type. Set `instance_type` to keep hosts
+  you chose, unless they are a `t` type.
+
 ### Added
 
 - **Mail through Amazon SES, with no password.** `EMAIL_PROVIDER=ses` sends by the
@@ -209,6 +266,18 @@ development branch and may be ahead of the latest tag.
   a schema version it has not read before (with the fields that changed), when
   a target set to warn sees its data change shape (until now a log line), and
   when a run sets messages aside. On by default; Data issues on the Alerts card.
+- **A deleted account can be recovered.** Deleting an account (by its owner,
+  or by an admin in Admin → IAM) keeps it for the window in Admin → IAM →
+  Settings → Data retention → Deleted accounts, 30 days by default. Meanwhile
+  it is signed out everywhere and cannot sign in; its API keys, embeds,
+  published dashboards, Delta Sharing tokens, workflow and ETL trigger tokens,
+  Slack and Teams apps and scheduled work stop; and nothing it owns is touched.
+  Admin → IAM lists it as Deleted, with when, by whom and until when, and offers
+  Recover account (the same email and password work again, with everything in
+  it) and Delete permanently now. When the window ends the maintenance pass
+  deletes it for good and it leaves the list. The sign-in page and an email
+  tell the person until when it can be recovered. SCIM `DELETE` stays
+  immediate; SCIM cannot reactivate a deleted account.
 
 ### Changed
 
@@ -347,21 +416,6 @@ development branch and may be ahead of the latest tag.
   the same choices as Settings → Appearance; it used to be there and in the command
   palette only. Its menu is wider, so "AgentSwarms Native" and the hints are no longer
   cut off.
-
-### Added
-
-- **A deleted account can be recovered.** Deleting an account (by its owner,
-  or by an admin in Admin → IAM) keeps it for the window in Admin → IAM →
-  Settings → Data retention → Deleted accounts, 30 days by default. Meanwhile
-  it is signed out everywhere and cannot sign in; its API keys, embeds,
-  published dashboards, Delta Sharing tokens, workflow and ETL trigger tokens,
-  Slack and Teams apps and scheduled work stop; and nothing it owns is touched.
-  Admin → IAM lists it as Deleted, with when, by whom and until when, and offers
-  Recover account (the same email and password work again, with everything in
-  it) and Delete permanently now. When the window ends the maintenance pass
-  deletes it for good and it leaves the list. The sign-in page and an email
-  tell the person until when it can be recovered. SCIM `DELETE` stays
-  immediate; SCIM cannot reactivate a deleted account.
 
 ### Fixed
 
@@ -567,65 +621,6 @@ development branch and may be ahead of the latest tag.
 - **A deactivated (banned) account is signed out on every device**, as
   deactivating promised; it used to stay signed in until its token expired.
   Its sign-in page says it was deactivated, instead of "User is banned".
-
-### Upgrading
-
-- Migrations `20270104000000` (the indexing queue), `20270105000000` (knowledge
-  base search) and `20270106000000` (the Lakehouse statement limit). The app runs
-  without them, indexing inside the request and searching as before.
-- An install that followed `main` and already applied `20270101000000` to
-  `20270103000000` applies the schema registry's and pipelines' earlier ones with
-  `supabase db push --include-all`.
-- On AWS, the ECS hosts of `dev` and `xsmall` change type, and the app's secret
-  gains a single sign-on key. Run `terraform init -upgrade`: the roots use one more
-  provider (`hashicorp/http`). Set `instance_type` to keep hosts you chose, unless
-  they are a `t` type.
-- On AWS, sign-in mail now goes through the app. A deployment with neither `smtp`
-  nor a Resend key gets an Amazon SES identity: with no domain, AWS mails
-  `admin_email` a link to open. If the account has verified that sender already,
-  set `email_identity_exists = true`; for no mail at all, `email_provider =
-  "none"`. `terraform output mail` says what is left to do.
-
-- **Migration `20261231050000_schema_registry_connections.sql`** lets a
-  registry be connected rather than kept here: a kind on each registry, and a
-  table only the server reads for how to reach a connected one. Until it is
-  applied, connecting a registry is refused, saying it could not be created;
-  registries kept here work as before.
-
-- **Migration `20261231040000_schema_registry.sql`** adds the Schema
-  Registry's tables, makes a registry shareable, and lets gateway keys hold
-  the schemas and schemas_write scopes. Until it is applied, the Schema
-  Registry page says its registries could not be loaded, and the rest of the
-  app is unchanged.
-
-- **Migration `20261231030000_etl_quarantine.sql`** adds the quarantine table
-  stream nodes set unreadable messages aside in. Apply it before a pipeline
-  uses Quarantine: until then a run that sets one aside stops, saying the
-  messages could not be recorded, and reads them again next time.
-
-- **Apply migration `20261231010000_query_history_plans.sql`** (Query history plans
-  and retention). Until it is applied, a plan or a suggestion is shown but not kept with
-  its query, and query history keeps to the trace rule as before.
-- **Apply migration `20261231020000_query_log_source.sql`** (which dashboard and
-  widget each query ran for). Until it is applied, a dashboard's Query performance panel
-  says so, and dashboard queries are recorded as before, without their widget.
-- **Apply migration `20270101000000_deleted_account_notice.sql`** (deleted
-  accounts). It adds a trigger on `auth.users` that keeps, for each deleted
-  account, a SHA-256 of its address and when it was deleted, for 30 days by
-  default (Admin → IAM → Settings → Data retention → Deleted accounts; 0 keeps
-  nothing). Until it is applied, every other part of this fix works and the
-  sign-in page says "Invalid login credentials" for a deleted account, as
-  before.
-- **Apply migration `20270102000000_account_recovery.sql`** (account
-  recovery), after the one above. Deleting an account now keeps it, held, for
-  the Deleted accounts window, so it can be recovered; the window's default
-  (30 days) applies to every install that has not chosen one, so set it to 0
-  first if deleting should stay immediate and permanent. Until the migration is
-  applied, deleting stays immediate and permanent, as before.
-- **Apply migration `20270103000000_signup_policy_at_commit.sql`** (the sign-up
-  policy, checked at commit). Until it is applied, adding a user, inviting one
-  or SCIM provisioning fails while public sign-up is off, as before, and Add
-  user now says so and what to do.
 
 ## 2.0.0 — 2026-12-17
 
