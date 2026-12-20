@@ -56,8 +56,14 @@ export function sesRefusal(
       ? `Amazon SES has not verified ${domain} in ${region}. Publish the DKIM records it gave you, or open the link it mailed, and send again.`
       : `Amazon SES is still in its sandbox in ${region}, where it delivers only to verified addresses. Ask AWS for production access (SES console, Account dashboard).`;
   }
+  if (
+    /UnrecognizedClient|InvalidClientToken|ExpiredToken|SignatureDoesNotMatch|InvalidSignature/i.test(
+      type,
+    )
+  )
+    return `AWS does not accept the app's credentials for Amazon SES: ${said.slice(0, 240)}`;
   if (status === 403 || /AccessDenied/i.test(type))
-    return "The app's AWS role may not send with Amazon SES. It needs ses:SendEmail and ses:SendRawEmail on the sender's identity.";
+    return "The app's AWS role may not send with Amazon SES. It needs ses:SendEmail and ses:SendRawEmail, as this sender.";
   if (status === 429 || /TooMany|Throttl|LimitExceeded/i.test(type))
     return "Amazon SES is at its sending limit. Ask AWS to raise it, or send fewer at once.";
   if (/paused|suspended/i.test(`${type} ${said}`))

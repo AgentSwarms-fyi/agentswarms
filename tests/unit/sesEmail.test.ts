@@ -89,7 +89,18 @@ describe("the SES request", () => {
       `Email address is not verified. The following identities failed the check in region US-EAST-1: ${a}`;
     expect(said(list("ann@elsewhere.com"))).toMatch(/still in its sandbox.*production access/);
     expect(said(list("no-reply@example.com"))).toMatch(/has not verified example\.com.*DKIM/);
-    expect(said("no", 403)).toMatch(/ses:SendEmail and ses:SendRawEmail/);
+    const denied = sesRefusal(403, "{}", mail.from, "us-east-1", "AccessDeniedException");
+    expect(denied).toMatch(/ses:SendEmail and ses:SendRawEmail/);
+    // Credentials AWS does not know are a 403 too, and not a missing permission
+    // (what it really answers, 2026-12-20).
+    const unknown = sesRefusal(
+      403,
+      '{"message":"The security token included in the request is invalid."}',
+      mail.from,
+      "us-east-1",
+      "UnrecognizedClientException",
+    );
+    expect(unknown).toMatch(/does not accept the app's credentials.*token included/);
     // SES names most faults in a header, and answers 400 for nearly all of them.
     const typed = (t: string) => sesRefusal(400, "{}", mail.from, "us-east-1", t);
     expect(typed("SendingPausedException")).toMatch(/paused sending/);
