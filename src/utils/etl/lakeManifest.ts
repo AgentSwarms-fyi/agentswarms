@@ -41,7 +41,20 @@ export function etlLakeManifest(
     reads: Object.fromEntries(
       nodes
         .filter((n) => n.kind === "source")
-        .map((n) => [n.id, { label: label(n), sql: lakehouseSourceSql(label(n), effective(n)) }]),
+        .map((n) => {
+          const c = effective(n) as { mode?: string; schema?: string; table?: string };
+          const snapshot = (c as { initial_snapshot?: boolean }).initial_snapshot !== false;
+          return [
+            n.id,
+            {
+              label: label(n),
+              sql: lakehouseSourceSql(label(n), c),
+              ...(c.mode === "cdc"
+                ? { changes: { schema: c.schema ?? "", table: c.table ?? "", snapshot } }
+                : {}),
+            },
+          ];
+        }),
     ),
     writes: opts?.skipTargets
       ? {}

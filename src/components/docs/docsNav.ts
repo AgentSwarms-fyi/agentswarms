@@ -194,6 +194,12 @@ export const DOCS_GROUPS: DocGroup[] = [
         parent: "/docs/etl",
       },
       {
+        to: "/docs/etl/cdc",
+        label: "Change data capture",
+        icon: Waypoints,
+        parent: "/docs/etl",
+      },
+      {
         to: "/docs/etl/running",
         label: "Running and scheduling",
         icon: Waypoints,

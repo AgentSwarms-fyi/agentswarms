@@ -89,6 +89,12 @@ export type LakeRead = {
    * operator sets, and neither has a meaningful sample.
    */
   refuseOver?: { rows: number; message: string };
+  /**
+   * Read what changed in this table since the snapshot the sandbox names, as
+   * change events (lakeChanges.server.ts), rather than run \`sql\`. The table is
+   * declared here; the sandbox only says how far it has got.
+   */
+  changes?: { schema: string; table: string; snapshot: boolean };
 };
 export type LakeWriteMode = "append" | "replace" | "upsert";
 export type LakeWrite = {
@@ -234,12 +240,17 @@ export async function lakeRead(args: {
   manifest: LakeManifest;
   id: string;
   via: string;
+  /** A source of changes: the snapshot its last loaded run ended at. */
+  since?: number | null;
   io?: StagingIo;
 }): Promise<{
   rows: number;
   /** Rows the source held before any sampling — what the sandbox reports. */
   total: number;
   sampled: boolean;
+  /** A source of changes: the snapshot these end at, and whether they are the table's first read. */
+  until?: number;
+  snapshot?: boolean;
   files: { get: string; delete: string }[];
 }> {
   const spec = Object.hasOwn(args.manifest.reads, args.id) ? args.manifest.reads[args.id] : null;
@@ -266,8 +277,27 @@ export async function lakeRead(args: {
       (named) =>
         `This read calls remote functions (${named}), which a sandbox's read cannot. Write their answers into a table with a SQL statement first, then read that table.`,
     );
-    const governed = await governSelect(c, args.userId, body, allowed);
-    const sql = stripSqlComments(governed.sql).replace(/;\s*$/, "");
+    let changed: { until: number; snapshot: boolean } | null = null;
+    let policyTables: string[] = [];
+    let sql: string;
+    if (spec.changes) {
+      const { lakeChangesSql } = await import("@/utils/lakehouse/lakeChanges.server");
+      const { policedReadRefusal } = await import("@/utils/lakehouse/publishGuard.server");
+      const read = await lakeChangesSql(
+        c,
+        args.userId,
+        { label: spec.label, ...spec.changes },
+        args.since ?? null,
+        { accessibleSchemas, policedReadRefusal },
+        args.manifest.rowLimit,
+      );
+      sql = read.sql;
+      changed = { until: read.until, snapshot: read.snapshot };
+    } else {
+      const governed = await governSelect(c, args.userId, body, allowed);
+      sql = stripSqlComments(governed.sql).replace(/;\s*$/, "");
+      policyTables = governed.policyTables;
+    }
     // A read that is bounded, or sampled, is counted first: both decisions are
     // the app's, over the governed statement, so a reader sees them applied to
     // the rows a policy left them rather than to the table.
@@ -327,7 +357,8 @@ export async function lakeRead(args: {
       detail: {
         via: args.via,
         rows,
-        policies_applied: governed.policyTables.length ? governed.policyTables : undefined,
+        policies_applied: policyTables.length ? policyTables : undefined,
+        changes_until: changed?.until,
         // Which key the staged copy was written under, when it was a customer's.
         staged_under_kms_key: kms ?? undefined,
       },
@@ -336,6 +367,7 @@ export async function lakeRead(args: {
       rows,
       total: total < 0 ? rows : total,
       sampled,
+      ...(changed ?? {}),
       files: [
         {
           get: presignS3({

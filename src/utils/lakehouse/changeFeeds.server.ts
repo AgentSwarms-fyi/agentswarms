@@ -132,7 +132,7 @@ export async function feedPosition(c: DuckDBConnection, feedId: string): Promise
 }
 
 /** Why `userId` may not read the changes of schema.table, or null when they may. */
-async function readRefusal(
+export async function readRefusal(
   deps: ExpandDeps,
   allowed: SchemaAccess[],
   userId: string,

@@ -333,7 +333,7 @@ describe("change events, through row-wise steps", () => {
 
   it("orders events by a number, not the LSN text", () => {
     const code = compileGraph(graph(dbTarget(), CDC_SOURCE));
-    expect(code).toContain("row['_cdc_seq'] = len(rows) + 1");
+    expect(code).toContain("_cdc_seq=range(1, len(df.index) + 1)");
     expect(code).toContain(
       "columns={_k: _v for _k, _v in {'_cdc_seq': {'dedup_sort': 'desc'}, '_cdc_deleted': {'hard_delete': True}}.items() if _k in f_n1.columns},",
     );

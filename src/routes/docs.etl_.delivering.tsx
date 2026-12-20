@@ -171,8 +171,8 @@ function EtlDeliveringPage() {
             body: "Push JSON rows to /api/etl/ingest under the pipeline's trigger token and an ingest source drains them exactly once per run. On the way out, an HTTP API target sends rows to any external endpoint in authenticated JSON batches.",
           },
           {
-            title: "Change data capture from PostgreSQL",
-            body: "A database source in CDC mode streams inserts, updates and deletes from a logical-replication slot the engine creates and manages. The events pass through row-wise steps; a merge target applies them, the latest per key winning, as a mirror, with flagged deletes, or as a history of every version.",
+            title: "Change data capture from any database",
+            body: "A source in change data capture mode reads inserts, updates and deletes from the source's own log (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, Snowflake, BigQuery, Databricks and the Lakehouse), or by a column that moves forward on every other one. The events pass through row-wise steps; a merge target applies them, the latest per key winning, as a mirror, with flagged deletes, or as a history of every version.",
           },
           {
             title: "Failures reach you where you work",

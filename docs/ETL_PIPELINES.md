@@ -835,13 +835,83 @@ destination, then enable its schedule to promote.
 
 ## Change data capture
 
-A database source in **CDC** mode reads a PostgreSQL logical-replication slot
-(wal2json, format v2) instead of querying the table. The engine names and
-creates the slot (`aswarm_<pipeline>_<node>`), takes an optional initial
+A database source in **CDC** mode (a lakehouse source too) reads what changed
+in a table instead of querying it. `cdcMethodOf` (`src/lib/etlProviders.ts`)
+says how: the source's own log where it has one, or, by the node's choice or
+where there is none, a column that moves forward. `CDC_METHODS` in the same
+file holds what each method reads and needs, which the editor shows and the
+handbook repeats (a test keeps them in step).
+
+| Source | Method | Position kept between runs |
+| --- | --- | --- |
+| PostgreSQL, TimescaleDB, AlloyDB | `_cdc_wal2json`: a `wal2json` slot (below) | LSN |
+| MySQL, MariaDB | `_cdc_binlog`: python-mysql-replication, non-blocking, from the last position to the log's end when the read began, stopping only between transactions | `{"file", "pos"}` |
+| SQL Server, Azure SQL | `_cdc_mssql`: `fn_cdc_get_all_changes_<capture>(…, 'all update old')`, the newest capture instance that reaches back to the last position | LSN, as text |
+| Oracle | `_cdc_logminer`: committed data only, values by `DBMS_LOGMNR.MINE_VALUE` from the redo side, or the undo side where the change did not touch the column; in a pluggable database Oracle finds the log files, elsewhere they are added to the session | `{"mine", "commit"}`: the oldest transaction then open, and the last commit read |
+| Snowflake | `_cdc_snowflake`: `CHANGES (INFORMATION => DEFAULT) AT … END …` | a timestamp, five seconds behind now |
+| BigQuery | `_cdc_bigquery`: `CHANGES(TABLE …, start, end)` a day at a time, eleven minutes behind now; the snapshot is `FOR SYSTEM_TIME AS OF` the same moment | a timestamp |
+| Databricks | `_cdc_delta`: `table_changes(…, from, to)` | table version |
+| Lakehouse | `lakeChangesSql` (`src/utils/lakehouse/lakeChanges.server.ts`), run by the app: `ducklake_table_changes` between snapshots, under the change feeds' access rules | snapshot id |
+| Any database or warehouse | `_cdc_column`: the provider's own batch read, pushed down on the column | the column's highest value |
+
+The helpers are `src/utils/etl/cdcReaders.ts`, emitted only for the methods a
+graph uses. All of them keep the same rules:
+
+- **No gap.** The position is noted before the first run's snapshot, so a
+  change made while the table is read is read again, never missed.
+- **At least once.** A run starts from the position the last run that loaded
+  reported. One that fails reads the same events again, and a merge applied
+  twice ends at the same rows.
+- **No silent loss.** When the source no longer keeps what the next run needs
+  (a purged binlog, a cleaned-up change table, an expired snapshot), the run
+  fails and says which, and how to keep it longer.
+- **A preview** shows rows of the table and records nothing.
+- **A changed key** deletes the old one. MySQL, SQL Server, Oracle and
+  PostgreSQL (`include-pk`) compare the key before and after; Snowflake,
+  Databricks and the lakehouse give the row before, which goes out as a delete
+  ahead of the row after.
+- **Quiet ticks** of a continuous run report no position (under exactly-once a
+  report is a commit, and on the lakehouse a commit is a new snapshot), but for
+  once an hour, so a log cannot expire under a quiet table's place.
+
+By column cannot see a row removed outright, nor one committed late with an
+older value than the last run's highest; the editor says so beside the choice.
+
+**What is refused, so that nothing is missed in silence.** A PostgreSQL table
+that has no primary key and does not log whole rows; a MySQL or MariaDB binlog
+that is compressed, or has partial JSON updates (python-mysql-replication does
+not read those events, and would pass over them); Oracle changes from before an
+`ALTER TABLE` that LogMiner can no longer name the columns of. A `TRUNCATE` is
+one statement in the PostgreSQL, MySQL, MariaDB and Oracle logs, and the run
+warns. A row that InnoDB's foreign-key cascade changes is not in the binlog at
+all, which only Check setup can tell. The handbook's Change data capture page
+lists every limitation, by source (`src/routes/docs.etl_.cdc.tsx`).
+
+**Run against real servers**, each read being compared with the table it
+copies: PostgreSQL 16.16, MySQL 8.4.11, MariaDB 11.4.13, SQL Server 2022 CU27
+and Oracle Database 23.26 Free, in a pluggable database and in the root.
+Snowflake, BigQuery and Databricks follow the vendors' documentation and have
+not been run against an account.
+
+**Check setup** (`cdcProbe.server.ts`) runs the method's checks through the
+connection's read-only query path and lists what is missing with the statement
+that turns it on. A check whose read fails is "could not be read", not
+"missing".
+
+The PostgreSQL method reads a logical-replication slot (wal2json, format v2).
+The engine names and creates the slot (`aswarm_<pipeline>_<node>`), takes an optional initial
 snapshot AFTER slot creation so nothing falls in the gap, and hands each run
 last run's durably-loaded LSN as the cursor: a run first CONSUMES the slot up
 to that LSN, then PEEKS everything newer — a crash between read and load
-re-reads the same changes rather than losing them (at-least-once). Rows carry
+re-reads the same changes rather than losing them (at-least-once). The snapshot
+reports the slot's own LSN, so a run with no cursor is one whose snapshot never
+loaded, and it takes the snapshot again; a cursor without its slot means the
+slot was dropped, and the run stops. The log names the table a row is stored
+in, so the tables asked for are the table and everything that inherits from it:
+partitions, and a hypertable's chunks. A large value an update did not touch is
+left out of the log, and is taken from the old row or from the table. Values
+arrive as text and go through the driver's own converters, so that a date or a
+JSON column is what the snapshot has. Rows carry
 `_cdc_action` (I/U/D), `_cdc_deleted`, `_cdc_lsn` and `_cdc_seq`, the order
 the slot gave them (the LSN as text does not sort: `0/9` after `0/10`).
 
@@ -863,7 +933,7 @@ or AlloyDB with `wal_level = logical` and the wal2json plugin (Debian/Ubuntu:
 (current PostgreSQL minors), wal2json listed there, or slot creation fails
 with "library "wal2json" may not be used as an output plugin"; plus TCP
 reachability from the runtime network. CockroachDB, Greenplum and YugabyteDB
-have no wal2json and are refused, saying so.
+have no wal2json; their changes come by column.
 
 Verified live against a wal2json Postgres: snapshot, then three mutation
 rounds — the Delta mirror matched the source table exactly (inserts, updates

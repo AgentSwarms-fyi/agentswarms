@@ -41,7 +41,7 @@ import {
   fillLiteral,
   indent,
   joinRightKeys,
-  lakeGatewayFn,
+  lakeGatewayFor,
   lineageSourcesOf,
   pyIdent,
   pyStr,
@@ -60,7 +60,7 @@ import {
   type QualityRule,
   type SourceFileFormat,
 } from "@/utils/etl/codegen";
-import { cdcLineage } from "@/utils/etl/codegen";
+import { cdcHelpersFor, cdcLineage } from "@/utils/etl/codegen";
 import { continuousWrapper } from "./continuous";
 import { readerFor, READERS_PY } from "./readers";
 import { SQL_WRITERS_PY, sqlWriterFor } from "./sqlWriters";
@@ -1121,8 +1121,8 @@ export function compileSparkGraph(graph: EtlGraph): string {
     )
   ) {
     // Everything the lake needs is the app's: sources, cursors and the
-    // load of what the cluster staged (lakeGatewayFn).
-    lines.push(``, lakeGatewayFn());
+    // load of what the cluster staged (lakeGatewayFor).
+    lines.push(``, lakeGatewayFor(order));
   }
   const gates = order.filter(
     (n) => n.kind === "transform" && (n.config as { type?: string }).type === "quality_gate",
@@ -1174,6 +1174,7 @@ export function compileSparkGraph(graph: EtlGraph): string {
     if (!lines.includes("def _read_snowflake(c, sql, args):")) lines.push(...READERS_PY);
     lines.push(...WAREHOUSE_MERGE_PY, ...SQL_WRITERS_PY);
   }
+  lines.push(...cdcHelpersFor(order));
   // And its stream helpers, which those emitted sources call.
   const streamHelpers = streamHelpersFor(order);
   if (streamHelpers) lines.push(``, streamHelpers);
@@ -1243,7 +1244,8 @@ export function compileSparkGraph(graph: EtlGraph): string {
         }
       }
       const inc = (n.config as { incremental?: { cursor_column?: string } }).incremental;
-      if (inc?.cursor_column) {
+      // A cursor left from before the node read changes is not its position.
+      if (inc?.cursor_column && (n.config as { mode?: string }).mode !== "cdc") {
         // The new high-water mark; on an empty read, nothing, so the engine
         // keeps the previous cursor.
         lines.push(

@@ -695,12 +695,13 @@ describe("change data capture", () => {
     // Peek for reading; get (consume) ONLY up to the stored cursor.
     expect(code).toContain("pg_logical_slot_peek_changes");
     expect(code).toContain("pg_logical_slot_get_changes(:s, CAST(:lsn AS pg_lsn)");
-    expect(code).toContain("os.environ.get('ETL_S_CURSOR')");
+    expect(code).toContain("os.environ.get(key + '_CURSOR')");
     // The slot name comes from the engine, not the graph.
-    expect(code).toContain("os.environ.get('ETL_S_SLOT'");
+    expect(code).toContain("os.environ.get(key + '_SLOT', slot)");
+    expect(code).toContain("_cdc_wal2json('ETL_S', 'public.customers', True, 'aswarm_s')");
     // Snapshot happens AFTER slot creation, so no change can fall in the gap.
     const created = code.indexOf("pg_create_logical_replication_slot");
-    const snap = code.indexOf("SELECT * FROM public.customers");
+    const snap = code.indexOf("snap = pd.read_sql");
     expect(created).toBeGreaterThan(-1);
     expect(snap).toBeGreaterThan(created);
   });
@@ -728,10 +729,10 @@ describe("change data capture", () => {
     expect(code).not.toContain('.delete("_cdc_deleted');
   });
 
-  it("cdc is refused off postgres families and without a table", () => {
+  it("cdc is refused where there is no log to read, and without a table", () => {
     const bad = cdcGraph(deltaMergeTarget);
-    (bad.nodes[0].config as { provider?: string }).provider = "mysql";
-    expect(() => compileGraph(bad)).toThrow(/change data capture is not available for it yet/);
+    (bad.nodes[0].config as { provider?: string }).provider = "singlestore";
+    expect(() => compileGraph(bad)).toThrow(/SingleStore has no change log.*by column instead/);
     // A PostgreSQL-wire database without wal2json says so.
     (bad.nodes[0].config as { provider?: string }).provider = "cockroachdb";
     expect(() => compileGraph(bad)).toThrow(/CockroachDB has no wal2json/);

@@ -298,52 +298,19 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
 
       <H3 id="cdc">Change data capture</H3>
       <P>
-        A Database source with <strong>Read: Change data capture</strong> reads the table&apos;s
-        change log: every insert, update and delete, each as a row with <C>_cdc_action</C> (I, U or
-        D), <C>_cdc_deleted</C>, <C>_cdc_lsn</C> (where in the log) and <C>_cdc_seq</C> (the order
-        to apply them in). The first run reads the whole table, unless{" "}
-        <strong>Initial snapshot</strong> is off; each run after reads what changed since the last
-        run that loaded, and a run that stops reads the same changes again, so none is lost. A
-        preview never creates the slot or takes the snapshot.
-      </P>
-      <Table
-        headers={["Source", "How", "Needs on the source"]}
-        rows={[
-          [
-            "PostgreSQL, Timescale, AlloyDB",
-            "wal2json logical decoding, one replication slot per source, made by the engine",
-            "wal_level = logical; wal2json installed and, on servers that have the setting, listed in output_plugin_libraries; a user with the REPLICATION role (rds_replication on RDS); a free replication slot",
-          ],
-          [
-            "CockroachDB, Greenplum, YugabyteDB",
-            "Not offered: they have no wal2json",
-            "Read incrementally on a cursor column instead",
-          ],
-        ]}
-      />
-      <P>
-        <strong>Through steps.</strong> Filter, Select, Rename, Derive, Fill nulls, Drop nulls,
-        Sort, Limit, Quality gate, SQL and Python pass the events on, their <C>_cdc_</C> columns
-        with them. A delete carries the key alone, so a Filter always lets it through (deleting a
-        row the filter kept out deletes nothing), and a Quality gate&apos;s column rules judge only
-        the live events; a unique rule is refused on events, since a row changed twice in a run is
-        two events with one key. Aggregate, Join, Union and De-duplicate would mix inserts, updates
-        and deletes, and refuse them: load the changes into a table first, then read that table. If
-        a SQL or Python step drops the <C>_cdc_</C> columns, the load stops rather than guess. On
-        the Spark engine the events go straight to their target.
+        A Database or Lakehouse source with <strong>Read: Change data capture</strong> reads what
+        changed in a table, every insert, update and delete, each as a row with <C>_cdc_action</C>,{" "}
+        <C>_cdc_deleted</C>, <C>_cdc_lsn</C> and <C>_cdc_seq</C>. The first run reads the whole
+        table; each run after reads what changed since the last one that loaded. A target with{" "}
+        <strong>Merge</strong> and the primary key applies the changes, deletes included; one with{" "}
+        <strong>Append</strong> keeps them as a log.
       </P>
       <P>
-        <strong>Into a target.</strong> Merge applies them, the latest event per key winning: a
-        delete deletes the row, sets the flag (Mark deleted rows) or closes the current version
-        (Keep history), and no <C>_cdc_</C> column lands in a Lakehouse table. Append keeps every
-        event as a row: a change log.
+        <DocLink to="/docs/etl/cdc">Change data capture</DocLink> has the rest: which sources have a
+        change log to read and what each needs, the statements that set one up, which steps changes
+        pass through, moving a database with little downtime, and{" "}
+        <DocLink to="/docs/etl/cdc#limits">what it cannot do</DocLink>.
       </P>
-      <Shot
-        src="/docs-shots/etl/merge-history.png"
-        alt="A Lakehouse target fed by change events, Keep history (type 2): the note that the latest event per key wins and a delete closes the current version; primary key order_id; Valid from column valid_from, Valid to column valid_to; Close rows a run does not bring, off and unavailable for change events"
-        width={310}
-        height={424}
-      />
 
       <H3 id="new-targets">A target that does not exist yet</H3>
       <Table
@@ -405,7 +372,7 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
           [
             "PostgreSQL wire",
             "PostgreSQL, CockroachDB, TimescaleDB, AlloyDB, Greenplum, YugabyteDB",
-            "✓ (change data capture on PostgreSQL, TimescaleDB, AlloyDB)",
+            "✓",
             "✓",
           ],
           ["MySQL wire", "MySQL, MariaDB, SingleStore, StarRocks, Doris, PlanetScale", "✓", "✓"],
@@ -503,8 +470,10 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
         ]}
       />
       <P>
-        Change data capture is not offered on these systems yet; the Read list says so when you pick
-        one.
+        Snowflake, BigQuery, Databricks and Oracle have a change log a pipeline can read; the rest
+        take changes by a column (
+        <DocLink to="/docs/etl/cdc#by-column">Change data capture</DocLink>
+        ).
       </P>
 
       <H3 id="writing-warehouses">Loading into ClickHouse, Redshift, Trino, Athena or Oracle</H3>

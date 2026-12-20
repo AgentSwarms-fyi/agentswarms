@@ -77,7 +77,8 @@ import {
 import { closesHistory, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
 import { bindSql, READER_REQUIREMENTS, readerFor, READERS_PY } from "./readers";
 import { SQL_WRITER_REQUIREMENTS, SQL_WRITERS_PY, sqlWriterFor } from "./sqlWriters";
-import { pipelineCapability } from "@/lib/etlProviders";
+import { cdcMethodOf, pipelineCapability, type CdcMethod } from "@/lib/etlProviders";
+import { CDC_READER, CDC_REQUIREMENTS, cdcPython } from "./cdcReaders";
 import { continuousWrapper, isAutoIngest } from "./continuous";
 
 export type EtlSourceConfig =
@@ -108,14 +109,19 @@ export type EtlSourceConfig =
       connection_id?: string;
       /** Cached at selection time so the compiler can pick the right driver. */
       provider?: string;
-      /** cdc: Postgres logical replication (wal2json slot, batch-consumed). */
+      /** cdc: change events, read as cdcMethodOf (src/lib/etlProviders.ts) says. */
       mode: "table" | "query" | "cdc";
       /** The picked schema, kept apart so the picker can restore it; `table` is schema-qualified once both are picked. */
       schema?: string;
       table?: string;
       query?: string;
-      /** cdc only: full table read on first run (slot created first, so no gap). */
+      /** cdc only: full table read on first run (the position noted first, so no gap). */
       initial_snapshot?: boolean;
+      /** cdc only: the source's log (absent: that, where it has one), or by a column. */
+      cdc_method?: "log" | "by_column";
+      /** by_column: the column that moves forward on every change, and the one that marks a row deleted. */
+      cdc_column?: string;
+      cdc_deleted_column?: string;
       /** Engine-managed incremental — pushed down as a WHERE on the cursor. */
       incremental?: { cursor_column: string };
     }
@@ -136,9 +142,12 @@ export type EtlSourceConfig =
       /** The built-in lakehouse, read through its own engine in the sandbox. */
       type: "lakehouse";
       schema: string;
-      mode: "table" | "query";
+      /** cdc: what changed between snapshots since the last run. */
+      mode: "table" | "query" | "cdc";
       table?: string;
       query?: string;
+      /** cdc only: full table read on first run. */
+      initial_snapshot?: boolean;
     };
 
 export type QualityCheck =
@@ -538,6 +547,25 @@ function cdcIds(graph: EtlGraph): Set<string> {
   return ids;
 }
 
+/** The change-data-capture methods a set of nodes reads by. */
+function cdcMethodsOf(nodes: EtlNode[]): CdcMethod[] {
+  return nodes.flatMap((n) => {
+    const c = effectiveConfig(n) as { type?: string; mode?: string };
+    const m = n.kind === "source" && c.mode === "cdc" ? cdcMethodOf(c) : null;
+    return m ? [m] : [];
+  });
+}
+
+/** The helpers those nodes call (src/utils/etl/cdcReaders.ts); none for wal2json alone. */
+export function cdcHelpersFor(nodes: EtlNode[]): string[] {
+  return cdcPython(cdcMethodsOf(nodes));
+}
+
+/** The lakehouse's sandbox side for these nodes: with changes, when one reads them. */
+export function lakeGatewayFor(nodes: EtlNode[]): string {
+  return lakeGatewayFn(cdcMethodsOf(nodes).includes("lake_changes"));
+}
+
 export function analyzeGraph(graph: EtlGraph): Analysis {
   const nodes = graph.nodes ?? [];
   const edges = graph.edges ?? [];
@@ -705,7 +733,7 @@ export function assertSourceConfigured(node: EtlNode, c: EtlSourceConfig): void 
   if (c.type === "python" && blank(c.code)) {
     throw new Error(`${who} has no code`);
   }
-  if (c.type === "lakehouse" && c.mode === "table" && (blank(c.schema) || blank(c.table))) {
+  if (c.type === "lakehouse" && c.mode !== "query" && (blank(c.schema) || blank(c.table))) {
     throw new Error(`${who} has no lakehouse table picked`);
   }
   // NOT a missing connection: `resolveRunEnv` already refuses that by name
@@ -768,6 +796,17 @@ export function sourceFn(node: EtlNode): string {
     // Compiled for its refusals; the app holds the SQL itself (the run's
     // lakehouse manifest) and runs it as the owner.
     lakehouseSourceSql(node.label || node.id, c);
+    if (c.mode === "cdc") {
+      return [
+        head,
+        `    # Built-in lakehouse: what changed since the last run's snapshot, read by`,
+        `    # the app, as the pipeline's owner.`,
+        `    global _cdc_last_${node.id}`,
+        `    _f, _until = _lake_changes('${key}', ${pyStr(node.id)})`,
+        `    _cdc_last_${node.id} = _cdc_to('${key}', len(_f.index), _until)`,
+        `    return _f`,
+      ].join("\n");
+    }
     return [
       head,
       `    # Built-in lakehouse: read by the app, as the pipeline's owner.`,
@@ -918,79 +957,7 @@ export function sourceFn(node: EtlNode): string {
       `    return out`,
     ].join("\n");
   }
-  if (c.type === "database" && c.mode === "cdc") {
-    const table = (c.table ?? "").replace(/[^A-Za-z0-9_.]/g, "");
-    const snapshot = c.initial_snapshot !== false;
-    return [
-      head,
-      `    # Log-based CDC: a wal2json logical slot is peeked (never consumed`,
-      `    # blind) each run; what the PREVIOUS run durably loaded — its LSN`,
-      `    # rides the engine cursor — is consumed first. Crash between peek`,
-      `    # and load re-reads the same changes: at-least-once, never lost.`,
-      `    global _cdc_last_${node.id}`,
-      `    import json as _json`,
-      `    import sqlalchemy as sa`,
-      `    engine = sa.create_engine(os.environ['${key}_URL'])`,
-      `    slot = os.environ.get('${key}_SLOT', 'aswarm_${node.id.toLowerCase().replace(/[^a-z0-9_]/g, "")}')`,
-      `    consumed = os.environ.get('${key}_CURSOR')`,
-      `    rows = []`,
-      `    with engine.connect().execution_options(isolation_level='AUTOCOMMIT') as con:`,
-      `        exists = con.execute(sa.text("SELECT 1 FROM pg_replication_slots WHERE slot_name = :s"), {'s': slot}).scalar()`,
-      // A PREVIEW MUST NOT CREATE THE SLOT OR TAKE THE SNAPSHOT.
-      //
-      // Previewing is how anyone checks a source's columns before wiring the
-      // rest of the graph, and the natural order is: add the CDC source,
-      // press Preview data, then build and run. Without this guard the
-      // preview created the slot and consumed the initial snapshot into a
-      // throwaway container. The first REAL run then found the slot already
-      // there, skipped the snapshot branch, peeked only the changes since the
-      // preview, and SUCCEEDED having loaded none of the table's existing
-      // rows. The mirror was silently missing all of its history, and nothing
-      // in the run log said so.
-      //
-      // The ingest source and the Pub/Sub ack already guard on this variable;
-      // CDC was the one that was missed.
-      `        if not exists and os.environ.get('AGENTSWARMS_ETL_PREVIEW') == '1':`,
-      `            print('[etl] cdc: preview only — slot not created, no snapshot taken')`,
-      `            return pd.DataFrame(columns=['_cdc_action', '_cdc_deleted', '_cdc_lsn', '_cdc_seq'])`,
-      `        if not exists:`,
-      `            con.execute(sa.text("SELECT pg_create_logical_replication_slot(:s, 'wal2json')"), {'s': slot})`,
-      `            print('[etl] cdc: created slot ' + slot)`,
-      ...(snapshot
-        ? [
-            `            snap = pd.read_sql(sa.text(${pyStr(`SELECT * FROM ${table}`)}), con)`,
-            `            snap['_cdc_action'] = 'I'`,
-            `            snap['_cdc_deleted'] = False`,
-            `            snap['_cdc_lsn'] = '0/0'`,
-            `            snap['_cdc_seq'] = 0`,
-            `            print('[etl] cdc: initial snapshot ' + str(len(snap)) + ' row(s)')`,
-            `            _cdc_last_${node.id} = None`,
-            `            return snap`,
-          ]
-        : []),
-      `        elif consumed:`,
-      `            con.execute(sa.text("SELECT count(*) FROM pg_logical_slot_get_changes(:s, CAST(:lsn AS pg_lsn), NULL, 'format-version', '2', 'add-tables', :t)"), {'s': slot, 'lsn': consumed, 't': ${pyStr(table)}})`,
-      `        res = con.execute(sa.text("SELECT lsn::text, data FROM pg_logical_slot_peek_changes(:s, NULL, NULL, 'format-version', '2', 'add-tables', :t)"), {'s': slot, 't': ${pyStr(table)}})`,
-      `        last = None`,
-      `        for lsn, data in res:`,
-      `            ch = _json.loads(data)`,
-      `            last = lsn`,
-      `            if ch.get('action') not in ('I', 'U', 'D'):`,
-      `                continue`,
-      `            cols = ch.get('columns') or ch.get('identity') or []`,
-      `            row = {c['name']: c['value'] for c in cols}`,
-      `            row['_cdc_action'] = ch['action']`,
-      `            row['_cdc_deleted'] = ch['action'] == 'D'`,
-      `            row['_cdc_lsn'] = lsn`,
-      // The order to apply them in: the slot's, as read. The LSN as text does
-      // not sort ('0/9' after '0/10'), so the latest change per key could lose.
-      `            row['_cdc_seq'] = len(rows) + 1`,
-      `            rows.append(row)`,
-      `    _cdc_last_${node.id} = last`,
-      `    print('[etl] cdc: ' + str(len(rows)) + ' change(s) from slot ' + slot)`,
-      `    return pd.DataFrame(rows, columns=(list(rows[0].keys()) if rows else ['_cdc_action', '_cdc_deleted', '_cdc_lsn', '_cdc_seq']))`,
-    ].join("\n");
-  }
+  if (c.type === "database" && c.mode === "cdc") return cdcSourceFn(node, c, key, head);
   if (c.type === "database") {
     const sql = c.mode === "table" ? `SELECT * FROM ${c.table ?? ""}` : (c.query ?? "");
     const reader = readerFor(c.provider);
@@ -1241,6 +1208,75 @@ export function emptyGuardFn(): string {
   ].join("\n");
 }
 
+/**
+ * A change-data-capture source by any method but wal2json: a call to that
+ * method's helper (cdcReaders.ts), which returns the events and the position
+ * they end at.
+ */
+function cdcSourceFn(
+  node: EtlNode,
+  c: Extract<EtlSourceConfig, { type: "database" }>,
+  key: string,
+  head: string,
+): string {
+  const who = `CDC source "${node.label || node.id}"`;
+  const method = cdcMethodOf(c);
+  const table = (c.table ?? "").trim();
+  if (!/^[A-Za-z0-9_$.-]+$/.test(table) || !/^[^.]+\.[^.]/.test(table)) {
+    throw new Error(
+      `${who} needs a table as schema.table, of letters, digits, _, $ and -: got ${JSON.stringify(table)}`,
+    );
+  }
+  const report = [
+    `    _cdc_last_${node.id} = _cdc_to('${key}', len(_f.index), _at) if _at else None`,
+    `    return _f`,
+  ];
+  if (method === "by_column") {
+    const col = (c.cdc_column ?? "").trim();
+    if (!col) throw new Error(`${who} reads changes by column, and needs that column`);
+    pyIdent(col, "Change column");
+    const flag = (c.cdc_deleted_column ?? "").trim();
+    if (flag) pyIdent(flag, "Deleted column");
+    // The table read as an incremental source reads it, then made events.
+    const rows = sourceFn({
+      ...node,
+      config: {
+        type: "database",
+        connection_id: c.connection_id,
+        provider: c.provider,
+        mode: "table",
+        schema: c.schema,
+        table,
+        incremental: { cursor_column: col },
+      },
+    } as EtlNode).replace(`def _src_${node.id}():`, `def _rows_${node.id}():`);
+    return [
+      rows,
+      ``,
+      head,
+      `    # Changes by column: the rows whose ${col} moved past the last run's.`,
+      `    global _cdc_last_${node.id}`,
+      `    _f, _at = _cdc_column('${key}', _rows_${node.id}(), ${pyStr(col)}, ${flag ? pyStr(flag) : "None"})`,
+      ...report,
+    ].join("\n");
+  }
+  const reader = method ? CDC_READER[method] : null;
+  if (!reader) throw new Error(`${who}: its connection's changes cannot be read`);
+  return [
+    head,
+    `    # Change data capture: the events since the last run that loaded, and the`,
+    `    # position they end at, which is kept once this run's rows are loaded.`,
+    `    global _cdc_last_${node.id}`,
+    `    _f, _at = ${reader}('${key}', ${pyStr(table)}, ${c.initial_snapshot !== false ? "True" : "False"}${
+      // The slot's name comes from the engine; this one is for a run by hand.
+      method === "wal2json"
+        ? `, ${pyStr(`aswarm_${node.id.toLowerCase().replace(/[^a-z0-9_]/g, "")}`)}`
+        : ""
+    })`,
+    ...report,
+  ].join("\n");
+}
+
 /** The SELECT a lakehouse source reads: its table, or its query. */
 export function lakehouseSourceSql(
   label: string,
@@ -1248,7 +1284,7 @@ export function lakehouseSourceSql(
 ): string {
   const schema = pyIdent(c.schema ?? "", "Lakehouse schema");
   const sql =
-    c.mode === "table"
+    c.mode === "table" || c.mode === "cdc"
       ? `SELECT * FROM "${schema}"."${pyIdent(c.table ?? "", "Lakehouse table")}"`
       : (c.query ?? "");
   if (!sql.trim()) throw new Error(`Lakehouse source "${label}" has no query`);
@@ -1265,7 +1301,7 @@ export function lakehouseSourceSql(
  * Parquet to a presigned PUT, and the app loads it, with the tick's cursors
  * when the run is exactly-once, in one transaction.
  */
-export function lakeGatewayFn(): string {
+export function lakeGatewayFn(changes = false): string {
   return [
     `def _lake_call(part, body):`,
     `    import requests`,
@@ -1286,9 +1322,20 @@ export function lakeGatewayFn(): string {
     `def _lake_sql_list(paths):`,
     `    return '[' + ', '.join("'" + p.replace("'", "''") + "'" for p in paths) + ']'`,
     ``,
-    `def _lake_read(node_id):`,
-    `    import duckdb, requests, shutil, tempfile`,
-    `    out = _lake_call('lake_read', {'id': node_id})`,
+    // Changes come back with the snapshot they were read up to, beside the files.
+    ...(changes
+      ? [
+          `def _lake_read(node_id):`,
+          `    return _lake_rows(_lake_call('lake_read', {'id': node_id}))`,
+          ``,
+          `def _lake_rows(out):`,
+          `    import duckdb, requests, shutil, tempfile`,
+        ]
+      : [
+          `def _lake_read(node_id):`,
+          `    import duckdb, requests, shutil, tempfile`,
+          `    out = _lake_call('lake_read', {'id': node_id})`,
+        ]),
     `    tmp = tempfile.mkdtemp()`,
     `    try:`,
     `        paths = []`,
@@ -2024,11 +2071,9 @@ export function compileGraph(graph: EtlGraph): string {
     if (c.type !== "database") continue;
     if (n.kind === "source" && c.mode === "cdc") {
       const cap = pipelineCapability(c.provider);
-      if (!cap?.cdc)
+      if (!cdcMethodOf(c))
         throw new Error(
-          cap?.cdcWhyNot
-            ? `CDC source "${n.label || n.id}": ${cap.cdcWhyNot}.`
-            : `CDC source "${n.label || n.id}" needs a PostgreSQL connection — logical replication is what feeds it.`,
+          `CDC source "${n.label || n.id}": ${cap?.cdcWhyNot ?? `${c.provider} is not read by pipelines`}.`,
         );
       if (!c.table?.trim())
         throw new Error(`CDC source "${n.label || n.id}" needs a table (schema.table)`);
@@ -2085,6 +2130,7 @@ export function compileGraph(graph: EtlGraph): string {
     lines.push(...READERS_PY);
   }
   if (hasWriterTarget) lines.push(...SQL_WRITERS_PY);
+  lines.push(...cdcHelpersFor(order));
   if (needsSql) {
     lines.push(
       ``,
@@ -2111,7 +2157,7 @@ export function compileGraph(graph: EtlGraph): string {
     lines.push(``, `def _fn_${n.id}(df):`, indent(c.code, "    "), `    return df`, ``);
   }
   if (order.some((n) => effectiveType(n) === "lakehouse")) {
-    lines.push(``, lakeGatewayFn());
+    lines.push(``, lakeGatewayFor(order));
   }
   const gates = order.filter(
     (n) => n.kind === "transform" && (n.config as { type?: string }).type === "quality_gate",
@@ -2234,7 +2280,8 @@ export function compileGraph(graph: EtlGraph): string {
         );
       }
       const inc = (n.config as { incremental?: { cursor_column?: string } }).incremental;
-      if (inc?.cursor_column) {
+      // A cursor left from before the node read changes is not its position.
+      if (inc?.cursor_column && (n.config as { mode?: string }).mode !== "cdc") {
         // Report the new high-water mark; on an empty read, report nothing so
         // the engine keeps the previous cursor.
         lines.push(
@@ -2415,12 +2462,13 @@ export function compilePreview(graph: EtlGraph, nodeId: string): string {
   // over the same nodes, and anything the source functions depend on has to be
   // emitted by both.
   if (slice.some((n) => effectiveType(n) === "lakehouse")) {
-    lines.push(``, lakeGatewayFn());
+    lines.push(``, lakeGatewayFor(slice));
   }
   if (gates.length) {
     lines.push(``, `_quality = []`);
     for (const n of gates) lines.push(``, gateFn(n, cdc.has(n.id)), ``);
   }
+  lines.push(...cdcHelpersFor(slice));
   // A stream source's helpers too: the preview is a second compiler.
   const streamHelpers = streamHelpersFor(slice);
   if (streamHelpers) lines.push(``, streamHelpers);
@@ -2518,6 +2566,7 @@ export function requirementsFor(graph: EtlGraph): string {
           const fam = dbFamily(c.provider);
           if (fam) reqs.add(FAMILY_DRIVER[fam]);
         }
+        for (const m of cdcMethodsOf([n])) for (const r of CDC_REQUIREMENTS[m] ?? []) reqs.add(r);
       }
     }
     if (n.kind === "transform" && c.type === "sql") reqs.add("duckdb>=1.4");

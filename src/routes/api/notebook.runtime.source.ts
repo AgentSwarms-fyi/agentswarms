@@ -71,6 +71,8 @@ async function mcpAppBundle(appId: string, userId: string): Promise<Response> {
 
 type LakeBody = {
   id?: unknown;
+  /** How far a source of changes has got: the snapshot its last loaded run ended at. */
+  since?: unknown;
   parts?: unknown;
   loads?: unknown;
   cursors?: unknown;
@@ -128,7 +130,15 @@ async function lakePart(
     if (part === "lake_read") {
       return json(
         200,
-        await lake.lakeRead({ userId: s.userId, sessionId: s.sessionId, manifest, id, via: s.via }),
+        await lake.lakeRead({
+          userId: s.userId,
+          sessionId: s.sessionId,
+          manifest,
+          id,
+          via: s.via,
+          // How far a source of changes has got: a snapshot number, or nothing.
+          since: /^\d{1,15}$/.test(String(body.since ?? "")) ? Number(body.since) : null,
+        }),
       );
     }
     // A URL for one model artifact this run declared. A trainer writes its

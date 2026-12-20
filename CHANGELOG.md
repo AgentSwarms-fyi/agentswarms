@@ -30,6 +30,35 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Change data capture from every database.** A source in change data
+  capture mode reads the source's own change log where it has one: MySQL and
+  MariaDB's binlog, SQL Server's change tables, Oracle's redo log through
+  LogMiner, Snowflake's CHANGES, BigQuery's change history, Databricks' change
+  data feed and the Lakehouse's snapshots, beside PostgreSQL's replication
+  slot. Every other database and warehouse, and those too, can be read by a
+  column that moves forward, with a column that marks rows deleted. The same
+  rules hold for each: the position is noted before the first snapshot, a run
+  that fails reads the same events again, and a log that no longer reaches back
+  to the last run stops the run instead of skipping changes. **Check setup** on
+  the source step asks the database what is turned on and gives the statement
+  for whatever is missing. An update that changes a row's key now deletes the
+  old key in the target, on PostgreSQL too, where the row used to stay twice.
+  New per-run package: mysql-replication (Apache-2.0).
+  The handbook has a new page, Change data capture: the setup statements for
+  each source, which steps changes pass through, moving a database with little
+  downtime, and the limitations, for every source and for each one.
+- **PostgreSQL change data capture loses fewer things in silence.** A large
+  text or JSON value that an update did not touch is kept (the log leaves it
+  out, and it was loaded as empty). Partitioned tables are read, their rows
+  being logged under the partitions' names. A first run whose load failed
+  takes its snapshot again, where the next run used to skip it. Dates, JSON,
+  arrays and bytes arrive as the snapshot has them, not as text, and a whole
+  number longer than 15 digits keeps them all beside a delete. A run now stops
+  when a table has no primary key and does not log whole rows (its updates and
+  deletes are not in the log), and when the slot it left is gone, instead of
+  making a new one. It warns of a TRUNCATE, and of a slot left by a step the
+  pipeline no longer has. A preview shows the table's rows.
+
 - **Oracle: a direct connection, and pipelines read and load it.** An Oracle
   connection may give a host, port and service name instead of (or beside)
   an ORDS URL; the app reaches it with node-oracledb in thin mode (no Instant

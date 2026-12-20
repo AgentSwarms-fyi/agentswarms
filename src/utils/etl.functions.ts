@@ -975,6 +975,43 @@ export const checkEtlSchemaRegistry = createServerFn({ method: "POST" })
     });
   });
 
+// ── Change data capture setup ───────────────────────────────────────────────
+
+/**
+ * A change-data-capture source's "Check setup": what its database has turned
+ * on and what is missing, with how to turn it on (cdcProbe.server.ts). Reads
+ * only, as the signed-in user.
+ */
+export const checkEtlCdcSetup = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const name = (what: string) =>
+      z
+        .string()
+        .max(255)
+        .regex(/^[A-Za-z0-9_$.-]*$/, `${what} is letters, digits, _, $ and -`);
+    return z
+      .object({
+        access_token: z.string().min(1),
+        lakehouse: z.boolean().optional(),
+        connection_id: z.string().uuid().optional(),
+        cdc_method: z.string().max(20).optional(),
+        schema: name("The schema").min(1, "Choose the schema"),
+        table: name("The table").min(1, "Choose the table"),
+        cdc_column: name("The column").optional(),
+        cdc_deleted_column: name("The deleted column").optional(),
+      })
+      .parse(input);
+  })
+  .handler(async ({ data }) => {
+    const userId = await resolveCaller(data.access_token);
+    const { rateLimited } = await import("@/utils/rateLimit.server");
+    if (rateLimited(`etl-cdc-check:${userId}`, 20)) {
+      return { ok: false as const, error: "Too many setup checks in a minute. Try again shortly." };
+    }
+    const { checkCdcSetup } = await import("@/utils/etl/cdcProbe.server");
+    return checkCdcSetup(userId, data);
+  });
+
 // ── External trigger token ──────────────────────────────────────────────────
 
 /**

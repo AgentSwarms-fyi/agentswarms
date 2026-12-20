@@ -79,6 +79,7 @@ import {
 } from "@/utils/etl/streaming";
 
 import { FilterBuilder, type FilterConfig } from "@/components/etl/FilterBuilder";
+import { CdcFields } from "@/components/etl/CdcFields";
 import { MergeFields } from "@/components/etl/MergeFields";
 import type { MergeOptions } from "@/lib/etlMerge";
 import { mergeStrategiesFor, pipelineCapability } from "@/lib/etlProviders";
@@ -2562,6 +2563,7 @@ function NodePanel({
                   <SelectContent>
                     <SelectItem value="table">Whole table</SelectItem>
                     <SelectItem value="query">SQL query</SelectItem>
+                    <SelectItem value="cdc">Change data capture</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
@@ -2590,6 +2592,8 @@ function NodePanel({
                     placeholder="SELECT * FROM analytics.orders WHERE amount > 100"
                   />
                 </Field>
+              ) : c.mode === "cdc" ? (
+                <CdcFields token={token} config={c} columns={upstreamColumns} onChange={set} />
               ) : null}
             </>
           ) : (
@@ -2718,29 +2722,28 @@ function NodePanel({
       {c.type === "database" && node.kind === "source" && (
         <>
           <Field label="Read">
-            <Select value={c.mode as string} onValueChange={(v) => set({ mode: v })}>
+            <Select
+              value={c.mode as string}
+              onValueChange={(v) =>
+                set(
+                  v !== "cdc"
+                    ? { mode: v }
+                    : // A source with no log to read takes its changes by column.
+                      c.provider && !pipelineCapability(c.provider as string)?.cdc
+                      ? { mode: v, cdc_method: "by_column", incremental: undefined }
+                      : { mode: v, incremental: undefined },
+                )
+              }
+            >
               <SelectTrigger aria-label="Read" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="table">Whole table</SelectItem>
                 <SelectItem value="query">SQL query</SelectItem>
-                <SelectItem
-                  value="cdc"
-                  disabled={!!c.provider && !pipelineCapability(c.provider as string)?.cdc}
-                >
-                  Change data capture
-                </SelectItem>
+                <SelectItem value="cdc">Change data capture</SelectItem>
               </SelectContent>
             </Select>
-            {c.provider && !pipelineCapability(c.provider as string)?.cdc ? (
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Change data capture:{" "}
-                {pipelineCapability(c.provider as string)?.cdcWhyNot ??
-                  "not available for this connection"}
-                .
-              </p>
-            ) : null}
           </Field>
           {c.mode === "table" || c.mode === "cdc" ? (
             <WarehouseTablePicker
@@ -2774,32 +2777,7 @@ function NodePanel({
             </Field>
           )}
           {c.mode === "cdc" && (
-            <>
-              {pipelineCapability(c.provider as string | undefined)?.cdcNeeds ? (
-                <p className="text-[11px] text-muted-foreground">
-                  Needs on the source: {pipelineCapability(c.provider as string)?.cdcNeeds}.
-                </p>
-              ) : null}
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-medium">Initial snapshot</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Full table read on the first run, before changes stream.
-                  </div>
-                </div>
-                <Switch
-                  aria-label="Initial snapshot"
-                  checked={(c.initial_snapshot as boolean | undefined) !== false}
-                  onCheckedChange={(v) => set({ initial_snapshot: v })}
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Reads a PostgreSQL logical-replication slot (wal2json) the engine creates and
-                manages. Rows carry _cdc_action, _cdc_deleted, _cdc_lsn and _cdc_seq, and pass
-                through row-wise steps; a merge target with primary keys applies the latest change
-                per key, deletes included.
-              </p>
-            </>
+            <CdcFields token={token} config={c} columns={upstreamColumns} onChange={set} />
           )}
         </>
       )}

@@ -42,6 +42,7 @@ import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { loadWarehouseConnectionForUser } from "@/utils/warehouse/connections.server";
 import { warehouseHosts } from "@/utils/warehouse/destinations";
 import { readerFor } from "@/utils/etl/readers";
+import { pipelineCapability } from "@/lib/etlProviders";
 import { sqlWriterFor } from "@/utils/etl/sqlWriters";
 import type { WarehouseConfig } from "@/utils/warehouse/types";
 import { auditEvent } from "@/utils/audit.server";
@@ -945,9 +946,16 @@ export function cdcSlotName(pipelineId: string, nodeId: string): string {
  */
 export async function dropCdcSlots(pipeline: EtlPipelineRow): Promise<void> {
   const graph = normalizeGraph(pipeline.graph);
-  const cdcNodes = (graph?.nodes ?? []).filter(
-    (n) => ((n as EtlNode).config as { mode?: string }).mode === "cdc",
-  );
+  // Only PostgreSQL leaves one behind: every other log is read and nothing is
+  // made (cdcReaders.ts). One read by column now may have had a slot before.
+  const cdcNodes = (graph?.nodes ?? []).filter((n) => {
+    const c = (n as EtlNode).config as { mode?: string; provider?: string; type?: string };
+    return (
+      c.mode === "cdc" &&
+      c.type === "database" &&
+      (!c.provider || pipelineCapability(c.provider)?.cdc === "wal2json")
+    );
+  });
   if (!cdcNodes.length) return;
   const { executeWarehouseQuery } = await import("@/utils/warehouse/drivers.server");
   const { loadWarehouseConnectionForUser } = await import("@/utils/warehouse/connections.server");

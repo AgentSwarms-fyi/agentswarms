@@ -2787,7 +2787,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ETL_DEST_BUCKET_URL",
       "ETL_DEST_ENDPOINT_URL",
       "ETL_DEST_SECRET_ACCESS_KEY",
-      "_cdc_",
       "_cdc_action",
       "_cdc_deleted",
       "_cdc_lsn",
@@ -2876,6 +2875,126 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "credentials",
         "text": "Credentials and secrets",
         "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/etl/cdc",
+    "title": "Change data capture",
+    "description": "Keep a copy of a table in step with its source, deletes included: which sources have a change log to read, how to set each one up, what happens to the changes on the way, and what it cannot do.",
+    "terms": [
+      "@capture_instance",
+      "_cdc_",
+      "binlog_row_metadata",
+      "binlog_transaction_compression",
+      "log_bin_compress",
+      "max_slot_wal_keep_size",
+      "pipeline_user",
+      "postgresql-16-wal2json",
+      "shop.orders",
+      "sys.sp_cdc_enable_table",
+      "updated_at"
+    ],
+    "headings": [
+      {
+        "id": "choose",
+        "text": "Batch, incremental or change data capture",
+        "level": 2
+      },
+      {
+        "id": "how",
+        "text": "How it works",
+        "level": 2
+      },
+      {
+        "id": "set-up",
+        "text": "Set up a change data capture pipeline",
+        "level": 2
+      },
+      {
+        "id": "sources",
+        "text": "Where changes come from",
+        "level": 2
+      },
+      {
+        "id": "prepare",
+        "text": "Prepare each source",
+        "level": 2
+      },
+      {
+        "id": "postgresql",
+        "text": "PostgreSQL, TimescaleDB, AlloyDB",
+        "level": 3
+      },
+      {
+        "id": "mysql",
+        "text": "MySQL, MariaDB",
+        "level": 3
+      },
+      {
+        "id": "sql-server",
+        "text": "SQL Server, Azure SQL",
+        "level": 3
+      },
+      {
+        "id": "oracle",
+        "text": "Oracle",
+        "level": 3
+      },
+      {
+        "id": "warehouses",
+        "text": "Snowflake, BigQuery, Databricks",
+        "level": 3
+      },
+      {
+        "id": "by-column",
+        "text": "A column that moves forward",
+        "level": 3
+      },
+      {
+        "id": "transform",
+        "text": "Transform changes on the way",
+        "level": 2
+      },
+      {
+        "id": "aggregate",
+        "text": "Why Aggregate, Join, Union and De-duplicate need a second pipeline",
+        "level": 3
+      },
+      {
+        "id": "targets",
+        "text": "Into a target",
+        "level": 2
+      },
+      {
+        "id": "migrate",
+        "text": "Move a database with little downtime",
+        "level": 2
+      },
+      {
+        "id": "limits",
+        "text": "Limitations",
+        "level": 2
+      },
+      {
+        "id": "limits-all",
+        "text": "For every source",
+        "level": 3
+      },
+      {
+        "id": "limits-source",
+        "text": "For each source",
+        "level": 3
+      },
+      {
+        "id": "troubleshooting",
+        "text": "When a run stops or warns",
+        "level": 2
+      },
+      {
+        "id": "start-again",
+        "text": "Start again from the whole table",
+        "level": 3
       }
     ]
   },
