@@ -23,6 +23,7 @@ import {
 } from "@/lib/sqlEngine";
 import type { ChatBiWarehouse } from "@/lib/chatBiWarehouse";
 import { datasetsNamedIn } from "@/lib/namedDatasets";
+import { isRawError } from "@/lib/userError";
 import type { DocChart, DocTable, PptxKpi, PptxPlan, PptxSlide } from "./types";
 
 type BiCtx = {
@@ -151,9 +152,10 @@ export function readableFailure(message: string): string {
     return "the questions could not be answered from your datasets";
   }
   const first = m.split("\n")[0]!.trim();
-  return first.length > 160
-    ? `${first.slice(0, 157)}…`
-    : first || "the questions could not be answered";
+  // A crash, a stack or a JSON body is not a reason anyone can act on: it
+  // went onto the slide and the card as it was.
+  if (!first || isRawError(first)) return "the questions could not be answered";
+  return first.length > 160 ? `${first.slice(0, 157)}…` : first;
 }
 
 /** The reason most failures share, for one line on the slide and the card. */
@@ -484,7 +486,11 @@ export async function materializePptxWithBI(
     // shipped with every chart silently replaced by bullets, because the
     // caller's warning needs visuals > 0 to fire at all. A failed read is
     // not "no data connected": the count stands and the reason travels.
-    report.error = `could not read your datasets: ${(e as Error).message}`;
+    // The read's own text was the reason on the card ("could not read your
+    // datasets: <database text>"). It goes to the console; the card says what
+    // failed, and the toast says to check the data connection.
+    console.warn("The datasets could not be listed", e);
+    report.error = "could not read your datasets";
     return report;
   }
   // The deck's questions together, so a connection is chosen by the tables

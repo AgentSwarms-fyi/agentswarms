@@ -18,6 +18,7 @@ import {
 } from "@/utils/tools/registry.server";
 import { callerFailure } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { userErrorMessage } from "@/lib/userError";
 
 function userClient(accessToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -198,17 +199,26 @@ async function gatherWebResearch(
     const items = out.slice(0, WEB_RESULTS);
     // Carry the reason out. An empty result and a result nobody could explain
     // are different problems, and the caller has to be able to say which.
+    // The search's and the scrape's own error text is for the server log; the
+    // note, shown to the person who asked, says it in words.
+    if (parsed.error) console.warn("gatherDocContext: the web search failed:", parsed.error);
+    if (scrapeError) console.warn("gatherDocContext: a page scrape failed:", scrapeError);
     const note =
       items.length === 0
-        ? parsed.error ||
+        ? (parsed.error ? userErrorMessage(parsed.error, "The search failed.") : null) ||
           parsed.note ||
           `No results from ${parsed.provider ?? "the search provider"}.`
         : scrapeError
-          ? `Search returned ${items.length} result(s) but the page scrape failed: ${scrapeError}`
+          ? `Search returned ${items.length} result(s) but the pages could not be read. ${userErrorMessage(scrapeError, "The scrape failed.")}`
           : undefined;
     return { items, note: note ?? undefined };
   } catch (e) {
-    return { items: undefined, note: `Web research failed: ${(e as Error).message}` };
+    // The search's own text was shown as the note; it goes to the server log.
+    console.warn("gatherDocContext: web research failed:", e);
+    return {
+      items: undefined,
+      note: `Web research failed. ${userErrorMessage(e, "The search could not be run.")}`,
+    };
   }
 }
 
@@ -416,7 +426,12 @@ export const gatherDocContext = createServerFn({ method: "POST" })
 
         return { ok: true, context: { kb, tables, web, webAttempted, webNote } };
       } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : "Failed" };
+        // The reads' own text was the toast; it goes to the server log.
+        console.error("gatherDocContext: gathering the context failed:", e);
+        return {
+          ok: false,
+          error: `The document's sources could not be read. ${userErrorMessage(e, "Try again in a moment.")}`,
+        };
       }
     },
   );

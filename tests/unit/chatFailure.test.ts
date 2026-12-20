@@ -96,7 +96,11 @@ describe("the playground", () => {
   it("classifies with the parsed body and names the provider only for its own errors", () => {
     expect(SRC).toContain("const reason = classifyChatFailure(resp.status, errBody, errMsg);");
     expect(SRC).toMatch(/errBody = j;/);
-    expect(SRC).toMatch(/if \(reason === "error"\) \{\s*errMsg = `\$\{provider\}: \$\{errMsg\}`;/);
+    // The route's refusals are its sentences; anything else is said in words,
+    // after the provider's name (chatFailureText).
+    expect(SRC).toContain(
+      'if (reason !== "platform") errMsg = chatFailureText(resp.status, errMsg, provider);',
+    );
     expect(SRC).not.toMatch(/resp\.status === 402 \|\| \/credit/);
   });
 

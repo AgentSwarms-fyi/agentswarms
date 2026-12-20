@@ -20,6 +20,7 @@ import { loadMammoth, loadPdfjs } from "@/lib/fileParsers";
 import type { DeckModel } from "@/lib/docPreview/pptx";
 import { sanitizeDocHtml } from "@/lib/docPreview/sanitize";
 import type { ImportedSheet } from "@/lib/sheets/xlsx";
+import { userErrorMessage } from "@/lib/userError";
 
 export type PreviewFormat = "pptx" | "docx" | "xlsx" | "pdf";
 
@@ -103,7 +104,8 @@ function PdfView({ data, onPages }: { data: ArrayBuffer; onPages: (n: number) =>
           observers.push(io);
         }
       } catch (e) {
-        if (!cancelled) setError((e as Error).message || "This PDF could not be read.");
+        console.warn("The PDF preview could not be drawn", e);
+        if (!cancelled) setError(userErrorMessage(e, "This PDF could not be read."));
       }
     })();
     return () => {
@@ -160,10 +162,11 @@ export function DocPreviewDialog({
         if (doc.kind === "pptx") urls = doc.urls;
         if (!cancelled) setState({ phase: "ready", doc });
       } catch (e) {
+        console.warn("The document preview could not be opened", e);
         if (!cancelled)
           setState({
             phase: "error",
-            message: (e as Error).message || "This document could not be opened for preview.",
+            message: userErrorMessage(e, "This document could not be opened for preview."),
           });
       }
     })();
