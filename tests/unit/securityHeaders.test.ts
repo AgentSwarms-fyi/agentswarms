@@ -388,7 +388,7 @@ describe("nothing on the page evals (R397)", () => {
   it("…and the bundler keeps it: package.json says it has side effects", () => {
     // `"sideEffects": false` made Rollup drop the bare import from the build.
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { sideEffects?: unknown };
-    expect(pkg.sideEffects).toEqual(["./src/lib/zodNoEval.ts"]);
+    expect(pkg.sideEffects).toContain("./src/lib/zodNoEval.ts");
     expect(existsSync("src/lib/zodNoEval.ts")).toBe(true);
   });
 

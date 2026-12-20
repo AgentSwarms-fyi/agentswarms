@@ -191,7 +191,7 @@ describe("the trust pages describe the software that exists", () => {
     const n = EXTERNAL_WAREHOUSE_PROVIDERS.length;
     expect(n).toBe(22);
     for (const [page, claim] of [
-      ["src/routes/architecture.tsx", /(\d+) warehouse connectors/],
+      ["src/lib/architecturePage.ts", /(\d+) warehouse connectors/],
       ["src/routes/about.tsx", /(\d+) database & warehouse connectors/],
       ["src/routes/docs.integrations.tsx", /(\d+) database\/warehouse connectors/],
     ] as const) {

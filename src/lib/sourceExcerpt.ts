@@ -36,19 +36,40 @@ export function citesSource(text: string, index: number): boolean {
   );
 }
 
+function sentencesOf(answer: string): string[] {
+  return (
+    answer
+      .split(/(?<=[.!?](?:\s*\[[\d,\s]+\])*)\s+|\n+/)
+      // "… after 30 days. [1]": the mark after a full stop belongs to the
+      // sentence before it.
+      .reduce<string[]>((out, s) => {
+        if (/^\[[\d,\s]+\]\.?$/.test(s.trim()) && out.length) out[out.length - 1] += ` ${s}`;
+        else out.push(s);
+        return out;
+      }, [])
+  );
+}
+const unmarked = (s: string) => s.replace(/\[[\d,\s]+\]/g, " ");
+
 /** The answer's sentences that cite source `index`, or the whole answer. */
 export function citingText(answer: string, index: number): string {
-  const sentences = answer
-    .split(/(?<=[.!?](?:\s*\[[\d,\s]+\])*)\s+|\n+/)
-    // "… after 30 days. [1]": the mark after a full stop belongs to the
-    // sentence before it.
-    .reduce<string[]>((out, s) => {
-      if (/^\[[\d,\s]+\]\.?$/.test(s.trim()) && out.length) out[out.length - 1] += ` ${s}`;
-      else out.push(s);
-      return out;
-    }, []);
-  const citing = sentences.filter((s) => citesSource(s, index));
-  return (citing.length ? citing : [answer]).join(" ").replace(/\[[\d,\s]+\]/g, " ");
+  const citing = sentencesOf(answer).filter((s) => citesSource(s, index));
+  return unmarked((citing.length ? citing : [answer]).join(" "));
+}
+
+/**
+ * What was said on the way to each of those marks, back to the mark before: an
+ * answer often names its subject in one sentence and cites in the next.
+ */
+export function leadingText(answer: string, index: number): string {
+  const lead: string[] = [];
+  let since: string[] = [];
+  for (const s of sentencesOf(answer)) {
+    if (citesSource(s, index)) lead.push(...since);
+    if (/\[\d/.test(s)) since = [];
+    else since.push(s);
+  }
+  return unmarked(lead.join(" "));
 }
 
 /**
@@ -57,7 +78,10 @@ export function citingText(answer: string, index: number): string {
  */
 export function sourceExcerpt(snippet: string, answer: string, index: number, max = 320): string {
   if (snippet.length <= max) return snippet;
-  const wanted = new Set(words(citingText(answer, index)));
+  // What the citing sentence says counts in full, what led up to it for less.
+  const wanted = new Map<string, number>();
+  for (const w of words(leadingText(answer, index))) wanted.set(w, 0.6);
+  for (const w of words(citingText(answer, index))) wanted.set(w, 1);
   if (wanted.size === 0) return snippet;
 
   // Sentences and the joins between passages are where a stretch may begin.
@@ -69,7 +93,9 @@ export function sourceExcerpt(snippet: string, answer: string, index: number, ma
   // A word the source uses everywhere says little about where the answer is.
   const times = new Map<string, number>();
   for (const w of words(snippet)) if (wanted.has(w)) times.set(w, (times.get(w) ?? 0) + 1);
-  const weight = (w: string) => (/\d/.test(w) ? 2 : 1) / Math.sqrt(times.get(w) ?? 1);
+  // A figure, or a name such as MAX_ROWS, says more than a word.
+  const weight = (w: string) =>
+    ((wanted.get(w) ?? 0) * (/[\d_]/.test(w) ? 2 : 1)) / Math.sqrt(times.get(w) ?? 1);
 
   let best = { at: 0, score: 0 };
   for (const at of starts) {

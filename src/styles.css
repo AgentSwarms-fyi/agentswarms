@@ -1056,6 +1056,191 @@ html {
   }
 }
 
+/* The architecture page's drawing (ZonesPlan.tsx): two zones behind one gate,
+   drawn to be broken. What is lost fades and goes dashed; what takes over
+   lights up. */
+.zp-room,
+.zp-outer,
+.zp-fence,
+.zp-pipe,
+.zp-mirror,
+.zp-way {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zp-room {
+  fill: color-mix(in oklch, var(--primary) 9%, var(--background));
+  stroke: color-mix(in oklch, var(--foreground) 34%, transparent);
+  stroke-width: 1.5;
+  transition: fill 500ms ease;
+}
+.zp-code {
+  fill: color-mix(in oklch, var(--background) 92%, black);
+}
+.zp-fence {
+  stroke: oklch(0.78 0.12 65 / 0.8);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+}
+.zp-outer {
+  stroke: color-mix(in oklch, var(--foreground) 78%, transparent);
+  stroke-width: 3.5;
+}
+.zp-name,
+.zp-gate text,
+.zp-store text,
+.zp-db text {
+  fill: var(--foreground);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.zp-label {
+  fill: var(--muted-foreground);
+  font-size: 14px;
+}
+.zp-gate rect,
+.zp-store rect,
+.zp-db rect {
+  fill: color-mix(in oklch, var(--primary) 20%, var(--background));
+  stroke: color-mix(in oklch, var(--primary) 55%, transparent);
+  stroke-width: 1.5;
+  transition:
+    fill 700ms ease,
+    stroke 700ms ease;
+}
+.zp-db[data-state="on"] rect {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+.zp-db[data-state="on"] text {
+  fill: var(--primary-foreground);
+}
+.zp-db[data-state="standby"] rect {
+  fill: color-mix(in oklch, var(--primary) 12%, var(--background));
+  stroke-dasharray: 6 5;
+}
+.zp-mirror {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+  animation: zp-mirror 1.2s linear infinite;
+  transition: opacity 400ms ease;
+}
+.zp-mirror[data-off] {
+  opacity: 0;
+}
+.zp-pipe {
+  stroke: color-mix(in oklch, var(--foreground) 30%, transparent);
+  stroke-width: 1.75;
+}
+.zp-way {
+  stroke: var(--primary);
+  stroke-width: 2.25;
+  opacity: 0.6;
+}
+.zp-zone,
+.zp-db {
+  transition: opacity 600ms ease;
+}
+.zp-zone[data-gone],
+.zp-db[data-state="gone"] {
+  opacity: 0.28;
+}
+.zp-zone[data-gone] .zp-outer,
+.zp-db[data-state="gone"] rect {
+  stroke-dasharray: 9 9;
+}
+.zp-room[data-gone] {
+  fill: color-mix(in oklab, oklch(0.68 0.15 55) 34%, var(--background));
+}
+.zp-release {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+.zp-release[data-on] {
+  opacity: 1;
+}
+.zp-old,
+.zp-new {
+  stroke-width: 1.5;
+}
+.zp-old {
+  fill: color-mix(in oklch, var(--foreground) 12%, var(--background));
+  stroke: color-mix(in oklch, var(--foreground) 34%, transparent);
+}
+.zp-new {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+.zp-tag {
+  fill: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.zp-tag-new {
+  fill: var(--primary-foreground);
+}
+/* The walk: one part lit, the rest standing back. */
+.zp[data-focus] :is(.zp-gate, .zp-store, .zp-db, .zp-mirror, .zp-pipe, .zp-way) {
+  opacity: 0.35;
+}
+.zp[data-focus] .zp-zone :is(.zp-app, .zp-code, .zp-fence, .zp-name) {
+  opacity: 0.45;
+}
+.zp :is(.zp-gate, .zp-store, .zp-db, .zp-pipe, .zp-app, .zp-code, .zp-fence, .zp-name, .zp-way) {
+  transition:
+    opacity 500ms ease,
+    fill 500ms ease;
+}
+.zp[data-focus="gate"] .zp-gate,
+.zp[data-focus="app"] .zp-zone :is(.zp-app, .zp-name:not(.zp-code-name)),
+.zp[data-focus="data"] :is(.zp-db, .zp-mirror),
+.zp[data-focus="files"] :is(.zp-store, .zp-files-line),
+.zp[data-focus="code"] .zp-zone :is(.zp-code, .zp-fence, .zp-code-name),
+.zp[data-focus="out"] .zp-out-line {
+  opacity: 1;
+}
+.zp[data-focus="gate"] .zp-gate rect,
+.zp[data-focus="files"] .zp-store rect {
+  fill: color-mix(in oklch, var(--primary) 55%, var(--background));
+}
+.zp[data-focus="app"] .zp-app {
+  fill: color-mix(in oklch, var(--primary) 34%, var(--background));
+}
+.zp[data-focus="code"] .zp-fence {
+  stroke-width: 3;
+}
+.zp[data-focus="out"] .zp-out-line,
+.zp[data-focus="files"] .zp-files-line {
+  stroke: var(--primary);
+  stroke-width: 4;
+}
+@keyframes zp-mirror {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@media (max-width: 639px) {
+  .zp-gate text,
+  .zp-store text,
+  .zp-db text,
+  .zp-label {
+    font-size: 18px;
+  }
+  .zp-name {
+    font-size: 15.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zp :is(*) {
+    transition: none;
+  }
+  .zp-mirror {
+    animation: none;
+  }
+}
+
 /* The About page's drawing (OneBuilding.tsx): five small buildings, and the
    one they become. Only transforms and opacity move. */
 .one-plan {

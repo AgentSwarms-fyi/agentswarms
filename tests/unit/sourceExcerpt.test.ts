@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { citesSource, citingText, sourceExcerpt } from "@/lib/sourceExcerpt";
+import { citesSource, citingText, leadingText, sourceExcerpt } from "@/lib/sourceExcerpt";
 
 const other =
   "t stream until it ended. Severity: high (streaming did not stream). Seen in R363 as a streamed " +
@@ -44,6 +44,21 @@ describe("the excerpt under an answer", () => {
     expect(citingText("Purged after 30 days. [1] Nothing else.", 1)).toMatch(
       /Purged after 30 days/,
     );
+  });
+
+  it("reads back to the mark before, where the subject was named", () => {
+    // Seen on screen: the mark was on the second sentence, the setting's name in
+    // the first, and the excerpt followed "value" and "set" to another passage.
+    const said =
+      "The FETCH_MODE setting says how the proxy gets the allow-list. The value used on AWS is set to pull [1].";
+    const doc = [
+      "The value of a blank setting is not set. Each value is set in one place, and the value set there wins over the value that was set before it, whatever set it.",
+      "The proxy fetches the allow-list from the app (FETCH_MODE=pull).",
+    ].join(" … ");
+    expect(leadingText(said, 1)).toContain("FETCH_MODE");
+    expect(sourceExcerpt(`${other} … ${doc} … ${more}`, said, 1)).toContain("FETCH_MODE=pull");
+    // Not past an earlier mark: that sentence rests on something else.
+    expect(leadingText("Cats sleep [2]. Dogs run. They bark [1].", 1).trim()).toBe("Dogs run.");
   });
 
   it("reads the whole answer when nothing is marked, and the beginning when nothing matches", () => {
