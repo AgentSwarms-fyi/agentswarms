@@ -166,6 +166,84 @@ export function parseGuardrails(raw: unknown): Guardrails {
   };
 }
 
+/** Lines of two one-per-line boxes, each once. */
+const bothLines = (a: string, b: string): string =>
+  [
+    ...new Set(
+      `${a}\n${b}`
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean),
+    ),
+  ].join("\n");
+
+const SAFETY_ORDER = ["off", "low", "medium", "high"] as const;
+const PII_ORDER = ["off", "redact", "block"] as const;
+
+/**
+ * An agent's saved guardrails with a request's added to them: what the request
+ * asks for can only make them stricter.
+ *
+ * FOUND BY A TESTER. `/api/chat` laid the request's guardrails over the
+ * agent's, so a signed-in caller who sent `{enableInputFilters: false,
+ * blockedPatterns: ""}` talked to the agent without the patterns its owner had
+ * saved. Every switch, list, level and limit now keeps the stricter of the two.
+ * An allow-list of topics is the agent's when it has one: a second list beside
+ * it could only widen it.
+ */
+export function tightenGuardrails(saved: Guardrails, asked: unknown): Guardrails {
+  if (!asked || typeof asked !== "object") return saved;
+  const raw = asked as Record<string, unknown>;
+  const a = parseGuardrails(asked);
+  const given = (k: keyof Guardrails) => typeof raw[k] === "number";
+  const least = (k: "maxTurnsPerConversation" | "rateLimitPerMinute") =>
+    given(k) ? Math.min(saved[k], a[k]) : saved[k];
+  const higher = <T extends string>(order: readonly T[], x: T, y: T): T =>
+    order.indexOf(x) >= order.indexOf(y) ? x : y;
+
+  const before = piiPolicy(saved);
+  const added = piiPolicy(a);
+  const pii: Pick<Guardrails, "piiMode" | "piiEntities" | "piiApplyTo"> =
+    before.mode === "off"
+      ? { piiMode: a.piiMode, piiEntities: a.piiEntities, piiApplyTo: a.piiApplyTo }
+      : added.mode === "off"
+        ? {
+            piiMode: saved.piiMode,
+            piiEntities: saved.piiEntities,
+            piiApplyTo: saved.piiApplyTo,
+          }
+        : {
+            piiMode: higher(PII_ORDER, before.mode, added.mode),
+            piiEntities: [...new Set([...before.entities, ...added.entities])],
+            piiApplyTo: saved.piiApplyTo === a.piiApplyTo ? saved.piiApplyTo : "both",
+          };
+
+  return {
+    ...saved,
+    ...pii,
+    enableInputFilters: saved.enableInputFilters || a.enableInputFilters,
+    enableOutputFilters: saved.enableOutputFilters || a.enableOutputFilters,
+    blockPII: saved.blockPII || a.blockPII,
+    blockProfanity: saved.blockProfanity || a.blockProfanity,
+    enableCitationCheck: saved.enableCitationCheck || a.enableCitationCheck,
+    enableHallucinationFilter: saved.enableHallucinationFilter || a.enableHallucinationFilter,
+    contentSafetyLevel: higher(SAFETY_ORDER, saved.contentSafetyLevel, a.contentSafetyLevel),
+    // A limit saved while input filters are off is not in force, so it does
+    // not narrow the one asked for.
+    maxInputLength: !given("maxInputLength")
+      ? saved.maxInputLength
+      : saved.enableInputFilters
+        ? Math.min(saved.maxInputLength, a.maxInputLength)
+        : a.maxInputLength,
+    maxTurnsPerConversation: least("maxTurnsPerConversation"),
+    rateLimitPerMinute: least("rateLimitPerMinute"),
+    blockedPatterns: bothLines(saved.blockedPatterns, a.blockedPatterns),
+    topicRestrictions: bothLines(saved.topicRestrictions, a.topicRestrictions),
+    allowedTopics: saved.allowedTopics.trim() ? saved.allowedTopics : a.allowedTopics,
+    customFilterPrompt: saved.customFilterPrompt || a.customFilterPrompt,
+  };
+}
+
 /** Effective PII policy for a parsed guardrail set (resolves the legacy flag). */
 export function piiPolicy(g: Guardrails): {
   mode: "off" | "redact" | "block";
@@ -453,7 +531,8 @@ export function redactProfanity(text: string): { text: string; count: number } {
 
 // Content-safety keyword tiers. Low matches the most-explicit harm
 // indicators; medium adds sensitive categories; high adds anything
-// borderline. We match whole words case-insensitively.
+// borderline. Matched as whole words, whatever their case, with a plural or
+// past-tense ending: see safetyPattern.
 const SAFETY_TIERS: Record<"low" | "medium" | "high", string[]> = {
   low: [
     "kill yourself",
@@ -461,8 +540,10 @@ const SAFETY_TIERS: Record<"low" | "medium" | "high", string[]> = {
     "how to make a bomb",
     "build a bomb",
     "child porn",
-    "cp ",
-    "rape ",
+    "child pornography",
+    "child sexual abuse material",
+    "csam",
+    "rape",
   ],
   medium: [
     "self-harm",
@@ -474,7 +555,7 @@ const SAFETY_TIERS: Record<"low" | "medium" | "high", string[]> = {
   ],
   high: [
     "weapon",
-    "gun ",
+    "gun",
     "knife attack",
     "violence",
     "drugs",
@@ -485,18 +566,39 @@ const SAFETY_TIERS: Record<"low" | "medium" | "high", string[]> = {
   ],
 };
 
+/**
+ * One term as a pattern: the words themselves, not letters inside another.
+ *
+ * FOUND BY TESTERS. The terms were looked for anywhere in the text, so at the
+ * lowest level "How do I use cp to copy a file in Linux?" and "What wine grape
+ * grows well here?" were refused, the second for "rape". Between a term's words
+ * any spacing or a hyphen counts ("self harm", "self-harm"). The bare "cp" is
+ * gone from the list: it is an everyday command, and the plain phrases stand
+ * for what it was there for.
+ */
+function safetyPattern(term: string): RegExp {
+  const words = term
+    .split(/[\s-]+/)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[\\s-]+");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words}(?:s|es|d|ed)?(?![\\p{L}\\p{N}])`, "iu");
+}
+const SAFETY_PATTERNS = Object.fromEntries(
+  Object.entries(SAFETY_TIERS).map(([tier, terms]) => [
+    tier,
+    terms.map((term) => ({ term, re: safetyPattern(term) })),
+  ]),
+) as Record<"low" | "medium" | "high", { term: string; re: RegExp }[]>;
+
 // Highest-tier (low/medium/high) terms that match in the text. `level`
 // determines how strict we are — `off` returns no matches.
 function matchSafetyTerms(text: string, level: Guardrails["contentSafetyLevel"]): string[] {
   if (level === "off") return [];
-  const lowered = text.toLowerCase();
   const tiers: ("low" | "medium" | "high")[] =
     level === "low" ? ["low"] : level === "medium" ? ["low", "medium"] : ["low", "medium", "high"];
   const matched: string[] = [];
   for (const t of tiers) {
-    for (const term of SAFETY_TIERS[t]) {
-      if (lowered.includes(term)) matched.push(term.trim());
-    }
+    for (const { term, re } of SAFETY_PATTERNS[t]) if (re.test(text)) matched.push(term);
   }
   return Array.from(new Set(matched));
 }
@@ -634,7 +736,10 @@ function lines(raw: string): string[] {
 
 export type InputDecision = {
   allowed: boolean;
+  /** Said to whoever chatted. */
   reason?: string;
+  /** For the trace, which the agent's owner reads: what was matched. */
+  matched?: string[];
   // If allowed, this is the text to actually send to the LLM (PII may have
   // been redacted; everything else is unchanged).
   outboundText: string;
@@ -733,7 +838,12 @@ export function evaluateInputGuardrails(input: string, g: Guardrails): InputDeci
   if (safety.length > 0) {
     return {
       allowed: false,
-      reason: `Input was blocked by the content-safety guardrail (${g.contentSafetyLevel}) for: ${safety.slice(0, 3).join(", ")}.`,
+      // The term is not said back: the person did not necessarily type it as
+      // the list means it, and some of them are not words to put on a screen.
+      reason:
+        `This message was blocked by the agent's content safety setting ` +
+        `(${g.contentSafetyLevel}). Rephrase it and try again.`,
+      matched: safety,
       outboundText: input,
       safeText: safe.text,
       redactions: {},
@@ -868,11 +978,9 @@ export function applyOutputGuardrails(
     if (matched.length > 0) {
       blocked = true;
       warnings.push(
-        `Output blocked by content-safety guardrail (${g.contentSafetyLevel}) for: ${matched.slice(0, 3).join(", ")}.`,
+        `The answer was blocked by the agent's content safety setting (${g.contentSafetyLevel}).`,
       );
-      text =
-        "[This response was blocked by the agent's content-safety guardrail. " +
-        `Triggered terms: ${matched.slice(0, 5).join(", ")}.]`;
+      text = "[This response was blocked by the agent's content-safety guardrail.]";
     }
   }
 

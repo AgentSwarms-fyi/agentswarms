@@ -59,7 +59,7 @@ describe("where the chat route keeps a copy", () => {
   const CHAT = readFileSync("src/routes/api/chat.ts", "utf8");
 
   it("sets the redactor from the turn's own guardrails, as soon as they are known", () => {
-    const at = CHAT.indexOf("const effectiveGuardrails: Guardrails = body.guardrails");
+    const at = CHAT.indexOf("const effectiveGuardrails: Guardrails = tightenGuardrails(");
     const set = CHAT.indexOf(
       "trace.redactAnswer = (text) => answerForRecords(text, effectiveGuardrails);",
     );
