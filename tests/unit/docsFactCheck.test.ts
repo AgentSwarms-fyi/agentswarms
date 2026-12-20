@@ -174,7 +174,10 @@ describe("the acknowledgements credit things that are actually here", () => {
 
 describe("the trust pages describe the software that exists", () => {
   const architecture = readFileSync("src/routes/architecture.tsx", "utf8");
-  const security = readFileSync("src/routes/security.tsx", "utf8");
+  // The page and the words on it, which live in a file of their own.
+  const security =
+    readFileSync("src/routes/security.tsx", "utf8") +
+    readFileSync("src/lib/securityPage.ts", "utf8");
   const licensePage = readFileSync("src/routes/license.tsx", "utf8");
 
   it("the connector count is the registry's length, everywhere it is claimed", async () => {

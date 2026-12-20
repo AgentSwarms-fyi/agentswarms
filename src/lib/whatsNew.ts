@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "security-page",
+    date: "2026-12-20",
+    title: "Security, followed step by step",
+    body: "The security page follows one request through every check to your data, shows which part is yours, your provider's and ours, and has a quarterly review to copy as a checklist.",
+    link: { to: "/security" },
+    cta: "Open the security page",
+  },
+  {
     id: "kb-large-documents",
     date: "2026-12-20",
     title: "Large documents, indexed while you work",

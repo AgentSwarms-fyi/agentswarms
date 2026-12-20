@@ -1,16 +1,28 @@
-// Public security posture page.
+// Public security page (redesigned 2026-12-20).
 //
-// Written for the people who sign, not the people who deploy: an enterprise
-// evaluation stalls on questions this page answers, and "read the source" is
-// not an answer a procurement reviewer accepts.
-//
-// EVERY CLAIM HERE IS ONE THE CODE ACTUALLY MAKES. If a control is not
-// implemented it is listed under "What we do not claim" rather than softened
-// into something that reads like it exists. A security page that overstates is
-// worse than none — it is the first thing a serious reviewer checks, and being
-// caught out on one line discredits the rest.
-import { createFileRoute } from "@tanstack/react-router";
+// One request is followed inward through every check, then the page says who
+// answers for what, how to keep reviewing it, what the software does in full,
+// and what it does not claim. The words are in src/lib/securityPage.ts, with
+// the rule they are written under: a claim here is one the code makes.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowRight, Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { ResponsibilityBoard } from "@/components/marketing/ResponsibilityBoard";
+import { ReviewLoop } from "@/components/marketing/ReviewLoop";
+import { SecurityPlan } from "@/components/marketing/SecurityPlan";
+import {
+  ARCHITECTURE,
+  BOUNDARIES,
+  CREDENTIALS,
+  GOVERNANCE,
+  ISOLATION,
+  JOURNEY,
+  NOT_CLAIMED,
+  type Item,
+} from "@/lib/securityPage";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/security")({
   head: () => ({
@@ -19,207 +31,249 @@ export const Route = createFileRoute("/security")({
       {
         name: "description",
         content:
-          "How AgentSwarms handles credentials, tenant isolation, auditing and data residency. Self-hosted: your infrastructure, your keys, your data.",
+          "How AgentSwarms protects your data, who answers for what between you, your infrastructure provider and AgentSwarms, and how to keep reviewing it. Self-hosted: your infrastructure, your keys, your data.",
       },
     ],
   }),
   component: SecurityPage,
 });
 
-type Item = { title: string; body: string };
-
-const ARCHITECTURE: Item[] = [
+const CONTROLS: { title: string; line: string; items: Item[] }[] = [
+  { title: "Architecture", line: "Where your data is, and who can reach it.", items: ARCHITECTURE },
   {
-    title: "Self-hosted by default",
-    body: "You run the container and you own the Supabase project. Application data, embeddings, traces and credentials live in your database, in the region you chose. There is no vendor-side copy and no call-home.",
+    title: "Credentials",
+    line: "What happens to the keys and tokens you paste in.",
+    items: CREDENTIALS,
   },
   {
-    title: "Your model keys",
-    body: "Model calls go directly from your deployment to the provider you configured, using your key. Prompts and completions are not proxied through us.",
+    title: "Isolation",
+    line: "How one account's data is kept away from another's.",
+    items: ISOLATION,
   },
-  {
-    title: "Data residency follows your infrastructure",
-    body: "Residency is whatever your Supabase region and your model provider's region are. Nothing else is involved.",
-  },
+  { title: "Governance", line: "What you can prove after the fact.", items: GOVERNANCE },
 ];
 
-const CREDENTIALS: Item[] = [
-  {
-    title: "Encrypted at rest, not just in the database",
-    body: "Warehouse credentials, SaaS tokens, provider API keys, MCP tokens and integration secrets are AES-256-GCM encrypted in application code before they reach the database, keyed from PROVIDER_CREDS_SECRET. The database stores ciphertext and a per-record IV.",
-  },
-  {
-    title: "Authenticated encryption",
-    body: "GCM is authenticated: a tampered ciphertext fails to decrypt rather than returning altered data. A fresh random 96-bit IV is generated per encryption, so identical secrets do not produce identical ciphertext.",
-  },
-  {
-    title: "Never returned to the browser",
-    body: "Connection listings deliberately exclude the encrypted field entirely. Secrets are decrypted server-side, at the point of use, and are not sent to any client.",
-  },
-  {
-    title: "Secret references",
-    body: "Configuration can hold {{secret:NAME}} pointers resolved per-user at read time, so a shared configuration never embeds the secret itself. A reference that cannot be resolved stops the call and names the secret — it is never silently replaced with an empty string, which would turn a credential problem into an unauthenticated request some APIs answer with a 200.",
-  },
-  {
-    title: "The key can be rotated without downtime",
-    body: "Every ciphertext carries a fingerprint of the key that wrote it, so the deployment can accept a previous key for decryption while writing everything new with the current one. Put the new secret in PROVIDER_CREDS_SECRET, the outgoing one in PROVIDER_CREDS_SECRET_OLD, restart, then run the re-encrypt sweep in Admin → IAM → Settings. Nothing breaks mid-rotation.",
-  },
-  {
-    title: "The fingerprint is not key material",
-    body: "The key id is a separately domain-separated hash, not a slice of the AES key, so showing it in a database row and in the admin UI reveals which key wrote a value and nothing more.",
-  },
-  {
-    title: "Re-encryption fails safe",
-    body: "The sweep is idempotent — values already on the current key are skipped — and a value that cannot be decrypted under any configured key is counted and reported, then left byte-identical. A wrong keyring costs an error message, not a credential. The sweep is instance-wide, so check the counts on the Settings card before running it.",
-  },
-];
-
-const ISOLATION: Item[] = [
-  {
-    title: "Row-level security",
-    body: "Tenant data is scoped by Postgres RLS policies on the owning user, enforced by the database rather than by application code.",
-  },
-  {
-    title: "Explicit scoping where RLS cannot apply",
-    body: "Background work — scheduled refreshes, syncs and swarm runs — executes with a service-role client, where RLS is off. Those paths pass an explicit owner filter, and the tool surface available to them is capped to a hard-coded allow-list of tools that honour it.",
-  },
-  {
-    title: "Shared data is masked in SQL, not in the UI",
-    body: "When a dataset is shared, row filters and column masks are applied by a SECURITY DEFINER database function. Masked columns are absent from the result, not hidden by the interface — so there is no view that returns them.",
-  },
-  {
-    title: "Read-only by construction",
-    body: "Every query path against a connected database is guarded to reject anything but SELECT/WITH/SHOW/DESCRIBE/EXPLAIN, and connectors are documented to use read-only credentials. Where the vendor supports it, read-only is also asserted at the server.",
-  },
-];
-
-const GOVERNANCE: Item[] = [
-  {
-    title: "Tamper-evident audit trail",
-    body: "Governed actions are written by database triggers into a hash-chained audit log — each row's hash covers the previous one, so a removed or edited entry breaks the chain. The chain can be verified independently of the database that produced it.",
-  },
-  {
-    title: "Retention and archive",
-    body: "Audit events have a configurable retention window with NDJSON archive export. Execution traces and swarm runs have their own retention setting, purged in bounded batches.",
-  },
-  {
-    title: "IAM, groups and model rules",
-    body: "Resources are shared through group grants with row filters and column masks. Which models an account may call is governed by allow-list rules.",
-  },
-  {
-    title: "Budgets and full traces",
-    body: "Every model call is recorded with user, model, token counts and cost. Monthly caps can be set per user and per group.",
-  },
-  {
-    title: "SAML SSO",
-    body: "Enterprise single sign-on is supported via your identity provider.",
-  },
-];
-
-const NOT_CLAIMED: Item[] = [
-  {
-    title: "No third-party certification",
-    body: "AgentSwarms is not SOC 2, ISO 27001 or HIPAA certified. Because you self-host, the certified boundary in your architecture is your own infrastructure and your Supabase project — the compliance posture of the deployment is yours to assert, and we do not claim it for you.",
-  },
-  {
-    title: "No penetration-test report",
-    body: "There is no third-party penetration test to share. The source is available for your own review, which for many buyers is a stronger position than a summary letter.",
-  },
-  {
-    title: "By default the master key lives in your environment",
-    body: "Unless you configure an external key provider, PROVIDER_CREDS_SECRET is an environment variable you set and back up. HashiCorp Vault Transit, AWS KMS, Azure Key Vault (or an Azure Managed HSM), Google Cloud KMS and OCI Vault are built: the data key is wrapped by a key that never leaves them, and the app holds a permission to unwrap it. AWS KMS, Azure Key Vault, Cloud KMS and OCI Vault have been tested against emulators, not yet a real cloud account. Rotation is supported and operator-initiated: the app never rotates on a schedule by itself.",
-  },
-  {
-    title: "Customer keys cover credentials, not yet data",
-    body: "Every user's stored credentials are under their own key, and a customer key, held by the app or in the customer's own KMS, wraps the keys of the users and groups assigned to it: erasing or revoking it leaves only their credentials unreadable. Chat history, knowledge-base documents and lakehouse files are encrypted by their storage, under your keys, not yet per customer; that design is written, not built. Erasing a key in the app does not reach database backups taken before it; a customer key deleted in the customer's own KMS does.",
-  },
-  {
-    title: "Encryption at rest is not end-to-end",
-    body: "The server decrypts credentials in order to use them, so a compromised server process can read them in memory. Encryption at rest protects a stolen database dump; it is not a defence against code running on your own host.",
-  },
-  {
-    title: "Hardware-backed keys only through a provider",
-    body: "With the env provider the key is derived in software from an environment variable. With AWS KMS it is kept in the KMS HSMs, or in your own CloudHSM cluster or external key manager through a custom key store. With Azure, an RSA-HSM key is kept in a Premium vault's HSMs, and any key in a Managed HSM in your own single-tenant pool. The app does not talk to an HSM directly (no PKCS#11 or KMIP), and there is no secure-enclave path.",
-  },
-];
-
-function Section({ title, blurb, items }: { title: string; blurb?: string; items: Item[] }) {
+function Band({ id, ground, children }: { id: string; ground?: string; children: ReactNode }) {
   return (
-    <section className="mt-14">
-      <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
-      {blurb && <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{blurb}</p>}
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        {items.map((i) => (
-          <div key={i.title} className="rounded-xl bg-card p-5 ring-1 ring-border">
-            <h3 className="text-sm font-semibold text-foreground">{i.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{i.body}</p>
-          </div>
-        ))}
-      </div>
+    <section id={id} className={cn("relative scroll-mt-16 py-20 sm:py-28", ground)}>
+      <div className="relative mx-auto max-w-7xl px-6 sm:px-10">{children}</div>
     </section>
+  );
+}
+
+function BandTitle({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="max-w-3xl">
+      <h2 className="text-balance font-display text-3xl font-semibold tracking-[-0.025em] sm:text-[2.75rem] sm:leading-[1.08]">
+        {title}
+      </h2>
+      <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
+/** The six doors, one at a time, with the plan beside them following along. */
+function Journey() {
+  const [active, setActive] = useState(0);
+  const steps = useRef<(HTMLLIElement | null)[]>([]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    // A step is the current one while it crosses the middle of the window.
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.step));
+        }
+      },
+      { rootMargin: "-48% 0px -48% 0px" },
+    );
+    for (const el of steps.current) if (el) seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+
+  return (
+    <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-20">
+      <div className="hidden lg:block">
+        <div className="sec-paper sticky top-[max(5rem,calc(50vh-18rem))]">
+          <SecurityPlan active={active} className="w-full max-w-[38rem]" />
+        </div>
+      </div>
+      <ol className="lg:py-[14vh]">
+        {JOURNEY.map((s, i) => (
+          <li
+            key={s.title}
+            data-step={i}
+            ref={(el) => {
+              steps.current[i] = el;
+            }}
+            className={cn(
+              "flex flex-col justify-center border-t border-border py-10 first:border-t-0 lg:min-h-[52vh] lg:border-t-0 lg:py-0",
+            )}
+          >
+            <p
+              className={cn(
+                "text-sm font-semibold transition-colors duration-500",
+                i === active ? "lg:text-primary" : "lg:text-muted-foreground",
+                "text-primary",
+              )}
+            >
+              {i + 1} of {JOURNEY.length}: {BOUNDARIES[s.ring]}
+            </p>
+            <h3 className="mt-3 text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              {s.title}
+            </h3>
+            <p className="mt-3 max-w-xl text-lg leading-relaxed text-muted-foreground">{s.body}</p>
+            <p className="mt-5 max-w-xl overflow-x-auto rounded-lg border border-border bg-card px-4 py-3 font-mono text-[13px] leading-relaxed">
+              {s.proof}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
 function SecurityPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-5xl px-6 py-16">
-        <h1 className="mt-6 font-display text-4xl font-semibold tracking-tight text-foreground">
-          Security
-        </h1>
-        <p className="mt-3 max-w-3xl text-base leading-relaxed text-muted-foreground">
-          AgentSwarms is self-hosted. The short version of our security model is that we are not in
-          the path: your data stays in your Supabase project, your prompts go straight to the model
-          provider you chose with the key you supplied, and there is no vendor-side copy of
-          anything. What follows is what the software does about the parts you cannot see.
-        </p>
+    <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
+      {/* No box of its own, so the bar still sticks to the page; it lends the
+          bar the dark ground's colours. */}
+      <div className="landing-band-ink sec-bar contents">
+        <SiteHeader />
+      </div>
+      <main>
+        {/* One dark ground for the opening and the walk inward, so the plan
+            in the first screen is the plan the steps then follow. */}
+        <div className="landing-band-ink relative -mt-[4.1rem] overflow-x-clip pt-[4.1rem]">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-12 pt-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:pt-10">
+            <div>
+              <p className="font-semibold text-primary">Security first</p>
+              <h1 className="mt-4 text-balance font-display text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl">
+                Built so you do not have to take our word for it.
+              </h1>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                AgentSwarms runs on your infrastructure, under your keys, and no copy of your data
+                comes to us. Six checks stand between a request and that data, each one inside the
+                last.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg">
+                  <a href="#responsibility">
+                    Who answers for what
+                    <ArrowDown aria-hidden />
+                  </a>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="bg-transparent">
+                  <a href="#limits">What we do not claim</a>
+                </Button>
+              </div>
+            </div>
+            <div className="sec-paper mx-auto w-full max-w-[34rem] lg:-my-6 lg:-mr-12 lg:ml-0 lg:w-[calc(100%+3rem)] lg:max-w-none xl:-mr-24 xl:w-[calc(100%+6rem)]">
+              <SecurityPlan className="w-full" />
+            </div>
+          </div>
+          <Band id="inside">
+            <BandTitle title="Follow one question all the way in">
+              Somebody opens a dashboard and asks an agent about last month. This is what happens to
+              that request, in order, and what you would see if you looked.
+            </BandTitle>
+            <Journey />
+          </Band>
+        </div>
 
-        <Section
-          title="Architecture"
-          blurb="Where your data is, and who can reach it."
-          items={ARCHITECTURE}
-        />
-        <Section
-          title="Credential handling"
-          blurb="What happens to the keys and tokens you paste in."
-          items={CREDENTIALS}
-        />
-        <Section
-          title="Tenant isolation"
-          blurb="How one account's data is kept away from another's."
-          items={ISOLATION}
-        />
-        <Section
-          title="Governance and auditability"
-          blurb="What you can prove after the fact."
-          items={GOVERNANCE}
-        />
-        <Section
-          title="What we do not claim"
-          blurb="The gaps, stated plainly. A security page that overstates is worse than none — this section is here so your reviewer finds the limits from us rather than from a surprise."
-          items={NOT_CLAIMED}
-        />
+        <Band id="responsibility" ground="landing-band-plain">
+          <BandTitle title="Security is shared between three of us">
+            You, the provider your servers run on, and AgentSwarms each answer for a part of it. The
+            line moves with how you host. Choose, and watch what changes hands, and what stays with
+            you whatever you buy.
+          </BandTitle>
+          <ResponsibilityBoard />
+        </Band>
 
-        <section className="mt-14 rounded-xl bg-card p-6 ring-1 ring-border">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
-            Reporting a vulnerability
-          </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            Please report suspected vulnerabilities privately rather than opening a public issue.
-            Use GitHub&rsquo;s private security advisory on the repository, or the security contact
-            in <span className="font-mono text-xs">SECURITY.md</span>. Tell us what you did, what
-            you expected and what happened; a proof of concept helps. We will acknowledge, keep you
-            updated while we investigate, and credit you when a fix ships unless you would rather we
-            did not.
-          </p>
-        </section>
+        <Band id="review" ground="landing-band-tint">
+          <BandTitle title="Secure is something you keep doing">
+            People join, data grows, and attackers learn. Review your deployment against your
+            provider&rsquo;s Well-Architected Framework, its security pillar first, on a date in the
+            calendar and not after an incident. Learn, assess, improve, and go round again.
+          </BandTitle>
+          <ReviewLoop />
+        </Band>
 
-        <p className="mt-10 text-xs text-muted-foreground">
-          Self-hosting means most of these controls are ones you operate rather than ones we run for
-          you. Deployment guidance, including the environment variables referenced here, is in{" "}
-          <span className="font-mono">docs/DEPLOYMENT.md</span>.
-        </p>
+        <Band id="controls" ground="landing-band-plain">
+          <BandTitle title="What the software does, in full">
+            For the reviewer with a questionnaire. Each line here is something the code does today,
+            and the source is there to check it against.
+          </BandTitle>
+          <div className="mt-12">
+            {CONTROLS.map((g) => (
+              <section
+                key={g.title}
+                className="grid gap-x-12 gap-y-6 border-t border-foreground/20 py-10 lg:grid-cols-[14rem_minmax(0,1fr)]"
+              >
+                <div className="self-start lg:sticky lg:top-24">
+                  <h3 className="font-display text-2xl font-semibold tracking-tight">{g.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{g.line}</p>
+                </div>
+                <dl className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
+                  {g.items.map((i) => (
+                    <div key={i.title}>
+                      <dt className="font-semibold">{i.title}</dt>
+                      <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                        {i.body}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
+        </Band>
+
+        <Band id="limits">
+          <BandTitle title="What we do not claim">
+            You should learn the limits from us and not from a surprise. A security page that
+            overstates one thing is worth nothing on the rest.
+          </BandTitle>
+          <dl className="landing-panel mt-12 grid gap-x-12 gap-y-9 p-6 sm:grid-cols-2 sm:p-10">
+            {NOT_CLAIMED.map((i) => (
+              <div key={i.title}>
+                <dt className="font-semibold">{i.title}</dt>
+                <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{i.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </Band>
+
+        <Band id="report" ground="landing-cta">
+          <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <BandTitle title="Found something? Tell us first.">
+              Please write to us in private and not in a public issue. Say what you did, what you
+              expected and what happened; a small proof of concept helps. We acknowledge it, keep
+              you informed while we look, and credit you when the fix ships, unless you would rather
+              we did not.
+            </BandTitle>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild size="lg" className="bg-white text-slate-900 hover:bg-white/90">
+                <a href="mailto:hello@agentswarms.fyi?subject=Security%20report">
+                  <Mail aria-hidden />
+                  Report a vulnerability
+                </a>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-white/50 bg-transparent text-white hover:bg-white/10 hover:text-white"
+              >
+                <Link to="/docs/keys">
+                  How the keys work
+                  <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </Band>
       </main>
       <SiteFooter />
     </div>

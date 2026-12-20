@@ -782,6 +782,198 @@ html {
     0 28px 70px -30px rgb(0 0 0 / 0.7);
 }
 
+/* The security page's floor plan (SecurityPlan.tsx): six walls with a door
+   each, the route through them, and the request walking it. Colours come from
+   the band it stands on. */
+/* The page's header, dark over every section: at the shared bar's 80% a light
+   section behind it turned it grey. */
+.sec-bar > nav {
+  background: color-mix(in oklch, var(--background) 94%, transparent);
+}
+.sec-plan {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.sec-floor {
+  fill: color-mix(in oklch, var(--primary) 3%, transparent);
+  transition: fill 600ms ease;
+}
+.sec-floor[data-lit] {
+  fill: color-mix(in oklch, var(--primary) 6%, transparent);
+}
+.sec-wall {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 34%, transparent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition:
+    stroke 500ms ease,
+    stroke-width 500ms ease;
+}
+.sec-wall[data-passed] {
+  stroke: color-mix(in oklch, var(--primary) 62%, transparent);
+}
+.sec-ring[data-here] .sec-wall {
+  stroke: var(--primary);
+  stroke-width: 4;
+}
+.sec-name {
+  fill: var(--muted-foreground);
+  font-size: 12.5px;
+  transition: fill 500ms ease;
+}
+.sec-wall[data-walked] {
+  animation: sec-pass 18s linear infinite;
+}
+.sec-ring[data-here] .sec-name {
+  fill: var(--foreground);
+  font-weight: 650;
+}
+.sec-route {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 900ms cubic-bezier(0.5, 0, 0.2, 1),
+    opacity 200ms ease;
+}
+.sec-route[data-on] {
+  stroke-dashoffset: 0;
+  opacity: 0.75;
+}
+.sec-core {
+  fill: var(--primary);
+}
+.sec-core-name {
+  fill: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sec-packet,
+.sec-stand {
+  fill: var(--foreground);
+  stroke: var(--primary);
+  stroke-width: 3;
+}
+.sec-packet {
+  offset-rotate: 0deg;
+  offset-distance: 100%;
+  animation: sec-walk 18s linear infinite backwards;
+}
+.sec-trail {
+  fill: var(--primary);
+  stroke: none;
+}
+/* Drafting paper under the plan, reaching past it and fading out. */
+.sec-paper {
+  position: relative;
+}
+.sec-paper[class*="sticky"] {
+  position: sticky;
+}
+.sec-paper::before {
+  content: "";
+  position: absolute;
+  inset: -9%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side, oklch(0.62 0.12 195 / 0.2), transparent 78%),
+    linear-gradient(oklch(1 0 0 / 0.05) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, oklch(1 0 0 / 0.05) 1px, transparent 1px) 0 0 / 28px 28px;
+  -webkit-mask-image: radial-gradient(farthest-side, black 82%, transparent);
+  mask-image: radial-gradient(farthest-side, black 82%, transparent);
+}
+.sec-ping {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  opacity: 0;
+  animation: sec-ping 1.8s ease-out 2;
+}
+@keyframes sec-walk {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  90% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  96%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+@keyframes sec-pass {
+  0% {
+    stroke: var(--foreground);
+    stroke-width: 5;
+  }
+  9% {
+    stroke: var(--primary);
+    stroke-width: 2.5;
+  }
+  40%,
+  100% {
+    stroke: color-mix(in oklch, var(--foreground) 34%, transparent);
+    stroke-width: 2;
+  }
+}
+@keyframes sec-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(4.5);
+    opacity: 0;
+  }
+}
+.sec-arc {
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.4;
+  transition: opacity 300ms ease;
+}
+.sec-arc-on {
+  opacity: 1;
+  stroke-width: 4;
+}
+@media (max-width: 639px) {
+  /* Too small to read on a phone; the steps below name every wall. */
+  .sec-name {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sec-packet,
+  .sec-wall,
+  .sec-ping {
+    animation: none;
+  }
+  .sec-packet {
+    display: none;
+  }
+  .sec-route,
+  .sec-wall,
+  .sec-floor,
+  .sec-name {
+    transition: none;
+  }
+}
+
 /* A Word report in Agent Chat's document preview (DocPreviewDialog): the
    converter's plain HTML set as a page, since the app's base styles reset
    headings, lists and tables to bare text. */

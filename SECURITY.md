@@ -312,7 +312,44 @@ is what is persisted to traces — the raw value is not written to
 
 ## Deployment responsibilities
 
-These are yours, not the application's:
+Security here is shared between three parties: **you**, who run the
+deployment; the **infrastructure provider** your servers run on; and
+**AgentSwarms**, who write the software. Where one of the three leaves its part
+out, the other two do not cover for it.
+
+| Control    | You                                                                             | Your infrastructure provider                       | AgentSwarms                                                  |
+| ---------- | ------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| Encryption | Hold the master key, or keep it in your own key service                         | Encrypts the disks, the database and the buckets   | Encrypts every stored credential before the database sees it |
+| Identity   | Say who joins and who leaves; ask for a second factor in your identity provider | Guards the accounts and roles that run the servers | Checks each request against that person's own rights         |
+| Updates    | Install them                                                                    | Patches what it manages for you                    | Publishes the fix and says what to do about it               |
+| Records    | Read them, act on them, and decide how long they stay                           | Logs what happens to the infrastructure            | Writes an audit trail that shows if it was touched           |
+| Recovery   | Decide how much you could lose, and practise restoring                          | Keeps the snapshots and the standby you pay for    | Ships the backup and the way back, and documents both        |
+
+How much the provider takes on depends on what you buy. On your own servers you
+are the provider. On rented machines it answers for the building, the hardware
+and the virtualisation; with a managed database and containers, as the
+[AWS deployments](./docs/deploy/AWS.md) build, also for patching those. Access,
+keys, data, updates and recovery stay yours in every case.
+
+**Review it on a calendar.** A deployment that was secure the day it was
+installed does not stay so by itself: people join, data grows, attackers learn.
+Every quarter, and after anything big, hold it against your provider's
+Well-Architected Framework
+([AWS](https://aws.amazon.com/architecture/well-architected/),
+[Azure](https://learn.microsoft.com/azure/well-architected/),
+[Google Cloud](https://cloud.google.com/architecture/framework)), its security
+pillar first:
+
+1. **Learn:** what changed in the software, in your use of it, and in the framework.
+2. **Assess:** run the review, the preflight and the audit chain's check, go
+   through access and keys, and restore a backup into an empty place.
+3. **Improve:** the highest risk first, each with a name and a date.
+4. **Continue:** record what was found and what was accepted, book the next
+   review, and start again.
+
+The app's `/security` page has the same as a checklist to copy.
+
+These in particular are yours, not the application's:
 
 - **`SUPABASE_SERVICE_ROLE_KEY` bypasses Row Level Security.** Never expose it
   to client code. Anything without a `VITE_` prefix stays server-side by design.
@@ -349,13 +386,13 @@ naming `pillow` 12.3.0 and `cairosvg` 2.9.0 although `docgen-service` has pinned
 names with the file; `gh api repos/<owner>/<repo>/dependency-graph/sbom` shows
 what the graph holds.
 
-| Override                                                                                | Why it is safe                                                                                                                                                                                                                                                                                                          |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `minimatch` `^11.0.3`, under `@typescript-eslint/typescript-estree` only               | ESLint's parser. Every release of it two weeks old still asks for `minimatch ^10.2.2`, inside GHSA-g3hv-75wg-m249's range. It matches this repository's own `tsconfig` patterns; `npm run lint` parses the whole repository with 11.0.3. A dev dependency: the app image does not carry it.          |
-| `glob` `^14.0.3`, under `react-email` only                                              | `react-email` moves to `glob` 14 only in releases under two weeks old. Only its command-line tool loads `glob`, and the app never runs that tool: it renders mail through `@react-email/components`.                                                                                                 |
-| `image-size` `^2.0.4`                                                                   | pptxgenjs lists it, but its built code never loads it.                                                                                                                                                                                                                                                                  |
-| `katex` `^0.18.2`                                                                       | mermaid asks for 0.16, which has the advisories. A diagram with math is rendered and checked in the app.                                                                                                                                                                                                                |
-| `argparse` `^2.0.1`, under `mammoth` only                                               | Only mammoth's command-line tool uses it, and the app never runs that tool.                                                                                                                                                                                                                                             |
+| Override                                                                 | Why it is safe                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `minimatch` `^11.0.3`, under `@typescript-eslint/typescript-estree` only | ESLint's parser. Every release of it two weeks old still asks for `minimatch ^10.2.2`, inside GHSA-g3hv-75wg-m249's range. It matches this repository's own `tsconfig` patterns; `npm run lint` parses the whole repository with 11.0.3. A dev dependency: the app image does not carry it. |
+| `glob` `^14.0.3`, under `react-email` only                               | `react-email` moves to `glob` 14 only in releases under two weeks old. Only its command-line tool loads `glob`, and the app never runs that tool: it renders mail through `@react-email/components`.                                                                                        |
+| `image-size` `^2.0.4`                                                    | pptxgenjs lists it, but its built code never loads it.                                                                                                                                                                                                                                      |
+| `katex` `^0.18.2`                                                        | mermaid asks for 0.16, which has the advisories. A diagram with math is rendered and checked in the app.                                                                                                                                                                                    |
+| `argparse` `^2.0.1`, under `mammoth` only                                | Only mammoth's command-line tool uses it, and the app never runs that tool.                                                                                                                                                                                                                 |
 
 **Code the browser runs comes from the app.** The PDF and DOCX readers used to be
 imported from esm.sh and jsdelivr at upload time, at versions the lockfile did
