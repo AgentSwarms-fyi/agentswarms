@@ -138,7 +138,9 @@ function DashboardDoc() {
         swarm scheduler, the pipeline run, the data monitor — and each chip links to the page that
         can fix it. A check that could not be read is a chip of its own (&ldquo;? sources not
         syncing — could not be read&rdquo;), never a zero: the sentence says &ldquo;Everything is
-        running&rdquo; only when every check answered and none found anything.
+        running&rdquo; only when every check answered and none found anything. Hold the pointer over
+        that chip to see why in plain words — for example, that the feature is not set up on this
+        server yet, or that the server could not be reached.
       </P>
       <Table
         headers={["Chip", "Where it comes from", "Where it takes you"]}

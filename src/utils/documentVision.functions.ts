@@ -6,6 +6,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { PAGES_PER_REQUEST } from "@/lib/documentVision";
 import { callerFailure } from "@/utils/callerLookup.server";
+import { kbErrorText } from "@/lib/kbErrorText";
 
 type Fail = { ok: false; error: string };
 
@@ -54,7 +55,13 @@ export const documentVisionExtract = createServerFn({ method: "POST" })
         });
         return { ok: true, ...res };
       } catch (e) {
-        return { ok: false, error: (e as Error).message };
+        // The vision model's own answer is for the server log; the dialog
+        // gets words, and the app's own refusals (a page cap) are kept.
+        console.error("documentVisionExtract: reading the pages failed:", e);
+        return {
+          ok: false,
+          error: kbErrorText(e, "Its pages could not be read. Try again in a moment."),
+        };
       }
     },
   );

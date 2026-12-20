@@ -12,7 +12,30 @@ import { toast } from "sonner";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import { publicConfig } from "@/lib/publicConfig";
 import { loginGate } from "@/lib/loginGate";
-import { signedOutMessage, takeSignedOutBecause } from "@/lib/endedSession";
+import { signedOutMessage, takeSignedOutBecause, takeSignedOutEmail } from "@/lib/endedSession";
+import {
+  DEACTIVATED_SIGN_IN_MESSAGE,
+  deletedAccountMessage,
+  deletedAccountNotice,
+  isBannedSignIn,
+  isWrongCredentials,
+  signedOutDeletedMessage,
+} from "@/lib/deletedAccount";
+
+const INVITE_ONLY_MESSAGE =
+  "This instance is invite-only. Ask your administrator for an invitation.";
+
+/**
+ * Is public sign-up on? Asked before a sign-up and again when one fails
+ * (src/routes/api/auth/signup-open.ts). An answer that cannot be had counts
+ * as on: the page tries, and the database decides.
+ */
+async function publicSignupOpen(): Promise<boolean> {
+  return fetch("/api/auth/signup-open")
+    .then((r) => (r.ok ? (r.json() as Promise<{ open?: boolean }>) : { open: true }))
+    .then((j) => j.open !== false)
+    .catch(() => true);
+}
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -102,6 +125,15 @@ function LoginPage() {
   useEffect(() => {
     const reason = takeSignedOutBecause();
     if (reason) setSignedOutNotice(signedOutMessage(reason));
+    // A session that ended, or an account banned, may be a deleted account:
+    // Auth answers those the same way. Ask, and say so when it was, with the
+    // date until which an administrator can still recover it.
+    const lastEmail = takeSignedOutEmail();
+    if (reason && reason !== "password_changed" && lastEmail) {
+      void deletedAccountNotice(lastEmail).then((notice) => {
+        if (notice) setSignedOutNotice(signedOutDeletedMessage(notice));
+      });
+    }
     // Single sign-on and Google/Apple come back here with the refusal in the
     // address when sign-in was refused, such as no free seat on the licence
     // (the licensing hook's own sentence). It used to be dropped unread.
@@ -182,11 +214,21 @@ function LoginPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
-        // Seat licensing: say so before an account is made that could not
-        // sign in. The answer is yes or no only.
-        const joinable = await fetch("/api/license/joinable")
-          .then((r) => (r.ok ? (r.json() as Promise<{ joinable?: boolean }>) : { joinable: true }))
-          .catch(() => ({ joinable: true }));
+        // Say so before an account is made that could not be made, or could
+        // not sign in: public sign-up off (invite-only), or no free seat. Each
+        // answer is yes or no only.
+        const [open, joinable] = await Promise.all([
+          publicSignupOpen(),
+          fetch("/api/license/joinable")
+            .then((r) =>
+              r.ok ? (r.json() as Promise<{ joinable?: boolean }>) : { joinable: true },
+            )
+            .catch(() => ({ joinable: true })),
+        ]);
+        if (!open) {
+          toast.error(INVITE_ONLY_MESSAGE);
+          return;
+        }
         if (joinable.joinable === false) {
           toast.error(
             "There is no free seat here for a new account. Ask the administrator to add one to the licence.",
@@ -207,6 +249,8 @@ function LoginPage() {
           description: "Click the link in the email and you'll be signed in automatically.",
         });
       } else if (mode === "signin") {
+        // A notice from an earlier attempt is about that attempt.
+        setSignedOutNotice(null);
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         leaving.current = true;
@@ -225,11 +269,32 @@ function LoginPage() {
         setMode("signin");
       }
     } catch (err) {
+      // A deleted account has no password left to be wrong about: say it was
+      // deleted, for as long as the admin's window lasts
+      // (src/lib/deletedAccount.ts), instead of "Invalid login credentials".
+      //
+      // A deleted account that can still be recovered is banned, and Auth
+      // answers "User is banned" for any password, before checking it.
+      const notice =
+        mode === "signin" && (isWrongCredentials(err) || isBannedSignIn(err))
+          ? await deletedAccountNotice(email)
+          : null;
+      if (notice) {
+        setSignedOutNotice(deletedAccountMessage(notice));
+        return;
+      }
       let msg = err instanceof Error ? err.message : "Authentication failed";
+      if (mode === "signin" && isBannedSignIn(err)) msg = DEACTIVATED_SIGN_IN_MESSAGE;
       // The IAM signup trigger raises "signups_disabled" when the instance is
-      // invite-only; Supabase surfaces it as a generic database error.
-      if (/signups_disabled|Database error saving new user/i.test(msg)) {
-        msg = "This instance is invite-only. Ask your administrator for an invitation.";
+      // invite-only. Auth reports it as a generic error, and since the policy
+      // is checked at commit (20270103000000) as "Unexpected failure", so a
+      // failed sign-up asks whether sign-up is still on (it may have been
+      // turned off since the check above).
+      if (
+        /signups_disabled|Database error saving new user/i.test(msg) ||
+        (mode === "signup" && !(await publicSignupOpen()))
+      ) {
+        msg = INVITE_ONLY_MESSAGE;
       }
       toast.error(msg);
     } finally {

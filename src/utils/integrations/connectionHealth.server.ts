@@ -25,6 +25,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
 import type { SaasConfig } from "@/utils/saas/types";
+import { withoutDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MAX_CHECKS_PER_PASS = 10;
 const CONCURRENCY = 3;
@@ -202,7 +203,8 @@ async function checkKind(kind: Kind, interval: number, force: boolean, onlyUserI
     return 0;
   }
 
-  const due = (rows ?? [])
+  // A deleted account's connections are not tested on its behalf.
+  const due = (await withoutDeletedOwners(rows))
     .map((r) => {
       const at = (r as ConnRow).last_tested_at;
       const checkedAt = at ? new Date(at).getTime() : 0;

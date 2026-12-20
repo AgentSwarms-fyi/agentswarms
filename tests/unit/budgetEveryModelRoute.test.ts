@@ -217,7 +217,10 @@ describe("no route spends without asking the budget", () => {
     for (const [f, read] of [
       ["src/routes/_authenticated/etl.tsx", /throw new Error\(out\.error \?\?/],
       ["src/routes/_authenticated/lakehouse.tsx", /throw new Error\(out\.error \?\?/],
-      ["src/components/knowledge/KnowledgeGraphTab.tsx", /toast\.error\(json\.error \|\|/],
+      [
+        "src/components/knowledge/KnowledgeGraphTab.tsx",
+        /json\.error \? kbErrorText\(json\.error\)/,
+      ],
     ] as const) {
       expect(readFileSync(f, "utf8"), f).toMatch(read);
     }

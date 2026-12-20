@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isObjectKindId, type ObjectEntry, type ObjectKindId } from "@/lib/objectKinds";
+import { userErrorMessage } from "@/lib/userError";
 import { listLakehouseTablesForUser } from "@/utils/lakehouse/tables.server";
 import { indexExtrasFor, SEALED_NAMES } from "@/utils/objectSearch/extras.server";
 import {
@@ -40,7 +41,9 @@ export const objectIndex = createServerFn({ method: "POST" })
       );
       return { ok: true, ...index };
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "Search could not load" };
+      // The database's text is for the server log; the page gets words.
+      console.error("objectIndex failed:", e);
+      return { ok: false, error: userErrorMessage(e, "Try again in a moment.") };
     }
   });
 

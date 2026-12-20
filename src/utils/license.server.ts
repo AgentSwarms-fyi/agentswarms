@@ -345,11 +345,18 @@ async function decide(userId: string): Promise<Allowed> {
     return { ok: true };
   }
   const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
-  if (u.user?.banned_until && Date.parse(u.user.banned_until) > Date.now())
+  if (u.user?.banned_until && Date.parse(u.user.banned_until) > Date.now()) {
+    // A deleted account is held by the same ban (accountDeletion.server.ts):
+    // say which, since "reactivated" is not what brings it back.
+    const { isDeletedOwner } = await import("@/utils/accountDeletion.server");
+    const deleted = await isDeletedOwner(userId).catch(() => false);
     return {
       ok: false,
-      error: "This key's owner has been deactivated. The key works again if they are reactivated.",
+      error: deleted
+        ? "This key's owner account has been deleted. The key works again if an administrator recovers the account."
+        : "This key's owner has been deactivated. The key works again if they are reactivated.",
     };
+  }
   if (userId === view.rootUserId) return { ok: true };
   const s = view.status;
   if (s.state === "grace") return { ok: true };

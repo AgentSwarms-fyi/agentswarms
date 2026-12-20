@@ -10,6 +10,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { feedTriggerOf, nextFeedCheckAt, type FeedNote } from "@/lib/workflowFeeds";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MISSING_COLUMN = /feed_trigger|schema cache|does not exist/i;
 const PER_SWEEP = 20;
@@ -72,7 +73,7 @@ export async function processFeedTriggeredWorkflows(force = false): Promise<numb
     .limit(PER_SWEEP);
   if (!force)
     query = query.or(`feed_next_check_at.is.null,feed_next_check_at.lte.${now.toISOString()}`);
-  const { data: due, error } = await query;
+  const { data: due, error } = await notDeletedOwners(query, await deletedOwnerIds());
   if (error) {
     if (!MISSING_COLUMN.test(error.message) && !warned) {
       warned = true;

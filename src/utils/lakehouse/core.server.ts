@@ -36,7 +36,9 @@ import {
   callsVolatileFunction,
   qualifiedRefs,
   READ_STATEMENT_HEAD,
+  sqlTextProblem,
   stripComments,
+  tableReadRefusal,
   tableRefs,
   writeSubSelect,
 } from "@/utils/lakehouse/sqlRefs";
@@ -721,6 +723,33 @@ export function stripSqlComments(sql: string): string {
   return stripComments(sql).trim();
 }
 
+/**
+ * Refuse text that the ENGINE reads as more than one statement, on the
+ * connection that is about to run it.
+ *
+ * Every check before this one reads the SQL as text, and the E'' report showed
+ * what that costs when a text reader and the engine disagree about where a
+ * string ends: `SELECT E'\''; <a second statement> --'` looked like one
+ * statement to every guard and ran as two, and the second one had passed no
+ * check at all. The text readers now follow the engine's rules
+ * (src/lib/sqlLexer.ts), and this asks the engine itself, so a disagreement
+ * that remains can make a statement fail, never run something unchecked.
+ *
+ * A text the parser cannot read fails here with the parser's own message;
+ * running it would have failed the same way before anything ran.
+ */
+export async function assertOneStatement(c: DuckDBConnection, sql: string): Promise<void> {
+  let count: number;
+  try {
+    count = (await c.extractStatements(sql)).count;
+  } catch (e) {
+    const err = e instanceof Error ? e : new Error(String(e));
+    err.message = err.message.replace(/^Failed to extract statements:\s*/, "");
+    throw err;
+  }
+  if (count !== 1) throw new Error("One statement per request — split multi-statement SQL");
+}
+
 function unquote(ident: string): string {
   return ident.startsWith('"') ? ident.slice(1, -1) : ident.toLowerCase();
 }
@@ -750,6 +779,11 @@ function refuseUnopenableName(verb: string, schema: string, ident: string): void
  * refusal is the default, allowance is the exception.
  */
 export function classifyStatement(rawSql: string): Classified {
+  // Read with the engine's own quoting rules first (sqlLexer.ts). Text that
+  // cannot be read to the end — a string or comment that never closes — is
+  // refused: no check below could know where its code starts again.
+  const problem = sqlTextProblem(rawSql);
+  if (problem) throw new Error(`This SQL has ${problem}, so it was not run`);
   const sql = stripSqlComments(rawSql).replace(/;\s*$/, "");
   if (!sql) throw new Error("Empty statement");
   // FOUND BUILDING SHEETS. This read the raw text, so a ";" inside a string
@@ -847,7 +881,13 @@ export function classifyStatement(rawSql: string): Classified {
 
 // ── SELECT reference extraction (AST, not regex) ────────────────────────────
 
-type AstRef = { catalog: string; schema: string; table: string };
+type AstRef = {
+  catalog: string;
+  schema: string;
+  table: string;
+  /** An unqualified name that is a CTE where it is written (see walkAst). */
+  cte: boolean;
+};
 
 // Pure generators read nothing — refusing them buys no safety and breaks
 // ordinary SQL. Everything that can touch files or foreign systems stays
@@ -920,23 +960,64 @@ export async function assertNoTableFunctions(sql: string): Promise<void> {
   }
 }
 
-function walkAst(nodeIn: unknown, refs: AstRef[], ctes: Set<string>, tableFns: string[]): void {
+/**
+ * Collect the tables and table functions in a parsed statement.
+ *
+ * `visible` is the set of CTE names in scope where `nodeIn` sits. FOUND WITH
+ * THE E'' REPORT: every CTE name anywhere in the statement used to excuse an
+ * unqualified table of the same name anywhere else, but DuckDB does not
+ * resolve names that way (checked against 1.5.5):
+ *
+ *   WITH v AS (SELECT * FROM v) …                  the inner v is the catalog's
+ *   WITH a AS (SELECT * FROM v), v AS (…) …        so is this one
+ *   FROM (WITH v AS (…) SELECT * FROM v) q, v      and the outer v here
+ *
+ * An unqualified name that is not a CTE resolves through the search path, and
+ * there DuckDB's catalog views (duckdb_views, duckdb_tables, sqlite_master …)
+ * list every schema, table and view definition in the engine. So a CTE now
+ * covers only the CTEs written after it in its WITH and the query below them,
+ * and its own body only when it is recursive.
+ */
+function walkAst(
+  nodeIn: unknown,
+  refs: AstRef[],
+  ctes: Set<string>,
+  tableFns: string[],
+  visible: ReadonlySet<string> = new Set(),
+): void {
   if (Array.isArray(nodeIn)) {
-    for (const item of nodeIn) walkAst(item, refs, ctes, tableFns);
+    for (const item of nodeIn) walkAst(item, refs, ctes, tableFns, visible);
     return;
   }
   if (!nodeIn || typeof nodeIn !== "object") return;
   const node = nodeIn as Record<string, unknown>;
+  let scope = visible;
   if (node.cte_map && typeof node.cte_map === "object") {
-    const map = (node.cte_map as { map?: { key?: string }[] }).map ?? [];
-    for (const entry of map) if (entry.key) ctes.add(String(entry.key).toLowerCase());
+    const map = (node.cte_map as { map?: { key?: string; value?: unknown }[] }).map ?? [];
+    const before = new Set(visible);
+    for (const entry of map) {
+      const name = String(entry.key ?? "").toLowerCase();
+      const body = entry.value as { query?: { node?: { type?: string } } } | undefined;
+      const recursive = body?.query?.node?.type === "RECURSIVE_CTE_NODE";
+      walkAst(
+        entry.value,
+        refs,
+        ctes,
+        tableFns,
+        recursive ? new Set([...before, name]) : new Set(before),
+      );
+      if (name) {
+        before.add(name);
+        ctes.add(name);
+      }
+    }
+    scope = before;
   }
   if (node.type === "BASE_TABLE") {
-    refs.push({
-      catalog: String(node.catalog_name ?? "").toLowerCase(),
-      schema: String(node.schema_name ?? "").toLowerCase(),
-      table: String(node.table_name ?? "").toLowerCase(),
-    });
+    const catalog = String(node.catalog_name ?? "").toLowerCase();
+    const schema = String(node.schema_name ?? "").toLowerCase();
+    const table = String(node.table_name ?? "").toLowerCase();
+    refs.push({ catalog, schema, table, cte: !catalog && !schema && scope.has(table) });
   }
   if (node.type === "TABLE_FUNCTION") {
     const call = node.function as
@@ -948,7 +1029,9 @@ function walkAst(nodeIn: unknown, refs: AstRef[], ctes: Set<string>, tableFns: s
     const serverExpanded = fn === "changes" && !call?.schema && !call?.catalog;
     if (!SAFE_TABLE_FUNCTIONS.has(fn) && !serverExpanded) tableFns.push(fn);
   }
-  for (const value of Object.values(node)) walkAst(value, refs, ctes, tableFns);
+  for (const [key, value] of Object.entries(node)) {
+    if (key !== "cte_map") walkAst(value, refs, ctes, tableFns, scope);
+  }
 }
 
 /**
@@ -977,7 +1060,7 @@ export async function selectReferencedTables(
   walkAst(parsed, refs, ctes, []);
   const out: { schema: string; table: string }[] = [];
   for (const ref of refs) {
-    if (!ref.schema && ctes.has(ref.table)) continue;
+    if (ref.cte) continue;
     if (ref.schema) out.push({ schema: ref.schema, table: ref.table });
   }
   return out;
@@ -1063,7 +1146,7 @@ export async function selectReferencedSchemas(c: DuckDBConnection, sql: string):
   }
   const schemas = new Set<string>();
   for (const ref of refs) {
-    if (!ref.schema && ctes.has(ref.table)) continue;
+    if (ref.cte) continue;
     if (ref.catalog && ref.catalog !== "lake") {
       throw new Error(`Catalog "${ref.catalog}" is not accessible from the lakehouse`);
     }
@@ -1739,9 +1822,15 @@ export async function runLakehouseStatement(
       // caller may touch. See src/utils/lakehouse/sqlRefs.ts.
       // Alias qualifiers are not schemas: `WHERE t.id = 5` mentions `t.id`,
       // and treating that as a schema refuses most real write SQL. tableRefs
-      // drops names bound inside the statement.
+      // takes the names in a TABLE POSITION instead, a comma join and a
+      // bracketed join included.
       const mentioned = tableRefs(sql);
       assertSchemasAllowed([...new Set(mentioned.map((r) => r.schema))], allowed);
+      // A file named where a table goes, or an unqualified name that is no
+      // CTE (DuckDB's catalog views answer to those): both read outside every
+      // schema check, so a write refuses them as a SELECT's parse does.
+      const readRefusal = tableReadRefusal(sql);
+      if (readRefusal) throw new Error(readRefusal);
       // A write that READS a table under someone else's policy is refused
       // rather than filtered. Filtering would silently produce a copy with
       // fewer rows than the source, which is a quieter wrong answer than a
@@ -1932,6 +2021,7 @@ export async function runLakehouseStatement(
             async () => {
               if (stopped) throw new Error("Stopped before it ran.");
               const text = stripSqlComments(effectiveSql);
+              await assertOneStatement(conn, text);
               if (!feedUses.length) return conn.runAndReadUntil(text, rowCap + 1);
               if (shared) {
                 // Inside the procedure's transaction: the feed moves with it.

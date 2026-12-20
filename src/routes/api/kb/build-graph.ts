@@ -42,6 +42,7 @@ import {
 } from "@/utils/observability/spendTally";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { userErrorMessage } from "@/lib/userError";
 
 const Body = z.object({
   knowledge_base_id: z.string().uuid(),
@@ -466,17 +467,15 @@ export const Route = createFileRoute("/api/kb/build-graph")({
           .insert(entityRows.map((r) => r.row))
           .select("id, normalized_name, type");
         if (entErr || !insertedEntities) {
+          // The database's text was stored and sent as the reason. It goes to
+          // the server log; the knowledge base and the toast get words.
+          if (entErr) console.error("[build-graph] inserting entities failed:", entErr);
+          const why = `The graph was not saved. ${userErrorMessage(entErr ?? "", "Try again in a moment.")}`;
           await admin
             .from("knowledge_bases")
-            .update({
-              kb_graph_status: "error",
-              kb_graph_error: entErr?.message || "Failed to insert entities",
-            })
+            .update({ kb_graph_status: "error", kb_graph_error: why })
             .eq("id", body.knowledge_base_id);
-          return Response.json(
-            { error: entErr?.message || "Failed to insert entities" },
-            { status: 500 },
-          );
+          return Response.json({ error: why }, { status: 500 });
         }
 
         const keyToId = new Map<string, string>();

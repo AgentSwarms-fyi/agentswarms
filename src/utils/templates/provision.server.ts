@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
+import { userErrorMessage } from "@/lib/userError";
 import {
   getRealTemplate,
   templateAgentName,
@@ -209,7 +210,15 @@ export async function provisionAgentTemplate(
     .select("id")
     .single();
   if (error || !agent) {
-    return { ok: false, status: 500, error: error?.message || "The agent could not be made." };
+    // The database's text is for the server log; the toast gets words.
+    if (error) console.error("provisionAgentTemplate: the agent insert failed:", error);
+    return {
+      ok: false,
+      status: 500,
+      error: error
+        ? userErrorMessage(error, "Try again in a moment.")
+        : "The agent could not be made.",
+    };
   }
 
   await ensureApprovalSeed(db, userId, agent.id, t);

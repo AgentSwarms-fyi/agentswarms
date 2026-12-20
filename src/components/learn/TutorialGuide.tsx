@@ -213,7 +213,7 @@ export function TutorialGuide() {
 
           {active.error ? (
             <p className="text-xs text-muted-foreground">
-              The steps could not be checked just now: {active.error}
+              The steps could not be checked just now. {active.error}
             </p>
           ) : finished ? (
             <div className="space-y-2">

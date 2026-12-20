@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chunkSettingsJson, chunkSettingsProblem, resolveRetrievalSettings } from "@/lib/kbRag";
+import { userErrorMessage } from "@/lib/userError";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { auditEvent } from "@/utils/audit.server";
 import { requireSuperadmin } from "@/utils/iam.server";
@@ -236,7 +237,12 @@ async function copyChunksToStore(
         .eq("knowledge_base_id", kbId)
         .order("id", { ascending: true })
         .range(from, from + REINDEX_PAGE - 1);
-      if (error) throw new Error(error.message);
+      if (error) {
+        console.error("copyChunksToStore: reading kb_chunks failed:", error);
+        throw new Error(
+          userErrorMessage(error, "The vectors could not be read. Try again in a moment."),
+        );
+      }
       const page = (rows ?? []) as {
         id: string;
         document_id: string;
@@ -334,7 +340,10 @@ export const saveKbRetrievalSettings = createServerFn({ method: "POST" })
           },
         })
         .eq("id", kb.id);
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        console.error("saveKbRetrievalSettings: the update failed:", error);
+        return { ok: false, error: userErrorMessage(error, "Try again in a moment.") };
+      }
 
       // Only now, and only the store this collection has actually left. A
       // failure here is a copy nobody searches: wasted space, not a wrong
@@ -416,7 +425,10 @@ export const saveKbChunkSettings = createServerFn({ method: "POST" })
       })
       .eq("id", kb.id)
       .select("id");
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      console.error("saveKbChunkSettings: the update failed:", error);
+      return { ok: false, error: userErrorMessage(error, "Try again in a moment.") };
+    }
     if (!updated?.length) {
       return { ok: false, error: "Only the knowledge base's owner can change how it is chunked" };
     }

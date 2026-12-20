@@ -1,5 +1,6 @@
 // Data retention: how long traces, query history, audit events and the
-// evidence behind answers are kept (Admin → IAM → Settings). The one place these are set;
+// evidence behind answers are kept, and how long the sign-in page says an
+// address belonged to a deleted account (Admin → IAM → Settings). The one place these are set;
 // rules and defaults in src/lib/retention.ts, writes in retention.functions.ts.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,12 +15,16 @@ import { Input } from "@/components/ui/input";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import {
   AUDIT_RETENTION_DEFAULT_DAYS,
+  DELETED_ACCOUNT_MIGRATION,
+  DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,
+  DELETED_ACCOUNT_NOTICE_MIN_DAYS,
   PROVENANCE_MAX_DAYS,
   PROVENANCE_RETENTION_DEFAULT_DAYS,
   QUERY_HISTORY_MAX_DAYS,
   QUERY_HISTORY_MIGRATION,
   QUERY_HISTORY_RETENTION_DEFAULT_DAYS,
   RETENTION_MAX_DAYS,
+  RETENTION_MIN_DAYS,
   TRACE_RETENTION_DEFAULT_DAYS,
   daysWords,
   earlierRuleWords,
@@ -31,13 +36,16 @@ import {
   type RetentionSettings,
 } from "@/utils/retention.functions";
 
-type FieldKey = "traceDays" | "queryHistoryDays" | "auditDays" | "provenanceDays";
+type FieldKey =
+  "traceDays" | "queryHistoryDays" | "auditDays" | "provenanceDays" | "deletedAccountDays";
 
 const FIELDS: {
   key: FieldKey;
   label: string;
   help: string;
   max: number;
+  /** Lowest value; RETENTION_MIN_DAYS unless 0 means something. */
+  min?: number;
   builtIn: number;
 }[] = [
   {
@@ -68,7 +76,24 @@ const FIELDS: {
     max: PROVENANCE_MAX_DAYS,
     builtIn: PROVENANCE_RETENTION_DEFAULT_DAYS,
   },
+  {
+    key: "deletedAccountDays",
+    label: "Deleted accounts",
+    help: "How long a deleted account is kept so you can recover it in Users (same email and password, everything it owns), before it is permanently deleted. Meanwhile the sign-in page says it was deleted. A change applies to accounts deleted from then on. 0 deletes at once, with no recovery.",
+    max: RETENTION_MAX_DAYS,
+    min: DELETED_ACCOUNT_NOTICE_MIN_DAYS,
+    builtIn: DELETED_ACCOUNT_NOTICE_DEFAULT_DAYS,
+  },
 ];
+
+/**
+ * The fields this database can hold. The deleted-account window needs its
+ * migration; until then the card leaves it out and says so, and the other
+ * windows still save.
+ */
+function fieldsFor(saved: RetentionSettings | null) {
+  return FIELDS.filter((f) => f.key !== "deletedAccountDays" || saved?.deletedAccountDays != null);
+}
 
 function EarlierNote({
   rule,
@@ -112,6 +137,7 @@ function draftOf(s: RetentionSettings): Record<FieldKey, string> {
     queryHistoryDays: s.queryHistoryDays === null ? "" : String(s.queryHistoryDays),
     auditDays: String(s.auditDays),
     provenanceDays: String(s.provenanceDays),
+    deletedAccountDays: s.deletedAccountDays === null ? "" : String(s.deletedAccountDays),
   };
 }
 
@@ -131,6 +157,7 @@ export function RetentionCard({ token }: { token: string }) {
     queryHistoryDays: "",
     auditDays: "",
     provenanceDays: "",
+    deletedAccountDays: "",
   });
   const [busy, setBusy] = useState(false);
 
@@ -151,11 +178,13 @@ export function RetentionCard({ token }: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn]);
 
-  // A field the database cannot hold yet (query history before its
+  // The deleted-account window is left out until its migration (fieldsFor);
+  // a field the database cannot hold yet otherwise (query history before its
   // migration) is shown, not edited or checked.
-  const editable = FIELDS.filter((f) => saved !== null && saved[f.key] !== null);
+  const fields = fieldsFor(saved);
+  const editable = fields.filter((f) => saved !== null && saved[f.key] !== null);
   const problems = editable
-    .map((f) => retentionDaysProblem(f.label, draft[f.key], f.max))
+    .map((f) => retentionDaysProblem(f.label, draft[f.key], f.max, f.min))
     .filter((p): p is string => p !== null);
   const changed =
     saved !== null && editable.some((f) => draft[f.key].trim() !== String(saved[f.key]));
@@ -259,7 +288,7 @@ export function RetentionCard({ token }: { token: string }) {
         <CardTitle className="text-base">Data retention</CardTitle>
         <CardDescription>
           How long each kind of record is kept. Older records are deleted in batches by the
-          maintenance pass.
+          maintenance pass; deleted-account records are removed by the database.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -271,7 +300,7 @@ export function RetentionCard({ token }: { token: string }) {
           </div>
         ) : (
           <div className="space-y-5">
-            {FIELDS.map((f) => {
+            {fields.map((f) => {
               const id = `retention-${f.key}`;
               if (saved[f.key] === null) {
                 return (
@@ -284,7 +313,7 @@ export function RetentionCard({ token }: { token: string }) {
                   </div>
                 );
               }
-              const problem = retentionDaysProblem(f.label, draft[f.key], f.max);
+              const problem = retentionDaysProblem(f.label, draft[f.key], f.max, f.min);
               return (
                 <div key={f.key}>
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
@@ -305,7 +334,8 @@ export function RetentionCard({ token }: { token: string }) {
                     </div>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {f.help} 1 to {f.max.toLocaleString()} days; built in {daysWords(f.builtIn)}.
+                    {f.help} {f.min ?? RETENTION_MIN_DAYS} to {f.max.toLocaleString()} days; built
+                    in {daysWords(f.builtIn)}.
                   </p>
                   {problem && <p className="mt-1 text-xs text-destructive">{problem}</p>}
                   {f.key === "traceDays" && saved.earlierTraces && (
@@ -338,6 +368,12 @@ export function RetentionCard({ token }: { token: string }) {
                 </div>
               );
             })}
+            {saved.deletedAccountDays == null && (
+              <p className="text-xs text-muted-foreground">
+                Deleted accounts: apply migration {DELETED_ACCOUNT_MIGRATION} to choose how long the
+                sign-in page says an account was deleted.
+              </p>
+            )}
             <div className="flex items-center justify-end gap-2">
               {changed && (
                 <Button

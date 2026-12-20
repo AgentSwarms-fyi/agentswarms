@@ -14,6 +14,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { provisionAgentTemplate } from "@/utils/templates/provision.server";
+import { userErrorMessage } from "@/lib/userError";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -74,7 +75,8 @@ export const Route = createFileRoute("/api/templates/provision")({
           return json(200, out);
         } catch (e) {
           console.error("provision route error:", e);
-          return json(500, { error: e instanceof Error ? e.message : "Unknown error" });
+          // Logged above; the caller gets words, not the thrown text.
+          return json(500, { error: userErrorMessage(e, "The agent could not be made.") });
         }
       },
     },

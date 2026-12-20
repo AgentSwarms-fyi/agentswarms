@@ -16,6 +16,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // while every other alert under the bell did.
 import { notifyUser } from "@/utils/notify.server";
 import { nextSyncAt, syncKbSource } from "./sync.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MIN_PROCESS_INTERVAL_MS = 60_000;
 
@@ -73,15 +74,18 @@ export async function processDueKbSyncs(force = false): Promise<number> {
 
   const nowIso = new Date().toISOString();
   try {
-    const { data: due } = await supabaseAdmin
-      .from("kb_sources")
-      .select(
-        "id, user_id, knowledge_base_id, kind, label, config, credentials, access_scope, sync_schedule, next_sync_at",
-      )
-      .neq("sync_schedule", "manual")
-      .lte("next_sync_at", nowIso)
-      .order("next_sync_at")
-      .limit(SOURCES_PER_RUN);
+    const { data: due } = await notDeletedOwners(
+      supabaseAdmin
+        .from("kb_sources")
+        .select(
+          "id, user_id, knowledge_base_id, kind, label, config, credentials, access_scope, sync_schedule, next_sync_at",
+        )
+        .neq("sync_schedule", "manual")
+        .lte("next_sync_at", nowIso)
+        .order("next_sync_at")
+        .limit(SOURCES_PER_RUN),
+      await deletedOwnerIds(),
+    );
 
     let ran = 0;
     for (const row of (due ?? []) as DueRow[]) {

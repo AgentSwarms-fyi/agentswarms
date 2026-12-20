@@ -5,6 +5,7 @@
 // 20261122000000_trash.sql) and this list mirrors it so the app can say, before
 // asking, whether a delete can be undone. A test reads both and fails when
 // they differ.
+import { userErrorMessage } from "./userError";
 import type { ObjectKindId } from "@/lib/objectKinds";
 
 /**
@@ -110,7 +111,12 @@ export function trashMissing(error: DbError): boolean {
 /**
  * What to tell someone when moving to or restoring from the trash failed. The
  * database already words its refusals for a person; anything else is said
- * plainly with what it was.
+ * plainly, in words.
+ *
+ * It used to end with whatever the error said ("It could not be moved to the
+ * trash: permission denied for function trash_object", ": TypeError: Failed
+ * to fetch"). That text is for whoever debugs it, not for the person who
+ * pressed Delete; the caller logs it, and this says what happened.
  */
 export function trashErrorText(error: DbError, doing: "move" | "restore" | "delete"): string {
   if (trashMissing(error)) {
@@ -137,5 +143,5 @@ export function trashErrorText(error: DbError, doing: "move" | "restore" | "dele
       : doing === "restore"
         ? "It could not be restored"
         : "It could not be deleted";
-  return msg ? `${what}: ${msg}` : `${what}.`;
+  return `${what}. ${userErrorMessage(error ?? "", "Try again in a moment.")}`;
 }

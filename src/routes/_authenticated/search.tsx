@@ -169,7 +169,7 @@ function SearchPage() {
       {index.error ? (
         <Notice>
           <p className="font-medium">Search could not load your work.</p>
-          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{index.error}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{index.error}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={index.refresh}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Try again
           </Button>

@@ -195,6 +195,15 @@ export type CrawlStats = {
 import { classifyColumn, nameFindingWithoutValues, PERSONAL_DATA_RULES } from "@/lib/sensitiveData";
 
 /**
+ * A catalog name as SQL text and as a quoted name, escaped. Table and schema
+ * names are held to [a-z0-9_] where they are created, but these statements
+ * run on the lakehouse's own connection, which reads every schema: they do
+ * not lean on every place a name can come from having kept that rule.
+ */
+const sqlText = (v: string) => `'${v.replace(/'/g, "''")}'`;
+const sqlName = (v: string) => `"${v.replace(/"/g, '""')}"`;
+
+/**
  * A column with its personal-data finding set, or cleared when there is none.
  * With values, the verdict is marked as read from them (`pii_from_values`),
  * found or not, under which rules; with none, it is the name's.
@@ -299,7 +308,7 @@ async function rowEstimates(config: WarehouseConfig): Promise<Map<string, number
     if (!allowed.length) return new Map();
     const c = await lakehouseConnection();
     try {
-      const names = allowed.map((sch) => `'${sch.name}'`).join(", ");
+      const names = allowed.map((sch) => sqlText(sch.name)).join(", ");
       const tables = await (
         await c.run(
           `SELECT table_schema, table_name FROM information_schema.tables
@@ -310,7 +319,7 @@ async function rowEstimates(config: WarehouseConfig): Promise<Map<string, number
       const union = tables
         .map(
           (r) =>
-            `SELECT '${String(r[0])}' AS s, '${String(r[1])}' AS t, count(*)::BIGINT AS rc FROM "${String(r[0])}"."${String(r[1])}"`,
+            `SELECT ${sqlText(String(r[0]))} AS s, ${sqlText(String(r[1]))} AS t, count(*)::BIGINT AS rc FROM ${sqlName(String(r[0]))}.${sqlName(String(r[1]))}`,
         )
         .join(" UNION ALL ");
       const counts = await (await c.run(union)).getRows();

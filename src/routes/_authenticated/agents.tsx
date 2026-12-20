@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { getRealTemplate, TEMPLATE_ID_COLUMN, templateAgentName } from "@/lib/realTemplates";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { userErrorMessage } from "@/lib/userError";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageIntent } from "@/hooks/use-page-intent";
@@ -182,7 +183,10 @@ function AgentsPage() {
     // FOUND FROM THE UI. This dropped `error`, so a read that failed left the
     // list empty and the page said "No agents yet" with a "New Agent" call to
     // action — over the agents it could not read.
-    setLoadError(error ? error.message : null);
+    // The database's own text went under "Could not load your agents" as it
+    // was. It goes to the console; the page says what happened in words.
+    if (error) console.warn("The agents could not be loaded", error);
+    setLoadError(error ? userErrorMessage(error, "Try again in a moment.") : null);
     if (data) setAgents(data as AgentRow[]);
     setLoaded(true);
   }

@@ -19,6 +19,7 @@ import {
   type QualityTestKind,
 } from "@/lib/dataQualityCore";
 import { countDatasetRows, scanDatasetRows } from "@/utils/data/datasetRows.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 /** How many rows a check will read. Read per call so a deployment can raise
  *  it without a restart. */
@@ -307,11 +308,15 @@ export async function processDueQualityChecks(force = false): Promise<number> {
   if (!force && now - lastSweep < Math.min(interval, 5 * 60_000)) return 0;
   lastSweep = now;
 
-  const { data: tests } = await supabaseAdmin
-    .from("data_quality_tests")
-    .select("table_id, user_id")
-    .eq("enabled", true)
-    .limit(5000);
+  // A deleted account's tables are not checked on its behalf.
+  const { data: tests } = await notDeletedOwners(
+    supabaseAdmin
+      .from("data_quality_tests")
+      .select("table_id, user_id")
+      .eq("enabled", true)
+      .limit(5000),
+    await deletedOwnerIds(),
+  );
   if (!tests || tests.length === 0) return 0;
 
   // Unique (table, owner) pairs.

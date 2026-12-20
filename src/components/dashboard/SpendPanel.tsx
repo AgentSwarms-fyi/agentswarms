@@ -25,11 +25,13 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { userErrorMessage } from "@/lib/userError";
 import { dashboardOverview, type DashboardOverview } from "@/utils/dashboard.functions";
 import {
   DASHBOARD_RANGES,
   RANGE_LABELS,
   SCOPE_LABELS,
+  SPEND_UNREAD_TEXT,
   type DashboardRange,
   type DashboardScope,
 } from "@/utils/dashboard/scope";
@@ -112,7 +114,12 @@ export function SpendPanel({ className }: { className?: string }) {
         })) as DashboardOverview;
         setData(res);
       } catch (e) {
-        setError((e as Error).message);
+        // The server's refusals are worded for the reader and are shown as
+        // they are; a network failure, a crash or a database message is not,
+        // and becomes a plain sentence (userErrorMessage). The raw error is
+        // for the console.
+        console.error("Spend & usage could not be loaded", e);
+        setError(userErrorMessage(e, SPEND_UNREAD_TEXT));
       } finally {
         setLoading(false);
       }

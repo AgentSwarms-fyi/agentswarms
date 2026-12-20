@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+import { userErrorMessage } from "@/lib/userError";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
 import { History, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
 
@@ -136,7 +137,10 @@ export function AgentVersionsDialog({
       await load();
       onRestored();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not restore this version");
+      console.error("The version was not restored", e);
+      toast.error("Could not restore this version", {
+        description: userErrorMessage(e, "Try again in a moment."),
+      });
     } finally {
       setBusy(false);
     }
@@ -156,8 +160,9 @@ export function AgentVersionsDialog({
       return;
     const { error } = await supabase.from("agent_versions").delete().eq("id", id);
     if (error) {
+      console.warn("The version was not deleted", error);
       return toast.error("Could not delete the version", {
-        description: `${error.message}. It is still here.`,
+        description: `${userErrorMessage(error, "Try again in a moment.")} It is still here.`,
       });
     }
     await load();

@@ -41,8 +41,9 @@ describe("indexNote", () => {
   });
 
   it("says a failed or skipped embed, and warnings", () => {
+    // The browser's own text is said in words.
     expect(indexNote({ error: new TypeError("Failed to fetch") })).toBe(
-      "Not indexed yet: Failed to fetch. Re-index retries; until then it is found by keyword only.",
+      "Not indexed yet: Could not reach the server. Check your connection and try again. Re-index retries; until then it is found by keyword only.",
     );
     // a reason that already ends a sentence keeps its own stop (a budget refusal)
     expect(

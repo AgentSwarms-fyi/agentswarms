@@ -33,6 +33,7 @@ import {
   testN8nCore,
   type TestResult,
 } from "./testAdapters.server";
+import { withoutDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MAX_CHECKS_PER_PASS = 10;
 const CONCURRENCY = 5;
@@ -193,7 +194,8 @@ export async function checkIntegrationHealth(
     return 0;
   }
 
-  const due = (rows ?? [])
+  // A deleted account's integrations are not tested on its behalf.
+  const due = (await withoutDeletedOwners(rows))
     .map((r) => ({
       ...r,
       config:

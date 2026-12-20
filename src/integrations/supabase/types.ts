@@ -33,6 +33,36 @@ export type Database = {
   };
   public: {
     Tables: {
+      account_deletions: {
+        Row: {
+          banned_until_before: string | null;
+          deleted_at: string;
+          deleted_by: string | null;
+          deleted_by_email: string | null;
+          email: string | null;
+          purge_after: string;
+          user_id: string;
+        };
+        Insert: {
+          banned_until_before?: string | null;
+          deleted_at?: string;
+          deleted_by?: string | null;
+          deleted_by_email?: string | null;
+          email?: string | null;
+          purge_after: string;
+          user_id: string;
+        };
+        Update: {
+          banned_until_before?: string | null;
+          deleted_at?: string;
+          deleted_by?: string | null;
+          deleted_by_email?: string | null;
+          email?: string | null;
+          purge_after?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       agent_limits: {
         Row: {
           agent_id: string;
@@ -2683,6 +2713,21 @@ export type Database = {
         };
         Relationships: [];
       };
+      deleted_accounts: {
+        Row: {
+          deleted_at: string;
+          email_hash: string;
+        };
+        Insert: {
+          deleted_at?: string;
+          email_hash: string;
+        };
+        Update: {
+          deleted_at?: string;
+          email_hash?: string;
+        };
+        Relationships: [];
+      };
       email_send_log: {
         Row: {
           created_at: string;
@@ -3886,6 +3931,7 @@ export type Database = {
         Row: {
           allow_public_signup: boolean;
           audit_retention_days: number;
+          deleted_account_notice_days: number;
           earlier_audit_retention_days: number | null;
           earlier_trace_retention_days: number | null;
           id: boolean;
@@ -3902,6 +3948,7 @@ export type Database = {
         Insert: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          deleted_account_notice_days?: number;
           earlier_audit_retention_days?: number | null;
           earlier_trace_retention_days?: number | null;
           id?: boolean;
@@ -3918,6 +3965,7 @@ export type Database = {
         Update: {
           allow_public_signup?: boolean;
           audit_retention_days?: number;
+          deleted_account_notice_days?: number;
           earlier_audit_retention_days?: number | null;
           earlier_trace_retention_days?: number | null;
           id?: boolean;
@@ -9919,6 +9967,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      account_recover: {
+        Args: { p_user: string };
+        Returns: Json;
+      };
+      account_soft_delete: {
+        Args: { p_actor: string | null; p_actor_email: string | null; p_user: string };
+        Returns: Json;
+      };
       admin_spend_by_user: {
         Args: { _since: string };
         Returns: {
@@ -9963,6 +10019,14 @@ export type Database = {
         Returns: string;
       };
       concurrency_release: { Args: { _id: string }; Returns: undefined };
+      deleted_account_notice: {
+        Args: { p_email: string };
+        Returns: Json;
+      };
+      deleted_account_notice_window: {
+        Args: never;
+        Returns: number;
+      };
       ml_experiment_run_write: {
         Args: {
           p_run_id: string;
@@ -10091,6 +10155,10 @@ export type Database = {
       };
       prune_agent_memory_items: {
         Args: { _agent_id: string; _max: number; _user_id: string };
+        Returns: number;
+      };
+      purge_deleted_accounts: {
+        Args: never;
         Returns: number;
       };
       rate_limit_sweep: { Args: never; Returns: undefined };

@@ -17,6 +17,7 @@ import { openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveSaasConfig } from "./credentials.server";
 import { nextSyncAt, runConnectionSync } from "./sync.server";
 import type { SaasConfig } from "./types";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
 
 const MIN_PROCESS_INTERVAL_MS = 60_000;
 
@@ -86,14 +87,17 @@ export async function processDueSaasSyncs(force = false): Promise<number> {
 
   const nowIso = new Date().toISOString();
   try {
-    const { data: due } = await supabaseAdmin
-      .from("saas_connections")
-      .select("id, user_id, name, provider, config, streams, sync_schedule, next_sync_at")
-      .neq("sync_schedule", "manual")
-      .eq("is_active", true)
-      .lte("next_sync_at", nowIso)
-      .order("next_sync_at")
-      .limit(SOURCES_PER_RUN);
+    const { data: due } = await notDeletedOwners(
+      supabaseAdmin
+        .from("saas_connections")
+        .select("id, user_id, name, provider, config, streams, sync_schedule, next_sync_at")
+        .neq("sync_schedule", "manual")
+        .eq("is_active", true)
+        .lte("next_sync_at", nowIso)
+        .order("next_sync_at")
+        .limit(SOURCES_PER_RUN),
+      await deletedOwnerIds(),
+    );
 
     let ran = 0;
     for (const row of (due ?? []) as DueRow[]) {

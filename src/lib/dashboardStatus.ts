@@ -3,15 +3,34 @@
 // the component file so it can be imported by tests and the page without
 // tripping fast refresh.
 
+import { userErrorMessage } from "./userError";
+
 export type Attention = {
   /** What is wrong, in the words the owner would use. */
   label: string;
   /** How many; null when the check itself could not be read. */
   count: number | null;
   to: string;
-  /** Why the check could not be read, when count is null. */
+  /** Why the check could not be read, when count is null: words for a person (checkErrorText). */
   error?: string;
 };
+
+/** What a check's chip says when its read failed and the reason is not one we can name. */
+export const CHECK_UNREAD_TEXT = "This check could not be read just now. Try again in a moment.";
+
+/**
+ * Why a health check could not be read, in words for the person looking at
+ * the dashboard.
+ *
+ * FOUND FROM THE UI. The chip's tooltip was the database's own message:
+ * `relation "public.data_incidents" does not exist` on a server that has not
+ * applied that migration yet, `permission denied for table sql_models`, or
+ * `TypeError: Failed to fetch`. That names tables and says nothing a person
+ * can act on. The raw error still goes to the console where the read fails.
+ */
+export function checkErrorText(error: unknown): string {
+  return userErrorMessage(error, CHECK_UNREAD_TEXT);
+}
 
 export type BandSummary = {
   state: "loading" | "ok" | "attention" | "unknown";

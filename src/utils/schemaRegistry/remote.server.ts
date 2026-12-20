@@ -22,6 +22,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { deletedOwnerRefusal } from "@/utils/accountDeletion.server";
 import { registryHost } from "@/utils/etl/streaming";
 import { egressReaches } from "@/utils/notebookRuntime/egress";
 import { platformEgressHosts } from "@/utils/notebookRuntime/egressApply.server";
@@ -133,6 +134,10 @@ export async function openRemote(
   conn: ConnectionSettings,
   opts: { ownSecretsOnly?: boolean } = {},
 ): Promise<RemoteCall> {
+  // People it is shared with read through its owner's connection, which stops
+  // with the owner's account while that is deleted.
+  const ownerGone = await deletedOwnerRefusal(ownerId);
+  if (ownerGone) throw new RemoteRefusal(ownerGone.error);
   const base = cleanRegistryUrl(conn.url);
   const host = registryHost(base);
   if (!(await reachableByRuns(host))) {

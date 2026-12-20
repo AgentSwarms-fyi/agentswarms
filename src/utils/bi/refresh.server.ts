@@ -63,6 +63,8 @@ import { localEngineName } from "@/utils/data/localEngine.server";
 import { scanDatasetRows } from "@/utils/data/datasetRows.server";
 import type { QuerySource, QueryVia } from "@/lib/queryLog";
 import { recordQueryRun } from "@/utils/queryLog/record.server";
+import { deletedOwnerIds, notDeletedOwners } from "@/utils/accountDeletion.server";
+import { sandboxAlasql } from "@/utils/data/alasqlSandbox.server";
 
 // One definition, shared with the client that creates the snapshot in the
 // first place — a second copy here is how the two silently drift apart.
@@ -95,7 +97,8 @@ let alasqlModule: any = null;
 function loadAlasql(): any {
   if (!alasqlModule) {
     const require = createRequire(import.meta.url);
-    alasqlModule = require("alasql");
+    // Its file and URL readers off (alasqlSandbox.server.ts).
+    alasqlModule = sandboxAlasql(require("alasql"));
   }
   return alasqlModule;
 }
@@ -1441,16 +1444,20 @@ export async function processDueSchedules(force = false): Promise<number> {
   processing = true;
   lastProcessed = now;
   try {
-    const { data: due, error: dueErr } = await supabaseAdmin
-      .from("bi_schedules")
-      .select("*")
-      .eq("enabled", true)
-      .lte("next_run_at", new Date().toISOString())
-      .order("next_run_at")
-      .limit(SCHEDULES_PER_RUN);
+    const { data: due, error: dueErr } = await notDeletedOwners(
+      supabaseAdmin
+        .from("bi_schedules")
+        .select("*")
+        .eq("enabled", true)
+        .lte("next_run_at", new Date().toISOString())
+        .order("next_run_at")
+        .limit(SCHEDULES_PER_RUN),
+      await deletedOwnerIds(),
+    );
     // A failed read is not "nothing due".
     if (dueErr) throw new Error(`could not read due schedules: ${dueErr.message}`);
     let ran = 0;
+    // A deleted account's schedules wait: they run again if it is recovered.
     for (const s of due ?? []) {
       let status = "ok";
       let lastError: string | null = null;
@@ -1669,13 +1676,16 @@ export async function processDuePrepFlows(force = false): Promise<number> {
   const now = Date.now();
   if (!force && now - lastPrepProcessed < MIN_PROCESS_INTERVAL_MS) return 0;
   lastPrepProcessed = now;
-  const { data: flows, error: flowsErr } = await supabaseAdmin
-    .from("user_prep_flows")
-    .select("id, name, user_id, refresh_interval_minutes, last_refresh_at, output_table_id")
-    .eq("refresh_enabled", true)
-    .not("output_table_id", "is", null)
-    .order("last_refresh_at", { ascending: true, nullsFirst: true })
-    .limit(SCHEDULES_PER_RUN);
+  const { data: flows, error: flowsErr } = await notDeletedOwners(
+    supabaseAdmin
+      .from("user_prep_flows")
+      .select("id, name, user_id, refresh_interval_minutes, last_refresh_at, output_table_id")
+      .eq("refresh_enabled", true)
+      .not("output_table_id", "is", null)
+      .order("last_refresh_at", { ascending: true, nullsFirst: true })
+      .limit(SCHEDULES_PER_RUN),
+    await deletedOwnerIds(),
+  );
   if (flowsErr) throw new Error(`could not read prep flows due: ${flowsErr.message}`);
   if (!flows || flows.length === 0) return 0;
   let ran = 0;
@@ -1976,6 +1986,16 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
       "quarantine-purge",
       () =>
         import("@/utils/etl/streamFindings.server").then((m) => m.purgeExpiredEtlQuarantine(force)),
+      undefined,
+    );
+    // Deleted accounts whose recovery window has ended are deleted for good,
+    // with everything they own, and leave Admin → IAM
+    // (src/utils/accountDeletion.server.ts). Every pass, not throttled: the
+    // window is a promise in both directions, and a few rows past due is the
+    // whole query.
+    await step(
+      "account-purge",
+      () => import("@/utils/accountDeletion.server").then((m) => m.purgeExpiredAccounts()),
       undefined,
     );
     // Shared datasets whose shares can read personal data: the owner is asked

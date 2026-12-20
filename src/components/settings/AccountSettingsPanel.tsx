@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { deleteMyAccount } from "@/lib/account.functions";
+import { deleteMyAccount, myAccountDeletionWindow } from "@/lib/account.functions";
 import { EMAIL_MAX_LENGTH, authErrorMessage, newEmailProblem } from "@/lib/accountSecurity";
 import { monthStartIso, mySpendSince } from "@/lib/budgetSpendClient";
 import { PASSWORD_CHANGE_NOTE, changePassword } from "@/lib/changePassword";
@@ -201,6 +201,11 @@ export function AccountSettingsPanel() {
   // profile form's unsaved edits (R282).
   const accountGoneRef = useRef(false);
   const callDelete = useServerFn(deleteMyAccount);
+  const callDeletionWindow = useServerFn(myAccountDeletionWindow);
+  // Days an admin can still recover a deleted account (Admin → IAM →
+  // Settings → Data retention → Deleted accounts); 0 = deleted at once.
+  // Null until read, and when it could not be: the dialog then says neither.
+  const [recoveryDays, setRecoveryDays] = useState<number | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
 
@@ -282,9 +287,16 @@ export function AccountSettingsPanel() {
     }
     setDeleting(true);
     try {
-      await callDelete();
-      toast.success("Your account has been deleted");
-      await supabase.auth.signOut();
+      const res = await callDelete();
+      toast.success("Your account has been deleted", {
+        description: res.recoverableUntil
+          ? `An administrator can recover it until ${new Date(res.recoverableUntil).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}. After that it is permanently deleted.`
+          : undefined,
+        duration: 10_000,
+      });
+      // This device only: deleting ended every session already, so a global
+      // sign-out would be refused (scope "local" drops it here regardless).
+      await supabase.auth.signOut({ scope: "local" });
       accountGoneRef.current = true;
       navigate({ to: "/" });
     } catch (err) {
@@ -459,12 +471,18 @@ export function AccountSettingsPanel() {
           <AlertTriangle className="h-4 w-4" /> Delete account
         </h3>
         <p className="text-xs text-muted-foreground">
-          Permanently delete your account and all associated data — agents, swarms, knowledge bases,
-          chats, traces, and credentials. This action cannot be undone.
+          Delete your account and all associated data — agents, swarms, knowledge bases, chats,
+          traces, and credentials. Your administrator may be able to recover it for a while after.
         </p>
         <AlertDialog
           onOpenChange={(open) => {
             if (!open) setDeleteConfirm("");
+            if (open) {
+              setRecoveryDays(null);
+              void callDeletionWindow()
+                .then((r) => setRecoveryDays(r.days))
+                .catch(() => setRecoveryDays(null));
+            }
           }}
         >
           <AlertDialogTrigger asChild>
@@ -480,8 +498,11 @@ export function AccountSettingsPanel() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete your account?</AlertDialogTitle>
               <AlertDialogDescription>
-                This will permanently delete your account and all data associated with it. You will
-                be signed out immediately. This cannot be undone.
+                {recoveryDays && recoveryDays > 0
+                  ? `Your account will be deleted and you will be signed out on every device. For ${recoveryDays} ${recoveryDays === 1 ? "day" : "days"} an administrator can recover it, with everything in it, if you ask. After that it and all its data are permanently deleted.`
+                  : recoveryDays === 0
+                    ? "This will permanently delete your account and all data associated with it. You will be signed out on every device. This cannot be undone."
+                    : "Your account will be deleted and you will be signed out on every device."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-2">

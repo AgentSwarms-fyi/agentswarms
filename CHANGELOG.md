@@ -305,6 +305,21 @@ development branch and may be ahead of the latest tag.
   palette only. Its menu is wider, so "AgentSwarms Native" and the hints are no longer
   cut off.
 
+### Added
+
+- **A deleted account can be recovered.** Deleting an account (by its owner,
+  or by an admin in Admin → IAM) keeps it for the window in Admin → IAM →
+  Settings → Data retention → Deleted accounts, 30 days by default. Meanwhile
+  it is signed out everywhere and cannot sign in; its API keys, embeds,
+  published dashboards, Delta Sharing tokens, workflow and ETL trigger tokens,
+  Slack and Teams apps and scheduled work stop; and nothing it owns is touched.
+  Admin → IAM lists it as Deleted, with when, by whom and until when, and offers
+  Recover account (the same email and password work again, with everything in
+  it) and Delete permanently now. When the window ends the maintenance pass
+  deletes it for good and it leaves the list. The sign-in page and an email
+  tell the person until when it can be recovered. SCIM `DELETE` stays
+  immediate; SCIM cannot reactivate a deleted account.
+
 ### Fixed
 
 - **A new column reaches a lakehouse table.** A pipeline appending or merging
@@ -345,6 +360,18 @@ development branch and may be ahead of the latest tag.
   past its 300 s budget before Python began. The run now shares one container,
   started once in a `beforeAll` with a budget of its own; a snippet takes about
   5 s, and the container is removed when the run ends. See `docs/TESTING.md`.
+
+- **With public sign-up off, an admin can add users again.** With Admin → IAM → Settings
+  set to invite-only, Add user (with a password or by invite) and SCIM provisioning all
+  failed, and Admin → IAM either blamed the licence ("No seat was free for this user",
+  on an install with free seats) or showed Auth's bare `signups_disabled`. The sign-up
+  policy was checked as the account was created, and Auth writes what marks it as
+  admin-added or invited a moment later, in the same transaction, so every admin-added
+  user looked like a stranger signing up. It is checked when the account's transaction
+  commits now: users an admin adds, SCIM provisions or someone invites get in, and a
+  stranger is refused as before. Add user says what refused a user instead of calling
+  every refusal a missing seat, and the sign-up page says the instance is invite-only
+  before anyone tries.
 
 - **Dependency security fixes.** The SQL Server driver could be sent into an
   infinite loop by a server's packet size (tedious 20.4.1); the sanitizer behind
@@ -413,6 +440,22 @@ development branch and may be ahead of the latest tag.
   self-hosted data and AI platform, the sign-in page and the header's logo no longer say
   "school" or "learning", and social previews use the install's own image instead of an
   outside upload host.
+- **A deleted account is signed out on every device.** Signed in on two
+  devices with the account deleted on the first, the second stayed signed in
+  with no data and opened the first-sign-in dialog asking for a name. Auth
+  answers that browser's token with `user_not_found`, which the session check
+  did not treat as the end of the session. It now signs the browser out and
+  the sign-in page says "Your account was deleted". The check also runs as the
+  app opens, not only after the first minute, and the first-sign-in dialog no
+  longer opens on a profile it could not read or for an account Auth no longer
+  knows.
+- **Signing in with a deleted account's address says it was deleted.** It said
+  "Invalid login credentials", as for a mistyped password. For the window an
+  admin sets (30 days by default) the sign-in page now says when the account was
+  deleted. An address that has an account again is not affected.
+- **A deactivated (banned) account is signed out on every device**, as
+  deactivating promised; it used to stay signed in until its token expired.
+  Its sign-in page says it was deactivated, instead of "User is banned".
 
 ### Upgrading
 
@@ -439,6 +482,23 @@ development branch and may be ahead of the latest tag.
 - **Apply migration `20261231020000_query_log_source.sql`** (which dashboard and
   widget each query ran for). Until it is applied, a dashboard's Query performance panel
   says so, and dashboard queries are recorded as before, without their widget.
+- **Apply migration `20270101000000_deleted_account_notice.sql`** (deleted
+  accounts). It adds a trigger on `auth.users` that keeps, for each deleted
+  account, a SHA-256 of its address and when it was deleted, for 30 days by
+  default (Admin → IAM → Settings → Data retention → Deleted accounts; 0 keeps
+  nothing). Until it is applied, every other part of this fix works and the
+  sign-in page says "Invalid login credentials" for a deleted account, as
+  before.
+- **Apply migration `20270102000000_account_recovery.sql`** (account
+  recovery), after the one above. Deleting an account now keeps it, held, for
+  the Deleted accounts window, so it can be recovered; the window's default
+  (30 days) applies to every install that has not chosen one, so set it to 0
+  first if deleting should stay immediate and permanent. Until the migration is
+  applied, deleting stays immediate and permanent, as before.
+- **Apply migration `20270103000000_signup_policy_at_commit.sql`** (the sign-up
+  policy, checked at commit). Until it is applied, adding a user, inviting one
+  or SCIM provisioning fails while public sign-up is off, as before, and Add
+  user now says so and what to do.
 
 ## 2.0.0 — 2026-12-17
 

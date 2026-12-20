@@ -141,7 +141,13 @@ It manages:
 
 - **Settings** — flip the instance to **invite-only**: public self-signup
   (including OAuth) is rejected at the database level, while invited,
-  admin-created, and SSO-provisioned users still get in.
+  admin-created, SCIM-provisioned and SSO-provisioned users still get in.
+  The check runs when the new account's transaction commits
+  (`20270103000000_signup_policy_at_commit.sql`), because Auth writes what
+  marks an account as admin-added or invited after it creates the row;
+  `deploy/ci/signup-policy/run.sh` shows it on a real Auth. The sign-up page
+  asks `/api/auth/signup-open` and says the instance is invite-only before
+  anyone tries.
 - **SSO** — connect enterprise identity providers (Okta, Auth0, Microsoft
   Entra ID, or any SAML 2.0 IdP) so users sign in with their work account.
   The tab shows the two values to paste into your IdP's SAML app (ACS URL
@@ -156,15 +162,45 @@ It manages:
   > `GOTRUE_SAML_PRIVATE_KEY`. The SSO tab detects and explains this if it's
   > not enabled yet.
 
+### Deleting an account, and recovering it
+
+Deleting an account (Admin → IAM → Delete, or the person's own **Delete my
+account**) holds it for the window in **Admin → IAM → Settings → Data
+retention → Deleted accounts** (30 days by default):
+
+- It is banned and its sessions end: every browser still signed in to it signs
+  out within a minute, at once when its tab comes back into view, and as soon
+  as the app is opened, and says "Your account was deleted".
+- Nothing it owns is touched, but nothing acts as it either: its API keys,
+  embeds, published dashboards, Delta Sharing tokens, workflow and ETL trigger
+  tokens, Slack and Teams apps and scheduled work all stop.
+- Admin → IAM lists it as **Deleted**, with when, by whom and until when.
+  **Recover account** gives it back with the same email and password, and
+  everything above works again. **Delete permanently now** does not wait.
+  Ban, Unban and Make superadmin are refused for it, over SCIM too.
+- Signing in with its address says when it was deleted and until when an
+  administrator can recover it. An email tells the person the same, and
+  another when it is recovered, where a mailer is configured.
+
+When the window ends the maintenance pass deletes it for good, with
+everything it owns, and it leaves the list. A window of 0 deletes at once,
+with no recovery. A change to the window applies to accounts deleted from then
+on. SCIM `DELETE /Users/{id}` stays an immediate, permanent delete, since the
+identity provider keeps its own recycle bin; after it, and after any other
+permanent delete, the sign-in page still says the account was deleted for the
+window, from a SHA-256 of the address (never the address). Migrations
+`20270101000000_deleted_account_notice.sql` and
+`20270102000000_account_recovery.sql` add this.
+
 ### Who is asking: a refusal versus a check that failed
 
 Every server function and API route first asks whose token it was handed, through
 `src/utils/callerLookup.server.ts`. The answer is one of two kinds:
 
-| What happened                                                                                                                                                                          | What the caller gets                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| **The token was refused.** It was malformed or wrongly signed, its session is gone, or its user is unknown (a 4xx from the auth server, or `AuthInvalidJwtError` from reading the JWT) | 401, with the message that route has always given ("Unauthorized", "Not signed in", "Invalid session") |
-| **The check itself failed.** A network error, a 429, a 5xx, or a reply that would not parse                                                                                            | 503, "Could not check who you are just now (…). Nothing was done; try again in a moment."              |
+| What happened                                                                                                                                                                          | What the caller gets                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **The token was refused.** It was malformed or wrongly signed, its session is gone, or its user is unknown (a 4xx from the auth server, or `AuthInvalidJwtError` from reading the JWT) | 401, with the message that route has always given ("Unauthorized", "Not signed in", "Invalid session")                    |
+| **The check itself failed.** A network error, a 429, a 5xx, or a reply that would not parse                                                                                            | 503, "Could not check who you are just now. Nothing was done; try again in a moment." (the reason goes to the server log) |
 
 Before R297 the second case was reported as the first, so a signed-in person was told they were not.
 Agent Chat had the sharper version. A user it could not identify skips the IAM model rules and the

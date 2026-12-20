@@ -24,6 +24,7 @@ import {
   type ObjectMark,
 } from "@/lib/objectMarks";
 import { sessionUser } from "@/lib/sessionUser";
+import { userErrorMessage } from "@/lib/userError";
 
 export type MarksState = {
   marks: Map<string, ObjectMark>;
@@ -35,8 +36,20 @@ export type MarksState = {
    * has not had its migration. Stars are left out instead of failing.
    */
   unavailable: boolean;
+  /**
+   * Why the marks could not be read: a sentence for a person, never the
+   * database's own text. It follows "Your favourites could not be read."
+   */
   error: string | null;
 };
+
+/**
+ * What follows a failure's first sentence when the reason is not one we can
+ * name. The database's text ("permission denied for table object_marks",
+ * "TypeError: Failed to fetch") went to the toast as it was; it goes to the
+ * console now (userErrorMessage).
+ */
+const TRY_AGAIN = "Try again in a moment.";
 
 const EMPTY: MarksState = {
   marks: new Map(),
@@ -126,7 +139,8 @@ async function load(): Promise<void> {
         write({ ...EMPTY, loaded: true, unavailable: true });
         return;
       }
-      write({ ...state, loading: false, loaded: true, error: failed.message });
+      console.warn("Your favourites could not be read", failed);
+      write({ ...state, loading: false, loaded: true, error: userErrorMessage(failed, TRY_AGAIN) });
       return;
     }
     // A change made while the read was in the air is newer than the read.
@@ -134,12 +148,8 @@ async function load(): Promise<void> {
     for (const [key, m] of pendingWrites) read.set(key, m);
     write({ marks: read, loaded: true, loading: false, unavailable: false, error: null });
   } catch (e) {
-    write({
-      ...state,
-      loading: false,
-      loaded: true,
-      error: (e instanceof Error && e.message) || "Favourites could not be read",
-    });
+    console.warn("Your favourites could not be read", e);
+    write({ ...state, loading: false, loaded: true, error: userErrorMessage(e, TRY_AGAIN) });
   }
 }
 
@@ -194,10 +204,11 @@ export async function setStar(kind: ObjectKindId, id: string, starred: boolean):
   if (was) restored.set(key, was);
   else restored.delete(key);
   set({ ...state, marks: restored });
+  console.warn("A favourite could not be saved", error);
   toast.error(
     starred
-      ? `Could not add it to your favourites: ${error.message}`
-      : `Could not take it out of your favourites: ${error.message}`,
+      ? `Could not add it to your favourites. ${userErrorMessage(error, TRY_AGAIN)}`
+      : `Could not take it out of your favourites. ${userErrorMessage(error, TRY_AGAIN)}`,
   );
 }
 
@@ -250,7 +261,8 @@ export async function clearOpened(): Promise<boolean> {
   if (!error) return true;
   if (mine === generation) {
     set({ ...state, marks: before });
-    toast.error(`Could not clear what you opened: ${error.message}`);
+    console.warn("What you opened could not be cleared", error);
+    toast.error(`Could not clear what you opened. ${userErrorMessage(error, TRY_AGAIN)}`);
   }
   return false;
 }
