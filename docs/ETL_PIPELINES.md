@@ -37,11 +37,13 @@ and targets cover the three wire families (PostgreSQL, MySQL, SQL Server —
 14 of the 22 connection providers) over per-run SQLAlchemy URLs built
 server-side in `sqlalchemyUrlFor`. **Snowflake, BigQuery and Databricks are
 also native targets** through dlt's own destinations — see
-[Native warehouse targets](#native-warehouse-targets). The rest of the
-IAM-auth and token-only systems (Redshift, Trino, Athena, Oracle, ClickHouse)
-refuse at save time with guidance to stage through object storage, which all
-of them ingest natively; those five are read-only sources here, and Snowflake,
-BigQuery and Databricks are refused as _sources_ for the same reason.
+[Native warehouse targets](#native-warehouse-targets). **Snowflake, BigQuery,
+Databricks, Redshift, ClickHouse, Trino and Athena are sources** through their
+own Python clients — see [Warehouse readers](#warehouse-readers). What is left
+(Oracle both ways; Redshift, ClickHouse, Trino and Athena as targets) refuses
+at save time with guidance to stage through object storage, which all of them
+ingest natively. `src/lib/etlProviders.ts` is the one table that says what each
+provider can do; the editor, the compiler and the docs read it.
 
 ## Picking sources and targets
 
@@ -1006,10 +1008,51 @@ against `/sql/1.0/warehouses/<id>`. The engine hands the sandbox one
 registered with the log scrubber. Requirements pull the matching dlt extra
 (`dlt[snowflake]`, …) instead of a SQLAlchemy driver.
 
-Reading still goes through SQL families or object storage — native providers
-are refused as source nodes at compile time with a message saying so. Redshift
-connections use the Data API (no direct SQL endpoint stored), so they are not
-loadable this release; stage through object storage instead.
+Reading these systems is the job of the [warehouse readers](#warehouse-readers).
+Redshift connections use the Data API (no direct SQL endpoint stored), so
+Redshift is not loadable as a target this release; stage through object
+storage instead.
+
+## Warehouse readers
+
+A database source on Snowflake, BigQuery, Databricks, Redshift, ClickHouse,
+Trino or Athena compiles to a call into one generated helper per system
+(`READERS_PY` in `src/utils/etl/readers.ts`, emitted only when a source needs
+it):
+
+| Provider | Client | Signs in with |
+| --- | --- | --- |
+| Snowflake | `snowflake-connector-python` | the stored access token, OAuth authenticator |
+| BigQuery | `google-cloud-bigquery` | the service-account key (an `http://` endpoint means an emulator, anonymous) |
+| Databricks | `databricks-sql-connector` | the workspace token, the connection's SQL warehouse |
+| Redshift | `boto3` Data API | the access keys; workgroup or cluster; polled, then paged |
+| ClickHouse | `clickhouse-connect` | user and password over HTTP(S) |
+| Trino | `trino` | user and password, or an access token |
+| Athena | `pyathena` (pandas cursor) | the access keys; results to the connection's output location |
+
+- **Credentials** travel as one `ETL_<NODE>_CREDS` JSON env var built by
+  `readerCreds` in `service.server.ts`; every secret in it is registered with
+  the log scrubber. The pipeline-owner rule is unchanged.
+- **Egress** is checked before the run starts: `readerHosts` lists the hosts a
+  reader will call (Athena adds its results bucket), and a host missing from
+  the sandbox allow-list refuses the run, naming it.
+- **Run parameters** in a source query (`{{params.NAME|default}}`) are bound,
+  never pasted: `:p0` for the SQL families (SQLAlchemy `text()`), Databricks
+  and Redshift (the Data API's named `Parameters`); `%(p0)s` for Snowflake,
+  ClickHouse and Athena (a literal `%` is doubled once anything is bound);
+  `@p0` for BigQuery (STRING parameters); `?` for Trino. A value arrives as
+  text. A query with no reference compiles exactly as before.
+- **Incremental** reads push the cursor down as a literal of the cursor's type
+  (`_lit`): numbers bare, `TIMESTAMP '…'` on Trino and Athena,
+  `parseDateTime64BestEffort('…')` on ClickHouse.
+- **Preview** wraps the query in a 500-row `LIMIT`.
+- **Spark engine:** these sources read on the driver.
+- **Requirements** add the client package per reader (`READER_REQUIREMENTS`).
+
+Tested: ClickHouse 25.8 and Trino 484 in containers, Snowflake on fakesnow,
+BigQuery on its emulator (the emulator hangs on any TIMESTAMP comparison, so
+incremental BigQuery reads wait for a real project), Redshift on a stubbed
+Data API client. Databricks and Athena need a real account.
 
 ## Version history
 
@@ -1264,7 +1307,8 @@ The run engine owns the operational behaviours a mature ETL tool is judged on:
   trigger body), pinned on the run row, delivered to `entrypoint(inputs)` via
   the existing `NB_INPUTS` plumbing. Backfills are parameterised runs.
   - **In a visual pipeline**, reference one as `{{params.NAME}}` in a source
-    path, an HTTP URL, a filter expression or a SQL step, with an optional
+    path, an HTTP URL, a database source query (bound as a parameter, never
+    pasted), a filter expression or a SQL step, with an optional
     default after a pipe: `landing/{{params.day|2026-01-01}}/*.csv`. A field
     with no reference compiles exactly as before. A parameter with neither a
     value nor a default reads as the empty string, so a scheduled run that

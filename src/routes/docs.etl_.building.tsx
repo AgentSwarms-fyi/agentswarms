@@ -399,30 +399,101 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
         delivered into the sandbox process only.
       </P>
       <Table
-        headers={["Database family", "Providers", "Source", "Target"]}
+        headers={["Systems", "Providers", "Source", "Target"]}
         rows={[
           [
             "PostgreSQL wire",
             "PostgreSQL, CockroachDB, TimescaleDB, AlloyDB, Greenplum, YugabyteDB",
-            "✓",
+            "✓ (change data capture on PostgreSQL, TimescaleDB, AlloyDB)",
             "✓",
           ],
           ["MySQL wire", "MySQL, MariaDB, SingleStore, StarRocks, Doris, PlanetScale", "✓", "✓"],
           ["SQL Server wire", "SQL Server, Azure Synapse", "✓", "✓"],
           [
-            "Own protocols",
-            "Snowflake, BigQuery, Redshift, Databricks, Trino, Athena, Oracle, ClickHouse",
-            "stage via object storage",
+            "Cloud warehouses",
+            "Snowflake, BigQuery, Databricks",
+            "✓ (through its own client)",
+            "✓ (native bulk load)",
+          ],
+          [
+            "Query engines and Redshift",
+            "Redshift, ClickHouse, Trino, Athena",
+            "✓ (through its own client)",
             "stage via object storage",
           ],
+          ["Oracle", "Oracle", "stage via object storage", "stage via object storage"],
         ]}
       />
       <Callout kind="info" title="Why some systems say “stage via object storage”">
-        Those systems authenticate in ways that cannot ride a plain connection URL into a sandbox
-        (IAM roles, token-only auth, service accounts). Land Parquet in a bucket they can read
-        instead — every one of them ingests object storage natively, and the pipeline refuses at
-        save time with this exact guidance rather than failing inside a container.
+        Those pairings cannot load yet: write Parquet to a bucket the system reads instead. Each of
+        them reads object storage natively. The pipeline refuses at save time with this exact advice
+        rather than failing inside a container.
       </Callout>
+
+      <H3 id="reading-warehouses">Reading a warehouse or query engine</H3>
+      <P>
+        A source on Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino or Athena reads
+        with that system&apos;s own client, signed in with the connection you already added. It
+        offers the same choices as a database source: a whole table, or a <strong>SQL query</strong>{" "}
+        in that system&apos;s dialect, and an optional <strong>incremental cursor column</strong>.
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "Run parameters in the query",
+            body: (
+              <>
+                <C>{"{{params.kind|click}}"}</C> in a query is sent as a bound parameter, never
+                pasted into the SQL, so a value cannot change what the query does. That holds for
+                every database source, the PostgreSQL, MySQL and SQL Server families too. A query
+                with no parameters runs exactly as written. A parameter arrives as text: to compare
+                it with a number or a date on BigQuery or Trino, cast it in the query, as in{" "}
+                <C>{"CAST({{params.n}} AS INT64)"}</C>.
+              </>
+            ),
+          },
+          {
+            name: "Incremental cursor",
+            body: "The run reads only rows above the last value it loaded. The comparison runs in the source, written as a value of the cursor's own type (a timestamp stays a timestamp), and the stored value moves on only after the load succeeds.",
+          },
+          {
+            name: "Preview",
+            body: "Reads the first 500 rows of the query, through the same client.",
+          },
+          {
+            name: "Network",
+            body: "The run checks, before it starts, that the system's address is on the sandbox egress allow-list (Settings → Developer runtime), and says which host is missing. Athena also needs its query-results bucket there.",
+          },
+        ]}
+      />
+      <Table
+        headers={["System", "Signs in with", "Notes"]}
+        rows={[
+          ["Snowflake", "The connection's access token", "Uses its warehouse, database and role"],
+          ["BigQuery", "The service-account key", "Uses its project and location"],
+          ["Databricks", "The workspace token", "Reads through the connection's SQL warehouse"],
+          [
+            "Redshift",
+            "The access keys, through the Data API",
+            "A workgroup or a cluster; results are read page by page",
+          ],
+          ["ClickHouse", "The user and password, over HTTP(S)", ""],
+          [
+            "Trino",
+            "The user and password, or an access token",
+            "Catalog and schema from the connection",
+          ],
+          [
+            "Athena",
+            "The access keys",
+            "Query results go to the connection's results location or workgroup",
+          ],
+        ]}
+      />
+      <P>
+        Change data capture is not offered on these systems yet; the Read list says so when you pick
+        one.
+      </P>
 
       <H2 id="streams">Streams, schema registries and unreadable messages</H2>
       <P>

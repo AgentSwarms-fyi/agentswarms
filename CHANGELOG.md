@@ -30,6 +30,16 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Pipelines read Snowflake, BigQuery, Databricks, Redshift, ClickHouse,
+  Trino and Athena.** A database source on any of them reads a whole table or
+  a SQL query in that system's dialect, with an incremental cursor pushed down
+  to it, through the system's own client and the connection you already
+  added. Run parameters in a source query are now sent as bound parameters on
+  every database, never pasted into the SQL. The run checks the system's host
+  against the sandbox egress allow-list before it starts, and installs the
+  client package for that run. Oracle, and Redshift, ClickHouse, Trino and
+  Athena as targets, still stage through object storage.
+
 - **Merge strategies on every target, and change data capture through
   steps.** A Merge target takes a strategy: update and insert, chosen actions
   for matching and new keys, update only when a column is newer, replace the

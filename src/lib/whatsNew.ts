@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "etl-warehouse-sources",
+    date: "2026-12-20",
+    title: "Pipelines read your warehouses",
+    body: "Read a table or a query from Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino or Athena, loading only what is new since the last run. Run parameters in a query are bound, never pasted in.",
+    link: { to: "/docs/etl/building" },
+    cta: "Read about warehouse sources",
+  },
+  {
     id: "etl-merge-strategies",
     date: "2026-12-20",
     title: "Merge strategies, and change data capture through steps",

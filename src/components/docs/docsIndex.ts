@@ -2855,6 +2855,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "reading-warehouses",
+        "text": "Reading a warehouse or query engine",
+        "level": 3
+      },
+      {
         "id": "streams",
         "text": "Streams, schema registries and unreadable messages",
         "level": 2

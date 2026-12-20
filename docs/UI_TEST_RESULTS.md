@@ -15,6 +15,41 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Pipelines read warehouses: ClickHouse on 8080
+
+Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner.
+A throwaway ClickHouse 25.8.33 container was put on the sandbox network as
+`etl-ch.local` and on the egress allow-list for the test, with the owner's
+go-ahead, and taken off after (the list is back to its nine entries; the
+container is removed). Its table `etl.events` held four events, three of kind
+`click`. The connection's password is a test secret made for it, named
+E2E_CH_PASSWORD.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Connect ClickHouse `E2E test ClickHouse` (`http://etl-ch.local:8123`, database `etl`) | Tested on save | Connected |
+| Before the deploy: a Database source on it | Refused | "clickhouse connections aren't supported as pipeline sources this release" (the old build) |
+| After the deploy: the same source | Offered | No refusal; Read lists Whole table and SQL query, and says change data capture is not available for it yet |
+| Read: SQL query `SELECT id, kind, note, at FROM etl.events WHERE kind = {{params.kind\|click}}`, incremental cursor `at` (typed, then Use this name) | Saved | Saved |
+| Lakehouse target `bike_reports.ch_events`, New table, Append; Run now | The three `click` events | Succeeded, 3 rows; watermark 2026-12-03 09:00:00 |
+| At the source: event 5 (`click`, 12-04) and event 6 (`click`, 11-30) inserted; run 2 | Only what is newer than the watermark | Succeeded, 1 row (event 5); watermark 2026-12-04 09:00:00 |
+| `bike_reports.ch_events`, read back in the Lakehouse SQL editor | 1, 3, 4, 5 | Exactly those, 4 rows; event 6 (older than the watermark) not read |
+
+Before the 8080 run, each reader was run in the runtime image through the
+compiled source function: ClickHouse 25.8.33 (table, query with a parameter,
+incremental twice, preview) 5 of 5; Trino 484 on its memory catalog (table,
+query with a parameter, incremental, preview) 4 of 4; Snowflake on fakesnow 2
+of 2; Redshift on a stubbed Data API client 1 of 1; BigQuery on its emulator,
+a query with a parameter. Incremental BigQuery reads were not checked: the
+emulator hangs on any TIMESTAMP comparison. Databricks and Athena have no
+local stand-in and wait for real accounts.
+
+In the Lakehouse SQL editor, `SELECT … at FROM …` is refused by the editor's
+parser ("syntax error at or near FROM"); quoting the column, `"at"`, runs.
+
+Kept for review: pipeline `clickhouse_events`, table `bike_reports.ch_events`,
+the connection `E2E test ClickHouse` and its secret.
+
 ## 2026-12-20 — Merge strategies, and change data capture through steps
 
 Driven on 8080 in the Browser pane after hot deploys, signed in as the owner.
