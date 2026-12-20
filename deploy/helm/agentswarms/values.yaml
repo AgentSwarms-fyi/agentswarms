@@ -115,7 +115,13 @@ supabase:
   # Single sign-on (SAML): needs saml_private_key in the keys' secret, an RSA
   # key as base64 PKCS#1 DER. The EKS deploy makes one and turns this on.
   saml: false
-  # Optional SMTP: host, port, user, from, and the Secret key holding the password.
+  # The sign-in service hands its mail (confirmations, resets, invitations) to
+  # the app, which sends it as its own: EMAIL_PROVIDER in extraEnv. Needs
+  # auth_email_hook_secret in the keys' secret: "v1,whsec_" and 32 random
+  # bytes in base64. The EKS deploy makes one and turns this on.
+  mailByApp: false
+  # Or SMTP for sign-in mail alone, with mailByApp off: host, port, user, from,
+  # and the Secret key holding the password.
   smtp: {}
   fileSizeLimit: 52428800
 

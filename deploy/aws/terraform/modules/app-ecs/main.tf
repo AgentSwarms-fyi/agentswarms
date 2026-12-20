@@ -63,6 +63,7 @@ locals {
     },
     var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
     var.web_search_region != "" ? { AGENTCORE_SEARCH_REGION = var.web_search_region } : {},
+    var.mail_env,
     var.sandbox_env,
     var.extra_env,
   ) : { name = k, value = v }]
@@ -80,7 +81,8 @@ locals {
     { name = "METRICS_TOKEN", valueFrom = local.s.metrics_token },
     { name = "LAKEHOUSE_CATALOG_PASSWORD", valueFrom = local.s.lakehouse_catalog_password },
     ], var.valkey_url_secret_arn == null ? [] : [{ name = "FEATURE_STORE_URL", valueFrom = var.valkey_url_secret_arn }],
-  [for name, arn in var.external_secrets : { name = name, valueFrom = arn }])
+    var.mail_by_app ? [{ name = "AUTH_EMAIL_HOOK_SECRET", valueFrom = local.s.auth_email_hook_secret }] : [],
+  [for name, arn in merge(var.mail_secrets, var.external_secrets) : { name = name, valueFrom = arn }])
 
   app_health = {
     command     = ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -297,7 +299,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = distinct(compact(concat([var.secret_arn, var.valkey_url_secret_arn], values(var.external_secrets))))
+        Resource = distinct(compact(concat([var.secret_arn, var.valkey_url_secret_arn], values(var.mail_secrets), values(var.external_secrets))))
       },
       { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.kms_key_arn },
     ]
@@ -369,6 +371,14 @@ resource "aws_iam_role_policy" "web_search" {
       Resource = "arn:aws:bedrock-agentcore:${var.web_search_region}:aws:tool/web-search.v1"
     }]
   })
+}
+
+# Mail through Amazon SES, as the deployment's one sender (modules/mail).
+resource "aws_iam_role_policy" "mail" {
+  count  = length(var.mail_statements) > 0 ? 1 : 0
+  name   = "mail"
+  role   = aws_iam_role.app.id
+  policy = jsonencode({ Version = "2012-10-17", Statement = var.mail_statements })
 }
 
 resource "aws_iam_role_policy_attachment" "app_extra" {

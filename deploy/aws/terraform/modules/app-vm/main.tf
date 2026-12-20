@@ -45,8 +45,10 @@ locals {
     { NOTEBOOK_APP_INTERNAL_URL = "http://${aws_lb.internal.dns_name}" },
     var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
     var.web_search_region != "" ? { AGENTCORE_SEARCH_REGION = var.web_search_region } : {},
+    var.mail_env,
     var.extra_env,
   )
+  external_secrets = merge(var.mail_secrets, var.external_secrets)
 
   boot = templatefile("${path.module}/boot.sh.tftpl", {
     region             = local.region
@@ -58,16 +60,16 @@ locals {
     storage_bucket     = var.storage_bucket
     log_group          = aws_cloudwatch_log_group.this.name
     mailer_autoconfirm = tostring(var.mailer_autoconfirm)
-    gotrue_smtp = var.smtp == null ? "" : join("\n", [
-      "GOTRUE_SMTP_HOST=${var.smtp.host}",
-      "GOTRUE_SMTP_PORT=${var.smtp.port}",
-      "GOTRUE_SMTP_USER=${var.smtp.user}",
-      "GOTRUE_SMTP_ADMIN_EMAIL=${var.smtp.from}",
-      "GOTRUE_SMTP_PASS=$(aws secretsmanager get-secret-value --region ${local.region} --secret-id ${var.smtp.password_secret_arn} --query SecretString --output text)",
-    ])
-    app_env = join("\n", [for k, v in local.app_env : "${k}=${v}"])
-    # Read on the machine, as the mail password is: never in this state.
-    external_secrets = join("\n", [for k, arn in var.external_secrets :
+    # GoTrue hands its mail to the app, signed; see modules/supabase.
+    gotrue_mail = var.mail_by_app ? join("\n", [
+      "GOTRUE_HOOK_SEND_EMAIL_ENABLED=true",
+      "GOTRUE_HOOK_SEND_EMAIL_URI=${var.public_url}/api/auth/send-email",
+      "GOTRUE_HOOK_SEND_EMAIL_SECRETS=$(s auth_email_hook_secret)",
+    ]) : ""
+    app_mail = var.mail_by_app ? "AUTH_EMAIL_HOOK_SECRET=$(s auth_email_hook_secret)" : ""
+    app_env  = join("\n", [for k, v in local.app_env : "${k}=${v}"])
+    # Read on the machine, the mail password with them: never in this state.
+    external_secrets = join("\n", [for k, arn in local.external_secrets :
     "${k}=$(aws secretsmanager get-secret-value --region ${local.region} --secret-id ${arn} --query SecretString --output text)"])
     gateway_conf = templatefile("${path.module}/../../../../helm/agentswarms/files/supabase-gateway.conf.template", {
       AUTH_UPSTREAM       = "auth:9999"
@@ -115,11 +117,11 @@ resource "aws_iam_role_policy" "instance" {
   role = aws_iam_role.instance.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = distinct(compact(concat([var.secret_arn, try(var.smtp.password_secret_arn, null)], values(var.external_secrets))))
+        Resource = distinct(concat([var.secret_arn], values(local.external_secrets)))
       },
       { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt"], Resource = var.kms_key_arn },
       { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation"], Resource = [var.lake_bucket_arn, var.storage_bucket_arn] },
@@ -129,7 +131,7 @@ resource "aws_iam_role_policy" "instance" {
         Resource = ["${var.lake_bucket_arn}/*", "${var.storage_bucket_arn}/*"]
       },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.this.arn}:*" },
-    ]
+    ], var.mail_statements)
   })
 }
 

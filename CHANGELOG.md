@@ -16,6 +16,15 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Mail through Amazon SES, with no password.** `EMAIL_PROVIDER=ses` sends by the
+  SES API, signed with the AWS role the app runs as. It is the default on the
+  ECS, VM and EKS deployments, which verify the sender, make its DNS records in
+  Route 53 and limit the role to that one address (`email_provider`,
+  `email_from`). SMTP and Resend stay, and an install that uses one keeps it.
+- **Sign-in mail goes out with the app's own.** Confirmations, password resets and
+  invitations can be handed to the app by the sign-in service, signed
+  (`AUTH_EMAIL_HOOK_SECRET`), so one sender and one setting cover every
+  message. On by default on AWS; on Supabase's cloud it is its Send Email hook.
 - **What AWS costs, by region.** The guides give every size and target in
   N. Virginia, London, Ireland, Frankfurt, Mumbai and Singapore, worked out
   from AWS's price list by `deploy/aws/scripts/estimate.py`, which anyone can
@@ -356,6 +365,7 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **`smtp` on EKS** was accepted and passed nowhere, so no sign-in mail was sent.
 - **The LangChain export notice** no longer appears on the agents and swarms
   pages.
 - **What testers met deploying 2.0.0 on a real AWS account.** In the order they
@@ -570,6 +580,11 @@ development branch and may be ahead of the latest tag.
   gains a single sign-on key. Run `terraform init -upgrade`: the roots use one more
   provider (`hashicorp/http`). Set `instance_type` to keep hosts you chose, unless
   they are a `t` type.
+- On AWS, sign-in mail now goes through the app. A deployment with neither `smtp`
+  nor a Resend key gets an Amazon SES identity: with no domain, AWS mails
+  `admin_email` a link to open. If the account has verified that sender already,
+  set `email_identity_exists = true`; for no mail at all, `email_provider =
+  "none"`. `terraform output mail` says what is left to do.
 
 - **Migration `20261231050000_schema_registry_connections.sql`** lets a
   registry be connected rather than kept here: a kind on each registry, and a

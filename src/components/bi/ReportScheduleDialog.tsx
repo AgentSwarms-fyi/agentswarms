@@ -446,7 +446,8 @@ export function ReportScheduleDialog({
           {!mailer && (
             <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-amber-700 dark:text-amber-300">
               No mail transport is set up on this install, so nothing can be sent yet. An
-              administrator sets SMTP_HOST (or RESEND_API_KEY). Preview PDF still works.
+              administrator sets EMAIL_PROVIDER, SMTP_HOST or RESEND_API_KEY. Preview PDF still
+              works.
             </p>
           )}
           {unsaved && (

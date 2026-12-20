@@ -11,6 +11,7 @@ import {
   NextPrev,
   P,
   Shot,
+  Steps,
   Table,
 } from "@/components/docs/DocsShell";
 
@@ -482,8 +483,9 @@ function SelfHostingConfigurationPage() {
         templates, where anyone who can read those can read it. The deployment&apos;s own secrets
         are made in AWS and never pass through Terraform. A model provider&apos;s key is added in
         the app (<DocLink to="/docs/models">Models &amp; providers</DocLink>), which keeps it
-        encrypted; on <C>vm</C>, <C>ecs</C> and <C>eks</C> a mail password is given as the ARN of a
-        Secrets Manager secret (<C>smtp</C>).
+        encrypted; on <C>vm</C>, <C>ecs</C> and <C>eks</C> mail goes through Amazon SES with the
+        app&apos;s role, and an SMTP password, where you use one, is given as the ARN of a Secrets
+        Manager secret (<C>smtp</C>).
       </Callout>
 
       <H2 id="env">Environment reference</H2>
@@ -657,8 +659,13 @@ function SelfHostingConfigurationPage() {
       <H3 id="env-email">Email delivery</H3>
       <P>
         Carries welcome mail, budget alerts, BI alerts, scheduled reports, approval requests and the
-        contact form. Auth emails (confirmation, password reset) are separate — Supabase sends
-        those, configured in its own dashboard.
+        contact form. Sign-in emails (confirmation, password reset, invitation) are sent by Supabase
+        itself, unless you <em>hand them to the app</em> as well (below).
+      </P>
+      <P>
+        There are three ways to send, and <C>EMAIL_PROVIDER</C> names one: <C>smtp</C>,{" "}
+        <C>resend</C> or <C>ses</C>. Empty uses the first one set up, Resend before SMTP. Amazon SES
+        is used only when it is named.
       </P>
       <P>
         <strong>No third-party account is required.</strong> SMTP is built in — nodemailer is a
@@ -674,8 +681,7 @@ SMTP_USER="apikey-or-username"
 SMTP_PASS="..."
 EMAIL_FROM="AgentSwarms <noreply@your-company.com>"`}</Code>
       <P>
-        <strong>Resend</strong> is the alternative for a deployment with no relay to point at. It
-        takes precedence when both are configured.
+        <strong>Resend</strong> is the alternative for a deployment with no relay to point at.
       </P>
       <P>
         <strong>Resend needs a verified domain, not just a key.</strong> In Resend: create an API
@@ -686,6 +692,55 @@ EMAIL_FROM="AgentSwarms <noreply@your-company.com>"`}</Code>
       <Code lang="bash">{`RESEND_API_KEY="re_..."
 EMAIL_FROM="AgentSwarms <noreply@your-company.com>"
 SITE_URL="https://your-domain.com"`}</Code>
+      <P>
+        <strong>Amazon SES</strong> is for an app running on AWS, and the default of the{" "}
+        <DocLink to="/docs/self-hosting/aws">AWS deployments</DocLink>, which set it up. The app
+        calls SES signed with the role it runs as, so there is no password to make, store or rotate.
+        The role needs <C>ses:SendEmail</C> and <C>ses:SendRawEmail</C>, and <C>EMAIL_FROM</C> must
+        be an address or a domain verified in SES. A new SES account delivers to verified addresses
+        only, until AWS grants it production access.
+      </P>
+      <Code lang="bash">{`EMAIL_PROVIDER="ses"
+EMAIL_FROM="AgentSwarms <no-reply@your-company.com>"
+# Only where SES is in another region than the app:
+SES_REGION="eu-west-1"`}</Code>
+      <P>
+        <strong>Sign-in mail through the app.</strong> Supabase can hand over each confirmation,
+        password reset and invitation, so one transport and one sender cover every message:
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Add the hook in Supabase",
+            body: (
+              <>
+                In its dashboard, open <strong>Authentication → Hooks</strong> and add a{" "}
+                <strong>Send Email</strong> hook of type HTTPS, with the address{" "}
+                <C>https://your-domain/api/auth/send-email</C>.
+              </>
+            ),
+          },
+          {
+            title: "Give the app its secret",
+            body: (
+              <>
+                Press <strong>Generate secret</strong>, put the value (<C>v1,whsec_…</C>) in the
+                app&apos;s <C>AUTH_EMAIL_HOOK_SECRET</C>, restart the app, and save the hook.
+              </>
+            ),
+          },
+          {
+            title: "See one arrive",
+            body: "Ask for a password reset on the sign-in page.",
+          },
+        ]}
+      />
+      <P>
+        Supabase must be able to reach that address, so this does not suit an app on{" "}
+        <C>localhost</C>. The app takes only requests signed with the secret, at most five minutes
+        old. If a message cannot be sent, the person signing in is told so, and the reason is in the
+        app&apos;s log under <C>[auth-email]</C>.
+      </P>
       <Callout kind="warn" title="Two ways email fails without looking broken">
         Leaving <C>EMAIL_FROM</C> empty falls back to <C>noreply@example.com</C>, which Resend
         rejects — every app email fails while the app carries on normally. And until your domain is
@@ -697,7 +752,13 @@ SITE_URL="https://your-domain.com"`}</Code>
       <Table
         headers={["Variable", "Purpose"]}
         rows={[
+          [<C key="p">EMAIL_PROVIDER</C>, "smtp, resend or ses; empty: the first one set up"],
           [<C key="a">RESEND_API_KEY</C>, "Resend delivery"],
+          [<C key="r">SES_REGION</C>, "Where Amazon SES sends from; empty: AWS_REGION"],
+          [
+            <C key="s">AUTH_EMAIL_HOOK_SECRET</C>,
+            "Takes sign-in mail from Supabase, signed with it",
+          ],
           [<C key="b">SMTP_HOST</C>, "SMTP delivery"],
           [<C key="c">SMTP_PORT</C>, "—"],
           [<C key="d">SMTP_USER</C>, "—"],

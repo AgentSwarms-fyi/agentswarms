@@ -653,6 +653,46 @@ describe("what a first install on a real account met (2026-12-20)", () => {
       expect(rd(join(TF, root, "main.tf")), root).not.toMatch(/tls_private_key/);
   });
 
+  it("sends all mail one way: the app's, with sign-in mail handed to it, signed", () => {
+    const hook = "/api/auth/send-email";
+    const boot = rd(join(TF, "modules/app-vm/boot.sh.tftpl"));
+    const chart = rd("deploy/helm/agentswarms/templates/_helpers.tpl");
+    const vm = module("app-vm");
+    // The address the app answers at, from every target's sign-in service.
+    expect(rd("src/routes/api/auth/send-email.ts")).toContain(`createFileRoute("${hook}")`);
+    for (const text of [supabase, vm, chart]) {
+      expect(text).toContain("GOTRUE_HOOK_SEND_EMAIL_URI");
+      expect(text).toContain(hook);
+    }
+    // One secret, made in AWS, on both sides; and no SMTP password in GoTrue.
+    expect(module("secrets")).toContain('"auth_email_hook_secret"');
+    expect(supabase).toContain("valueFrom = local.s.auth_email_hook_secret");
+    expect(module("app-ecs")).toContain("valueFrom = local.s.auth_email_hook_secret");
+    expect(vm.match(/\$\(s auth_email_hook_secret\)/g)).toHaveLength(2);
+    for (const line of ["${gotrue_mail}", "${app_mail}"]) expect(boot).toContain(line);
+    for (const text of [supabase, vm, boot]) expect(text).not.toContain("GOTRUE_SMTP_");
+    // GoTrue takes a secret of this form and no other.
+    const lambda = rd("deploy/aws/lambda/secrets-bootstrap/secrets_bootstrap.py");
+    expect(lambda).toContain('"v1,whsec_" + base64.b64encode(secrets.token_bytes(32))');
+  });
+
+  it("passes the same mail choices in every target, and may send as one address only", () => {
+    const mail = module("mail");
+    expect(mail).toMatch(/StringEquals = \{ "ses:FromAddress" = local\.address \}/);
+    for (const root of ROOTS) {
+      const main = rd(join(TF, root, "main.tf"));
+      const vars = rd(join(TF, root, "variables.tf"));
+      const block = main.slice(main.indexOf('module "mail"'));
+      // eks took smtp and passed it nowhere.
+      for (const v of ["email_provider", "email_from", "email_identity_exists", "smtp"]) {
+        expect(vars, `${root} ${v}`).toContain(`variable "${v}"`);
+        expect(block.slice(0, block.indexOf("\n}")), `${root} ${v}`).toContain(`var.${v}`);
+      }
+      for (const out of ["enabled", "app_env", "app_secrets", "statements"])
+        expect(main, `${root} ${out}`).toContain(`module.mail.${out}`);
+    }
+  });
+
   it("waits for a permission AWS has not caught up with, and leaves docker's own login alone", () => {
     const lambda = rd("deploy/aws/lambda/run-task/run_task.py");
     expect(lambda).toMatch(/"AccessDeniedException"[\s\S]{0,200}raise[\s\S]{0,200}time\.sleep/);

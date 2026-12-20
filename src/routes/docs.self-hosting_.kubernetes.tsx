@@ -108,6 +108,13 @@ function SelfHostingKubernetesPage() {
           <C>saml_private_key</C> (base64 of PKCS#1 DER).
         </li>
         <li>
+          <C>supabase.mailByApp</C>: sign-in mail goes out with the app&apos;s own, by the{" "}
+          <C>EMAIL_PROVIDER</C> in <C>extraEnv</C>. It needs <C>auth_email_hook_secret</C> in the
+          keys&apos; secret: <C>v1,whsec_</C> and 32 random bytes in base64. Pods must be able to
+          reach the install&apos;s public address. <C>supabase.smtp</C> is the other way, for
+          sign-in mail alone.
+        </li>
+        <li>
           <C>secrets.externalSecrets.appSettings</C>: more settings, such as a provider&apos;s key,
           each read from a secret of its own.
         </li>

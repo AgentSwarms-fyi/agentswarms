@@ -155,10 +155,26 @@ module "supabase" {
   storage_bucket       = module.data.storage_bucket
   storage_bucket_arn   = module.data.storage_bucket_arn
   admin_email          = var.admin_email
-  smtp                 = var.smtp
+  mail_by_app          = module.mail.enabled
   create_service       = false
   tags                 = local.tags
   depends_on           = [module.secrets]
+}
+
+# How it sends mail, its own and the sign-in service's: Amazon SES with the
+# app's role unless something else is set up (email_provider).
+module "mail" {
+  source          = "../modules/mail"
+  provider_name   = var.email_provider
+  from            = var.email_from
+  make_identity   = var.email_identity_exists ? false : true
+  domain_name     = var.domain_name
+  route53_zone_id = var.route53_zone_id
+  admin_email     = var.admin_email
+  region          = var.region
+  smtp            = var.smtp
+  settings        = merge({ for k in keys(var.external_secrets) : k => "" }, var.app_env)
+  tags            = local.tags
 }
 
 module "app" {
@@ -172,7 +188,10 @@ module "app" {
   public_host           = module.edge.public_host
   behind_cloudfront     = var.domain_name == null
   admin_email           = var.admin_email
-  smtp                  = var.smtp
+  mail_by_app           = module.mail.enabled
+  mail_env              = module.mail.app_env
+  mail_secrets          = module.mail.app_secrets
+  mail_statements       = module.mail.statements
   vpc_id                = module.network.vpc_id
   subnet_ids            = module.network.app_subnet_ids
   alb_security_group_id = module.edge.alb_security_group_id

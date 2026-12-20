@@ -96,8 +96,30 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "email_provider" {
+  description = "How mail is sent, sign-in mail too: ses (Amazon SES with the app's role), smtp (with smtp), resend (with RESEND_API_KEY in external_secrets) or none. Null keeps what is already set up, and is ses otherwise. A new SES account reaches verified addresses only until AWS grants it production access."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.email_provider == null || contains(["ses", "smtp", "resend", "none"], coalesce(var.email_provider, "-"))
+    error_message = "email_provider is ses, smtp, resend or none."
+  }
+}
+
+variable "email_from" {
+  description = "The sender, e.g. AgentSwarms <no-reply@example.com>. Null: no-reply@ your domain_name, or admin_email without one."
+  type        = string
+  default     = null
+}
+
+variable "email_identity_exists" {
+  description = "This account has already verified the sender in SES in this region (another deployment's, say): use it, and create none."
+  type        = bool
+  default     = false
+}
+
 variable "smtp" {
-  description = "Mail for sign-up confirmation and password reset (Amazon SES SMTP, say); password_secret_arn is a Secrets Manager secret holding the SMTP password."
+  description = "An SMTP server for all mail, the app's and sign-in mail, instead of Amazon SES; password_secret_arn is a Secrets Manager secret holding the password as plain text."
   type = object({
     host                = string
     port                = number

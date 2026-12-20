@@ -393,7 +393,7 @@ async function deliverOnce(
   const { isMailerConfigured, sendMail } = await import("@/lib/email/mailer.server");
   if (!isMailerConfigured()) {
     throw new Error(
-      "No mail transport is configured on this install (set SMTP_HOST or RESEND_API_KEY), so nothing was sent.",
+      "No mail transport is configured on this install (set EMAIL_PROVIDER=ses, SMTP_HOST or RESEND_API_KEY), so nothing was sent.",
     );
   }
   // Who it may go to is decided NOW, not when it was saved: an account can be

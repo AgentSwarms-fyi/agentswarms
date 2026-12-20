@@ -187,7 +187,7 @@ function LicenseDocsPage() {
         items={[
           {
             name: "60 days before",
-            body: "The admins see a banner, and are emailed a reminder every week until a new key is applied (the email needs a mail server: RESEND_API_KEY or SMTP_HOST; without one the banner and the page show the date instead).",
+            body: "The admins see a banner, and are emailed a reminder every week until a new key is applied (the email needs a way to send mail: Amazon SES, SMTP or Resend; without one the banner and the page show the date instead).",
           },
           {
             name: "At the end",

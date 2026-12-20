@@ -234,6 +234,11 @@ function SelfHostingAwsPage() {
             "Every call to one, if you plan to use Amazon Bedrock.",
             "Request model access in the Bedrock console, and token quota if it is zero.",
           ],
+          [
+            "Amazon SES",
+            "Mail to anybody whose address is not verified in SES: your colleagues' sign-ups and resets.",
+            "Ask for production access in the SES console. A first answer takes up to 96 hours (see Mail, below).",
+          ],
         ]}
       />
       <Callout kind="info" title="More than one user needs a licence">
@@ -526,9 +531,126 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
 
       <H3 id="mail">Mail</H3>
       <P>
-        Without SMTP the admin can sign in, and sign-ups wait for a confirmation that never arrives.
-        For Amazon SES, pass <C>smtp</C> with its host, port, user, sender, and the ARN of a Secrets
-        Manager secret holding the SMTP password.
+        One setting covers every message: the app&apos;s own (reports, alerts, approvals, budget
+        warnings) and sign-in mail (confirmations, password resets, invitations), which the sign-in
+        service hands to the app, signed. On <C>ecs</C>, <C>vm</C> and <C>eks</C> it is{" "}
+        <strong>Amazon SES</strong> unless you say otherwise. The app calls SES with its own role,
+        limited to one sender, so there is no password to make or store.
+      </P>
+      <Table
+        headers={["What you pass", "The sender", "What is left to do"]}
+        rows={[
+          [
+            <span key="a">
+              <C>domain_name</C> and <C>route53_zone_id</C>
+            </span>,
+            "no-reply@ your domain",
+            "Nothing: the DKIM records are made for you.",
+          ],
+          [
+            <span key="b">
+              <C>domain_name</C>, its DNS elsewhere
+            </span>,
+            "no-reply@ your domain",
+            <span key="b3">
+              Publish the three CNAME records in <C>terraform output mail_dns_records</C>.
+            </span>,
+          ],
+          [
+            "Neither",
+            <span key="c">
+              Your <C>admin_email</C>
+            </span>,
+            "Open the link AWS mails to that address. Fine for trying it; use a domain later.",
+          ],
+        ]}
+      />
+      <P>
+        <C>terraform output mail</C> says which of these you have, and <C>email_from</C> names
+        another sender.
+      </P>
+      <Callout kind="warn" title="A new SES account is in its sandbox">
+        It delivers only to addresses verified in SES, at most 200 messages a day and one a second,
+        so your colleagues&apos; sign-ups get nothing until AWS lifts it. Ask once for each account
+        and region, in the SES console under{" "}
+        <strong>Account dashboard → Request production access</strong>. AWS gives a first answer
+        within 96 hours. Until then, verify a colleague&apos;s address in the console to let them
+        sign up, or add them under Admin → IAM with a password.
+      </Callout>
+      <P>
+        SES costs $0.10 for 1,000 messages and $0.12 for each GB attached (accounts new to SES since
+        July 2026 start on a plan at $0.16 for 1,000), so it adds cents to the estimates above.
+      </P>
+      <P>
+        Other ways to send, with <C>email_provider</C>:
+      </P>
+      <FieldList
+        items={[
+          {
+            name: "smtp",
+            body: (
+              <>
+                Any SMTP server. Pass <C>smtp</C> with its host, port, user, sender, and the ARN of
+                a Secrets Manager secret holding the password. Setting <C>smtp</C> is enough, and an
+                install that has it keeps it.
+              </>
+            ),
+          },
+          {
+            name: "resend",
+            body: (
+              <>
+                Put <C>RESEND_API_KEY</C> in <C>external_secrets</C>, and set <C>email_from</C> to
+                an address on the domain verified with Resend. An install that has the key keeps
+                using it.
+              </>
+            ),
+          },
+          {
+            name: "none",
+            body: "No mail. The admin can sign in, and people the admin adds can; sign-ups wait for a confirmation that never arrives.",
+          },
+        ]}
+      />
+      <Table
+        headers={["You see", "Why, and what to do"]}
+        rows={[
+          [
+            "apply stops: the email identity already exists",
+            <span key="a">
+              The account has verified that sender already, for another deployment or by hand. Set{" "}
+              <C>email_identity_exists = true</C>.
+            </span>,
+          ],
+          [
+            "“The message could not be sent” when signing up",
+            <span key="b">
+              The app&apos;s log has the reason, in a line that starts with <C>[auth-email]</C>: the
+              sandbox, a sender that is not verified, or a permission.
+            </span>,
+          ],
+          [
+            "The log says SES has not verified your domain",
+            <span key="c">
+              The DKIM records are missing, or not visible yet.{" "}
+              <C>aws sesv2 get-email-identity --email-identity your-domain</C> shows their state.
+            </span>,
+          ],
+          [
+            "Messages arrive in spam",
+            <span key="d">
+              Send from a domain, not from a personal address, and publish a DMARC record: a TXT at{" "}
+              <C>_dmarc.your-domain</C> reading <C>v=DMARC1; p=none</C>, then tighten it.
+            </span>,
+          ],
+        ]}
+      />
+      <P>
+        On <C>tiny</C> the app&apos;s containers cannot use the instance&apos;s role. Set{" "}
+        <C>SMTP_*</C> or <C>RESEND_API_KEY</C> in <C>/opt/agentswarms/app/.env</C> on the machine
+        and run <C>docker compose up -d</C> there (
+        <DocLink to="/docs/self-hosting/configuration">Configuration</DocLink> has the variables);
+        an upgrade keeps them.
       </P>
 
       <H2 id="tiny">One machine</H2>

@@ -891,9 +891,10 @@ function BiReportsPage() {
         People with an account on this install, always. An administrator allows other addresses with{" "}
         <C>REPORT_EMAIL_DOMAINS</C>: <C>client.com</C> allows that domain, <C>.client.com</C> also
         its subdomains, and <C>*</C> any address. The list is checked when a schedule is saved and
-        again every time it sends. Sending needs a mail transport (<C>SMTP_HOST</C> or{" "}
-        <C>RESEND_API_KEY</C>). A report has at most 10 schedules, each with up to 25 recipients,
-        and a PDF over 10 MB is not sent. The same holds for a dashboard&apos;s schedules.
+        again every time it sends. Sending needs a way to send mail (
+        <DocLink to="/docs/self-hosting/configuration">Configuration</DocLink>: Amazon SES, SMTP or
+        Resend). A report has at most 10 schedules, each with up to 25 recipients, and a PDF over 10
+        MB is not sent. The same holds for a dashboard&apos;s schedules.
       </Callout>
 
       <Callout kind="info" title="Reports are owner-only">

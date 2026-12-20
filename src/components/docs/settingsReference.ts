@@ -1059,6 +1059,25 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "EMAIL_PROVIDER",
+                "line": "EMAIL_PROVIDER=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Transactional emails (welcome, budget alerts, certificates) are best-effort: with none of these set, sends are skipped and logged — the app works fine. Sign-in emails (confirmation, password reset, invitation) are sent by Supabase itself, configured in its dashboard, unless it hands them to the app: see AUTH_EMAIL_HOOK_SECRET below."
+              },
+              {
+                "kind": "text",
+                "text": "Which way mail goes: \"smtp\" (option A), \"resend\" (option B) or \"ses\" (option C). Empty uses the first one set up, Resend before SMTP. Amazon SES is used only when it is named here."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "SMTP_HOST",
                 "line": "SMTP_HOST=\"\"",
                 "note": ""
@@ -1087,15 +1106,11 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Transactional emails (welcome, budget alerts, certificates) are best-effort: with none of these set, sends are skipped and logged — the app works fine. Auth emails (confirmation, password reset) are sent by Supabase itself and are configured in your Supabase dashboard, not here."
+                "text": "SMTP is built in, so any relay you already have works with no third party involved. Pick whichever you have."
               },
               {
                 "kind": "text",
-                "text": "NO ACCOUNT IS REQUIRED for either option. SMTP is built in, so any relay you already have works with no third party involved. Pick whichever you have."
-              },
-              {
-                "kind": "text",
-                "text": "Option A — any SMTP server. Set these four and you are done: a corporate relay, SES, a provider's free tier, or a machine you run. Port 587 with STARTTLS is the usual choice; 465 turns on implicit TLS automatically."
+                "text": "Option A — any SMTP server. Set these four and you are done: a corporate relay, a provider's free tier, or a machine you run. Port 587 with STARTTLS is the usual choice; 465 turns on implicit TLS automatically."
               }
             ]
           },
@@ -1111,6 +1126,36 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "kind": "text",
                 "text": "Option B — Resend (https://resend.com; a hosted HTTP API, for deployments with no relay to point at). Takes precedence when both are set. The key alone is NOT enough: add your domain in Resend, publish the SPF/DKIM DNS records it gives you, verify it, then set EMAIL_FROM to an address on that domain. Until a domain is verified Resend sends only from onboarding@resend.dev and delivers only to the account owner's own address — fine for a smoke test, useless for real users. See docs/INSTALL.md."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "SES_REGION",
+                "line": "SES_REGION=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Option C — Amazon SES through its API, signed with the AWS role the app runs as, so there is no password to make or store. The default on the AWS deployments (deploy/aws), which set it up. EMAIL_PROVIDER must be \"ses\". The role needs ses:SendEmail and ses:SendRawEmail, and EMAIL_FROM must be an address or a domain verified in SES. A new SES account delivers to verified addresses only, until AWS grants it production access. The region to send from; empty uses AWS_REGION."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "AUTH_EMAIL_HOOK_SECRET",
+                "line": "AUTH_EMAIL_HOOK_SECRET=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Sign-in mail through the app. Supabase's \"Send Email\" hook can hand the app each confirmation, password reset and invitation, which then goes out as the app's own mail does, from EMAIL_FROM. Set the hook's address to https://your-domain/api/auth/send-email and paste the secret Supabase generates (\"v1,whsec_…\") here. Empty: the app takes no such requests."
               }
             ]
           },

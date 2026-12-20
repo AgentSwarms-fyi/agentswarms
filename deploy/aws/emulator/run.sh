@@ -143,6 +143,8 @@ fi
 VARS=(-var release=1.7.0 -var admin_email=emulated@example.com -var deletion_protection=false)
 # tiny is one size; the others take SIZE (dev unless given).
 [ "$ROOT_NAME" != "tiny" ] && VARS+=(-var "size=${SIZE:-dev}")
+# Mail is wired through, but SES is not emulated: no identity is asked for.
+[ "$ROOT_NAME" != "tiny" ] && VARS+=(-var email_identity_exists=true)
 # A Fargate sandbox's image is copied into ECR with docker buildx at apply;
 # against the emulator, name one instead.
 [ "$ROOT_NAME" = "ecs" ] || [ "$ROOT_NAME" = "vm" ] && VARS+=(-var sandbox_image_override=000000000000.dkr.ecr.us-east-1.amazonaws.com/agentswarms/notebook-runtime:1.7.0)

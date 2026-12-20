@@ -57,7 +57,7 @@ GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED=true
 GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI=pg-functions://postgres/public/license_access_token_hook
 GOTRUE_SAML_ENABLED=true
 GOTRUE_SAML_PRIVATE_KEY=$(s saml_private_key)
-${gotrue_smtp}
+${gotrue_mail}
 EOF
 
 cat >/etc/agentswarms/rest.env <<EOF
@@ -100,6 +100,7 @@ DOCGEN_TOKEN=$(s docgen_token)
 PROVENANCE_SIGNING_SECRET=$(s provenance_signing_secret)
 METRICS_TOKEN=$(s metrics_token)
 LAKEHOUSE_CATALOG_PASSWORD=$(s lakehouse_catalog_password)
+${app_mail}
 ${external_secrets}
 EOF
 

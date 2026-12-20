@@ -229,3 +229,27 @@ variable "enable_bedrock" {
   type        = bool
   default     = false
 }
+
+variable "mail_by_app" {
+  description = "The sign-in service hands its mail to the app (modules/mail enabled)."
+  type        = bool
+  default     = false
+}
+
+variable "mail_env" {
+  description = "The app's mail settings (modules/mail app_env)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "mail_secrets" {
+  description = "App settings read from secrets (modules/mail app_secrets)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "mail_statements" {
+  description = "What the app's role needs to send (modules/mail statements)."
+  type        = any
+  default     = []
+}

@@ -349,11 +349,15 @@ is documented inline in the file. In short:
 
 **Outbound transactional email (optional).** Welcome emails, budget alerts,
 BI alerts, scheduled reports, approval requests and the contact form send
-through whichever transport you configure. **With neither configured, sends
-are skipped and logged** (see the `email_send_log` table) — the app works fine
-without email, so it's safe to skip this entirely for local dev. Auth emails
-(confirmation, password reset) are unaffected — Supabase sends those itself
-(step 3.3).
+through whichever transport you configure: SMTP, Resend or Amazon SES. **With
+none configured, sends are skipped and logged** (see the `email_send_log`
+table) — the app works fine without email, so it's safe to skip this entirely
+for local dev. Sign-in emails (confirmation, password reset, invitation) are
+sent by Supabase itself (step 3.3), unless you hand them to the app as well: see
+_Sign-in mail through the app_ below.
+
+`EMAIL_PROVIDER` names the transport: `smtp`, `resend` or `ses`. Left empty, the
+app uses the first one set up, Resend before SMTP.
 
 **No third-party account is required.** SMTP is built in — `nodemailer` is a
 dependency of the app, not something to install — so any relay you already
@@ -420,6 +424,53 @@ SITE_URL="https://your-domain.com"
 > the sender, and delivers only to the email address that owns the Resend
 > account. That is enough to smoke-test the templates and useless for real
 > users — mail to anyone else is accepted by the API and never arrives.
+
+#### Option C — Amazon SES, with the AWS role the app runs as
+
+For an app running on AWS. It calls the SES API signed with its own role, so
+there is no SMTP user or password to make, store or rotate. The AWS deployments
+in [`deploy/aws`](../deploy/aws) set all of this up and use it by default; this
+is for an install you put on AWS yourself.
+
+1. **Verify a sender** — SES console → _Identities_ → _Create identity_. Choose
+   _Domain_, then publish the three CNAME records it shows. Any address on a
+   verified domain can send.
+2. **Let the app's role send as it** — `ses:SendEmail` and `ses:SendRawEmail`.
+   Limit it to your sender with the condition key `ses:FromAddress`, and leave
+   the resource as every identity in the account: SES also checks a recipient's
+   identity when it is one of your own.
+3. **Set the two variables**, and `SES_REGION` if SES is in another region than
+   the app:
+
+```bash
+EMAIL_PROVIDER="ses"
+EMAIL_FROM="AgentSwarms <no-reply@your-company.com>"
+```
+
+4. **Ask for production access** — SES console → _Account dashboard_. A new
+   account is in the sandbox: it delivers only to addresses verified in SES, and
+   at most 200 messages a day. AWS gives a first answer within 96 hours.
+
+When SES refuses a message the log says why in words: an unverified sender, the
+sandbox, a missing permission or the sending limit.
+
+#### Sign-in mail through the app
+
+Supabase sends confirmations, password resets and invitations by its own
+settings. It can hand them to the app instead, so one transport and one sender
+cover every message:
+
+1. In the Supabase dashboard, open **Authentication → Hooks** and add a **Send
+   Email** hook of type HTTPS, with the address
+   `https://your-domain/api/auth/send-email`.
+2. Press _Generate secret_, and put the value (`v1,whsec_…`) in the app's
+   `AUTH_EMAIL_HOOK_SECRET`. Restart the app, then save the hook.
+3. Ask for a password reset on the sign-in page, to see one arrive.
+
+Supabase must be able to reach the address, so this does not suit an app on
+`localhost`. The app accepts only requests signed with that secret, at most five
+minutes old. If a message cannot be sent, the person signing in is told so, and
+the reason is in the app's log under `[auth-email]`.
 
 `SITE_URL` matters more than it looks: every link in every email is built from
 it. Leave it at `http://localhost:8080` in production and your users get emails

@@ -153,7 +153,7 @@ module "supabase" {
   storage_bucket       = module.data.storage_bucket
   storage_bucket_arn   = module.data.storage_bucket_arn
   admin_email          = var.admin_email
-  smtp                 = var.smtp
+  mail_by_app          = module.mail.enabled
   create_service       = true
   service_launch       = module.app.capacity_provider_name
   service_count        = local.tier.ecs.supabase.count
@@ -164,6 +164,22 @@ module "supabase" {
   tags                 = local.tags
   # The secrets must exist (the Lambda filled them) before the deploy task reads them.
   depends_on = [module.secrets]
+}
+
+# How it sends mail, its own and the sign-in service's: Amazon SES with the
+# app's role unless something else is set up (email_provider).
+module "mail" {
+  source          = "../modules/mail"
+  provider_name   = var.email_provider
+  from            = var.email_from
+  make_identity   = var.email_identity_exists ? false : true
+  domain_name     = var.domain_name
+  route53_zone_id = var.route53_zone_id
+  admin_email     = var.admin_email
+  region          = var.region
+  smtp            = var.smtp
+  settings        = merge({ for k in keys(var.external_secrets) : k => "" }, var.app_env)
+  tags            = local.tags
 }
 
 module "app" {
@@ -202,6 +218,10 @@ module "app" {
   external_secrets      = var.external_secrets
   enable_bedrock        = var.enable_bedrock
   web_search_region     = module.web_search.region
+  mail_by_app           = module.mail.enabled
+  mail_env              = module.mail.app_env
+  mail_secrets          = module.mail.app_secrets
+  mail_statements       = module.mail.statements
   redeploy              = var.redeploy
   instance_type         = coalesce(var.instance_type, local.tier.ecs.instance_type)
   instances             = local.tier.ecs.instances

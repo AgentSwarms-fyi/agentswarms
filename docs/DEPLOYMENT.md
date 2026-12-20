@@ -2374,9 +2374,17 @@ Two related knobs:
 ### Email delivery
 
 App email — welcome, budget alerts, BI alerts, scheduled reports, approval
-requests, contact form — goes through Resend or SMTP. Supabase sends the auth
-emails (confirmation, password reset) separately, and they are configured in the
-Supabase dashboard, not here.
+requests, contact form — goes through SMTP, Resend or Amazon SES. `EMAIL_PROVIDER`
+names which (`smtp`, `resend`, `ses`); empty uses the first one set up, Resend
+before SMTP. Supabase sends the sign-in emails (confirmation, password reset,
+invitation) by its own settings, unless its Send Email hook hands them to the
+app. INSTALL.md has the steps for each, and for the hook.
+
+| Transport  | Choose it when                                    | Needs                                                                           |
+| ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| SMTP       | you have a relay, or the install has no internet  | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`                |
+| Resend     | you have no relay                                 | `RESEND_API_KEY`, and `EMAIL_FROM` on a domain verified with Resend             |
+| Amazon SES | the app runs on AWS (the default of `deploy/aws`) | `EMAIL_PROVIDER=ses`, `EMAIL_FROM` verified in SES, and the app's role may send |
 
 **Resend, with your own domain:**
 
@@ -2403,7 +2411,7 @@ Two failure modes are worth knowing because neither looks like a failure:
   Mail to anyone else is accepted by the API and never arrives — useful for a
   smoke test, useless in production.
 
-Either way the outcome is recorded in the `email_send_log` table, which is the
+Whichever it is, the outcome is recorded in the `email_send_log` table, which is the
 first place to look when mail stops arriving. `SITE_URL` builds every link in
 every email, so a production instance left on `http://localhost:8080` sends
 users links to their own machine.

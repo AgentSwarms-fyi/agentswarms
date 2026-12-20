@@ -116,6 +116,11 @@ def fill(current: dict, make_saml_key=None) -> tuple[dict, list[str]]:
         if "jwt_secret" in added or not out.get(name):
             out[name] = jwt(out["jwt_secret"], role, issued)
             added.append(name)
+    # What the sign-in service signs its mail requests to the app with, in the
+    # Standard Webhooks form it insists on (src/lib/email/authEmail.server.ts).
+    if not out.get("auth_email_hook_secret"):
+        out["auth_email_hook_secret"] = "v1,whsec_" + base64.b64encode(secrets.token_bytes(32)).decode()
+        added.append("auth_email_hook_secret")
     if make_saml_key and not out.get("saml_private_key"):
         out["saml_private_key"] = make_saml_key()
         added.append("saml_private_key")

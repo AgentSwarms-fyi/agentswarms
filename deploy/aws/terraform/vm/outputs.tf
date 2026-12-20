@@ -45,3 +45,13 @@ output "monthly_usd_estimate" {
 output "secrets_added" {
   value = module.secrets.added
 }
+
+output "mail" {
+  description = "How mail is sent, and what is left to do for it."
+  value       = module.mail.summary
+}
+
+output "mail_dns_records" {
+  description = "DKIM records to publish for the sender's domain, where its zone is not in Route 53."
+  value       = module.mail.dns_records
+}

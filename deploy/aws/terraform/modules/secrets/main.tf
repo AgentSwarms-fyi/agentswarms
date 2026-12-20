@@ -16,6 +16,8 @@ locals {
     "provenance_signing_secret", "metrics_token",
     "authenticator_password", "auth_admin_password", "storage_admin_password",
     "lakehouse_catalog_password", "admin_password",
+    # Signs the mail the sign-in service hands to the app.
+    "auth_email_hook_secret",
     # GoTrue's, for single sign-on: it signs its requests to an identity
     # provider with it.
     "saml_private_key",

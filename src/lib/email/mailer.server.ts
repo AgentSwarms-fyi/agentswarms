@@ -6,13 +6,37 @@
 // four environment variables and no account anywhere. Resend is offered
 // first only because it needs no relay at all, not because it is preferred.
 //
-// Picks the first configured transport, in this order:
+// EMAIL_PROVIDER says which: resend, ses or smtp. Empty, as installs from
+// before it have, is the first one set up:
 //   1. RESEND_API_KEY  — Resend's HTTPS API, for deployments with no relay
 //   2. SMTP_HOST       — any SMTP server, over nodemailer
 //   3. none            — no-op: the send is logged and skipped. The app must
 //                        keep working without any mailer configured.
+// Amazon SES is used only when named: an app on AWS has a role whether or not
+// it may send mail. The AWS deployments name it (ses.server.ts).
+//
+// Sign-in mail goes the same way where the sign-in service is told to hand it
+// over (authEmail.server.ts), so one setting covers every message.
 //
 // The From address comes from EMAIL_FROM, e.g. `AgentSwarms <noreply@your-domain.com>`.
+
+export type EmailProvider = "resend" | "ses" | "smtp";
+
+/** The way mail is sent, or null where none is set up. */
+export function emailProvider(
+  env: Record<string, string | undefined> = process.env,
+): EmailProvider | null {
+  const named = env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (named === "ses") return "ses";
+  if (named === "resend") return env.RESEND_API_KEY ? "resend" : null;
+  if (named === "smtp") return env.SMTP_HOST ? "smtp" : null;
+  if (named && named !== "auto")
+    console.error(
+      `[mailer] EMAIL_PROVIDER is "${named}"; it takes resend, ses or smtp. Using the first one set up.`,
+    );
+  if (env.RESEND_API_KEY) return "resend";
+  return env.SMTP_HOST ? "smtp" : null;
+}
 
 export interface MailArgs {
   to: string;
@@ -53,7 +77,7 @@ function fromAddress(): string {
 }
 
 export function isMailerConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
+  return emailProvider() !== null;
 }
 
 async function sendViaResend(args: MailArgs): Promise<MailResult> {
@@ -89,32 +113,56 @@ async function sendViaResend(args: MailArgs): Promise<MailResult> {
   return { sent: true };
 }
 
-async function sendViaSmtp(args: MailArgs): Promise<MailResult> {
-  let nodemailer: {
-    createTransport: (opts: Record<string, unknown>) => {
-      sendMail: (mail: Record<string, unknown>) => Promise<unknown>;
-    };
+type Nodemailer = {
+  createTransport: (opts: Record<string, unknown>) => {
+    sendMail: (mail: Record<string, unknown>) => Promise<{ message?: unknown }>;
   };
+};
+
+async function loadNodemailer(): Promise<Nodemailer | string> {
   try {
     // @vite-ignore keeps the bundler from trying to resolve this at build time;
     // it resolves at runtime on Node when nodemailer is installed.
-    nodemailer =
-      (await import(/* @vite-ignore */ "nodemailer")).default ??
-      (await import(/* @vite-ignore */ "nodemailer"));
+    const mod = (await import(/* @vite-ignore */ "nodemailer")) as unknown as {
+      default?: Nodemailer;
+    } & Nodemailer;
+    return mod.default ?? mod;
   } catch (e) {
     // nodemailer is a dependency of this package, so reaching here means the
     // runtime could not load it rather than that the operator forgot to
     // install it. Telling them to `npm install nodemailer` sent people after
     // a problem they did not have; the real cause is a bundler or a runtime
     // that cannot do a dynamic import.
-    return {
-      sent: false,
-      reason:
-        "SMTP_HOST is set but nodemailer could not be loaded in this runtime: " +
-        (e instanceof Error ? e.message : String(e)),
-    };
+    return `nodemailer could not be loaded in this runtime: ${e instanceof Error ? e.message : String(e)}`;
   }
+}
 
+/** The message as nodemailer takes it, whichever way it then goes. */
+function messageOf(args: MailArgs): Record<string, unknown> {
+  return {
+    from: fromAddress(),
+    to: args.to,
+    subject: args.subject,
+    html: args.html,
+    text: args.text,
+    headers: args.headers,
+    ...(args.replyTo ? { replyTo: oneLine(args.replyTo) } : {}),
+    ...(args.attachments?.length
+      ? {
+          attachments: args.attachments.map((a) => ({
+            filename: oneLine(a.filename),
+            content: Buffer.from(a.content),
+            contentType: a.contentType,
+          })),
+        }
+      : {}),
+  };
+}
+
+async function sendViaSmtp(args: MailArgs): Promise<MailResult> {
+  const nodemailer = await loadNodemailer();
+  if (typeof nodemailer === "string")
+    return { sent: false, reason: `SMTP_HOST is set but ${nodemailer}` };
   const port = Number(process.env.SMTP_PORT || 587);
   const transport = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
@@ -124,30 +172,23 @@ async function sendViaSmtp(args: MailArgs): Promise<MailResult> {
       ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
       : undefined,
   });
-
   try {
-    await transport.sendMail({
-      from: fromAddress(),
-      to: args.to,
-      subject: args.subject,
-      html: args.html,
-      text: args.text,
-      headers: args.headers,
-      ...(args.replyTo ? { replyTo: oneLine(args.replyTo) } : {}),
-      ...(args.attachments?.length
-        ? {
-            attachments: args.attachments.map((a) => ({
-              filename: oneLine(a.filename),
-              content: Buffer.from(a.content),
-              contentType: a.contentType,
-            })),
-          }
-        : {}),
-    });
+    await transport.sendMail(messageOf(args));
     return { sent: true };
   } catch (e) {
     return { sent: false, reason: e instanceof Error ? e.message : String(e) };
   }
+}
+
+async function sendThroughSes(args: MailArgs): Promise<MailResult> {
+  const nodemailer = await loadNodemailer();
+  if (typeof nodemailer === "string") return { sent: false, reason: nodemailer };
+  // nodemailer writes the message and sends nothing: SES takes it whole.
+  const built = await nodemailer
+    .createTransport({ streamTransport: true, buffer: true, newline: "windows" })
+    .sendMail(messageOf(args));
+  const { sendViaSes } = await import("./ses.server");
+  return sendViaSes({ from: fromAddress(), to: args.to, raw: built.message as Uint8Array });
 }
 
 /**
@@ -156,10 +197,12 @@ async function sendViaSmtp(args: MailArgs): Promise<MailResult> {
  */
 export async function sendMail(args: MailArgs): Promise<MailResult> {
   try {
-    if (process.env.RESEND_API_KEY) return await sendViaResend(args);
-    if (process.env.SMTP_HOST) return await sendViaSmtp(args);
+    const provider = emailProvider();
+    if (provider === "ses") return await sendThroughSes(args);
+    if (provider === "resend") return await sendViaResend(args);
+    if (provider === "smtp") return await sendViaSmtp(args);
     console.log(
-      `[mailer] No mailer configured (set RESEND_API_KEY or SMTP_HOST) — skipping email "${args.subject}" to ${args.to}`,
+      `[mailer] No mailer configured (set EMAIL_PROVIDER=ses, RESEND_API_KEY or SMTP_HOST) — skipping email "${args.subject}" to ${args.to}`,
     );
     return { sent: false, reason: "no_mailer_configured" };
   } catch (e) {

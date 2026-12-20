@@ -26,7 +26,7 @@ locals {
   s = { for k in [
     "jwt_secret", "anon_key", "service_role_key", "authenticator_password",
     "auth_admin_password", "storage_admin_password", "admin_password",
-    "lakehouse_catalog_password", "saml_private_key",
+    "lakehouse_catalog_password", "saml_private_key", "auth_email_hook_secret",
   ] : k => "${var.secret_arn}:${k}::" }
 
   log = {
@@ -62,18 +62,18 @@ locals {
     # Single sign-on. It does nothing until a provider is added under Admin ->
     # IAM -> SSO; without it, adding one answers "SAML 2.0 is disabled".
     { name = "GOTRUE_SAML_ENABLED", value = "true" },
-    ], var.smtp == null ? [] : [
-    { name = "GOTRUE_SMTP_HOST", value = var.smtp.host },
-    { name = "GOTRUE_SMTP_PORT", value = tostring(var.smtp.port) },
-    { name = "GOTRUE_SMTP_USER", value = var.smtp.user },
-    { name = "GOTRUE_SMTP_ADMIN_EMAIL", value = var.smtp.from },
-    { name = "GOTRUE_SMTP_SENDER_NAME", value = "AgentSwarms" },
-  ])
+    # Its mail goes out with the app's: GoTrue hands each message to it, signed
+    # (modules/mail). Over the public address, the only one it takes besides
+    # its own machine.
+    ], var.mail_by_app ? [
+    { name = "GOTRUE_HOOK_SEND_EMAIL_ENABLED", value = "true" },
+    { name = "GOTRUE_HOOK_SEND_EMAIL_URI", value = "${var.public_url}/api/auth/send-email" },
+  ] : [])
   gotrue_secrets = concat([
     { name = "GOTRUE_JWT_SECRET", valueFrom = local.s.jwt_secret },
     { name = "GOTRUE_SAML_PRIVATE_KEY", valueFrom = local.s.saml_private_key },
     { name = "PGPASSWORD", valueFrom = local.s.auth_admin_password },
-  ], var.smtp == null ? [] : [{ name = "GOTRUE_SMTP_PASS", valueFrom = var.smtp.password_secret_arn }])
+  ], var.mail_by_app ? [{ name = "GOTRUE_HOOK_SEND_EMAIL_SECRETS", valueFrom = local.s.auth_email_hook_secret }] : [])
 
   rest_env = [
     { name = "PGRST_DB_URI", value = "postgres://authenticator@${local.db}" },
@@ -187,7 +187,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = compact([var.secret_arn, var.db_master_secret_arn, try(var.smtp.password_secret_arn, null)])
+        Resource = [var.secret_arn, var.db_master_secret_arn]
       },
       { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.kms_key_arn },
     ]

@@ -52,3 +52,13 @@ output "gpu_pool" {
     nodes_command  = "kubectl get nodes -l agentswarms.io/pool=gpu -o custom-columns=NAME:.metadata.name,GPUS:.status.allocatable.nvidia\\.com/gpu"
   } : null
 }
+
+output "mail" {
+  description = "How mail is sent, and what is left to do for it."
+  value       = module.mail.summary
+}
+
+output "mail_dns_records" {
+  description = "DKIM records to publish for the sender's domain, where its zone is not in Route 53."
+  value       = module.mail.dns_records
+}

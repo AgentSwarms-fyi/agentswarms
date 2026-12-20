@@ -49,15 +49,28 @@ variable "mailer_autoconfirm" {
   default = false
 }
 
-variable "smtp" {
-  type = object({
-    host                = string
-    port                = number
-    user                = string
-    from                = string
-    password_secret_arn = string
-  })
-  default = null
+variable "mail_by_app" {
+  description = "Hand the sign-in service's mail (confirmations, resets, invitations) to the app, which sends it as its own. False: no such mail is sent."
+  type        = bool
+  default     = false
+}
+
+variable "mail_env" {
+  description = "The app's mail settings (modules/mail app_env)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "mail_secrets" {
+  description = "App settings read from secrets (modules/mail app_secrets)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "mail_statements" {
+  description = "What the instances' role needs to send (modules/mail statements)."
+  type        = any
+  default     = []
 }
 
 variable "vpc_id" {

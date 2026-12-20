@@ -102,6 +102,7 @@ these first; each can take from minutes to a couple of days.
 | **8 vCPUs** of EC2 at once   | Any third host. `xsmall` uses all 8: two hosts and two NAT instances, two vCPUs each. A host that rolls or is added has no room                                 | Ask for 16 (below). `terraform plan` warns when the quota is too small for the size                                                                                  |
 | **CloudFront distributions** | An install with no `domain_name`: creating the distribution answers `AccessDenied`, "your account must be verified before you can add new CloudFront resources" | Use `domain_name`, which needs no CloudFront, or ask AWS Support to verify the account. There is no way to check it beforehand, and no unencrypted way round it here |
 | **Bedrock models**           | Every call to one, if you plan to use Bedrock                                                                                                                   | `aws bedrock get-foundation-model-availability --model-id <id>` must show `AUTHORIZED`. Request access in the Bedrock console, and quota for tokens if it is zero    |
+| **Amazon SES**               | Mail to anybody whose address is not verified in SES: your colleagues' sign-ups and resets                                                                      | Ask for production access; a first answer takes up to 96 hours ([Mail](#mail))                                                                                       |
 
 ```bash
 aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --query Quota.Value
@@ -342,9 +343,69 @@ made again. More than one user needs a licence.
 
 ### Mail
 
-Without SMTP the admin can sign in, and sign-ups wait for a confirmation that
-never arrives. For Amazon SES, pass `smtp = { host, port, user, from,
-password_secret_arn }`, the SMTP password in a Secrets Manager secret of its own.
+One setting covers every message: the app's own (reports, alerts, approvals,
+budget warnings) and sign-in mail (confirmations, password resets,
+invitations), which the sign-in service hands to the app, signed. On `ecs`, `vm`
+and `eks` it is **Amazon SES** unless you say otherwise. The app calls SES with
+its own role, limited to one sender, so there is no password to make or store.
+
+| What you pass                       | The sender              | What is left to do                                                              |
+| ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `domain_name` and `route53_zone_id` | `no-reply@` your domain | nothing: the DKIM records are made for you                                      |
+| `domain_name`, its DNS elsewhere    | `no-reply@` your domain | publish the three CNAME records in `terraform output mail_dns_records`          |
+| neither                             | your `admin_email`      | open the link AWS mails to that address. Fine for trying it; use a domain later |
+
+`terraform output mail` says which of these you have. `email_from` names another
+sender.
+
+**A new SES account is in its sandbox.** It delivers only to addresses verified
+in SES, at most 200 messages a day and one a second, so your colleagues'
+sign-ups get nothing until AWS lifts it. Ask once for each account and region,
+in the SES console under **Account dashboard → Request production access**, or:
+
+```bash
+aws sesv2 put-account-details --region us-east-1 \
+  --production-access-enabled --mail-type TRANSACTIONAL \
+  --website-url https://agents.example.com \
+  --use-case-description "Sign-up confirmations, password resets and reports for our own staff" \
+  --contact-language EN
+```
+
+AWS gives a first answer within 96 hours. Until then, verify a colleague's address in
+the console to let them sign up, or add them under Admin → IAM with a password.
+
+SES costs $0.10 for 1,000 messages and $0.12 for each GB attached (accounts new
+to SES since July 2026 start on a plan at $0.16 for 1,000), so it adds cents to
+the estimates above.
+
+Other ways, with `email_provider`:
+
+- **`smtp`**: any SMTP server. Pass `smtp = { host, port, user, from,
+password_secret_arn }`, the password in a Secrets Manager secret of its own.
+  Setting `smtp` is enough; an install that has it keeps it.
+- **`resend`**: put `RESEND_API_KEY` in `external_secrets`, and set `email_from`
+  to an address on the domain verified with Resend. An install that has the key
+  keeps using it.
+- **`none`**: no mail. The admin can sign in, and people the admin adds can;
+  sign-ups wait for a confirmation that never arrives.
+
+Set `email_identity_exists = true` when the account has already verified the
+sender in that region, from another deployment or by hand; AWS refuses a second
+identity of the same name.
+
+| You see                                          | Why, and what to do                                                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apply` stops: the email identity already exists | The account has it. Set `email_identity_exists = true`.                                                                                                 |
+| "The message could not be sent" when signing up  | The app's log has the reason, in a line that starts with `[auth-email]`.                                                                                |
+| The log says SES is still in its sandbox         | The address is not verified in SES, and the account has no production access yet.                                                                       |
+| The log says SES has not verified your domain    | The DKIM records are missing, or not visible yet. `aws sesv2 get-email-identity --email-identity your-domain` shows their state.                        |
+| Messages arrive in spam                          | Send from a domain, not from a personal address, and publish a DMARC record: a TXT at `_dmarc.your-domain` reading `v=DMARC1; p=none`, then tighten it. |
+
+On **tiny** the app's containers cannot use the instance's role, so SES through
+the role is not available there. Set `SMTP_*` or `RESEND_API_KEY` in
+`/opt/agentswarms/app/.env` on the machine, as [INSTALL.md](../INSTALL.md)
+describes, and run `docker compose up -d` there. The SMTP credentials SES makes
+work too. An upgrade keeps what you set.
 
 ## One machine (tiny)
 

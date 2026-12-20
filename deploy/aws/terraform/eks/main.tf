@@ -386,6 +386,22 @@ resource "aws_eks_addon" "this" {
   depends_on                  = [aws_eks_node_group.app]
 }
 
+# How it sends mail, its own and the sign-in service's: Amazon SES with the
+# app's role unless something else is set up (email_provider).
+module "mail" {
+  source          = "../modules/mail"
+  provider_name   = var.email_provider
+  from            = var.email_from
+  make_identity   = var.email_identity_exists ? false : true
+  domain_name     = var.domain_name
+  route53_zone_id = var.route53_zone_id
+  admin_email     = var.admin_email
+  region          = var.region
+  smtp            = var.smtp
+  settings        = merge({ for k in keys(var.external_secrets) : k => "" }, var.app_env)
+  tags            = local.tags
+}
+
 # ── Pod Identity: an IAM role per Kubernetes service account ────────────────
 
 locals {
@@ -424,7 +440,7 @@ locals {
             Effect   = "Allow"
             Action   = ["bedrock-agentcore:InvokeWebSearch"]
             Resource = ["arn:aws:bedrock-agentcore:${module.web_search.region}:aws:tool/web-search.v1"]
-        }] : [])
+        }] : [], module.mail.statements)
       })
     }
     storage = {
@@ -452,7 +468,7 @@ locals {
           {
             Effect   = "Allow"
             Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-            Resource = concat([module.secrets.secret_arn, module.data.db_master_secret_arn], values(var.external_secrets))
+            Resource = concat([module.secrets.secret_arn, module.data.db_master_secret_arn], values(module.mail.app_secrets), values(var.external_secrets))
           },
           { Effect = "Allow", Action = ["kms:Decrypt"], Resource = module.data.kms_key_arn },
         ]
@@ -648,7 +664,7 @@ resource "helm_release" "agentswarms" {
         storeRef                = { kind = "ClusterSecretStore", name = "aws-secrets-manager" }
         remoteKey               = module.secrets.secret_name
         databaseMasterRemoteKey = module.data.db_master_secret_arn
-        appSettings             = var.external_secrets
+        appSettings             = merge(module.mail.app_secrets, var.external_secrets)
       }
     }
     database = {
@@ -671,7 +687,7 @@ resource "helm_release" "agentswarms" {
     notebookGateway = { replicas = local.tier.ecs.gateway_count }
     docgen          = merge({ replicas = local.tier.ecs.internal_count }, lookup(local.requests, "docgen", {}))
     jsSandbox       = { replicas = local.tier.ecs.internal_count }
-    supabase        = { replicas = local.tier.ecs.supabase.count, saml = true }
+    supabase        = { replicas = local.tier.ecs.supabase.count, saml = true, mailByApp = module.mail.enabled }
     sandboxes = {
       namespace    = local.sbx_ns
       nodeSelector = { "agentswarms.io/pool" = "sandboxes" }
@@ -696,7 +712,7 @@ resource "helm_release" "agentswarms" {
       gateway            = module.edge.target_group_arns.gateway
       albSecurityGroupId = module.edge.alb_security_group_id
     }
-    extraEnv = merge(local.tier.app_env, var.app_env, {
+    extraEnv = merge(module.mail.app_env, local.tier.app_env, var.app_env, {
       TRUSTED_PROXY_HOPS     = var.domain_name == null ? "2" : "1"
       EARLY_HEADERS_AFTER_MS = var.domain_name == null ? "45000" : ""
     }, var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {}, module.web_search.region != "" ? { AGENTCORE_SEARCH_REGION = module.web_search.region } : {})
