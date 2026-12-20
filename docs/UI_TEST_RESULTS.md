@@ -23,11 +23,12 @@ owner, in a light theme, at 1,280 px and at a phone's 375 px.
 | Step | Expected | Result |
 | --- | --- | --- |
 | /, /about, /security, /architecture, /contact, /license, /terms, /docs | One bar: GitHub, Discord, Docs, More, the theme, "Open dashboard" | The same on all; the handbook's leaves out Docs, as it is there. None says "Lab" |
-| More, on the pages that open dark | Five pages to read | **White on white before**: the dark band left the panel's colour to the theme. Tried with the fix on the page: Architecture, Security, Licensing, About, Contact |
+| More, on the pages that open dark | Five pages to read | **White on white before**: the dark band left the panel's colour to the theme. After the fix: Architecture, Security, Licensing, About, Contact |
 | More → About | About | Opens |
 | More on Contact, which opens light | The same five | The same five |
 | The phone's menu on About | Every link, and the way in last | GitHub to Contact, then "Open dashboard" |
 | Architecture: lose a machine, lose a zone, ship a release | The plan shows what carries the work | As described |
+| Swarms, the Earnings Call Analyst Desk template | Nine nodes, each its own card | **Input and Output had a black box behind them before**, the diagram library's. After the fix each node is exactly its card |
 | Integrations → Web search | Bedrock AgentCore, Firecrawl, Tavily, and how they are ordered | All three; AgentCore says "This app is not set up for it" and who can turn it on |
 | `POST /api/auth/send-email` on an install with no hook secret | No such address | 404 |
 | Contact, on an install with no way to send mail | Says so, and gives an address | "The contact form is not set up on this instance" |

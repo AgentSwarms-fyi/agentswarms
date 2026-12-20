@@ -155,8 +155,8 @@ const STOPS: {
     link: { label: "Agents and workflows", to: "/docs/swarms" },
     shot: {
       src: "/landing/workflow.png",
-      width: 1654,
-      height: 857,
+      width: 1226,
+      height: 757,
       alt: "The Earnings Call Analyst Desk on the swarm canvas: a transcript is split, three agents read its numbers, tone and risks, a compliance reviewer and a memo writer follow, and a person approves the memo before it is published",
     },
   },
