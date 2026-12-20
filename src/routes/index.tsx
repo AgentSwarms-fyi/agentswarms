@@ -617,8 +617,7 @@ function LandingPage() {
         <div className="landing-band-ink relative overflow-x-clip">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-16 pt-32 sm:px-10 sm:pt-36 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-10 lg:pt-32">
             <div>
-              <p className="font-semibold text-primary">Self-hosted data and AI platform</p>
-              <h1 className="mt-4 text-balance font-display text-[2.6rem] font-semibold leading-[1.03] tracking-[-0.035em] sm:text-[3.6rem]">
+              <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.03] tracking-[-0.035em] sm:text-[3.6rem]">
                 Your data, reports and AI agents, on infrastructure you control.
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
