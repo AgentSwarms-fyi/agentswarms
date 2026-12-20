@@ -535,6 +535,24 @@ export function cdcLineage(graph: EtlGraph): {
   return { ids, blocked };
 }
 
+/**
+ * Why a target may not replace its table, or null. Change events are what
+ * changed and not the table: the first run would look right, and the second
+ * would leave the table with that run's changes and nothing else.
+ */
+export function cdcReplaceProblem(graph: EtlGraph): string | null {
+  const { ids } = cdcLineage(graph);
+  for (const n of graph.nodes ?? []) {
+    const c = n.config as { type?: string; write_mode?: string };
+    if (n.kind !== "target" || !["lakehouse", "database", "object_storage"].includes(c.type ?? ""))
+      continue;
+    if ((c.write_mode ?? "replace") !== "replace") continue;
+    if ((graph.edges ?? []).some((e) => e.to === n.id && ids.has(e.from)))
+      return `Target "${n.label || n.id}" replaces its table, and change data capture brings only what changed: from the second run on, the table would hold that run's changes alone. Choose Merge to keep a copy of the source, or Append to keep every change.`;
+  }
+  return null;
+}
+
 /** The lineage, refusing a step that cannot carry change events. */
 function cdcIds(graph: EtlGraph): Set<string> {
   const { ids, blocked } = cdcLineage(graph);
@@ -2036,6 +2054,8 @@ export function lineageSourcesOf(order: EtlNode[]): string[] {
 export function compileGraph(graph: EtlGraph): string {
   const { order, incoming } = analyzeGraph(graph);
   const cdc = cdcIds(graph);
+  const replaces = cdcReplaceProblem(graph);
+  if (replaces) throw new Error(replaces);
 
   const needsSql = order.some(
     (n) => n.kind === "transform" && (n.config as EtlTransformConfig).type === "sql",

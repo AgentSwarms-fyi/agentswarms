@@ -15,6 +15,44 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Change data capture: MySQL and the Lakehouse, with Check setup
+
+Driven on 8080 in the Browser pane after two hot deploys, signed in as the
+owner. A throwaway MySQL 8.4.11 container, its data in memory, was put on the
+app and sandbox networks as `etl-my.local` and on the egress allow-list for
+the test, with the owner's go-ahead, and taken off after (the list is back to
+its nine entries; the container is removed). It required encryption
+(`require_secure_transport`), and began with three things wrong on purpose:
+binlog_row_metadata at MINIMAL, a user without the replication rights, and a
+foreign key with ON DELETE CASCADE into `shop.orders`.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Integrations → Data sources → MySQL, SSL `require`, the password a new test secret; Save & test | Connected, encrypted | "Connection verified", the card says Connected |
+| New pipeline `mysql_orders_mirror`, Database source, Read: Change data capture, `shop.orders` | "The source's change log", what it reads and needs, Initial snapshot on | As expected |
+| Check setup | The three planted faults, each with what to do | Found: metadata MINIMAL with SET PERSIST, the two missing rights with GRANT, 1 cascading foreign key; the other six met |
+| The two statements run; Check setup again | Only the foreign key left | Only the foreign key left |
+| A Lakehouse target, new table `bike_reports.mysql_orders` | — | It starts at Replace, and the editor accepted it: from the second run on the table would hold only that run's changes. Fixed, see below |
+| Merge on `id`; run 1 | The table's 4 rows | Succeeded, 4 rows, 35 s |
+| In MySQL: an update, a delete, an insert, a changed key, a rolled-back insert; run 2 | The copy is the table | 5 changes read (the changed key is a delete and an update); the 4 rows equal MySQL's; the rolled-back row never came; no `_cdc_` column in the table |
+| A customer deleted, whose order goes by the cascade; a text with accents and Japanese; run 3 | One change; the order stays, as documented | "1 change(s)"; order 1 is still in the copy; the text is exact |
+| After the second deploy: a new target on the same source | Replace refused | "replaces its table, and change data capture brings only what changed … Choose Merge … or Append"; Replace greyed out in the list |
+| Run 4, with the SSL setting now carried into the pipeline | Succeeds | Succeeded |
+| New pipeline `lake_orders_copy`: Lakehouse source, Change data capture, `bike_reports.mysql_orders`; Check setup | Met | "you may", "its changes go back to snapshot 1164" |
+| Merge into `bike_reports.mysql_orders_copy` on `id`; run 1 | 4 rows | Succeeded, 4 rows, 8 s |
+| In MySQL an update, a delete and an insert; `mysql_orders_mirror`, then `lake_orders_copy` | Both copies agree | One query over both: the same 4 rows, value for value |
+| Documentation → Change data capture; its Limitations | Reads at 1280 px, nothing cut | As expected |
+
+Outside the app, the readers ran against real servers, a copy kept from the
+events alone being compared with the table after each read: PostgreSQL 16.16
+(21 checks), MySQL 8.4.11 (15), MariaDB 11.4.13 (14), SQL Server 2022 CU27
+(14), Oracle 23.26.3 Free in a pluggable database (11) and in the root (11).
+The Oracle loads left unfinished in the entry below then ran to the end: 19
+checks, every merge strategy, the staging table gone after.
+
+Kept for review: the connection `E2E test MySQL` and its secret, the two
+pipelines and their tables.
+
 ## 2026-12-20 — Oracle: a direct connection
 
 Driven on 8080 in the Browser pane after a hot deploy (which also copied the

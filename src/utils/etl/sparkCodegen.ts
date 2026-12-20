@@ -60,7 +60,7 @@ import {
   type QualityRule,
   type SourceFileFormat,
 } from "@/utils/etl/codegen";
-import { cdcHelpersFor, cdcLineage } from "@/utils/etl/codegen";
+import { cdcHelpersFor, cdcLineage, cdcReplaceProblem } from "@/utils/etl/codegen";
 import { continuousWrapper } from "./continuous";
 import { readerFor, READERS_PY } from "./readers";
 import { SQL_WRITERS_PY, sqlWriterFor } from "./sqlWriters";
@@ -233,6 +233,8 @@ export function sparkRefusal(graph: EtlGraph): string | null {
       return `Step "${n.label || n.id}": on the Spark engine, change events from a CDC source go straight to their target. To pass them through steps, run the pipeline on the default engine.`;
     }
   }
+  const replaces = cdcReplaceProblem(graph);
+  if (replaces) return replaces;
   for (const n of graph.nodes ?? []) {
     if (n.kind === "transform") {
       const t = n.config as EtlTransformConfig;

@@ -368,7 +368,8 @@ def _cdc_binlog(key, table, snapshot):
     # MariaDB as well: the library's MariaDB mode starts from a GTID and reads
     # the whole log when it is given a file and a position instead.
     stream = BinLogStreamReader(
-        connection_settings={'host': url.host, 'port': int(url.port or 3306), 'user': url.username, 'passwd': url.password or ''},
+        connection_settings={'host': url.host, 'port': int(url.port or 3306), 'user': url.username, 'passwd': url.password or '',
+                             **{k: v for k, v in engine.dialect.create_connect_args(url)[1].items() if k.startswith('ssl')}},
         server_id=server_id, blocking=False, resume_stream=True, log_file=at['file'], log_pos=int(at['pos']),
         only_schemas=[sch], only_tables=[tbl],
         only_events=[WriteRowsEvent, UpdateRowsEvent, DeleteRowsEvent, XidEvent, QueryEvent])

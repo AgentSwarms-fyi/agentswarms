@@ -2388,6 +2388,28 @@ function NodePanel({
     const from = graph.edges.find((e) => e.to === node.id)?.from;
     return !!from && cdcLineage(graph).ids.has(from);
   }, [graph, node.id]);
+  // What Replace would leave in the table, when a run brings only part of it.
+  const replaceNote = useMemo(() => {
+    if (cdcInput)
+      return "Change data capture brings only what changed, so Replace would leave the table with one run's changes. Choose Merge to keep a copy, or Append to keep every change.";
+    const up = new Set([node.id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const e of graph.edges)
+        if (up.has(e.to) && !up.has(e.from)) {
+          up.add(e.from);
+          grew = true;
+        }
+    }
+    return graph.nodes.some(
+      (n) =>
+        up.has(n.id) &&
+        n.kind === "source" &&
+        (n.config as { incremental?: { cursor_column?: string } }).incremental?.cursor_column,
+    )
+      ? "The source brings only the rows past its cursor, so each run leaves the table with the new rows alone. Choose Merge or Append to keep the earlier ones."
+      : null;
+  }, [cdcInput, graph, node.id]);
   const upstreamColumns = useMemo(() => {
     const ins = graph.edges.filter((e) => e.to === node.id).map((e) => e.from);
     const seen = new Set<string>();
@@ -2525,10 +2547,9 @@ function NodePanel({
               ? pipelineCapability(c.provider)?.target
               : pipelineCapability(c.provider)?.source) && (
               <p className="mt-1 text-[11px] text-red-500">
-                {c.provider} connections aren&apos;t{" "}
-                {node.kind === "target"
-                  ? "pipeline targets yet; stage through object storage instead."
-                  : "pipeline sources yet; stage through object storage instead."}
+                {c.provider === "lakehouse"
+                  ? `For the lakehouse, add a Lakehouse table ${node.kind} instead of this step.`
+                  : `${c.provider} connections aren't pipeline ${node.kind}s yet; stage through object storage instead.`}
               </p>
             )}
           {typeof c.provider === "string" &&
@@ -2619,11 +2640,18 @@ function NodePanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="replace">Replace</SelectItem>
+                    <SelectItem value="replace" disabled={cdcInput}>
+                      Replace
+                    </SelectItem>
                     <SelectItem value="append">Append</SelectItem>
                     <SelectItem value="merge">Merge (upsert)</SelectItem>
                   </SelectContent>
                 </Select>
+                {replaceNote && ((c.write_mode as string) ?? "replace") === "replace" && (
+                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                    {replaceNote}
+                  </p>
+                )}
               </Field>
               {c.write_mode === "merge" && (
                 <MergeFields
@@ -2639,8 +2667,9 @@ function NodePanel({
             </>
           )}
           <p className="text-[11px] text-muted-foreground">
-            Writes commit to the lakehouse as ACID snapshots. The pipeline owner must have access to
-            the schema — share it from Admin → IAM.
+            {node.kind === "target"
+              ? "Writes commit to the lakehouse as ACID snapshots. The pipeline owner must have access to the schema — share it from Admin → IAM."
+              : "Read as the pipeline's owner, who must have access to the schema — share it from Admin → IAM."}
           </p>
         </>
       )}
@@ -3420,11 +3449,16 @@ function NodePanel({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="replace">Replace</SelectItem>
+                  <SelectItem value="replace" disabled={cdcInput}>
+                    Replace
+                  </SelectItem>
                   <SelectItem value="append">Append</SelectItem>
                   <SelectItem value="merge">Merge (upsert)</SelectItem>
                 </SelectContent>
               </Select>
+              {replaceNote && c.write_mode === "replace" && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">{replaceNote}</p>
+              )}
             </Field>
             {c.write_mode === "merge" && c.type === "database" ? (
               <MergeFields

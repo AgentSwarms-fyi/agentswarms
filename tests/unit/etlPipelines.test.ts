@@ -441,6 +441,17 @@ describe("database URL building", () => {
     } as WarehouseConfig);
     expect(my).toBe("mysql+pymysql://u:p@m.example.com:3306/app");
 
+    // MySQL keeps the connection's SSL setting: encrypted, and not checked.
+    expect(
+      sqlalchemyUrlFor({
+        provider: "mysql",
+        host: "h",
+        database: "d",
+        username: "u",
+        password: "p",
+        ssl: "require",
+      } as WarehouseConfig),
+    ).toBe("mysql+pymysql://u:p@h:3306/d?ssl_check_hostname=false");
     const ms = sqlalchemyUrlFor({
       provider: "sqlserver",
       host: "s.example.com",

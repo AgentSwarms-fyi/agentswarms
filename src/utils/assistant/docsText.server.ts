@@ -2847,6 +2847,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/etl/building",
   "page": "Building a pipeline",
+  "id": "support",
+  "heading": "What each database and warehouse supports",
+  "text": "Every one of them is a source and a target. As a source, each reads a whole table, a SQL query of your own, only the rows past a cursor column, or changes by a column. What differs is whether it has a change log a pipeline can read, and which merge strategies it takes. Database or warehouse Change log read Merge strategies: PostgreSQL, TimescaleDB, AlloyDB — Logical replication slot — All. CockroachDB, Greenplum, YugabyteDB — None: by a column — All. MySQL, MariaDB — Binary log — All. PlanetScale, SingleStore — None: by a column — All. StarRocks, Doris — None: by a column — Update and insert, Replace by value, Keep history. SQL Server, Azure SQL — Change tables — All. Azure Synapse — None: by a column — All. Oracle (a direct connection) — Redo log, by LogMiner — All. Snowflake — CHANGES — All. BigQuery — Change history — All. Databricks — Change data feed — All. Redshift, ClickHouse, Trino, Athena — None: by a column — All. Lakehouse — Changes between snapshots — All. Redshift and Athena load by INSERT statements, which suits runs of up to about a hundred thousand rows. ClickHouse has no transactions: a merge deletes the old versions of the rows it changes, then inserts the new ones, and a run that fails between the two is put right by the next. On Trino, replace and merge need a catalog that takes DELETE and MERGE, such as Iceberg."
+ },
+ {
+  "route": "/docs/etl/building",
+  "page": "Building a pipeline",
   "id": "new-targets",
   "heading": "A target that does not exist yet",
   "text": "Target A new schema or dataset A new table: Lakehouse — New schema… creates it there and then, owned by you — Named under New table…; the first run creates it with the columns it brings. Database or warehouse — The first run creates it (the connection's user needs the right); on the Spark engine, create it first — The first run creates it; a merge with a MERGE statement needs it to exist. Object storage — The first run writes its folder — The first run writes it. A new name is checked as you type it, with the rule it breaks; a lakehouse name that does not fit is offered one that does. dlt keeps a record of the tables it made in each dataset (its _dlt_version table) and makes a table only when that record changes. Drop one of its tables by hand and the next run fails with the table missing. Drop the dataset's dlt tables with it, or load into a new table name."
@@ -2989,7 +2996,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Change data capture",
   "id": "targets",
   "heading": "Into a target",
-  "text": "What you want Write mode What a delete does: A mirror of the source table — Merge, with the primary key, Update and insert — Deletes the row. A mirror that keeps removed rows — Merge, Mark deleted rows — Sets the flag or the time you choose. A history of every version — Merge, Keep history (type 2) — Closes the current version. A log of every change — Append — Adds a row with _cdc_action D. When a row changed more than once in a run, the latest change wins. A Lakehouse target keeps no _cdc_ column when it merges. Changes merge into every database and warehouse target and into Delta tables on object storage. Where a target has no MERGE statement, the same result is written as UPDATE, DELETE and INSERT. Keep history needs a target that speaks one of these: StarRocks and Doris do not."
+  "text": "What you want Write mode What a delete does: A mirror of the source table — Merge, with the primary key, Update and insert — Deletes the row. A mirror that keeps removed rows — Merge, Mark deleted rows — Sets the flag or the time you choose. A history of every version — Merge, Keep history (type 2) — Closes the current version. A log of every change — Append — Adds a row with _cdc_action D. Replace is refused: a run brings only what changed, and would leave the table with that and nothing else. When a row changed more than once in a run, the latest change wins. A Lakehouse target keeps no _cdc_ column when it merges. Changes merge into every database and warehouse target and into Delta tables on object storage. Where a target has no MERGE statement, the same result is written as UPDATE, DELETE and INSERT. Keep history needs a target that speaks one of these: StarRocks and Doris do not."
  },
  {
   "route": "/docs/etl/cdc",

@@ -21,9 +21,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 import { CDC_METHODS, cdcMethodOf, PIPELINE_CAPABILITIES } from "@/lib/etlProviders";
 import { probeCdc, type Ask } from "@/utils/etl/cdcProbe.server";
 import { CDC_READER, cdcPython } from "@/utils/etl/cdcReaders";
-import { compileGraph, compilePreview, requirementsFor, type EtlGraph } from "@/utils/etl/codegen";
+import {
+  cdcReplaceProblem,
+  compileGraph,
+  compilePreview,
+  requirementsFor,
+  type EtlGraph,
+} from "@/utils/etl/codegen";
 import { etlLakeManifest } from "@/utils/etl/lakeManifest";
-import { compileSparkGraph } from "@/utils/etl/sparkCodegen";
+import { compileSparkGraph, sparkRefusal } from "@/utils/etl/sparkCodegen";
 
 const cdc = (provider: string, extra: Record<string, unknown> = {}) => ({
   type: "database",
@@ -93,6 +99,46 @@ describe("how a source's changes are read", () => {
     }
   });
 
+  it("lists in the handbook what each database supports", () => {
+    const page = readFileSync("src/routes/docs.etl_.building.tsx", "utf8");
+    const table = page.slice(page.indexOf('id="support"'), page.indexOf('id="new-targets"'));
+    const rows = [...table.matchAll(/\[\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",?\s*\]/g)].slice(1);
+    const NAMES: Record<string, string> = {
+      postgres: "PostgreSQL",
+      timescaledb: "TimescaleDB",
+      alloydb: "AlloyDB",
+      cockroachdb: "CockroachDB",
+      greenplum: "Greenplum",
+      yugabytedb: "YugabyteDB",
+      mysql: "MySQL",
+      mariadb: "MariaDB",
+      planetscale: "PlanetScale",
+      singlestore: "SingleStore",
+      starrocks: "StarRocks",
+      doris: "Doris",
+      sqlserver: "SQL Server",
+      azure_synapse: "Azure Synapse",
+      oracle: "Oracle",
+      snowflake: "Snowflake",
+      bigquery: "BigQuery",
+      databricks: "Databricks",
+      redshift: "Redshift",
+      clickhouse: "ClickHouse",
+      trino: "Trino",
+      athena: "Athena",
+      lakehouse: "Lakehouse",
+    };
+    expect(Object.keys(NAMES).sort()).toEqual(Object.keys(PIPELINE_CAPABILITIES).sort());
+    for (const [provider, cap] of Object.entries(PIPELINE_CAPABILITIES)) {
+      const row = rows.find((r) => r[1]!.split(", ").some((n) => n.startsWith(NAMES[provider]!)));
+      expect(row, provider).toBeDefined();
+      if (provider === "lakehouse") continue;
+      expect(cap.source && !!cap.target, provider).toBe(true);
+      expect(row![2] === "None: by a column", provider).toBe(cap.cdc === null);
+      expect(row![3] === "All", provider).toBe(cap.dialect !== null);
+    }
+  });
+
   it("refuses a log that is not there, naming by column", () => {
     expect(() => compileGraph(graph(cdc("clickhouse")))).toThrow(
       /ClickHouse has no change log a pipeline can read; choose changes by column instead/,
@@ -143,6 +189,24 @@ describe("a change-data-capture source, compiled", () => {
     expect(code).toContain("FROM pg_inherits i JOIN t ON i.inhparent = t.oid");
     expect(code).toContain("REPLICA IDENTITY FULL");
     expect(code).toContain("if have is None and start:");
+  });
+
+  it("refuses a target that would replace its table with one run's changes", () => {
+    const g = graph(cdc("mysql"));
+    const t = g.nodes[1]!.config as { write_mode?: string };
+    for (const mode of ["replace", undefined]) {
+      t.write_mode = mode;
+      expect(() => compileGraph(g)).toThrow(/brings only what changed.*Choose Merge/);
+      // Through a step as well, and on the Spark engine.
+      expect(cdcReplaceProblem(g)).toMatch(/Choose Merge/);
+      expect(sparkRefusal(g)).toMatch(/Choose Merge/);
+    }
+    t.write_mode = "append";
+    expect(cdcReplaceProblem(g)).toBeNull();
+    // A batch read may replace: it brings the whole table.
+    const batch = graph({ ...cdc("mysql"), mode: "table" });
+    (batch.nodes[1]!.config as { write_mode?: string }).write_mode = "replace";
+    expect(() => compileGraph(batch)).not.toThrow();
   });
 
   it("refuses a MySQL log written in a form it would pass over", () => {

@@ -183,6 +183,12 @@ each run    read the log from that place ──> steps ──> load ──> keep
           },
         ]}
       />
+      <Shot
+        src="/docs-shots/etl/cdc-check-setup.png"
+        alt="Check setup on a MySQL source: Something is missing. log_bin, binlog_format and binlog_row_image are met; binlog_row_metadata is MINIMAL, with the statement that sets it to FULL; the binlog is not compressed; the user has both rights; binlogs are kept 30 days; the table is found; one foreign key cascades into the table, and rows a cascade deletes are not written to the binlog"
+        width={285}
+        height={572}
+      />
       <P>
         A preview shows up to 500 rows of the table as it is, and records nothing: it makes no
         replication slot and moves no position.
@@ -388,11 +394,12 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
         ]}
       />
       <P>
-        When a row changed more than once in a run, the latest change wins. A Lakehouse target keeps
-        no <C>_cdc_</C> column when it merges. Changes merge into every database and warehouse
-        target and into Delta tables on object storage. Where a target has no MERGE statement, the
-        same result is written as UPDATE, DELETE and INSERT. Keep history needs a target that speaks
-        one of these: StarRocks and Doris do not.
+        <strong>Replace</strong> is refused: a run brings only what changed, and would leave the
+        table with that and nothing else. When a row changed more than once in a run, the latest
+        change wins. A Lakehouse target keeps no <C>_cdc_</C> column when it merges. Changes merge
+        into every database and warehouse target and into Delta tables on object storage. Where a
+        target has no MERGE statement, the same result is written as UPDATE, DELETE and INSERT. Keep
+        history needs a target that speaks one of these: StarRocks and Doris do not.
       </P>
       <Shot
         src="/docs-shots/etl/merge-history.png"
@@ -488,7 +495,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
         rows={[
           [
             "PostgreSQL, TimescaleDB, AlloyDB",
-            <UL key="pg">
+            <UL tight key="pg">
               <li>
                 The slot holds the source&apos;s log until a run reads it. A pipeline that is paused
                 or keeps failing can fill the source&apos;s disk: set <C>max_slot_wal_keep_size</C>,
@@ -511,7 +518,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "MySQL, MariaDB",
-            <UL key="my">
+            <UL tight key="my">
               <li>
                 Rows that a foreign key&apos;s <C>ON DELETE CASCADE</C>, <C>ON UPDATE CASCADE</C> or{" "}
                 <C>SET NULL</C> changes are not written to the binlog, so the target keeps them as
@@ -533,7 +540,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "SQL Server, Azure SQL",
-            <UL key="ms">
+            <UL tight key="ms">
               <li>
                 The capture job runs behind the table, every five seconds unless changed. SQL Server
                 Express has no Agent, so it has no capture.
@@ -547,7 +554,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "Oracle",
-            <UL key="ora">
+            <UL tight key="ora">
               <li>
                 CLOB, BLOB, LONG, XMLTYPE and JSON columns come with the first run and are left out
                 of changes after it.
@@ -563,7 +570,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "Snowflake",
-            <UL key="sf">
+            <UL tight key="sf">
               <li>
                 Net changes only: a row that changed three times between two runs comes once, as it
                 ended, and one inserted and deleted between them does not come at all.
@@ -576,7 +583,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "BigQuery",
-            <UL key="bq">
+            <UL tight key="bq">
               <li>
                 A run reads up to eleven minutes ago, so that what it reads is settled, and asks for
                 a day at a time.
@@ -591,7 +598,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "Databricks",
-            <UL key="dbx">
+            <UL tight key="dbx">
               <li>
                 A column renamed, dropped or given another type between two runs makes those changes
                 unreadable: let a run finish first.
@@ -604,7 +611,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "Lakehouse",
-            <UL key="lake">
+            <UL tight key="lake">
               <li>A table with a row or column policy is refused, so a feed cannot go round it.</li>
               <li>
                 When <C>CREATE OR REPLACE</C>, or a drop and a create, puts a new table under the
@@ -615,7 +622,7 @@ ALTER TABLE shop.orders SET TBLPROPERTIES (delta.enableChangeDataFeed = true);`}
           ],
           [
             "By a column",
-            <UL key="col">
+            <UL tight key="col">
               <li>A row removed outright is never seen. Mark it deleted in a column instead.</li>
               <li>
                 A row committed late, with a value at or below the last run&apos;s highest, is

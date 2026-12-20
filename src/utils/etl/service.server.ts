@@ -298,7 +298,15 @@ export function sqlalchemyUrlFor(cfg: WarehouseConfig): string {
   const port = c.port?.trim() || String(defaultPort);
   const user = encodeURIComponent(c.username);
   const pass = encodeURIComponent(c.password);
-  const sslQs = fam === "postgres" && c.ssl === "require" ? "?sslmode=require" : "";
+  // Both encrypt without checking the certificate, as the app's own driver does.
+  const sslQs =
+    c.ssl !== "require"
+      ? ""
+      : fam === "postgres"
+        ? "?sslmode=require"
+        : fam === "mysql"
+          ? "?ssl_check_hostname=false"
+          : "";
   return `${scheme}://${user}:${pass}@${c.host}:${port}/${c.database}${sslQs}`;
 }
 

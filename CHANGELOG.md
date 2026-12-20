@@ -58,6 +58,13 @@ development branch and may be ahead of the latest tag.
   deletes are not in the log), and when the slot it left is gone, instead of
   making a new one. It warns of a TRUNCATE, and of a slot left by a step the
   pipeline no longer has. A preview shows the table's rows.
+- **A change data capture source no longer feeds a target that replaces its
+  table.** Replace is the write mode a new target starts with, and the first run
+  looked right; the second left the table with that run's changes and nothing
+  else. The pipeline is refused at save, and the editor says why. A batch source
+  with a cursor column may still replace, with a note of what that leaves.
+- **Pipelines keep a MySQL or MariaDB connection's SSL setting**, for batch
+  reads, loads and the binlog.
 
 - **Oracle: a direct connection, and pipelines read and load it.** An Oracle
   connection may give a host, port and service name instead of (or beside)

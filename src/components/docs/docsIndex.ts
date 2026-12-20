@@ -2837,6 +2837,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "support",
+        "text": "What each database and warehouse supports",
+        "level": 3
+      },
+      {
         "id": "new-targets",
         "text": "A target that does not exist yet",
         "level": 3

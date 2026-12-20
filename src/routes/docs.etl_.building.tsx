@@ -312,6 +312,42 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
         <DocLink to="/docs/etl/cdc#limits">what it cannot do</DocLink>.
       </P>
 
+      <H3 id="support">What each database and warehouse supports</H3>
+      <P>
+        Every one of them is a source and a target. As a source, each reads a whole table, a SQL
+        query of your own, only the rows past a cursor column, or changes by a column. What differs
+        is whether it has a change log a pipeline can read, and which merge strategies it takes.
+      </P>
+      <Table
+        headers={["Database or warehouse", "Change log read", "Merge strategies"]}
+        rows={[
+          ["PostgreSQL, TimescaleDB, AlloyDB", "Logical replication slot", "All"],
+          ["CockroachDB, Greenplum, YugabyteDB", "None: by a column", "All"],
+          ["MySQL, MariaDB", "Binary log", "All"],
+          ["PlanetScale, SingleStore", "None: by a column", "All"],
+          [
+            "StarRocks, Doris",
+            "None: by a column",
+            "Update and insert, Replace by value, Keep history",
+          ],
+          ["SQL Server, Azure SQL", "Change tables", "All"],
+          ["Azure Synapse", "None: by a column", "All"],
+          ["Oracle (a direct connection)", "Redo log, by LogMiner", "All"],
+          ["Snowflake", "CHANGES", "All"],
+          ["BigQuery", "Change history", "All"],
+          ["Databricks", "Change data feed", "All"],
+          ["Redshift, ClickHouse, Trino, Athena", "None: by a column", "All"],
+          ["Lakehouse", "Changes between snapshots", "All"],
+        ]}
+      />
+      <P>
+        Redshift and Athena load by INSERT statements, which suits runs of up to about a hundred
+        thousand rows. ClickHouse has no transactions: a merge deletes the old versions of the rows
+        it changes, then inserts the new ones, and a run that fails between the two is put right by
+        the next. On Trino, replace and merge need a catalog that takes DELETE and MERGE, such as
+        Iceberg.
+      </P>
+
       <H3 id="new-targets">A target that does not exist yet</H3>
       <Table
         headers={["Target", "A new schema or dataset", "A new table"]}

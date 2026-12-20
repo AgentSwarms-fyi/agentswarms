@@ -204,7 +204,7 @@ const PROBES: Partial<Record<CdcMethod, (ask: Ask, t: Target) => Promise<CdcChec
           ? {
               ok: false,
               found: `${some} foreign key${some === 1 ? "" : "s"} with ON DELETE or ON UPDATE CASCADE or SET NULL`,
-              fix: "Rows a cascade deletes or changes are not written to the binlog, so the target keeps them as they were. Delete them in the application instead, or take changes by a column",
+              fix: "Rows a cascade deletes or changes are not written to the binlog, so the target keeps them as they were. Delete or change them in the application instead, or replace the whole table each run",
             }
           : { ok: true, found: "none does" };
       }),

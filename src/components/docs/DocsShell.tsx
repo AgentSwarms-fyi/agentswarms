@@ -602,9 +602,15 @@ export function P({ children }: { children: React.ReactNode }) {
   return <p className="mt-4 text-[15px] leading-7 text-foreground/80">{children}</p>;
 }
 
-export function UL({ children }: { children: React.ReactNode }) {
+/** `tight`: inside a table's cell, level with the text beside it. */
+export function UL({ children, tight }: { children: React.ReactNode; tight?: boolean }) {
   return (
-    <ul className="mt-4 ml-5 list-disc space-y-3 text-muted-foreground marker:text-primary/60">
+    <ul
+      className={cn(
+        "ml-5 list-disc text-muted-foreground marker:text-primary/60",
+        tight ? "space-y-2" : "mt-4 space-y-3",
+      )}
+    >
       {children}
     </ul>
   );
