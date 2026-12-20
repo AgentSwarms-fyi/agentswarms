@@ -154,7 +154,9 @@ function TrashPage() {
       ) : list.state === "error" ? (
         <Notice>
           <p className="font-medium">The trash could not be read.</p>
-          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{list.error}</p>
+          {/* Words for a person (listTrash): the database's own text used to
+              be printed here as code. */}
+          <p className="mt-1 text-sm text-muted-foreground">{list.error}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Try again
           </Button>
