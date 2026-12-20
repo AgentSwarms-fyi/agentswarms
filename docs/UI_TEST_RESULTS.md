@@ -15,6 +15,34 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Oracle: a direct connection
+
+Driven on 8080 in the Browser pane after a hot deploy (which also copied the
+new `oracledb` package into the image's node_modules), signed in as the owner.
+A throwaway Oracle Database Free 23.26.3 (slim) container was put on the app
+network as `etl-ora.local`; its user ETL and password are test values, the
+password kept as the test secret E2E_ORA_PASSWORD.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Integrations → Data sources, the Oracle card | Says it connects directly or over ORDS | "Connect Oracle Database or Autonomous Database directly (host, port and service name; no client install), or over ORDS REST SQL." |
+| Connect: Host, Port, Service name fields | Offered, optional, beside the ORDS URL | Offered, with "Needed with a host" under Service name |
+| Save & test with `etl-ora.local`, 1521, FREEPDB1, user `etl`, the secret | Saved | Saved; the card offers Disconnect |
+| Data Catalog → Workbench, engine "E2E test Oracle · Oracle", `SELECT USER AS who, banner_full FROM v$version` | Read through the direct connection | 1 row in 587 ms: ETL, "Oracle AI Database 26ai Free Release 23.26.3.0.0" |
+
+Not finished: a pipeline run on Oracle. This machine's Docker disk was
+starved (the host drive 97% full; the VM stalled on I/O 75–85% of the time
+while Oracle ran), and Oracle waited minutes on each write ("local write
+wait", "log file switch (checkpoint incomplete)"; the slim image ships two
+10 MB redo logs, and two 200 MB groups were added). The writer's first case
+had created ETL.ORDERS and was still inserting two rows into its staging table
+after nine minutes, so the harness was stopped. The Oracle SQL each strategy
+runs is checked in the unit suite (`tests/unit/etlSqlWriters.test.ts`), as
+are the reader's bound parameters, aliases and FETCH FIRST.
+
+Kept for review: the connection `E2E test Oracle` and its secret (the
+container is stopped).
+
 ## 2026-12-20 — Pipelines load into ClickHouse, Redshift, Trino and Athena
 
 Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner.
