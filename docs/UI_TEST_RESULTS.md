@@ -15,6 +15,34 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — The public pages, web search and mail, before 2.1.0
+
+Driven on 8080 in the Browser pane after two hot deploys, signed in as the
+owner, in a light theme, at 1,280 px and at a phone's 375 px.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| /, /about, /security, /architecture, /contact, /license, /terms, /docs | One bar: GitHub, Discord, Docs, More, the theme, "Open dashboard" | The same on all; the handbook's leaves out Docs, as it is there. None says "Lab" |
+| More, on the pages that open dark | Five pages to read | **White on white before**: the dark band left the panel's colour to the theme. Tried with the fix on the page: Architecture, Security, Licensing, About, Contact |
+| More → About | About | Opens |
+| More on Contact, which opens light | The same five | The same five |
+| The phone's menu on About | Every link, and the way in last | GitHub to Contact, then "Open dashboard" |
+| Architecture: lose a machine, lose a zone, ship a release | The plan shows what carries the work | As described |
+| Integrations → Web search | Bedrock AgentCore, Firecrawl, Tavily, and how they are ordered | All three; AgentCore says "This app is not set up for it" and who can turn it on |
+| `POST /api/auth/send-email` on an install with no hook secret | No such address | 404 |
+| Contact, on an install with no way to send mail | Says so, and gives an address | "The contact form is not set up on this instance" |
+| Handbook, AWS, Mail; Configuration, Email delivery | The three ways to send, and the hook | Tables, steps and notes render; the on-page links land on them |
+
+Sign-in mail has no screen of its own. `deploy/ci/auth-email/run.sh` ran it on a
+real GoTrue v2.197.0: a sign-up, an invitation, a password reset and a sign-in
+link each sign the person in from the message; a new address takes both links; a
+message that cannot be sent is said in our words; a mail server slower than
+GoTrue's patience gets one message, not three; a forged request sends nothing.
+
+Not provable without an AWS account: a message through Amazon SES (its endpoint
+answered a request signed with made-up credentials as expected), and a search
+through Bedrock AgentCore. Not exercised: saving a Tavily or a Firecrawl key.
+
 ## 2026-12-20 — The first AWS deployment's findings, in the app
 
 Driven on 8080 in the Browser pane after three hot deploys, signed in as the
@@ -27,7 +55,7 @@ real AWS account; what only AWS can show is listed at the end.
 | The page left, the app restarted at 576 passages | It carries on | A second attempt took over within three minutes; done at 3,441, each passage once |
 | An agent asked, in other words, for a fact stated on one line of 35,000 | The fact, cited | "at most 1,000 … purged after 30 days [1]", as the document says |
 | The excerpt under that answer | The line it came from | **Wrong before**: it quoted an unrelated passage of the same document. Right after the fix |
-| Asked what one setting does, by its exact name | Its documented value | **Wrong**: a value that is nowhere in the document. The passage ranked 7th; fixed by migration 20270107000000, shown on Postgres 17 (first in 60 of 60 searches, 30 before) and still to be repeated here once it is applied |
+| Asked what one setting does, by its exact name | Its documented value | **Wrong**: a value that is nowhere in the document. The passage ranked 7th; fixed by migration 20270107000000, shown on Postgres 17 (first in 60 of 60 searches, 30 before). **Repeated here once it was applied: right**, with the value the document gives, and the excerpt is the line it came from |
 | Agent builder, tools with nothing behind them | Each says what it needs | Web search, Send notification, and (after a fix) Knowledge graph search; ML predictions, with nine models, says nothing |
 | "Search the web for it", with no provider key | Said plainly | "Web search is not configured for this application … An administrator can set up web search under Integrations" |
 | The document behind an answer that did not use it | Not shown as its evidence | "Found by the search, not cited in this answer" (after a fix) |
