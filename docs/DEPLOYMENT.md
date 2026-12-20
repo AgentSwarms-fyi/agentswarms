@@ -200,7 +200,7 @@ needed.** To update: `git pull && docker compose up -d --build`.
 > **On AWS, deploy it with Terraform:** [AgentSwarms on AWS](deploy/AWS.md) builds
 > this (VMs behind a load balancer), or the same on Amazon ECS or EKS, with RDS,
 > S3, HTTPS and sandboxes on Fargate, from `deploy/aws/terraform`, highly
-> available from the `xsmall` size (about $255 a month) up. The rest of this
+> available from the `xsmall` size (about $250 a month) up. The rest of this
 > section is how the pieces fit, for any cloud.
 
 ### Scale up before you scale out

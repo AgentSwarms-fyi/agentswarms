@@ -1,0 +1,154 @@
+{
+  "$comment": "Base cost a month in USD, written by deploy/aws/scripts/estimate.py from AWS's public price list: on demand, Graviton, 730 hours, before tax, data, S3, logs, sandboxes and models. Run it again with --write to refresh; the guides' tables are held to this file.",
+  "read": "2026-12-20",
+  "regions": {
+    "us-east-1": "US East (N. Virginia)",
+    "eu-west-2": "UK (London)",
+    "eu-west-1": "Europe (Ireland)",
+    "eu-central-1": "Europe (Frankfurt)",
+    "ap-south-1": "India (Mumbai)",
+    "ap-southeast-1": "Singapore"
+  },
+  "monthly_usd": {
+    "tiny": {
+      "tiny": {
+        "us-east-1": 115,
+        "eu-west-2": 125,
+        "eu-west-1": 125,
+        "eu-central-1": 130,
+        "ap-south-1": 80,
+        "ap-southeast-1": 140
+      }
+    },
+    "dev": {
+      "ecs": {
+        "us-east-1": 155,
+        "eu-west-2": 180,
+        "eu-west-1": 170,
+        "eu-central-1": 185,
+        "ap-south-1": 140,
+        "ap-southeast-1": 195
+      },
+      "vm": {
+        "us-east-1": 145,
+        "eu-west-2": 165,
+        "eu-west-1": 160,
+        "eu-central-1": 170,
+        "ap-south-1": 140,
+        "ap-southeast-1": 180
+      },
+      "eks": {
+        "us-east-1": 225,
+        "eu-west-2": 240,
+        "eu-west-1": 235,
+        "eu-central-1": 245,
+        "ap-south-1": 195,
+        "ap-southeast-1": 260
+      }
+    },
+    "xsmall": {
+      "ecs": {
+        "us-east-1": 290,
+        "eu-west-2": 325,
+        "eu-west-1": 310,
+        "eu-central-1": 340,
+        "ap-south-1": 255,
+        "ap-southeast-1": 365
+      },
+      "vm": {
+        "us-east-1": 250,
+        "eu-west-2": 280,
+        "eu-west-1": 275,
+        "eu-central-1": 290,
+        "ap-south-1": 235,
+        "ap-southeast-1": 315
+      },
+      "eks": {
+        "us-east-1": 250,
+        "eu-west-2": 270,
+        "eu-west-1": 265,
+        "eu-central-1": 275,
+        "ap-south-1": 225,
+        "ap-southeast-1": 295
+      }
+    },
+    "small": {
+      "ecs": {
+        "us-east-1": 605,
+        "eu-west-2": 690,
+        "eu-west-1": 650,
+        "eu-central-1": 710,
+        "ap-south-1": 620,
+        "ap-southeast-1": 810
+      },
+      "vm": {
+        "us-east-1": 540,
+        "eu-west-2": 615,
+        "eu-west-1": 585,
+        "eu-central-1": 630,
+        "ap-south-1": 580,
+        "ap-southeast-1": 725
+      },
+      "eks": {
+        "us-east-1": 600,
+        "eu-west-2": 675,
+        "eu-west-1": 650,
+        "eu-central-1": 695,
+        "ap-south-1": 615,
+        "ap-southeast-1": 785
+      }
+    },
+    "medium": {
+      "ecs": {
+        "us-east-1": 1100,
+        "eu-west-2": 1300,
+        "eu-west-1": 1200,
+        "eu-central-1": 1300,
+        "ap-south-1": 1100,
+        "ap-southeast-1": 1400
+      },
+      "vm": {
+        "us-east-1": 1000,
+        "eu-west-2": 1150,
+        "eu-west-1": 1100,
+        "eu-central-1": 1200,
+        "ap-south-1": 1000,
+        "ap-southeast-1": 1250
+      },
+      "eks": {
+        "us-east-1": 1100,
+        "eu-west-2": 1250,
+        "eu-west-1": 1200,
+        "eu-central-1": 1300,
+        "ap-south-1": 1050,
+        "ap-southeast-1": 1400
+      }
+    },
+    "large": {
+      "ecs": {
+        "us-east-1": 2100,
+        "eu-west-2": 2400,
+        "eu-west-1": 2300,
+        "eu-central-1": 2500,
+        "ap-south-1": 2000,
+        "ap-southeast-1": 2550
+      },
+      "vm": {
+        "us-east-1": 1800,
+        "eu-west-2": 2050,
+        "eu-west-1": 2000,
+        "eu-central-1": 2150,
+        "ap-south-1": 1750,
+        "ap-southeast-1": 2200
+      },
+      "eks": {
+        "us-east-1": 2000,
+        "eu-west-2": 2300,
+        "eu-west-1": 2200,
+        "eu-central-1": 2400,
+        "ap-south-1": 1850,
+        "ap-southeast-1": 2450
+      }
+    }
+  }
+}

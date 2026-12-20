@@ -374,7 +374,7 @@ bash scripts/setup.sh`}</Code>
                 One machine for a team of a few (<C>tiny</C>, about $115 a month, not highly
                 available), or VMs behind a load balancer, Amazon ECS or Amazon EKS, each with RDS,
                 S3, HTTPS and sandboxes on Fargate or a node pool of their own, highly available
-                from the <C>xsmall</C> size (about $255 a month) up. All from{" "}
+                from the <C>xsmall</C> size (about $250 a month) up. All from{" "}
                 <C>deploy/aws/terraform</C>; see <DocLink to="/docs/self-hosting/aws">AWS</DocLink>.
               </>
             ),

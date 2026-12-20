@@ -125,13 +125,13 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
 
 `size` picks a tier from [`deploy/aws/spec/sizes.json`](../../deploy/aws/spec/sizes.json):
 
-| Size     | For                  | Highly available                                   | Base cost, a month (us-east-1)          |
-| -------- | -------------------- | -------------------------------------------------- | --------------------------------------- |
-| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $155 (vm), $165 (ecs), $230 (eks) |
-| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $255 (vm), $260 (eks), $300 (ecs) |
-| `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $500 to $650                      |
-| `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,200 to $1,400                  |
-| `large`  | 250 to 1,000 users   | yes, 3 AZs                                         | about $3,800 to $4,100                  |
+| Size     | For                  | Highly available                                   | Base cost, a month (us-east-1)                |
+| -------- | -------------------- | -------------------------------------------------- | --------------------------------------------- |
+| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $145 (vm), $155 (ecs), $225 (eks)       |
+| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $250 (eks and vm), $290 (ecs)           |
+| `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $540 (vm), $600 (eks), $605 (ecs)       |
+| `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,000 (vm), $1,100 (ecs and eks)       |
+| `large`  | 250 to 1,000 users   | yes, 3 AZs                                         | about $1,800 (vm), $2,000 (eks), $2,100 (ecs) |
 
 For one machine, about $115 a month, see [One machine (tiny)](#one-machine-tiny).
 What `xsmall` on ECS is made of, at list prices in us-east-1 and 730 hours:
@@ -149,10 +149,41 @@ What `xsmall` on ECS is made of, at list prices in us-east-1 and 730 hours:
 | Secrets Manager and KMS                             | $3       |
 | **Sum**                                             | **$290** |
 
-The same comes to about $257 in ap-south-1. `enable_bedrock` adds about $15 for
-its endpoint.
-Sandboxes, data through the NAT, logs and S3 come on top. The costs are list
-prices read from AWS's price list, not a bill: the first week of a real install
+`enable_bedrock` adds about $15 for its endpoint.
+
+The same base in other regions, in US dollars a month:
+
+| Size     | Target      | N. Virginia `us-east-1` | London `eu-west-2` | Ireland `eu-west-1` | Frankfurt `eu-central-1` | Mumbai `ap-south-1` | Singapore `ap-southeast-1` |
+| -------- | ----------- | ----------------------: | -----------------: | ------------------: | -----------------------: | ------------------: | -------------------------: |
+| `tiny`   | one machine |                    $115 |               $125 |                $125 |                     $130 |                 $80 |                       $140 |
+| `dev`    | vm          |                    $145 |               $165 |                $160 |                     $170 |                $140 |                       $180 |
+| `dev`    | ecs         |                    $155 |               $180 |                $170 |                     $185 |                $140 |                       $195 |
+| `dev`    | eks         |                    $225 |               $240 |                $235 |                     $245 |                $195 |                       $260 |
+| `xsmall` | vm          |                    $250 |               $280 |                $275 |                     $290 |                $235 |                       $315 |
+| `xsmall` | ecs         |                    $290 |               $325 |                $310 |                     $340 |                $255 |                       $365 |
+| `xsmall` | eks         |                    $250 |               $270 |                $265 |                     $275 |                $225 |                       $295 |
+| `small`  | vm          |                    $540 |               $615 |                $585 |                     $630 |                $580 |                       $725 |
+| `small`  | ecs         |                    $605 |               $690 |                $650 |                     $710 |                $620 |                       $810 |
+| `small`  | eks         |                    $600 |               $675 |                $650 |                     $695 |                $615 |                       $785 |
+| `medium` | vm          |                  $1,000 |             $1,150 |              $1,100 |                   $1,200 |              $1,000 |                     $1,250 |
+| `medium` | ecs         |                  $1,100 |             $1,300 |              $1,200 |                   $1,300 |              $1,100 |                     $1,400 |
+| `medium` | eks         |                  $1,100 |             $1,250 |              $1,200 |                   $1,300 |              $1,050 |                     $1,400 |
+| `large`  | vm          |                  $1,800 |             $2,050 |              $2,000 |                   $2,150 |              $1,750 |                     $2,200 |
+| `large`  | ecs         |                  $2,100 |             $2,400 |              $2,300 |                   $2,500 |              $2,000 |                     $2,550 |
+| `large`  | eks         |                  $2,000 |             $2,300 |              $2,200 |                   $2,400 |              $1,850 |                     $2,450 |
+
+The numbers are worked out from AWS's public price list, read 2026-12-20, by
+[`estimate.py`](../../deploy/aws/scripts/estimate.py), and kept in
+[`estimates.json`](../../deploy/aws/spec/estimates.json): on demand, Graviton,
+730 hours, before tax. For the prices of the day, or the breakdown of every size
+and target, run it yourself (Python 3, no AWS account needed):
+
+```bash
+python deploy/aws/scripts/estimate.py --items
+```
+
+Sandboxes, data through the NAT, logs and S3 come on top, and so do model calls.
+The costs are list prices, not a bill: the first week of a real install
 is the check, and the users per size are estimates until a load test measures
 them. Every value in a tier can be overridden; `monthly_budget_usd` adds an AWS Budget that e-mails
 `admin_email` at 80% spent and at 100% forecast. `deletion_protection=false`

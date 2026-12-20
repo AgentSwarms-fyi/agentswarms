@@ -258,23 +258,98 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
             <C key="s">dev</C>,
             "Trying a target out",
             "No: one of everything, one NAT, a single-AZ database",
-            "About $155 (vm), $165 (ecs), $230 (eks)",
+            "About $145 (vm), $155 (ecs), $225 (eks)",
           ],
           [
             <C key="s">xsmall</C>,
             "Up to about 10 users",
             "Yes, 2 AZs, with the fewest pieces",
-            "About $255 (vm), $260 (eks), $300 (ecs)",
+            "About $250 (eks and vm), $290 (ecs)",
           ],
-          [<C key="s">small</C>, "10 to 50 users", "Yes, 2 AZs", "About $500 to $650"],
-          [<C key="s">medium</C>, "50 to 250 users", "Yes, 3 AZs", "About $1,200 to $1,400"],
-          [<C key="s">large</C>, "250 to 1,000 users", "Yes, 3 AZs", "About $3,800 to $4,100"],
+          [
+            <C key="s">small</C>,
+            "10 to 50 users",
+            "Yes, 2 AZs",
+            "About $540 (vm), $600 (eks), $605 (ecs)",
+          ],
+          [
+            <C key="s">medium</C>,
+            "50 to 250 users",
+            "Yes, 3 AZs",
+            "About $1,000 (vm), $1,100 (ecs and eks)",
+          ],
+          [
+            <C key="s">large</C>,
+            "250 to 1,000 users",
+            "Yes, 3 AZs",
+            "About $1,800 (vm), $2,000 (eks), $2,100 (ecs)",
+          ],
+        ]}
+      />
+      <H3 id="regions">What it costs in your region</H3>
+      <P>
+        The same base in US dollars a month, on demand and before tax, from AWS&rsquo;s public price
+        list on 20 December 2026.
+      </P>
+      <Table
+        headers={[
+          "Size",
+          "Target",
+          "N. Virginia",
+          "London",
+          "Ireland",
+          "Frankfurt",
+          "Mumbai",
+          "Singapore",
+        ]}
+        rows={[
+          [<C key="s">tiny</C>, "one machine", "$115", "$125", "$125", "$130", "$80", "$140"],
+          [<C key="s">dev</C>, "vm", "$145", "$165", "$160", "$170", "$140", "$180"],
+          [<C key="s">dev</C>, "ecs", "$155", "$180", "$170", "$185", "$140", "$195"],
+          [<C key="s">dev</C>, "eks", "$225", "$240", "$235", "$245", "$195", "$260"],
+          [<C key="s">xsmall</C>, "vm", "$250", "$280", "$275", "$290", "$235", "$315"],
+          [<C key="s">xsmall</C>, "ecs", "$290", "$325", "$310", "$340", "$255", "$365"],
+          [<C key="s">xsmall</C>, "eks", "$250", "$270", "$265", "$275", "$225", "$295"],
+          [<C key="s">small</C>, "vm", "$540", "$615", "$585", "$630", "$580", "$725"],
+          [<C key="s">small</C>, "ecs", "$605", "$690", "$650", "$710", "$620", "$810"],
+          [<C key="s">small</C>, "eks", "$600", "$675", "$650", "$695", "$615", "$785"],
+          [<C key="s">medium</C>, "vm", "$1,000", "$1,150", "$1,100", "$1,200", "$1,000", "$1,250"],
+          [
+            <C key="s">medium</C>,
+            "ecs",
+            "$1,100",
+            "$1,300",
+            "$1,200",
+            "$1,300",
+            "$1,100",
+            "$1,400",
+          ],
+          [
+            <C key="s">medium</C>,
+            "eks",
+            "$1,100",
+            "$1,250",
+            "$1,200",
+            "$1,300",
+            "$1,050",
+            "$1,400",
+          ],
+          [<C key="s">large</C>, "vm", "$1,800", "$2,050", "$2,000", "$2,150", "$1,750", "$2,200"],
+          [<C key="s">large</C>, "ecs", "$2,100", "$2,400", "$2,300", "$2,500", "$2,000", "$2,550"],
+          [<C key="s">large</C>, "eks", "$2,000", "$2,300", "$2,200", "$2,400", "$1,850", "$2,450"],
         ]}
       />
       <P>
-        Sandboxes, data through the NAT, logs and S3 come on top. The costs are list prices, not a
-        bill: the first week of a real install is the check. <C>monthly_budget_usd</C> adds an AWS
-        Budget that e-mails <C>admin_email</C> at 80% spent and at 100% forecast.{" "}
+        In region codes: N. Virginia is <C>us-east-1</C>, London is <C>eu-west-2</C>, Ireland is{" "}
+        <C>eu-west-1</C>, Frankfurt is <C>eu-central-1</C>, Mumbai is <C>ap-south-1</C>, Singapore
+        is <C>ap-southeast-1</C>. For the prices of the day, or every item a size is made of, run{" "}
+        <C>python deploy/aws/scripts/estimate.py --items</C>. It reads the price list and needs no
+        AWS account.
+      </P>
+      <P>
+        Sandboxes, data through the NAT, logs, S3 and model calls come on top. The costs are list
+        prices, not a bill: the first week of a real install is the check. <C>monthly_budget_usd</C>{" "}
+        adds an AWS Budget that e-mails <C>admin_email</C> at 80% spent and at 100% forecast.{" "}
         <C>deletion_protection=false</C> makes <C>terraform destroy</C> remove everything, the
         database and buckets included: use it for a test, not for anything you want to keep.
       </P>
