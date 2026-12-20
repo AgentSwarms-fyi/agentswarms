@@ -229,7 +229,10 @@ describe("countOps: what each card actually counts", () => {
 
   it("counts the credential-bearing integration types and agents' n8n webhooks", () => {
     expect(opsFor("integrations", 0)).toEqual([
-      { method: "in", args: ["type", ["llm_gateway", "n8n", "firecrawl", "notification"]] },
+      {
+        method: "in",
+        args: ["type", ["llm_gateway", "n8n", "firecrawl", "tavily", "notification"]],
+      },
     ]);
     expect(opsFor("integrations", 1)).toEqual([
       { method: "eq", args: ["user_id", ctx.userId] },

@@ -1067,7 +1067,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "Transactional emails (welcome, budget alerts, certificates) are best-effort: with none of these set, sends are skipped and logged — the app works fine. Sign-in emails (confirmation, password reset, invitation) are sent by Supabase itself, configured in its dashboard, unless it hands them to the app: see AUTH_EMAIL_HOOK_SECRET below."
+                "text": "Transactional emails (welcome, budget alerts, certificates) are best-effort: with none of these set, sends are skipped and logged — the app works fine. Sign-in emails (confirmation, password reset, invitation) are separate: Supabase sends them, by the settings in its dashboard, unless it hands them to the app (AUTH_EMAIL_HOOK_SECRET, below)."
               },
               {
                 "kind": "text",

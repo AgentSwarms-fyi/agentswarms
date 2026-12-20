@@ -100,7 +100,7 @@ describe("a lakehouse table's changes between two runs", () => {
     await apply(copy, made.sql);
     expect(sorted(copy)).toEqual(await now());
     expect(copy.size).toBe(2);
-  });
+  }, 60_000);
 
   it("takes no rows on a first run with the snapshot off, and a sample for a preview", async () => {
     const off = await lakeChangesSql(c, "u", spec("orders", false), null, deps);

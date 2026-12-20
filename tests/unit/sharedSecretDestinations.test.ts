@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   FIRECRAWL_API,
+  TAVILY_API,
   integrationHosts,
   PROVIDER_DEFAULT_BASE_URL,
 } from "@/utils/providers/integrationHosts";
@@ -122,6 +123,7 @@ describe("where an integration's credential goes", () => {
       "https://n8n.test",
     ]);
     expect(integrationHosts("firecrawl")({})).toEqual([FIRECRAWL_API]);
+    expect(integrationHosts("tavily")({})).toEqual([TAVILY_API]);
     expect(integrationHosts("notification")({ webhook_url: "https://hooks.slack.com/x" })).toBe(
       undefined,
     );
@@ -142,7 +144,7 @@ describe("where an integration's credential goes", () => {
     }
     const tests = readFileSync("src/utils/integrations/testAdapters.server.ts", "utf8");
     for (const m of tests.matchAll(/["`](https?:\/\/[a-z0-9.:-]+)/g)) {
-      expect([...known, hostOf(FIRECRAWL_API)], m[1]).toContain(hostOf(m[1]));
+      expect([...known, hostOf(FIRECRAWL_API), hostOf(TAVILY_API)], m[1]).toContain(hostOf(m[1]));
     }
   });
 });
@@ -318,12 +320,17 @@ describe("each saved-config read names its destination", () => {
     );
   });
 
-  it("the health check, the Firecrawl and n8n tools; notifications stay owner-only", () => {
+  it("the health check, the web search and n8n tools; notifications stay owner-only", () => {
     expect(rd("src/utils/integrations/health.server.ts")).toContain(
       "sendTo: integrationHosts(row.type, row.provider),",
     );
     const reg = rd("src/utils/tools/registry.server.ts");
-    expect(reg).toContain('{ sendTo: integrationHosts("firecrawl") }');
+    // Firecrawl's and Tavily's saved keys are read in one place, each toward
+    // its own service (integrationHosts above).
+    const saved = reg.slice(reg.indexOf("async function savedSearchProvider("));
+    expect(saved.slice(0, saved.indexOf("\n}\n"))).toMatch(
+      /type: "firecrawl" \| "tavily"[\s\S]*\{ sendTo: integrationHosts\(type\) \}/,
+    );
     expect(reg).toContain('{ sendTo: integrationHosts("n8n") }');
     expect(rd("src/utils/notify.server.ts")).not.toMatch(/sendTo/);
   });

@@ -731,6 +731,7 @@ function LandingPage() {
                   <p className="mt-2 text-sm text-muted-foreground">{d.note}</p>
                   <Link
                     to={d.to}
+                    aria-label={`The guide to ${d.name}, with ${d.how}`}
                     className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
                   >
                     Guide <ArrowRight className="size-3.5" />

@@ -318,7 +318,8 @@ describe("the Kubeflow connection type", () => {
     ]) {
       expect(sql, t).toContain(`'${t}'`);
     }
-    // The newest migration that names the CHECK is this one.
+    // The newest migration that names the CHECK still takes it: each widening
+    // carries every type before it (Tavily's, 20270108, came after).
     const dir = join(process.cwd(), "supabase/migrations");
     const naming = readdirSync(dir)
       .filter((f) => f.endsWith(".sql"))
@@ -326,7 +327,9 @@ describe("the Kubeflow connection type", () => {
       .filter((f) =>
         /ADD CONSTRAINT integrations_type_check/.test(readFileSync(join(dir, f), "utf8")),
       );
-    expect(naming.at(-1)).toBe("20261203000000_kubeflow_pipelines.sql");
+    expect(naming).toContain("20261203000000_kubeflow_pipelines.sql");
+    const newest = readFileSync(join(dir, naming.at(-1)!), "utf8");
+    for (const t of ["mlflow", "kubeflow"]) expect(newest, naming.at(-1)).toContain(`'${t}'`);
   });
 
   it("tests what a step will do: health, then the pipelines list, with the token", async () => {
