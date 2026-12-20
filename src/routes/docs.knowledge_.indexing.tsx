@@ -106,6 +106,34 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         height={238}
         caption="The knowledge base from the first-knowledge-base tutorial after ingest. Each document says how it arrived, how many chunks it was split into and which embedding model it was embedded with."
       />
+      <H3 id="background">Large documents index in the background</H3>
+      <P>
+        Adding, uploading, syncing or re-indexing puts documents in a queue that the app works
+        through whether or not you stay on the page. A small document is ready while you wait. A
+        large one shows <strong>Indexing 3,000 of 8,400 passages</strong> beside its name until it
+        is done.
+      </P>
+      <UL>
+        <li>
+          <strong>You can leave the page.</strong> Passages are stored as they are embedded, 96 at a
+          time. If the app restarts, the document carries on from what was stored within about three
+          minutes.
+        </li>
+        <li>
+          <strong>The old passages keep answering</strong> while a document is re-indexed, and are
+          removed once the new ones are in. They are cleared first only when you change the
+          embedding model, because two models&rsquo; vectors cannot be compared.
+        </li>
+        <li>
+          <strong>A busy database is waited for.</strong> A batch that takes too long is stored in
+          smaller parts, and a passing fault is tried again up to six times.
+        </li>
+        <li>
+          <strong>Partly indexed</strong> means fewer passages were stored than the document was cut
+          into. The badge says how many there are, and <strong>Retry</strong> finishes the rest.
+          Until then the collection answers from the part that is there.
+        </li>
+      </UL>
       <Callout kind="why">
         Embeddings match on <em>meaning</em>, not keywords: "how long do I have to send it back"
         finds a paragraph about the "30-day return window" with no shared words. The flip side is
@@ -417,26 +445,34 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
           ["Semantic", "Vector search only. What every collection did before hybrid existed."],
           [
             "Hybrid",
-            "Vector and Postgres full-text search over the same chunks, merged by weight. The default for a collection that has never saved retrieval settings, weighted 0.7 toward meaning — measured: semantic-only lost exact-term questions to look-alike paragraphs.",
+            "Vector and Postgres full-text search over the same chunks, sharing the places in an answer by weight. The default for a collection that has never saved retrieval settings, weighted 0.7 toward meaning — measured: semantic-only lost exact-term questions to look-alike paragraphs.",
           ],
           ["Keyword", "Full-text search only."],
         ]}
       />
       <P>
-        The <strong>weighting</strong> slider splits the score between them. Each retriever&rsquo;s
-        scores are normalised within its own list first, because cosine similarity (roughly
-        0.3&ndash;0.9) and text rank (roughly 0.0&ndash;0.3) are not comparable numbers &mdash;
-        added raw, the slider would do almost nothing across most of its range. A chunk found by{" "}
-        <em>both</em> retrievers scores above one found by only one, which is usually the result you
-        want.
+        Keyword search takes passages holding <strong>every</strong> word of the question first,
+        then passages holding its <strong>rarer</strong> words: in a book of contract law,
+        &ldquo;contractor&rdquo; tells nothing apart and is not searched, while &ldquo;52.212&rdquo;
+        finds one clause.
+      </P>
+      <P>
+        The <strong>weighting</strong> slider shares out the places in an answer, and the score. At
+        the default 0.7, four of an answer&rsquo;s twelve passages go to the best keyword hits and
+        eight to meaning; by score alone, a passage only keyword search had found ranked behind
+        every passage that merely resembled the question. Each retriever&rsquo;s scores are
+        normalised within its own list first, because cosine similarity (roughly 0.3&ndash;0.9) and
+        text rank (roughly 0.0&ndash;0.3) are not comparable numbers &mdash; added raw, the slider
+        would do almost nothing across most of its range. A chunk found by <em>both</em> retrievers
+        scores above one found by only one, which is usually the result you want.
       </P>
       <Callout kind="why" title="Each list's best hit always scores 1.0">
         Normalising by the list maximum is what makes the slider meaningful, but it has a
         consequence worth knowing: the top result of each retriever is scored 1.0 whether it is
         excellent or merely the least bad thing that matched. So on a query with no good keyword
         match, a weak keyword hit still leads the keyword list and can be pulled into the merge.
-        What bounds it is that full-text search drops non-matches entirely — it returns nothing
-        rather than something poor, so most queries never build a weak list in the first place.
+        What bounds it is the weight, which is the most places the keyword list can take, and that a
+        passage with only some of the question&rsquo;s words never outranks one with all of them.
       </Callout>
       <P>
         Changing retrieval mode takes effect immediately and needs no re-embedding: it changes how
@@ -456,10 +492,16 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
             "How many documents are cited per turn. Asking for more than 8 is clamped.",
           ],
           [
-            "Chunks per document",
-            "3",
-            "1 – 10 (KB_CHUNKS_PER_DOCUMENT)",
-            "Each cited document carries its best few chunks in reading order — adjacent ones joined, gaps marked with an ellipsis. One chunk was not enough: a policy's table and the prose about it rank separately, and the prose won.",
+            "Passages per answer",
+            "12",
+            "1 – 40 (KB_PASSAGES_PER_ANSWER)",
+            "Over every document together: the best passage of each cited document first, then the next best wherever they are. Each document's are in reading order, adjacent ones joined, gaps marked with an ellipsis. It was three per document, which for one 2,000-page file was three in all.",
+          ],
+          [
+            "Passages per document",
+            "the same as per answer",
+            "1 – 40 (KB_CHUNKS_PER_DOCUMENT)",
+            "Set it only where one long document must not take most of an answer.",
           ],
           [
             "Characters per chunk",
@@ -469,27 +511,21 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
           ],
           [
             "Grounding budget",
-            "12,000 characters",
+            "16,000 characters",
             "500 – 1,000,000 (KB_GROUNDING_MAX_CHARS)",
-            "Per turn, across every citation, applied in rank order: a later citation is shortened, then dropped; an earlier one is never trimmed to make room.",
+            "Per turn, across every citation, about 4,000 tokens. Spent on the best passages first, so what is left out is the least relevant one and never the end of a document.",
           ],
           [
             "Similarity floor",
             "0.3",
             "0 – 1 (KB_MIN_SIMILARITY; 0 = off)",
-            "Below this best-chunk similarity with no keyword hit, the turn is not grounded and the model is told the search found nothing — an off-topic question stops carrying five documents to ignore. Measured with text-embedding-3-small: document questions 0.38–0.75, off-topic 0.10–0.32. Never applied to the kb_search tool.",
+            "Below this best-chunk similarity, with no passage holding every word of the question, the turn is not grounded and the model is told the search found nothing — an off-topic question stops carrying five documents to ignore. Measured with text-embedding-3-small: document questions 0.38–0.75, off-topic 0.10–0.32. Never applied to the kb_search tool.",
           ],
           [
             "Candidate pool (over-fetch)",
-            "3 × top-K, capped at 30",
-            "—",
-            "A wider first pass, fetched whenever the list is about to be re-ordered — either by a reranker or by hybrid fusion. Re-ordering can only promote what it was given, so fetching exactly top-K would leave the keyword side nothing to rescue.",
-          ],
-          [
-            "Merged results kept",
-            "3 × top-K, capped at 20",
-            "—",
-            "After the vector and keyword lists are fused and deduplicated by document. The final answer still sees top-K.",
+            "40 passages, or 3 × passages per answer",
+            "up to 100",
+            "Each search is asked for this many, and a re-ranker orders them. Ordering can only promote what it was given.",
           ],
           [
             "Snippet radius",
@@ -503,7 +539,9 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
       <H3 id="reranking">Reranking</H3>
       <P>
         Configured per agent on the <strong>Knowledge</strong> tab: a <strong>Provider</strong> and
-        a <strong>Re-rank model</strong> (for example <C>llama-nemotron-rerank-vl-1b-v2</C>).
+        a <strong>Re-rank model</strong> (for example <C>cohere/rerank-5-fast</C> on OpenRouter). It
+        reads the question beside each of the forty best passages and orders them before the twelve
+        are taken. Only documents the person asking may read are sent to it.
       </P>
       <UL>
         <li>
@@ -517,6 +555,11 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         <li>
           <strong>When it doesn't</strong> — a small collection of clearly distinct documents. The
           first pass is already right.
+        </li>
+        <li>
+          <strong>When it fails</strong> — the search&rsquo;s own order is used, and Agent Chat says{" "}
+          <strong>Re-ranking is off for this agent</strong> with the reason, such as a model the
+          provider has withdrawn.
         </li>
       </UL>
 

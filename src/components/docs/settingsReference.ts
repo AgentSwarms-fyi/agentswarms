@@ -554,18 +554,8 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
-                "name": "KB_CHUNKS_PER_DOCUMENT",
-                "line": "# KB_CHUNKS_PER_DOCUMENT=3",
-                "note": ""
-              },
-              {
-                "name": "KB_CITATION_CHARS_PER_CHUNK",
-                "line": "# KB_CITATION_CHARS_PER_CHUNK=1600",
-                "note": ""
-              },
-              {
-                "name": "KB_GROUNDING_MAX_CHARS",
-                "line": "# KB_GROUNDING_MAX_CHARS=12000",
+                "name": "KB_PASSAGES_PER_ANSWER",
+                "line": "# KB_PASSAGES_PER_ANSWER=12",
                 "note": ""
               }
             ],
@@ -576,7 +566,32 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               },
               {
                 "kind": "text",
-                "text": "What one answer reads from a knowledge base (docs/KNOWLEDGE_BASES.md → What the model reads). Each cited document carries its best few chunks in reading order; the turn is capped as a whole. Raise the budget for a large-window model and questions that span documents; lower it for a small model."
+                "text": "What one answer reads from a knowledge base (docs/KNOWLEDGE_BASES.md → What the model reads): its best passages over every document together, each document's in reading order, and a cap on the characters of the whole. Raise both for a large-window model and questions that need much of a document; lower them for a small model."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "KB_CHUNKS_PER_DOCUMENT",
+                "line": "# KB_CHUNKS_PER_DOCUMENT=12",
+                "note": ""
+              },
+              {
+                "name": "KB_CITATION_CHARS_PER_CHUNK",
+                "line": "# KB_CITATION_CHARS_PER_CHUNK=1600",
+                "note": ""
+              },
+              {
+                "name": "KB_GROUNDING_MAX_CHARS",
+                "line": "# KB_GROUNDING_MAX_CHARS=16000",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "Set only to keep one document from taking most of an answer. Unset, it may."
               }
             ]
           },

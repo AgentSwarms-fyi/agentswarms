@@ -20,6 +20,7 @@ import { streamChatWithTools, type ToolEvent } from "@/utils/tools/loop.server";
 import { buildSources, type RawSource, type Source } from "@/utils/tools/sources";
 import { mergeExtraTools } from "@/lib/adhocTools";
 import { NO_SECOND_ASK_RULE } from "@/lib/askUser";
+import { providerErrorText, thrownProviderText } from "@/lib/providerErrorText";
 import {
   type Guardrails,
   parseGuardrails,
@@ -28,6 +29,7 @@ import {
   piiRedactorFor,
   redactHistoryPII,
   answerForRecords,
+  tightenGuardrails,
 } from "@/utils/guardrails";
 import {
   agentConfigRefusal,
@@ -67,7 +69,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   // Allow the browser to read X-Trace-Id from the response so the Playground
   // can deep-link the user to the real execution_traces row.
-  "Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent",
+  "Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent, X-Rerank-Off",
 };
 
 type ChatMessage = {
@@ -1027,9 +1029,8 @@ async function chatPost(request: Request): Promise<Response> {
         ontology_names?: string[];
         ml_model_names?: string[];
       };
-      // Per-call guardrail override (used by swarm nodes that want
-      // their own policy independent of the linked agent). Server
-      // merges this OVER the agent's saved guardrails.
+      // Per-call guardrails (a swarm step's own). Added to the agent's
+      // saved ones, when there is an agent: they never loosen them.
       guardrails?: Partial<Guardrails>;
       // Conversation id — when provided, STM (rolling summary +
       // sliding window) is loaded and post-turn summarization runs.
@@ -1629,12 +1630,10 @@ async function chatPost(request: Request): Promise<Response> {
     };
 
     // ===== Guardrails — input enforcement (real, not mock) =====
-    // Resolve effective guardrails: per-call body.guardrails wins over
-    // the agent's saved guardrails (so a swarm node can have a stricter
-    // policy than the linked agent).
-    const effectiveGuardrails: Guardrails = body.guardrails
-      ? parseGuardrails({ ...agentGuardrails, ...body.guardrails })
-      : agentGuardrails;
+    // A swarm step links no agent, and its own guardrails are the ones in
+    // force. A request to an agent may add to the agent's, and take nothing
+    // away from them: its owner set them for every way in.
+    const effectiveGuardrails: Guardrails = tightenGuardrails(agentGuardrails, body.guardrails);
     // The trace and the n8n webhook keep a copy of the answer; they keep it
     // as the answer's personal-data guardrail lets it out (R593).
     trace.redactAnswer = (text) => answerForRecords(text, effectiveGuardrails);
@@ -1664,7 +1663,9 @@ async function chatPost(request: Request): Promise<Response> {
         await recordTrace({
           trace,
           status: "error",
-          errorMessage: `Guardrail: ${decision.reason}`,
+          errorMessage:
+            `Guardrail: ${decision.reason}` +
+            (decision.matched?.length ? ` Matched: ${decision.matched.join(", ")}.` : ""),
           assistantText: "",
           // Refused before any model call: nothing ran, nothing was billed.
           notBilled: true,
@@ -1731,6 +1732,8 @@ async function chatPost(request: Request): Promise<Response> {
       };
     }
     let citations: Citation[] = [];
+    // Why the agent's re-ranker did not run, for the page to say (X-Rerank-Off).
+    let rerankOff: string | undefined;
     let effectiveSystemPrompt = body.systemPrompt;
     // Skills whose bodies stay out of the prompt this turn — see the
     // deferral branch below. Consumed when the tool registry is built.
@@ -1877,6 +1880,7 @@ async function chatPost(request: Request): Promise<Response> {
               scopeUserId: isInternalRun && userId ? userId : undefined,
             });
             citations = report.citations;
+            rerankOff = report.rerankOff;
             // Audited when a search happened: a provenance record that
             // omits it would say the answer consulted nothing. This is
             // the path a grounded agent actually takes -- retrieval here
@@ -1900,6 +1904,7 @@ async function chatPost(request: Request): Promise<Response> {
                   agent_id: body.agentId ?? null,
                   query: query.slice(0, 500),
                   results: citations.length,
+                  ...(report.rerankOff ? { rerank_off: report.rerankOff } : {}),
                   documents: [...new Set(citations.map((c) => c.documentName))].slice(0, 20),
                 },
               });
@@ -2050,9 +2055,10 @@ async function chatPost(request: Request): Promise<Response> {
           : undefined,
       );
       const providerMessages: RichChatMessage[] = sendImages ? body.messages : flatMessages;
-      const imagesHeader: Record<string, string> = imagesNotSent
-        ? { "X-Images-Not-Sent": encodeURIComponent(imagesNotSent) }
-        : {};
+      const noteHeaders: Record<string, string> = {
+        ...(imagesNotSent ? { "X-Images-Not-Sent": encodeURIComponent(imagesNotSent) } : {}),
+        ...(rerankOff ? { "X-Rerank-Off": encodeURIComponent(rerankOff) } : {}),
+      };
 
       // If the agent asked for tools (web_search/web_browse/kb_search/
       // n8n/mcp) AND the provider speaks OpenAI Chat Completions, run
@@ -2208,19 +2214,8 @@ async function chatPost(request: Request): Promise<Response> {
 
           if (!upstream.ok) {
             const errText = await upstream.text().catch(() => "");
-            let errorMessage = `Image gateway error (${upstream.status})`;
-            if (upstream.status === 429)
-              errorMessage = "Rate limit exceeded. Please wait and try again.";
-            else if (upstream.status === 402)
-              errorMessage = "AI credits exhausted for this provider.";
-            else {
-              try {
-                const j = JSON.parse(errText) as { error?: { message?: string } };
-                if (j.error?.message) errorMessage = j.error.message;
-              } catch {
-                if (errText.trim()) errorMessage = errText.trim().slice(0, 300);
-              }
-            }
+            console.error(`Image generation on ${model}:`, upstream.status, errText.slice(0, 500));
+            const errorMessage = providerErrorText(provider, model, upstream.status, errText);
             // The gateway answered with an error: no image, nothing billed.
             await recordTrace({
               trace,
@@ -2552,7 +2547,7 @@ async function chatPost(request: Request): Promise<Response> {
               "Cache-Control": "no-cache",
               Connection: "keep-alive",
               "X-Trace-Id": trace.traceId,
-              ...imagesHeader,
+              ...noteHeaders,
               ...corsHeaders,
             },
           });
@@ -2592,7 +2587,7 @@ async function chatPost(request: Request): Promise<Response> {
           "Cache-Control": "no-cache",
           Connection: "keep-alive",
           "X-Trace-Id": trace.traceId,
-          ...imagesHeader,
+          ...noteHeaders,
           ...corsHeaders,
         },
       });
@@ -2622,7 +2617,10 @@ async function chatPost(request: Request): Promise<Response> {
         assistantText: "",
         notBilled: true,
       });
-      return new Response(JSON.stringify({ error: message }), {
+      // The provider's own answer is in the trace and the log; the person
+      // gets what it means (providerErrorText).
+      const said = thrownProviderText(provider, model, message) ?? message;
+      return new Response(JSON.stringify({ error: said }), {
         status: 502,
         headers: {
           "Content-Type": "application/json",

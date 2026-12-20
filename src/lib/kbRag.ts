@@ -421,6 +421,39 @@ export function fuseHybrid(
   return [...merged.values()].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }
 
+/**
+ * The order passages are taken in, from both searches.
+ *
+ * FUSION ALONE NEVER TOOK A KEYWORD HIT. At the default weight the best
+ * keyword-only passage scores 0.3, and forty passages found by meaning all
+ * score above 0.4, so the clause a question named by its number ranked behind
+ * every passage that merely resembled it: on a tester's regulation, hybrid
+ * search answered one question fewer than search by meaning alone. So the
+ * weight also shares out the places: of `places`, the keyword search's best
+ * hits get its share and the rest go to meaning, in fused order throughout.
+ * What neither list needed follows, by fused score.
+ */
+export function orderPassages(
+  vector: Candidate[],
+  keyword: Candidate[],
+  settings: RetrievalSettings,
+  places: number = PASSAGES_PER_ANSWER,
+): FusedCandidate[] {
+  const fused = fuseHybrid(vector, keyword, settings);
+  if (vector.length === 0 || keyword.length === 0) return fused;
+  const w = Math.min(1, Math.max(0, settings.semanticWeight));
+  if (w === 0 || w === 1) return fused;
+  const n = clampInt(places, 1, 100);
+  const forKeyword = Math.min(keyword.length, Math.max(1, Math.round((1 - w) * n)));
+  const best = (list: Candidate[], count: number) =>
+    [...list].sort((a, b) => b.score - a.score).slice(0, Math.max(0, count));
+  const first = new Set([
+    ...best(keyword, forKeyword).map((c) => c.id),
+    ...best(vector, n - forKeyword).map((c) => c.id),
+  ]);
+  return [...fused.filter((c) => first.has(c.id)), ...fused.filter((c) => !first.has(c.id))];
+}
+
 /** Scale to 0..1 by the list maximum, preserving relative magnitude. */
 function normalise(list: Candidate[]): Map<string, number> {
   const out = new Map<string, number>();
@@ -456,16 +489,25 @@ function clampInt(n: number, lo: number, hi: number): number {
 // did win was shown to the model with its second half missing. The model was
 // honest — "the excerpt does not include the table" — and wrong for the user.
 //
-// So a citation now carries a document's best few chunks in reading order,
+// So a citation now carries a document's best chunks in reading order,
 // each whole, and the turn as a whole has a character budget so a wide
-// question cannot flood the prompt. All three are operator settings.
+// question cannot flood the prompt. All are operator settings.
+//
+// THE LIMIT IS ON THE ANSWER, NOT ON EACH DOCUMENT. It was three chunks of a
+// document, whatever its size: a 2,000-page regulation uploaded as one file put
+// 3 of its 7,800 passages in front of the model, and testers got thresholds
+// from the model's memory, stated as the document's. Now a turn carries its
+// best passages wherever they come from, after the best one of each document
+// that is cited.
 
-/** Best chunks of one document that a citation may carry. */
-export const CHUNKS_PER_DOCUMENT = 3;
+/** Passages one answer is given, over every document together. */
+export const PASSAGES_PER_ANSWER = 12;
+/** Most passages from one document: no limit of its own unless one is set. */
+export const CHUNKS_PER_DOCUMENT = PASSAGES_PER_ANSWER;
 /** Characters of a flat chunk that reach the prompt. A default chunk is ~1,024 characters. */
 export const CITATION_CHARS_PER_CHUNK = 1600;
-/** Characters of grounding per turn across every citation — about 3,000 tokens. */
-export const GROUNDING_MAX_CHARS = 12_000;
+/** Characters of grounding per turn across every citation — about 4,000 tokens. */
+export const GROUNDING_MAX_CHARS = 16_000;
 
 export type CitationPiece = {
   /** Groups pieces that are the same text — two children of one parent. */
@@ -484,6 +526,14 @@ export type AssembleOptions = {
   charsPerChunk?: number;
   /** Documents to cite at most; a document outside the first N is skipped, its chunks with it. */
   maxDocuments?: number;
+  /** Passages over every document together. */
+  maxPassages?: number;
+  /**
+   * Characters over every document together. Spent in RANK order, so what is
+   * left out is the least relevant passage and never the end of a document
+   * that happens to be read first.
+   */
+  maxChars?: number;
 };
 
 /**
@@ -501,26 +551,46 @@ export function assembleCitationTexts(
   pieceOf: (id: string) => CitationPiece | undefined,
   opts: AssembleOptions = {},
 ): AssembledCitation[] {
-  const perDoc = clampInt(opts.chunksPerDocument ?? CHUNKS_PER_DOCUMENT, 1, 10);
+  const perDoc = clampInt(opts.chunksPerDocument ?? CHUNKS_PER_DOCUMENT, 1, 50);
   const perChunk = clampInt(opts.charsPerChunk ?? CITATION_CHARS_PER_CHUNK, 100, 20_000);
   const maxDocs = clampInt(
     opts.maxDocuments ?? Number.MAX_SAFE_INTEGER,
     1,
     Number.MAX_SAFE_INTEGER,
   );
+  const maxPassages = clampInt(opts.maxPassages ?? PASSAGES_PER_ANSWER, 1, 100);
+  const maxChars = clampInt(opts.maxChars ?? Number.MAX_SAFE_INTEGER, 1, Number.MAX_SAFE_INTEGER);
+
+  // The documents cited are the ones whose best passage ranked highest.
+  const pieces: CitationPiece[] = [];
+  const keys = new Set<string>();
   const groups = new Map<string, CitationPiece[]>();
   for (const r of ranked) {
     const p = pieceOf(r.id);
-    if (!p) continue;
-    let g = groups.get(p.documentId);
-    if (!g) {
+    if (!p || keys.has(p.key)) continue;
+    if (!groups.has(p.documentId)) {
       if (groups.size >= maxDocs) continue;
-      g = [];
-      groups.set(p.documentId, g);
+      groups.set(p.documentId, []);
     }
-    if (g.length >= perDoc || g.some((x) => x.key === p.key)) continue;
-    g.push(p);
+    keys.add(p.key);
+    pieces.push(p);
   }
+  // The best passage of each of them first, so a small document that answers
+  // half the question is not crowded out by a large one; then by rank.
+  const lead = new Set([...groups.keys()].map((d) => pieces.find((p) => p.documentId === d)));
+  let taken = 0;
+  let chars = 0;
+  for (const p of [...pieces.filter((x) => lead.has(x)), ...pieces.filter((x) => !lead.has(x))]) {
+    const g = groups.get(p.documentId)!;
+    if (taken >= maxPassages) break;
+    if (g.length >= perDoc) continue;
+    const size = Math.min(p.text.length, clampInt(p.charsCap ?? perChunk, 100, 100_000));
+    if (taken > 0 && chars + size > maxChars) continue;
+    g.push(p);
+    taken += 1;
+    chars += size;
+  }
+  for (const [d, g] of groups) if (g.length === 0) groups.delete(d);
   const out: AssembledCitation[] = [];
   for (const [documentId, pieces] of groups) {
     const ordered = [...pieces].sort((a, b) => a.chunkIndex - b.chunkIndex);

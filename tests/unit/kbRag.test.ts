@@ -15,6 +15,8 @@ import {
   CITATION_CHARS_PER_CHUNK,
   DEFAULT_MIN_SIMILARITY,
   fuseHybrid,
+  orderPassages,
+  PASSAGES_PER_ANSWER,
   groundingPasses,
   GROUNDING_MAX_CHARS,
   parseQaPairs,
@@ -209,6 +211,39 @@ describe("resolveRetrievalSettings", () => {
   });
 });
 
+describe("orderPassages — both searches get their share of the places", () => {
+  // Forty passages that resemble the question, and one that holds the clause
+  // number it named.
+  const vector = Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, score: 0.62 - i * 0.004 }));
+  const keyword = [{ id: "clause", score: 1 }];
+
+  it("takes a passage only keyword search found, which fusion alone never did", () => {
+    const at = (l: { id: string }[]) => l.findIndex((c) => c.id === "clause");
+    expect(at(fuseHybrid(vector, keyword, DEFAULT_RETRIEVAL))).toBeGreaterThan(12);
+    expect(at(orderPassages(vector, keyword, DEFAULT_RETRIEVAL))).toBeLessThan(12);
+  });
+
+  it("shares twelve places by the weight, and drops nothing", () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `k${i}`, score: 1 - i * 0.01 }));
+    const out = orderPassages(vector, many, { ...DEFAULT_RETRIEVAL, semanticWeight: 0.7 });
+    const top = out.slice(0, PASSAGES_PER_ANSWER).map((c) => c.id);
+    expect(top.filter((id) => id.startsWith("k"))).toHaveLength(4);
+    expect(top.filter((id) => id.startsWith("v"))).toHaveLength(8);
+    expect(out).toHaveLength(80);
+  });
+
+  it("is the fused order where one search did not run, or is all the weight", () => {
+    for (const [v, k, w] of [
+      [vector, [], 0.7],
+      [[], keyword, 0],
+      [vector, keyword, 1],
+    ] as const) {
+      const s = { ...DEFAULT_RETRIEVAL, semanticWeight: w };
+      expect(orderPassages([...v], [...k], s)).toEqual(fuseHybrid([...v], [...k], s));
+    }
+  });
+});
+
 describe("fuseHybrid", () => {
   const V = [
     { id: "v1", score: 0.9 },
@@ -327,7 +362,7 @@ describe("indexing wiring", () => {
     // `content` instead still produces a working index — just one that answers
     // questions no better than flat chunking, with the extra cost of having
     // called a model per passage.
-    expect(EMB).toMatch(/const inputs = indices\.map\(\(i\) => rows\[i\]\._embedText\)/);
+    expect(EMB).toMatch(/embedTexts\(\s*part\.map\(\(k\) => rows\[k\]\._embedText\)/);
   });
 
   it("embeds the CHILD in parent-child mode", () => {
@@ -337,11 +372,14 @@ describe("indexing wiring", () => {
   });
 
   it("writes parents before children so parent_id can be real", () => {
-    const parentsIdx = EMB.indexOf("kb_chunk_parents insert failed");
-    const chunksIdx = EMB.indexOf('onConflict: "document_id,chunk_index"');
+    const parentsIdx = EMB.indexOf("await storeParents(sb, parents)");
+    const chunksIdx = EMB.indexOf("await storePassages(sb, passages,");
+    // And the parents it had go after: deleting one deletes the children on it.
+    const oldIdx = EMB.indexOf("await removeParents(sb, oldParents)");
     expect(parentsIdx).toBeGreaterThan(-1);
     expect(chunksIdx).toBeGreaterThan(-1);
     expect(parentsIdx, "parents must be inserted before chunks").toBeLessThan(chunksIdx);
+    expect(chunksIdx, "old parents go last").toBeLessThan(oldIdx);
   });
 
   it("reports Q&A failures instead of falling back to flat chunks", () => {
@@ -372,7 +410,7 @@ describe("retrieval wiring", () => {
     // it. See the fallback tests in vectorStore.test.ts.
     expect(KB).toMatch(/if \(effective\.mode !== "semantic"\) \{/);
     expect(KB).toMatch(/vectorSearchFailed\s*\n?\s*\?/);
-    expect(KB).toMatch(/rpc\("keyword_kb_chunks"/);
+    expect(KB).toMatch(/rpc\("kb_keyword_passages"/);
   });
 
   it("searches for ids and fetches the parent-aware rows separately", () => {
@@ -392,9 +430,10 @@ describe("retrieval wiring", () => {
   it("over-fetches when something will re-rank the list", () => {
     // Fusion can only promote what it was given, so a top-k fetch would leave
     // the keyword side nothing to rescue.
-    expect(KB).toMatch(
-      /reranker \|\| retrieval\.mode !== "semantic" \? Math\.min\(topK \* 3, 30\)/,
-    );
+    // Both searches are asked for the same pool, at least forty passages.
+    expect(KB).toMatch(/const wide = candidatePassages\(\);/);
+    expect(KB).toMatch(/match_count: candidatePassages\(\)/);
+    expect(KB).toMatch(/Math\.max\(40, passagesPerAnswer\(\) \* 3\)/);
   });
 });
 
@@ -613,7 +652,44 @@ describe("assembleCitationTexts — one citation carries a document's best chunk
   it("cites at most maxDocuments, but still collects later chunks of the documents it kept", () => {
     const out = assembleCitationTexts(ranked, of, { maxDocuments: 1 });
     expect(out.map((c) => c.documentId)).toEqual(["sla"]);
-    expect(out[0].pieceKeys).toEqual(["p0", "p2", "p4"]);
+    expect(out[0].pieceKeys).toEqual(["p0", "p2", "p4", "p7"]);
+  });
+
+  it("limits the passages of the answer, not of each document", () => {
+    // One large file: every place goes to it, the best first, in reading order.
+    const big = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}` }));
+    const ofBig = (id: string) => ({
+      key: id,
+      documentId: "regulation",
+      chunkIndex: 100 - Number(id.slice(1)),
+      text: `passage ${id}`,
+    });
+    const one = assembleCitationTexts(big, ofBig);
+    expect(one).toHaveLength(1);
+    expect(one[0].pieceKeys).toHaveLength(PASSAGES_PER_ANSWER);
+    expect(one[0].pieceKeys.at(-1)).toBe("b0");
+    expect(one[0].pieceKeys).not.toContain("b12");
+    // A small document beside it keeps its best passage however far down it is.
+    const two = assembleCitationTexts([...big, { id: "p0" }], (id) =>
+      id === "p0" ? of(id) : ofBig(id),
+    );
+    expect(two.map((c) => c.documentId)).toEqual(["regulation", "sla"]);
+    expect(two[0].pieceKeys).toHaveLength(PASSAGES_PER_ANSWER - 1);
+  });
+
+  it("spends the characters on the best passages, not on the first pages", () => {
+    const long = (id: string, chunkIndex: number) =>
+      ({ key: id, documentId: "d", chunkIndex, text: id.repeat(1000) }) as CitationPiece;
+    const all = new Map([
+      ["x", long("x", 9)],
+      ["y", long("y", 1)],
+      ["z", long("z", 5)],
+    ]);
+    const out = assembleCitationTexts([{ id: "x" }, { id: "z" }, { id: "y" }], (i) => all.get(i), {
+      maxChars: 2000,
+    });
+    // "y" reads first and ranked last, so it is the one left out.
+    expect(out[0].pieceKeys).toEqual(["z", "x"]);
   });
 
   it("skips ids the resolver does not know and squashes whitespace", () => {
@@ -626,9 +702,10 @@ describe("assembleCitationTexts — one citation carries a document's best chunk
   });
 
   it("the defaults are the documented ones", () => {
-    expect(CHUNKS_PER_DOCUMENT).toBe(3);
+    expect(PASSAGES_PER_ANSWER).toBe(12);
+    expect(CHUNKS_PER_DOCUMENT).toBe(PASSAGES_PER_ANSWER);
     expect(CITATION_CHARS_PER_CHUNK).toBe(1600);
-    expect(GROUNDING_MAX_CHARS).toBe(12_000);
+    expect(GROUNDING_MAX_CHARS).toBe(16_000);
   });
 });
 
@@ -669,8 +746,8 @@ describe("retrieval wiring — what the model reads", () => {
   it("builds citations with assembleCitationTexts, not a one-chunk collapse", () => {
     expect(KB).toContain("assembleCitationTexts(");
     expect(KB).not.toMatch(/seenDocs/);
-    // The fused list is what is assembled, and a parent keeps its own cap.
-    expect(KB).toMatch(/assembleCitationTexts\(\s*fused,/);
+    // The ordered passages are what is assembled, and a parent keeps its own cap.
+    expect(KB).toMatch(/assembleCitationTexts\(\s*passages,/);
     expect(KB).toContain("charsCap: row.parent_content ? PARENT_SNIPPET_MAX : undefined");
   });
 
@@ -679,19 +756,20 @@ describe("retrieval wiring — what the model reads", () => {
     expect(KB).toMatch(/slice\(0, citationCharsPerChunk\(\)\)/);
   });
 
-  it("applies the turn budget on both return paths, after reranking", () => {
-    // R58: both paths answer { citations, degraded } now (R348 added
-    // `searched`); the budget is still applied to what the model will read, on
-    // both.
-    expect(KB).toMatch(
-      /if \(ranked\)\s*return \{\s*citations: applyGroundingBudget\(ranked, groundingMaxChars\(\)\),/,
+  it("applies the turn budget after reranking, to passages and then to the whole", () => {
+    expect(KB).toContain("maxChars: groundingMaxChars(),");
+    expect(KB).toContain("maxPassages: passagesPerAnswer(),");
+    expect(KB.indexOf("await rerankPassages({")).toBeLessThan(
+      KB.indexOf("applyGroundingBudget(\n"),
     );
     expect(KB).toMatch(/citations: applyGroundingBudget\(\s*merged\.slice\(0, topK\)/);
   });
 
-  it("the three settings are environment knobs with the library defaults", () => {
+  it("the settings are environment knobs with the library defaults", () => {
+    expect(KB).toMatch(/envInt\("KB_CHUNKS_PER_DOCUMENT", Math\.max\(CHUNKS_PER_DOCUMENT,/);
+    expect(readFileSync(resolve(".env.example"), "utf8")).toContain("KB_CHUNKS_PER_DOCUMENT");
     for (const [name, fallback] of [
-      ["KB_CHUNKS_PER_DOCUMENT", "CHUNKS_PER_DOCUMENT"],
+      ["KB_PASSAGES_PER_ANSWER", "PASSAGES_PER_ANSWER"],
       ["KB_CITATION_CHARS_PER_CHUNK", "CITATION_CHARS_PER_CHUNK"],
       ["KB_GROUNDING_MAX_CHARS", "GROUNDING_MAX_CHARS"],
     ]) {
@@ -740,10 +818,11 @@ describe("the floor applies to auto-RAG and never to the kb_search tool", () => 
   const REG = readFileSync(resolve("src/utils/tools/registry.server.ts"), "utf8");
 
   it("the retrieval gates the fused citations by groundingPasses with the caller's floor", () => {
+    // Only a passage with every word of the question is evidence by itself.
+    expect(KB).toMatch(/keywordRows\.filter\(\(r\) => r\.every_word !== false\)\.length/);
     expect(KB).toMatch(
-      /groundingPasses\(\s*bestSimilarity,\s*keywordRows\.length,\s*opts\.minSimilarity \?\? 0,?\s*\)/,
+      /if \(!groundingPasses\(bestSimilarity, wholeHits, opts\.minSimilarity \?\? 0\)\) passages = \[\];/,
     );
-    expect(KB).toContain("fusedCits = (grounded ? assembled : []).map(");
     expect(KB).toContain("process.env.KB_MIN_SIMILARITY");
   });
 

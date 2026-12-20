@@ -132,9 +132,10 @@ function AgentsKnowledgeMemoryPage() {
         Before the model is called, the agent&apos;s collections are searched for passages close to
         the question, and the closest are sent with it, numbered so the answer can cite them. During
         the turn the model can search again with the <C>kb_search</C> tool, which is on whenever a
-        collection is attached. With a re-ranker, three times as many passages are fetched and the
-        re-rank model puts them in order of relevance; if that call fails, the search&apos;s own
-        order is kept and the answer is not held up.
+        collection is attached. With a re-ranker, its model reads the forty best passages and puts
+        them in order of relevance before the answer takes its twelve; if that call fails, the
+        search&apos;s own order is kept, the answer is not held up, and Agent Chat says re-ranking
+        is off and why.
       </P>
       <FieldList
         items={[
@@ -149,7 +150,7 @@ function AgentsKnowledgeMemoryPage() {
             required: false,
             default: "the provider's first suggestion",
             limits: "200 characters.",
-            example: <C>llama-nemotron-rerank-vl-1b-v2</C>,
+            example: <C>cohere/rerank-5-fast</C>,
             body: (
               <>
                 Pick a suggested model or <strong>Custom model name…</strong> to type one. With a

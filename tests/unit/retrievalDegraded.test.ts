@@ -82,7 +82,7 @@ describe("retrieveCitationsReport", () => {
 
   it("exists, and the old name delegates to it", () => {
     expect(KB).toMatch(
-      /export type RetrievalReport = \{ citations: Citation\[\]; degraded: string\[\]; searched: number \};/,
+      /export type RetrievalReport = \{\s*citations: Citation\[\];\s*degraded: string\[\];\s*searched: number;/,
     );
     expect(KB).toMatch(
       /export async function retrieveCitationsServer\(opts: RetrievalOpts\): Promise<Citation\[\]> \{\s*return \(await retrieveCitationsReport\(opts\)\)\.citations;/,
@@ -96,10 +96,12 @@ describe("retrieveCitationsReport", () => {
     );
   });
 
-  it("reads the error of the embedded-documents list and pages the scan with the checked pager", () => {
-    expect(fn).toMatch(
-      /if \(chunkedErr\) throw new Error\(`could not list embedded documents: \$\{chunkedErr\.message\}`\);/,
-    );
+  it("asks for the documents with no passages, and pages them with the checked pager", () => {
+    // Not a list of every passage's document: that read stops at 1,000 rows,
+    // and past it an indexed document was scanned whole as if it had none.
+    expect(fn).toMatch(/kb_chunks!left\(id\)/);
+    expect(fn).toMatch(/\.is\("kb_chunks", null\)/);
+    expect(fn).not.toMatch(/chunkedRows/);
     expect(fn).toMatch(/await selectAllPages<DocRow>\(/);
     expect(fn).not.toMatch(/if \(page\.length < KEYWORD_PAGE\) break;/);
     expect(fn).not.toMatch(/const \{ data: page \} = await sb/);
@@ -109,23 +111,20 @@ describe("retrieveCitationsReport", () => {
     const acl = between(
       fn,
       "} catch (err) {\n      const msg",
-      "if (reranker && merged.length > 1",
+      "if (reranker && passages.length > 1",
       "ACL catch",
     );
     expect(acl).toMatch(/if \(\/does not exist\|42703\/i\.test\(msg\)\) \{/);
-    expect(acl).toMatch(/merged = \[\];/);
+    expect(acl).toMatch(/passages = \[\];\s*keywordCits = \[\];/);
     expect(acl).toMatch(
-      /degraded\.push\(\s*`document access could not be checked, \$\{merged\.length\} candidate document\(s\) withheld: \$\{msg\}`/,
+      /degraded\.push\(\s*`document access could not be checked, \$\{candidateDocs\.length\} candidate document\(s\) withheld: \$\{msg\}`/,
     );
   });
 
-  it("returns the degraded list with the citations on both paths", () => {
+  it("returns the degraded list with the citations", () => {
     // R348 added `searched`, the knowledge bases the search covered.
     expect(fn).toMatch(
-      /if \(ranked\)\s*return \{\s*citations: applyGroundingBudget\(ranked, groundingMaxChars\(\)\),\s*degraded,\s*searched: kbIds\.length,\s*\};/,
-    );
-    expect(fn).toMatch(
-      /return \{\s*citations: applyGroundingBudget\([\s\S]{0,200}?\),\s*degraded,\s*searched: kbIds\.length,\s*\};/,
+      /return \{\s*citations: applyGroundingBudget\([\s\S]{0,200}?\),\s*degraded,\s*searched: kbIds\.length,/,
     );
   });
 });

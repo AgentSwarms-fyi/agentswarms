@@ -30,7 +30,7 @@ import type { ProviderId } from "@/utils/providers/types";
 import {
   autoRagMinSimilarity,
   buildGroundingPrompt,
-  retrieveCitationsServer,
+  retrieveCitationsReport,
   type Citation,
 } from "@/utils/tools/kb.server";
 import { generateEmbedWidget, type EmbedWidget } from "@/utils/embedBi.server";
@@ -44,6 +44,7 @@ import {
   evaluateInputGuardrails,
   redactHistoryPII,
   parseGuardrails,
+  tightenGuardrails,
   piiPolicy,
   type Guardrails,
 } from "@/utils/guardrails";
@@ -297,11 +298,9 @@ async function resolveConfig(
     ...(agentKbId ? [agentKbId] : []),
   ];
   const reranker = d.reranker?.provider && d.reranker.model ? d.reranker : agentReranker;
-  // Node guardrails are merged OVER the linked agent's — same as /api/chat.
-  const mergedGuardrails = parseGuardrails({
-    ...((agentGuardrailsRaw as Record<string, unknown>) ?? {}),
-    ...(d.guardrails ?? {}),
-  });
+  // The node's guardrails are added to the linked agent's, and loosen none of
+  // them — same as /api/chat.
+  const mergedGuardrails = tightenGuardrails(parseGuardrails(agentGuardrailsRaw), d.guardrails);
 
   return {
     ok: true,
@@ -447,9 +446,12 @@ export const Route = createFileRoute("/api/embed/chat")({
 
         // RAG over the resource's wired knowledge bases.
         let citations: Citation[] = [];
+        // A search that fell short is told to the model as that, not as "the
+        // documents had no match".
+        let searchShort: string[] = [];
         if (cfg.kbIds.length > 0 && userText) {
           try {
-            citations = await retrieveCitationsServer({
+            const report = await retrieveCitationsReport({
               sb: supabaseAdmin,
               extraKbIds: cfg.kbIds,
               query: inputDecision.outboundText,
@@ -470,8 +472,11 @@ export const Route = createFileRoute("/api/embed/chat")({
               // 'source_acl' would be retrievable by anyone with the embed URL.
               principal: { anonymous: true },
             });
+            citations = report.citations;
+            searchShort = report.degraded;
           } catch (e) {
             console.warn("[embed chat] RAG failed:", (e as Error).message);
+            searchShort = ["the search could not be run"];
           }
         }
         // Skills go in front of the prompt, and grounding builds on both, as
@@ -490,6 +495,7 @@ export const Route = createFileRoute("/api/embed/chat")({
         // widget with no knowledge base wired must not claim one was consulted.
         const systemPrompt = buildGroundingPrompt(citations, basePrompt, {
           searched: cfg.kbIds.length > 0 && !!userText,
+          degraded: searchShort,
         });
 
         // Budget gate. Anonymous visitors spend the OWNER's credits here, so

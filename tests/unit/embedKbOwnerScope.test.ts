@@ -51,6 +51,7 @@ function makeSb(ownerRows: KbRow[]) {
       },
       in: self,
       eq: self,
+      is: self,
       limit: self,
       range: self,
       order: self,

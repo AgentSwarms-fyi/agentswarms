@@ -459,6 +459,8 @@ function PlaygroundPage() {
 
   // Aborts the in-flight /api/chat stream when the user hits "Stop".
   const abortControllerRef = useRef<AbortController | null>(null);
+  /** The last "re-ranking is off" shown, so it is said once and not per message. */
+  const saidRerankOff = useRef<string | null>(null);
 
   // Pending attachments (per turn). Images become vision parts; documents
   // are parsed client-side and inlined into the user message as context.
@@ -1024,6 +1026,19 @@ function PlaygroundPage() {
       if (resp.ok && imagesNotSent) {
         toast.warning("The images were not sent to the model", {
           description: `${safeDecode(imagesNotSent)}. Pick a model that reads images to ask about them.`,
+          duration: 12000,
+        });
+      }
+
+      // The agent's re-ranker did not run. The answer stands on the order search
+      // gave; whoever chose the model should know it is doing nothing. Once a
+      // visit, not once a message.
+      const rerankOff = resp.headers.get("x-rerank-off");
+      if (resp.ok && rerankOff && saidRerankOff.current !== rerankOff) {
+        saidRerankOff.current = rerankOff;
+        const why = safeDecode(rerankOff).replace(/^re-ranking is off: /, "");
+        toast.warning("Re-ranking is off for this agent", {
+          description: `${why} Its knowledge base answers are in search order. Change the re-rank model in the agent's settings.`,
           duration: 12000,
         });
       }

@@ -148,7 +148,7 @@ match to its parent always returns a superset of the text that matched. Parents
 do not overlap each other — overlapping parents would send the model the same
 sentences twice whenever two neighbouring children both matched.
 
-`qa` generates pairs with `OPENROUTER_API_KEY` (model `google/gemini-2.5-flash`)
+`qa` generates pairs on the instance's default model, as the document's owner,
 and embeds the **question**, so a user's question is compared against a
 question rather than against prose. Generation failures are reported per
 document and never silently downgraded to flat chunks: a collection that
@@ -179,9 +179,19 @@ SKUs, surnames. Before this, keyword search only ever looked at documents with
 **no** embeddings, so an exact term inside an embedded document could not rescue
 a weak semantic match.
 
+**Keyword search** takes passages holding every word of the question first, then
+passages holding its rarer words, ranked by how rare the words they hold are. A
+word in a thousand or more passages of the collection is not searched: it tells
+them apart from nothing. Asking for every word alone found nothing for most
+questions longer than a few words.
+
 Scores are normalised within each list before weighting, because cosine
-similarity (~0.3–0.9) and `ts_rank` (~0.0–0.3) are not comparable numbers. A
-chunk found by both retrievers scores above one found by only one. When several
+similarity (~0.3–0.9) and text rank are not comparable numbers. A chunk found by
+both retrievers scores above one found by only one. The weight also **shares out
+the places** in an answer: at the default 0.7, four of the twelve go to the best
+keyword hits and eight to meaning. By score alone a passage only keyword search
+found ranked behind every passage that resembled the question, so the clause a
+question named by its number was never read. When several
 knowledge bases are searched at once the most keyword-leaning setting wins — a
 collection configured for hybrid was configured that way for a reason.
 
@@ -200,7 +210,10 @@ index is queried, not how it was built.
   is included because a Q&A answer often does not contain the words someone
   would search for.
 - RPCs `match_kb_chunk_ids` (pgvector nearest neighbours: ids and similarities),
-  `kb_chunks_by_ids` (the rows, parent-aware) and `keyword_kb_chunks` (FTS).
+  `kb_chunks_by_ids` (the rows, parent-aware) and `kb_keyword_passages` (FTS).
+  `match_kb_chunk_ids` looks at 100 candidates and, from pgvector 0.8, keeps
+  looking until enough of them are in the collections asked about; without that
+  a small collection beside a large one could come back empty.
   Search and fetch are separate calls because the search may happen outside this
   database — see below. `match_kb_chunks_v2`, which did both, and the original
   `match_kb_chunks` are left in place for compatibility.
@@ -211,31 +224,44 @@ chunking under a different name.
 
 ### What the model reads
 
-Retrieval ranks chunks; the prompt cites documents. Each cited document
-carries its **best few chunks in reading order** — three by default, each
-whole (up to 1,600 characters; a default chunk is about 1,024), adjacent
-chunks joined directly and gaps marked with an ellipsis — and the turn as a
-whole is capped at **12,000 characters** of grounding, applied in rank order
-(a later citation is shortened, then dropped; an earlier one is never trimmed
-to make room). Before this a citation was one chunk cut to 560 characters,
-which is how a question about a policy's table was answered "the excerpt does
-not include the table" against a document whose first chunk is the table: the
-prose about the table outranked it, and the collapse kept one chunk.
+Retrieval ranks chunks; the prompt cites documents. An answer is given its
+**twelve best passages over every document together**: first the best passage
+of each document that is cited (up to five), then the next best wherever they
+come from. Each document's passages are put in reading order, adjacent ones
+joined directly and gaps marked with an ellipsis. A passage is given whole (up
+to 1,600 characters; a default chunk is about 1,024), and the turn as a whole
+is capped at **16,000 characters**, spent in rank order, so what is left out is
+the least relevant passage and never the end of a document.
+
+The limit used to be three passages of each document, whatever its size. A
+2,000-page regulation uploaded as one file put 3 of its 7,800 passages in front
+of the model, and questions it could answer were answered from the model's
+memory instead.
 
 | Setting                       | Default | Range           |
 | ----------------------------- | ------- | --------------- |
-| `KB_CHUNKS_PER_DOCUMENT`      | 3       | 1 – 10          |
+| `KB_PASSAGES_PER_ANSWER`      | 12      | 1 – 40          |
+| `KB_CHUNKS_PER_DOCUMENT`      | 12      | 1 – 40          |
 | `KB_CITATION_CHARS_PER_CHUNK` | 1600    | 100 – 20,000    |
-| `KB_GROUNDING_MAX_CHARS`      | 12000   | 500 – 1,000,000 |
+| `KB_GROUNDING_MAX_CHARS`      | 16000   | 500 – 1,000,000 |
 | `KB_MIN_SIMILARITY`           | 0.3     | 0 – 1 (0 = off) |
+
+`KB_CHUNKS_PER_DOCUMENT` follows `KB_PASSAGES_PER_ANSWER` unless you set it. Set
+it when one long document must not take most of an answer.
+
+The model is told that the sources are passages and not whole documents, that
+figures, limits, dates, names, definitions and rules come from them and not from
+what it remembers, to name what it could not find, and to say so first when the
+question assumes something the sources contradict. A model can still get this
+wrong; the citation numbers are there so a reader can check.
 
 Retrieval runs on every turn of an agent with a collection attached, the
 off-topic ones included. Below `KB_MIN_SIMILARITY` on the best chunk, with no
 keyword hit, the turn is not grounded and the model is told the search found
 nothing, instead of being handed five documents to ignore. Measured with
 `text-embedding-3-small` on the R12 collection: every document question's
-best chunk scored 0.38–0.75, every off-topic question's 0.10–0.32. A keyword
-hit always grounds. The `kb_search` tool is never floored — a model that
+best chunk scored 0.38–0.75, every off-topic question's 0.10–0.32. A passage
+holding every word of the question always grounds. The `kb_search` tool is never floored — a model that
 asked to search gets what matched.
 
 ### Where the vectors are searched
@@ -434,6 +460,44 @@ vectors-in-the-store, which is how you notice you need it.
 
 Re-indexing does **not** re-embed. It moves vectors that already exist; a
 document with no embedding stays keyword-only until it is indexed.
+
+### Indexing runs in the background
+
+Adding, uploading, syncing or re-indexing documents queues them in
+`kb_index_jobs`, and the app works through the queue whether or not the page
+stays open. Small documents finish while you wait; a large one shows **Indexing
+3,000 of 8,400 passages** beside its name, then how many passages it has.
+
+- **Stored as it goes.** Passages are embedded and stored 96 at a time, so a
+  2,000-page file never holds a request open and an interruption loses seconds
+  of work. A container that stops is noticed after three minutes and the
+  document carries on from what was stored.
+- **A slow database is waited for.** A batch that runs into the database's
+  statement timeout is stored in halves, and a passing fault is tried again, up
+  to six times with a growing wait.
+- **The old passages stay until the new ones are in**, so a collection being
+  re-indexed keeps answering. They are cleared first only when the embedding
+  model changes, because two models' vectors cannot be compared.
+- **The count is checked at the end.** A document whose stored passages do not
+  match what was cut from it is **Partly indexed**, with how many there are and
+  a **Retry**, never a quiet success.
+
+A 2,000-page document is about 8,000 passages and takes minutes rather than
+seconds. Nothing limits a document's size beyond the upload limit; for
+collections past a few hundred thousand passages, give the database more memory
+([SCALE_AND_LIMITS.md](SCALE_AND_LIMITS.md)).
+
+### Re-ranking
+
+An agent can name a re-ranking model (**Agent Builder → Knowledge**), which reads
+the question beside each of the forty best passages and puts them in order
+before the twelve are taken. Only documents the person asking may read are sent
+to it. OpenRouter, vLLM, Qwen and NVIDIA NIM are supported, each at the address
+where it answers.
+
+When the model does not answer, the search's own order is used and Agent Chat
+says **Re-ranking is off for this agent**, with the reason. The suggested models
+are checked against OpenRouter's list every day (`npm run check:models`).
 
 ### Which provider embeds
 

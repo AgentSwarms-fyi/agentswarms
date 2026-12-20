@@ -130,13 +130,18 @@ describe("the filter is wired where it must be", () => {
 
   it("filters before the re-ranker, so restricted text never reaches it", () => {
     const filterAt = KB_SERVER.indexOf("Source-based access control");
-    const rerankAt = KB_SERVER.indexOf("if (reranker && merged.length > 1");
+    const rerankAt = KB_SERVER.indexOf("if (reranker && passages.length > 1");
     expect(filterAt).toBeGreaterThan(-1);
     expect(rerankAt).toBeGreaterThan(-1);
     expect(filterAt).toBeLessThan(rerankAt);
   });
 
   it("drops candidates the ACL query could not judge", () => {
-    expect(KB_SERVER).toContain("if (!row) return false;");
+    expect(KB_SERVER).toContain(
+      'passages = passages.filter((p) => visible.has(rowOf.get(p.id)?.document_id ?? ""));',
+    );
+    expect(KB_SERVER).toContain(
+      "keywordCits = keywordCits.filter((c) => visible.has(c.documentId));",
+    );
   });
 });

@@ -82,8 +82,9 @@ describe("the callers", () => {
   const CHAT = readFileSync("src/routes/api/chat.ts", "utf8");
   const REG = readFileSync("src/utils/tools/registry.server.ts", "utf8");
 
-  it("a search that ran reports the knowledge bases it covered, on both of its returns", () => {
-    expect(KB.match(/searched: kbIds\.length,/g) ?? []).toHaveLength(2);
+  it("a search that ran reports the knowledge bases it covered", () => {
+    // One return since the re-ranker orders passages instead of answering itself.
+    expect(KB.match(/searched: kbIds\.length,/g) ?? []).toHaveLength(1);
     expect(KB.match(/return \{ citations: \[\], degraded, searched: 0 \};/g) ?? []).toHaveLength(2);
   });
 

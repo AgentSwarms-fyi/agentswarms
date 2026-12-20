@@ -210,8 +210,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "[1]",
       "[2]",
-      "kb_search",
-      "llama-nemotron-rerank-vl-1b-v2"
+      "cohere/rerank-5-fast",
+      "kb_search"
     ],
     "headings": [
       {
@@ -3921,11 +3921,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "VECTOR_INDEX_SYNC_MINUTES",
       "VECTOR_STORE",
       "VECTOR_STORE=qdrant",
+      "cohere/rerank-5-fast",
       "dimensions",
       "google/gemini-embedding-001",
       "kb_chunks.embedding",
       "kb_graph_search",
-      "llama-nemotron-rerank-vl-1b-v2",
       "openai/text-embedding-3-large",
       "openai/text-embedding-3-small",
       "qwen/qwen3-embedding-4b",
@@ -3942,6 +3942,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "pipeline",
         "text": "What happens on ingest",
         "level": 2
+      },
+      {
+        "id": "background",
+        "text": "Large documents index in the background",
+        "level": 3
       },
       {
         "id": "embedding-provider",
@@ -7042,7 +7047,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "off",
       "on",
       "onboarding@resend.dev",
-      "openrouter/google/gemini-2.5-flash",
+      "openrouter/anthropic/claude-haiku-5.5",
       "runtime.settings.update",
       "script-src",
       "smtp",
@@ -7606,6 +7611,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "KB_CITATION_CHARS_PER_CHUNK",
       "KB_GROUNDING_MAX_CHARS",
       "KB_MIN_SIMILARITY",
+      "KB_PASSAGES_PER_ANSWER",
       "KB_SYNC_LEASE_MINUTES",
       "KERNEL_CREATE_TIMEOUT_MS",
       "KMS_KEY_REF",

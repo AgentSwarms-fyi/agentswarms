@@ -437,8 +437,8 @@ describe("writes and deletes reach the store in the right order", () => {
   it("mirrors AFTER the rows are committed", () => {
     // A point whose row was never written is a hit that hydrates to nothing.
     const src = rd("src/utils/tools/embedding.server.ts");
-    const upsert = src.indexOf('.upsert(slice, { onConflict: "document_id,chunk_index" })');
-    const mirror = src.indexOf("await mirrorToExternalStore(");
+    const upsert = src.indexOf("await storePassages(");
+    const mirror = src.indexOf("await mirrorPassages(");
     expect(upsert).toBeGreaterThan(-1);
     expect(mirror).toBeGreaterThan(upsert);
   });
@@ -446,10 +446,10 @@ describe("writes and deletes reach the store in the right order", () => {
   it("never fails an ingest because the store was unreachable", () => {
     // The chunks ARE stored and keyword search still works; re-indexing
     // repairs the index. Throwing here would lose an ingest that succeeded.
-    const src = rd("src/utils/tools/embedding.server.ts");
-    const fn = src.slice(src.indexOf("async function mirrorToExternalStore"));
+    const src = rd("src/utils/tools/storePassages.server.ts");
+    const fn = src.slice(src.indexOf("export async function mirrorPassages"));
     expect(fn).toContain("catch");
-    expect(fn).toContain("re-index to repair");
+    expect(fn).toContain("the index sync repairs it");
   });
 
   it("forgets the vectors BEFORE the rows that authorise forgetting them", () => {
@@ -516,7 +516,7 @@ describe("losing the store degrades retrieval instead of breaking it", () => {
     // hit would come back scored 0 and ordered by id — an answer that looks
     // like retrieval and ranks like nothing.
     expect(KB).toContain('{ ...retrieval, mode: "keyword", semanticWeight: 0 }');
-    expect(KB).toContain("fuseHybrid(vectorScores, keywordScores, effective)");
+    expect(KB).toMatch(/orderPassages\(\s*vectorScores,\s*keywordScores,\s*effective,/);
 
     const { fuseHybrid } = await import("@/lib/kbRag");
     const semantic = { mode: "semantic" as const, semanticWeight: 1 };

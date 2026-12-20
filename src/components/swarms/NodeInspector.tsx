@@ -2,6 +2,8 @@
 // Renders different controls based on node.kind.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Node } from "@xyflow/react";
+import { OPENROUTER_PICK_IDS } from "@/lib/openrouterModels";
+import { RERANK_PROVIDERS } from "@/lib/rerankers";
 import type { SwarmNodeData, SwarmToolId, EvalMetricConfig } from "@/lib/swarmRuntime";
 import { DEFAULT_EVAL_METRICS, runSwarm } from "@/lib/swarmRuntime";
 import {
@@ -154,19 +156,6 @@ const VAR_HINT = (
   </>
 );
 
-// Rerank-capable providers (Cohere/Jina-style POST /rerank); the picker
-// filters to connected integrations (OpenRouter always available).
-const NODE_RERANK_PROVIDERS: { id: string; label: string; models: string[] }[] = [
-  { id: "openrouter", label: "OpenRouter", models: ["llama-nemotron-rerank-vl-1b-v2"] },
-  {
-    id: "nvidia",
-    label: "NVIDIA NIM",
-    models: ["nvidia/llama-3.2-nv-rerankqa-1b-v2", "nvidia/nv-rerankqa-mistral-4b-v3"],
-  },
-  { id: "vllm", label: "vLLM", models: [] },
-  { id: "qwen", label: "Qwen", models: ["gte-rerank"] },
-];
-
 // Mirror the provider list shown in /agents AgentForm so swarm nodes can use
 // any LLM provider the user has connected.
 const PROVIDERS: { value: string; label: string }[] = [
@@ -206,18 +195,14 @@ const MODEL_SUGGESTIONS: Record<string, string[]> = {
     "o1-mini",
   ],
   gemini: [
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash",
     "gemini-3.1-pro-preview",
     "gemini-3-flash-preview",
     "gemini-3.1-flash-image-preview",
     "gemini-3-pro-image-preview",
-    "gemini-2.5-pro",
-    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-flash-image",
-    "gemini-2.0-flash",
-    "gemini-2.0-flash-lite",
-    "gemini-1.5-pro",
-    "gemini-1.5-flash",
   ],
   grok: ["grok-4", "grok-3", "grok-3-mini", "grok-2-1212"],
   ollama: ["llama3.1", "mistral", "codellama", "mixtral"],
@@ -228,20 +213,13 @@ const MODEL_SUGGESTIONS: Record<string, string[]> = {
     "meta.llama3-1-70b-instruct-v1:0",
     "mistral.mistral-large-2407-v1:0",
   ],
-  vertex: ["gemini-2.5-pro", "gemini-2.5-flash", "claude-3-5-sonnet-v2@20241022"],
+  vertex: ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-2.5-flash-lite"],
   anthropic: [
-    "claude-opus-4-7",
-    "claude-sonnet-4-6",
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-fable-5-2",
     "claude-haiku-4-5",
-    "claude-opus-4-1-20250805",
-    "claude-sonnet-4-5-20250929",
-    "claude-haiku-4-5-20251001",
-    "claude-opus-4-20250514",
-    "claude-sonnet-4-20250514",
-    "claude-3-7-sonnet-20250219",
-    "claude-3-5-sonnet-20241022",
-    "claude-3-5-haiku-20241022",
-    "claude-3-opus-20240229",
   ],
   azure_openai: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"],
   claude_aws: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-haiku-4-5"],
@@ -275,18 +253,7 @@ const MODEL_SUGGESTIONS: Record<string, string[]> = {
     // openrouter/free is OpenRouter's smart router that picks a free model
     // matching the request's required features. 200K ctx, $0/token.
     "openrouter/free",
-    "openai/gpt-5",
-    "openai/gpt-4o",
-    "openai/gpt-4o-mini",
-    "anthropic/claude-3.5-sonnet",
-    "anthropic/claude-3.5-haiku",
-    "google/gemini-2.5-pro",
-    "google/gemini-2.5-flash",
-    "meta-llama/llama-3.3-70b-instruct",
-    "deepseek/deepseek-chat",
-    "mistralai/mistral-large",
-    "x-ai/grok-2-1212",
-    "qwen/qwen-2.5-72b-instruct",
+    ...OPENROUTER_PICK_IDS,
   ],
 };
 
@@ -1633,7 +1600,7 @@ export function NodeInspector({
                                 : {
                                     provider: v,
                                     model:
-                                      NODE_RERANK_PROVIDERS.find((r) => r.id === v)?.models[0] ??
+                                      RERANK_PROVIDERS.find((r) => r.id === v)?.models[0] ??
                                       data.reranker?.model ??
                                       "",
                                   },
@@ -1645,7 +1612,7 @@ export function NodeInspector({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__none__">None (similarity order)</SelectItem>
-                          {NODE_RERANK_PROVIDERS.filter(
+                          {RERANK_PROVIDERS.filter(
                             (r) =>
                               connectedProviders.has(r.id) ||
                               r.id === "openrouter" ||
@@ -1675,7 +1642,7 @@ export function NodeInspector({
                             })
                           }
                           placeholder={
-                            NODE_RERANK_PROVIDERS.find((r) => r.id === data.reranker?.provider)
+                            RERANK_PROVIDERS.find((r) => r.id === data.reranker?.provider)
                               ?.models[0] ?? "rerank model"
                           }
                         />
