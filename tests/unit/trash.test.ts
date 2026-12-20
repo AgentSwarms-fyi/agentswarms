@@ -206,10 +206,13 @@ describe("what the app says", () => {
         "restore",
       ),
     ).toMatch(/^Something else has taken its place/);
+    // Anything else is said in words, never with the database's own text.
     expect(trashErrorText({ code: "08006", message: "connection lost" }, "move")).toBe(
-      "It could not be moved to the trash: connection lost",
+      "It could not be moved to the trash. Try again in a moment.",
     );
-    expect(trashErrorText(null, "restore")).toBe("It could not be restored.");
+    expect(trashErrorText(null, "restore")).toBe(
+      "It could not be restored. Try again in a moment.",
+    );
   });
 
   it("tells a database without the trash from a failure", () => {
