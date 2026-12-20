@@ -25,7 +25,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "kb-large-documents",
     date: "2026-12-20",
-    title: "Large documents: indexed while you work, answered from in full",
+    title: "Large documents, indexed while you work",
     body: "A 2,000-page file indexes in the background, with a count of how far it is. An answer now reads the twelve best passages wherever they are, and finds a clause you name by its number.",
     link: { to: "/docs/knowledge/indexing" },
     cta: "Read about indexing",

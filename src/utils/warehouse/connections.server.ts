@@ -116,7 +116,7 @@ export async function loadWarehouseConnection(
 
   const found = await query.maybeSingle();
   if (found.error) throw new Error(found.error.message);
-  let row = found.data;
+  const row = found.data;
   if (!row && !ref.connectionId && ref.name) {
     // The name as somebody, or a model, wrote it: "lakehouse" for "Lakehouse".
     // Among the same connections and no others, and only where one fits.

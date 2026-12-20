@@ -443,7 +443,9 @@ async function main() {
     hash,
   });
   if (dry) {
-    console.log(`\n--dry: would write ${table.length} rows to ${OUT} (previously ${previous.length})`);
+    console.log(
+      `\n--dry: would write ${table.length} rows to ${OUT} (previously ${previous.length})`,
+    );
     return;
   }
   // Format before writing. The generated file is linted like any other source

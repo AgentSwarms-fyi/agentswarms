@@ -2434,6 +2434,7 @@ function KnowledgePage() {
                                                 type="button"
                                                 className="text-[10px] font-medium text-primary underline-offset-2 hover:underline"
                                                 onClick={() => void retryIndexing(doc.id)}
+                                                aria-label={`Retry indexing ${doc.name}`}
                                               >
                                                 Retry
                                               </button>
