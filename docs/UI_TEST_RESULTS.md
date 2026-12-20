@@ -15,6 +15,43 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Pipelines load into ClickHouse, Redshift, Trino and Athena
+
+Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner.
+The throwaway ClickHouse 25.8.33 container was put back on the sandbox network
+as `etl-ch.local` and on the egress allow-list for the test, with the owner's
+go-ahead, and taken off after (the list is back to its nine entries; the
+container is stopped). Its `etl.events` held four events.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| New pipeline `clickhouse_merges`: a ClickHouse source, SQL query `SELECT id, kind, note, at FROM etl.events ORDER BY at` | Offered | Offered |
+| A Database target on `E2E test ClickHouse` | Offered as a target, saying how it loads | The ClickHouse note: a new table is a MergeTree ordered by the merge key; a merge deletes old versions, then inserts new ones |
+| New schema `etl_out`, table `events_latest`, Merge, How rows merge opened | All seven strategies | All seven listed |
+| Update a row only when a column is newer, key `id`, newer by `at` | Saved | Saved |
+| A second target, `events_history`, Keep history (type 2), key `id` | Wired to the source | Both edges drawn from the source |
+| Run 1 | Both tables created with the four events | Succeeded, 8 rows to 2 targets; `events_latest` 1–4, `events_history` 1–4 current; both ordered by `id`; no staging table left |
+| At the source: event 1 again, kind `purchase`, a later `at`; run 2 | The newer row wins; history closes the old version | Succeeded, 10 rows to 2 targets, 15 s; `events_latest` 1 is `purchase`; `events_history` 1 `click` closed and 1 `purchase` current, 2–4 unchanged and still current |
+
+The first attempt at run 1 loaded both tables correctly but never reported
+back: the app's connections to its database had broken (every call answered
+"fetch failed") while Docker's disk was slow (the host drive is 97% full),
+and a ClickHouse CREATE took up to 166 s. A restart of the app cleared it;
+the run was cancelled, the output dropped, and the runs above are clean. Not
+a fault of the writer: its statements took milliseconds on the clean runs.
+
+Before the 8080 run, the writer ran end to end, every write mode and
+strategy (append with a new column and a quote-and-backslash value, upsert,
+three key-action pairs, newer, replace by value, soft delete, change events,
+custom SQL, replace, history with a change, a full extract and a delete
+event): ClickHouse 25.8.33, 16 of 16; Trino 484 on an Iceberg catalog, 14 of
+14; Redshift's statements on PostgreSQL 16 behind a stand-in Data API client
+that runs a batch as one transaction, 15 of 15. The same on DuckDB is in the
+unit suite.
+
+Kept for review: pipeline `clickhouse_merges` with its two cancelled and one
+failed-to-start attempts, and the `etl_out` tables in the stopped container.
+
 ## 2026-12-20 — Pipelines read warehouses: ClickHouse on 8080
 
 Driven on 8080 in the Browser pane after a hot deploy, signed in as the owner.

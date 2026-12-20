@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "etl-warehouse-targets",
+    date: "2026-12-20",
+    title: "Pipelines load into ClickHouse, Redshift, Trino and Athena",
+    body: "Point a target at any of them: the table is made when missing, and replace, append and every merge strategy work, history and change events included.",
+    link: { to: "/docs/etl/building" },
+    cta: "Read about warehouse targets",
+  },
+  {
     id: "etl-warehouse-sources",
     date: "2026-12-20",
     title: "Pipelines read your warehouses",

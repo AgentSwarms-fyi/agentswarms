@@ -30,6 +30,16 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Pipelines load into ClickHouse, Redshift, Trino and Athena.** A database
+  target on any of them creates its schema and table when missing, adds the
+  columns a run brings, and takes replace, append and every merge strategy,
+  change events included, through the same client and connection a source
+  uses. Redshift loads through the Data API and applies each load as one
+  transaction; Trino and Athena merge with MERGE on Iceberg tables (an Athena
+  target may name the S3 location of a new table); ClickHouse, which has no
+  MERGE, rewrites the rows a merge touches. Only Oracle still stages through
+  object storage.
+
 - **Pipelines read Snowflake, BigQuery, Databricks, Redshift, ClickHouse,
   Trino and Athena.** A database source on any of them reads a whole table or
   a SQL query in that system's dialect, with an incremental cursor pushed down

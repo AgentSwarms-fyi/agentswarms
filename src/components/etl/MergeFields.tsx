@@ -312,7 +312,9 @@ export function MergeFields({
             rows.{" "}
             {where === "lakehouse"
               ? "It is dropped after. The statement runs as you, with the Lakehouse query editor's rights, and takes one WHEN MATCHED action (an UPDATE or a DELETE) beside WHEN NOT MATCHED. A table that does not exist yet is made first."
-              : "It sits next to the target as <table>__stage_<step> and is emptied after. Statements separated by semicolons run in order, in one transaction where the database has them, in its own SQL, with the connection's sign-in. The table must exist: run once with Append, or create it. A table a run created has dlt's _dlt_load_id and _dlt_id columns; insert them too, as the starting SQL does."}
+              : dialect === "redshift" || dialect === "trino" || dialect === "clickhouse"
+                ? "It sits next to the target as <table>__stage_<step> and is dropped after. Statements separated by semicolons run in order, in its own SQL, with the connection's sign-in; on Redshift, in one transaction. The table must exist: run once with Append, or create it."
+                : "It sits next to the target as <table>__stage_<step> and is emptied after. Statements separated by semicolons run in order, in one transaction where the database has them, in its own SQL, with the connection's sign-in. The table must exist: run once with Append, or create it. A table a run created has dlt's _dlt_load_id and _dlt_id columns; insert them too, as the starting SQL does."}
             {cdc ? " The rows keep their _cdc_ columns here." : ""}
           </p>
         </div>

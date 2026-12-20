@@ -88,8 +88,11 @@ describe("strategies, and what was saved before them", () => {
       "replace_by",
       "scd2",
     ]);
+    // The pipeline's own writer runs every strategy.
+    expect(mergeStrategiesFor({ kind: "database", provider: "redshift" })).toHaveLength(7);
+    expect(mergeStrategiesFor({ kind: "database", provider: "clickhouse" })).toHaveLength(7);
     // Not a pipeline target yet.
-    expect(mergeStrategiesFor({ kind: "database", provider: "redshift" })).toEqual([]);
+    expect(mergeStrategiesFor({ kind: "database", provider: "oracle" })).toEqual([]);
     expect(pipelineCapability("cockroachdb")?.cdc).toBeNull();
     expect(pipelineCapability("cockroachdb")?.cdcWhyNot).toMatch(/no wal2json/);
   });

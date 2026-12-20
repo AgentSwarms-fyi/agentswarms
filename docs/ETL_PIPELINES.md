@@ -39,10 +39,11 @@ server-side in `sqlalchemyUrlFor`. **Snowflake, BigQuery and Databricks are
 also native targets** through dlt's own destinations — see
 [Native warehouse targets](#native-warehouse-targets). **Snowflake, BigQuery,
 Databricks, Redshift, ClickHouse, Trino and Athena are sources** through their
-own Python clients — see [Warehouse readers](#warehouse-readers). What is left
-(Oracle both ways; Redshift, ClickHouse, Trino and Athena as targets) refuses
-at save time with guidance to stage through object storage, which all of them
-ingest natively. `src/lib/etlProviders.ts` is the one table that says what each
+own Python clients — see [Warehouse readers](#warehouse-readers) — and
+**Redshift, ClickHouse, Trino and Athena are targets** through the pipeline's
+own writer — see [Warehouse writers](#warehouse-writers). Oracle, reached
+through its REST service, refuses at save time with guidance to stage through
+object storage. `src/lib/etlProviders.ts` is the one table that says what each
 provider can do; the editor, the compiler and the docs read it.
 
 ## Picking sources and targets
@@ -1009,9 +1010,8 @@ registered with the log scrubber. Requirements pull the matching dlt extra
 (`dlt[snowflake]`, …) instead of a SQLAlchemy driver.
 
 Reading these systems is the job of the [warehouse readers](#warehouse-readers).
-Redshift connections use the Data API (no direct SQL endpoint stored), so
-Redshift is not loadable as a target this release; stage through object
-storage instead.
+Redshift, ClickHouse, Trino and Athena load through the
+[warehouse writers](#warehouse-writers), not dlt.
 
 ## Warehouse readers
 
@@ -1053,6 +1053,58 @@ Tested: ClickHouse 25.8 and Trino 484 in containers, Snowflake on fakesnow,
 BigQuery on its emulator (the emulator hangs on any TIMESTAMP comparison, so
 incremental BigQuery reads wait for a real project), Redshift on a stubbed
 Data API client. Databricks and Athena need a real account.
+
+## Warehouse writers
+
+dlt has no destination here for Trino or the Redshift Data API, and its
+ClickHouse destination speaks the native TCP protocol, which the connection
+(an HTTP URL) does not hold. So a database target on Redshift, ClickHouse,
+Trino or Athena compiles to `_w_write(kind, creds, frame, options)`
+(`SQL_WRITERS_PY` in `src/utils/etl/sqlWriters.ts`), which uses the readers'
+connections (`_ch_client`, `_rs_client`, `_trino_conn`, `_athena_kw`). The
+credentials arrive as `ETL_<NODE>_DEST_CREDS`, built by `readerCreds`, and the
+egress pre-flight checks `readerHosts` ("writes to"). No dlt is installed for
+these targets; `requirementsFor` adds the reader's client.
+
+What every writer does:
+
+- Normalises column names to lowercase snake_case (the editor's `dltName`),
+  leaving `_cdc_*`, `_as_*` and `_row_hash` alone.
+- Creates the schema and the table when missing, typed from the frame
+  (`_W_TYPES`); adds the columns a run brings (`ALTER TABLE … ADD COLUMN`).
+- Prepares merge rows with the merge helper's `_merge_prepare` (latest change
+  event per key, `_as_deleted`, the soft-delete flag), so change events and
+  every strategy work as on the other targets.
+- Stages the run's rows in `<table>__stage_<node>` (dropped after), then runs
+  the plan from `_w_plan`.
+
+Per system:
+
+| System | Loads by | Merge statements | Atomicity |
+| --- | --- | --- | --- |
+| Redshift | multi-row `INSERT … VALUES` through the Data API, 90 KB a statement, 40 a batch | `UPDATE … FROM`, `DELETE … USING`, `INSERT … SELECT`; matches fixed first in `_as_matched` | the plan is one `batch_execute_statement`: one transaction |
+| Trino | `INSERT … VALUES`, 900 KB a statement | one `MERGE` with `WHEN MATCHED AND _as_deleted`, the update or delete, and `WHEN NOT MATCHED … INSERT`; replace-by and deletes by `MERGE … THEN DELETE` | one MERGE commits atomically on Iceberg |
+| Athena | as Trino, 240 KB a statement; new tables are Iceberg at the target's `location`, else `s3://<results bucket>/agentswarms-tables/<schema>/<table>/` | as Trino | as Trino |
+| ClickHouse | `insert_df` | the rows a merge touches are read (`SELECT … WHERE key IN stage`), their new versions worked out in pandas, the old ones removed by lightweight `DELETE` (or closed/flagged by `ALTER TABLE … UPDATE` with constant values), the new ones inserted | none: a failure between delete and insert is repaired by the next run, which re-reads from the same cursor |
+
+Values in `INSERT … VALUES` are rendered by `_w_lit`: doubles carry an
+exponent (Trino reads `1.0` as a decimal), times are converted to UTC,
+Redshift strings spell a backslash as `CHR(92)` (whichever way a literal is
+read), and dates and times are cast. History (type 2) fingerprints each row in
+`_row_hash`; a changed fingerprint closes the current version (one timestamp
+literal for the whole merge, so the closed version's end is its successor's
+start) and inserts a new one; a full extract closes current rows the run does
+not bring; a delete event closes its key.
+
+Replace on ClickHouse fills a copy (`CREATE TABLE … AS`) and swaps it in with
+`EXCHANGE TABLES`. A new ClickHouse merge table is a `MergeTree` ordered by
+the merge key (when the run has no null keys), so the key lookups stay cheap.
+
+Tested end to end: the whole writer on DuckDB in Redshift's statements and in
+MERGE (`tests/unit/etlSqlWriters.test.ts`); against ClickHouse 25.8 (16
+cases), Trino 484 on an Iceberg catalog (14), and Redshift's statements on
+PostgreSQL 16 behind a stand-in Data API client that runs a batch as one
+transaction (15). Athena's DDL and a real Redshift wait for real accounts.
 
 ## Version history
 

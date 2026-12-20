@@ -146,9 +146,10 @@ function EtlBuildingPage() {
                 you choose, or a MERGE statement of your own:{" "}
                 <DocLink to="/docs/etl/building#merging">Merging</DocLink>). SQL-family databases
                 load over SQLAlchemy; Snowflake, BigQuery and Databricks load through their native
-                bulk paths using the connection you already added. Bucket targets can also write
-                Delta Lake or Iceberg tables instead of plain files, and a Lakehouse target writes
-                ACID, snapshotted tables into the built-in warehouse.
+                bulk paths, and ClickHouse, Redshift, Trino and Athena through the pipeline&apos;s
+                own writer, all using the connection you already added. Bucket targets can also
+                write Delta Lake or Iceberg tables instead of plain files, and a Lakehouse target
+                writes ACID, snapshotted tables into the built-in warehouse.
               </>
             ),
           },
@@ -419,15 +420,15 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
             "Query engines and Redshift",
             "Redshift, ClickHouse, Trino, Athena",
             "✓ (through its own client)",
-            "stage via object storage",
+            "✓ (the pipeline's own writer)",
           ],
           ["Oracle", "Oracle", "stage via object storage", "stage via object storage"],
         ]}
       />
-      <Callout kind="info" title="Why some systems say “stage via object storage”">
-        Those pairings cannot load yet: write Parquet to a bucket the system reads instead. Each of
-        them reads object storage natively. The pipeline refuses at save time with this exact advice
-        rather than failing inside a container.
+      <Callout kind="info" title="Why Oracle says “stage via object storage”">
+        An Oracle connection reaches the database through its REST service, which a pipeline cannot
+        load through yet: write Parquet to a bucket Oracle reads instead. The pipeline refuses at
+        save time with this advice rather than failing inside a container.
       </Callout>
 
       <H3 id="reading-warehouses">Reading a warehouse or query engine</H3>
@@ -493,6 +494,46 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
       <P>
         Change data capture is not offered on these systems yet; the Read list says so when you pick
         one.
+      </P>
+
+      <H3 id="writing-warehouses">Loading into ClickHouse, Redshift, Trino or Athena</H3>
+      <P>
+        A target on one of these four loads through the same client a source uses, with the
+        connection you added. It creates the schema and the table when they are missing, adds the
+        columns a run brings, and takes all three write modes and every merge strategy. Column names
+        are written in lowercase snake_case, as the key and column pickers show them.
+      </P>
+      <Table
+        headers={["System", "How a load runs", "Keep in mind"]}
+        rows={[
+          [
+            "ClickHouse",
+            "A new table is a MergeTree ordered by the merge key. Append inserts; replace fills a copy and swaps it in. A merge reads the rows it touches, deletes their old versions and inserts the new ones.",
+            "ClickHouse has no transactions. A run that fails between the delete and the insert leaves those rows out until the next run, which reads them again from the same cursor.",
+          ],
+          [
+            "Redshift",
+            "Through the Data API: the run's rows go to a staging table by INSERT statements, then one batch of statements applies them as a single transaction.",
+            "INSERT statements are slow for big loads: suited to runs of up to about a hundred thousand rows.",
+          ],
+          [
+            "Trino",
+            "The rows go to a staging table in the connection's catalog, then INSERT, DELETE or one MERGE applies them.",
+            "The connection needs a catalog. Replace and merge need tables that take DELETE and MERGE, such as Iceberg; append works on any.",
+          ],
+          [
+            "Athena",
+            "As Trino, on Iceberg tables. A new table is made at the target's Table location, or under agentswarms-tables/ in the bucket the connection writes query results to.",
+            "Each statement is a query Athena runs and bills; suited to runs of up to about a hundred thousand rows.",
+          ],
+        ]}
+      />
+      <P>
+        History (type 2) adds a <C>_row_hash</C> column beside the validity columns: a run row whose
+        fingerprint differs from the current version closes it and opens a new one. Your own SQL
+        runs on the staging table in the system&apos;s dialect; on ClickHouse, which has no MERGE,
+        write <C>DELETE … WHERE key IN (SELECT key FROM {"{{source}}"})</C> and an{" "}
+        <C>INSERT … SELECT</C>, as the starting SQL does.
       </P>
 
       <H2 id="streams">Streams, schema registries and unreadable messages</H2>

@@ -63,6 +63,8 @@ import {
 import { cdcLineage } from "@/utils/etl/codegen";
 import { continuousWrapper } from "./continuous";
 import { readerFor, READERS_PY } from "./readers";
+import { SQL_WRITERS_PY, sqlWriterFor } from "./sqlWriters";
+import { WAREHOUSE_MERGE_PY } from "./warehouseMerge";
 import { SPARK_CONNECT_FN, sparkConnectClientFragment } from "./sparkConnectClient";
 import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { toSparkSql } from "@/utils/etl/sparkExpr";
@@ -1158,6 +1160,19 @@ export function compileSparkGraph(graph: EtlGraph): string {
       }
       lines.push(``, sourceFn(n), ``);
     }
+  }
+  // A ClickHouse, Redshift, Trino or Athena target loads from the driver,
+  // through the pandas engine's writer and the readers' connections.
+  if (
+    order.some(
+      (n) =>
+        n.kind === "target" &&
+        (n.config as { type?: string }).type === "database" &&
+        sqlWriterFor((n.config as { provider?: string }).provider),
+    )
+  ) {
+    if (!lines.includes("def _read_snowflake(c, sql, args):")) lines.push(...READERS_PY);
+    lines.push(...WAREHOUSE_MERGE_PY, ...SQL_WRITERS_PY);
   }
   // And its stream helpers, which those emitted sources call.
   const streamHelpers = streamHelpersFor(order);

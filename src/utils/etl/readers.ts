@@ -163,24 +163,29 @@ def _read_databricks(c, sql, args):
             return cur.fetchall_arrow().to_pandas()
 
 
-def _read_redshift(c, sql, args):
+def _rs_client(c):
     # The Data API, signed with the connection's keys: no network route to
-    # the cluster needed. A result is paged; up to 100 MB a statement.
-    import boto3, time
+    # the cluster needed.
+    import boto3
     kw = dict(region_name=c['region'], aws_access_key_id=c['access_key_id'], aws_secret_access_key=c['secret_access_key'])
     if c.get('endpoint'):
         kw['endpoint_url'] = c['endpoint']
-    rd = boto3.client('redshift-data', **kw)
-    req = dict(Sql=sql, Database=c['database'])
+    return boto3.client('redshift-data', **kw)
+
+
+def _rs_req(c):
+    req = dict(Database=c['database'])
     if c.get('workgroup_name'):
         req['WorkgroupName'] = c['workgroup_name']
     else:
         req['ClusterIdentifier'] = c['cluster_identifier']
         if c.get('db_user'):
             req['DbUser'] = c['db_user']
-    if args:
-        req['Parameters'] = [{'name': k, 'value': str(v)} for k, v in args.items()]
-    sid = rd.execute_statement(**req)['Id']
+    return req
+
+
+def _rs_wait(rd, sid):
+    import time
     while True:
         d = rd.describe_statement(Id=sid)
         if d['Status'] in ('FINISHED', 'FAILED', 'ABORTED'):
@@ -188,6 +193,17 @@ def _read_redshift(c, sql, args):
         time.sleep(1)
     if d['Status'] != 'FINISHED':
         raise RuntimeError('Redshift: ' + str(d.get('Error') or d['Status']))
+    return d
+
+
+def _read_redshift(c, sql, args):
+    # A result is paged; up to 100 MB a statement.
+    rd = _rs_client(c)
+    req = dict(_rs_req(c), Sql=sql)
+    if args:
+        req['Parameters'] = [{'name': k, 'value': str(v)} for k, v in args.items()]
+    sid = rd.execute_statement(**req)['Id']
+    _rs_wait(rd, sid)
     rows, cols, token = [], None, None
     while True:
         r = rd.get_statement_result(Id=sid, **({'NextToken': token} if token else {}))
@@ -201,21 +217,25 @@ def _read_redshift(c, sql, args):
     return _frame(rows, cols or [])
 
 
-def _read_clickhouse(c, sql, args):
+def _ch_client(c):
     import clickhouse_connect
     from urllib.parse import urlparse
     u = urlparse(c['url'])
     secure = u.scheme == 'https'
-    client = clickhouse_connect.get_client(host=u.hostname, port=u.port or (8443 if secure else 8123),
-                                           username=c.get('username') or 'default', password=c.get('password') or '',
-                                           database=c.get('database') or 'default', secure=secure)
+    return clickhouse_connect.get_client(host=u.hostname, port=u.port or (8443 if secure else 8123),
+                                         username=c.get('username') or 'default', password=c.get('password') or '',
+                                         database=c.get('database') or 'default', secure=secure)
+
+
+def _read_clickhouse(c, sql, args):
+    client = _ch_client(c)
     try:
         return client.query_df(sql, parameters=args or None)
     finally:
         client.close()
 
 
-def _read_trino(c, sql, args):
+def _trino_conn(c):
     import trino
     from trino.auth import BasicAuthentication, JWTAuthentication
     host = str(c['host'])
@@ -226,9 +246,13 @@ def _read_trino(c, sql, args):
         auth = JWTAuthentication(c['access_token'])
     elif c.get('password'):
         auth = BasicAuthentication(c['username'], c['password'])
-    con = trino.dbapi.connect(host=host, port=int(c.get('port') or (443 if scheme == 'https' else 8080)),
-                              user=c.get('username') or 'agentswarms', catalog=c.get('catalog') or None,
-                              schema=c.get('schema') or None, http_scheme=scheme, auth=auth)
+    return trino.dbapi.connect(host=host, port=int(c.get('port') or (443 if scheme == 'https' else 8080)),
+                               user=c.get('username') or 'agentswarms', catalog=c.get('catalog') or None,
+                               schema=c.get('schema') or None, http_scheme=scheme, auth=auth)
+
+
+def _read_trino(c, sql, args):
+    con = _trino_conn(c)
     try:
         cur = con.cursor()
         cur.execute(sql, list((args or {}).values()) or None)
@@ -238,15 +262,18 @@ def _read_trino(c, sql, args):
         con.close()
 
 
-def _read_athena(c, sql, args):
-    from pyathena import connect
-    from pyathena.pandas.cursor import PandasCursor
+def _athena_kw(c):
     kw = dict(region_name=c['region'], aws_access_key_id=c['access_key_id'], aws_secret_access_key=c['secret_access_key'],
               aws_session_token=c.get('session_token') or None, s3_staging_dir=c.get('output_location') or None,
               work_group=c.get('workgroup') or None, schema_name=c.get('database') or 'default',
-              catalog_name=c.get('catalog') or 'AwsDataCatalog', endpoint_url=c.get('endpoint') or None,
-              cursor_class=PandasCursor)
-    cur = connect(**{k: v for k, v in kw.items() if v is not None}).cursor()
+              catalog_name=c.get('catalog') or 'AwsDataCatalog', endpoint_url=c.get('endpoint') or None)
+    return {k: v for k, v in kw.items() if v is not None}
+
+
+def _read_athena(c, sql, args):
+    from pyathena import connect
+    from pyathena.pandas.cursor import PandasCursor
+    cur = connect(cursor_class=PandasCursor, **_athena_kw(c)).cursor()
     return cur.execute(sql, args or None).as_pandas()
 `;
 

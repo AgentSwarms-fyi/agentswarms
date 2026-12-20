@@ -2537,6 +2537,13 @@ function NodePanel({
                 Loads through the warehouse&apos;s native bulk path.
               </p>
             )}
+          {typeof c.provider === "string" &&
+            node.kind === "target" &&
+            pipelineCapability(c.provider)?.targetNote && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {pipelineCapability(c.provider)?.targetNote}
+              </p>
+            )}
         </div>
       )}
 
@@ -3370,6 +3377,21 @@ function NodePanel({
                   })
                 }
               />
+            )}
+            {c.type === "database" && c.provider === "athena" && (
+              <Field label="Table location (optional)">
+                <Input
+                  aria-label="Table location"
+                  className="h-8 font-mono text-xs"
+                  placeholder="s3://bucket/path/to/table/"
+                  value={(c.location as string) ?? ""}
+                  onChange={(e) => set({ location: e.target.value })}
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Where a new table is made. Empty: agentswarms-tables/&lt;schema&gt;/&lt;table&gt;/
+                  in the bucket the connection writes query results to.
+                </p>
+              </Field>
             )}
             {c.type === "object_storage" && (
               <div className="grid grid-cols-2 gap-2">

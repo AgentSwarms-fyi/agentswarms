@@ -203,6 +203,8 @@ export function mergeProblem(
       return "needs its SQL to name {{target}}, the table it merges into";
     if (ctx.dialect === "mysql" && /\bMERGE\s+INTO\b/i.test(b))
       return "uses MERGE, which this database does not have: write INSERT … ON DUPLICATE KEY UPDATE, UPDATE … JOIN or DELETE … JOIN instead";
+    if (ctx.dialect === "clickhouse" && /\bMERGE\s+INTO\b/i.test(b))
+      return "uses MERGE, which ClickHouse does not have: write DELETE FROM {{target}} WHERE (key) IN (SELECT key FROM {{source}}), then INSERT INTO {{target}} … SELECT … FROM {{source}}";
     return null;
   }
   if (strategy === "replace_by") {
@@ -251,11 +253,14 @@ export function dltName(name: string): string {
   );
 }
 
+/** Targets the pipeline's own writer loads: their tables carry no dlt columns. */
+const WRITER_DIALECTS: MergeDialect[] = ["redshift", "trino", "clickhouse"];
+
 /**
  * A starting statement for the custom strategy, in the target's SQL. A
  * database template names the columns the step is known to carry, plus dlt's
- * _dlt_load_id and _dlt_id: a table a pipeline run created has both, and
- * _dlt_id may not be empty.
+ * _dlt_load_id and _dlt_id where dlt loads: a table a pipeline run created
+ * has both, and _dlt_id may not be empty.
  */
 export function mergeTemplate(
   primaryKey: string[] | undefined,
@@ -279,13 +284,20 @@ export function mergeTemplate(
   const cols = [...new Set(columns.map(dltName))].filter((c) => !c.startsWith("_dlt_"));
   const keySet = new Set(keys);
   const sets = cols.length ? cols.filter((c) => !keySet.has(c)) : ["<column>"];
-  const all = cols.length
-    ? [...cols, "_dlt_load_id", "_dlt_id"]
-    : ["<columns>", "_dlt_load_id", "_dlt_id"];
+  const dltCols = dialect && WRITER_DIALECTS.includes(dialect) ? [] : ["_dlt_load_id", "_dlt_id"];
+  const all = cols.length ? [...cols, ...dltCols] : ["<columns>", ...dltCols];
   const setList = (prefix: string) => sets.map((c) => `${prefix}${c} = s.${c}`).join(", ");
   const insertCols = all.join(", ");
   const insertVals = all.map((c) => `s.${c}`).join(", ");
-  if (dialect === "postgres") {
+  if (dialect === "clickhouse") {
+    const k = keys.join(", ");
+    return [
+      `DELETE FROM {{target}} WHERE (${k}) IN (SELECT ${k} FROM {{source}});`,
+      `INSERT INTO {{target}} (${insertCols})`,
+      `SELECT ${all.join(", ")} FROM {{source}};`,
+    ].join("\n");
+  }
+  if (dialect === "postgres" || dialect === "redshift") {
     return [
       `UPDATE {{target}} AS t SET ${setList("")}`,
       `FROM {{source}} AS s WHERE ${on};`,

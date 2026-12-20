@@ -14,8 +14,23 @@ import type { WarehouseProvider } from "@/utils/warehouse/types";
  * PostgreSQL and MySQL families merge by UPDATE, DELETE and INSERT: MERGE
  * arrived in PostgreSQL 15 and is absent from CockroachDB, Greenplum,
  * YugabyteDB and the MySQL family. The rest have MERGE.
+ *
+ * Redshift, Trino (Athena's SQL too) and ClickHouse are loaded by the
+ * pipeline's own writer (src/utils/etl/sqlWriters.ts), not dlt: Redshift
+ * merges by UPDATE … FROM, DELETE … USING and INSERT; Trino and Athena by
+ * MERGE; ClickHouse, which has neither, by reading the rows a merge touches
+ * and writing their new versions.
  */
-export type MergeDialect = "postgres" | "mysql" | "tsql" | "snowflake" | "bigquery" | "databricks";
+export type MergeDialect =
+  | "postgres"
+  | "mysql"
+  | "tsql"
+  | "snowflake"
+  | "bigquery"
+  | "databricks"
+  | "redshift"
+  | "trino"
+  | "clickhouse";
 
 /** How change data capture reads a source's log. */
 export type CdcMethod = "wal2json";
@@ -29,8 +44,13 @@ export type PipelineCapability = {
   cdcWhyNot?: string;
   /** What the source needs set up for change data capture, as the editor says it. */
   cdcNeeds?: string;
-  /** Loads: through dlt's SQLAlchemy destination, or the warehouse's native bulk path. */
-  target: "dlt" | "dlt_native" | null;
+  /**
+   * Loads: through dlt's SQLAlchemy destination, the warehouse's native bulk
+   * path, or the pipeline's own writer (src/utils/etl/sqlWriters.ts).
+   */
+  target: "dlt" | "dlt_native" | "sql" | null;
+  /** How the target loads, as the editor says it, where that is not the usual. */
+  targetNote?: string;
   /** The merge helper's dialect; null: the merge strategies dlt runs itself only. */
   dialect: MergeDialect | null;
 };
@@ -85,10 +105,39 @@ export const PIPELINE_CAPABILITIES: Record<WarehouseProvider, PipelineCapability
   snowflake: { ...NONE, source: true, target: "dlt_native", dialect: "snowflake" },
   bigquery: { ...NONE, source: true, target: "dlt_native", dialect: "bigquery" },
   databricks: { ...NONE, source: true, target: "dlt_native", dialect: "databricks" },
-  redshift: { ...NONE, source: true },
-  clickhouse: { ...NONE, source: true },
-  trino: { ...NONE, source: true },
-  athena: { ...NONE, source: true },
+  // Loaded by the pipeline's own writer (src/utils/etl/sqlWriters.ts).
+  redshift: {
+    ...NONE,
+    source: true,
+    target: "sql",
+    dialect: "redshift",
+    targetNote:
+      "Loads through the Data API, by INSERT statements: suited to runs of up to about a hundred thousand rows. Each load and merge is one transaction.",
+  },
+  clickhouse: {
+    ...NONE,
+    source: true,
+    target: "sql",
+    dialect: "clickhouse",
+    targetNote:
+      "A new table is a MergeTree ordered by the merge key. ClickHouse has no MERGE or transactions: a merge deletes the old versions of the rows it changes, then inserts the new ones. If a run fails between the two, the next run reads the same rows again and puts them back.",
+  },
+  trino: {
+    ...NONE,
+    source: true,
+    target: "sql",
+    dialect: "trino",
+    targetNote:
+      "Writes to the connection's catalog. Replace and merge need a catalog whose tables take DELETE and MERGE, such as Iceberg; append works on any.",
+  },
+  athena: {
+    ...NONE,
+    source: true,
+    target: "sql",
+    dialect: "trino",
+    targetNote:
+      "Writes Iceberg tables, by INSERT statements: suited to runs of up to about a hundred thousand rows.",
+  },
   oracle: NONE,
   // The built-in lakehouse is its own source and target type, not a connection.
   lakehouse: NONE,

@@ -42,6 +42,7 @@ import { isCatalogAsset, unwrapSourceConfig } from "@/utils/etl/catalogAsset";
 import { loadWarehouseConnectionForUser } from "@/utils/warehouse/connections.server";
 import { warehouseHosts } from "@/utils/warehouse/destinations";
 import { readerFor } from "@/utils/etl/readers";
+import { sqlWriterFor } from "@/utils/etl/sqlWriters";
 import type { WarehouseConfig } from "@/utils/warehouse/types";
 import { auditEvent } from "@/utils/audit.server";
 import { notifyUser } from "@/utils/notify.server";
@@ -483,6 +484,16 @@ export async function resolveRunEnv(
       await assertEgress(node, readerHosts(conn.config), "reads from");
       const payload = readerCreds(conn.config);
       env[`${stem}_CREDS`] = JSON.stringify(payload.credentials);
+      for (const v of payload.secrets) secretValues.push(v);
+      return;
+    }
+    const writer = isTarget ? sqlWriterFor(conn.config.provider) : null;
+    if (writer) {
+      // The pipeline's own writer (sqlWriters.ts), with the reader's client
+      // and credentials, through the same egress proxy.
+      await assertEgress(node, readerHosts(conn.config), "writes to");
+      const payload = readerCreds(conn.config);
+      env[`${stem}_DEST_CREDS`] = JSON.stringify(payload.credentials);
       for (const v of payload.secrets) secretValues.push(v);
       return;
     }

@@ -2793,6 +2793,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "_dlt_id",
       "_dlt_load_id",
       "_dlt_version",
+      "_row_hash",
       "_stream_*",
       "_stream_schema_id",
       "append",
@@ -2857,6 +2858,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "reading-warehouses",
         "text": "Reading a warehouse or query engine",
+        "level": 3
+      },
+      {
+        "id": "writing-warehouses",
+        "text": "Loading into ClickHouse, Redshift, Trino or Athena",
         "level": 3
       },
       {

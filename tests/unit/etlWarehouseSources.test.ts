@@ -146,7 +146,7 @@ describe("a warehouse source, compiled", () => {
             label: "out",
             config: {
               type: "database",
-              provider: "redshift",
+              provider: "oracle",
               connection_id: "c2",
               dataset: "d",
               table: "t",

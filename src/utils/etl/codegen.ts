@@ -76,6 +76,7 @@ import {
 } from "@/lib/etlMerge";
 import { closesHistory, usesWarehouseMerge, WAREHOUSE_MERGE_PY } from "./warehouseMerge";
 import { bindSql, READER_REQUIREMENTS, readerFor, READERS_PY } from "./readers";
+import { SQL_WRITER_REQUIREMENTS, SQL_WRITERS_PY, sqlWriterFor } from "./sqlWriters";
 import { pipelineCapability } from "@/lib/etlProviders";
 import { continuousWrapper, isAutoIngest } from "./continuous";
 
@@ -228,6 +229,8 @@ export type EtlTargetConfig =
       schema_policy?: "evolve" | "warn" | "strict";
       /** How a merge merges (src/lib/etlMerge.ts); absent: update and insert by key, as before. */
       merge?: MergeOptions;
+      /** Athena: the S3 location a new table is made at; by default beside the query results. */
+      location?: string;
     }
   | {
       /** Load into the built-in lakehouse — ACID, snapshotted, catalogued. */
@@ -1784,6 +1787,46 @@ export function targetBlock(node: EtlNode, input: string, cdcInput = false): str
       : []),
   ].join("\n");
 
+  const writer = c.type === "database" ? sqlWriterFor(c.provider) : null;
+  if (c.type === "database" && writer) {
+    // ClickHouse, Redshift, Trino, Athena: the pipeline's own writer
+    // (sqlWriters.ts) loads and merges, with the reader's credentials.
+    for (const k of c.primary_key ?? []) pyIdent(k, "Primary key column");
+    const m = c.merge ?? {};
+    const { matched, notMatched } = mergeActions(c.merge);
+    const opt = (v: string | undefined) => (v?.trim() ? pyStr(v.trim()) : "None");
+    const list = (v: string[] | undefined) => `[${(v ?? []).map((k) => pyStr(k)).join(", ")}]`;
+    const merging = c.write_mode === "merge";
+    const o = [
+      `'label': ${pyStr(node.label || node.id)}`,
+      `'node': '${node.id}'`,
+      `'schema': '${dataset}'`,
+      `'table': '${table}'`,
+      `'mode': '${c.write_mode}'`,
+      `'keys': ${list(c.primary_key)}`,
+      `'strategy': '${merging ? strategy : "upsert"}'`,
+      `'matched': '${matched}'`,
+      `'not_matched': '${notMatched}'`,
+      `'custom': ${merging && strategy === "custom" ? pyStr(m.sql ?? "") : "None"}`,
+      `'cdc': ${cdcInput ? "True" : "False"}`,
+      `'newer': ${opt(m.newer_column)}`,
+      `'replace_by': ${list(m.replace_by)}`,
+      `'deleted_when': ${opt(m.deleted_when)}`,
+      `'flag': ${pyStr(m.deleted_flag?.trim() || DEFAULT_DELETED_FLAG)}`,
+      `'deleted_at': ${opt(m.deleted_at)}`,
+      `'valid_from': ${pyStr(m.valid_from?.trim() || DEFAULT_VALID_FROM)}`,
+      `'valid_to': ${pyStr(m.valid_to?.trim() || DEFAULT_VALID_TO)}`,
+      `'close_missing': ${m.close_missing && !cdcInput ? "True" : "False"}`,
+      `'location': ${opt(c.location)}`,
+    ].join(", ");
+    return [
+      driftLines,
+      `    # target ${node.id}: ${writer} → ${dataset}.${table} (${merging ? `merge: ${strategy === "actions" ? `${matched} matching, ${notMatched} new` : strategy}` : c.write_mode})`,
+      `    _w_write('${writer}', json.loads(os.environ['${key}_DEST_CREDS']), ${input}, {${o}})`,
+      `    _loads.append({'node': '${node.id}', 'target': '${dataset}.${table}', 'fqn': '${dataset}.${table}', 'rows': int(len(${input})), 'load_id': None})`,
+    ].join("\n");
+  }
+
   const native = c.type === "database" ? nativeWarehouseTarget(c.provider) : null;
   const dest =
     c.type === "object_storage"
@@ -1950,8 +1993,18 @@ export function compileGraph(graph: EtlGraph): string {
   const pyFns = order.filter(
     (n) => n.kind === "transform" && (n.config as EtlTransformConfig).type === "python",
   );
+  // dlt loads every database target but the writer's (sqlWriters.ts).
   const hasDbTarget = order.some(
-    (n) => n.kind === "target" && (n.config as EtlTargetConfig).type === "database",
+    (n) =>
+      n.kind === "target" &&
+      (n.config as EtlTargetConfig).type === "database" &&
+      !sqlWriterFor((n.config as { provider?: string }).provider),
+  );
+  const hasWriterTarget = order.some(
+    (n) =>
+      n.kind === "target" &&
+      (n.config as EtlTargetConfig).type === "database" &&
+      !!sqlWriterFor((n.config as { provider?: string }).provider),
   );
   const hasStorageTarget = order.some(
     (n) => n.kind === "target" && (n.config as EtlTargetConfig).type === "object_storage",
@@ -1984,9 +2037,9 @@ export function compileGraph(graph: EtlGraph): string {
       throw new Error(
         n.kind === "target"
           ? `Connection provider "${c.provider}" is not supported as a pipeline target in this release. ` +
-              `Supported: PostgreSQL, MySQL and SQL Server families, plus Snowflake, BigQuery and Databricks.`
+              `Supported: PostgreSQL, MySQL and SQL Server families, Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino and Athena. Stage through object storage instead.`
           : `Connection provider "${c.provider}" is not supported as a pipeline source in this release. ` +
-              `Supported: PostgreSQL, MySQL and SQL Server families. Stage through object storage instead.`,
+              `Supported: PostgreSQL, MySQL and SQL Server families, Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino and Athena. Stage through object storage instead.`,
       );
     }
   }
@@ -2003,9 +2056,11 @@ export function compileGraph(graph: EtlGraph): string {
   ];
 
   if (
+    hasWriterTarget ||
     order.some(
       (n) =>
         n.kind === "target" &&
+        !sqlWriterFor((n.config as { provider?: string }).provider) &&
         (usesWarehouseMerge(n.config as never) ||
           closesHistory(n.config as never, cdc.has(incoming.get(n.id)?.[0] ?? ""))),
     )
@@ -2013,6 +2068,7 @@ export function compileGraph(graph: EtlGraph): string {
     lines.push(...WAREHOUSE_MERGE_PY);
   }
   if (
+    hasWriterTarget ||
     order.some(
       (n) =>
         n.kind === "source" &&
@@ -2025,6 +2081,7 @@ export function compileGraph(graph: EtlGraph): string {
   ) {
     lines.push(...READERS_PY);
   }
+  if (hasWriterTarget) lines.push(...SQL_WRITERS_PY);
   if (needsSql) {
     lines.push(
       ``,
@@ -2469,6 +2526,11 @@ export function requirementsFor(graph: EtlGraph): string {
       reqs.add("duckdb>=1.4");
       continue;
     }
+    const writer = n.kind === "target" && c.type === "database" ? sqlWriterFor(c.provider) : null;
+    if (writer) {
+      for (const r of SQL_WRITER_REQUIREMENTS[writer]) reqs.add(r);
+      continue;
+    }
     if (n.kind === "target") {
       anyDlt = true;
       if (c.type === "object_storage") {
@@ -2495,7 +2557,9 @@ export function requirementsFor(graph: EtlGraph): string {
   const hasNonDltTarget = (graph.nodes ?? []).some(
     (n) =>
       n.kind === "target" &&
-      ["lakehouse", "http_api", "saas"].includes((n.config as { type?: string }).type ?? ""),
+      (["lakehouse", "http_api", "saas"].includes((n.config as { type?: string }).type ?? "") ||
+        ((n.config as { type?: string }).type === "database" &&
+          !!sqlWriterFor((n.config as { provider?: string }).provider))),
   );
   if (!anyDlt && !hasNonDltTarget) reqs.add("dlt[filesystem]>=1.3");
   return [...reqs].sort().join("\n");
