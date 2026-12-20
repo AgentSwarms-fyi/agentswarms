@@ -1,7 +1,8 @@
 // Pages on plain HTTP, where the browser leaves out crypto.randomUUID, the
 // clipboard and crypto.subtle (testers, on an install before its certificate).
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -81,5 +82,35 @@ describe("SHA-256 without crypto.subtle", () => {
     vi.stubGlobal("crypto", {});
     expect(await fingerprintOf(def)).toBe(withSubtle);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("a file imported only for what it does", () => {
+  it("is on package.json's sideEffects list, or the build drops it", () => {
+    // FOUND IN A UI TEST (2026-12-20): the file above was imported first by the
+    // router, tested, and in no browser: the list named one other file, so the
+    // bundler took this one to do nothing. Opening the app at its network
+    // address showed crypto.randomUUID still missing.
+    const kept = JSON.parse(readFileSync("package.json", "utf8")).sideEffects as string[];
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? files(join(dir, e.name))
+          : /\.tsx?$/.test(e.name)
+            ? [join(dir, e.name)]
+            : [],
+      );
+    const needed = new Set<string>();
+    for (const f of files("src")) {
+      for (const m of readFileSync(f, "utf8").matchAll(/^import "((?:@|\.{1,2})\/[^"]+)";/gm)) {
+        if (/\.css(\?|$)/.test(m[1])) continue;
+        const at = m[1].startsWith("@/")
+          ? `src/${m[1].slice(2)}`
+          : posix.join(posix.dirname(f.replace(/\\/g, "/")), m[1]);
+        needed.add(`./${at}.ts`);
+      }
+    }
+    expect([...needed].sort()).toEqual(["./src/lib/plainHttpBrowser.ts", "./src/lib/zodNoEval.ts"]);
+    for (const f of needed) expect(kept, f).toContain(f);
   });
 });

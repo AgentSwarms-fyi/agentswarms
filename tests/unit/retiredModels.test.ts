@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { modelProblems, namedModels } from "../../scripts/check-models.mjs";
 import { classifyChatFailure } from "@/lib/chatFailure";
 import { BUILTIN_DEFAULT_SPEC, NAMED_MODELS, OPENROUTER_PICKS } from "@/lib/openrouterModels";
+import { modelSwap } from "@/lib/modelSwap";
 import { providerErrorText, thrownProviderText } from "@/lib/providerErrorText";
 import { REAL_TEMPLATES } from "@/lib/realTemplates";
 import { SWARM_TEMPLATES } from "@/lib/swarmTemplates";
@@ -99,5 +100,38 @@ describe("a provider's refusal, for the person who was chatting", () => {
     expect(kind(402)).toBe("credits");
     expect(kind(429)).toBe("rate_limit");
     expect(kind(404)).toBe("error");
+  });
+});
+
+describe("a turn another model answered", () => {
+  const header = (v: unknown) => encodeURIComponent(JSON.stringify(v));
+
+  it("says which model replied, which was asked for, and why", () => {
+    expect(
+      modelSwap(
+        header({
+          from: "openrouter/google/gemini-2.5-flash",
+          to: "openrouter/openai/gpt-4o-mini",
+          reason: "openrouter does not know the model google/gemini-2.5-flash",
+        }),
+      ),
+    ).toEqual({
+      from: "openrouter/google/gemini-2.5-flash",
+      to: "openrouter/openai/gpt-4o-mini",
+      reason: "Openrouter does not know the model google/gemini-2.5-flash",
+    });
+  });
+
+  it("is silent when nothing was swapped, or the header is not one of ours", () => {
+    for (const h of [null, "", "nonsense", "%E0%A4%A", header({ from: "a" }), header(null)])
+      expect(modelSwap(h)).toBeNull();
+  });
+
+  it("is sent with both kinds of reply, and read by the chat", () => {
+    const chat = readFileSync("src/routes/api/chat.ts", "utf8");
+    expect(chat.match(/\.\.\.noteHeaders,\s+\.\.\.modelNote\(\),/g)).toHaveLength(2);
+    expect(chat).toMatch(/Expose-Headers":\s+"[^"]*X-Model-Fallback/);
+    const page = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
+    expect(page).toContain('modelSwap(resp.headers.get("x-model-fallback"))');
   });
 });

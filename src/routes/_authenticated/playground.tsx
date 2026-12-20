@@ -85,6 +85,7 @@ import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BI_FELL_THROUGH_NOTE, generateChatWidget } from "@/lib/chatBi";
 import { guardVisualBiAnswer, guardVisualBiQuestion } from "@/lib/visualBiGuard";
 import { parseGuardrails } from "@/utils/guardrails";
+import { modelSwap } from "@/lib/modelSwap";
 import { citesSource, sourceExcerpt } from "@/lib/sourceExcerpt";
 import { sqlToolScope, type SqlToolScope } from "@/lib/sqlToolScope";
 import { resolveChatBiWarehouse, type ChatBiWarehouse } from "@/lib/chatBiWarehouse";
@@ -462,6 +463,7 @@ function PlaygroundPage() {
   const abortControllerRef = useRef<AbortController | null>(null);
   /** The last "re-ranking is off" shown, so it is said once and not per message. */
   const saidRerankOff = useRef<string | null>(null);
+  const saidModelSwap = useRef<string | null>(null);
 
   // Pending attachments (per turn). Images become vision parts; documents
   // are parsed client-side and inlined into the user message as context.
@@ -1040,6 +1042,18 @@ function PlaygroundPage() {
         const why = safeDecode(rerankOff).replace(/^re-ranking is off: /, "");
         toast.warning("Re-ranking is off for this agent", {
           description: `${why} Its knowledge base answers are in search order. Change the re-rank model in the agent's settings.`,
+          duration: 12000,
+        });
+      }
+
+      // Another model answered than the one this agent names: withdrawn by its
+      // provider, not allowed, or with no key. The answer may be fine; whoever
+      // chose the model should know. Once a visit for each, as above.
+      const swap = modelSwap(resp.headers.get("x-model-fallback"));
+      if (resp.ok && swap && saidModelSwap.current !== swap.from) {
+        saidModelSwap.current = swap.from;
+        toast.warning(`${swap.to} answered, not ${swap.from}`, {
+          description: `${swap.reason}. Choose another model in the agent's settings.`,
           duration: 12000,
         });
       }

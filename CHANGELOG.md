@@ -388,6 +388,8 @@ development branch and may be ahead of the latest tag.
 - **A request could switch off an agent's guardrails** by sending its own. They are
   added to the saved ones and can only make them stricter. Safety terms match
   whole words, so copying a file with `cp` is not refused.
+- **A chat says when another model answered** than the one the agent names:
+  withdrawn by its provider, not allowed, or without a key. Only the trace did.
 - **Models the app names had been retired**, so a fresh install's first chat, the
   Lakehouse's Draft SQL and the Support Copilot example failed. The built-in
   default is `openrouter/anthropic/claude-haiku-5.5`, all of them come from one

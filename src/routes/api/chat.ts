@@ -69,7 +69,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   // Allow the browser to read X-Trace-Id from the response so the Playground
   // can deep-link the user to the real execution_traces row.
-  "Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent, X-Rerank-Off",
+  "Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent, X-Rerank-Off, X-Model-Fallback",
 };
 
 type ChatMessage = {
@@ -2076,6 +2076,16 @@ async function chatPost(request: Request): Promise<Response> {
         ...(imagesNotSent ? { "X-Images-Not-Sent": encodeURIComponent(imagesNotSent) } : {}),
         ...(rerankOff ? { "X-Rerank-Off": encodeURIComponent(rerankOff) } : {}),
       };
+      // Another model than the chosen one answered. Read when the reply is made:
+      // the provider may refuse the model only once it is called.
+      const modelNote = (): Record<string, string> =>
+        modelFallback
+          ? {
+              "X-Model-Fallback": encodeURIComponent(
+                JSON.stringify({ ...modelFallback, to: `${provider}/${model}` }),
+              ),
+            }
+          : {};
 
       // If the agent asked for tools (web_search/web_browse/kb_search/
       // n8n/mcp) AND the provider speaks OpenAI Chat Completions, run
@@ -2571,6 +2581,7 @@ async function chatPost(request: Request): Promise<Response> {
               Connection: "keep-alive",
               "X-Trace-Id": trace.traceId,
               ...noteHeaders,
+              ...modelNote(),
               ...corsHeaders,
             },
           });
@@ -2611,6 +2622,7 @@ async function chatPost(request: Request): Promise<Response> {
           Connection: "keep-alive",
           "X-Trace-Id": trace.traceId,
           ...noteHeaders,
+          ...modelNote(),
           ...corsHeaders,
         },
       });

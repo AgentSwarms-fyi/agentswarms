@@ -9,6 +9,7 @@
   },
   "private": true,
   "sideEffects": [
+    "./src/lib/plainHttpBrowser.ts",
     "./src/lib/zodNoEval.ts"
   ],
   "type": "module",
