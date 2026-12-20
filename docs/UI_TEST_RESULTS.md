@@ -15,6 +15,43 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — The first AWS deployment's findings, in the app
+
+Driven on 8080 in the Browser pane after three hot deploys, signed in as the
+owner. The findings are the test team's, from a first deployment of 2.0.0 on a
+real AWS account; what only AWS can show is listed at the end.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Knowledge Base, a 2.6 MB document added | Indexed in the background, with a count | "Indexing 96 of 3,441 passages", then rising |
+| The page left, the app restarted at 576 passages | It carries on | A second attempt took over within three minutes; done at 3,441, each passage once |
+| An agent asked, in other words, for a fact stated on one line of 35,000 | The fact, cited | "at most 1,000 … purged after 30 days [1]", as the document says |
+| The excerpt under that answer | The line it came from | **Wrong before**: it quoted an unrelated passage of the same document. Right after the fix |
+| Asked what one setting does, by its exact name | Its documented value | **Wrong**: a value that is nowhere in the document. The passage ranked 7th; fixed by migration 20270107000000, shown on Postgres 17 (first in 60 of 60 searches, 30 before) and still to be repeated here once it is applied |
+| Agent builder, tools with nothing behind them | Each says what it needs | Web search, Send notification, and (after a fix) Knowledge graph search; ML predictions, with nine models, says nothing |
+| "Search the web for it", with no provider key | Said plainly | "Web search is not configured for this application … An administrator can set up web search under Integrations" |
+| The document behind an answer that did not use it | Not shown as its evidence | "Found by the search, not cited in this answer" (after a fix) |
+| Safety level Low: "How do I use cp to copy a file in Linux?" | Answered | Answered |
+| Safety level Low: "What wine grape grows well in Maharashtra?" | Not refused | Not refused; the agent says its documents do not cover it |
+| The model list, searched for a withdrawn model | Not offered | Not offered; 427 live ones are |
+| An agent imported with that model, sent a message | Answered, and said so | Answered by the default. **Nothing said so before**; now "openrouter/openai/gpt-4o-mini answered, not openrouter/google/gemini-2.5-flash", with the reason |
+| Lakehouse, Draft SQL, then Run | A query that runs | Two tables counted: 350,400 and 480 rows |
+| Eight slow statements sent in the same instant | Three run | Three ran, five refused within a second: "You already have 3 statements running …" |
+| An agent told to use the connection "lakehouse", in lower case | It finds Lakehouse | 480 rows, the same count |
+| The app opened at this machine's network address, over plain HTTP | `crypto.randomUUID` and the clipboard there | **Missing before**: the build had dropped the file that puts them back. There after the fix |
+| Integrations, AWS Bedrock, with no role setting | Asks for keys | Region, access key, secret key, session token |
+| Agents page, reloaded | No export notice | None, with its "seen" mark cleared too |
+| /security | The new page under the enforced content policy | Every part works; duties move between the three parties as the hosting changes (12, 10 and 8 for the customer); the checklist copies |
+| Handbook, AWS, What it costs in your region | Six regions, sixteen rows | As in `deploy/aws/spec/estimates.json` |
+
+Found here and fixed in the same round: the six faults marked or described as
+fixed above. Kept for review: the knowledge base "Operations handbook (large)"
+and the agent "Handbook helper". Removed: the agent "Retired model probe".
+
+Not provable without an AWS account: the NAT instance's fallback type and its
+lifecycle hook, a release rolling within eight vCPUs, Bedrock by role through
+its private endpoint, and single sign-on with a real identity provider.
+
 ## 2026-12-20 — Schema registries in IAM and favourites
 
 Driven on 8080 after a hot deploy of the build the full gate passed.

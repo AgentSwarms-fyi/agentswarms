@@ -322,7 +322,9 @@ If the customer is angry, or asks for a refund above $500, reply only:
                 <em>Image</em> one that answers with pictures. <strong>Browse registry</strong>{" "}
                 opens the <DocLink to="/docs/models">AI Model Catalog</DocLink>. Models your access
                 rules do not allow are not offered. An administrator sets the default in{" "}
-                <strong>Admin → Developer runtime → AI services</strong>.
+                <strong>Admin → Developer runtime → AI services</strong>. If the model can no longer
+                be used, because its provider withdrew it or its key is gone, the default answers
+                instead and Agent Chat says so: which model replied, which was asked for, and why.
               </>
             ),
           },
