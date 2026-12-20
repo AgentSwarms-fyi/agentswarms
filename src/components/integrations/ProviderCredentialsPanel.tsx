@@ -72,6 +72,7 @@ import { savedSecretField, suggestSecretName } from "@/lib/secretRefs";
 // writes to that encrypted table.
 const TESTABLE_PROVIDERS = new Set([
   "openai",
+  "deepseek",
   "anthropic",
   "gemini",
   "grok",
@@ -330,6 +331,7 @@ const PROVIDER_LOGO: Record<string, string> = {
   openrouter: "/provider-logos/openrouter.png",
   // Simple Icons (monochrome, will be inverted in dark mode).
   openai: "/provider-logos/openai.svg",
+  deepseek: "/provider-logos/deepseek.svg",
   anthropic: "/provider-logos/anthropic.svg",
   gemini: "/provider-logos/googlegemini.svg",
   vertex_ai: "/provider-logos/googlecloud.svg",
@@ -350,6 +352,22 @@ const PROVIDER_LOGO: Record<string, string> = {
 const PROVIDER_LOGO_COLOR = new Set(["openrouter"]);
 
 const LLM_PROVIDERS = [
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    icon: Brain,
+    description:
+      "Direct DeepSeek API access through its OpenAI-compatible Chat Completions API, including reasoning and tool calls.",
+    fields: [
+      { key: "api_key", label: "API key", type: "password", placeholder: "sk-..." },
+      {
+        key: "base_url",
+        label: "Custom base URL (optional)",
+        type: "text",
+        placeholder: "https://api.deepseek.com",
+      },
+    ],
+  },
   {
     id: "nvidia",
     name: "NVIDIA NIM",
@@ -838,6 +856,7 @@ export function ProviderCredentialsPanel() {
           data: {
             provider: providerId as
               | "openai"
+              | "deepseek"
               | "anthropic"
               | "gemini"
               | "grok"

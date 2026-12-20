@@ -106,6 +106,7 @@ const PROVIDER_COLORS: Record<string, string> = {
   google: "hsl(217 91% 60%)",
   local: "hsl(280 65% 60%)",
   openrouter: "hsl(190 90% 50%)",
+  deepseek: "hsl(35 90% 55%)",
 };
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -114,6 +115,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   google: "Google",
   local: "Local",
   openrouter: "OpenRouter",
+  deepseek: "DeepSeek",
 };
 
 // Theme chart ramp (resolves per-theme; provider colours above stay semantic

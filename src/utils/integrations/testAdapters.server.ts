@@ -30,6 +30,7 @@ export type TestResult =
 /** Providers whose integrations-table credentials we can live-test. */
 export const TESTABLE_INTEGRATION_PROVIDERS = new Set([
   "openai",
+  "deepseek",
   "anthropic",
   "gemini",
   "grok",
@@ -151,6 +152,23 @@ async function testOpenAI(cfg: Record<string, string>): Promise<TestResult> {
   const r = await providerTestFetch(`${baseUrl}/models`, { method: "GET", headers });
   if (r.ok) return { ok: true, detail: "Authenticated against OpenAI /v1/models" };
   return fmtFail("OpenAI", r, await extractUpstreamError(r));
+}
+
+async function testDeepSeek(cfg: Record<string, string>): Promise<TestResult> {
+  const key = clean(cfg.api_key);
+  if (!key) return { ok: false, detail: "API key is required" };
+  // DeepSeek's public OpenAI-compatible base URL has no `/v1` suffix.
+  const baseUrl = (cfg.base_url || "https://api.deepseek.com").replace(/\/+$/, "");
+  const r = await providerTestFetch(`${baseUrl}/models`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+  });
+  if (r.ok) {
+    const j = (await r.json().catch(() => null)) as { data?: unknown[] } | null;
+    const count = Array.isArray(j?.data) ? j!.data!.length : 0;
+    return { ok: true, detail: `Authenticated against DeepSeek (${count} models available)` };
+  }
+  return fmtFail("DeepSeek", r, await extractUpstreamError(r));
 }
 
 async function testAnthropic(cfg: Record<string, string>): Promise<TestResult> {
@@ -416,6 +434,8 @@ async function runProviderTestOnce(
   switch (provider) {
     case "openai":
       return testOpenAI(cfg);
+    case "deepseek":
+      return testDeepSeek(cfg);
     case "anthropic":
       return testAnthropic(cfg);
     case "gemini":

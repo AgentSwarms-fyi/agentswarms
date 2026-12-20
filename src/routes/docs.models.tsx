@@ -87,7 +87,7 @@ function ModelsPage() {
         difference between "some vendor sees this" and "the vendor we approved sees this".
       </Callout>
 
-      <H3 id="providers">Supported providers — all 15</H3>
+      <H3 id="providers">Supported providers — all 16</H3>
       <P>
         These are the provider ids the chat route accepts. Anything else is rejected before a call
         is made.
@@ -96,6 +96,7 @@ function ModelsPage() {
         headers={["Provider id", "Name", "What you configure"]}
         rows={[
           [<C key="a">openai</C>, "OpenAI", "API key; optional organization id"],
+          [<C key="ds">deepseek</C>, "DeepSeek", "API key; optional OpenAI-compatible base URL"],
           [<C key="b">anthropic</C>, "Anthropic", "API key"],
           [<C key="c">gemini</C>, "Google Gemini", "API key"],
           [

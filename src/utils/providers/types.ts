@@ -9,6 +9,7 @@ export type ProviderId =
   | "qwen"
   | "grok"
   | "openai"
+  | "deepseek"
   | "gemini"
   | "ollama"
   | "openrouter"
@@ -109,6 +110,10 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
     { id: "o1-preview", label: "o1 Preview" },
     { id: "o1-mini", label: "o1 Mini" },
   ],
+  deepseek: [
+    { id: "deepseek-flash", label: "DeepSeek Flash" },
+    { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro" },
+  ],
   gemini: [
     { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (preview)" },
     { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (preview)" },
@@ -208,6 +213,7 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   qwen: "Qwen (Alibaba DashScope)",
   grok: "Grok (xAI)",
   openai: "OpenAI",
+  deepseek: "DeepSeek",
   gemini: "Google Gemini",
   ollama: "Ollama (self-hosted)",
   openrouter: "OpenRouter",
@@ -293,6 +299,12 @@ export type GroqConfig = {
   // Defaults to https://api.groq.com/openai/v1
   baseUrl?: string;
 };
+
+// DeepSeek — OpenAI-compatible API. The public API base URL intentionally has
+// no `/v1` suffix; `/chat/completions` and `/models` are appended by the
+// transport layer.
+export type DeepSeekCreds = { apiKey: string };
+export type DeepSeekConfig = { baseUrl?: string };
 
 // vLLM — self-hosted high-throughput inference server with an
 // OpenAI-compatible /v1 API. Docs: https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html

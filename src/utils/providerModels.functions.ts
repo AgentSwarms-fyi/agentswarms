@@ -60,6 +60,9 @@ type RawModel = {
   name?: string;
   architecture?: { modality?: string };
   context_length?: number;
+  context_window?: number;
+  input_modalities?: string[];
+  output_modalities?: string[];
   pricing?: { prompt?: string | number; completion?: string | number };
 };
 
@@ -132,7 +135,7 @@ export const listProviderModels = createServerFn({ method: "POST" })
             id: m.id,
             name: m.name ?? null,
             free: isFreeModel(m) || undefined,
-            context: m.context_length,
+            context: m.context_length ?? m.context_window,
           });
           if (models.length >= 600) break;
         }
