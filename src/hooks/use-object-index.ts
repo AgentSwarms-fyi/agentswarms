@@ -16,6 +16,7 @@ import {
   objectIndexLakehouse,
   objectSearchMore,
 } from "@/utils/objectSearch.functions";
+import { userErrorMessage } from "@/lib/userError";
 
 export type ObjectIndexState = {
   entries: ObjectEntry[];
@@ -28,7 +29,11 @@ export type ObjectIndexState = {
   pending: ObjectKindId[];
   /** Nothing has loaded yet. */
   loading: boolean;
-  /** The whole index failed to load, with why. */
+  /**
+   * The whole index failed to load, with why: a sentence for a person, never
+   * the server's or the browser's own text (INDEX_UNREAD_TEXT when it is not
+   * one we can name).
+   */
   error: string | null;
   loadedAt: number;
 };
@@ -51,6 +56,13 @@ const SLOW_KIND = "lakehouse_table" as const;
 
 /** How long a loaded index is used before it is read again. */
 export const INDEX_TTL_MS = 60_000;
+
+/**
+ * What is said when the index could not be read for a reason we cannot name.
+ * It follows "Your work could not be read." on My work and "Your work could
+ * not be searched:" in the palette.
+ */
+export const INDEX_UNREAD_TEXT = "Try again in a moment.";
 
 let state: ObjectIndexState = EMPTY;
 let inFlight: Promise<void> | null = null;
@@ -140,7 +152,11 @@ async function load(): Promise<void> {
     // "could not load", said in words, not a missing field to trip over.
     const main: MainAnswer | undefined = await objectIndex({});
     if (!main?.ok) {
-      const why = main?.error || "The server did not answer. Try again in a moment.";
+      // The server words its failures; anything raw that still reaches here
+      // is put into words too (userErrorMessage).
+      const why = main?.error
+        ? userErrorMessage(main.error, INDEX_UNREAD_TEXT)
+        : "The server did not answer. Try again in a moment.";
       write((now) => ({ ...now, loading: false, pending: [], error: why }));
       return;
     }
@@ -169,12 +185,15 @@ async function load(): Promise<void> {
       return { ...now, entries: [...rest, ...tables], pending: [] };
     });
   } catch (e) {
+    // The error itself is for the console: "Failed to fetch" or a crashed
+    // server's text on the page tells nobody what to do.
+    console.error("Your work could not be read", e);
     write((now) => ({
       ...now,
       loading: false,
       pending: [],
       // Never empty: a failure with no words would read as "nothing read yet".
-      error: (e instanceof Error && e.message) || "Search could not load",
+      error: userErrorMessage(e, INDEX_UNREAD_TEXT),
     }));
   }
 }
