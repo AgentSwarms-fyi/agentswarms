@@ -60,12 +60,13 @@ export const TEXT_COST_TABLE: Record<string, TokenPrice> = {
   // Rolling aliases, priced at their current targets (see MODEL_ALIASES).
   // Bundled entries so vendor-prefixed alias ids resolve under ANY provider,
   // not only ones whose catalog section carries the concrete target.
-  "anthropic/claude-haiku-latest": { in: 0.001, out: 0.005 },
-  "anthropic/claude-sonnet-latest": { in: 0.003, out: 0.015 },
-  "anthropic/claude-opus-latest": { in: 0.005, out: 0.025 },
+  "anthropic/claude-haiku-latest": { in: 0.0001, out: 0.0005 },
+  "anthropic/claude-sonnet-latest": { in: 0.002, out: 0.01 },
+  "anthropic/claude-opus-latest": { in: 0.004, out: 0.02 },
   // Bare key on purpose: the live traces carry gemini/models/gemini-flash-latest
   // under provider "openrouter", whose catalog section has no gemini rows —
   // only a provider-agnostic entry can price the alias's resolved tail.
+  "gemini-4-hydrogen": { in: 0.0015, out: 0.0075 },
   "gemini-2.5-flash": { in: 0.0003, out: 0.0025 },
   "meta-llama/llama-3.3-70b-instruct": { in: 0.00059, out: 0.00079 },
   "meta-llama/Meta-Llama-3.1-70B-Instruct": { in: 0.00012, out: 0.0003 },
@@ -104,12 +105,12 @@ export const MODEL_ALIASES: Record<string, string> = {
   // Targets use the DOT spelling because that is how the generated catalog
   // keys OpenRouter's rows — the aliases' own tests resolve each target, so a
   // refresh that renames keys fails loudly here instead of re-zeroing costs.
-  "claude-haiku-latest": "claude-haiku-4.5",
-  "claude-sonnet-latest": "claude-sonnet-4.6",
-  "claude-opus-latest": "claude-opus-4.7",
+  "claude-haiku-latest": "claude-haiku-5.5",
+  "claude-sonnet-latest": "claude-sonnet-5.5",
+  "claude-opus-latest": "claude-opus-5.5",
   // Google's rolling alias, seen in live traces as
   // gemini/models/gemini-flash-latest (the models/ prefix is part of their id).
-  "gemini-flash-latest": "gemini-2.5-flash",
+  "gemini-flash-latest": "gemini-4-hydrogen",
 };
 
 // Embedding models — cost per 1K input tokens (no output side). Keyed by the

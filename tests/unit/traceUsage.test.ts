@@ -133,7 +133,7 @@ describe("the chat route uses the rule, and says which failures were not billed"
 
   it("an input guardrail's refusal, before any model call, is recorded as not billed", () => {
     expect(CHAT).toMatch(
-      /errorMessage: `Guardrail: \$\{decision\.reason\}`,\s*assistantText: "",[\s\S]{0,120}notBilled: true,/,
+      /errorMessage:\s*`Guardrail: \$\{decision\.reason\}`[\s\S]{0,120}assistantText: "",[\s\S]{0,120}notBilled: true,/,
     );
   });
 

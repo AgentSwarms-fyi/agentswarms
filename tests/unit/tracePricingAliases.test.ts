@@ -62,7 +62,9 @@ describe("the exact ids from the live traces now price", () => {
       tokensOut: 205_362,
     });
     expect(priced).toBe(true);
-    expect(costUsd).toBeGreaterThan(1); // ≈ $1.50 at current haiku rates
+    // ≈ $0.15 at Haiku 5.5's rates, which the alias points at since 2026-12-20
+    // ($1.50 when it pointed at 4.5).
+    expect(costUsd).toBeGreaterThan(0.1);
   });
 
   it("a bare alias id (no vendor prefix) resolves via the alias map alone", () => {
