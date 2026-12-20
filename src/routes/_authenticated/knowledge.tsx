@@ -76,6 +76,14 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 import { indexNote, type EmbedOutcome } from "@/lib/kbIndexNote";
+import {
+  embedWarningText,
+  fileReadText,
+  kbErrorText,
+  KB_TRY_AGAIN,
+  rejectedFileText,
+  sourceErrorText,
+} from "@/lib/kbErrorText";
 
 import {
   BookOpen,
@@ -704,7 +712,10 @@ function KnowledgePage() {
       .from("knowledge_bases")
       .select("*")
       .order("created_at", { ascending: false });
-    setBasesError(error ? error.message : null);
+    // The database's own text was the page's message. It goes to the console;
+    // the page says what happened in words.
+    if (error) console.warn("The knowledge bases could not be loaded", error);
+    setBasesError(error ? kbErrorText(error) : null);
     if (data) setBases(data);
     setBasesLoaded(true);
   }
@@ -721,7 +732,7 @@ function KnowledgePage() {
         data: { knowledgeBaseId: selectedBase.id, ...formChunking },
       });
       if (!r.ok) {
-        toast.error(r.error);
+        toast.error(`Chunking was not saved. ${kbErrorText(r.error)}`);
         return false;
       }
       const saved = { ...formChunking };
@@ -743,7 +754,8 @@ function KnowledgePage() {
       toast.success(`Chunking saved for “${selectedBase.name}”`);
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Chunking was not saved");
+      console.error("Chunking was not saved", err);
+      toast.error(`Chunking was not saved. ${kbErrorText(err)}`);
       return false;
     } finally {
       setSavingChunking(false);
@@ -788,10 +800,11 @@ function KnowledgePage() {
       // Q&A generation can fail per document without failing the run. Saying so
       // matters: the alternative is a knowledge base that quietly disagrees
       // with the mode shown in this dialog.
-      for (const w of r.warnings ?? []) toast.warning(w);
+      for (const w of r.warnings ?? []) toast.warning(embedWarningText(w));
       await loadChunkCounts(selectedBase.id);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Re-index failed", { id: t });
+      console.error("The re-index did not finish", err);
+      toast.error(`The re-index did not finish. ${kbErrorText(err)}`, { id: t });
     } finally {
       setReindexing(false);
     }
@@ -813,7 +826,7 @@ function KnowledgePage() {
         },
       });
       if (!r.ok) {
-        toast.error(r.error);
+        toast.error(`Retrieval settings were not saved. ${kbErrorText(r.error)}`);
         return;
       }
       setSavedVectorStore(vectorStoreChoice);
@@ -824,7 +837,8 @@ function KnowledgePage() {
       );
       loadBases();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save retrieval settings");
+      console.error("Retrieval settings were not saved", err);
+      toast.error(`Retrieval settings were not saved. ${kbErrorText(err)}`);
     } finally {
       setSavingRetrieval(false);
     }
@@ -838,7 +852,8 @@ function KnowledgePage() {
       .eq("knowledge_base_id", kbId)
       .order("created_at", { ascending: false });
     if (req !== listReq.current) return; // another base was picked meanwhile
-    setDocsError(error ? error.message : null);
+    if (error) console.warn("The documents could not be loaded", error);
+    setDocsError(error ? kbErrorText(error) : null);
     if (data) setDocs(data as KnowledgeDoc[]);
     setDocsLoaded(true);
     await loadChunkCounts(kbId);
@@ -898,7 +913,8 @@ function KnowledgePage() {
       .eq("knowledge_base_id", kbId)
       .order("created_at", { ascending: false });
     if (req !== listReq.current) return; // another base was picked meanwhile
-    setSourcesError(error ? error.message : null);
+    if (error) console.warn("The sources could not be loaded", error);
+    setSourcesError(error ? kbErrorText(error) : null);
     if (data) setSources(data as KbSource[]);
     setSourcesLoaded(true);
   }
@@ -922,14 +938,19 @@ function KnowledgePage() {
           body: JSON.stringify({ source_id: src.id }),
         });
         const json = await res.json().catch(() => ({}));
+        // The route's text, or "Sync failed (500)", was the toast. What the
+        // sync recorded goes to the console; the toast says it in words.
+        if (json.error) console.warn("The source sync reported", json.error);
         if (!res.ok && res.status !== 207) {
-          toast.error(json.error || `Sync failed (${res.status})`);
+          toast.error(
+            `The sync did not finish. ${json.error ? sourceErrorText(json.error) : KB_TRY_AGAIN}`,
+          );
         } else {
           const s = json.stats ?? {};
           toast.success(
             `Synced — ${s.added ?? 0} added, ${s.updated ?? 0} updated, ` +
               `${s.unchanged ?? 0} unchanged, ${s.removed ?? 0} removed` +
-              (json.error ? ` · ${json.error}` : ""),
+              (json.error ? `. ${sourceErrorText(json.error)}` : ""),
           );
         }
         if (selectedBase) {
@@ -978,7 +999,10 @@ function KnowledgePage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(json.error || `Re-sync failed (${res.status})`);
+        if (json.error) console.warn("The source re-sync reported", json.error);
+        toast.error(
+          `The re-sync did not finish. ${json.error ? sourceErrorText(json.error) : KB_TRY_AGAIN}`,
+        );
       } else {
         toast.success(
           `Re-synced — ${json.documents ?? 1} document${json.documents === 1 ? "" : "s"}`,
@@ -1024,14 +1048,16 @@ function KnowledgePage() {
       .delete()
       .eq("source_id", src.id);
     if (docsError) {
+      console.warn("The source's documents were not removed", docsError);
       toast.error("Could not remove the source's documents", {
-        description: `${docsError.message}. Their embeddings were already removed — re-index the knowledge base to restore retrieval.`,
+        description: `${kbErrorText(docsError)} Their embeddings were already removed — re-index the knowledge base to restore retrieval.`,
       });
       return;
     }
     const { error } = await supabase.from("kb_sources").delete().eq("id", src.id);
     if (error) {
-      toast.error("Could not remove the source", { description: error.message });
+      console.warn("The source was not removed", error);
+      toast.error("Could not remove the source", { description: kbErrorText(error) });
       return;
     }
     toast.success("Source removed");
@@ -1058,7 +1084,8 @@ function KnowledgePage() {
       description: newBaseDesc || null,
     });
     if (error) {
-      toast.error(error.message);
+      console.warn("The knowledge base was not created", error);
+      toast.error(`The knowledge base was not created. ${kbErrorText(error)}`);
       return;
     }
     toast.success("Knowledge base created");
@@ -1090,8 +1117,9 @@ function KnowledgePage() {
     await forgetVectorsFn({ data: { knowledgeBaseIds: [id] } }).catch(() => {});
     const { error } = await supabase.from("knowledge_bases").delete().eq("id", id);
     if (error) {
+      console.warn("The knowledge base was not deleted", error);
       toast.error("Could not delete the knowledge base", {
-        description: `${error.message}. Its embeddings were already removed — re-index it to restore retrieval.`,
+        description: `${kbErrorText(error)} Its embeddings were already removed — re-index it to restore retrieval.`,
       });
       return;
     }
@@ -1148,7 +1176,8 @@ function KnowledgePage() {
         .insert(rows)
         .select("id");
       if (error) {
-        toast.error(error.message);
+        console.warn("The documents were not added", error);
+        toast.error(`The documents were not added. ${kbErrorText(error)}`);
         return;
       }
       const insertedIds = (inserted ?? []).map((r) => r.id);
@@ -1195,10 +1224,7 @@ function KnowledgePage() {
 
   const onDropFiles = useCallback((accepted: File[], rejected: FileRejection[]) => {
     if (rejected && rejected.length > 0) {
-      rejected.forEach((r) => {
-        const reasons = (r.errors || []).map((e) => e.message).join(", ");
-        toast.error(`${r.file?.name || "file"} rejected: ${reasons || "unsupported"}`);
-      });
+      rejected.forEach((r) => toast.error(rejectedFileText(r.file?.name || "A file", r.errors)));
     }
     accepted.forEach(async (file) => {
       if (file.size > 50 * 1024 * 1024) {
@@ -1213,7 +1239,8 @@ function KnowledgePage() {
         }
         setUploadFiles((prev) => [...prev, { name: file.name, content: text, size: file.size }]);
       } catch (err) {
-        toast.error(`${file.name}: ${(err instanceof Error && err.message) || "could not parse"}`);
+        console.warn(`${file.name} could not be read`, err);
+        toast.error(`${file.name} could not be read. ${fileReadText(err)}`);
       }
     });
   }, []);
@@ -1266,8 +1293,9 @@ function KnowledgePage() {
     await forgetVectorsFn({ data: { documentIds: [id] } }).catch(() => {});
     const { error } = await supabase.from("knowledge_documents").delete().eq("id", id);
     if (error) {
+      console.warn("The document was not deleted", error);
       toast.error("Could not delete the document", {
-        description: `${error.message}. Its embeddings were already removed — re-index the knowledge base to restore retrieval.`,
+        description: `${kbErrorText(error)} Its embeddings were already removed — re-index the knowledge base to restore retrieval.`,
       });
       return;
     }
@@ -1337,7 +1365,8 @@ function KnowledgePage() {
         );
       await loadChunkCounts(selectedBase.id);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Re-index failed", { id: t });
+      console.error("Indexing did not finish", err);
+      toast.error(`Indexing did not finish. ${kbErrorText(err)}`, { id: t });
     } finally {
       setBackfilling(false);
     }
@@ -1524,7 +1553,8 @@ function KnowledgePage() {
                                 });
                                 setProbe(r);
                               } catch (e) {
-                                setProbe({ ok: false, message: (e as Error).message });
+                                console.error("The embedding test did not run", e);
+                                setProbe({ ok: false, message: kbErrorText(e) });
                               } finally {
                                 setProbing(false);
                               }
@@ -1984,7 +2014,7 @@ function KnowledgePage() {
             {basesState === "error" ? (
               <p className="text-sm text-destructive py-8 text-center" role="alert">
                 <AlertTriangle className="inline h-4 w-4 mr-1 align-text-bottom" />
-                Could not load your knowledge bases: {basesError}
+                Could not load your knowledge bases. {basesError}
               </p>
             ) : basesState === "empty" ? (
               <EmptyState
@@ -2275,7 +2305,7 @@ function KnowledgePage() {
                     })()}
                   {docsState === "error" ? (
                     <p className="text-sm text-destructive py-8 text-center" role="alert">
-                      Could not load the documents: {docsError}
+                      Could not load the documents. {docsError}
                     </p>
                   ) : docsState === "loading" ? (
                     <p className="text-sm text-muted-foreground py-8 text-center" role="status">
@@ -2412,7 +2442,7 @@ function KnowledgePage() {
                 <TabsContent value="sources" className="mt-3">
                   {sourcesState === "error" ? (
                     <p className="text-sm text-destructive py-8 text-center" role="alert">
-                      Could not load the sources: {sourcesError}
+                      Could not load the sources. {sourcesError}
                     </p>
                   ) : sourcesState === "loading" ? (
                     <p className="text-sm text-muted-foreground py-8 text-center" role="status">
@@ -2622,7 +2652,7 @@ function KnowledgePage() {
                                     )}
                                   {src.error && (
                                     <p className="text-[10px] text-destructive mt-0.5 line-clamp-2">
-                                      {src.error}
+                                      {sourceErrorText(src.error, "The last sync did not finish.")}
                                     </p>
                                   )}
                                 </div>

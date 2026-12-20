@@ -151,8 +151,8 @@ describe("what the knowledge base actually does with these", () => {
     // indexed" — the most expensive possible reading of a failure.
     // The BRANCH, not the message: `if (false) throw` leaves the string in
     // the file and changes everything.
-    expect(fn).toMatch(/if \(pageErr\) throw new Error\(/);
-    expect(fn).toContain("could not check existing chunks:");
+    expect(fn).toMatch(/if \(pageErr\) throw readFailure\(/);
+    expect(fn).toContain('readFailure("the existing chunks", pageErr)');
   });
 
   it("scans chunk counts by cursor and records whether it saw them all", () => {

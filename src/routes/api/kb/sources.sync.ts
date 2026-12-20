@@ -9,6 +9,7 @@ import { z } from "zod";
 import { syncKbSource } from "@/utils/kb/sync.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { sourceErrorText } from "@/lib/kbErrorText";
 
 const Body = z.object({ source_id: z.string().uuid() });
 
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/api/kb/sources/sync")({
         }
 
         const outcome = await syncKbSource(admin, source);
+        if (outcome.error) console.warn("[kb/sources/sync] the sync reported:", outcome.error);
         const status =
           outcome.status === "ok"
             ? 200
@@ -70,7 +72,14 @@ export const Route = createFileRoute("/api/kb/sources/sync")({
                 ? 409
                 : 207;
         return Response.json(
-          { ok: outcome.ok, status: outcome.status, error: outcome.error, stats: outcome.stats },
+          {
+            ok: outcome.ok,
+            status: outcome.status,
+            // What the sync recorded is kept on the source (the page says it
+            // in words); the caller is answered in words.
+            error: outcome.error ? sourceErrorText(outcome.error) : outcome.error,
+            stats: outcome.stats,
+          },
           { status },
         );
       },

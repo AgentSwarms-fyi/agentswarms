@@ -8,6 +8,17 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { scanKeysPresent } from "@/lib/cursorScan";
 import { embedAndStoreDocuments, type EmbedDocInput } from "./embedding.server";
 import { resolveEmbedTarget } from "./embedTarget.server";
+import { kbErrorText, KB_TRY_AGAIN } from "@/lib/kbErrorText";
+import { userErrorMessage } from "@/lib/userError";
+
+/**
+ * A failed read, for the page: the database's text goes to the server log,
+ * the page gets words (it showed "Re-index failed" over the database's text).
+ */
+function readFailure(what: string, error: unknown): Error {
+  console.error(`kbEmbed: reading ${what} failed:`, error);
+  return new Error(userErrorMessage(error, KB_TRY_AGAIN));
+}
 
 /**
  * A caller may index a document they own, or a SAMPLE document.
@@ -71,7 +82,7 @@ export const embedKbDocuments = createServerFn({ method: "POST" })
       .select("id, knowledge_base_id, user_id, is_sample, content, metadata")
       .in("id", data.documentIds)
       .or(OWNED_OR_SAMPLE(userId));
-    if (error) throw new Error(error.message);
+    if (error) throw readFailure("the documents to embed", error);
     if (!docs || docs.length === 0)
       return { documentsProcessed: 0, chunksInserted: 0, warnings: [] as string[] };
 
@@ -136,7 +147,7 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
       .eq("knowledge_base_id", data.knowledgeBaseId)
       .or(OWNED_OR_SAMPLE(userId))
       .limit(data.limit ?? 50);
-    if (error) throw new Error(error.message);
+    if (error) throw readFailure("the documents to embed", error);
     if (!docs || docs.length === 0)
       return { documentsProcessed: 0, chunksInserted: 0, warnings: [] as string[] };
 
@@ -177,7 +188,7 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
         // The old read discarded its error, and an errored probe yields an
         // empty `have` — which is the same as claiming nothing is indexed and
         // re-embedding the lot. Fail the backfill instead.
-        if (pageErr) throw new Error(`could not check existing chunks: ${pageErr.message}`);
+        if (pageErr) throw readFailure("the existing chunks", pageErr);
         return ((page ?? []) as { document_id: string }[]).map((r) => r.document_id);
       });
       pending = docs.filter((d) => !have.has(d.id));
@@ -310,11 +321,15 @@ export const kbEmbedProbe = createServerFn({ method: "POST" })
         };
       } catch (e) {
         // Provider errors quote the request back. Strip the key before this
-        // reaches a browser — the same class of leak the lakehouse had.
-        let message = (e as Error).message;
+        // reaches even the log — the same class of leak the lakehouse had.
+        let raw = (e as Error).message;
         if (target.apiKey && target.apiKey.length >= 6) {
-          message = message.split(target.apiKey).join("[redacted]");
+          raw = raw.split(target.apiKey).join("[redacted]");
         }
+        // The provider's own answer ("embeddings 401: {"error":…}") is for the
+        // log; the test result says what it means and what to do.
+        console.warn(`kbEmbedProbe: ${target.provider} did not embed:`, raw);
+        const message = kbErrorText(raw, "The test embedding did not work. Try again in a moment.");
         return { ok: false, provider: target.provider, model: target.model, message };
       }
     },

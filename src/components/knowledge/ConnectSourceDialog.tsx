@@ -31,6 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Cloud, FileText, Layers, Box, Globe, BookOpen } from "lucide-react";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { kbErrorText, KB_TRY_AGAIN, sourceErrorText } from "@/lib/kbErrorText";
 import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { secretRef } from "@/lib/secretRefs";
 import { kbCredentialHosts } from "@/lib/kbCredentialHosts";
@@ -421,7 +422,10 @@ export function ConnectSourceDialog({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(json.error || `Save failed (${res.status})`);
+        if (json.error) console.warn("The source was not saved", json.error);
+        toast.error(
+          `The source was not saved. ${json.error ? kbErrorText(json.error) : KB_TRY_AGAIN}`,
+        );
         return;
       }
 
@@ -432,13 +436,16 @@ export function ConnectSourceDialog({
           body: JSON.stringify({ source_id: json.source.id }),
         });
         const syncJson = await syncRes.json().catch(() => ({}));
+        if (syncJson.error) console.warn("The source sync reported", syncJson.error);
         if (!syncRes.ok && syncRes.status !== 207) {
-          toast.error(syncJson.error || `Sync failed (${syncRes.status})`);
+          toast.error(
+            `The sync did not finish. ${syncJson.error ? sourceErrorText(syncJson.error) : KB_TRY_AGAIN}`,
+          );
         } else {
           const s = syncJson.stats ?? {};
           toast.success(
             `Synced — ${s.added ?? 0} added, ${s.updated ?? 0} updated, ${s.unchanged ?? 0} unchanged` +
-              (syncJson.error ? ` · ${syncJson.error}` : ""),
+              (syncJson.error ? `. ${sourceErrorText(syncJson.error)}` : ""),
           );
         }
       } else {

@@ -56,21 +56,21 @@ describe("the Knowledge Base page", () => {
 
   it("keeps the error of each of its three list reads", () => {
     expect(fn("async function loadBases()", "async function reindexWithCurrentSettings")).toContain(
-      "setBasesError(error ? error.message : null);",
+      "setBasesError(error ? kbErrorText(error) : null);",
     );
     expect(fn("async function loadDocs(", "async function loadChunkCounts")).toContain(
-      "setDocsError(error ? error.message : null);",
+      "setDocsError(error ? kbErrorText(error) : null);",
     );
     expect(fn("async function loadSources(", "if (data) setSources(")).toContain(
-      "setSourcesError(error ? error.message : null);",
+      "setSourcesError(error ? kbErrorText(error) : null);",
     );
   });
 
   it("renders each error ahead of the empty state it used to hide behind", () => {
     for (const [err, empty] of [
-      ["Could not load your knowledge bases:", "No knowledge bases yet."],
-      ["Could not load the documents:", "No documents in this knowledge base."],
-      ["Could not load the sources:", "No sources yet"],
+      ["Could not load your knowledge bases. {basesError}", "No knowledge bases yet."],
+      ["Could not load the documents. {docsError}", "No documents in this knowledge base."],
+      ["Could not load the sources. {sourcesError}", "No sources yet"],
     ]) {
       const i = kb.indexOf(err);
       const j = kb.indexOf(empty);

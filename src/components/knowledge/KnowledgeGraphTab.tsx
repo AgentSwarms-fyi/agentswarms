@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GitBranch, Loader2, Sparkles, RefreshCw, AlertCircle, Network } from "lucide-react";
 import { toast } from "sonner";
+import { kbErrorText, KB_TRY_AGAIN } from "@/lib/kbErrorText";
 import { formatDistanceToNow } from "date-fns";
 
 type GraphEntity = {
@@ -122,7 +123,10 @@ export function KnowledgeGraphTab({ knowledgeBaseId, isSample }: Props) {
         relations?: number;
       };
       if (!res.ok) {
-        toast.error(json.error || `Build failed (${res.status})`);
+        if (json.error) console.warn("The graph was not built", json.error);
+        toast.error(
+          `The graph was not built. ${json.error ? kbErrorText(json.error) : KB_TRY_AGAIN}`,
+        );
       } else {
         toast.success(
           `Graph built — ${json.entities ?? 0} entities, ${json.relations ?? 0} relations`,
@@ -130,7 +134,8 @@ export function KnowledgeGraphTab({ knowledgeBaseId, isSample }: Props) {
         await loadGraph();
       }
     } catch (e) {
-      toast.error(`Build failed: ${(e as Error).message}`);
+      console.error("The graph was not built", e);
+      toast.error(`The graph was not built. ${kbErrorText(e)}`);
     } finally {
       setBuilding(false);
     }
@@ -288,7 +293,9 @@ export function KnowledgeGraphTab({ knowledgeBaseId, isSample }: Props) {
             <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
             <div className="min-w-0">
               <p className="font-medium text-destructive">Last build failed</p>
-              <p className="text-muted-foreground break-words">{meta.kb_graph_error}</p>
+              <p className="text-muted-foreground break-words">
+                {kbErrorText(meta.kb_graph_error, "The build did not finish.")}
+              </p>
             </div>
           </CardContent>
         </Card>

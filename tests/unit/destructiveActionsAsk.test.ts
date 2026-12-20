@@ -88,7 +88,7 @@ const EXEMPT: Record<string, { why: string; provenBy: RegExp }> = {
   },
   withdrawSource: {
     why: "AddSourceDialog: a compensating rollback (R192) — it takes back a source whose document write failed, and marks it when even that fails",
-    provenBy: /The document was not saved: \$\{why\}/,
+    provenBy: /The document was not saved\. \$\{why\}/,
   },
   deleteMemoryItem: {
     why: "AgentForm: one item inside a memory that stays, and clearing the whole memory asks — the same reasoning as deleteMessage",

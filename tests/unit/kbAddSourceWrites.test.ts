@@ -32,7 +32,7 @@ describe("withdrawSource", () => {
     const failed = fn.indexOf("if (error) {");
     expect(failed).toBeGreaterThan(0);
     expect(fn.slice(failed)).toContain(
-      '.update({ status: "error", error: `The document was not saved: ${why}` })',
+      '.update({ status: "error", error: `The document was not saved. ${why}` })',
     );
   });
 });
@@ -54,7 +54,7 @@ describe("the File tab", () => {
   it("counts a file whose source was refused as not added", () => {
     const at = loop.indexOf("if (srcErr || !src) {");
     expect(at).toBeGreaterThan(0);
-    expect(loop.slice(at, loop.indexOf("continue;", at))).toContain("notAdded.push({ file: f,");
+    expect(loop.slice(at, loop.indexOf("continue;", at))).toMatch(/notAdded\.push\(\{\s*file: f,/);
   });
 
   it("says how many landed, keeps the rest in the dialog, and does not close it", () => {
