@@ -20,6 +20,14 @@ export const RANGE_LABELS: Record<DashboardRange, string> = {
   ytd: "Year to date",
 };
 
+/**
+ * What the Spend & usage panel says when its figures could not be read for a
+ * reason that is not the person's to fix: the server says it instead of the
+ * database's message, and the panel falls back to it for anything raw.
+ */
+export const SPEND_UNREAD_TEXT =
+  "Spend & usage could not be loaded just now. Try again in a moment.";
+
 export const SCOPE_LABELS: Record<DashboardScope, string> = {
   mine: "Just me",
   team: "My teams",

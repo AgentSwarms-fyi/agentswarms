@@ -36,6 +36,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sessionUser } from "@/lib/sessionUser";
 import { formatSpend, spendCaveat } from "@/lib/spendCompleteness";
 import { activityMetrics, activityWindow, hourlyBuckets, modelMix } from "@/lib/dashboardActivity";
+import { checkErrorText } from "@/lib/dashboardStatus";
 import { SpendPanel } from "@/components/dashboard/SpendPanel";
 import { ActivityChart } from "@/components/dashboard/ActivityChart";
 import { FirstRun, type Step } from "@/components/dashboard/FirstRun";
@@ -328,9 +329,14 @@ function DashboardPage() {
           HEALTH_KEYS.map((k) => [k, reads[k].error ? null : (reads[k].count ?? 0)]),
         ) as Record<HealthKey, number | null>,
       );
+      // The chip says why in plain words; the database's own message is for
+      // the console, not the page (checkErrorText).
+      for (const k of HEALTH_KEYS) {
+        if (reads[k].error) console.warn(`Dashboard health check "${k}" failed`, reads[k].error);
+      }
       setHealthErrors(
         Object.fromEntries(
-          HEALTH_KEYS.flatMap((k) => (reads[k].error ? [[k, reads[k].error.message]] : [])),
+          HEALTH_KEYS.flatMap((k) => (reads[k].error ? [[k, checkErrorText(reads[k].error)]] : [])),
         ),
       );
       const capUsd = Number(cap.data?.monthly_cap_usd ?? 0);
