@@ -7,6 +7,7 @@
 // a row to the page, the page sends that fingerprint back with its save, and
 // the server refuses the save when the stored definition's fingerprint no
 // longer matches (R285).
+import { sha256 } from "@/lib/sha256";
 
 /**
  * JSON with object keys sorted at every depth, and undefined fields left out,
@@ -33,6 +34,5 @@ function sortKeys(value: unknown): unknown {
 /** SHA-256 of the canonical JSON, as hex. */
 export async function fingerprintOf(value: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(canonicalJson(value));
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(await sha256(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }

@@ -76,6 +76,22 @@ async function seedAll(): Promise<boolean> {
   return missing.length > 0;
 }
 
+let seededHere = false;
+
+/**
+ * The same, from the scheduler's pass, until it has worked once in this process.
+ *
+ * FOUND BY TESTERS on a fresh install: the semantic models over these tables
+ * come with an account, and the tables came when somebody first opened the
+ * Workbench, so an agent asked about them before that found nothing there.
+ * The pass holds the fleet's lease, so one container does this.
+ */
+export async function seedSamplesOnce(): Promise<void> {
+  if (seededHere) return;
+  if (await seedSampleDatasets()) console.log("[sample-seed] sample datasets added");
+  seededHere = true;
+}
+
 let inFlight: Promise<boolean> | null = null;
 
 /**

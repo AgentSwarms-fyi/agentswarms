@@ -69,6 +69,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { Json } from "@/integrations/supabase/types";
 import { ModelRegistryPicker } from "@/components/agents/ModelRegistryPicker";
+import { ToolMissing, useToolReadiness } from "@/components/agents/ToolReadiness";
 import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { webToolKeyHost, webToolKeySecretName } from "@/lib/webToolProviders";
 import { ModelCombobox } from "@/components/models/ModelCombobox";
@@ -1542,6 +1543,18 @@ export function AgentForm({
   const availableProviders = PROVIDERS.filter(
     (p) => connectedProviders.has(p.value) || p.value === provider,
   ).filter((p) => !iamAllowedProviders || iamAllowedProviders.has(p.value) || p.value === provider);
+  // What the switched-on tools are missing, said beside each switch.
+  const missingFor = useToolReadiness({
+    toggles: enabledTools,
+    knowledgeBaseIds: Array.from(selectedKbIds),
+    sqlTables: sqlTableNames,
+    sqlConnections: sqlConnectionNames,
+    metricModels: metricModelNames,
+    ontologies: ontologyNames,
+    mlModels: mlConfigured ? mlModelNames : undefined,
+    webSearchProvider: toolConfigs.web_search?.provider,
+  });
+
   const onlyDefaultProvider = providersLoaded && connectedProviders.size === 1;
   const currentProviderConnected = connectedProviders.has(provider);
 
@@ -2756,6 +2769,9 @@ export function AgentForm({
                                 />
                               )}
                             </div>
+                            {isEnabled && missingFor.has(tool.id) && (
+                              <ToolMissing needs={missingFor.get(tool.id)!} />
+                            )}
                             {isEnabled && tool.requiresConfig && (
                               <div className="pt-2 border-t border-border/50 space-y-2">
                                 {tool.id === "web_search" || tool.id === "web_browse" ? (

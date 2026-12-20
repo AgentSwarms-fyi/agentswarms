@@ -17,6 +17,7 @@ import { SsrfRefusedError, providerFetch } from "@/utils/ssrfGuard.server";
 import { extractToolSources, type RawSource } from "./sources";
 import { mlToolData, type MlToolData } from "@/lib/mlToolResult";
 import { NOT_PROPOSED } from "@/lib/assistantActions";
+import { repeatedCalls } from "@/lib/repeatedCalls";
 import { toolResultFailed } from "@/lib/toolResultFailed";
 import {
   ASK_FROM_REPLY_PROMPT,
@@ -94,7 +95,7 @@ const ASK_FALLBACK_NOTE =
 
 /** Injected when the tool budget runs out, so the model knows to wrap up. */
 const BUDGET_EXHAUSTED_NOTE =
-  "[system] Tool budget exhausted: the maximum number of tool rounds has been used. Answer " +
+  "[system] No more tool calls will be made in this turn. Answer " +
   "now with what you have already gathered, and say plainly which parts are incomplete.";
 
 /**
@@ -764,6 +765,7 @@ export async function streamChatWithTools(opts: {
   // traces (the parent's own columns stay zero for replayed finals).
   const loopUsage = { tokensIn: 0, tokensOut: 0 };
   let retriedEmpty = false;
+  const repeats = repeatedCalls();
 
   // Tool-calling loop (non-streaming).
   for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
@@ -897,7 +899,11 @@ export async function streamChatWithTools(opts: {
         const handler = opts.handlers.get(tc.function.name);
         let result: string;
         let ok = true;
-        if (!handler) {
+        const refusal = repeats.refusal(tc.function.name, tc.function.arguments);
+        if (refusal) {
+          ok = false;
+          result = refusal;
+        } else if (!handler) {
           ok = false;
           result = JSON.stringify({ error: `Unknown tool: ${tc.function.name}` });
         } else {
@@ -927,6 +933,7 @@ export async function streamChatWithTools(opts: {
         // sources listed under the answer, follow the result (R618; the ML
         // tools' own error shape since before).
         const succeeded = ok && !toolResultFailed(result) && data?.kind !== "error";
+        if (!refusal) repeats.ran(tc.function.name, tc.function.arguments, succeeded, result);
         opts.onToolEvent?.({
           type: "tool_result",
           name: tc.function.name,
@@ -962,10 +969,13 @@ export async function streamChatWithTools(opts: {
         content: result,
       });
     }
+    // The same failing call again after being told: the rounds left would all
+    // be that call. Answer with what there is.
+    if (repeats.stuck()) break;
     // Loop again — model now has the tool results.
   }
 
-  // Hit max iterations — force a final streamed answer with tools=[], and SAY
+  // Out of rounds, or going round in one — force a final streamed answer with tools=[], and SAY
   // SO: without the note the model has no idea why its tools vanished, and
   // tends to promise follow-up work it can no longer do.
   transcript.push({ role: "system", content: BUDGET_EXHAUSTED_NOTE });

@@ -81,6 +81,53 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   );
 }
 
+/** The same for start_lakehouse_statement, which came in a later one. */
+function isMissingFunction(error: { code?: string; message?: string } | null): boolean {
+  return (
+    !!error &&
+    (error.code === "42883" ||
+      error.code === "PGRST202" ||
+      /start_lakehouse_statement/.test(error.message ?? ""))
+  );
+}
+
+type Recorded = {
+  /** How many were running when there was no room, or -1 when recorded. */
+  running: number | null;
+  error: { code?: string; message: string } | null;
+};
+
+/** Counting, then recording, on a database one migration behind. */
+async function startByCounting(run: {
+  id: string;
+  userId: string;
+  sql: string;
+  kind: string;
+  limitSeconds: number;
+}): Promise<Recorded> {
+  const { data, error } = await supabaseAdmin
+    .from(TABLE)
+    .select("id, status, heartbeat_at")
+    .eq("user_id", run.userId)
+    .eq("status", "running");
+  if (error) return { running: null, error };
+  const alive = (data ?? []).filter(
+    (r) => !isLost(r.status as StatementRunStatus, r.heartbeat_at),
+  ).length;
+  if (alive >= STATEMENT_MAX_LIVE_PER_USER) return { running: alive, error: null };
+  const { error: insertError } = await supabaseAdmin.from(TABLE).insert({
+    id: run.id,
+    user_id: run.userId,
+    sql: run.sql.slice(0, 50_000),
+    kind: run.kind,
+    status: "running",
+    worker: `${hostname()}:${process.pid}`,
+    heartbeat_at: new Date().toISOString(),
+    limit_seconds: run.limitSeconds,
+  });
+  return { running: -1, error: insertError };
+}
+
 let warnedMissing = false;
 
 /**
@@ -123,12 +170,25 @@ export async function startStatementRun(
       () => {},
     );
 
-  const { data: running, error: countError } = await supabaseAdmin
-    .from(TABLE)
-    .select("id, status, heartbeat_at")
-    .eq("user_id", userId)
-    .eq("status", "running");
-  if (isMissingTable(countError)) {
+  // Counted and recorded in one step, so statements sent together cannot all
+  // count before any is there to be counted.
+  const { data: running, error: startError } = await supabaseAdmin.rpc(
+    "start_lakehouse_statement",
+    {
+      p_id: id,
+      p_user_id: userId,
+      p_sql: sql.slice(0, 50_000),
+      p_kind: kind,
+      p_worker: `${hostname()}:${process.pid}`,
+      p_limit_seconds: limitSeconds,
+      p_max_running: STATEMENT_MAX_LIVE_PER_USER,
+      p_lost_after_seconds: STATEMENT_LOST_AFTER_MS / 1000,
+    },
+  );
+  const recorded: Recorded = isMissingFunction(startError)
+    ? await startByCounting({ id, userId, sql, kind, limitSeconds })
+    : { running, error: startError };
+  if (isMissingTable(recorded.error)) {
     // Not migrated yet: the statement runs in the request, as it did before,
     // with the editor's limit. A long one may still be cut by a proxy.
     if (!warnedMissing) {
@@ -139,31 +199,16 @@ export async function startStatementRun(
     }
     return { id, status: "succeeded", result: await run() };
   }
-  if (countError) throw new Error(`Could not start the statement: ${countError.message}`);
-  const alive = (running ?? []).filter(
-    (r) => !isLost(r.status as StatementRunStatus, r.heartbeat_at),
-  ).length;
-  if (alive >= STATEMENT_MAX_LIVE_PER_USER) {
+  if (recorded.error) {
     throw new Error(
-      `You already have ${alive} statements running, the most one person may run at once. Wait for one to finish or cancel it, then run this one.`,
+      recorded.error.code === "23505"
+        ? "That run was already started. Run the statement again."
+        : `Could not start the statement: ${recorded.error.message}`,
     );
   }
-
-  const { error: insertError } = await supabaseAdmin.from(TABLE).insert({
-    id,
-    user_id: userId,
-    sql: sql.slice(0, 50_000),
-    kind,
-    status: "running",
-    worker: `${hostname()}:${process.pid}`,
-    heartbeat_at: new Date().toISOString(),
-    limit_seconds: limitSeconds,
-  });
-  if (insertError) {
+  if (typeof recorded.running === "number" && recorded.running >= 0) {
     throw new Error(
-      insertError.code === "23505"
-        ? "That run was already started. Run the statement again."
-        : `Could not start the statement: ${insertError.message}`,
+      `You already have ${recorded.running} statements running, the most one person may run at once. Wait for one to finish or cancel it, then run this one.`,
     );
   }
 

@@ -10310,6 +10310,19 @@ export type Database = {
           rows_sealed: boolean;
         }[];
       };
+      start_lakehouse_statement: {
+        Args: {
+          p_id: string;
+          p_kind: string;
+          p_limit_seconds: number;
+          p_lost_after_seconds: number;
+          p_max_running: number;
+          p_sql: string;
+          p_user_id: string;
+          p_worker: string;
+        };
+        Returns: number;
+      };
       upsert_sample_dataset: {
         Args: { _columns: Json; _name: string; _source_filename: string };
         Returns: string;

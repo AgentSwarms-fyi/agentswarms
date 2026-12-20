@@ -22,6 +22,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 import { ServerRuntime, failedRun, type CellRunResult } from "@/lib/serverRuntime";
 import { CellOutputView } from "@/components/notebooks/CellOutput";
+import { useRuntimeAvailable } from "@/components/notebooks/useRuntimeAvailable";
 import { LibrariesCell } from "@/components/notebooks/LibrariesCell";
 import { sql as sqlLanguage, PostgreSQL } from "@codemirror/lang-sql";
 import { cellCode, isParametersCell, picksStreamlit } from "@/lib/notebookEntrypoint";
@@ -71,16 +72,8 @@ function SampleNotebookPage() {
   const [widgetBusy, setWidgetBusy] = useState<Record<string, boolean>>({});
   const [runningAll, setRunningAll] = useState(false);
   const [forking, setForking] = useState(false);
-  const [runtimeEnabled, setRuntimeEnabled] = useState<boolean | null>(null);
+  const runtimeEnabled = useRuntimeAvailable();
   const kernelRef = useRef<ServerRuntime | null>(null);
-
-  useEffect(() => {
-    supabase
-      .from("notebook_runtime_settings")
-      .select("server_runtime_enabled")
-      .maybeSingle()
-      .then(({ data }) => setRuntimeEnabled(!!data?.server_runtime_enabled));
-  }, []);
 
   useEffect(() => {
     return () => {

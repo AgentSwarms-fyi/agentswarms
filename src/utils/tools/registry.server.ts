@@ -51,6 +51,8 @@ import {
   runDocsSearch,
   runFindMyWork,
 } from "@/utils/assistant/tools.server";
+import { type InactiveTool, inactiveTools, inactiveToolsNote } from "@/lib/inactiveTools";
+import { matchName } from "@/lib/matchName";
 import { loadWarehouseConnectionForUser } from "@/utils/warehouse/connections.server";
 import { executeWarehouseQuery, listWarehouseTables } from "@/utils/warehouse/drivers.server";
 import {
@@ -372,6 +374,14 @@ async function firecrawlSearch(
   }
 }
 
+/** What an empty built-in lookup says: to the model, and through it to the person. */
+export const WEB_SEARCH_NOT_SET_UP =
+  "Web search is not set up on this app: it has no search provider key. The built-in lookup only " +
+  "knows encyclopedia entries and has none for this. Tell the user that web search is not " +
+  "configured, and that an administrator can connect Firecrawl under Integrations, or this agent " +
+  "can be given a Brave, Tavily or SerpAPI key in its settings under Tools. Do not answer from " +
+  "memory as if it had been looked up.";
+
 async function duckDuckGoSearch(query: string): Promise<string> {
   try {
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
@@ -388,6 +398,10 @@ async function duckDuckGoSearch(query: string): Promise<string> {
       .filter((t) => t.Text)
       .slice(0, 6)
       .map((t) => ({ text: t.Text, url: t.FirstURL }));
+    // Nothing found here is not "nothing on the web". It was a note beside
+    // empty fields, and the agent told its user there were no results.
+    if (!j.AbstractText && !j.Answer && related.length === 0)
+      return JSON.stringify({ error: WEB_SEARCH_NOT_SET_UP, provider: "duckduckgo", query });
     return JSON.stringify({
       provider: "duckduckgo",
       query,
@@ -396,10 +410,7 @@ async function duckDuckGoSearch(query: string): Promise<string> {
       abstract_url: j.AbstractURL || null,
       direct_answer: j.Answer || null,
       related,
-      note:
-        !j.AbstractText && related.length === 0
-          ? "No entity summary for this query. This built-in fallback is DuckDuckGo's Instant Answer API, which returns encyclopedia-style entries rather than ranked web results, so ordinary queries often come back empty. Connect Firecrawl on the Integrations page, or set a Brave/SerpAPI/Tavily key on the agent, for real web search."
-          : undefined,
+      note: "An encyclopedia entry from the built-in lookup, not a web search: no search provider key is set up.",
     });
   } catch (e) {
     return JSON.stringify({ error: (e as Error).message, provider: "duckduckgo" });
@@ -832,6 +843,16 @@ async function webToolKey(
   } catch (e) {
     return { error: `The ${provider} key could not be read: ${(e as Error).message}` };
   }
+}
+
+/** Whether web search has a provider behind it, or only the built-in lookup. */
+export async function webSearchIsSetUp(
+  ctx: AgentToolContext,
+  provider: string | undefined,
+): Promise<boolean> {
+  // An agent with a provider of its own carries its own key.
+  if (provider && provider !== "firecrawl_builtin") return true;
+  return Boolean(await resolveFirecrawlKey(ctx));
 }
 
 export async function runWebSearch(
@@ -1800,6 +1821,8 @@ export type ToolHandler = (ctx: AgentToolContext, args: any) => Promise<string>;
 
 export type ResolvedTools = {
   tools: ToolDef[];
+  /** Switched on, with nothing behind them (lib/inactiveTools). */
+  inactive: InactiveTool[];
   handlers: Map<string, ToolHandler>;
   enabled: {
     kb: boolean;
@@ -2809,14 +2832,27 @@ export async function resolveAgentTools(
     const whConns = (allConns ?? []).filter(
       (c) => allowedConns === null || allowedConns.includes(c.name),
     );
-    // Refused in words the model can relay: which connection, and which it may use.
-    const refuse = (name: string) =>
-      allowedConns === null || allowedConns.includes(name)
-        ? null
-        : JSON.stringify({
-            error: `This agent may not use the connection "${name}". It may use: ${whConns.map((c) => c.name).join(", ")}.`,
-          });
+    // The connection a written name means, among the ones this agent may use.
+    // A model writes "lakehouse" for "Lakehouse" often enough that three of
+    // eleven test questions failed on it; one that fits no name, or a
+    // connection outside the pick, is refused in words the model can relay.
+    const named = (written: unknown): { name: string } | { refused: string } => {
+      const name = String(written ?? "");
+      const hit = matchName(whConns, name);
+      return hit
+        ? { name: hit.name }
+        : {
+            refused: JSON.stringify({
+              error: `This agent may not use the connection "${name}". It may use: ${whConns.map((c) => c.name).join(", ")}.`,
+            }),
+          };
+    };
     if (whConns.length > 0) {
+      const connection = {
+        type: "string",
+        enum: whConns.map((c) => c.name),
+        description: "Connection name, exactly as listed",
+      };
       const connList = whConns.map((c) => `"${c.name}" (${c.provider})`).join(", ");
       tools.push(
         {
@@ -2828,9 +2864,7 @@ export async function resolveAgentTools(
               `Available connections: ${connList}. Call this before writing warehouse SQL.`,
             parameters: {
               type: "object",
-              properties: {
-                connection: { type: "string", description: "Connection name" },
-              },
+              properties: { connection },
               required: ["connection"],
             },
           },
@@ -2846,7 +2880,7 @@ export async function resolveAgentTools(
             parameters: {
               type: "object",
               properties: {
-                connection: { type: "string", description: "Connection name" },
+                connection,
                 sql: { type: "string", description: "A single SELECT statement" },
               },
               required: ["connection", "sql"],
@@ -2855,14 +2889,10 @@ export async function resolveAgentTools(
         },
       );
       handlers.set("list_warehouse_tables", async (c, a) => {
-        const refused = refuse(String(a.connection ?? ""));
-        if (refused) return refused;
+        const conned = named(a.connection);
+        if ("refused" in conned) return conned.refused;
         try {
-          const conn = await loadWarehouseConnectionForUser(
-            c.sb,
-            { name: String(a.connection ?? "") },
-            c.userId,
-          );
+          const conn = await loadWarehouseConnectionForUser(c.sb, { name: conned.name }, c.userId);
           const whTables = await listWarehouseTables(conn.config);
           return JSON.stringify({
             connection: conn.name,
@@ -2877,14 +2907,10 @@ export async function resolveAgentTools(
         }
       });
       handlers.set("warehouse_query", async (c, a) => {
-        const refused = refuse(String(a.connection ?? ""));
-        if (refused) return refused;
+        const conned = named(a.connection);
+        if ("refused" in conned) return conned.refused;
         try {
-          const conn = await loadWarehouseConnectionForUser(
-            c.sb,
-            { name: String(a.connection ?? "") },
-            c.userId,
-          );
+          const conn = await loadWarehouseConnectionForUser(c.sb, { name: conned.name }, c.userId);
           const sqlText = String(a.sql ?? "");
           // `userId` is the tenant this query is billed to. Without it the
           // per-user concurrency gate does not apply at all (see governor:
@@ -2942,7 +2968,19 @@ export async function resolveAgentTools(
     }
   }
 
-  return { tools, handlers, enabled, guidance: buildRoutingGuidance(enabled, tools) };
+  const inactive = inactiveTools(
+    allow,
+    tools.map((t) => t.function.name),
+  );
+  return {
+    tools,
+    handlers,
+    enabled,
+    inactive,
+    guidance: [buildRoutingGuidance(enabled, tools), inactiveToolsNote(inactive)]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
 }
 
 /**

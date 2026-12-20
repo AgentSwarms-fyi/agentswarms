@@ -1,5 +1,7 @@
 // First: Zod must be told before any schema is built (see the file).
 import "./lib/zodNoEval";
+// Then what a browser leaves out of a page on plain HTTP, before any screen asks.
+import "./lib/plainHttpBrowser";
 import { createRouter, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { DefaultErrorComponent } from "./components/DefaultErrorComponent";

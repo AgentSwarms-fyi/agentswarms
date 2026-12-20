@@ -64,8 +64,8 @@ export function RuntimeRequired({ reason }: { reason?: string }) {
             <Terminal className="h-3.5 w-3.5" /> 1 · Start the runtime services
           </p>
           <p className="mb-1.5 text-xs text-muted-foreground">
-            Run this once on the host (the first build installs the frameworks, so it takes a few
-            minutes):
+            With Docker Compose, run this once on the host (the first build installs the frameworks,
+            so it takes a few minutes). On Kubernetes and AWS the deployment starts them itself:
           </p>
           <CommandRow cmd={COMPOSE_CMD} />
         </div>

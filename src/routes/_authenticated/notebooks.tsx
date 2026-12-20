@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 
 import { Download, FlaskConical, Plus, Sparkles, Trash2, NotebookPen } from "lucide-react";
 import { NotebookImportDialog } from "@/components/notebooks/NotebookImportDialog";
+import { useRuntimeAvailable } from "@/components/notebooks/useRuntimeAvailable";
 
 import { cn } from "@/lib/utils";
 
@@ -346,16 +347,9 @@ function PythonLabCatalog({
   onDelete: (id: string) => void;
   creating: boolean;
 }) {
-  const [runtimeEnabled, setRuntimeEnabled] = useState(false);
+  const runtimeEnabled = useRuntimeAvailable();
   const [importing, setImporting] = useState(false);
   const { session } = useAuth();
-  useEffect(() => {
-    supabase
-      .from("notebook_runtime_settings")
-      .select("server_runtime_enabled")
-      .maybeSingle()
-      .then(({ data }) => setRuntimeEnabled(!!data?.server_runtime_enabled));
-  }, []);
   const favourites = useFavouritesFilter(
     "notebook",
     pyNotebooks.map((nb) => nb.id),
@@ -493,7 +487,7 @@ function PythonLabCatalog({
           </>
         ) : (
           <>
-            <RunningKernels enabled={runtimeEnabled} />
+            <RunningKernels enabled={runtimeEnabled === true} />
             {claim.message === "error" ? (
               // "Create your first" would be a claim that this is your first,
               // and a refused read is no basis for it.

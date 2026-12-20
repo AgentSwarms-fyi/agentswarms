@@ -14,6 +14,7 @@
 // it. Callers that pass no owner keep the RLS-only behaviour, which is correct
 // for JWT clients but MUST NOT be used with the service role.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { matchName } from "@/lib/matchName";
 import type { Database } from "@/integrations/supabase/types";
 import { openEnvelope } from "@/utils/providers/crypto.server";
 import { resolveCredentialConfig, resolveSecretRefsInObject } from "@/utils/secrets.server";
@@ -106,18 +107,32 @@ export async function loadWarehouseConnection(
   else if (ref.name) query = query.eq("name", ref.name);
   else throw new Error("connection id or name is required");
 
-  if (ownerUserId) {
-    // Ids are re-validated even though they came from our own grant lookup:
-    // this string becomes a PostgREST filter, and `id.in.(…)` with an
-    // unvalidated value is an injection into the query, not just a bad match.
-    const granted = [...(opts?.grantedIds ?? [])].filter((x) => UUID_RE.test(x));
-    query = granted.length
-      ? query.or(`user_id.eq.${ownerUserId},id.in.(${granted.join(",")})`)
-      : query.eq("user_id", ownerUserId);
-  }
+  // Ids are re-validated even though they came from our own grant lookup:
+  // this string becomes a PostgREST filter, and `id.in.(…)` with an
+  // unvalidated value is an injection into the query, not just a bad match.
+  const granted = [...(opts?.grantedIds ?? [])].filter((x) => UUID_RE.test(x));
+  const orGranted = `user_id.eq.${ownerUserId},id.in.(${granted.join(",")})`;
+  if (ownerUserId) query = granted.length ? query.or(orGranted) : query.eq("user_id", ownerUserId);
 
-  const { data: row, error } = await query.maybeSingle();
-  if (error) throw new Error(error.message);
+  const found = await query.maybeSingle();
+  if (found.error) throw new Error(found.error.message);
+  let row = found.data;
+  if (!row && !ref.connectionId && ref.name) {
+    // The name as somebody, or a model, wrote it: "lakehouse" for "Lakehouse".
+    // Among the same connections and no others, and only where one fits.
+    let names = sb.from("data_warehouse_connections").select("id, name");
+    if (ownerUserId)
+      names = granted.length ? names.or(orGranted) : names.eq("user_id", ownerUserId);
+    const { data: all, error } = await names.eq("is_active", true).order("name");
+    if (error) throw new Error(error.message);
+    const id = matchName(all ?? [], ref.name)?.id;
+    if (id) return loadWarehouseConnection(sb, { connectionId: id }, ownerUserId, opts);
+    const list = (all ?? []).slice(0, 20).map((c) => `"${c.name}"`);
+    throw new Error(
+      `Warehouse connection not found: "${ref.name}".` +
+        (list.length ? ` The connections are ${list.join(", ")}.` : ""),
+    );
+  }
   if (!row) throw new Error("Warehouse connection not found");
   if (!row.is_active) throw new Error(`Warehouse connection "${row.name}" is disabled`);
 

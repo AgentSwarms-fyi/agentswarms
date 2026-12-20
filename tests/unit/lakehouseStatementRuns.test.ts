@@ -33,6 +33,7 @@ type Row = Record<string, unknown>;
 const db = {
   rows: [] as Row[],
   missingTable: false,
+  missingFunction: false,
   calls: [] as string[],
 };
 
@@ -118,7 +119,34 @@ function query(table: string) {
 }
 
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { from: (t: string) => query(t) },
+  supabaseAdmin: {
+    from: (t: string) => query(t),
+    // start_lakehouse_statement: one step, so nothing comes between its count
+    // and its insert (measured on PostgreSQL 17: 8 sent together, 3 start).
+    rpc: async (name: string, a: Row) => {
+      if (db.missingFunction || db.missingTable)
+        return { data: null, error: { code: "PGRST202", message: `no function ${name}` } };
+      const since = Date.now() - Number(a.p_lost_after_seconds) * 1000;
+      const running = db.rows.filter(
+        (r) =>
+          r.user_id === a.p_user_id &&
+          r.status === "running" &&
+          Date.parse(String(r.heartbeat_at)) > since,
+      ).length;
+      if (running >= Number(a.p_max_running)) return { data: running, error: null };
+      const { error } = await query("lakehouse_statement_runs").insert({
+        id: a.p_id,
+        user_id: a.p_user_id,
+        sql: a.p_sql,
+        kind: a.p_kind,
+        status: "running",
+        worker: a.p_worker,
+        heartbeat_at: new Date().toISOString(),
+        limit_seconds: a.p_limit_seconds,
+      });
+      return { data: error ? null : -1, error };
+    },
+  },
 }));
 
 vi.mock("@/utils/notebookRuntime/config.server", () => ({
@@ -191,6 +219,7 @@ const until = async (ok: () => boolean, ms = 2000) => {
 beforeEach(() => {
   db.rows = [];
   db.missingTable = false;
+  db.missingFunction = false;
   db.calls = [];
   engine.calls = [];
   engine.takes = 0;
@@ -271,6 +300,26 @@ describe("a statement from the Query editor", () => {
     );
     expect(db.rows.filter((r) => r.id === id)).toHaveLength(1);
     expect(db.rows[0].user_id).toBe(USER);
+  });
+
+  it("of eight sent together, starts exactly as many as are allowed", async () => {
+    engine.takes = Infinity;
+    const sent = await Promise.allSettled(
+      Array.from({ length: 8 }, () =>
+        runs.startStatementRun(USER, newRunId(), "SELECT 1", { handbackMs: 5 }),
+      ),
+    );
+    expect(sent.filter((r) => r.status === "fulfilled")).toHaveLength(STATEMENT_MAX_LIVE_PER_USER);
+    expect(db.rows).toHaveLength(STATEMENT_MAX_LIVE_PER_USER);
+    for (const r of db.rows) await runs.cancelStatementRun(USER, String(r.id));
+    await until(() => runs.liveRunsHere() === 0);
+  });
+
+  it("counts for itself on a database one migration behind", async () => {
+    db.missingFunction = true;
+    const r = await runs.startStatementRun(USER, newRunId(), "SELECT 1");
+    expect(r.status).toBe("succeeded");
+    expect(db.calls).toContain("insert");
   });
 
   it(`lets one person run at most ${STATEMENT_MAX_LIVE_PER_USER} at once, counting only live ones`, async () => {

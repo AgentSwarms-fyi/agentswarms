@@ -52,6 +52,7 @@ import {
 } from "@/lib/serverRuntime";
 import type { CellOutputItem } from "@/lib/notebookOutput";
 import { CellOutputView } from "@/components/notebooks/CellOutput";
+import { useRuntimeAvailable } from "@/components/notebooks/useRuntimeAvailable";
 import { LibrariesCell, MissingLibraryHint } from "@/components/notebooks/LibrariesCell";
 import {
   DEFAULT_LIBRARIES,
@@ -173,7 +174,7 @@ function PyNotebookPage() {
   const loadedRef = useRef(false);
 
   // The server kernel is the only runtime. It starts lazily on first run.
-  const [runtimeEnabled, setRuntimeEnabled] = useState<boolean | null>(null);
+  const runtimeEnabled = useRuntimeAvailable();
   const [serverStatus, setServerStatus] = useState<ServerStatus>("idle");
   /** Where a starting kernel is: "Starting a sandbox", "Loading the kernel (12 s)". */
   const [startPhase, setStartPhase] = useState<string | null>(null);
@@ -195,14 +196,6 @@ function PyNotebookPage() {
       .eq("is_active", true)
       .order("name")
       .then(({ data }) => setConnections((data ?? []) as SqlConnectionChoice[]));
-  }, []);
-
-  useEffect(() => {
-    supabase
-      .from("notebook_runtime_settings")
-      .select("server_runtime_enabled")
-      .maybeSingle()
-      .then(({ data }) => setRuntimeEnabled(!!data?.server_runtime_enabled));
   }, []);
 
   // Tear the kernel down when leaving the notebook.

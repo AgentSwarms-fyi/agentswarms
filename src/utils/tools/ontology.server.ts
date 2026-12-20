@@ -126,6 +126,25 @@ export async function ontologyCatalogForCtx(
   return { count: loaded.length, text: parts.join("\n\n") };
 }
 
+/**
+ * What is wrong with a query, by field: "query.measures[0].metric: Required".
+ * Without the field a model cannot tell which of a dozen is meant; it repeated
+ * one refused query seven times.
+ */
+export function queryProblems(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): string {
+  const at = (path: readonly PropertyKey[]) =>
+    path.reduce<string>(
+      (s, k) => (typeof k === "number" ? `${s}[${k}]` : s ? `${s}.${String(k)}` : String(k)),
+      "",
+    ) || "query";
+  return issues
+    .slice(0, 4)
+    .map((i) => `${at(i.path)}: ${i.message.replace(/\.$/, "")}.`)
+    .join(" ");
+}
+
 export async function runOntologyTool(
   ctx: AgentToolContext,
   args: Record<string, unknown>,
@@ -148,7 +167,9 @@ export async function runOntologyTool(
       });
       if (!plan.success || plan.data.kind === "refuse") {
         return JSON.stringify({
-          error: `The query is not valid: ${plan.success ? "refused" : plan.error.issues[0]?.message}`,
+          error: plan.success
+            ? "The query is not valid: refused"
+            : `The query is not valid. ${queryProblems(plan.error.issues)} Correct it and send the whole query again.`,
         });
       }
       const ans = await runPlan(userId, l.access, l.opts, plan.data, {

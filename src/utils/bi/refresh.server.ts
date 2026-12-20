@@ -1819,7 +1819,13 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
     draining: isDraining,
   });
   try {
-    // Seat licensing first: pin the root admin, apply AGENTSWARMS_LICENSE_KEY
+    // The shared sample tables, before anybody opens a page that needs them.
+    await step(
+      "samples",
+      () => import("@/utils/data/sampleDatasets.server").then((m) => m.seedSamplesOnce()),
+      undefined,
+    );
+    // Seat licensing before the rest: pin the root admin, apply AGENTSWARMS_LICENSE_KEY
     // when it is newer than the stored key, put the fields GoTrue's hook reads
     // back to what the key says, and the weekly reminder to the admins.
     await step(

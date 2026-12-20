@@ -220,8 +220,8 @@ describe("the wiring", () => {
     );
     // The tool loop carries them too, and both streamed answers say when not.
     expect(chat).toContain("userMessages: providerMessages,");
-    expect(chat.split("...imagesHeader,").length - 1).toBe(2);
-    expect(chat).toContain('"Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent"');
+    expect(chat.split("...noteHeaders,").length - 1).toBe(2);
+    expect(chat).toMatch(/"Access-Control-Expose-Headers": "X-Trace-Id, X-Images-Not-Sent[,"]/);
   });
 
   it("gives every text-only adapter notes in place of images", () => {

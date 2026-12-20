@@ -131,7 +131,12 @@ function getServerSupabase(authToken?: string) {
   );
 }
 
-async function getUserIdFromRequest(request: Request): Promise<string | null | CallerCheckFailed> {
+/** A token was sent and it is not good: expired, revoked or not ours. */
+type CallerRefused = { refused: true };
+
+async function getUserIdFromRequest(
+  request: Request,
+): Promise<string | null | CallerCheckFailed | CallerRefused> {
   const auth = request.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return null;
   const token = auth.slice(7);
@@ -143,6 +148,10 @@ async function getUserIdFromRequest(request: Request): Promise<string | null | C
   // ungoverned on a token that is good.
   const failed = checkFailed(error);
   if (failed) return failed;
+  // Nor is a refused token "nobody". Testers saw an expired one answered with
+  // 503 "this agent's configuration could not be read": the turn went on with
+  // no user, and the agent was then read with the same expired token.
+  if (error) return { refused: true };
   return data?.claims?.sub ?? null;
 }
 
@@ -1139,6 +1148,14 @@ async function chatPost(request: Request): Promise<Response> {
     const caller = isInternalRun
       ? (body.internalUserId ?? null)
       : await getUserIdFromRequest(request);
+    if (caller !== null && typeof caller === "object" && "refused" in caller) {
+      return new Response(
+        JSON.stringify({
+          error: "Your session has ended. Sign in again, then send the message again.",
+        }),
+        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
     if (caller !== null && typeof caller === "object") {
       return new Response(JSON.stringify({ error: caller.checkFailed }), {
         status: 503,
@@ -2416,6 +2433,12 @@ async function chatPost(request: Request): Promise<Response> {
             askUser: offerAsk,
           },
         );
+        // With no tool left the loop does not run, and the model still has to
+        // know which of its switches have nothing behind them.
+        if (resolved.tools.length === 0 && resolved.inactive.length > 0)
+          effectiveSystemPrompt = [effectiveSystemPrompt, resolved.guidance]
+            .filter((s): s is string => Boolean(s && s.trim()))
+            .join("\n\n");
         if (resolved.tools.length > 0) {
           const toolEvents: ToolEvent[] = [];
           // Append the registry's source-routing guidance so the model
