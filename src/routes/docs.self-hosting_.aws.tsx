@@ -472,6 +472,37 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
         the model name.
       </P>
 
+      <H3 id="web-search">Web search with no key to buy</H3>
+      <P>
+        Agents search the web through Amazon Bedrock AgentCore by default, with the app&apos;s own
+        role: nothing to create, no key to store. AWS gives an organisation 5,000 searches a month
+        free, then charges $7 for 1,000.
+      </P>
+      <Table
+        headers={["web_search_region", "What happens"]}
+        rows={[
+          [
+            <C key="a">auto</C>,
+            "The default. On, in this deployment's region, where AWS offers it; off elsewhere",
+          ],
+          [
+            "A region",
+            "On, in that region: what people search for leaves this one, so decide that first",
+          ],
+          [<C key="o">off</C>, "Off"],
+        ]}
+      />
+      <P>
+        AWS offers it in N. Virginia, Ohio, Oregon, Ireland, Sydney and Tokyo (December 2026), and
+        not in London, Frankfurt, Mumbai or Singapore. Firecrawl and Tavily stay as alternatives
+        under{" "}
+        <DocLink to="/docs/integrations" hash="websearch">
+          Integrations → Web search
+        </DocLink>
+        . The <C>tiny</C> size does not have it: its containers cannot use the machine&apos;s AWS
+        role, on purpose, so connect Firecrawl or Tavily there.
+      </P>
+
       <H3 id="sso">Single sign-on</H3>
       <P>
         SAML is on, with a signing key made in AWS and kept in the app&apos;s secret. Nothing

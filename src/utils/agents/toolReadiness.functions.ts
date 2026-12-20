@@ -56,7 +56,7 @@ export const agentToolReadiness = createServerFn({ method: "POST" })
         id: "web_search",
         name: "Web search",
         needs:
-          "a search provider key (Firecrawl under Integrations, or a Brave, Tavily or SerpAPI key below). Without one it only looks up encyclopedia entries",
+          "a search provider key (Firecrawl or Tavily under Integrations, or a Brave, Tavily or SerpAPI key below). Without one it only looks up encyclopedia entries",
       });
     return { inactive };
   });

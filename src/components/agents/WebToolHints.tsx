@@ -15,16 +15,21 @@
 
 type WebTool = "web_search" | "web_browse";
 
-/** Under "Built-in Firecrawl": whose key a run uses, and what happens with none. */
+/** Under "This app's own": what a run uses, and what happens with nothing set up. */
 export function BuiltInWebToolHint({ tool, className }: { tool: WebTool; className: string }) {
-  return (
+  const where = <span className="font-medium text-foreground">Integrations → Web search</span>;
+  return tool === "web_search" ? (
     <p className={className}>
-      No key here. A run uses the Firecrawl key this server is set up with, or else the one the
-      person running the agent saved under{" "}
-      <span className="font-medium text-foreground">Integrations → Web search</span>. With neither,{" "}
-      {tool === "web_search"
-        ? "search answers from DuckDuckGo's instant answers: encyclopedia entries, not web results."
-        : "pages are read by the built-in reader, which does not run JavaScript."}
+      No key here. A run searches with what this app is set up with: Bedrock AgentCore on AWS, then
+      Firecrawl or Tavily, with the server&apos;s key or the one the person running the agent saved
+      under {where}. With none of them, search answers from DuckDuckGo&apos;s instant answers:
+      encyclopedia entries, not web results.
+    </p>
+  ) : (
+    <p className={className}>
+      No key here. Pages are read by the app&apos;s own reader, which does not run JavaScript, or by
+      Firecrawl where this server has a key for it or the person running the agent saved one under{" "}
+      {where}.
     </p>
   );
 }
@@ -33,7 +38,7 @@ export function BuiltInWebToolHint({ tool, className }: { tool: WebTool; classNa
 export function MissingWebToolKeyHint({ className }: { className: string }) {
   return (
     <p className={className}>
-      No key picked yet. Until one is, this tool runs as built-in Firecrawl.
+      No key picked yet. Until one is, this tool uses what the app is set up with.
     </p>
   );
 }

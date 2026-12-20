@@ -469,6 +469,58 @@ export const testFirecrawlKey = createServerFn({ method: "POST" })
     return testFirecrawlCore(apiKey);
   });
 
+export const testTavilyKey = createServerFn({ method: "POST" })
+  .validator((input: unknown) => FirecrawlTestSchema.parse(input))
+  .handler(async ({ data }): Promise<TestResult> => {
+    const auth = await validateAccessToken(data.access_token);
+    if (!auth.ok) return { ok: false, detail: auth.detail };
+    const limited = await integrationTestGate(auth.userId);
+    if (limited) return limited;
+    let apiKey: string;
+    try {
+      apiKey =
+        (await resolveTypedConfig(auth.userId, "tavily", "tavily", { api_key: data.api_key }))
+          .api_key ?? "";
+    } catch (e) {
+      return resolveFailure(e);
+    }
+    const { testTavilyCore } = await import("./integrations/testAdapters.server");
+    return testTavilyCore(apiKey);
+  });
+
+/**
+ * Whether this deployment searches the web through Bedrock AgentCore, and
+ * where; with `check`, one real search, to show that the app's role may.
+ */
+export const agentcoreSearchStatus = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({ access_token: z.string().min(1).max(10000), check: z.boolean().default(false) })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<{ region: string | null; test: TestResult | null }> => {
+    const auth = await validateAccessToken(data.access_token);
+    if (!auth.ok) return { region: null, test: { ok: false, detail: auth.detail } };
+    const { agentcoreSearch, agentcoreSearchRegion } =
+      await import("@/utils/tools/agentcoreSearch.server");
+    let region: string | null;
+    try {
+      region = agentcoreSearchRegion();
+    } catch (e) {
+      return { region: null, test: { ok: false, detail: (e as Error).message } };
+    }
+    if (!region || !data.check) return { region, test: null };
+    const limited = await integrationTestGate(auth.userId);
+    if (limited) return { region, test: limited };
+    const found = await agentcoreSearch("AWS Well-Architected Framework", 1, region);
+    return {
+      region,
+      test: found.ok
+        ? { ok: true, detail: "A search came back. Agents search with it now." }
+        : { ok: false, detail: found.error },
+    };
+  });
+
 // Live-test an LLM gateway with the same base URL + key the chat path will
 // use. The gateway was the only connector saved without a real roundtrip —
 // backwards, given that a misconfigured gateway can take EVERY routed LLM
@@ -683,7 +735,7 @@ const SaveIntegrationSchema = z.object({
 });
 
 /** Types that must have at most one row per user (per provider for llm_provider). */
-const SINGLETON_TYPES = new Set(["llm_gateway", "n8n", "firecrawl"]);
+const SINGLETON_TYPES = new Set(["llm_gateway", "n8n", "firecrawl", "tavily"]);
 
 /**
  * Non-secret facts about a save, for the audit trail. URLs are where traffic

@@ -44,6 +44,7 @@ locals {
     var.sandbox_env,
     { NOTEBOOK_APP_INTERNAL_URL = "http://${aws_lb.internal.dns_name}" },
     var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
+    var.web_search_region != "" ? { AGENTCORE_SEARCH_REGION = var.web_search_region } : {},
     var.extra_env,
   )
 
@@ -156,6 +157,22 @@ resource "aws_iam_role_policy" "bedrock" {
   name   = "bedrock"
   role   = aws_iam_role.instance.id
   policy = data.aws_iam_policy_document.bedrock.json
+}
+
+# Web search through Bedrock AgentCore (web_search_region). The tool is AWS's
+# own, so the account in its name is "aws".
+resource "aws_iam_role_policy" "web_search" {
+  count = var.web_search_region != "" ? 1 : 0
+  name  = "web-search"
+  role  = aws_iam_role.instance.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "bedrock-agentcore:InvokeWebSearch"
+      Resource = "arn:aws:bedrock-agentcore:${var.web_search_region}:aws:tool/web-search.v1"
+    }]
+  })
 }
 
 resource "aws_iam_role_policy_attachment" "extra" {

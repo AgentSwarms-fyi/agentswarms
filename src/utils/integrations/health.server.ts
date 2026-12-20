@@ -27,6 +27,7 @@ import {
   TESTABLE_INTEGRATION_PROVIDERS,
   runProviderTest,
   testFirecrawlCore,
+  testTavilyCore,
   testGatewayCore,
   testKubeflowCore,
   testMlflowCore,
@@ -92,6 +93,8 @@ async function runHealthTest(row: CandidateRow): Promise<TestResult> {
       });
     case "firecrawl":
       return testFirecrawlCore(cfg.api_key ?? "");
+    case "tavily":
+      return testTavilyCore(cfg.api_key ?? "");
     case "kubeflow":
       return testKubeflowCore({
         api_url: cfg.api_url ?? "",
@@ -186,7 +189,15 @@ export async function checkIntegrationHealth(
     .from("integrations")
     .select("id, user_id, type, provider, name, config")
     .eq("is_active", true)
-    .in("type", ["llm_provider", "llm_gateway", "n8n", "firecrawl", "mlflow", "kubeflow"]);
+    .in("type", [
+      "llm_provider",
+      "llm_gateway",
+      "n8n",
+      "firecrawl",
+      "tavily",
+      "mlflow",
+      "kubeflow",
+    ]);
   if (opts.onlyUserId) scan = scan.eq("user_id", opts.onlyUserId);
   const { data: rows, error } = await scan;
   if (error) {
@@ -263,6 +274,7 @@ const SWEEP_TYPES = [
   "llm_gateway",
   "n8n",
   "firecrawl",
+  "tavily",
   "notification",
   "mlflow",
   "kubeflow",

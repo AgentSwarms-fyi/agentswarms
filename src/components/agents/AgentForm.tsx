@@ -2794,7 +2794,7 @@ export function AgentForm({
                                         </SelectTrigger>
                                         <SelectContent>
                                           <SelectItem value="firecrawl_builtin">
-                                            Built-in Firecrawl
+                                            This app&apos;s own
                                           </SelectItem>
                                           <SelectItem value="firecrawl_custom">
                                             Firecrawl (custom API key)

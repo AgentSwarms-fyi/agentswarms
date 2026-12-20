@@ -3618,7 +3618,6 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "INTEGRATION_TEST_PER_MINUTE",
       "T01AB2CD3EF",
       "X-N8N-API-KEY",
-      "fc-…",
       "http://",
       "https://",
       "localhost",
@@ -6733,6 +6732,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ap-southeast-1",
       "app.<name>.internal",
       "app_env",
+      "auto",
       "aws/secretsmanager",
       "certificate_arn",
       "db.t4g.micro",
@@ -6762,6 +6762,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "medium",
       "monthly_budget_usd",
       "nat_instance_type",
+      "off",
       "pg_cron",
       "pgmq",
       "postgres",
@@ -6853,6 +6854,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "bedrock",
         "text": "Amazon Bedrock with no keys to store",
+        "level": 3
+      },
+      {
+        "id": "web-search",
+        "text": "Web search with no key to buy",
         "level": 3
       },
       {
@@ -7569,6 +7575,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".env",
       ".env.example",
       "ADMIN_EMAIL",
+      "AGENTCORE_SEARCH_REGION",
       "AGENTSWARMS_LICENSE_KEY",
       "AGENTSWARMS_REGISTRY",
       "AGENTSWARMS_VERSION",

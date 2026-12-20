@@ -144,8 +144,8 @@ function AgentsToolsPage() {
             </>,
             "Nothing, or a provider's key",
             <>
-              Live web search, through built-in Firecrawl, your own Firecrawl key, Brave Search,
-              SerpAPI or Tavily: see{" "}
+              Live web search, with what this app is set up with (Bedrock AgentCore on AWS,
+              Firecrawl or Tavily) or a provider of the agent&apos;s own: see{" "}
               <DocLink key="ws" to="/docs/agents/tools" hash="web-settings">
                 Web search and Web browser settings
               </DocLink>
@@ -310,19 +310,23 @@ function AgentsToolsPage() {
           {
             name: "Provider",
             required: true,
-            default: "Built-in Firecrawl",
+            default: "This app's own",
             body: (
               <>
-                For Web search: <strong>Built-in Firecrawl</strong>,{" "}
+                For Web search: <strong>This app&apos;s own</strong>,{" "}
                 <strong>Firecrawl (custom API key)</strong>, <strong>Brave Search</strong>,{" "}
-                <strong>SerpAPI</strong> or <strong>Tavily</strong>. For Web browser: built-in
-                Firecrawl, Firecrawl with your own key, or <strong>ScrapingBee</strong>, which
-                renders JavaScript. Built-in Firecrawl takes no key here: a run uses the Firecrawl
-                key the server is set up with, or else the one the person running the agent saved
-                under <strong>Integrations → Web search</strong>. Each person saves their own, so a
-                shared agent searches with the key of whoever is chatting (the owner, on a
-                schedule). With neither, search answers from DuckDuckGo&apos;s instant answers and
-                pages are read by the built-in reader.
+                <strong>SerpAPI</strong> or <strong>Tavily</strong>. For Web browser: this
+                app&apos;s own, Firecrawl with your own key, or <strong>ScrapingBee</strong>, which
+                renders JavaScript. The app&apos;s own takes no key here. It searches with Bedrock
+                AgentCore on an AWS deployment, then with Firecrawl or Tavily: the key the server is
+                set up with, or else the one the person running the agent saved under{" "}
+                <DocLink to="/docs/integrations" hash="websearch">
+                  Integrations → Web search
+                </DocLink>
+                . Each person saves their own, so a shared agent searches with the key of whoever is
+                chatting (the owner, on a schedule). With none of them, search answers from
+                DuckDuckGo&apos;s instant answers. Pages are read by Firecrawl where there is a key,
+                and by the app&apos;s own reader where there is not.
               </>
             ),
           },
@@ -331,12 +335,12 @@ function AgentsToolsPage() {
             required: false,
             body: (
               <>
-                Shown for every provider but built-in Firecrawl. Pick a secret holding the key, or
+                Shown for every provider but this app&apos;s own. Pick a secret holding the key, or
                 make one: it is sent only to that provider&apos;s own host (
                 <C>api.search.brave.com</C>, <C>api.tavily.com</C>, <C>serpapi.com</C>,{" "}
                 <C>api.firecrawl.dev</C>, <C>app.scrapingbee.com</C>), and a secret someone shared
-                with you works only if they allowed that host. Until a key is picked, the tool runs
-                as built-in Firecrawl, and the line under the field says so.
+                with you works only if they allowed that host. Until a key is picked, the tool uses
+                what the app is set up with, and the line under the field says so.
               </>
             ),
           },

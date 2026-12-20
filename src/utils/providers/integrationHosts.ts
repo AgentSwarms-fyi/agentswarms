@@ -26,6 +26,9 @@ export const PROVIDER_DEFAULT_BASE_URL: Readonly<Record<string, string>> = {
 /** Firecrawl's API: every request with its key goes here. */
 export const FIRECRAWL_API = "https://api.firecrawl.dev";
 
+/** Tavily's, likewise. */
+export const TAVILY_API = "https://api.tavily.com";
+
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /**
@@ -55,6 +58,8 @@ export function integrationHosts(
         return str(cfg.instance_url) ? [str(cfg.instance_url)] : undefined;
       case "firecrawl":
         return [FIRECRAWL_API];
+      case "tavily":
+        return [TAVILY_API];
       case "mlflow":
         return str(cfg.tracking_uri) ? [str(cfg.tracking_uri)] : undefined;
       case "kubeflow":

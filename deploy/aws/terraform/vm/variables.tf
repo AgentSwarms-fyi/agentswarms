@@ -152,6 +152,16 @@ variable "nat_instance_type" {
   default     = "t4g.nano"
 }
 
+variable "web_search_region" {
+  description = "Where agents' web searches go through Amazon Bedrock AgentCore, with the app's own role and no key: auto is this deployment's region where AWS offers it (us-east-1, us-east-2, us-west-2, eu-west-1, ap-southeast-2, ap-northeast-1) and off elsewhere; off; or a region to use, knowing that searches then leave this one. The first 5,000 searches a month are free, then $7 for 1,000."
+  type        = string
+  default     = "auto"
+  validation {
+    condition     = can(regex("^(auto|off|[a-z]{2}(-[a-z]+)+-[0-9])$", var.web_search_region))
+    error_message = "web_search_region is auto, off, or an AWS region such as eu-west-1."
+  }
+}
+
 variable "enable_bedrock" {
   description = "Let the app call Amazon Bedrock with its own role, over a private endpoint (about $15 a month for two zones in us-east-1): no access keys to store. Anyone who may add a Bedrock connection in the app then spends on this account. Check first that the account may call Bedrock (docs/deploy/AWS.md)."
   type        = bool

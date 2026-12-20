@@ -541,6 +541,30 @@ export async function testMlflowCore(cfg: {
 }
 
 /** Live-test a Firecrawl key with a cheap 1-result search. Fixed host — no SSRF surface. */
+export async function testTavilyCore(apiKey: string): Promise<TestResult> {
+  const key = clean(apiKey);
+  if (!key) return { ok: false, detail: "API key is required" };
+  try {
+    const r = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: key, query: "agentswarms connection test", max_results: 1 }),
+      signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
+    });
+    if (r.ok) return { ok: true, detail: "Tavily key is valid — web_search is ready." };
+    const t = await r.text().catch(() => "");
+    const detail =
+      r.status === 401 || r.status === 403
+        ? "Tavily rejected the API key (unauthorized). Check the key."
+        : r.status === 429 || r.status === 432 || r.status === 433
+          ? "Tavily took the key, but its plan has no searches left."
+          : `Tavily ${r.status}: ${t.slice(0, 200)}`;
+    return { ok: false, status: r.status, detail };
+  } catch (e) {
+    return { ok: false, detail: `Could not reach Tavily: ${(e as Error).message}` };
+  }
+}
+
 export async function testFirecrawlCore(apiKey: string): Promise<TestResult> {
   const key = clean(apiKey);
   if (!key) return { ok: false, detail: "API key is required" };

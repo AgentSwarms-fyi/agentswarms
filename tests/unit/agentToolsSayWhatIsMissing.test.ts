@@ -187,7 +187,7 @@ describe("web search with no provider key", () => {
     vi.unstubAllGlobals();
     expect(toolResultFailed(out)).toBe(true);
     expect(out).toMatch(/web search is not\s*configured/);
-    expect(out).toMatch(/Firecrawl under Integrations/);
+    expect(out).toMatch(/Firecrawl or Tavily key can be added under Integrations/);
   });
 });
 

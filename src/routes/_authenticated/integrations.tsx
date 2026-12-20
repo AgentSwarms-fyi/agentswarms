@@ -30,20 +30,19 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
-import { Globe, Check, X, Loader2, Bell } from "lucide-react";
+import { Check, X, Loader2, Bell } from "lucide-react";
 import {
   testN8nInstance,
-  testFirecrawlKey,
   testLlmGateway,
   testNotificationChannel,
   saveIntegration,
 } from "@/utils/integrations.functions";
 import { GatewayApiCard } from "@/components/gateway/GatewayApiCard";
 import { ProviderCredentialsPanel } from "@/components/integrations/ProviderCredentialsPanel";
+import { WebSearchCards } from "@/components/integrations/WebSearchCards";
 import { recordOf, textOf } from "@/lib/jsonRecord";
 import { SecretSelect } from "@/components/secrets/SecretSelect";
 import { savedSecretField, suggestSecretName } from "@/lib/secretRefs";
-import { FIRECRAWL_API } from "@/utils/providers/integrationHosts";
 
 /**
  * The tabs a link may open (`/integrations?tab=apps`): a tutorial or a What's
@@ -142,12 +141,6 @@ function IntegrationsPage() {
     detail: string;
     workflowCount?: number;
   } | null>(null);
-  const [firecrawlKey, setFirecrawlKey] = useState("");
-  const [firecrawlHasKey, setFirecrawlHasKey] = useState(false);
-  const [firecrawlTesting, setFirecrawlTesting] = useState(false);
-  const [firecrawlStatus, setFirecrawlStatus] = useState<{ ok: boolean; detail: string } | null>(
-    null,
-  );
   // Notification channels: per-kind URL drafts + test state.
   const [notifUrls, setNotifUrls] = useState<Record<string, string>>({});
   const [notifTesting, setNotifTesting] = useState<string | null>(null);
@@ -206,10 +199,6 @@ function IntegrationsPage() {
       setN8nHasToken(token.stored);
       setN8nAuthType(textOf(c.auth_type) || "header");
     }
-    const fc = merged.find((i) => i.type === "firecrawl");
-    const fcKey = savedSecretField(fc?.config, "api_key");
-    setFirecrawlKey(fcKey.ref);
-    setFirecrawlHasKey(fcKey.stored);
     // Each channel's webhook: a picked secret shows; one saved directly is
     // kept, out of sight, until a secret replaces it.
     setNotifUrls(
@@ -406,58 +395,6 @@ function IntegrationsPage() {
     } else {
       toast.error(`Could not connect to n8n: ${testResult.detail}`);
     }
-    loadIntegrations();
-  }
-
-  async function saveFirecrawl() {
-    const session = (await supabase.auth.getSession()).data.session;
-    if (!session) {
-      toast.error("Please sign in again before saving Firecrawl");
-      return;
-    }
-    const existing = integrations.find((i) => i.type === "firecrawl");
-    const key = firecrawlKey.trim();
-    // No new key + already connected ⇒ nothing to do (key is write-only).
-    if (!key && !existing) {
-      toast.error("Pick the secret holding your Firecrawl API key first");
-      return;
-    }
-    setFirecrawlTesting(true);
-    setFirecrawlStatus(null);
-    // Only live-test when a new key was entered (we can't read the stored one back).
-    const testResult: { ok: boolean; detail: string } = key
-      ? await testFirecrawlKey({ data: { access_token: session.access_token, api_key: key } })
-      : { ok: true, detail: "Kept the saved key." };
-    setFirecrawlStatus(testResult);
-    if (key && !testResult.ok) {
-      setFirecrawlTesting(false);
-      toast.error(`Firecrawl: ${testResult.detail}`);
-      return;
-    }
-    // api_key is encrypted server-side; a blank key on an existing row keeps
-    // the previously-saved key.
-    const fcSave = await saveIntegration({
-      data: {
-        access_token: session.access_token,
-        id: existing?.id,
-        type: "firecrawl",
-        provider: "firecrawl",
-        name: "Firecrawl",
-        config: {
-          api_key: key,
-          last_test_status: testResult.ok ? "success" : "error",
-          last_test_detail: testResult.detail,
-          last_tested_at: new Date().toISOString(),
-        },
-        is_active: true,
-      },
-    });
-    setFirecrawlTesting(false);
-    if (!fcSave.ok) {
-      toast.error(`Could not save Firecrawl: ${fcSave.error}`);
-      return;
-    }
-    toast.success("Firecrawl connected — web_search and web_browse are ready.");
     loadIntegrations();
   }
 
@@ -806,101 +743,11 @@ function IntegrationsPage() {
             </TabsContent>
 
             <TabsContent value="websearch" className="space-y-4">
-              <Card className="border-border/50 max-w-lg">
-                <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-md bg-muted flex items-center justify-center shrink-0">
-                      <Globe className="h-4 w-4 text-primary" />
-                    </div>
-                    <CardTitle>Firecrawl (web search &amp; browsing)</CardTitle>
-                  </div>
-                  {/* R668: the key is the saver's own integration row (RLS
-                    auth.uid() = user_id; registry.server.ts reads it for the
-                    run's user). This said "every agent on this instance". */}
-                  <CardDescription>
-                    Powers the <code>web_search</code> and <code>web_browse</code> tools for agents
-                    running as you. Everyone on this instance sets their own. Get a key at{" "}
-                    <a
-                      href="https://firecrawl.dev"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2"
-                    >
-                      firecrawl.dev
-                    </a>
-                    .
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="rounded-md border border-border/60 bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                    Without a key, <code>web_search</code> falls back to DuckDuckGo&apos;s instant
-                    answers (no ranked results) and <code>web_browse</code> to a built-in reader
-                    that cannot run JavaScript. A per-agent key in the agent editor, then the{" "}
-                    <code>FIRECRAWL_API_KEY</code> env var, come before this one.
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="firecrawl-api-key">Firecrawl API key</Label>
-                    <SecretSelect
-                      id="firecrawl-api-key"
-                      value={firecrawlKey}
-                      onChange={setFirecrawlKey}
-                      storedKey={firecrawlHasKey}
-                      destination={FIRECRAWL_API}
-                      suggestedName="FIRECRAWL_API_KEY"
-                      purpose="For Firecrawl web search and browsing."
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      A secret holding your <code>fc-…</code> key, sent only to Firecrawl. Its value
-                      stays encrypted in Secrets and is never shown.
-                    </p>
-                  </div>
-                  {firecrawlStatus && (
-                    <div
-                      className={`rounded-md border p-2.5 ${firecrawlStatus.ok ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/10"}`}
-                    >
-                      <p
-                        className={`text-xs font-semibold flex items-center gap-1.5 ${firecrawlStatus.ok ? "text-primary" : "text-destructive"}`}
-                      >
-                        {firecrawlStatus.ok ? (
-                          <Check className="h-3 w-3" />
-                        ) : (
-                          <X className="h-3 w-3" />
-                        )}
-                        {firecrawlStatus.ok ? "Connected" : "Connection failed"}
-                      </p>
-                      <p
-                        className={`text-xs mt-0.5 ${firecrawlStatus.ok ? "text-muted-foreground" : "text-destructive/90 font-mono break-words"}`}
-                      >
-                        {firecrawlStatus.detail}
-                      </p>
-                    </div>
-                  )}
-                  {integrations.find((i) => i.type === "firecrawl" && i.is_active) &&
-                    !firecrawlStatus &&
-                    (healthErrorFor((i) => i.type === "firecrawl") ? (
-                      <Badge
-                        variant="outline"
-                        className="w-fit text-warning border-warning/40"
-                        title={healthErrorFor((i) => i.type === "firecrawl") ?? undefined}
-                      >
-                        <X className="h-3 w-3 mr-1" /> Connected — key failing health checks
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="w-fit text-primary border-primary/30">
-                        <Check className="h-3 w-3 mr-1" /> Currently connected
-                      </Badge>
-                    ))}
-                  <Button onClick={saveFirecrawl} disabled={firecrawlTesting}>
-                    {firecrawlTesting ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> Validating…
-                      </>
-                    ) : (
-                      "Validate & Save"
-                    )}
-                  </Button>
-                </CardContent>
-              </Card>
+              <WebSearchCards
+                integrations={integrations}
+                healthOf={(type) => healthErrorFor((i) => i.type === type)}
+                onSaved={loadIntegrations}
+              />
             </TabsContent>
 
             <TabsContent value="notifications" className="space-y-4">

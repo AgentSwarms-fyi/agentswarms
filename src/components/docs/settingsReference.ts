@@ -2083,6 +2083,21 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "AGENTCORE_SEARCH_REGION",
+                "line": "AGENTCORE_SEARCH_REGION=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "WEB SEARCH THROUGH AMAZON BEDROCK AGENTCORE, with the role this app runs as and no key to store. Name the AWS region to search in and it becomes the default for agents' web_search, before Firecrawl and Tavily; empty is off. AWS offers it in us-east-1, us-east-2, us-west-2, eu-west-1, ap-southeast-2 and ap-northeast-1 (December 2026): from anywhere else, what people search for leaves their region, which is why it is yours to say. The role needs bedrock-agentcore:InvokeWebSearch. AWS charges for each search past the free ones of the month. The AWS deploys set it with web_search_region."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "CONNECTOR_MAX_RETRIES",
                 "line": "CONNECTOR_MAX_RETRIES=\"\"",
                 "note": "2 (max 5; 0 disables)"

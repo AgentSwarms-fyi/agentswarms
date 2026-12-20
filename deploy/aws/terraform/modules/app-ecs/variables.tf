@@ -218,6 +218,12 @@ variable "redeploy" {
   default     = ""
 }
 
+variable "web_search_region" {
+  description = "Where the app searches the web through Bedrock AgentCore; empty for not at all (modules/web-search)."
+  type        = string
+  default     = ""
+}
+
 variable "enable_bedrock" {
   description = "Let the app's role invoke Bedrock models, and tell the app it may (BEDROCK_USE_APP_ROLE)."
   type        = bool

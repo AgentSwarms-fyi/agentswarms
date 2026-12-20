@@ -402,10 +402,48 @@ function IntegrationsDoc() {
 
       <H2 id="websearch">Web search &amp; browsing</H2>
       <P>
-        The <strong>Web search</strong> tab holds your Firecrawl key, which powers the{" "}
-        <C>web_search</C> and <C>web_browse</C> tools for agents running as you. It is yours alone:
-        everyone on the instance sets their own, and an operator who wants one key for everybody
-        sets <C>FIRECRAWL_API_KEY</C> instead.
+        The <strong>Web search</strong> tab is what agents search the web with when they have no
+        provider of their own. They use the first of these that is set up, and the next one if it
+        fails:
+      </P>
+      <Table
+        headers={["Provider", "Whose it is", "What it does"]}
+        rows={[
+          [
+            <strong key="a">Amazon Bedrock AgentCore</strong>,
+            "The deployment's: on for everyone",
+            <>
+              Searches with the app&apos;s own AWS role, so there is no key to buy or to store. The
+              default on an AWS deployment where AWS offers it; see{" "}
+              <DocLink key="aws" to="/docs/self-hosting/aws" hash="web-search">
+                the AWS guide
+              </DocLink>
+              . <strong>Try a search</strong> shows whether the role may.
+            </>,
+          ],
+          [
+            <strong key="b">Firecrawl</strong>,
+            "Yours, or the server's",
+            "Searches, and reads pages that need JavaScript.",
+          ],
+          [
+            <strong key="c">Tavily</strong>,
+            "Yours",
+            "Searches. Pages are read by the app's own reader.",
+          ],
+        ]}
+      />
+      <P>
+        <strong>Search with Firecrawl first</strong>, or with Tavily, moves it ahead of the others
+        for agents running as you. Only one can be first. AgentCore has no service that reads one
+        page, so <C>web_browse</C> uses Firecrawl where there is a key, and the app&apos;s own
+        reader where there is not.
+      </P>
+      <P>
+        Your Firecrawl key powers the <C>web_search</C> and <C>web_browse</C> tools for agents
+        running as you. It is yours alone: everyone on the instance sets their own, and an operator
+        who wants one key for everybody sets <C>FIRECRAWL_API_KEY</C> instead. A Tavily key is yours
+        in the same way.
       </P>
       <Callout kind="info" title="It works with no key at all">
         <C>web_browse</C> falls back to a <strong>built-in fetcher</strong>: it requests the page,
@@ -423,7 +461,7 @@ function IntegrationsDoc() {
         that web search is not set up, so it says that rather than &ldquo;nothing found&rdquo;. A
         key is what turns it into real search.
       </Callout>
-      <P>The same setting can come from three places, in this order:</P>
+      <P>A Firecrawl key can come from three places, in this order:</P>
       <Table
         headers={["Source", "Scope", "Wins over"]}
         rows={[
@@ -433,15 +471,15 @@ function IntegrationsDoc() {
         ]}
       />
       <P>
-        The <strong>Firecrawl API key</strong> field picks a secret that holds your <C>fc-…</C> key
-        (the picker can create one); its value stays encrypted in Secrets, is sent only to
-        Firecrawl, and is never shown. <strong>Validate &amp; Save</strong> tests a newly picked key
-        against Firecrawl first, so a wrong one fails here instead of silently degrading your
-        agents&apos; search to DuckDuckGo. Saving with no new pick keeps the key already saved.
+        Each key field picks a secret that holds the key (the picker can create one); its value
+        stays encrypted in Secrets, is sent only to that provider, and is never shown.{" "}
+        <strong>Validate &amp; Save</strong> tests a newly picked key with the provider first, so a
+        wrong one fails here and not in an agent&apos;s answer. Saving with no new pick keeps the
+        key already saved.
       </P>
       <P>
-        Agents can also use Brave, SerpAPI, Tavily or ScrapingBee instead — those are chosen
-        per-agent on the Tools tab, not here. See{" "}
+        One agent can use a provider of its own instead: Brave, SerpAPI, Tavily, Firecrawl or
+        ScrapingBee, with its own key, chosen on its Tools tab and not here. See{" "}
         <DocLink to="/docs/agents/tools" hash="tools">
           the tool reference
         </DocLink>

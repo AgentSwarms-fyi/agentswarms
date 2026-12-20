@@ -285,8 +285,9 @@ export async function runKbGraphSearch(
   });
 }
 
-// web_search — Firecrawl when FIRECRAWL_API_KEY is configured (via the
-// Firecrawl connector); falls back to DuckDuckGo Instant Answer otherwise.
+// web_search: the agent's own provider, else the app's (defaultWebSearch):
+// Bedrock AgentCore on AWS, Firecrawl, Tavily; with none of them, DuckDuckGo's
+// instant answers, which say what they are.
 // ============================================================================
 export const webSearchTool: ToolDef = {
   type: "function",
@@ -378,7 +379,7 @@ async function firecrawlSearch(
 export const WEB_SEARCH_NOT_SET_UP =
   "Web search is not set up on this app: it has no search provider key. The built-in lookup only " +
   "knows encyclopedia entries and has none for this. Tell the user that web search is not " +
-  "configured, and that an administrator can connect Firecrawl under Integrations, or this agent " +
+  "configured, and that a Firecrawl or Tavily key can be added under Integrations, or this agent " +
   "can be given a Brave, Tavily or SerpAPI key in its settings under Tools. Do not answer from " +
   "memory as if it had been looked up.";
 
@@ -783,29 +784,32 @@ async function serpapiSearch(query: string, limit: number, key: string): Promise
 }
 
 /**
- * Resolve a Firecrawl API key for this user from the Integrations page
- * (an `integrations` row of type `firecrawl`, api_key encrypted at rest).
- * The workspace-wide FIRECRAWL_API_KEY env var still takes precedence; this is
- * the UI alternative for when it isn't set. Best-effort — never throws.
+ * A web search provider this person connected under Integrations: its key
+ * (encrypted at rest), and whether they asked for it to be used first.
+ * Best-effort: never throws, and an unreadable one is as good as none.
  */
-async function loadFirecrawlIntegrationKey(ctx: AgentToolContext): Promise<string | null> {
+async function savedSearchProvider(
+  ctx: AgentToolContext,
+  type: "firecrawl" | "tavily",
+): Promise<{ key: string; first: boolean } | null> {
   try {
     const { data } = await ownedBy(
       ctx,
       ctx.sb
         .from("integrations")
         .select("config, is_active")
-        .eq("type", "firecrawl")
+        .eq("type", type)
         .eq("is_active", true),
     ).maybeSingle();
     if (!data?.is_active) return null;
     const cfg = (await resolveIntegrationConfig(
       ctx.userId,
-      "firecrawl",
+      type,
       (data.config || {}) as Record<string, unknown>,
-      { sendTo: integrationHosts("firecrawl") },
-    )) as { api_key?: string };
-    return (cfg.api_key || "").trim() || null;
+      { sendTo: integrationHosts(type) },
+    )) as { api_key?: string; use_first?: unknown };
+    const key = (cfg.api_key || "").trim();
+    return key ? { key, first: cfg.use_first === true } : null;
   } catch {
     return null;
   }
@@ -819,7 +823,7 @@ async function resolveFirecrawlKey(
   const custom = (customKey || "").trim();
   if (custom) return custom;
   if (process.env.FIRECRAWL_API_KEY) return process.env.FIRECRAWL_API_KEY;
-  return (await loadFirecrawlIntegrationKey(ctx)) || undefined;
+  return (await savedSearchProvider(ctx, "firecrawl"))?.key;
 }
 
 /**
@@ -852,7 +856,80 @@ export async function webSearchIsSetUp(
 ): Promise<boolean> {
   // An agent with a provider of its own carries its own key.
   if (provider && provider !== "firecrawl_builtin") return true;
-  return Boolean(await resolveFirecrawlKey(ctx));
+  if (process.env.AGENTCORE_SEARCH_REGION?.trim()) return true;
+  if (await resolveFirecrawlKey(ctx)) return true;
+  return Boolean(await savedSearchProvider(ctx, "tavily"));
+}
+
+/**
+ * The search an agent makes when it names no provider of its own.
+ *
+ * On an AWS deployment Bedrock AgentCore comes first: it needs no key and is
+ * paid with the rest of the install (agentcoreSearch.server.ts). Firecrawl and
+ * Tavily follow, each with the server's key or the one this person saved under
+ * Integrations, and either goes first for a person who said so there. One that
+ * fails hands over to the next; when all that are set up fail, what the first
+ * one said is the answer, since the encyclopedia lookup would read as a result.
+ */
+async function defaultWebSearch(ctx: AgentToolContext, q: string, limit: number): Promise<string> {
+  const [firecrawl, tavily] = await Promise.all([
+    savedSearchProvider(ctx, "firecrawl"),
+    savedSearchProvider(ctx, "tavily"),
+  ]);
+  const ways: { first: boolean; search: () => Promise<{ out: string; failed: boolean } | null> }[] =
+    [];
+  if (process.env.AGENTCORE_SEARCH_REGION?.trim()) {
+    ways.push({
+      first: false,
+      search: async () => {
+        const found = await (async () => {
+          try {
+            const { agentcoreSearch, agentcoreSearchRegion } =
+              await import("./agentcoreSearch.server");
+            return await agentcoreSearch(q, limit, agentcoreSearchRegion()!);
+          } catch (e) {
+            return { ok: false as const, error: (e as Error).message };
+          }
+        })();
+        if (!found.ok) console.warn(`[web_search] ${found.error}`);
+        return {
+          failed: !found.ok,
+          out: JSON.stringify(
+            found.ok
+              ? { provider: "bedrock-agentcore", query: q, results: found.results }
+              : { provider: "bedrock-agentcore", error: found.error },
+          ),
+        };
+      },
+    });
+  }
+  const fcKey = process.env.FIRECRAWL_API_KEY || firecrawl?.key;
+  if (fcKey) {
+    ways.push({
+      first: firecrawl?.first === true,
+      search: async () => {
+        const out = await firecrawlSearch(q, limit, fcKey);
+        return out ? { out, failed: false } : null;
+      },
+    });
+  }
+  if (tavily) {
+    ways.push({
+      first: tavily.first,
+      search: async () => {
+        const out = await tavilySearch(q, limit, tavily.key);
+        return { out, failed: "error" in (JSON.parse(out) as object) };
+      },
+    });
+  }
+  ways.sort((a, b) => Number(b.first) - Number(a.first));
+  let refused: string | null = null;
+  for (const way of ways) {
+    const tried = await way.search();
+    if (tried && !tried.failed) return tried.out;
+    refused ??= tried?.out ?? null;
+  }
+  return refused ?? duckDuckGoSearch(q);
 }
 
 export async function runWebSearch(
@@ -872,12 +949,13 @@ export async function runWebSearch(
   if (provider === "tavily" && key) return tavilySearch(q, limit, key);
   if (provider === "serpapi" && key) return serpapiSearch(q, limit, key);
 
-  // Firecrawl: per-agent custom key when provider=firecrawl_custom, else the
-  // workspace-wide FIRECRAWL_API_KEY, else the user's Firecrawl integration.
-  const fcKey = await resolveFirecrawlKey(ctx, provider === "firecrawl_custom" ? key : undefined);
-  const fc = await firecrawlSearch(q, limit, fcKey);
-  if (fc) return fc;
-  return duckDuckGoSearch(q);
+  // Firecrawl with a key of this agent's own. Everything else, a provider
+  // picked with no key included, is the app's own choice.
+  if (provider === "firecrawl_custom" && key) {
+    const fc = await firecrawlSearch(q, limit, key);
+    if (fc) return fc;
+  }
+  return defaultWebSearch(ctx, q, limit);
 }
 
 /**

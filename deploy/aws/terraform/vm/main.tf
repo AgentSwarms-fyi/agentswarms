@@ -26,6 +26,12 @@ locals {
 }
 
 # Warns at plan time when the account's quota is too small for the size.
+module "web_search" {
+  source = "../modules/web-search"
+  choice = var.web_search_region
+  region = var.region
+}
+
 module "preflight" {
   source = "../modules/preflight"
   region = var.region
@@ -192,6 +198,7 @@ module "app" {
   extra_app_policy_arns = var.app_policy_arns
   external_secrets      = var.external_secrets
   enable_bedrock        = var.enable_bedrock
+  web_search_region     = module.web_search.region
   instance_type         = coalesce(var.instance_type, local.tier.vm.instance_type)
   instances             = { min = local.tier.vm.min, max = local.tier.vm.max, desired = local.tier.vm.desired }
   tags                  = local.tags

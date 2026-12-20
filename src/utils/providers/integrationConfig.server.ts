@@ -23,6 +23,7 @@ const SECRET_FIELDS: Record<string, string[]> = {
   llm_gateway: ["api_key"],
   n8n: ["webhook_token"],
   firecrawl: ["api_key"],
+  tavily: ["api_key"],
   // An MLflow tracking server (R534): a bearer token, or a password with a
   // username (MLflow's basic auth). The tracking URL is not a secret.
   mlflow: ["token", "password"],
@@ -43,6 +44,7 @@ const SHAREABLE_FIELDS: Record<string, string[]> = {
   llm_gateway: ["api_key"],
   n8n: ["webhook_token"],
   firecrawl: ["api_key"],
+  tavily: ["api_key"],
   mlflow: ["token", "password"],
   kubeflow: ["token"],
 };

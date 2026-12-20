@@ -323,7 +323,8 @@ export const API_KEY_CATEGORIES: ApiKeyCategory[] = [
   {
     id: "integrations",
     label: "Service integrations",
-    description: "Keys for an upstream LLM gateway, Firecrawl, n8n and notification webhooks.",
+    description:
+      "Keys for an upstream LLM gateway, Firecrawl, Tavily, n8n and notification webhooks.",
     icon: Puzzle,
     route: "/integrations",
     group: "stored",
@@ -331,7 +332,11 @@ export const API_KEY_CATEGORIES: ApiKeyCategory[] = [
       {
         table: "integrations",
         filters: [
-          { column: "type", op: "in", value: ["llm_gateway", "n8n", "firecrawl", "notification"] },
+          {
+            column: "type",
+            op: "in",
+            value: ["llm_gateway", "n8n", "firecrawl", "tavily", "notification"],
+          },
         ],
       },
       // An agent's own n8n webhook: a capability URL into your n8n. The form

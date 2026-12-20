@@ -42,6 +42,12 @@ data "http" "rds_ca" {
 }
 
 # Warns at plan time when the account's quota is too small for the size.
+module "web_search" {
+  source = "../modules/web-search"
+  choice = var.web_search_region
+  region = var.region
+}
+
 module "preflight" {
   source = "../modules/preflight"
   region = var.region
@@ -414,6 +420,10 @@ locals {
               "arn:aws:bedrock:*::foundation-model/*",
               "arn:aws:bedrock:${var.region}:*:inference-profile/*",
             ]
+            }] : [], module.web_search.region != "" ? [{
+            Effect   = "Allow"
+            Action   = ["bedrock-agentcore:InvokeWebSearch"]
+            Resource = ["arn:aws:bedrock-agentcore:${module.web_search.region}:aws:tool/web-search.v1"]
         }] : [])
       })
     }
@@ -689,7 +699,7 @@ resource "helm_release" "agentswarms" {
     extraEnv = merge(local.tier.app_env, var.app_env, {
       TRUSTED_PROXY_HOPS     = var.domain_name == null ? "2" : "1"
       EARLY_HEADERS_AFTER_MS = var.domain_name == null ? "45000" : ""
-    }, var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {})
+    }, var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {}, module.web_search.region != "" ? { AGENTCORE_SEARCH_REGION = module.web_search.region } : {})
   })]
   depends_on = [
     helm_release.load_balancer_controller,

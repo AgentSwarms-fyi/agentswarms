@@ -292,6 +292,32 @@ profile need the profile's id (`us.anthropic…`, `apac.anthropic…`) as the mo
 name, and an organisation's policies may refuse the other regions. Without it,
 Bedrock works with an IAM user's access keys, as on any other install.
 
+### Web search, with no key to buy
+
+Agents search the web through Amazon Bedrock AgentCore by default, with the
+app's own role. There is nothing to create and no key to store. AWS gives an
+organisation 5,000 searches a month free, then charges $7 for 1,000.
+
+| `web_search_region` | What happens                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `auto` (default)    | On, in this deployment's region, where AWS offers it; off elsewhere |
+| a region            | On, in that region: what people search for leaves this one          |
+| `off`               | Off                                                                 |
+
+AWS offers it in `us-east-1`, `us-east-2`, `us-west-2`, `eu-west-1`,
+`ap-southeast-2` and `ap-northeast-1` (December 2026), and not in London,
+Frankfurt, Mumbai or Singapore. From those, name the region to use, for example
+`web_search_region = "eu-west-1"`, once you have decided that searches may go
+there. The role may call that one action in that one region, nothing more.
+
+Firecrawl and Tavily stay as alternatives: each person can connect one under
+**Integrations → Web search** and put it first, and an agent uses it when
+AgentCore fails. Reading a page is not part of AgentCore's search: the app's own
+reader does it, or Firecrawl where there is a key.
+
+The `tiny` size does not have it. Its containers cannot use the machine's AWS
+role, on purpose; connect Firecrawl or Tavily there.
+
 ### Single sign-on
 
 GoTrue's SAML is on, with a signing key the secrets Lambda makes once and keeps in

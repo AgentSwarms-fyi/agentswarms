@@ -31,6 +31,12 @@ development branch and may be ahead of the latest tag.
   quarterly Well-Architected review as a checklist to copy. The limits are
   still on it, with one more: an ended session can open stored files until its
   token expires.
+- **Web search with no key, on AWS.** Agents on the ECS, VM and EKS deployments
+  search through Amazon Bedrock AgentCore with the app's own role, where AWS
+  offers it in the deployment's region; `web_search_region` names another, or
+  turns it off (`AGENTCORE_SEARCH_REGION` on other installs). Tavily joins
+  Firecrawl under Integrations → Web search, and either can be put first
+  (migration `20270108000000_tavily_integration.sql`).
 - **Amazon Bedrock without stored keys.** `enable_bedrock` on the AWS deploys lets
   the app call Bedrock with its own role over a private endpoint
   (`BEDROCK_USE_APP_ROLE` elsewhere); the integration then takes a region alone.

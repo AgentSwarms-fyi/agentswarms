@@ -41,13 +41,14 @@ describe("the hints", () => {
     expect(search).toContain("Integrations → Web search");
     expect(search).toContain("the person running the agent");
     expect(search).toContain("DuckDuckGo");
+    expect(search).toContain("Bedrock AgentCore on AWS, then Firecrawl or Tavily");
     const browse = renderToStaticMarkup(
       createElement(BuiltInWebToolHint, { tool: "web_browse", className: "x" }),
     );
     expect(browse).toContain("does not run JavaScript");
     expect(
       renderToStaticMarkup(createElement(MissingWebToolKeyHint, { className: "x" })),
-    ).toContain("runs as built-in Firecrawl");
+    ).toContain("uses what the app is set up with");
     for (const file of [
       "src/components/agents/AgentForm.tsx",
       "src/components/swarms/NodeInspector.tsx",
