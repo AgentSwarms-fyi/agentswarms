@@ -111,6 +111,12 @@ step "1. PostgreSQL 17 + pgvector; the admin is not a superuser (BYPASSRLS: $BYP
     printf 'subjectAltName=DNS:rdslike-db\n' >san.cnf &&
     openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile san.cnf -out server.crt
 ) >/dev/null 2>&1 || fail "making the certificates"
+# The containers read them as users of their own: the database's start-up as
+# postgres, storage-api as node. On Linux mktemp -d makes a folder only its
+# owner may enter, and openssl a key only its owner may read; Docker Desktop
+# on Windows enforces neither, so this passed there and failed in CI. The key
+# is made for this run and goes with it.
+chmod 0755 "$TLS" && chmod 0644 "$TLS"/server.key "$TLS"/ca.pem "$TLS"/server.crt
 # Its data in memory: it lives as long as this run, and a slow disk made the
 # migrations take longer than everything else here together.
 docker run -d --name rdslike-db --network $NET --tmpfs /var/lib/postgresql/data \

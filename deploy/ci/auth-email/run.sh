@@ -62,6 +62,8 @@ expect_in() { # what, address
 step "the app's handler, PostgreSQL and GoTrue"
 npx esbuild deploy/ci/auth-email/server.ts --bundle --platform=node --format=cjs \
   --define:import.meta.env='{}' --log-level=error --outfile="$OUT_HOST/server.cjs" || exit 1
+# The image runs as a user of its own, and on Linux mktemp -d lets in only its owner.
+chmod 0755 "$OUT" && chmod 0644 "$OUT/server.cjs"
 # In memory: nothing of it is kept, and GoTrue gives up on a slow disk.
 docker run -d --name aemail-db --network $NET --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD="$DB_PW" "$PG" >/dev/null
 docker run -d --name aemail-app --network $NET -p 127.0.0.1:3489:8090 -v "$OUT_HOST:/h:ro" \
