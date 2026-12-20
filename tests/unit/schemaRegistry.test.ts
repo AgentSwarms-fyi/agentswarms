@@ -349,7 +349,12 @@ describe("drift a target logs, and an empty batch", () => {
 
 // ── The Python itself, run where it runs ────────────────────────────────────
 
-const RUNNER = pythonRunner("import google.protobuf, jsonschema");
+// What the helpers call, not just the packages' names: GitHub's machines have a
+// protobuf from before GetMessageClass and no httpx, so a check on the package
+// alone ran these there and failed on the machine, not on the code.
+const RUNNER = pythonRunner(
+  "import jsonschema, httpx; from google.protobuf.message_factory import GetMessageClass",
+);
 
 /** The helpers, a fake registry answering from a dict, and `body` after them. */
 function program(body: string): string {
