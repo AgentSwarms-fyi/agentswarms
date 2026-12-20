@@ -169,6 +169,18 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The dashboard no longer shows raw server or database errors.** A health chip
+  that could not be read had the database's own message as its tooltip
+  (`relation "public.data_incidents" does not exist`, `permission denied for table
+  sql_models`, `Failed to fetch`), and the Spend & usage panel showed whatever the
+  server threw: a database timeout, the auth client's text in brackets, or the
+  browser's network error. Both now say what happened in plain words ("This feature
+  is not set up on this server yet", "Could not reach the server", "Spend & usage
+  could not be loaded just now"); the raw error goes to the console or the server
+  log. The server's own worded refusals are shown as before. "Could not check who
+  you are just now" no longer carries the auth client's text in brackets anywhere.
+  New `src/lib/userError.ts` turns an error into words for a person, for the other
+  pages to use next.
 - **A read-only warehouse query can no longer write through a function.** The guard in
   front of a warehouse reads words, and a plain `SELECT` can still change things through
   what it calls. On PostgreSQL, `SELECT purge_orders()` ran a function that deleted

@@ -35,15 +35,25 @@ export function isCallerRefusal(error: unknown): boolean {
   return typeof error.status === "number" && REFUSED.has(error.status);
 }
 
+/** What a person is told when the check itself failed. */
+export const CALLER_CHECK_FAILED =
+  "Could not check who you are just now. Nothing was done; try again in a moment.";
+
 /**
  * The message for a lookup that found no caller: `refused` - the message the
  * call site has always used - when the token was refused, and a sentence that
  * says the check itself failed when it did.
+ *
+ * The sentence used to carry the auth client's own text in brackets ("(fetch
+ * failed)", "(Request rate limit reached)", an HTML error page), and every
+ * screen that shows a server function's message showed it. That text is for
+ * whoever runs the server, so it goes to the server log here, and the person
+ * gets the sentence alone.
  */
 export function callerFailure(error: unknown, refused: string): string {
   if (isCallerRefusal(error)) return refused;
-  const reason = error instanceof Error ? error.message : String(error);
-  return `Could not check who you are just now (${reason}). Nothing was done; try again in a moment.`;
+  console.error("Caller lookup failed:", error instanceof Error ? error.message : error);
+  return CALLER_CHECK_FAILED;
 }
 
 /** The HTTP status for the same: 401 for a refusal, 503 for a lookup that failed. */
