@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectEntry } from "@/lib/objectKinds";
+import { KIND_TEXT } from "@/lib/userError";
 
 type MainAnswer =
   | { ok: true; entries: ObjectEntry[]; capped: string[]; failed: string[] }
@@ -42,6 +43,7 @@ vi.mock("@/utils/objectSearch.functions", () => {
 });
 
 import {
+  INDEX_UNREAD_TEXT,
   clearObjectIndex,
   ensureObjectIndex,
   indexUnread,
@@ -118,8 +120,35 @@ describe("the search index in the browser", () => {
     await settle();
     h.main[h.main.length - 1].reject(new Error(""));
     await again;
-    expect(readObjectIndex().error).toBe("Search could not load");
+    expect(readObjectIndex().error).toBe(INDEX_UNREAD_TEXT);
     expect(readObjectIndex().loading).toBe(false);
+  });
+
+  it("puts a raw failure into words, on My work and in search alike", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The browser's own text when the network is down.
+    const first = ensureObjectIndex();
+    await settle();
+    h.main[h.main.length - 1].reject(new TypeError("Failed to fetch"));
+    await first;
+    expect(readObjectIndex().error).toBe(KIND_TEXT.offline);
+    expect(console.error).toHaveBeenCalled();
+
+    // A database message that reached the answer is not shown either.
+    const again = ensureObjectIndex();
+    await settle();
+    answerMain({ ok: false, error: 'relation "public.agents" does not exist' });
+    await again;
+    expect(readObjectIndex().error).toBe(KIND_TEXT.notSetUp);
+
+    // A crashed server's text is the plain fallback.
+    const third = ensureObjectIndex();
+    await settle();
+    h.main[h.main.length - 1].reject(
+      new Error("Cannot read properties of undefined (reading 'x')"),
+    );
+    await third;
+    expect(readObjectIndex().error).toBe(INDEX_UNREAD_TEXT);
   });
 
   it("asks the server nothing when nobody is signed in", async () => {

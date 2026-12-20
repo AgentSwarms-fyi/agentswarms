@@ -181,6 +181,14 @@ development branch and may be ahead of the latest tag.
   you are just now" no longer carries the auth client's text in brackets anywhere.
   New `src/lib/userError.ts` turns an error into words for a person, for the other
   pages to use next.
+- **My work no longer shows raw server or database errors.** "Your work could not
+  be read." was followed by the error itself, printed as code (the server's database
+  message, the auth middleware's "Unauthorized: …", the browser's "Failed to
+  fetch"); "Your favourites could not be read" ended with the database's text; and a
+  star that could not be saved, or "Clear what I opened" failing, toasted it. Each
+  now says what happened in plain words, and the raw error goes to the console or the
+  server log. Search and the search palette read the same list, so they show the same
+  words.
 - **A read-only warehouse query can no longer write through a function.** The guard in
   front of a warehouse reads words, and a plain `SELECT` can still change things through
   what it calls. On PostgreSQL, `SELECT purge_orders()` ran a function that deleted

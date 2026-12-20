@@ -26,6 +26,10 @@ describe("raw errors become a plain sentence", () => {
     ["PostgREST JWT", { code: "PGRST303", message: "JWT expired" }, "session"],
     ["JWT text", new Error("JWT expired"), "session"],
     ["refresh", new Error("Invalid Refresh Token: Refresh Token Not Found"), "session"],
+    ["auth middleware", new Error("Unauthorized: No authorization header provided"), "session"],
+    ["bare Unauthorized", new Error("Unauthorized"), "session"],
+    ["bare Forbidden", new Error("Forbidden"), "permission"],
+    ["bare permission denied", { message: "permission denied" }, "permission"],
     // Database, by code and by text.
     [
       "permission code",
