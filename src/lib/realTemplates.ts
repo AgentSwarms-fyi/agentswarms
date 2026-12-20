@@ -10,6 +10,7 @@
 //
 // Important: model ids must match what /api/chat will accept. For providers
 // that need user credentials we set requiresProvider so the UI can guard the CTA.
+import { EVERYDAY_MODEL, modelLabel, STRONG_MODEL } from "@/lib/openrouterModels";
 
 export type TemplateCategory =
   | "Customer Support"
@@ -116,8 +117,8 @@ export const REAL_TEMPLATES: RealTemplate[] = [
       "A grounded support agent that retrieves answers from a product knowledge base, cites the exact help article, and refuses to invent policy it can't find.",
     category: "Customer Support",
     provider: "openrouter",
-    modelId: "google/gemini-3-flash-preview",
-    modelLabel: "Gemini 3 Flash",
+    modelId: EVERYDAY_MODEL,
+    modelLabel: modelLabel(EVERYDAY_MODEL),
     systemPrompt:
       "You are a friendly product support agent for SonicPro, a wireless headphone brand. " +
       "Always ground your answers in the provided knowledge base sources. " +
@@ -287,8 +288,8 @@ We do not currently ship to PO boxes for express orders.`,
       "A RAG agent grounded in summaries of three influential AI papers. Demonstrates retrieval scoring, inline citations, and how to refuse out-of-scope questions.",
     category: "Research & Analysis",
     provider: "openrouter",
-    modelId: "google/gemini-2.5-flash",
-    modelLabel: "Gemini 2.5 Flash",
+    modelId: EVERYDAY_MODEL,
+    modelLabel: modelLabel(EVERYDAY_MODEL),
     systemPrompt:
       "You are a research assistant. Answer ONLY using the provided sources. " +
       "Cite each claim with [n] using the source numbers below. " +
@@ -426,8 +427,8 @@ RAG demonstrated that grounding LLM outputs in **retrievable evidence** improves
       "A creative agent that drafts a short, personalized outreach email and then routes it to the Approval Inbox for human review before any send action would fire.",
     category: "Sales & Marketing",
     provider: "openrouter",
-    modelId: "google/gemini-2.5-pro",
-    modelLabel: "Gemini 2.5 Pro",
+    modelId: STRONG_MODEL,
+    modelLabel: modelLabel(STRONG_MODEL),
     systemPrompt:
       "You are a B2B sales outreach copywriter. Given a prospect description, write ONE outbound email of " +
       "no more than 120 words. It must feel personal, reference at least one specific detail from the prospect, " +
@@ -627,12 +628,12 @@ const handleSubmit = async (e) => {
     title: "Long-Context Document Analyst",
     tagline: "Summarizes long contracts and meeting transcripts using Claude.",
     description:
-      "Uses Anthropic Claude 3.5 Sonnet directly (via your own API key) to handle very long documents. Demonstrates how the platform routes to external providers when you connect them.",
+      "Uses Anthropic Claude directly (via your own API key) to handle very long documents. Demonstrates how the platform routes to external providers when you connect them.",
     category: "Research & Analysis",
     provider: "anthropic",
     requiresProvider: "anthropic",
-    modelId: "claude-3-5-sonnet-20241022",
-    modelLabel: "Claude 3.5 Sonnet",
+    modelId: "claude-sonnet-5-5",
+    modelLabel: "Claude Sonnet 5.5",
     systemPrompt:
       "You are a senior analyst. Given a long document the user pastes (contract, transcript, or report), produce: " +
       "(1) a 5-bullet executive summary, (2) a list of explicit obligations or action items with the responsible party, " +

@@ -14,13 +14,31 @@ import { describe, expect, it } from "vitest";
 import {
   buildOpenRouterRows,
   buildPriceRows,
+  keepLastKnown,
   MAX_PER_1K,
   mergeSources,
   MIN_ROWS,
   PROVIDER_MAP,
+  readRows,
   type Raw,
   type Row,
 } from "../../scripts/refreshPrices";
+
+describe("a model the sources no longer list", () => {
+  it("keeps its last known price, so a deployment of it still counts", () => {
+    const table =
+      '  "azure_openai:gpt-4-0613": { in: 0.03, out: 0.06 },\n' +
+      '  "openai:gpt-5": { in: 0.00125, out: 9.999999999999999e-3 },\n';
+    const previous = readRows(table);
+    expect(previous).toHaveLength(2);
+    const r = keepLastKnown([{ key: "openai:gpt-5", in: 0.001, out: 0.01 }], previous);
+    expect(r.kept).toEqual(["azure_openai:gpt-4-0613"]);
+    expect(r.rows).toEqual([
+      { key: "azure_openai:gpt-4-0613", in: 0.03, out: 0.06 },
+      { key: "openai:gpt-5", in: 0.001, out: 0.01 },
+    ]);
+  });
+});
 
 const entry = (over: Record<string, unknown> = {}) => ({
   litellm_provider: "openai",

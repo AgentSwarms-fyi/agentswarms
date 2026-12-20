@@ -6,6 +6,7 @@
 
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
 import type { SwarmNodeData } from "./swarmRuntime";
+import { SMALL_MODEL, STRONG_MODEL } from "@/lib/openrouterModels";
 
 export type SwarmTourStep = {
   nodeId: string; // which node this step explains
@@ -63,8 +64,8 @@ export type SwarmTemplate = {
   caseStudies?: SwarmCaseStudy[];
 };
 
-const FLASH = "openai/gpt-4o-mini";
-const PRO = "google/gemini-2.5-pro";
+const FLASH = SMALL_MODEL;
+const PRO = STRONG_MODEL;
 
 const baseEdge = (id: string, source: string, target: string): Edge => ({
   id,

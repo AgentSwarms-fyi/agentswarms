@@ -25,15 +25,16 @@ import {
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
 import type { ProviderId } from "@/utils/providers/types";
 import { isModelAllowed } from "@/lib/iamRules";
+import { BUILTIN_DEFAULT_SPEC } from "@/lib/openrouterModels";
 
-/** Used only until an administrator sets the default. */
-export const BUILTIN_DEFAULT_MODEL = "openrouter/google/gemini-2.5-flash";
+/** Used only until an administrator sets the default. Kept current in one list. */
+export const BUILTIN_DEFAULT_MODEL = BUILTIN_DEFAULT_SPEC;
 
 export type ModelTarget = { provider: ProviderId; model: string };
 
 export type InstanceDefault = ModelTarget & { spec: string; source: "admin" | "built-in" };
 
-/** "openrouter/google/gemini-2.5-flash" → { provider: "openrouter", model: "google/gemini-2.5-flash" }. */
+/** "openrouter/openai/gpt-4o-mini" → { provider: "openrouter", model: "openai/gpt-4o-mini" }. */
 export function parseModelSpec(spec: string | null | undefined): ModelTarget | null {
   const t = parseGatewayModel((spec ?? "").trim(), GATEWAY_PROVIDERS);
   return t && t.kind === "model" ? { provider: t.provider as ProviderId, model: t.model } : null;
@@ -236,7 +237,15 @@ export async function openAiCompatTarget(
  * the default model, since the choice simply is not available.
  */
 export function isUnknownModelError(status: number, text: string): boolean {
-  if (status !== 400 && status !== 404) return false;
+  if (status !== 400 && status !== 404 && status !== 410) return false;
+  // "google/gemini-2.5-flash is no longer available": retired, and the id may
+  // hold dots, so it is not looked for within a sentence after "model".
+  if (
+    /no longer (available|supported|offered|served)|(been|is) (retired|deprecated|decommissioned|sunset)/i.test(
+      text,
+    )
+  )
+    return true;
   return /model[^.]{0,80}(not found|does not exist|not a valid|is not available|unknown|invalid|no endpoints|not supported)|(not a valid|unknown|invalid|unsupported) model|model_not_found|no endpoints found for/i.test(
     text,
   );

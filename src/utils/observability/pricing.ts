@@ -8,25 +8,36 @@
 export type TokenPrice = { in: number; out: number };
 
 export const TEXT_COST_TABLE: Record<string, TokenPrice> = {
+  // Anthropic Claude 5.5 family: the built-in default is the first of these.
+  "anthropic/claude-haiku-5.5": { in: 0.0001, out: 0.0005 },
+  "anthropic/claude-sonnet-5.5": { in: 0.002, out: 0.01 },
+  "anthropic/claude-opus-5.5": { in: 0.004, out: 0.02 },
+  // Re-ranking, which is billed on what it reads.
+  "cohere/rerank-5-fast": { in: 0.00002, out: 0 },
+  "nvidia/nemotron-3.5-rerank-8b": { in: 0.00005, out: 0 },
+  "qwen/qwen3-reranker-8b": { in: 0.0002, out: 0 },
   // Google Gemini
+  "google/gemini-4-hydrogen": { in: 0.0015, out: 0.0075 },
   "google/gemini-2.5-flash": { in: 0.0003, out: 0.0025 },
   "google/gemini-2.5-flash-lite": { in: 0.0001, out: 0.0004 },
   "google/gemini-2.5-pro": { in: 0.00125, out: 0.005 },
-  "google/gemini-3-flash-preview": { in: 0.0003, out: 0.0025 },
-  "google/gemini-3.1-flash-lite-preview": { in: 0.0001, out: 0.0004 },
-  "google/gemini-3.1-pro-preview": { in: 0.00125, out: 0.005 },
-  "google/gemini-3.5-flash": { in: 0.0003, out: 0.0025 },
+  "google/gemini-3-flash-preview": { in: 0.0005, out: 0.003 },
+  "google/gemini-3.1-flash-lite-preview": { in: 0.00025, out: 0.0015 },
+  "google/gemini-3.1-pro-preview": { in: 0.002, out: 0.012 },
+  "google/gemini-3.5-flash": { in: 0.0015, out: 0.009 },
   // OpenAI GPT-5 family
+  "openai/gpt-5.6-terra": { in: 0.002, out: 0.012 },
+  "openai/gpt-5.6-luna": { in: 0.0002, out: 0.0012 },
   "openai/gpt-5": { in: 0.00125, out: 0.01 },
   "openai/gpt-5-mini": { in: 0.00025, out: 0.002 },
   "openai/gpt-5-nano": { in: 0.00005, out: 0.0004 },
-  "openai/gpt-5.2": { in: 0.00125, out: 0.01 },
-  "openai/gpt-5.4": { in: 0.00125, out: 0.01 },
-  "openai/gpt-5.4-mini": { in: 0.00025, out: 0.002 },
-  "openai/gpt-5.4-nano": { in: 0.00005, out: 0.0004 },
-  "openai/gpt-5.4-pro": { in: 0.0025, out: 0.02 },
-  "openai/gpt-5.5": { in: 0.00125, out: 0.01 },
-  "openai/gpt-5.5-pro": { in: 0.0025, out: 0.02 },
+  "openai/gpt-5.2": { in: 0.00175, out: 0.014 },
+  "openai/gpt-5.4": { in: 0.0025, out: 0.015 },
+  "openai/gpt-5.4-mini": { in: 0.00075, out: 0.0045 },
+  "openai/gpt-5.4-nano": { in: 0.0002, out: 0.00125 },
+  "openai/gpt-5.4-pro": { in: 0.03, out: 0.18 },
+  "openai/gpt-5.5": { in: 0.005, out: 0.03 },
+  "openai/gpt-5.5-pro": { in: 0.03, out: 0.18 },
 
   // ── Added because they were OFFERED IN THE UI AND UNPRICED ────────────────
   // The model pickers in AgentForm, BiModelSelect and ModelFallbackDialog list
@@ -56,21 +67,21 @@ export const TEXT_COST_TABLE: Record<string, TokenPrice> = {
   // under provider "openrouter", whose catalog section has no gemini rows —
   // only a provider-agnostic entry can price the alias's resolved tail.
   "gemini-2.5-flash": { in: 0.0003, out: 0.0025 },
-  "meta-llama/llama-3.3-70b-instruct": { in: 0.00012, out: 0.0003 },
+  "meta-llama/llama-3.3-70b-instruct": { in: 0.00059, out: 0.00079 },
   "meta-llama/Meta-Llama-3.1-70B-Instruct": { in: 0.00012, out: 0.0003 },
   "meta-llama/Meta-Llama-3.1-8B-Instruct": { in: 0.00002, out: 0.00005 },
-  "deepseek/deepseek-chat": { in: 0.00028, out: 0.00042 },
+  "deepseek/deepseek-chat": { in: 0.0002574, out: 0.0010287 },
   "mistralai/mistral-large": { in: 0.002, out: 0.006 },
   "mistralai/mistral-large-2-instruct": { in: 0.002, out: 0.006 },
   "mistralai/Mistral-7B-Instruct-v0.3": { in: 0.00003, out: 0.00006 },
   "mistralai/mixtral-8x22b-instruct-v0.1": { in: 0.0009, out: 0.0009 },
-  "qwen/qwen-2.5-72b-instruct": { in: 0.00035, out: 0.0004 },
+  "qwen/qwen-2.5-72b-instruct": { in: 0.00036, out: 0.0004 },
   "qwen/qwen2.5-coder-32b-instruct": { in: 0.00018, out: 0.00018 },
   "qwen/qwq-32b": { in: 0.00018, out: 0.00018 },
   "Qwen/Qwen2.5-72B-Instruct": { in: 0.00035, out: 0.0004 },
   "Qwen/Qwen2.5-7B-Instruct": { in: 0.00005, out: 0.0001 },
   "x-ai/grok-2-1212": { in: 0.002, out: 0.01 },
-  "google/gemma-3-27b-it": { in: 0.0001, out: 0.0002 },
+  "google/gemma-3-27b-it": { in: 0.00008, out: 0.00045 },
 };
 
 /**

@@ -583,7 +583,7 @@ function SelfHostingConfigurationPage() {
         Admin → Developer runtime → AI services → Default model; every part of the platform uses it
         when it has no model of its own, or when its own can&apos;t run for the person (its provider
         isn&apos;t connected for them, or their IAM model rules don&apos;t allow it). Until one is
-        set the built-in default, <C>openrouter/google/gemini-2.5-flash</C>, is used.{" "}
+        set the built-in default, <C>openrouter/anthropic/claude-haiku-5.5</C>, is used.{" "}
         <C>OPENROUTER_DEFAULT_MODEL</C> and the per-section model variables are no longer read.
       </P>
       <Table

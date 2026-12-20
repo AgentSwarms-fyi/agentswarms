@@ -13,6 +13,7 @@ import {
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
+import { providerErrorText } from "@/lib/providerErrorText";
 import type { ProviderId } from "@/utils/providers/types";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
@@ -233,7 +234,7 @@ export const Route = createFileRoute("/api/skills/generate")({
           if (!resp.ok) {
             const txt = await resp.text();
             console.error("Skill generation gateway error:", resp.status, txt);
-            return json({ error: "AI gateway error" }, 502);
+            return json({ error: providerErrorText(provider, model, resp.status, txt) }, 502);
           }
 
           const data = (await resp.json()) as {

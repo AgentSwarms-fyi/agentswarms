@@ -1,4 +1,5 @@
 // Shared types for external LLM providers (client + server safe).
+import { OPENROUTER_PICKS } from "@/lib/openrouterModels";
 
 export type ProviderId =
   | "bedrock"
@@ -50,14 +51,15 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
     { id: "mistral.mistral-large-2407-v1:0", label: "Mistral Large" },
   ],
   vertex: [
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
-    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
-    { id: "claude-3-5-sonnet-v2@20241022", label: "Claude 3.5 Sonnet (Vertex)" },
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+    { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
+    { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite" },
   ],
   anthropic: [
-    { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
-    { id: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku" },
-    { id: "claude-3-opus-20240229", label: "Claude 3 Opus" },
+    { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+    { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+    { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+    { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
   ],
   // Claude Platform on AWS takes the same plain model ids as the direct API.
   claude_aws: [
@@ -110,18 +112,14 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
     { id: "o1-mini", label: "o1 Mini" },
   ],
   gemini: [
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+    { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
     { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (preview)" },
     { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (preview)" },
     { id: "gemini-3.1-flash-image-preview", label: "Gemini 3.1 Flash Image (preview)" },
     { id: "gemini-3-pro-image-preview", label: "Gemini 3 Pro Image (preview)" },
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
-    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
     { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite" },
     { id: "gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image (Nano Banana)" },
-    { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
-    { id: "gemini-2.0-flash-lite", label: "Gemini 2.0 Flash Lite" },
-    { id: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
-    { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash" },
   ],
   ollama: [
     { id: "llama3.1", label: "Llama 3.1" },
@@ -162,18 +160,7 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
     // matching the request's required features (tools, vision, JSON, etc.).
     // 200K context, no per-token cost — ideal for experimentation & learning.
     { id: "openrouter/free", label: "Free Models Router (200K ctx, $0)" },
-    { id: "openai/gpt-5", label: "OpenAI GPT-5 (via OpenRouter)" },
-    { id: "openai/gpt-4o", label: "OpenAI GPT-4o (via OpenRouter)" },
-    { id: "openai/gpt-4o-mini", label: "OpenAI GPT-4o mini (via OpenRouter)" },
-    { id: "anthropic/claude-3.5-sonnet", label: "Anthropic Claude 3.5 Sonnet" },
-    { id: "anthropic/claude-3.5-haiku", label: "Anthropic Claude 3.5 Haiku" },
-    { id: "google/gemini-2.5-pro", label: "Google Gemini 2.5 Pro" },
-    { id: "google/gemini-2.5-flash", label: "Google Gemini 2.5 Flash" },
-    { id: "meta-llama/llama-3.3-70b-instruct", label: "Meta Llama 3.3 70B Instruct" },
-    { id: "deepseek/deepseek-chat", label: "DeepSeek Chat" },
-    { id: "mistralai/mistral-large", label: "Mistral Large" },
-    { id: "x-ai/grok-2-1212", label: "xAI Grok 2 (1212)" },
-    { id: "qwen/qwen-2.5-72b-instruct", label: "Qwen 2.5 72B Instruct" },
+    ...OPENROUTER_PICKS,
   ],
   nvidia: [
     // Real model IDs from build.nvidia.com (NVIDIA NIM API catalog).

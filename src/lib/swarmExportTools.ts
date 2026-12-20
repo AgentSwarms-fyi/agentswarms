@@ -30,7 +30,7 @@ export function toolDescription(id: string): string {
  * Strip *all* gateway/provider prefixes from a model id.
  *
  * AgentSwarms routes through a gateway, so models are stored as
- * `google/gemini-2.5-pro` or even `openrouter/openai/gpt-4o-mini`.
+ * `anthropic/claude-sonnet-5.5` or even `openrouter/openai/gpt-4o-mini`.
  * Native provider SDKs (OpenAI / Anthropic / Google) want the bare id, so we
  * take the final `/`-segment. This also yields the right value for OpenRouter
  * ids like `anthropic/claude-3.5-sonnet` → `claude-3.5-sonnet`.

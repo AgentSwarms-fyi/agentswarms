@@ -1485,7 +1485,9 @@ export function RuntimeTab({
                   onChange={(e) => setFallbackText(e.target.value)}
                   rows={2}
                   className="font-mono text-xs"
-                  placeholder={"openrouter/openai/gpt-4o-mini\nopenrouter/google/gemini-2.5-flash"}
+                  placeholder={
+                    "openrouter/openai/gpt-4o-mini\nopenrouter/anthropic/claude-haiku-5.5"
+                  }
                 />
                 <p className="text-xs text-muted-foreground">
                   provider/model entries, one per line, tried in order when a gateway call&apos;s

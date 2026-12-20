@@ -1,0 +1,32 @@
+name: Model check
+
+# The app names a few OpenRouter models itself: the built-in default, what the
+# built-in examples run on, and the pickers' first suggestions. When a provider
+# retires one, a new install's first chat fails without a line of this
+# repository changing, so the list is compared with OpenRouter's every day.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      [src/lib/openrouterModels.ts, scripts/check-models.mjs, .github/workflows/model-check.yml]
+  pull_request:
+    paths:
+      [src/lib/openrouterModels.ts, scripts/check-models.mjs, .github/workflows/model-check.yml]
+
+# No secrets: the model list is public, and nothing is sent.
+permissions:
+  contents: read
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: node scripts/check-models.mjs

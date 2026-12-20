@@ -744,7 +744,7 @@ curl ${baseUrl}/metrics/query \\
                     rows={2}
                     className="font-mono text-xs"
                     placeholder={
-                      "openrouter/openai/gpt-4o-mini\nopenrouter/google/gemini-2.5-flash"
+                      "openrouter/openai/gpt-4o-mini\nopenrouter/anthropic/claude-haiku-5.5"
                     }
                   />
                   <p className="text-xs text-muted-foreground">

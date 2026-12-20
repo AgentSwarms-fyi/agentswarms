@@ -612,7 +612,7 @@ export const nbRuntimeUpdateSettings = createServerFn({ method: "POST" })
       if (v && !parseModelSpec(v)) {
         return {
           ok: false,
-          error: `"${v}" is not provider/model (${k}) — for example openrouter/google/gemini-2.5-flash, or leave it empty for the default model.`,
+          error: `"${v}" is not provider/model (${k}) — for example openrouter/anthropic/claude-haiku-5.5, or leave it empty for the default model.`,
         };
       }
     }

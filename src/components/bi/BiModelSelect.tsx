@@ -17,6 +17,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronsUpDown, Cpu, Plug, Search } from "lucide-react";
 
+import { OPENROUTER_PICK_IDS } from "@/lib/openrouterModels";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -49,21 +50,7 @@ import {
 } from "./biModelPref";
 
 /** Shown for OpenRouter when the live /models fetch is empty or fails. */
-const OPENROUTER_FALLBACK_MODELS = [
-  "openrouter/auto",
-  "openai/gpt-5",
-  "openai/gpt-4o",
-  "openai/gpt-4o-mini",
-  "anthropic/claude-3.5-sonnet",
-  "anthropic/claude-3.5-haiku",
-  "google/gemini-2.5-pro",
-  "google/gemini-2.5-flash",
-  "meta-llama/llama-3.3-70b-instruct",
-  "deepseek/deepseek-chat",
-  "mistralai/mistral-large",
-  "x-ai/grok-2-1212",
-  "qwen/qwen-2.5-72b-instruct",
-];
+const OPENROUTER_FALLBACK_MODELS = ["openrouter/auto", ...OPENROUTER_PICK_IDS];
 
 // Session caches shared by every picker instance. Provider model lists are
 // fetched live from each integration's /models endpoint once per session.

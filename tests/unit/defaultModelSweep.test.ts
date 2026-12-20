@@ -69,7 +69,8 @@ describe("the default model", () => {
 
   it("has one built-in value, used only until an administrator sets one", () => {
     const resolver = readFileSync("src/utils/providers/defaultModel.server.ts", "utf8");
-    expect(resolver).toMatch(/export const BUILTIN_DEFAULT_MODEL = "openrouter\/[^"]+";/);
+    // Kept in the one list of models the app names (lib/openrouterModels).
+    expect(resolver).toMatch(/export const BUILTIN_DEFAULT_MODEL = BUILTIN_DEFAULT_SPEC;/);
     expect(resolver).toContain('.select("default_model")');
     // Surfaces reach it through the resolver, not by reading the setting.
     const readers = SRC.filter(

@@ -148,7 +148,8 @@ describe("every model the app offers has a price", () => {
   it("prices nothing at zero or negative", () => {
     for (const [id, p] of Object.entries(TEXT_COST_TABLE)) {
       expect(p.in, `${id} input`).toBeGreaterThan(0);
-      expect(p.out, `${id} output`).toBeGreaterThan(0);
+      // A re-ranker writes nothing and is billed on what it reads.
+      if (!/rerank/.test(id)) expect(p.out, `${id} output`).toBeGreaterThan(0);
     }
   });
 });

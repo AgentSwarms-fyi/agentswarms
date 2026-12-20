@@ -105,7 +105,7 @@ export const adminDefaultModelSet = createServerFn({ method: "POST" })
         if (!t) {
           return {
             ok: false,
-            error: `"${data.spec}" is not provider/model — for example openrouter/google/gemini-2.5-flash or anthropic/claude-sonnet-4.`,
+            error: `"${data.spec}" is not provider/model — for example openrouter/anthropic/claude-haiku-5.5 or anthropic/claude-sonnet-4.`,
           };
         }
         spec = specOf(t);

@@ -331,7 +331,7 @@ is documented inline in the file. In short:
 - `OPENROUTER_BASE_URL` — optional, to route OpenRouter through a gateway.
 - The **default model** is not an environment variable: after install, a
   superadmin sets it under **Admin → Developer runtime → AI services →
-  Default model** (until then `openrouter/google/gemini-2.5-flash` is used).
+  Default model** (until then `openrouter/anthropic/claude-haiku-5.5` is used).
   `OPENROUTER_DEFAULT_MODEL` is no longer read.
 - No separate embeddings key. Knowledge Base vector search runs on whichever
   model provider is connected — see

@@ -18,6 +18,7 @@ import {
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
+import { providerErrorText } from "@/lib/providerErrorText";
 import type { ProviderId } from "@/utils/providers/types";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
@@ -224,7 +225,7 @@ export const Route = createFileRoute("/api/etl/generate")({
               status: "error",
               errorMessage: `${resp.status}: ${detail}`,
             });
-            return json({ error: `Model call failed (${resp.status}): ${detail}` }, 502);
+            return json({ error: providerErrorText(provider, model, resp.status, detail) }, 502);
           }
           const out = (await resp.json()) as {
             choices?: {

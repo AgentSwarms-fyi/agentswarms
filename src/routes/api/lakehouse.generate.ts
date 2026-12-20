@@ -21,6 +21,7 @@ import {
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
+import { providerErrorText } from "@/lib/providerErrorText";
 import type { ProviderId } from "@/utils/providers/types";
 import { auditEvent } from "@/utils/audit.server";
 import { accessibleSchemas, lakehouseConnection } from "@/utils/lakehouse/core.server";
@@ -233,7 +234,7 @@ export const Route = createFileRoute("/api/lakehouse/generate")({
               status: "error",
               errorMessage: `${resp.status}: ${detail}`,
             });
-            return json({ error: `Model call failed (${resp.status}): ${detail}` }, 502);
+            return json({ error: providerErrorText(provider, model, resp.status, detail) }, 502);
           }
           const out = (await resp.json()) as {
             choices?: {

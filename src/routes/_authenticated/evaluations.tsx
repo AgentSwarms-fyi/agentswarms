@@ -5,6 +5,7 @@
 // comparable runs. The BATCH is driven from this page: a small concurrent loop
 // of runEvalCase server calls — cancel and resume are therefore natural (the
 // server refuses cases for cancelled runs and skips already-scored ones).
+import { modelLabel, STRONG_MODEL } from "@/lib/openrouterModels";
 import { PageHeader } from "@/components/PageHeader";
 import { formatUsd } from "@/lib/usd";
 import { confirmAsk } from "@/components/ui/confirm-dialog";
@@ -129,7 +130,7 @@ type SwarmLite = { id: string; name: string };
 
 const JUDGE_MODELS = [
   { id: "google/gemini-3-flash-preview", label: "Gemini 3 Flash (default)" },
-  { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+  { id: STRONG_MODEL, label: modelLabel(STRONG_MODEL) },
   { id: "openai/gpt-5-mini", label: "GPT-5 Mini" },
   { id: "openai/gpt-5.2", label: "GPT-5.2" },
 ];

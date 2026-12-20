@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { EVERYDAY_MODEL, modelLabel, SMALL_MODEL, STRONG_MODEL } from "@/lib/openrouterModels";
 import {
   Dialog,
   DialogContent,
@@ -43,11 +44,10 @@ type Props = {
 // recovery path.
 const OPENROUTER_QUICK_FALLBACKS: { id: string; label: string; tag: string }[] = [
   { id: "openrouter/free", label: "Free Models Router", tag: "$0, 200K ctx" },
-  { id: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite", tag: "Cheapest" },
-  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", tag: "Balanced" },
-  { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro", tag: "Most capable" },
-  { id: "openai/gpt-4o-mini", label: "GPT-4o Mini", tag: "Fast" },
-  { id: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet", tag: "Balanced" },
+  { id: EVERYDAY_MODEL, label: modelLabel(EVERYDAY_MODEL), tag: "Cheapest" },
+  { id: SMALL_MODEL, label: modelLabel(SMALL_MODEL), tag: "Fast" },
+  { id: "openai/gpt-5.6-luna", label: modelLabel("openai/gpt-5.6-luna"), tag: "Balanced" },
+  { id: STRONG_MODEL, label: modelLabel(STRONG_MODEL), tag: "Most capable" },
 ];
 
 export function ModelFallbackDialog({

@@ -1,3 +1,4 @@
+import { OPENROUTER_PICKS } from "@/lib/openrouterModels";
 import { formatUsd } from "@/lib/usd";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useCallback } from "react";
@@ -22,17 +23,7 @@ export const Route = createFileRoute("/_authenticated/prompt-compare")({
 });
 
 /* ── Available models (instance default via OpenRouter) ── */
-const MODELS = [
-  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "openrouter" },
-  { id: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite", provider: "openrouter" },
-  { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro", provider: "openrouter" },
-  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro", provider: "openrouter" },
-  { id: "google/gemini-3-flash-preview", label: "Gemini 3 Flash", provider: "openrouter" },
-  { id: "openai/gpt-5-mini", label: "GPT-5 Mini", provider: "openrouter" },
-  { id: "openai/gpt-5-nano", label: "GPT-5 Nano", provider: "openrouter" },
-  { id: "openai/gpt-5", label: "GPT-5", provider: "openrouter" },
-  { id: "openai/gpt-5.2", label: "GPT-5.2", provider: "openrouter" },
-];
+const MODELS = [...OPENROUTER_PICKS.map((m) => ({ ...m, provider: "openrouter" }))];
 
 const SUGGESTED_PROMPTS = [
   {
