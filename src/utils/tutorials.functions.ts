@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TutorialProgress } from "@/lib/tutorialChecks";
+import { userErrorMessage } from "@/lib/userError";
 import {
   activeTutorialRun,
   isTutorialId,
@@ -22,6 +23,14 @@ export const TUTORIALS_MIGRATION = "20261126000000";
 
 const NOT_READY = `Tutorials need a database update first (migration ${TUTORIALS_MIGRATION}). Every other page works as before.`;
 
+/**
+ * What follows a failure's first sentence when the reason is not one we can
+ * name. The database's own text used to be sent to the page as it was
+ * ("permission denied for table tutorial_runs"); it goes to the server log,
+ * and the page gets words (userErrorMessage).
+ */
+const TRY_AGAIN = "Try again in a moment.";
+
 /** The run table is missing: the migration has not been applied. */
 function tableMissing(message: string): boolean {
   return (
@@ -32,7 +41,10 @@ function tableMissing(message: string): boolean {
 export type TutorialState = {
   run: TutorialRun;
   progress: TutorialProgress | null;
-  /** Why the steps could not be worked out just now. */
+  /**
+   * Why the steps could not be worked out just now, in words for a person: it
+   * follows "The steps could not be checked just now."
+   */
   error?: string;
 };
 
@@ -62,7 +74,8 @@ async function loadRuns(ctx: Ctx): Promise<TutorialRun[] | "missing"> {
     .eq("user_id", ctx.userId);
   if (error) {
     if (tableMissing(error.message)) return "missing";
-    throw new Error(error.message);
+    console.error("[tutorials] reading tutorial_runs failed:", error);
+    throw new Error(userErrorMessage(error, TRY_AGAIN));
   }
   return data ?? [];
 }
@@ -90,11 +103,8 @@ async function stateOf(
     }
     return { run: { ...run, finished_at: finished }, progress };
   } catch (e) {
-    return {
-      run,
-      progress: null,
-      error: e instanceof Error ? e.message : "The steps could not be checked.",
-    };
+    console.error(`[tutorials] the steps of ${run.tutorial_id} could not be checked:`, e);
+    return { run, progress: null, error: userErrorMessage(e, TRY_AGAIN) };
   }
 }
 
@@ -142,19 +152,23 @@ const IdInput = z.object({ id: z.enum(TUTORIAL_IDS) });
 
 type Done = { ok: true } | { ok: false; error: string };
 
-function failed(message: string): Done {
-  return { ok: false, error: tableMissing(message) ? NOT_READY : message };
+type DbError = { message: string; code?: string };
+
+function failed(error: DbError): Done {
+  if (tableMissing(error.message)) return { ok: false, error: NOT_READY };
+  console.error("[tutorials] the change was not saved:", error);
+  return { ok: false, error: userErrorMessage(error, TRY_AGAIN) };
 }
 
 /** The guide follows one tutorial: the others it was following are put away. */
-async function followOnly(ctx: Ctx, id: TutorialId): Promise<string | null> {
+async function followOnly(ctx: Ctx, id: TutorialId): Promise<DbError | null> {
   const { error } = await ctx.supabase
     .from("tutorial_runs")
     .update({ hidden: true })
     .eq("user_id", ctx.userId)
     .neq("tutorial_id", id)
     .eq("hidden", false);
-  return error ? error.message : null;
+  return error ?? null;
 }
 
 /**
@@ -176,7 +190,7 @@ export const startTutorial = createServerFn({ method: "POST" })
       },
       { onConflict: "user_id,tutorial_id" },
     );
-    if (error) return failed(error.message);
+    if (error) return failed(error);
     const other = await followOnly(ctx, data.id);
     return other ? failed(other) : { ok: true };
   });
@@ -192,7 +206,7 @@ export const resumeTutorial = createServerFn({ method: "POST" })
       .update({ hidden: false })
       .eq("user_id", ctx.userId)
       .eq("tutorial_id", data.id);
-    if (error) return failed(error.message);
+    if (error) return failed(error);
     const other = await followOnly(ctx, data.id);
     return other ? failed(other) : { ok: true };
   });
@@ -208,5 +222,5 @@ export const hideTutorial = createServerFn({ method: "POST" })
       .update({ hidden: true })
       .eq("user_id", ctx.userId)
       .eq("tutorial_id", data.id);
-    return error ? failed(error.message) : { ok: true };
+    return error ? failed(error) : { ok: true };
   });
