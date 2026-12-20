@@ -20,6 +20,19 @@ import { KB_CONNECTORS, isConnectorKind } from "@/utils/kb/connectors.server";
 import { nextSyncAt } from "@/utils/kb/sync.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
+import { userErrorMessage } from "@/lib/userError";
+
+/**
+ * A failed write, for the dialog: the database's text goes to the server log,
+ * the dialog gets words (it showed the database's text as the toast).
+ */
+function writeFailure(what: string, error: unknown): Response {
+  console.error(`[kb/sources] ${what} failed:`, error);
+  return Response.json(
+    { error: userErrorMessage(error ?? "", "Try again in a moment.") },
+    { status: 500 },
+  );
+}
 
 const UpsertBody = z.object({
   action: z.literal("upsert"),
@@ -136,13 +149,13 @@ export const Route = createFileRoute("/api/kb/sources")({
               .from("knowledge_documents")
               .delete()
               .eq("source_id", body.source_id);
-            if (docErr) return Response.json({ error: docErr.message }, { status: 500 });
+            if (docErr) return writeFailure("removing the source's documents", docErr);
           }
           const { error: delErr } = await admin
             .from("kb_sources")
             .delete()
             .eq("id", body.source_id);
-          if (delErr) return Response.json({ error: delErr.message }, { status: 500 });
+          if (delErr) return writeFailure("removing the source", delErr);
           return Response.json({ ok: true });
         }
 
@@ -240,7 +253,7 @@ export const Route = createFileRoute("/api/kb/sources")({
             .select(RETURN_COLUMNS)
             .single();
           if (upErr || !updated) {
-            return Response.json({ error: upErr?.message ?? "update failed" }, { status: 500 });
+            return writeFailure("updating the source", upErr);
           }
           return Response.json({ ok: true, source: updated });
         }
@@ -261,7 +274,7 @@ export const Route = createFileRoute("/api/kb/sources")({
           .select(RETURN_COLUMNS)
           .single();
         if (insErr || !created) {
-          return Response.json({ error: insErr?.message ?? "insert failed" }, { status: 500 });
+          return writeFailure("adding the source", insErr);
         }
         return Response.json({ ok: true, source: created });
       },

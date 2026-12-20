@@ -22,6 +22,17 @@ import { reconcileSourceDocuments, type IncomingDoc } from "@/utils/kb/reconcile
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { KB_SYNC_RUNNING, claimKbSync } from "@/utils/kb/syncClaim.server";
+import { sourceErrorText } from "@/lib/kbErrorText";
+import { userErrorMessage } from "@/lib/userError";
+
+/**
+ * Why the source row could not be written or claimed, for the dialog. The
+ * database's text goes to the server log; the dialog gets words.
+ */
+function recordFailure(error: unknown): string {
+  if (error) console.error("[ingest-github] the source row was not written:", error);
+  return `The source was not recorded. ${userErrorMessage(error ?? "", "Try again in a moment.")}`;
+}
 
 const Body = z.object({
   knowledge_base_id: z.string().uuid(),
@@ -134,10 +145,7 @@ export const Route = createFileRoute("/api/kb/ingest-github")({
             .select("id")
             .single();
           if (srcErr || !created) {
-            return Response.json(
-              { error: srcErr?.message || "Could not record source" },
-              { status: 500 },
-            );
+            return Response.json({ error: recordFailure(srcErr) }, { status: 500 });
           }
           sourceId = created.id;
         } else {
@@ -147,7 +155,10 @@ export const Route = createFileRoute("/api/kb/ingest-github")({
             patch: { config: sourceConfig },
           });
           if (claim.error) {
-            return Response.json({ error: claim.error, source_id: sourceId }, { status: 500 });
+            return Response.json(
+              { error: recordFailure(claim.error), source_id: sourceId },
+              { status: 500 },
+            );
           }
           if (claim.outcome === "running") {
             return Response.json({ error: KB_SYNC_RUNNING, source_id: sourceId }, { status: 409 });
@@ -294,12 +305,18 @@ export const Route = createFileRoute("/api/kb/ingest-github")({
           });
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          // Kept on the source as it was (the page says it in words); the
+          // dialog is answered in words, and the server log has the rest.
+          console.warn("[ingest-github] importing the repository failed:", err);
           await admin
             .from("kb_sources")
             .update({ status: "error", error: msg })
             .eq("id", sourceId)
             .eq("user_id", user.id);
-          return Response.json({ error: msg, source_id: sourceId }, { status: 502 });
+          return Response.json(
+            { error: sourceErrorText(msg), source_id: sourceId },
+            { status: 502 },
+          );
         }
       },
     },

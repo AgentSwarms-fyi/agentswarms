@@ -25,6 +25,13 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { indexNote, type EmbedOutcome } from "@/lib/kbIndexNote";
+import {
+  fileReadText,
+  kbErrorText,
+  KB_TRY_AGAIN,
+  rejectedFileText,
+  sourceErrorText,
+} from "@/lib/kbErrorText";
 import { Globe, GitBranch, UploadCloud, FileText, Loader2, X } from "lucide-react";
 import { reportFailure } from "@/lib/silentFailureNet";
 
@@ -50,7 +57,7 @@ async function withdrawSource(sourceId: string, why: string) {
   if (error) {
     await supabase
       .from("kb_sources")
-      .update({ status: "error", error: `The document was not saved: ${why}` })
+      .update({ status: "error", error: `The document was not saved. ${why}` })
       .eq("id", sourceId);
   }
 }
@@ -102,10 +109,7 @@ export function AddSourceDialog({
   );
   const onDropFiles = useCallback(
     (accepted: File[], rejected: { file?: File; errors?: { message?: string }[] }[]) => {
-      rejected?.forEach((r) => {
-        const reasons = (r.errors || []).map((e) => e.message).join(", ");
-        toast.error(`${r.file?.name || "file"} rejected: ${reasons || "unsupported"}`);
-      });
+      rejected?.forEach((r) => toast.error(rejectedFileText(r.file?.name || "A file", r.errors)));
       accepted.forEach(async (file) => {
         if (file.size > 50 * 1024 * 1024) {
           toast.error(`${file.name} exceeds 50MB`);
@@ -141,7 +145,7 @@ export function AddSourceDialog({
                     total_pages: total,
                   },
                 });
-                if (!r.ok) throw new Error(r.error);
+                if (!r.ok) throw new Error(kbErrorText(r.error, "Its pages could not be read."));
                 texts.push(...r.texts);
                 model = r.model;
                 if (r.cost_usd !== null) cost = (cost ?? 0) + r.cost_usd;
@@ -166,7 +170,8 @@ export function AddSourceDialog({
           }
           setFiles((prev) => [...prev, { name: file.name, content: text, size: file.size, ocr }]);
         } catch (err) {
-          toast.error(`${file.name}: ${err instanceof Error ? err.message : "could not parse"}`);
+          console.warn(`${file.name} could not be read`, err);
+          toast.error(`${file.name} could not be read. ${fileReadText(err)}`);
         }
       });
     },
@@ -246,7 +251,10 @@ export function AddSourceDialog({
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(json.error || `Ingest failed (${res.status})`);
+          if (json.error) console.warn("The page was not imported", json.error);
+          toast.error(
+            `The page was not imported. ${json.error ? sourceErrorText(json.error) : KB_TRY_AGAIN}`,
+          );
           return;
         }
         toast.success(`Scraped 1 page (${json.chars?.toLocaleString() || "?"} chars)`);
@@ -279,7 +287,10 @@ export function AddSourceDialog({
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(json.error || `Ingest failed (${res.status})`);
+          if (json.error) console.warn("The repository was not imported", json.error);
+          toast.error(
+            `The repository was not imported. ${json.error ? sourceErrorText(json.error) : KB_TRY_AGAIN}`,
+          );
           return;
         }
         toast.success(
@@ -308,7 +319,10 @@ export function AddSourceDialog({
           .select("id")
           .single();
         if (srcErr || !src) {
-          toast.error(srcErr?.message || "Could not record source");
+          if (srcErr) console.warn("The source was not recorded", srcErr);
+          toast.error(
+            `The source was not recorded. ${srcErr ? kbErrorText(srcErr) : KB_TRY_AGAIN}`,
+          );
           return;
         }
         const { data: insertedDoc, error: docErr } = await supabase
@@ -324,7 +338,8 @@ export function AddSourceDialog({
           .select("id")
           .single();
         if (docErr || !insertedDoc) {
-          const why = docErr?.message || "no row came back";
+          if (docErr) console.warn("The document was not added", docErr);
+          const why = docErr ? kbErrorText(docErr) : "No row came back.";
           await withdrawSource(src.id, why);
           toast.error("The document was not added", { description: why });
           return;
@@ -365,7 +380,11 @@ export function AddSourceDialog({
             .select("id")
             .single();
           if (srcErr || !src) {
-            notAdded.push({ file: f, why: srcErr?.message || "the source was not recorded" });
+            if (srcErr) console.warn(`The source for ${f.name} was not recorded`, srcErr);
+            notAdded.push({
+              file: f,
+              why: srcErr ? kbErrorText(srcErr) : "The source was not recorded.",
+            });
             continue;
           }
           const { data: insertedDoc, error: docErr } = await supabase
@@ -381,7 +400,8 @@ export function AddSourceDialog({
             .select("id")
             .single();
           if (docErr || !insertedDoc) {
-            const why = docErr?.message || "no row came back";
+            if (docErr) console.warn(`${f.name} was not added`, docErr);
+            const why = docErr ? kbErrorText(docErr) : "No row came back.";
             await withdrawSource(src.id, why);
             notAdded.push({ file: f, why });
             continue;
