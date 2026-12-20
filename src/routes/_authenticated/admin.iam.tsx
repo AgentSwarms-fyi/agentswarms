@@ -1494,7 +1494,7 @@ function AccessTab({
           <CardDescription>
             Grant access to any user's knowledge base, SQL data table, secret, BI dashboard,
             semantic model, catalog source, LLM key or credential, database / app connection, AI
-            analyst, lakehouse schema, ML model or ontology. Everything is shared{" "}
+            analyst, lakehouse schema, ML model, ontology or schema registry. Everything is shared{" "}
             <strong>read-only</strong>. Credentials are never exposed: secrets become usable via{" "}
             <code className="text-xs">{"{{secret:NAME}}"}</code> references, sent only to the hosts
             each secret's owner allows, and a shared connection runs as its owner — the grantee's

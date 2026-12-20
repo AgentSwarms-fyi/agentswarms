@@ -15,6 +15,20 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-20 — Schema registries in IAM and favourites
+
+Driven on 8080 after a hot deploy of the build the full gate passed.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Admin → IAM → Access → Resource shares, the type list | Schema registry offered | Offered; its list has the three registries, each with its owner |
+| Schema Registry, the star on `shop-dev`; My work | Under Favourites, opening the registry | There, as "Schema registry", with its link |
+| The star again | Gone | "Add shop-dev to favourites" once more |
+
+Not seen on screen: a share's name in the list of shares (five kinds read
+"(deleted)" before). This install has no shares, and none was made for the
+test; `tests/unit/connectionGrants.test.ts` holds every kind to a name.
+
 ## 2026-12-20 — Change data capture: MySQL and the Lakehouse, with Check setup
 
 Driven on 8080 in the Browser pane after two hot deploys, signed in as the
