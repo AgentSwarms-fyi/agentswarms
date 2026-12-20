@@ -20,7 +20,21 @@
 // catch is unaffected and there is no double toast.
 import { toast } from "sonner";
 
+import { userErrorMessage } from "./userError";
+
 export type SilentFailure = { title: string; description: string };
+
+/**
+ * The description under a failure's title: the app's own words when the error
+ * carries them, and a plain sentence otherwise. It used to be the error's own
+ * text, whatever it was ("TypeError: Failed to fetch", "permission denied for
+ * table …", a crashed server's message); that is for the console, and the
+ * person gets words (userErrorMessage).
+ */
+function failureWords(reason: unknown, message: string, empty: string): string {
+  if (!message) return empty;
+  return userErrorMessage(reason, "Something went wrong. Try again in a moment.").slice(0, 300);
+}
 
 /** Errors that are a normal part of working, not a failure to report. */
 function isExpected(reason: unknown): boolean {
@@ -50,7 +64,7 @@ function messageOf(reason: unknown): string {
  * be provable only through an event listener.
  *
  * Deliberately vague about WHAT failed, because at this level that is not
- * known: saying "the last thing you did" and showing the real message beats
+ * known: saying "the last thing you did" and what happened, in words, beats
  * both silence and a confident guess at the wrong action.
  */
 export function silentFailureToast(
@@ -67,7 +81,7 @@ export function silentFailureToast(
   seen.at = now;
   return {
     title: "That did not finish",
-    description: message || "Something failed without saying why. Try again.",
+    description: failureWords(reason, message, "Something failed without saying why. Try again."),
   };
 }
 
@@ -87,8 +101,8 @@ export function installSilentFailureNet(): () => void {
  * What a handler with its own catch says (R263). The net above is the floor:
  * it can only say "That did not finish", because it does not know what the
  * reader was doing. A handler does, so it names the action - "Could not save
- * the feature view" - with the real message under it. A cancel stays quiet
- * here too.
+ * the feature view" - with what happened under it, in words. A cancel stays
+ * quiet here too.
  *
  * Pure, for the same reason as silentFailureToast: the decision is tested
  * without a DOM.
@@ -97,7 +111,11 @@ export function failureToast(action: string, reason: unknown): SilentFailure | n
   if (isExpected(reason)) return null;
   return {
     title: `Could not ${action}`,
-    description: messageOf(reason).slice(0, 300) || "It failed without saying why. Try again.",
+    description: failureWords(
+      reason,
+      messageOf(reason).trim(),
+      "It failed without saying why. Try again.",
+    ),
   };
 }
 
@@ -111,6 +129,8 @@ export function reportFailure(
   opts: { id?: string | number } = {},
 ): void {
   const said = failureToast(action, reason);
+  // The error itself, for whoever debugs it: the toast says it in words.
+  if (said) console.error(`Could not ${action}:`, reason);
   if (said) toast.error(said.title, { description: said.description, id: opts.id });
   else if (opts.id !== undefined) toast.dismiss(opts.id);
 }

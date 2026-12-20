@@ -64,7 +64,10 @@ describe("the net under an unreported rejection", () => {
   });
 
   it("handles a rejection that is not an Error at all", () => {
-    expect(silentFailureToast({ status: 500 }, fresh())?.description).toContain("500");
+    // An object is data, not a sentence: it is said in words, not dumped.
+    expect(silentFailureToast({ status: 500 }, fresh())?.description).toBe(
+      "Something went wrong. Try again in a moment.",
+    );
     expect(silentFailureToast("a bare string", fresh())?.description).toBe("a bare string");
     expect(silentFailureToast(new Error(""), fresh())?.description).toMatch(/without saying why/i);
   });

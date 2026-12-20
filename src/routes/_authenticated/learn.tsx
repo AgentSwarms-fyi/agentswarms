@@ -24,6 +24,7 @@ import {
   type TutorialId,
 } from "@/lib/tutorials";
 import { reportFailure } from "@/lib/silentFailureNet";
+import { userErrorMessage } from "@/lib/userError";
 import { cn } from "@/lib/utils";
 import { WHATS_NEW, type WhatsNewEntry } from "@/lib/whatsNew";
 import {
@@ -40,6 +41,9 @@ export const Route = createFileRoute("/_authenticated/learn")({
 });
 
 type Ready = Extract<LearnState, { ready: true }>;
+
+/** What follows a failure's first sentence when its reason is not one we can name. */
+const TRY_AGAIN = "Try again in a moment.";
 
 function day(date: string, withYear = false): string {
   // A date-only string read as local midnight, so it is the same day everywhere.
@@ -93,7 +97,11 @@ function LearnPage() {
       setState(await read({ data: {} }));
       setFailed(null);
     } catch (e) {
-      setFailed(e instanceof Error ? e.message : "The tutorials could not be read.");
+      // "Failed to fetch", the auth middleware's "Unauthorized: …" or a
+      // crashed server's text went on the page as it was. It goes to the
+      // console; the page says what happened (userErrorMessage).
+      console.error("The tutorials could not be read", e);
+      setFailed(userErrorMessage(e, TRY_AGAIN));
     }
   }, [read]);
 
@@ -123,7 +131,9 @@ function LearnPage() {
     try {
       const res = await start({ data: { id: t.id } });
       if (!res.ok) {
-        toast.error("The tutorial did not start", { description: res.error });
+        toast.error("The tutorial did not start", {
+          description: userErrorMessage(res.error, TRY_AGAIN),
+        });
         return;
       }
       announceTutorialChange();
@@ -141,7 +151,9 @@ function LearnPage() {
       if (s.run.hidden) {
         const res = await resume({ data: { id: t.id } });
         if (!res.ok) {
-          toast.error("The guide did not come back", { description: res.error });
+          toast.error("The guide did not come back", {
+            description: userErrorMessage(res.error, TRY_AGAIN),
+          });
           return;
         }
         announceTutorialChange();
@@ -165,7 +177,9 @@ function LearnPage() {
         description="Short tutorials done in the app itself, on the sample data every workspace has. A step ticks when what it asks for exists, and what you make is yours to keep."
       />
 
-      {failed && <p className="text-sm text-destructive">{failed}</p>}
+      {failed && (
+        <p className="text-sm text-destructive">The tutorials could not be read. {failed}</p>
+      )}
       {state && !state.ready && (
         <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           {state.message}
@@ -323,7 +337,7 @@ function TutorialCard({
 
       {s?.error && (
         <p className="mt-3 text-xs text-muted-foreground">
-          The steps could not be checked just now: {s.error}
+          The steps could not be checked just now. {s.error}
         </p>
       )}
 
