@@ -570,6 +570,10 @@ around in its copy, and it was true of AWS, where replacing one fails. The
 modules now leave that setting alone, and the workaround is gone. **Plan again
 after an apply, and read what it wants to change.**
 
+On 2026-12-20, after the first install on a real account, it applied `ecs` at
+`xsmall` again (179 resources): both NAT groups up before anything that needs
+them, the quota warning shown, and a second plan that replaced nothing.
+
 What it cannot show: containers starting, DNS, certificates, or anything inside
 Kubernetes. On `eks` it applies only the AWS resources, not the Helm releases.
 The emulator is not AWS either, and where it differs, the work copy bends
