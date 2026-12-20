@@ -169,77 +169,17 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
-- **The dashboard no longer shows raw server or database errors.** A health chip
-  that could not be read had the database's own message as its tooltip
-  (`relation "public.data_incidents" does not exist`, `permission denied for table
-  sql_models`, `Failed to fetch`), and the Spend & usage panel showed whatever the
-  server threw: a database timeout, the auth client's text in brackets, or the
-  browser's network error. Both now say what happened in plain words ("This feature
-  is not set up on this server yet", "Could not reach the server", "Spend & usage
-  could not be loaded just now"); the raw error goes to the console or the server
-  log. The server's own worded refusals are shown as before. "Could not check who
-  you are just now" no longer carries the auth client's text in brackets anywhere.
-  New `src/lib/userError.ts` turns an error into words for a person, for the other
-  pages to use next.
-- **My work no longer shows raw server or database errors.** "Your work could not
-  be read." was followed by the error itself, printed as code (the server's database
-  message, the auth middleware's "Unauthorized: …", the browser's "Failed to
-  fetch"); "Your favourites could not be read" ended with the database's text; and a
-  star that could not be saved, or "Clear what I opened" failing, toasted it. Each
-  now says what happened in plain words, and the raw error goes to the console or the
-  server log. Search and the search palette read the same list, so they show the same
-  words.
-- **A read-only warehouse query can no longer write through a function.** The guard in
-  front of a warehouse reads words, and a plain `SELECT` can still change things through
-  what it calls. On PostgreSQL, `SELECT purge_orders()` ran a function that deleted
-  rows, `SELECT setval('orders_id_seq', 1)` reset a sequence, and
-  `SELECT set_config('TimeZone', …, false)` stayed on the pooled connection, so the next
-  person's query on it got its times in another zone; the last held with a role that
-  could only read, too, as did an advisory lock. PostgreSQL-family queries now run in a
-  `READ ONLY` transaction that is rolled back, with any advisory lock released before
-  the connection goes back to the pool: the database refuses the write, and the setting
-  does not outlive the query. Connect a database user that can only read all the same
-  (SECURITY.md).
-
-- **SQL Server runs only the query, not a statement written after it.** SQL Server needs
-  no `;` between statements and the driver sends a query as one batch, so
-  `SELECT 1 SHUTDOWN WITH NOWAIT` passed the read-only guard as one query, and so did
-  `KILL`, `BACKUP DATABASE … TO DISK`, `DISABLE TRIGGER`, `DBCC CHECKIDENT`,
-  `WRITETEXT`, `DENY` and `RECEIVE`. For SQL Server and Azure Synapse the guard now also
-  refuses SQL Server's statement words. They are reserved there, so no query uses one as
-  a bare name; a column of that name goes in brackets, and the refusal says so.
-
-- **A lakehouse write cannot read the catalog through `MERGE … USING (…)`.** A bracket
-  after `DELETE … USING` or `MERGE … USING` was read like `JOIN … USING (id)`, as a list
-  of columns, so a name in it was not checked:
-  `MERGE INTO mine.t USING (duckdb_views CROSS JOIN mine.u) s …` copied the definition
-  of every view in the engine, everyone's, into the caller's table. Only `JOIN … USING`
-  names columns now, and an unqualified name in the others is refused as it is anywhere
-  else.
-
-- **SQL on AlaSQL cannot stop the server.** With `LOCAL_ENGINE=alasql`,
-  `SELECT * FROM TXT('anything')` passed the read-only check, and AlaSQL's file reader
-  then threw outside the query, which stopped the server process; a URL had the server
-  fetch it first. AlaSQL's file and URL readers and writers are switched off on the
-  server: the tables a query reads are handed to it.
-
-- **SQL guards read quotes the way the database does.** The checks in front of a
-  lakehouse statement and a warehouse query knew only `'…'` strings with `''` as the
-  escape. A DuckDB or PostgreSQL escape string such as `E'\''` ends after one quote, so
-  the checks saw one statement where the database saw two, and a table function or a
-  second statement after it was never checked. Tagged dollar quotes, nested comments,
-  `$` inside a name and a line comment ending at a carriage return did the same. Every
-  check now reads SQL with one lexer that follows each database's rules (MySQL, SQL
-  Server, BigQuery, Snowflake, Databricks, ClickHouse and Oracle included) and refuses
-  SQL it cannot read to the end. The lakehouse also asks DuckDB to count the statements
-  right before it runs them, Explain and Query history's plans included, and
-  PostgreSQL-family connections send queries with the extended protocol, so the database
-  itself refuses a second statement. Query history reads a plan's SQL and a faster
-  version with the rules of the database the query ran on. Found while fixing it: a
-  lakehouse write's read check missed a table after a comma or inside a bracketed join,
-  a file named where a table goes, and an unqualified name such as `duckdb_views`; a CTE
-  name excused the same name outside its scope in a SELECT; and `SELECT … INTO` passed
-  the warehouse check. All are refused now.
+- **With public sign-up off, an admin can add users again.** With Admin → IAM → Settings
+  set to invite-only, Add user (with a password or by invite) and SCIM provisioning all
+  failed, and Admin → IAM either blamed the licence ("No seat was free for this user",
+  on an install with free seats) or showed Auth's bare `signups_disabled`. The sign-up
+  policy was checked as the account was created, and Auth writes what marks it as
+  admin-added or invited a moment later, in the same transaction, so every admin-added
+  user looked like a stranger signing up. It is checked when the account's transaction
+  commits now: users an admin adds, SCIM provisions or someone invites get in, and a
+  stranger is refused as before. Add user says what refused a user instead of calling
+  every refusal a missing seat, and the sign-up page says the instance is invite-only
+  before anyone tries.
 
 - **Dependency security fixes.** The SQL Server driver could be sent into an
   infinite loop by a server's packet size (tedious 20.4.1); the sanitizer behind
@@ -346,6 +286,10 @@ development branch and may be ahead of the latest tag.
   (30 days) applies to every install that has not chosen one, so set it to 0
   first if deleting should stay immediate and permanent. Until the migration is
   applied, deleting stays immediate and permanent, as before.
+- **Apply migration `20270103000000_signup_policy_at_commit.sql`** (the sign-up
+  policy, checked at commit). Until it is applied, adding a user, inviting one
+  or SCIM provisioning fails while public sign-up is off, as before, and Add
+  user now says so and what to do.
 
 ## 2.0.0 — 2026-12-17
 
