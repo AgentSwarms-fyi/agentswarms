@@ -55,3 +55,15 @@ describe("the bar on the public pages", () => {
     expect(lightness("--popover-foreground")).toBeGreaterThan(0.9);
   });
 });
+
+describe("what the public pages say of other products", () => {
+  it("is what AgentSwarms works with, never how it compares", () => {
+    // The user's decision, 2026-12-20: About had a section weighing it against
+    // other tools by name.
+    for (const page of ["index", "about", "architecture", "security", "license", "contact"]) {
+      const text = read(`src/routes/${page}.tsx`);
+      expect(text, page).not.toMatch(/langflow|flowise|\bdify\b/i);
+      expect(text, page).not.toMatch(/beside other tools|alternatives? to|strong at|comparisons/i);
+    }
+  });
+});

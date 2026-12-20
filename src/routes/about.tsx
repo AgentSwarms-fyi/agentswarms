@@ -73,30 +73,12 @@ const principles = [
     body: "Everything runs on infrastructure you control: your database, your model keys, your budgets. No usage caps and no metering. It is free for one user, with a licence key for more.",
   },
   {
-    title: "A real builder, not a toy",
+    title: "A builder for real work",
     body: "Agents and swarms get tools, memory, documents, guardrails, evals and a person's approval where it matters. Connect MCP servers, call remote A2A agents, and take any swarm out to LangGraph, CrewAI or the OpenAI Agents SDK.",
   },
   {
     title: "Agents and BI, on the same data",
     body: "The install that runs your agents also runs your dashboards, an analyst that writes and runs the SQL, scheduled refreshes and alerts. One data estate, one sign-in, one thing to operate.",
-  },
-];
-
-const comparisons = [
-  {
-    them: "Langflow · Flowise",
-    they: "Mature, genuinely open-source visual builders with large communities and a big library of components. If your job is to wire up an LLM pipeline quickly and iterate on it, they are excellent at exactly that, and they have been doing it longer than we have.",
-    we: "We put our effort into what happens after the graph: multi-agent swarms with human approval gates, evaluation nodes, per-node guardrails and budgets — plus a BI suite on the same instance. That is more surface area to learn, and it is only worth it if you need those things.",
-  },
-  {
-    them: "Dify",
-    they: "A polished, well-documented AI-app platform with a strong hosted offering and a large plugin ecosystem. If you want a managed service and a proven app-building workflow, it is a very solid choice.",
-    we: "We optimise for running it yourself on infrastructure you already have — Docker plus a Supabase project, your own model keys, no hosted tier required — and for having dashboards and an AI analyst in the same place as the agents.",
-  },
-  {
-    them: "A framework + a BI tool + a gateway",
-    they: "LangGraph and CrewAI are powerful, well-tested libraries with far more control than any canvas; the established open-source BI tools are mature products with years of polish. Composed yourself, this stack gives you the best tool for each job and no lock-in to our choices.",
-    we: "We trade some of that depth for one system to deploy, secure and observe — agents, BI, model gateway, traces and IAM sharing one login and one permission model. When you outgrow the canvas, every swarm exports to LangGraph, CrewAI, Strands or the OpenAI Agents SDK, so this is a starting point rather than a destination.",
   },
 ];
 
@@ -227,36 +209,6 @@ export default function AboutPage() {
                 </div>
               ))}
             </dl>
-          </div>
-        </section>
-
-        <section className="landing-band-tint py-20 sm:py-28">
-          <div className={WRAP}>
-            <Title lede="These are good projects, and several are more mature than we are in their own area. They solve different shapes of the problem. Here is what each is strong at, and where we put our effort, so you can judge which fits.">
-              Where we fit beside other tools
-            </Title>
-            <div className="mt-12">
-              {comparisons.map((c) => (
-                <section
-                  key={c.them}
-                  className="grid gap-x-12 gap-y-5 border-t border-primary/25 py-10 lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]"
-                >
-                  <h3 className="text-balance font-display text-2xl font-semibold tracking-tight">
-                    {c.them}
-                  </h3>
-                  <div>
-                    <p className="text-sm font-semibold text-muted-foreground">
-                      What they are strong at
-                    </p>
-                    <p className="mt-2 leading-relaxed text-muted-foreground">{c.they}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-primary">Where we put our effort</p>
-                    <p className="mt-2 leading-relaxed">{c.we}</p>
-                  </div>
-                </section>
-              ))}
-            </div>
           </div>
         </section>
 
