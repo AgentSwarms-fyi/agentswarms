@@ -312,7 +312,7 @@ describe("ingestion embeddings ask the budget first", () => {
       "src/utils/kb/sync.server.ts",
     ]) {
       const src = readFileSync(f, "utf8");
-      const at = src.indexOf("await embedAndStoreDocuments(");
+      const at = src.indexOf("await indexDocuments(");
       expect(at, f).toBeGreaterThan(-1);
       expect(src.slice(Math.max(0, at - 260), at), f).toMatch(/try \{/);
     }

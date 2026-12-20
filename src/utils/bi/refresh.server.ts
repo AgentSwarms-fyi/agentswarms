@@ -2099,6 +2099,17 @@ export async function runCronPass(opts: { force?: boolean } = {}): Promise<CronP
       () => import("@/utils/kb/schedule.server").then((m) => m.processDueKbSyncs(force)),
       undefined,
     );
+    // Documents whose indexing a restarted server left half way, and ones due
+    // another try (src/utils/kb/indexJobs.server.ts). Not awaited to the end:
+    // a large document takes minutes, and the rest of the pass is waiting.
+    await step(
+      "kb-index",
+      () =>
+        import("@/utils/kb/indexJobs.server").then((m) => {
+          void m.sweepIndexJobs().catch((e) => console.error("[kb-index] sweep failed:", e));
+        }),
+      undefined,
+    );
     // The external vector index, kept in step with Postgres (R417). Every
     // VECTOR_INDEX_SYNC_MINUTES each knowledge base on it is counted, and one
     // out of step gets its missing vectors copied from Postgres and its stale

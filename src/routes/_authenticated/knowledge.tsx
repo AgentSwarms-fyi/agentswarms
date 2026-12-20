@@ -75,7 +75,9 @@ import { Badge } from "@/components/ui/badge";
 
 import { toast } from "sonner";
 
-import { indexNote, type EmbedOutcome } from "@/lib/kbIndexNote";
+import { indexNote, stillIndexing, type EmbedOutcome } from "@/lib/kbIndexNote";
+import { indexing, indexLine, indexTotal } from "@/lib/kbIndexProgress";
+import { useKbIndexJobs } from "@/components/knowledge/useKbIndexJobs";
 import {
   embedWarningText,
   fileReadText,
@@ -578,11 +580,23 @@ function KnowledgePage() {
   // 17 shipped sample collections has zero chunks, and asking the same question
   // of one at semanticWeight 1.0 and at 0.0 returned byte-identical citations.
   // The panel looked like configuration and was decoration.
+  //
+  // A document whose indexing is not finished is not counted as indexed, however
+  // many of its passages are there: one with 7,808 of 8,400 was.
+  const { jobs: indexJobs, reload: followIndexing } = useKbIndexJobs(
+    selectedBase?.id ?? null,
+    () => {
+      if (selectedBase) void loadChunkCounts(selectedBase.id);
+    },
+  );
+  const indexGoing = useMemo(() => indexTotal(indexJobs.values()), [indexJobs]);
   const indexCoverage = useMemo(() => {
     const withContent = docs.filter((d) => (d.content?.trim().length ?? 0) > 0);
-    const indexed = withContent.filter((d) => (chunkCounts.get(d.id) ?? 0) > 0).length;
+    const indexed = withContent.filter(
+      (d) => (chunkCounts.get(d.id) ?? 0) > 0 && !indexJobs.has(d.id),
+    ).length;
     return { total: withContent.length, indexed };
-  }, [docs, chunkCounts]);
+  }, [docs, chunkCounts, indexJobs]);
 
   const availableEmbeddingModels = useMemo(
     () =>
@@ -789,6 +803,12 @@ function KnowledgePage() {
       });
       if (r.skipped) {
         toast.error("Embeddings are unavailable on this workspace.", { id: t });
+      } else if (r.error) {
+        toast.error(`The re-index did not finish. ${r.error}`, { id: t });
+      } else if (r.running > 0) {
+        toast.success("Re-indexing in the background. The Documents tab shows how far it is.", {
+          id: t,
+        });
       } else if (r.documentsProcessed === 0) {
         toast.success("Nothing to re-index.", { id: t });
       } else {
@@ -801,6 +821,7 @@ function KnowledgePage() {
       // matters: the alternative is a knowledge base that quietly disagrees
       // with the mode shown in this dialog.
       for (const w of r.warnings ?? []) toast.warning(embedWarningText(w));
+      followIndexing();
       await loadChunkCounts(selectedBase.id);
     } catch (err) {
       console.error("The re-index did not finish", err);
@@ -1186,6 +1207,7 @@ function KnowledgePage() {
       // This path only logged it, so the page said "added" over "Pending
       // embedding" and nothing explained the difference.
       let note: string | null = null;
+      let going: string | null = null;
       if (insertedIds.length > 0) {
         setAdding("indexing");
         let outcome: EmbedOutcome;
@@ -1203,15 +1225,18 @@ function KnowledgePage() {
           outcome = { error: err };
         }
         note = indexNote(outcome);
+        going = stillIndexing(outcome);
       }
       const added = `${rows.length} document${rows.length === 1 ? "" : "s"} added`;
       if (note) toast.warning(`${added}, not fully indexed`, { description: note });
+      else if (going) toast.success(added, { description: going });
       else toast.success(added);
       setDocOpen(false);
       setDocName("");
       setDocContent("");
       setUploadFiles([]);
       loadDocs(selectedBase.id);
+      followIndexing();
     } catch (e) {
       // The insert or the request itself threw (the connection dropped, say):
       // say so, rather than leaving a button that stopped spinning.
@@ -1335,7 +1360,7 @@ function KnowledgePage() {
   async function runIndex(force: boolean) {
     if (!selectedBase) return;
     const pending = docs.filter(
-      (d) => (d.content?.trim().length ?? 0) > 0 && !chunkCounts.has(d.id),
+      (d) => (d.content?.trim().length ?? 0) > 0 && (!chunkCounts.has(d.id) || indexJobs.has(d.id)),
     ).length;
     setBackfilling(true);
     const t = toast.loading(
@@ -1356,6 +1381,9 @@ function KnowledgePage() {
         },
       });
       if (r.skipped) toast.error("Embeddings are unavailable on this workspace.", { id: t });
+      else if (r.error) toast.error(`Indexing did not finish. ${r.error}`, { id: t });
+      else if (r.running > 0)
+        toast.success("Indexing in the background. You can leave this page.", { id: t });
       else if (r.documentsProcessed === 0)
         toast.success("All documents are already indexed.", { id: t });
       else
@@ -1363,12 +1391,26 @@ function KnowledgePage() {
           `Indexed ${r.documentsProcessed} document(s) into ${r.chunksInserted} chunks.`,
           { id: t },
         );
+      followIndexing();
       await loadChunkCounts(selectedBase.id);
     } catch (err) {
       console.error("Indexing did not finish", err);
       toast.error(`Indexing did not finish. ${kbErrorText(err)}`, { id: t });
     } finally {
       setBackfilling(false);
+    }
+  }
+
+  /** One document whose indexing stopped: on from the passages it has stored. */
+  async function retryIndexing(documentId: string) {
+    try {
+      const outcome: EmbedOutcome = { ok: await embedFn({ data: { documentIds: [documentId] } }) };
+      const note = indexNote(outcome);
+      if (note) toast.warning("Not fully indexed", { description: note });
+      followIndexing();
+      if (selectedBase) await loadChunkCounts(selectedBase.id);
+    } catch (e) {
+      reportFailure("index the document", e);
     }
   }
 
@@ -1383,25 +1425,27 @@ function KnowledgePage() {
     <Button
       size="sm"
       variant="outline"
-      disabled={backfilling}
+      disabled={backfilling || !!indexGoing}
       // Forcing is a full RE-index of everything. Deciding to do that from
       // counts that may be a prefix is how a partial scan turns into a bill.
       onClick={() =>
         void runIndex(chunkCountsWhole && indexCoverage.indexed >= indexCoverage.total)
       }
     >
-      {backfilling ? (
+      {backfilling || indexGoing ? (
         <Loader2 className="h-3 w-3 mr-1 animate-spin" />
       ) : (
         <RefreshCw className="h-3 w-3 mr-1" />
       )}
-      {!chunkCountsWhole
-        ? "Index pending documents"
-        : indexCoverage.indexed === 0
-          ? `Index ${indexCoverage.total} document${indexCoverage.total === 1 ? "" : "s"}`
-          : indexCoverage.indexed < indexCoverage.total
-            ? `Embed ${indexCoverage.total - indexCoverage.indexed} pending`
-            : "Re-index"}
+      {indexGoing
+        ? "Indexing…"
+        : !chunkCountsWhole
+          ? "Index pending documents"
+          : indexCoverage.indexed === 0
+            ? `Index ${indexCoverage.total} document${indexCoverage.total === 1 ? "" : "s"}`
+            : indexCoverage.indexed < indexCoverage.total
+              ? `Embed ${indexCoverage.total - indexCoverage.indexed} pending`
+              : "Re-index"}
     </Button>
   ) : null;
 
@@ -2278,6 +2322,17 @@ function KnowledgePage() {
                       // It is a resting state, and it means semantic search
                       // is off, so say that instead of implying it is coming.
                       const none = indexed === 0;
+                      if (indexGoing) {
+                        return (
+                          <div className="mb-3 flex items-center gap-3" role="status">
+                            <Progress value={indexGoing.percent} className="h-1.5 flex-1" />
+                            <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              {indexGoing.text}
+                            </span>
+                          </div>
+                        );
+                      }
                       if (!chunkCountsWhole) {
                         // A bar drawn from a prefix is a measurement, and this
                         // one would read low. Nothing is a truer picture than
@@ -2352,6 +2407,45 @@ function KnowledgePage() {
                                     {(() => {
                                       const n = chunkCounts.get(doc.id) ?? 0;
                                       const hasContent = (doc.content?.trim().length ?? 0) > 0;
+                                      const job = indexJobs.get(doc.id);
+                                      const line = job ? indexLine(job) : null;
+                                      if (job && line) {
+                                        return (
+                                          <>
+                                            <Badge
+                                              title={line.why ?? undefined}
+                                              className={cn(
+                                                "gap-1 px-1 py-0 text-[10px] tabular-nums",
+                                                line.kind === "going"
+                                                  ? "border-sky-500/30 bg-sky-500/15 text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
+                                                  : "border-amber-500/30 bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300",
+                                              )}
+                                            >
+                                              {indexing(job) && (
+                                                <Loader2
+                                                  className="h-2.5 w-2.5 animate-spin"
+                                                  aria-hidden="true"
+                                                />
+                                              )}
+                                              {line.text}
+                                            </Badge>
+                                            {line.kind === "stopped" && canIndexSelected && (
+                                              <button
+                                                type="button"
+                                                className="text-[10px] font-medium text-primary underline-offset-2 hover:underline"
+                                                onClick={() => void retryIndexing(doc.id)}
+                                              >
+                                                Retry
+                                              </button>
+                                            )}
+                                            {line.why && (
+                                              <span className="text-[10px] text-muted-foreground">
+                                                {line.why}
+                                              </span>
+                                            )}
+                                          </>
+                                        );
+                                      }
                                       if (n > 0) {
                                         return (
                                           <Badge className="text-[10px] px-1 py-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/15">
@@ -2734,6 +2828,7 @@ function KnowledgePage() {
           onAdded={() => {
             loadDocs(selectedBase.id);
             loadSources(selectedBase.id);
+            followIndexing();
           }}
           onConnectInstead={() => {
             setAddSourceOpen(false);

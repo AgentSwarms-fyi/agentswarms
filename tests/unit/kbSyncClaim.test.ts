@@ -103,8 +103,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/utils/providers/crypto.server", () => ({ decryptJson: async () => ({}) }));
 vi.mock("@/utils/saas/sync.server", () => ({ nextSyncAt: () => null }));
-vi.mock("@/utils/tools/embedTarget.server", () => ({ resolveEmbedArgs: async () => ({}) }));
-vi.mock("@/utils/tools/embedding.server", () => ({ embedAndStoreDocuments: async () => {} }));
+vi.mock("@/utils/kb/indexJobs.server", () => ({
+  indexDocuments: async () => ({ chunksInserted: 1, running: 0, error: null }),
+}));
 vi.mock("@/utils/kb/connectors.server", () => ({
   isConnectorKind: (k: string) => k === "web",
   KB_CONNECTORS: {

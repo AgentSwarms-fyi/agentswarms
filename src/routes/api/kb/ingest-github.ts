@@ -16,8 +16,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { embedAndStoreDocuments } from "@/utils/tools/embedding.server";
-import { resolveEmbedArgs } from "@/utils/tools/embedTarget.server";
+import { indexDocuments } from "@/utils/kb/indexJobs.server";
 import { reconcileSourceDocuments, type IncomingDoc } from "@/utils/kb/reconcileDocs.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
@@ -254,25 +253,22 @@ export const Route = createFileRoute("/api/kb/ingest-github")({
           // instead of silently falling back to keyword search.
           let chunksInserted = 0;
           let embedError: string | null = null;
-          // Resolve the provider rather than reaching for OPENAI_API_KEY, so
-          // this honours the OpenRouter-first preference like every other path.
-          const embed = await resolveEmbedArgs(user.id);
-          if (embed && insertedDocs && insertedDocs.length > 0) {
+          // A large repository goes on being indexed after this answers; the
+          // job then says on the source how it went.
+          if (insertedDocs && insertedDocs.length > 0) {
             try {
-              const r = await embedAndStoreDocuments({
-                sb: admin,
+              const r = await indexDocuments({
                 docs: insertedDocs,
-                ...embed,
                 userId: user.id,
                 surface: "KB: Ingest GitHub",
+                waitMs: 20_000,
               });
-              chunksInserted = r.chunksInserted;
+              chunksInserted = r?.chunksInserted ?? 0;
+              embedError = r ? r.error : "No embedding provider is connected";
             } catch (err) {
               embedError = err instanceof Error ? err.message : String(err);
               console.warn("[ingest-github] embedding failed:", err);
             }
-          } else if (!embed) {
-            embedError = "No embedding provider is connected";
           }
 
           await admin

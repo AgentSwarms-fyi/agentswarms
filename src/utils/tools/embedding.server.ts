@@ -9,9 +9,10 @@
 //   text-embedding-3-* models) so every vector lands in the same 1536-dim
 //   space and is comparable to vectors already in kb_chunks.
 // - embedAndStoreDocuments: chunks one or more documents using each doc's
-//   own RAG settings, embeds every chunk with the requested model, replaces
-//   any existing kb_chunks rows for those documents, then inserts the fresh
-//   rows.
+//   own RAG settings, then embeds and stores them a slice at a time, so a
+//   large document is neither held in memory nor lost whole when one write
+//   fails. The passages a document had are replaced as the new ones arrive
+//   and the rest removed at the end (storePassages.server.ts writes them).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import type { Database } from "@/integrations/supabase/types";
@@ -35,12 +36,16 @@ import {
 } from "@/lib/kbRag";
 import { generateQaPairs, qaTarget } from "./kbQa.server";
 import {
-  externalStoreConfigured,
-  storeFor,
-  storeKindByKnowledgeBase,
-  vectorStoreIsExternal,
-} from "@/utils/vector/store.server";
-import type { VectorPoint, VectorStoreKind } from "@/utils/vector/types";
+  clearDocuments,
+  embedInSteps,
+  mirrorPassages,
+  parentIdsOf,
+  passagePace,
+  removeParents,
+  storeParents,
+  storePassages,
+  trimPassages,
+} from "./storePassages.server";
 
 export const DEFAULT_EMBED_MODEL = "text-embedding-3-small";
 export const SUPPORTED_EMBED_MODELS = new Set<string>([
@@ -49,7 +54,6 @@ export const SUPPORTED_EMBED_MODELS = new Set<string>([
 ]);
 const EMBED_DIMS = 1536; // must match kb_chunks.embedding vector(1536)
 const EMBED_BATCH = 96;
-const INSERT_BATCH = 64;
 
 /**
  * Bring a vector to the store width.
@@ -252,8 +256,9 @@ export async function embedAndStoreDocuments(opts: {
   sb: SupabaseClient<Database>;
   docs: EmbedDocInput[];
   openaiKey: string;
-  // The model for documents that name none. How a document is cut comes from
-  // its own metadata, else its knowledge base's saved settings (R684).
+  // The model to embed with, as resolved with the provider. How a document is
+  // cut comes from its own metadata, else its knowledge base's saved settings
+  // (R684).
   defaults?: { model?: string };
   // Attribute embedding gateway calls to this user in execution_traces.
   userId?: string | null;
@@ -269,6 +274,16 @@ export async function embedAndStoreDocuments(opts: {
    * — which does not error, it just returns confidently wrong matches.
    */
   stampProvider?: string;
+  /** How many passages each document makes, before the first is embedded. */
+  onPlan?: (expected: Map<string, number>) => Promise<void>;
+  /** A document's passages stored so far. A throw here stops the indexing. */
+  onProgress?: (documentId: string, stored: number) => Promise<void>;
+  /**
+   * Passages of a document already stored by an earlier try at the very same
+   * text, settings and model (the caller's to know): they are not embedded
+   * again. Only for flat chunking, whose passages come out the same each time.
+   */
+  resumeFrom?: Map<string, number>;
 }): Promise<{
   documentsProcessed: number;
   chunksInserted: number;
@@ -318,24 +333,26 @@ export async function embedAndStoreDocuments(opts: {
   };
   const rows: Row[] = [];
   const parents: ParentRow[] = [];
-  const docIdsToReplace: string[] = [];
+  /** Documents whose passages could not be made: they keep the ones they have. */
+  const unmade = new Set<string>();
   /** Per-document notes surfaced to the caller (e.g. Q&A generation failures). */
   const warnings: string[] = [];
 
   const kbChunking = await chunkSettingsFor(sb, [...new Set(docs.map((d) => d.knowledge_base_id))]);
 
   for (const d of docs) {
+    // A document whose content is now empty (a URL re-sync that returned
+    // nothing) makes no passages, and loses the ones it had at the end.
     const text = (d.content || "").trim();
-    // Always queue the doc for chunk replacement — even when content is now
-    // empty (e.g. URL re-sync returned nothing). Otherwise stale chunks from
-    // the previous version would survive forever as ghost rows.
-    docIdsToReplace.push(d.id);
     if (!text) continue;
     const perDoc = readDocSettings(
       d.metadata,
       kbChunking.get(d.knowledge_base_id) ?? DEFAULT_CHUNK_SETTINGS,
     );
-    const model = perDoc.model || opts.defaults?.model || DEFAULT_EMBED_MODEL;
+    // The model that was resolved for this call, with the provider that serves
+    // it. The document's own setting knows only OpenAI's two, so read first it
+    // asked every other provider (a local Ollama, say) for a model it lacks.
+    const model = opts.defaults?.model || perDoc.model;
     const chunkOpts: ChunkOptions = perDoc.chunk;
     const base = {
       document_id: d.id,
@@ -415,8 +432,9 @@ export async function embedAndStoreDocuments(opts: {
           pushRow(pair.answer, pair.question, null, "qa", pair.question);
         }
       }
-      if (pairCount === 0 && warnings.length === 0) {
-        warnings.push(`${d.id}: Q&A generation produced no pairs`);
+      if (pairCount === 0) {
+        unmade.add(d.id);
+        if (warnings.length === 0) warnings.push(`${d.id}: Q&A generation produced no pairs`);
       }
     } else {
       const chunks = chunkText(text, chunkOpts);
@@ -424,126 +442,29 @@ export async function embedAndStoreDocuments(opts: {
     }
   }
 
-  if (docIdsToReplace.length > 0) {
-    // The external index first, while the rows that authorise it still exist.
-    // pgvector's store does nothing here: its vector leaves with the row.
-    //
-    // Asked of the deployment, not of the collection. A collection can have
-    // chosen the external index while the instance defaults to Postgres, and
-    // one switched away from it may still have vectors there. Deleting an id
-    // the store does not hold is a no-op, so clearing whenever a store exists
-    // is both cheaper than resolving each collection and the only version that
-    // cannot leave a stale vector answering as if it were current.
-    if (externalStoreConfigured()) {
-      try {
-        await storeFor("qdrant", sb).deleteByDocuments(docIdsToReplace);
-      } catch (e) {
-        console.warn("[embedding] stale vectors may remain in the external store:", e);
-      }
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (sb.from("kb_chunks" as any) as any).delete().in("document_id", docIdsToReplace);
-    // Parents second. Doing it first would cascade-delete the chunks we are
-    // about to replace anyway — harmless today, but it would also delete the
-    // NEW chunks if this ever moved below the insert.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (sb.from("kb_chunk_parents" as any) as any).delete().in("document_id", docIdsToReplace);
-  }
-  if (rows.length === 0) {
-    return { documentsProcessed: docs.length, chunksInserted: 0, warnings };
-  }
+  const expected = new Map<string, number>(docs.map((d) => [d.id, 0]));
+  for (const r of rows) expected.set(r.document_id, (expected.get(r.document_id) ?? 0) + 1);
+  await opts.onPlan?.(expected);
 
-  // Parents are inserted before their children so each child can carry a real
-  // parent_id. A child whose parent insert failed would retrieve as if it were
-  // flat, which is the silent-degradation case this whole module avoids.
-  const parentIdBySlot = new Map<number, string>();
-  if (parents.length > 0) {
-    for (let i = 0; i < parents.length; i += INSERT_BATCH) {
-      const slice = parents.slice(i, i + INSERT_BATCH);
-      const { data, error } = await (
-        sb.from("kb_chunk_parents" as never) as unknown as {
-          insert: (rows: unknown[]) => {
-            select: (cols: string) => Promise<{
-              data: Array<{ id: string; parent_index: number }> | null;
-              error: { message: string } | null;
-            }>;
-          };
-        }
-      )
-        .insert(slice)
-        .select("id, parent_index");
-      if (error) throw new Error(`kb_chunk_parents insert failed: ${error.message}`);
-      for (const r of data ?? []) parentIdBySlot.set(r.parent_index, r.id);
-    }
-  }
-
-  // Group rows by embedding model so each model is embedded in its own batch.
-  const byModel = new Map<string, number[]>();
-  rows.forEach((r, i) => {
-    const arr = byModel.get(r._model) ?? [];
-    arr.push(i);
-    byModel.set(r._model, arr);
+  // One document's vectors are compared with one another, so they have to be
+  // from one model. Where the model changed, the old passages go first;
+  // everywhere else they stay until the new ones are in their place.
+  const modelOf = new Map<string, string>();
+  for (const r of rows) if (!modelOf.has(r.document_id)) modelOf.set(r.document_id, r._model);
+  const otherSpace = docs.filter((d) => {
+    const before = d.metadata?.embedding_model;
+    const now = modelOf.get(d.id);
+    return typeof before === "string" && !!now && !sameModel(before, now);
   });
+  const fresh = new Set(otherSpace.map((d) => d.id));
+  if (fresh.size > 0) await clearDocuments(sb, [...fresh]);
 
-  const embeddings: number[][] = new Array(rows.length);
-  for (const [model, indices] of byModel) {
-    // _embedText, not content: in Q&A mode the vector must represent the
-    // QUESTION even though the row stores the answer.
-    const inputs = indices.map((i) => rows[i]._embedText);
-    const vectors = await embedTexts(inputs, openaiKey, model, {
-      endpoint: opts.endpoint,
-      allowCustomModel: opts.allowCustomModel,
-      userId: opts.userId ?? null,
-      surface: opts.surface,
-    });
-    if (vectors.length !== inputs.length) {
-      throw new Error(`embeddings mismatch for ${model}: ${vectors.length} vs ${inputs.length}`);
-    }
-    indices.forEach((idx, j) => {
-      embeddings[idx] = vectors[j];
-    });
-  }
-
-  const toInsert = rows.map((r, i) => {
-    const { _model: _drop, _embedText: _drop2, _parentSlot, ...rest } = r;
-    void _drop;
-    void _drop2;
-    return {
-      ...rest,
-      parent_id: _parentSlot === null ? null : (parentIdBySlot.get(_parentSlot) ?? null),
-      embedding: `[${embeddings[i].join(",")}]`,
-    };
-  });
-
-  // Upsert against the kb_chunks_doc_chunk_unique constraint so partial
-  // failures + retries are safe. Plain insert here would orphan batches 1..N-1
-  // when batch N crashes (e.g. network blip, rate limit), and a subsequent
-  // re-embed would then trip the UNIQUE constraint instead of overwriting.
-  for (let i = 0; i < toInsert.length; i += INSERT_BATCH) {
-    const slice = toInsert.slice(i, i + INSERT_BATCH);
-    const { error } = await (
-      sb.from("kb_chunks" as never) as unknown as {
-        upsert: (
-          rows: unknown[],
-          opts: { onConflict: string },
-        ) => Promise<{ error: { message: string } | null }>;
-      }
-    ).upsert(slice, { onConflict: "document_id,chunk_index" });
-    if (error) throw new Error(error.message);
-  }
-
-  await mirrorToExternalStore(sb, rows, embeddings);
-
-  // Stamp what was actually used, per document. Retrieval reads this to embed
-  // the query in the same space; previously it was only written by the upload
-  // UI, so anything embedded by another path (auto-embed, back-fill, re-sync)
-  // left retrieval guessing.
+  // Stamp what is about to be used, per document, before the first passage is
+  // stored: retrieval reads this to embed the query in the same space, and a
+  // document is searched while it is still being indexed.
   if (opts.stampProvider) {
-    const modelByDoc = new Map<string, string>();
-    for (const r of rows)
-      if (!modelByDoc.has(r.document_id)) modelByDoc.set(r.document_id, r._model);
     for (const d of docs) {
-      const model = modelByDoc.get(d.id);
+      const model = modelOf.get(d.id);
       if (!model) continue;
       const meta = { ...(d.metadata ?? {}) } as Record<string, unknown>;
       if (meta.embedding_provider === opts.stampProvider && meta.embedding_model === model)
@@ -554,86 +475,99 @@ export async function embedAndStoreDocuments(opts: {
         .from("knowledge_documents")
         .update({ metadata: meta as never })
         .eq("id", d.id);
-      // Non-fatal: the chunks are already stored, and a missing stamp degrades
-      // retrieval rather than losing data.
+      // Non-fatal: a missing stamp degrades retrieval rather than losing data.
       if (error) console.warn("[embedding] could not stamp embed config:", error.message);
     }
   }
 
+  // Parents are inserted before their children so each child can carry a real
+  // parent_id. A child whose parent insert failed would retrieve as if it were
+  // flat, which is the silent-degradation case this whole module avoids. The
+  // parents a document had go last: deleting one deletes the children still on it.
+  const oldParents = await parentIdsOf(
+    sb,
+    docs.filter((d) => !fresh.has(d.id) && !unmade.has(d.id)).map((d) => d.id),
+  );
+  const parentIdBySlot = await storeParents(sb, parents);
+
+  // Group rows by embedding model so each model is embedded in its own batch,
+  // and pass over what an earlier try already stored.
+  const byModel = new Map<string, number[]>();
+  const storedOf = new Map<string, number>();
+  rows.forEach((r, i) => {
+    const done = opts.resumeFrom?.get(r.document_id) ?? 0;
+    if (r.chunk_index < done && !fresh.has(r.document_id)) {
+      storedOf.set(r.document_id, (storedOf.get(r.document_id) ?? 0) + 1);
+      return;
+    }
+    const arr = byModel.get(r._model) ?? [];
+    arr.push(i);
+    byModel.set(r._model, arr);
+  });
+
+  const pace = passagePace();
+  for (const [model, indices] of byModel) {
+    for (let i = 0; i < indices.length; i += EMBED_BATCH) {
+      const part = indices.slice(i, i + EMBED_BATCH);
+      // _embedText, not content: in Q&A mode the vector must represent the
+      // QUESTION even though the row stores the answer.
+      const vectors = await embedInSteps(() =>
+        embedTexts(
+          part.map((k) => rows[k]._embedText),
+          openaiKey,
+          model,
+          {
+            endpoint: opts.endpoint,
+            allowCustomModel: opts.allowCustomModel,
+            userId: opts.userId ?? null,
+            surface: opts.surface,
+          },
+        ),
+      );
+      if (vectors.length !== part.length) {
+        throw new Error(`embeddings mismatch for ${model}: ${vectors.length} vs ${part.length}`);
+      }
+      const passages = part.map((k, j) => {
+        const { _model: _drop, _embedText: _drop2, _parentSlot, ...rest } = rows[k];
+        void _drop;
+        void _drop2;
+        return {
+          ...rest,
+          parent_id: _parentSlot === null ? null : (parentIdBySlot.get(_parentSlot) ?? null),
+          embedding: `[${vectors[j].join(",")}]`,
+        };
+      });
+      await storePassages(sb, passages, pace, async (stored) => {
+        const seen = new Set<string>();
+        for (const r of stored) {
+          storedOf.set(r.document_id, (storedOf.get(r.document_id) ?? 0) + 1);
+          seen.add(r.document_id);
+        }
+        for (const id of seen) await opts.onProgress?.(id, storedOf.get(id) ?? 0);
+      });
+      await mirrorPassages(
+        sb,
+        part.map((k, j) => ({
+          document_id: rows[k].document_id,
+          knowledge_base_id: rows[k].knowledge_base_id,
+          chunk_index: rows[k].chunk_index,
+          embedding: vectors[j],
+        })),
+      );
+    }
+  }
+
+  // What a document had beyond its new passages: a shorter text, or none.
+  for (const d of docs) {
+    if (!unmade.has(d.id)) await trimPassages(sb, d.id, expected.get(d.id) ?? 0);
+  }
+  await removeParents(sb, oldParents);
+
   return { documentsProcessed: docs.length, chunksInserted: rows.length, warnings };
 }
 
-/**
- * Copy the vectors just written into an external store, if there is one.
- *
- * AFTER the rows are committed, never before: the store is an index over rows
- * that exist, and a point whose row was never written is a hit that hydrates
- * to nothing.
- *
- * The chunk ids come back from a read rather than from the upsert, because the
- * upsert conflicts on `(document_id, chunk_index)` and returns no rows — and
- * that pair is exactly what matches a stored row back to the vector held here.
- * A failure is logged, not thrown: the chunks ARE stored, retrieval still has
- * keyword search, and re-indexing repairs it. Losing an ingest that succeeded
- * would be the worse outcome.
- */
-async function mirrorToExternalStore(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  sb: any,
-  rows: { document_id: string; knowledge_base_id: string; chunk_index: number }[],
-  embeddings: number[][],
-): Promise<void> {
-  if (rows.length === 0) return;
-  try {
-    // Which index each collection chose. This used to be one instance-wide
-    // question asked before anything else; since a collection can choose its
-    // own index, one collection wanting Qdrant on a Postgres-default instance
-    // has to be enough to run this, and the rest still cost nothing.
-    const kinds = await storeKindByKnowledgeBase(
-      sb,
-      Array.from(new Set(rows.map((r) => r.knowledge_base_id))),
-    );
-    if (![...kinds.values()].some(vectorStoreIsExternal)) return;
-    const docIds = Array.from(new Set(rows.map((r) => r.document_id)));
-    const { data, error } = await sb
-      .from("kb_chunks")
-      .select("id, document_id, chunk_index, knowledge_base_id")
-      .in("document_id", docIds);
-    if (error) throw new Error(error.message);
-    const idBySlot = new Map<string, string>();
-    for (const r of (data ?? []) as {
-      id: string;
-      document_id: string;
-      chunk_index: number;
-    }[]) {
-      idBySlot.set(`${r.document_id}#${r.chunk_index}`, r.id);
-    }
-    const points: VectorPoint[] = [];
-    rows.forEach((r, i) => {
-      const id = idBySlot.get(`${r.document_id}#${r.chunk_index}`);
-      const embedding = embeddings[i];
-      if (!id || !embedding) return;
-      points.push({
-        id,
-        embedding,
-        knowledgeBaseId: r.knowledge_base_id,
-        documentId: r.document_id,
-      });
-    });
-    // Each collection's vectors go to the index that collection chose. Only
-    // the external ones: pgvector's copy is the row that was just written.
-    const byKind = new Map<VectorStoreKind, VectorPoint[]>();
-    for (const p of points) {
-      const kind = kinds.get(p.knowledgeBaseId) ?? "pgvector";
-      if (!vectorStoreIsExternal(kind)) continue;
-      byKind.set(kind, [...(byKind.get(kind) ?? []), p]);
-    }
-    for (const [kind, group] of byKind) await storeFor(kind, sb).upsert(group);
-  } catch (e) {
-    console.warn(
-      "[embedding] chunks stored but the external vector store was not updated; " +
-        "re-index to repair:",
-      e instanceof Error ? e.message : e,
-    );
-  }
+/** The same model by another provider's name for it ("openai/…" on OpenRouter). */
+function sameModel(a: string, b: string): boolean {
+  const base = (m: string) => m.trim().toLowerCase().split("/").pop();
+  return base(a) === base(b);
 }

@@ -123,7 +123,7 @@ describe("resolving that choice to a store", () => {
 });
 
 describe("ingest and retrieval agree about where a collection's vectors are", () => {
-  const ingest = rd("src/utils/tools/embedding.server.ts");
+  const ingest = rd("src/utils/tools/storePassages.server.ts");
   const retrieval = rd("src/utils/tools/kb.server.ts");
 
   it("both resolve the collection, neither reads the instance setting directly", () => {
@@ -144,8 +144,8 @@ describe("ingest and retrieval agree about where a collection's vectors are", ()
   it("writes a mixed batch to more than one store", () => {
     // One ingest run can carry rows from collections that chose differently,
     // so the points are grouped rather than sent somewhere as a batch.
-    expect(ingest).toMatch(/byKind\.set\(kind,/);
-    expect(ingest).toMatch(/for \(const \[kind, group\] of byKind\)/);
+    expect(ingest).toMatch(/points\.set\(kind,/);
+    expect(ingest).toMatch(/for \(const \[kind, group\] of points\)/);
   });
 
   it("searches a mixed request in more than one store and merges by score", () => {
@@ -160,12 +160,14 @@ describe("ingest and retrieval agree about where a collection's vectors are", ()
     // deployment would have been indexed nowhere.
     expect(ingest).not.toContain("usesExternalStore");
     expect(rd("src/utils/vector/store.server.ts")).not.toContain("usesExternalStore");
-    expect(ingest).toMatch(/!\[\.\.\.kinds\.values\(\)\]\.some\(vectorStoreIsExternal\)/);
+    expect(ingest).toMatch(
+      /vectorStoreIsExternal\(kinds\.get\(p\.knowledge_base_id\) \?\? "pgvector"\)/,
+    );
   });
 });
 
 describe("a vector is never left behind in a store nothing searches", () => {
-  const ingest = rd("src/utils/tools/embedding.server.ts");
+  const ingest = rd("src/utils/tools/storePassages.server.ts");
   const fns = rd("src/utils/vector/vector.functions.ts");
 
   it("clears the external store whenever one exists, not when it is the default", () => {

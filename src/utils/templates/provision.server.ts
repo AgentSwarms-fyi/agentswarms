@@ -18,8 +18,7 @@ import {
   TEMPLATE_ID_COLUMN,
   type RealTemplate,
 } from "@/lib/realTemplates";
-import { embedAndStoreDocuments } from "@/utils/tools/embedding.server";
-import { resolveEmbedArgs } from "@/utils/tools/embedTarget.server";
+import { indexDocuments } from "@/utils/kb/indexJobs.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -87,10 +86,9 @@ async function ensureKnowledgeBase(
   // Embedded now so the agent can search them on its first question. Best
   // effort: without an embedding model the documents are still there, and the
   // knowledge base page can embed them later.
-  const embed = inserted.length > 0 ? await resolveEmbedArgs(userId) : null;
-  if (embed) {
+  if (inserted.length > 0) {
     try {
-      await embedAndStoreDocuments({ sb: db, docs: inserted, ...embed, userId });
+      await indexDocuments({ docs: inserted, userId, waitMs: 20_000 });
     } catch (err) {
       console.warn("[templates.provision] embedding failed:", err);
     }

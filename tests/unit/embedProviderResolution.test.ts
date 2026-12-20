@@ -43,6 +43,8 @@ function codeOnly(s: string): string {
   return s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
 }
 
+const jobs = readFileSync("src/utils/kb/indexJobs.server.ts", "utf8");
+
 const INGESTION = ["ingest-github", "ingest-url", "connector sync", "template provisioning"];
 
 describe("no ingestion path hardcodes the operator's OpenAI key", () => {
@@ -79,10 +81,10 @@ describe("no ingestion path hardcodes the operator's OpenAI key", () => {
 
   for (const name of INGESTION) {
     it(`${name} resolves the provider instead`, () => {
-      expect(src[name]).toMatch(/resolveEmbedArgs\(/);
-      expect(src[name]).toMatch(
-        /import \{ resolveEmbedArgs \} from "@\/utils\/tools\/embedTarget\.server"/,
-      );
+      // Through the job that indexes (indexJobs.server.ts), which asks for it
+      // both when the work is queued and when it is done.
+      expect(src[name]).toMatch(/await indexDocuments\(\{/);
+      expect(jobs.match(/resolveEmbedArgs\(/g)!.length).toBeGreaterThanOrEqual(2);
     });
   }
 
@@ -97,13 +99,17 @@ describe("no ingestion path hardcodes the operator's OpenAI key", () => {
       src["back-fill button"].match(
         /resolveEmbedTarget\(userId, \{\s*provider: data\.provider,\s*model: data\.model,\s*\}\)/g,
       ) ?? [];
-    // Three entry points: fresh uploads, the back-fill button, and the probe.
+    // The back-fill button and the probe. Fresh uploads, and the back-fill's
+    // own work, hand the choice to the job instead.
+    expect(
+      src["back-fill button"].match(/provider: data\.provider,\s*model: data\.model,/g)?.length,
+    ).toBe(4);
     //
     // The probe belongs in this count rather than beside it. It exists to tell
     // the user whether their chosen provider works, so if it resolved anything
     // other than what ingest would resolve, a green result would be a claim
     // about a provider that is not the one about to be used.
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(2);
   });
 });
 

@@ -6,7 +6,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { scanKeysPresent } from "@/lib/cursorScan";
-import { embedAndStoreDocuments, type EmbedDocInput } from "./embedding.server";
+import { indexDocuments } from "@/utils/kb/indexJobs.server";
+import { type EmbedDocInput } from "./embedding.server";
 import { resolveEmbedTarget } from "./embedTarget.server";
 import { kbErrorText, KB_TRY_AGAIN } from "@/lib/kbErrorText";
 import { userErrorMessage } from "@/lib/userError";
@@ -50,6 +51,20 @@ const OWNED_OR_SAMPLE = (userId: string) => `user_id.eq.${userId},is_sample.eq.t
 const writerFor = (docs: { is_sample?: boolean | null }[], userClient: typeof supabaseAdmin) =>
   docs.some((d) => d.is_sample) ? supabaseAdmin : userClient;
 
+/** What an indexing that had nothing to do answers. */
+const NOTHING = {
+  documentsProcessed: 0,
+  chunksInserted: 0,
+  warnings: [] as string[],
+  running: 0,
+  error: null as string | null,
+};
+
+/**
+ * Index documents: started as a job, and waited for only a few seconds
+ * (src/utils/kb/indexJobs.server.ts). `running` counts those still going;
+ * the page follows them in kb_index_jobs.
+ */
 export const embedKbDocuments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) =>
@@ -63,41 +78,21 @@ export const embedKbDocuments = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const target = await resolveEmbedTarget(userId, {
-      provider: data.provider,
-      model: data.model,
-    });
-    if (!target) {
-      return {
-        documentsProcessed: 0,
-        chunksInserted: 0,
-        warnings: [] as string[],
-        skipped: true,
-        reason: "no_api_key" as const,
-      };
-    }
-
     const { data: docs, error } = await supabase
       .from("knowledge_documents")
       .select("id, knowledge_base_id, user_id, is_sample, content, metadata")
       .in("id", data.documentIds)
       .or(OWNED_OR_SAMPLE(userId));
     if (error) throw readFailure("the documents to embed", error);
-    if (!docs || docs.length === 0)
-      return { documentsProcessed: 0, chunksInserted: 0, warnings: [] as string[] };
+    if (!docs || docs.length === 0) return { ...NOTHING, skipped: false as const };
 
-    const result = await embedAndStoreDocuments({
-      sb: writerFor(docs, supabase),
+    const result = await indexDocuments({
       docs: docs as EmbedDocInput[],
-      openaiKey: target.apiKey,
-      endpoint: target.endpoint,
-      allowCustomModel: target.allowCustomModel,
-      // The resolved target already carries the provider's default model, so a
-      // caller that names neither still embeds with something coherent.
-      defaults: { model: target.model },
-      stampProvider: target.provider,
       userId,
+      provider: data.provider,
+      model: data.model,
     });
+    if (!result) return { ...NOTHING, skipped: true, reason: "no_api_key" as const };
     return { ...result, skipped: false as const };
   });
 
@@ -131,15 +126,7 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
       provider: data.provider,
       model: data.model,
     });
-    if (!target) {
-      return {
-        documentsProcessed: 0,
-        chunksInserted: 0,
-        warnings: [] as string[],
-        skipped: true,
-        reason: "no_api_key" as const,
-      };
-    }
+    if (!target) return { ...NOTHING, skipped: true, reason: "no_api_key" as const };
 
     const { data: docs, error } = await supabase
       .from("knowledge_documents")
@@ -148,8 +135,7 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
       .or(OWNED_OR_SAMPLE(userId))
       .limit(data.limit ?? 50);
     if (error) throw readFailure("the documents to embed", error);
-    if (!docs || docs.length === 0)
-      return { documentsProcessed: 0, chunksInserted: 0, warnings: [] as string[] };
+    if (!docs || docs.length === 0) return { ...NOTHING, skipped: false as const };
 
     // Everything below writes: the chunk probe, the metadata stamp, and the
     // chunk rows themselves. A sample collection needs the service role for
@@ -191,10 +177,17 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
         if (pageErr) throw readFailure("the existing chunks", pageErr);
         return ((page ?? []) as { document_id: string }[]).map((r) => r.document_id);
       });
-      pending = docs.filter((d) => !have.has(d.id));
+      // Some of its passages are not all of them: one whose indexing stopped
+      // part way is pending too, and goes on from there.
+      const { data: part } = await supabaseAdmin
+        .from("kb_index_jobs")
+        .select("document_id")
+        .in("document_id", ids)
+        .neq("state", "done");
+      const unfinished = new Set((part ?? []).map((r) => r.document_id));
+      pending = docs.filter((d) => !have.has(d.id) || unfinished.has(d.id));
     }
-    if (pending.length === 0)
-      return { documentsProcessed: 0, chunksInserted: 0, warnings: [] as string[] };
+    if (pending.length === 0) return { ...NOTHING, skipped: false as const };
 
     // Persist the requested chunk settings onto each document BEFORE embedding.
     // embedAndStoreDocuments reads the mode from the document's own metadata,
@@ -222,18 +215,14 @@ export const backfillKbEmbeddings = createServerFn({ method: "POST" })
       }
     }
 
-    const result = await embedAndStoreDocuments({
-      sb: writer,
+    const result = await indexDocuments({
       docs: pending as EmbedDocInput[],
-      openaiKey: target.apiKey,
-      endpoint: target.endpoint,
-      allowCustomModel: target.allowCustomModel,
-      // The resolved target already carries the provider's default model, so a
-      // caller that names neither still embeds with something coherent.
-      defaults: { model: target.model },
-      stampProvider: target.provider,
       userId,
+      provider: data.provider,
+      model: data.model,
+      fresh: data.force === true,
     });
+    if (!result) return { ...NOTHING, skipped: true, reason: "no_api_key" as const };
     return { ...result, skipped: false as const };
   });
 

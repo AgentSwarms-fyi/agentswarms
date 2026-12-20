@@ -26,8 +26,7 @@ import { openEnvelope, SealedForAnotherAccount } from "@/utils/providers/crypto.
 import { containsSecretRef, resolveSecretRefsInObject } from "@/utils/secrets.server";
 import { kbCredentialHosts } from "@/lib/kbCredentialHosts";
 import { nextSyncAt } from "@/utils/saas/sync.server";
-import { embedAndStoreDocuments } from "@/utils/tools/embedding.server";
-import { resolveEmbedArgs } from "@/utils/tools/embedTarget.server";
+import { indexDocuments } from "./indexJobs.server";
 import { KB_CONNECTORS, isConnectorKind } from "./connectors.server";
 import { diffRemoteItems, sha256Hex } from "./dedup";
 import { KB_SYNC_RUNNING, claimKbSync } from "./syncClaim.server";
@@ -318,25 +317,22 @@ export async function syncKbSource(
     // Embed only what changed — the whole point of the content hash.
     let embedError: string | null = null;
     if (docsToEmbed.length > 0) {
-      // Resolve the provider rather than reaching for OPENAI_API_KEY. A
-      // scheduled sync is the path most likely to run into an exhausted quota,
-      // because it runs unattended and repeatedly.
-      const embed = await resolveEmbedArgs(source.user_id ?? undefined);
-      if (!embed) {
-        embedError =
-          "No embedding provider is connected — documents saved, semantic search not updated.";
-      } else {
-        try {
-          await embedAndStoreDocuments({
-            sb,
-            docs: docsToEmbed,
-            ...embed,
-            userId: source.user_id ?? undefined,
-            surface: `KB: Sync ${connector.label}`,
-          });
-        } catch (err) {
-          embedError = err instanceof Error ? err.message : String(err);
-        }
+      // A large folder goes on being indexed after the sync is recorded; the
+      // job then says on the source how it went.
+      try {
+        const r = source.user_id
+          ? await indexDocuments({
+              docs: docsToEmbed,
+              userId: source.user_id,
+              surface: `KB: Sync ${connector.label}`,
+              waitMs: 20_000,
+            })
+          : null;
+        embedError = r
+          ? r.error
+          : "No embedding provider is connected — documents saved, semantic search not updated.";
+      } catch (err) {
+        embedError = err instanceof Error ? err.message : String(err);
       }
     }
 

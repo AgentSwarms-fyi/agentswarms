@@ -11,10 +11,23 @@
 import { embedWarningText, kbErrorText } from "@/lib/kbErrorText";
 
 export type EmbedOutcome =
-  | { ok: { skipped?: boolean; reason?: string; warnings?: string[] } | null | undefined }
+  | {
+      ok:
+        | {
+            skipped?: boolean;
+            reason?: string;
+            warnings?: string[];
+            /** Documents still being indexed in the background. */
+            running?: number;
+            error?: string | null;
+          }
+        | null
+        | undefined;
+    }
   | { error: unknown };
 
 export function indexNote(outcome: EmbedOutcome): string | null {
+  if ("ok" in outcome && outcome.ok?.error) return indexNote({ error: outcome.ok.error });
   if ("error" in outcome) {
     // The provider's or the database's own text was quoted here ("embeddings
     // 401: {…}"); a budget refusal and the app's other sentences are kept.
@@ -34,4 +47,11 @@ export function indexNote(outcome: EmbedOutcome): string | null {
     return `Indexed with ${warnings.length} warning${warnings.length === 1 ? "" : "s"}: ${embedWarningText(warnings[0])}`;
   }
   return null;
+}
+
+/** Said beside "added" when the indexing goes on after the dialog closes. */
+export function stillIndexing(outcome: EmbedOutcome): string | null {
+  const running = "ok" in outcome ? (outcome.ok?.running ?? 0) : 0;
+  if (running === 0) return null;
+  return "It is being indexed in the background. You can leave this page; the list shows how far it is.";
 }

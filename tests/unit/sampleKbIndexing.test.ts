@@ -67,20 +67,30 @@ describe("sample chunks are written by the server, not by the client", () => {
     expect(fns).toMatch(/docs\.some\(\(d\) => d\.is_sample\) \? supabaseAdmin : userClient/);
   });
 
-  it("uses that writer for the chunk write, the probe and the metadata stamp", () => {
+  it("uses that writer for the probe and the metadata stamp, and a job for the chunks", () => {
     // Any one of these left on the user client fails silently under RLS —
-    // no error, no rows, and a success toast.
-    expect(fns).toMatch(/sb: writerFor\(docs, supabase\)/);
-    expect(fns).toMatch(/sb: writer,/);
+    // no error, no rows, and a success toast. The chunks are written by a job
+    // (indexJobs.server.ts), which outlives the person's sign-in and so writes
+    // with the service role.
+    expect(readFileSync(resolve("src/utils/kb/indexJobs.server.ts"), "utf8")).toMatch(
+      /embedAndStoreDocuments\(\{\s*sb: supabaseAdmin,/,
+    );
     expect(fns).toMatch(/writer\.from\("kb_chunks"/);
     expect(fns).toMatch(/await writer\s*\n?\s*\.from\("knowledge_documents"\)/);
   });
 
-  it("still passes the user client when nothing in the batch is a sample", () => {
-    // The service role must be the exception, not the new default — an
-    // unconditional supabaseAdmin would silently drop RLS for every write.
-    expect(fns).not.toMatch(/sb: supabaseAdmin/);
+  it("queues only documents the person could read through their own client", () => {
+    // The job writes past RLS, so who may index what is settled before it is
+    // queued: every list handed to it came from the caller's client, filtered
+    // to what they own or a sample.
     expect(fns).toMatch(/writerFor\(docs, supabase\)/);
+    const queued = fns.split("await indexDocuments({").length - 1;
+    expect(queued).toBe(2);
+    const reads =
+      fns.match(
+        /await supabase\s*\.from\("knowledge_documents"\)[\s\S]{0,260}?\.or\(OWNED_OR_SAMPLE\(userId\)\)/g,
+      ) ?? [];
+    expect(reads).toHaveLength(queued);
   });
 });
 

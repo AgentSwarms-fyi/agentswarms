@@ -4382,6 +4382,84 @@ export type Database = {
           },
         ];
       };
+      kb_index_jobs: {
+        Row: {
+          attempts: number;
+          claim: string | null;
+          document_id: string;
+          error: string | null;
+          expected: number | null;
+          fingerprint: string;
+          finished_at: string | null;
+          heartbeat_at: string | null;
+          knowledge_base_id: string;
+          model: string;
+          next_attempt_at: string;
+          provider: string;
+          queued_at: string;
+          state: string;
+          stored: number;
+          surface: string;
+          user_id: string;
+          warning: string | null;
+        };
+        Insert: {
+          attempts?: number;
+          claim?: string | null;
+          document_id: string;
+          error?: string | null;
+          expected?: number | null;
+          fingerprint?: string;
+          finished_at?: string | null;
+          heartbeat_at?: string | null;
+          knowledge_base_id: string;
+          model?: string;
+          next_attempt_at?: string;
+          provider?: string;
+          queued_at?: string;
+          state?: string;
+          stored?: number;
+          surface?: string;
+          user_id: string;
+          warning?: string | null;
+        };
+        Update: {
+          attempts?: number;
+          claim?: string | null;
+          document_id?: string;
+          error?: string | null;
+          expected?: number | null;
+          fingerprint?: string;
+          finished_at?: string | null;
+          heartbeat_at?: string | null;
+          knowledge_base_id?: string;
+          model?: string;
+          next_attempt_at?: string;
+          provider?: string;
+          queued_at?: string;
+          state?: string;
+          stored?: number;
+          surface?: string;
+          user_id?: string;
+          warning?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kb_index_jobs_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: true;
+            referencedRelation: "knowledge_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kb_index_jobs_knowledge_base_id_fkey";
+            columns: ["knowledge_base_id"];
+            isOneToOne: false;
+            referencedRelation: "knowledge_bases";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kb_sources: {
         Row: {
           access_scope: string;
@@ -10068,6 +10146,31 @@ export type Database = {
       is_swarm_approver: {
         Args: { p_group_ids: string[]; p_user_ids: string[]; uid: string };
         Returns: boolean;
+      };
+      kb_claim_index_jobs: {
+        Args: {
+          p_claim: string;
+          p_documents?: string[];
+          p_lease_seconds: number;
+          p_limit: number;
+        };
+        Returns: Database["public"]["Tables"]["kb_index_jobs"]["Row"][];
+      };
+      kb_keyword_passages: {
+        Args: { kb_ids: string[]; match_count?: number; query_text: string };
+        Returns: {
+          chunk_index: number;
+          chunk_kind: string;
+          content: string;
+          document_id: string;
+          every_word: boolean;
+          id: string;
+          knowledge_base_id: string;
+          parent_content: string;
+          parent_id: string;
+          question: string;
+          rank: number;
+        }[];
       };
       keyword_kb_chunks: {
         Args: { kb_ids: string[]; match_count?: number; query_text: string };

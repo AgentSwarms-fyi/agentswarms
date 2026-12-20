@@ -8,7 +8,7 @@
 //
 // All four are real ingestion paths — no stubs.
 import { formatUsd } from "@/lib/usd";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { indexNote, type EmbedOutcome } from "@/lib/kbIndexNote";
+import { indexNote, stillIndexing, type EmbedOutcome } from "@/lib/kbIndexNote";
 import {
   fileReadText,
   kbErrorText,
@@ -73,6 +73,8 @@ export function AddSourceDialog({
   const [tab, setTab] = useState<"file" | "url" | "github" | "manual">("file");
   const [busy, setBusy] = useState(false);
   const embedFn = useServerFn(embedKbDocuments);
+  /** Said beside "added" when a large document is still being indexed. */
+  const goingOn = useRef<string | null>(null);
   /** Embed what was just added, and say what came of it (R208). */
   const embedAndNote = async (documentIds: string[]): Promise<string | null> => {
     let outcome: EmbedOutcome;
@@ -81,8 +83,10 @@ export function AddSourceDialog({
     } catch (err) {
       outcome = { error: err };
     }
+    goingOn.current = stillIndexing(outcome);
     return indexNote(outcome);
   };
+  const addedWith = () => (goingOn.current ? { description: goingOn.current } : undefined);
   const visionFn = useServerFn(documentVisionExtract);
 
   // ── URL state ──────────────────────────────────────────────────────────
@@ -346,7 +350,7 @@ export function AddSourceDialog({
         }
         const note = await embedAndNote([insertedDoc.id]);
         if (note) toast.warning("Document added, not fully indexed", { description: note });
-        else toast.success("Document added");
+        else toast.success("Document added", addedWith());
         reset();
         onAdded();
         onOpenChange(false);
@@ -430,7 +434,7 @@ export function AddSourceDialog({
         }
         const addedTitle = `${added} file${added === 1 ? "" : "s"} added`;
         if (note) toast.warning(`${addedTitle}, not fully indexed`, { description: note });
-        else toast.success(addedTitle);
+        else toast.success(addedTitle, addedWith());
         reset();
         onAdded();
         onOpenChange(false);
