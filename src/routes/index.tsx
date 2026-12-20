@@ -333,7 +333,7 @@ const DEPLOY = [
     name: "AWS",
     how: "Terraform",
     figure: "from $115 a month",
-    note: "Highly available from about $235",
+    note: "Highly available from about $255",
     to: "/docs/self-hosting/aws",
   },
   {

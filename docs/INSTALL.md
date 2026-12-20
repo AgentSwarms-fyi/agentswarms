@@ -463,7 +463,8 @@ text only (a PDF or Office URL is refused rather than mangled), and no crawling
 So if web search "isn't really searching," that's the DuckDuckGo fallback — and
 that is a category difference, not a quality one. The Instant Answer API returns
 encyclopedia-style entries for recognised entities and has no ranked web results
-at all, which is why ordinary queries come back empty however they are phrased.
+at all, however a query is phrased. The agent is told that web search is not set
+up, and says so.
 
 Easiest fix: open **Integrations → Web search**, paste a Firecrawl key (from
 [firecrawl.dev](https://firecrawl.dev)) and click **Validate & Save** — it takes

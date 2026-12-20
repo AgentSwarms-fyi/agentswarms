@@ -10,20 +10,47 @@
 # load balancer come up, the deploy task migrates and creates the admin, and
 # only then do the services start (or roll).
 
+data "aws_caller_identity" "this" {}
+
 locals {
-  tier = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size]
-  name = var.name
-  tags = merge(var.tags, { "agentswarms:stack" = var.name, "agentswarms:target" = "ecs" })
+  # By name, not from the module: the app waits for the network, so the network
+  # cannot ask the app.
+  app_role_arn = "arn:aws:iam::${data.aws_caller_identity.this.account_id}:role/${var.name}-app"
+  tier         = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size]
+  name         = var.name
+  tags         = merge(var.tags, { "agentswarms:stack" = var.name, "agentswarms:target" = "ecs" })
+}
+
+# Warns at plan time when the account's quota is too small for the size.
+module "preflight" {
+  source = "../modules/preflight"
+  region = var.region
+  hosts = {
+    app = {
+      type = coalesce(var.instance_type, local.tier.ecs.instance_type)
+      rest = local.tier.ecs.instances.desired
+      peak = local.tier.ecs.instances.max
+    }
+    nat = {
+      type = var.nat_instance_type
+      rest = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+      peak = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+    }
+  }
 }
 
 module "network" {
-  source                 = "../modules/network"
-  name                   = local.name
-  region                 = var.region
-  cidr                   = var.vpc_cidr
-  az_count               = local.tier.azs
-  single_nat             = coalesce(var.single_nat, local.tier.single_nat)
-  nat                    = coalesce(var.nat, local.tier.nat)
+  source            = "../modules/network"
+  name              = local.name
+  region            = var.region
+  cidr              = var.vpc_cidr
+  az_count          = local.tier.azs
+  single_nat        = coalesce(var.single_nat, local.tier.single_nat)
+  nat               = coalesce(var.nat, local.tier.nat)
+  nat_instance_type = var.nat_instance_type
+  # Bedrock's private address, for the app's role only.
+  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], var.enable_bedrock ? ["bedrock-runtime"] : [])
+  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = [local.app_role_arn] } : {}
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
@@ -127,6 +154,7 @@ module "supabase" {
   service_cpu          = local.tier.ecs.supabase.cpu
   service_memory       = local.tier.ecs.supabase.memory
   target_group_arn     = module.edge.target_group_arns.supabase
+  redeploy             = var.redeploy
   tags                 = local.tags
   # The secrets must exist (the Lambda filled them) before the deploy task reads them.
   depends_on = [module.secrets]
@@ -165,6 +193,9 @@ module "app" {
   sandbox_policy_json   = module.sandboxes.app_policy_json
   extra_env             = merge(local.tier.app_env, var.app_env)
   extra_app_policy_arns = var.app_policy_arns
+  external_secrets      = var.external_secrets
+  enable_bedrock        = var.enable_bedrock
+  redeploy              = var.redeploy
   instance_type         = coalesce(var.instance_type, local.tier.ecs.instance_type)
   instances             = local.tier.ecs.instances
   web                   = local.tier.ecs.web

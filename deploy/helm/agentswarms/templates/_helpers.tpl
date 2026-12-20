@@ -94,6 +94,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{ include "as.secretEnv" (dict "root" . "env" "PROVENANCE_SIGNING_SECRET" "key" "provenance_signing_secret") }}
 {{ include "as.secretEnv" (dict "root" . "env" "METRICS_TOKEN" "key" "metrics_token") }}
 {{ include "as.secretEnv" (dict "root" . "env" "LAKEHOUSE_CATALOG_PASSWORD" "key" "lakehouse_catalog_password") }}
+{{- range $k, $v := .Values.secrets.externalSecrets.appSettings }}
+{{ include "as.secretEnv" (dict "root" $ "env" $k "key" $k) }}
+{{- end }}
 {{- range $k, $v := .Values.extraEnv }}
 - { name: {{ $k }}, value: {{ $v | quote }} }
 {{- end }}
@@ -117,6 +120,11 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 - { name: GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD, value: "true" }
 - { name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED, value: "true" }
 - { name: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI, value: "pg-functions://postgres/public/license_access_token_hook" }
+{{- if .Values.supabase.saml }}
+# Single sign-on: nothing happens until a provider is added under Admin -> IAM.
+- { name: GOTRUE_SAML_ENABLED, value: "true" }
+{{ include "as.secretEnv" (dict "root" . "env" "GOTRUE_SAML_PRIVATE_KEY" "key" "saml_private_key") }}
+{{- end }}
 {{- with .Values.supabase.smtp }}
 {{- if .host }}
 - { name: GOTRUE_SMTP_HOST, value: {{ .host | quote }} }
@@ -169,6 +177,9 @@ topologySpreadConstraints:
 - { name: TENANT_ID, value: stub }
 - { name: FILE_SIZE_LIMIT, value: {{ .root.Values.supabase.fileSizeLimit | quote }} }
 - { name: SERVER_PORT, value: "5000" }
+{{- with .root.Values.database.caCert }}
+- { name: DATABASE_SSL_ROOT_CERT, value: {{ . | quote }} }
+{{- end }}
 {{ include "as.secretEnv" (dict "root" .root "env" "ANON_KEY" "key" "anon_key") }}
 {{ include "as.secretEnv" (dict "root" .root "env" "SERVICE_KEY" "key" "service_role_key") }}
 {{ include "as.secretEnv" (dict "root" .root "env" "AUTH_JWT_SECRET" "key" "jwt_secret") }}

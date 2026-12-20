@@ -27,16 +27,56 @@ locals {
 data "aws_caller_identity" "this" {}
 data "aws_partition" "this" {}
 
+data "aws_caller_identity" "bedrock" {}
+
+# Amazon's certificate authorities for RDS in this region, public, from where AWS
+# publishes them: storage-api refuses the database's certificate without them.
+data "http" "rds_ca" {
+  url = "https://truststore.pki.rds.amazonaws.com/${var.region}/${var.region}-bundle.pem"
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200 && startswith(self.response_body, "-----BEGIN CERTIFICATE-----")
+      error_message = "AWS's RDS certificate bundle for ${var.region} could not be read from ${self.url} (HTTP ${self.status_code})."
+    }
+  }
+}
+
+# Warns at plan time when the account's quota is too small for the size.
+module "preflight" {
+  source = "../modules/preflight"
+  region = var.region
+  hosts = {
+    app = {
+      type = coalesce(var.instance_type, local.tier.eks.instance_type)
+      rest = local.tier.eks.desired
+      peak = local.tier.eks.max
+    }
+    sandboxes = {
+      type = local.tier.eks.sandbox_instance_type
+      rest = local.tier.eks.sandbox_min
+      peak = local.tier.eks.sandbox_max
+    }
+    nat = {
+      type = var.nat_instance_type
+      rest = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+      peak = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+    }
+  }
+}
+
 module "network" {
-  source                 = "../modules/network"
-  name                   = local.name
-  region                 = var.region
-  cidr                   = var.vpc_cidr
-  az_count               = local.tier.azs
-  single_nat             = coalesce(var.single_nat, local.tier.single_nat)
-  nat                    = coalesce(var.nat, local.tier.nat)
-  interface_endpoint_azs = 0
-  interface_endpoints    = []
+  source            = "../modules/network"
+  name              = local.name
+  region            = var.region
+  cidr              = var.vpc_cidr
+  az_count          = local.tier.azs
+  single_nat        = coalesce(var.single_nat, local.tier.single_nat)
+  nat               = coalesce(var.nat, local.tier.nat)
+  nat_instance_type = var.nat_instance_type
+  # Only Bedrock's, for the app's role only: pods reach the rest through the NAT.
+  interface_endpoint_azs = var.enable_bedrock ? local.tier.azs : 0
+  interface_endpoints    = var.enable_bedrock ? ["bedrock-runtime"] : []
+  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = ["arn:aws:iam::${data.aws_caller_identity.bedrock.account_id}:role/${var.name}-app"] } : {}
   public_subnet_tags     = { "kubernetes.io/role/elb" = "1" }
   app_subnet_tags        = { "kubernetes.io/role/internal-elb" = "1" }
   tags                   = local.tags
@@ -357,7 +397,7 @@ locals {
       sa        = "agentswarms"
       policy = jsonencode({
         Version = "2012-10-17"
-        Statement = [
+        Statement = concat([
           { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation"], Resource = module.data.lake_bucket_arn },
           {
             Effect   = "Allow"
@@ -365,7 +405,16 @@ locals {
             Resource = "${module.data.lake_bucket_arn}/*"
           },
           { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt"], Resource = module.data.kms_key_arn },
-        ]
+          ], var.enable_bedrock ? [{
+            # In-region models, and the inference profiles some models are only
+            # offered through, whose requests go on to the profile's regions.
+            Effect = "Allow"
+            Action = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+            Resource = [
+              "arn:aws:bedrock:*::foundation-model/*",
+              "arn:aws:bedrock:${var.region}:*:inference-profile/*",
+            ]
+        }] : [])
       })
     }
     storage = {
@@ -393,7 +442,7 @@ locals {
           {
             Effect   = "Allow"
             Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-            Resource = [module.secrets.secret_arn, module.data.db_master_secret_arn]
+            Resource = concat([module.secrets.secret_arn, module.data.db_master_secret_arn], values(var.external_secrets))
           },
           { Effect = "Allow", Action = ["kms:Decrypt"], Resource = module.data.kms_key_arn },
         ]
@@ -589,9 +638,14 @@ resource "helm_release" "agentswarms" {
         storeRef                = { kind = "ClusterSecretStore", name = "aws-secrets-manager" }
         remoteKey               = module.secrets.secret_name
         databaseMasterRemoteKey = module.data.db_master_secret_arn
+        appSettings             = var.external_secrets
       }
     }
-    database = { host = module.data.db_address, masterUsername = module.data.db_master_username }
+    database = {
+      host           = module.data.db_address
+      masterUsername = module.data.db_master_username
+      caCert         = trimspace(data.http.rds_ca.response_body)
+    }
     aws = {
       region        = var.region
       storageBucket = module.data.storage_bucket
@@ -607,7 +661,7 @@ resource "helm_release" "agentswarms" {
     notebookGateway = { replicas = local.tier.ecs.gateway_count }
     docgen          = merge({ replicas = local.tier.ecs.internal_count }, lookup(local.requests, "docgen", {}))
     jsSandbox       = { replicas = local.tier.ecs.internal_count }
-    supabase        = { replicas = local.tier.ecs.supabase.count }
+    supabase        = { replicas = local.tier.ecs.supabase.count, saml = true }
     sandboxes = {
       namespace    = local.sbx_ns
       nodeSelector = { "agentswarms.io/pool" = "sandboxes" }
@@ -635,7 +689,7 @@ resource "helm_release" "agentswarms" {
     extraEnv = merge(local.tier.app_env, var.app_env, {
       TRUSTED_PROXY_HOPS     = var.domain_name == null ? "2" : "1"
       EARLY_HEADERS_AFTER_MS = var.domain_name == null ? "45000" : ""
-    })
+    }, var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {})
   })]
   depends_on = [
     helm_release.load_balancer_controller,

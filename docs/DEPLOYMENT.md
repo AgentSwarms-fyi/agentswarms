@@ -200,7 +200,7 @@ needed.** To update: `git pull && docker compose up -d --build`.
 > **On AWS, deploy it with Terraform:** [AgentSwarms on AWS](deploy/AWS.md) builds
 > this (VMs behind a load balancer), or the same on Amazon ECS or EKS, with RDS,
 > S3, HTTPS and sandboxes on Fargate, from `deploy/aws/terraform`, highly
-> available from the `xsmall` size (about $235 a month) up. The rest of this
+> available from the `xsmall` size (about $255 a month) up. The rest of this
 > section is how the pieces fit, for any cloud.
 
 ### Scale up before you scale out
@@ -1949,20 +1949,34 @@ view. A new approval is announced the same way either way. With Realtime on,
 the inbox also checks when its connection fails, and goes back to listening
 when it recovers.
 
-**Ended sessions may need one step by hand.** Migration `20261225000000`
+**Ended sessions need one setting.** Migration `20261225000000`
 has PostgREST check, before each request, that the token's session still
 exists. A session ended by a password change or "Sign out of all devices"
 then stops reading data at once, not when its token expires. Turning the check
 on sets `pgrst.db_pre_request` on `authenticator`. An admin that is not a
 superuser may be refused that: measured on PostgreSQL 16,
 `permission denied to set parameter "pgrst.db_pre_request"`. The migration
-then still applies, and the runner prints a `WARNING` with the two statements
-a superuser runs to finish. Until then the app still signs such a browser out
-within a minute, but a copied token keeps working until it expires (an hour by
-default).
+then still applies, and the runner prints a `WARNING`. Give PostgREST the setting
+instead: `PGRST_DB_PRE_REQUEST=public.check_request_token`, which needs no
+superuser. The AWS targets and the Helm chart do. Set it once the migrations are
+in: a PostgREST that has it before the function exists refuses every request.
+Without it the app still signs such a browser out within a minute, but a copied
+token keeps working until it expires (an hour by default).
+
+**An admin not called `postgres`.** GoTrue's migrations grant to a role of that
+name. The bootstrap creates it, with no sign-in, where the admin is called
+something else, as on an RDS instance whose master user you named.
+
+**The database's certificate.** A managed database signs its certificate with the
+provider's own authority. storage-api refuses one it does not know, whatever
+`sslmode` says, so give it that authority in `DATABASE_SSL_ROOT_CERT` (the PEM
+text itself, not a path): on RDS,
+`https://truststore.pki.rds.amazonaws.com/<region>/<region>-bundle.pem`. In the
+Helm chart it is `database.caCert`.
 
 **Measured** with `bash deploy/ci/rds-like/run.sh`. It uses PostgreSQL 17 with
-pgvector, whose admin is not a superuser, and the pinned GoTrue v2.197.0,
+pgvector, whose admin is not a superuser and not called `postgres`, answering TLS
+only with a certificate from an authority of its own, and the pinned GoTrue v2.197.0,
 storage-api v1.89.12 and PostgREST v14.18.
 
 - GoTrue applied 75 migrations, storage-api 80, and the runner all 292.

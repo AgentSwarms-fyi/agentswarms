@@ -1,5 +1,5 @@
 {
-  "$comment": "Size tiers for AWS deployments, the one source deploy/aws/terraform reads (each root's `size` variable picks one; any value can still be overridden). tiny is its own root (deploy/aws/terraform/tiny, one machine); the rest are sizes of the ecs, vm and eks roots. cpu is in ECS units (1024 = 1 vCPU) and memory in MiB. nat is how the app subnets reach the internet: AWS NAT gateways, or a small NAT instance per AZ that replaces itself (modules/network). app_env is app settings the size needs, under the root's own app_env. eks.requests lowers the Helm chart's resource requests so two copies of everything fit the size's nodes. monthly_usd is an estimate at us-east-1 on-demand list prices, Graviton, read 2026-11-09 to 2026-12-06, for the base that runs all month; sandboxes, data through the NAT, logs and S3 come on top, and stopping it when idle saves most of it. The users per tier are estimates until a load test measures them.",
+  "$comment": "Size tiers for AWS deployments, the one source deploy/aws/terraform reads (each root's `size` variable picks one; any value can still be overridden). tiny is its own root (deploy/aws/terraform/tiny, one machine); the rest are sizes of the ecs, vm and eks roots. cpu is in ECS units (1024 = 1 vCPU) and memory in MiB. ecs.instance_type must support ENI trunking, which no burstable (t) type does: without it a host holds two or three tasks whatever its memory. nat is how the app subnets reach the internet: AWS NAT gateways, or a small NAT instance per AZ that replaces itself (modules/network). app_env is app settings the size needs, under the root's own app_env. eks.requests lowers the Helm chart's resource requests so two copies of everything fit the size's nodes. monthly_usd is an estimate at us-east-1 on-demand list prices, Graviton, read 2026-11-09 to 2026-12-20, for the base that runs all month; sandboxes, data through the NAT, logs and S3 come on top, and stopping it when idle saves most of it. The users per tier are estimates until a load test measures them.",
   "tiers": {
     "tiny": {
       "label": "Tiny: one machine, not highly available",
@@ -24,7 +24,7 @@
       "valkey": null,
       "app_env": { "LAKEHOUSE_MEMORY_LIMIT": "1GB" },
       "ecs": {
-        "instance_type": "t4g.large",
+        "instance_type": "m6g.large",
         "instances": { "min": 1, "max": 2, "desired": 1 },
         "web": { "cpu": 512, "memory": 3072, "min": 1, "max": 2, "workers": 1 },
         "analytics": { "cpu": 512, "memory": 2048, "count": 1, "workers": 1 },
@@ -52,7 +52,7 @@
           "docgen": { "cpu": "100m", "memory": "512Mi" }
         }
       },
-      "monthly_usd": { "ecs": 155, "vm": 155, "eks": 230 }
+      "monthly_usd": { "ecs": 165, "vm": 155, "eks": 230 }
     },
     "xsmall": {
       "label": "Extra small: highly available, the fewest pieces",
@@ -71,7 +71,7 @@
       "valkey": null,
       "app_env": { "LAKEHOUSE_MEMORY_LIMIT": "512MB" },
       "ecs": {
-        "instance_type": "t4g.medium",
+        "instance_type": "m6g.large",
         "instances": { "min": 2, "max": 3, "desired": 2 },
         "web": { "cpu": 512, "memory": 1536, "min": 2, "max": 3, "workers": 1 },
         "analytics": { "cpu": 512, "memory": 1024, "count": 2, "workers": 1 },
@@ -99,7 +99,7 @@
           "docgen": { "cpu": "100m", "memory": "512Mi" }
         }
       },
-      "monthly_usd": { "ecs": 235, "vm": 255, "eks": 260 }
+      "monthly_usd": { "ecs": 300, "vm": 255, "eks": 260 }
     },
     "small": {
       "label": "Small: highly available",

@@ -32,7 +32,7 @@ export const agentToolReadiness = createServerFn({ method: "POST" })
     const { enabledToolsFromToggles } = await import("@/utils/tools/agentToggles");
     const { resolveAgentTools, webSearchIsSetUp } = await import("@/utils/tools/registry.server");
     const asked = enabledToolsFromToggles(data.toggles) ?? [];
-    const ctx = { sb: context.supabase, userId: context.userId, agentId: null };
+    const ctx = { sb: context.supabase, userId: context.userId };
     const picked = (data.sqlTables?.length ?? 0) + (data.sqlConnections?.length ?? 0) > 0;
     const resolved = await resolveAgentTools(ctx, {
       enabledTools: asked,

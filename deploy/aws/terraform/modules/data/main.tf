@@ -57,6 +57,10 @@ resource "aws_db_parameter_group" "this" {
   parameter {
     name  = "rds.force_ssl"
     value = "1"
+    # What AWS answers for it whatever is sent: 1 is PostgreSQL 17's default
+    # there, so nothing ever changes. Sent as "immediate" (the provider's
+    # default), every plan showed a change.
+    apply_method = "pending-reboot"
   }
   tags = local.tags
 }

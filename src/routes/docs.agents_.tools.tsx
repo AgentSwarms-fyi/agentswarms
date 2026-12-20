@@ -112,6 +112,19 @@ function AgentsToolsPage() {
         ]}
       />
 
+      <H3 id="tools-inactive">Switched on, with nothing behind it</H3>
+      <P>
+        Some tools need something to work on: a trained model, a semantic model picked for the
+        agent, a connected n8n. Until it is there, the tool&apos;s card says{" "}
+        <strong>Nothing to use yet</strong> and what it needs, and the agent is told the same. Asked
+        for a prediction with no model, it says predictions are not available instead of making one
+        up.
+      </P>
+      <P>
+        A tool call that fails twice in the same words is not made a third time: the agent is told
+        to change it or to say what it could not find out.
+      </P>
+
       {/* ── TOOLS ── */}
       <H2 id="tools">The tools</H2>
       <Shot
@@ -136,8 +149,9 @@ function AgentsToolsPage() {
               <DocLink key="ws" to="/docs/agents/tools" hash="web-settings">
                 Web search and Web browser settings
               </DocLink>
-              . With no key anywhere it answers from DuckDuckGo&apos;s instant answers, which are
-              encyclopedia entries rather than web results.
+              . With no key anywhere it only looks up DuckDuckGo&apos;s encyclopedia entries; a
+              question those do not answer comes back as <em>web search is not set up</em>, and the
+              agent says so instead of answering from memory.
             </>,
           ],
           [

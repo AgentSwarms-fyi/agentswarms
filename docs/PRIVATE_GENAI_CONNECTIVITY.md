@@ -45,6 +45,11 @@ PrivateLink interface VPC endpoints, one per API surface
   ([PrivateLink docs](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)).
 - On-prem or peered networks need Route 53 Resolver rules. Endpoint policies can
   restrict which actions pass.
+- **No stored keys.** With `BEDROCK_USE_APP_ROLE=true` a connection can be saved
+  with a region and no access keys; its calls are signed with the role the app
+  runs as. On AWS, `enable_bedrock` sets that up with the private endpoint and a
+  policy that admits only that role
+  ([AWS guide](deploy/AWS.md#amazon-bedrock-with-no-keys-to-store)).
 
 ### Azure OpenAI / Microsoft Foundry
 

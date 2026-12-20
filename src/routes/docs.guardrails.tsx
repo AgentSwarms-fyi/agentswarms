@@ -113,6 +113,13 @@ function GuardrailsPage() {
       {/* ── FIELD REFERENCE ── */}
       <H2 id="reference">Complete field reference</H2>
 
+      <Callout kind="info" title="A request can only make an agent stricter">
+        A call to <C>/api/chat</C> may carry guardrails of its own. They are added to the ones saved
+        on the agent and never replace them: whatever the request asks for, the agent&apos;s blocked
+        patterns still block, its personal data handling still applies, and its safety level is the
+        stricter of the two.
+      </Callout>
+
       <H3 id="content-safety">Content safety</H3>
       <Table
         headers={["Field", "Default", "Values", "Effect"]}
@@ -121,7 +128,7 @@ function GuardrailsPage() {
             "Safety level",
             "off",
             "off / low / medium / high",
-            "A list of terms, checked in the question and in the answer as text, ignoring case. low catches the most explicit requests for harm; medium adds self-harm, weapon making, drug synthesis and stalking; high adds general words such as weapon, drugs and violence, and will refuse ordinary questions that use them. A matching question is refused; a matching answer is replaced. Start at medium for anything public.",
+            "A list of terms, checked in the question and in the answer as whole words, ignoring case: a term inside a longer word does not count, and a plural does. low catches the most explicit requests for harm; medium adds self-harm, weapon making, drug synthesis and stalking; high adds general words such as weapon, drugs and violence, and will refuse ordinary questions that use them. A matching question is refused; a matching answer is replaced. Neither repeats the term: what matched is in the trace, for the agent's owner. Start at medium for anything public.",
           ],
           [
             "Block profanity",

@@ -1,5 +1,7 @@
 // AWS Bedrock SigV4 + Converse Stream adapter.
 // Re-emits responses as OpenAI-style SSE chunks for client compatibility.
+import { createAwsCredentialChain, type AwsCredentialChain } from "@/utils/aws/credentials.server";
+
 import type { BedrockConfig, BedrockCreds, ChatMessage } from "../types";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import { providerOrigin } from "../privateEndpoint";
@@ -136,6 +138,45 @@ function toOpenAIChunk(content: string): string {
   return `data: ${JSON.stringify(obj)}\n\n`;
 }
 
+/**
+ * Whether a Bedrock connection may be saved without keys and sign with the
+ * app's own role (an ECS task role, EKS Pod Identity, an instance profile).
+ *
+ * Off unless the operator says so: the app's own identity is otherwise never
+ * used for a connection somebody configures (aws/credentials.server.ts), and
+ * with this on, anyone who may add one spends on the deployment's account.
+ */
+export function bedrockAppRoleAllowed(env: Record<string, string | undefined> = process.env) {
+  return /^(1|true|yes)$/i.test(env.BEDROCK_USE_APP_ROLE?.trim() ?? "");
+}
+
+const roleChains = new Map<string, AwsCredentialChain>();
+
+/** The connection's own keys, or the app's role where that is allowed. */
+export async function bedrockSigningKeys(
+  creds: BedrockCreds,
+  region: string,
+  chainFor: (region: string) => AwsCredentialChain = (r) => {
+    const have = roleChains.get(r) ?? createAwsCredentialChain({ region: r });
+    roleChains.set(r, have);
+    return have;
+  },
+): Promise<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }> {
+  const { accessKeyId, secretAccessKey, sessionToken } = creds;
+  if (accessKeyId && secretAccessKey) return { accessKeyId, secretAccessKey, sessionToken };
+  // Asked at call time too: turning the setting off stops saved connections.
+  if (!bedrockAppRoleAllowed())
+    throw new Error(
+      "This Bedrock connection has no access keys, and this deployment does not let connections use its own AWS role. Add keys under Integrations.",
+    );
+  const role = await chainFor(region).get();
+  return {
+    accessKeyId: role.accessKeyId,
+    secretAccessKey: role.secretAccessKey,
+    sessionToken: role.sessionToken,
+  };
+}
+
 export async function bedrockChatStream(args: {
   creds: BedrockCreds;
   config: BedrockConfig;
@@ -165,11 +206,10 @@ export async function bedrockChatStream(args: {
     },
   });
 
+  const signing = await bedrockSigningKeys(creds, region);
   const headers = await signRequest({
     region,
-    accessKeyId: creds.accessKeyId,
-    secretAccessKey: creds.secretAccessKey,
-    sessionToken: creds.sessionToken,
+    ...signing,
     method: "POST",
     host,
     path,

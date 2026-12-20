@@ -16,6 +16,12 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **Amazon Bedrock without stored keys.** `enable_bedrock` on the AWS deploys lets
+  the app call Bedrock with its own role over a private endpoint
+  (`BEDROCK_USE_APP_ROLE` elsewhere); the integration then takes a region alone.
+- **Provider keys that outlive the stack.** `external_secrets` gives the app
+  settings from Secrets Manager secrets made outside Terraform.
+
 - **A schema registry of the app's own.** Data engineering → Schema Registry
   keeps registries of Avro, Protobuf and JSON Schema schemas and their
   versions. A new version is kept only when it is compatible with the ones
@@ -322,6 +328,60 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **What testers met deploying 2.0.0 on a real AWS account.** In the order they
+  stop an install:
+  - The NAT instances' network interface had an apostrophe in its description,
+    which EC2 refuses, so nothing had a way out to the internet.
+  - ECS on `t4g` hosts could not place its tasks: burstable types hold two,
+    whatever their memory. `dev` and `xsmall` use `m6g.large`, a `t` type is
+    refused at plan time, and the estimates are $165 and $300 a month.
+  - Sign-in's schema stopped on `role "postgres" does not exist`: the database
+    bootstrap creates one. storage-api refused the database's certificate: it is
+    given Amazon's authority and checks it.
+  - Services started before their way out, and ECS stopped trying. They wait for
+    a NAT instance that forwards; a zone with no `t4g.nano` gets the next size;
+    `redeploy` starts services ECS gave up on.
+  - Every later plan replaced the Cloud Map services, which fails while tasks
+    are registered; the database's parameter group changed on every plan.
+  - The image copy failed on Windows, and the deploy task on a permission AWS had
+    not caught up with.
+  - The token of a session that has ended stayed good on RDS until it expired.
+  - Single sign-on could not be set up: SAML is on, with a key made in AWS.
+  A plan now warns when the account's EC2 quota is too small for the size, and the
+  guide says what AWS holds back on a new account. The CI database check is now
+  shaped like the RDS they used: its admin is not called `postgres`, and it
+  answers TLS only.
+- **Knowledge bases lost part of a large document.** One batch that met the
+  database's statement timeout ended the indexing, and the part that was stored
+  looked complete. Documents index in the background, in batches that get smaller
+  when the database is slow, carry on after a restart, and say how many passages
+  are in.
+- **Answers about a large document came from the model's memory.** Three passages
+  of a document reached the model, whatever its size; now the twelve best of the
+  answer do (`KB_PASSAGES_PER_ANSWER`). Keyword search finds the rarer words of a
+  whole sentence instead of needing every word, and has its own share of the
+  places. A small collection beside a large one could come back empty; the vector
+  search keeps looking. Re-ranking returned 404 without a word: it is asked at the
+  address each provider answers, orders passages, and the chat says when it is off.
+- **A request could switch off an agent's guardrails** by sending its own. They are
+  added to the saved ones and can only make them stricter. Safety terms match
+  whole words, so copying a file with `cp` is not refused.
+- **Models the app names had been retired**, so a fresh install's first chat, the
+  Lakehouse's Draft SQL and the Support Copilot example failed. The built-in
+  default is `openrouter/anthropic/claude-haiku-5.5`, all of them come from one
+  list, and a daily check compares it with the provider's. A provider's refusal is
+  given in words, without its raw answer.
+- **Notebooks said a server runtime was required** where the environment turned it
+  on and the page's own switch was off.
+- **Agents.** A connection is found whatever the case of its name. Web search with
+  no key says it is not set up. An ontology query that is not valid is told which
+  field, and a call that failed twice in the same words is not made again. An
+  expired sign-in is a 401 and not "the agent could not be read".
+- **On plain HTTP** the BI workspace and other screens stopped with
+  `crypto.randomUUID is not a function`.
+- Eight Lakehouse statements sent together could start four where three are
+  allowed. The shared sample tables are there before anybody opens the Workbench.
+
 - **A new column reaches a lakehouse table.** A pipeline appending or merging
   into a lakehouse table failed when its rows brought a column the table did
   not have (`does not have a column with name "coupon"`), under the default
@@ -458,6 +518,17 @@ development branch and may be ahead of the latest tag.
   Its sign-in page says it was deactivated, instead of "User is banned".
 
 ### Upgrading
+
+- Migrations `20270104000000` (the indexing queue), `20270105000000` (knowledge
+  base search) and `20270106000000` (the Lakehouse statement limit). The app runs
+  without them, indexing inside the request and searching as before.
+- An install that followed `main` and already applied `20270101000000` to
+  `20270103000000` applies the schema registry's and pipelines' earlier ones with
+  `supabase db push --include-all`.
+- On AWS, the ECS hosts of `dev` and `xsmall` change type, and the app's secret
+  gains a single sign-on key. Run `terraform init -upgrade`: the roots use one more
+  provider (`hashicorp/http`). Set `instance_type` to keep hosts you chose, unless
+  they are a `t` type.
 
 - **Migration `20261231050000_schema_registry_connections.sql`** lets a
   registry be connected rather than kept here: a kind on each registry, and a

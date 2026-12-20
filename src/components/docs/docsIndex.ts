@@ -292,6 +292,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "tools-inactive",
+        "text": "Switched on, with nothing behind it",
+        "level": 3
+      },
+      {
         "id": "tools",
         "text": "The tools",
         "level": 2
@@ -3333,6 +3338,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "(?i)",
       "(a+)+",
+      "/api/chat",
       "[REDACTED_EMAIL]",
       "api_key",
       "art",
@@ -6712,15 +6718,19 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "/api/health/ready?scope=local",
       "/gateway/health",
       "APP_ROLE=analytics",
+      "AccessDenied",
       "EARLY_HEADERS_AFTER_MS",
       "LAKEHOUSE_MEMORY_LIMIT",
       "ML_TRAIN_MEM_LIMIT_MB",
       "NOTEBOOK_EGRESS_MODE=pull",
       "NOTEBOOK_RUNTIME_BACKEND=ecs",
+      "PGRST_DB_PRE_REQUEST",
+      "Subject",
       "admin_email",
       "agentswarms-converge",
       "app.<name>.internal",
       "app_env",
+      "aws/secretsmanager",
       "certificate_arn",
       "db.t4g.micro",
       "deletion_protection",
@@ -6738,28 +6748,36 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "eks",
       "eks/",
       "instance_type",
+      "jq",
       "large",
+      "m6g",
+      "m6g.large",
       "m7g",
       "medium",
       "monthly_budget_usd",
+      "nat_instance_type",
+      "pg_cron",
+      "pgmq",
+      "postgres",
       "r7g",
       "region",
       "release",
       "route53_zone_id",
       "sandbox_image_override",
       "scripts/setup-selfhosted.sh",
+      "sh",
       "size",
       "small",
       "smtp",
       "snapshot_days",
       "snapshot_time_utc",
-      "sslmode=require",
+      "supabase_vault",
       "t4g",
       "t4g.large",
-      "t4g.medium",
       "t4g.nano",
       "tiny/",
       "us-east-1",
+      "us.anthropic.…",
       "vm",
       "vm/",
       "xsmall"
@@ -6796,6 +6814,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
+        "id": "new-account",
+        "text": "On a new AWS account",
+        "level": 3
+      },
+      {
         "id": "deploy",
         "text": "Deploy",
         "level": 2
@@ -6808,6 +6831,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "https",
         "text": "HTTPS",
+        "level": 3
+      },
+      {
+        "id": "keys",
+        "text": "Provider keys and other secrets",
+        "level": 3
+      },
+      {
+        "id": "bedrock",
+        "text": "Amazon Bedrock with no keys to store",
+        "level": 3
+      },
+      {
+        "id": "sso",
+        "text": "Single sign-on",
         "level": 3
       },
       {
@@ -7234,6 +7272,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "aws",
       "baseline",
       "change-me",
+      "database.caCert",
       "deploy/helm/agentswarms",
       "deploy/k8s",
       "deploy/k8s/app/agentswarms.yaml",
@@ -7252,9 +7291,12 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "resources.limits.cpu",
       "restricted",
       "runAsNonRoot",
+      "saml_private_key",
       "scripts/setup-k8s.sh",
+      "secrets.externalSecrets.appSettings",
       "serving.kserve.enabled=true",
       "storage.googleapis.com",
+      "supabase.saml",
       "supabase/postgres",
       "supabase_auth_admin",
       "svc/agentswarms",
@@ -7538,6 +7580,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "AWS_ENDPOINT_URL_LOGS",
       "AWS_REGION",
       "AWS_USE_FIPS_ENDPOINT",
+      "BEDROCK_USE_APP_ROLE",
       "BI_CRON_TOKEN",
       "BI_DIRECT_QUERY_RATE_PER_MIN",
       "BI_LOCAL_ROWS_PER_TABLE_CAP",

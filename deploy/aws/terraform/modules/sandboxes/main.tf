@@ -339,7 +339,11 @@ resource "aws_ecs_task_definition" "sandbox" {
       readonlyRootFilesystem = true
       user                   = "1000:1000"
       linuxParameters = {
-        capabilities       = { drop = ["ALL"] }
+        # add, devices and tmpfs are empty, and said: AWS answers them so, and
+        # left out they read as a change that replaced the definition each time.
+        capabilities       = { add = [], drop = ["ALL"] }
+        devices            = []
+        tmpfs              = []
         initProcessEnabled = true
       }
       mountPoints = [
@@ -416,6 +420,11 @@ resource "aws_service_discovery_service" "egress" {
     }
   }
   health_check_custom_config {}
+  # AWS does not answer this block as it was sent, so every later plan would
+  # replace the service, which fails while tasks are registered in it.
+  lifecycle {
+    ignore_changes = [health_check_custom_config]
+  }
   tags = local.tags
 }
 

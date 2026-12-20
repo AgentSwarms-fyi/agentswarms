@@ -4,7 +4,16 @@ import { AlertTriangle } from "lucide-react";
 
 import { agentToolReadiness } from "@/utils/agents/toolReadiness.functions";
 
-export type ToolReadinessInput = Parameters<typeof agentToolReadiness>[0]["data"];
+export type ToolReadinessInput = {
+  toggles: Record<string, boolean>;
+  knowledgeBaseIds: string[];
+  sqlTables?: string[];
+  sqlConnections?: string[];
+  metricModels?: string[];
+  ontologies?: string[];
+  mlModels?: string[];
+  webSearchProvider?: string;
+};
 
 /**
  * What each switched-on tool is missing, by tool id. Asked again shortly after

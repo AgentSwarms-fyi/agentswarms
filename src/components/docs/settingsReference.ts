@@ -2068,6 +2068,21 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
           {
             "settings": [
               {
+                "name": "BEDROCK_USE_APP_ROLE",
+                "line": "BEDROCK_USE_APP_ROLE=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "AMAZON BEDROCK WITH THIS DEPLOYMENT'S OWN AWS ROLE. \"true\" lets a Bedrock connection be saved with a region and no keys: its calls are signed with the role this app runs as (an ECS task role, EKS Pod Identity, an EC2 instance profile), which needs bedrock:InvokeModel and bedrock:InvokeModelWithResponseStream. Anyone who may add a Bedrock connection then spends on that AWS account, so it is off unless you say so. The AWS deploys set it with enable_bedrock (docs/deploy/AWS.md)."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
                 "name": "CONNECTOR_MAX_RETRIES",
                 "line": "CONNECTOR_MAX_RETRIES=\"\"",
                 "note": "2 (max 5; 0 disables)"

@@ -31,6 +31,9 @@ secrets:
     remoteKey: ""
     # The RDS-managed secret holding the master password (for the deploy Job).
     databaseMasterRemoteKey: ""
+    # More app settings, each from a secret of its own holding plain text:
+    # setting name -> the secret's name or ARN, e.g. OPENROUTER_API_KEY.
+    appSettings: {}
     refreshInterval: 1h
   # The master password's Secret and key, when not made by External Secrets.
   databaseMaster:
@@ -43,6 +46,10 @@ database:
   port: 5432
   masterUsername: agentswarms_admin
   sslmode: require
+  # The authority (PEM) storage-api checks the database's certificate against.
+  # It refuses a managed database's certificate without it; on Amazon RDS,
+  # https://truststore.pki.rds.amazonaws.com/<region>/<region>-bundle.pem.
+  caCert: ""
 
 # REQUIRED on AWS: the buckets and their key.
 aws:
@@ -105,6 +112,9 @@ supabase:
     storage: supabase/storage-api:v1.89.12@sha256:8526956cb462e9f7d392e9848ec77133b2769982ed614e9753cc687e8e4339a6
     nginx: nginx:1.30.5-alpine@sha256:0985e772fb9f729e6fa0980da05fca5d9c468e870eed43071545afa9d2e27d94
   mailerAutoconfirm: false
+  # Single sign-on (SAML): needs saml_private_key in the keys' secret, an RSA
+  # key as base64 PKCS#1 DER. The EKS deploy makes one and turns this on.
+  saml: false
   # Optional SMTP: host, port, user, from, and the Secret key holding the password.
   smtp: {}
   fileSizeLimit: 52428800

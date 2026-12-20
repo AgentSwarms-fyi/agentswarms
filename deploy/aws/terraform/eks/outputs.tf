@@ -8,6 +8,11 @@ output "admin_password_command" {
   value       = "aws secretsmanager get-secret-value --region ${var.region} --secret-id ${module.secrets.secret_name} --query SecretString --output text | jq -r .admin_password"
 }
 
+output "admin_password_command_powershell" {
+  description = "The same for PowerShell, which needs neither sh nor jq."
+  value       = "(aws secretsmanager get-secret-value --region ${var.region} --secret-id ${module.secrets.secret_name} --query SecretString --output text | ConvertFrom-Json).admin_password"
+}
+
 output "kubeconfig_command" {
   value = "aws eks update-kubeconfig --region ${var.region} --name ${aws_eks_cluster.this.name}"
 }

@@ -8,10 +8,15 @@
 # The deploy task (migrations, the first admin) runs on Fargate before the
 # instances are (re)launched, as on ECS.
 
+data "aws_caller_identity" "this" {}
+
 locals {
-  tier = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size]
-  name = var.name
-  tags = merge(var.tags, { "agentswarms:stack" = var.name, "agentswarms:target" = "vm" })
+  # By name, not from the module: the app waits for the network, so the network
+  # cannot ask the app.
+  app_role_arn = "arn:aws:iam::${data.aws_caller_identity.this.account_id}:role/${var.name}-vm"
+  tier         = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size]
+  name         = var.name
+  tags         = merge(var.tags, { "agentswarms:stack" = var.name, "agentswarms:target" = "vm" })
   supabase_images = {
     gotrue    = "supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b"
     postgrest = "postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf"
@@ -20,14 +25,36 @@ locals {
   }
 }
 
+# Warns at plan time when the account's quota is too small for the size.
+module "preflight" {
+  source = "../modules/preflight"
+  region = var.region
+  hosts = {
+    app = {
+      type = coalesce(var.instance_type, local.tier.vm.instance_type)
+      rest = local.tier.vm.desired
+      peak = local.tier.vm.max
+    }
+    nat = {
+      type = var.nat_instance_type
+      rest = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+      peak = coalesce(var.nat, local.tier.nat) == "instance" ? (coalesce(var.single_nat, local.tier.single_nat) ? 1 : local.tier.azs) : 0
+    }
+  }
+}
+
 module "network" {
-  source                 = "../modules/network"
-  name                   = local.name
-  region                 = var.region
-  cidr                   = var.vpc_cidr
-  az_count               = local.tier.azs
-  single_nat             = coalesce(var.single_nat, local.tier.single_nat)
-  nat                    = coalesce(var.nat, local.tier.nat)
+  source            = "../modules/network"
+  name              = local.name
+  region            = var.region
+  cidr              = var.vpc_cidr
+  az_count          = local.tier.azs
+  single_nat        = coalesce(var.single_nat, local.tier.single_nat)
+  nat               = coalesce(var.nat, local.tier.nat)
+  nat_instance_type = var.nat_instance_type
+  # Bedrock's private address, for the app's role only.
+  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], var.enable_bedrock ? ["bedrock-runtime"] : [])
+  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = [local.app_role_arn] } : {}
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
@@ -163,6 +190,8 @@ module "app" {
     AGENTSWARMS_SCHEMA_DEPLOY = try(jsondecode(module.supabase.deployed).task_arn, "")
   })
   extra_app_policy_arns = var.app_policy_arns
+  external_secrets      = var.external_secrets
+  enable_bedrock        = var.enable_bedrock
   instance_type         = coalesce(var.instance_type, local.tier.vm.instance_type)
   instances             = { min = local.tier.vm.min, max = local.tier.vm.max, desired = local.tier.vm.desired }
   tags                  = local.tags

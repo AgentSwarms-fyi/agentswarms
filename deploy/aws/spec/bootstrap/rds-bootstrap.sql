@@ -37,6 +37,19 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtim
 \gexec
 
 -- ── Roles ───────────────────────────────────────────────────────────────────
+-- A role called postgres, which GoTrue's own migrations grant to by name. It is
+-- the admin on Supabase's image and wherever the admin was given that name; on
+-- an RDS whose admin is called anything else there is none, and sign-in's
+-- schema stops on 'role "postgres" does not exist'. Nobody signs in as it, and
+-- the admin is a member, so what is granted to it reaches the migrations.
+SELECT 'CREATE ROLE postgres NOLOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres')
+\gexec
+-- Granted every time: since PostgreSQL 16 whoever creates a role holds it WITH
+-- ADMIN and counts as a member, without the use of what it is granted.
+SELECT 'GRANT postgres TO CURRENT_USER' WHERE current_user <> 'postgres'
+\gexec
+
 -- NOLOGIN NOINHERIT: nobody signs in as these; PostgREST SET ROLEs into them.
 SELECT format('CREATE ROLE %I NOLOGIN NOINHERIT', r)
 FROM unnest(ARRAY['anon', 'authenticated']) AS r

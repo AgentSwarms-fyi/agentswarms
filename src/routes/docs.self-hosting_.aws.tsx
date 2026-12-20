@@ -184,9 +184,9 @@ function SelfHostingAwsPage() {
         <li>A published release, such as 2.0.0.</li>
         <li>
           A region with Graviton instances. <C>region</C> defaults to <C>us-east-1</C>, and every
-          size runs on ARM64 (<C>t4g</C> for <C>dev</C>, <C>r7g</C> and <C>m7g</C> above it), which
-          costs less for the same work. For x86, set <C>architecture = &quot;X86_64&quot;</C> and an
-          x86 <C>instance_type</C>.
+          size runs on ARM64 (<C>t4g</C> and <C>m6g</C> at the small sizes, <C>r7g</C> and{" "}
+          <C>m7g</C> above), which costs less for the same work. For x86, set{" "}
+          <C>architecture = &quot;X86_64&quot;</C> and an x86 <C>instance_type</C>.
         </li>
         <li>
           For <C>vm</C> and <C>ecs</C>, room in the account&apos;s Fargate quota. Every open
@@ -197,6 +197,50 @@ function SelfHostingAwsPage() {
           sandboxes are pods on the cluster&apos;s own sandbox nodes instead.
         </li>
       </UL>
+
+      <H3 id="new-account">On a new AWS account</H3>
+      <P>
+        AWS holds a new account back in ways that stop an install part way. Settle these first; each
+        can take from minutes to a couple of days.
+      </P>
+      <Table
+        headers={["What AWS holds back", "What it stops", "What to do"]}
+        rows={[
+          [
+            "8 vCPUs of EC2 at once",
+            <>
+              Any third host. <C>xsmall</C> uses all 8: two hosts and two NAT instances. A host that
+              rolls or is added has no room.
+            </>,
+            <>
+              Ask for 16: Service Quotas → Amazon EC2 →{" "}
+              <em>Running On-Demand Standard instances</em>. <C>terraform plan</C> warns when the
+              quota is too small for the size.
+            </>,
+          ],
+          [
+            "CloudFront distributions",
+            <>
+              An install with no <C>domain_name</C>. Creating the distribution answers{" "}
+              <C>AccessDenied</C>, saying the account must be verified.
+            </>,
+            <>
+              Use your own <C>domain_name</C>, which needs no CloudFront, or ask AWS Support to
+              verify the account. It cannot be checked beforehand.
+            </>,
+          ],
+          [
+            "Bedrock models",
+            "Every call to one, if you plan to use Amazon Bedrock.",
+            "Request model access in the Bedrock console, and token quota if it is zero.",
+          ],
+        ]}
+      />
+      <Callout kind="info" title="More than one user needs a licence">
+        Without a licence key the app has one user, the admin, whatever the size. The users in the
+        table below are what a size can carry. See{" "}
+        <DocLink to="/docs/license">Licence and seats</DocLink>.
+      </Callout>
 
       <H2 id="deploy">Deploy</H2>
       <Code lang="bash">{`cd deploy/aws/terraform/ecs        # or vm, or eks
@@ -214,13 +258,13 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
             <C key="s">dev</C>,
             "Trying a target out",
             "No: one of everything, one NAT, a single-AZ database",
-            "About $155 (vm, ecs), $230 (eks)",
+            "About $155 (vm), $165 (ecs), $230 (eks)",
           ],
           [
             <C key="s">xsmall</C>,
             "Up to about 10 users",
             "Yes, 2 AZs, with the fewest pieces",
-            "About $235 (ecs), $255 (vm), $260 (eks)",
+            "About $255 (vm), $260 (eks), $300 (ecs)",
           ],
           [<C key="s">small</C>, "10 to 50 users", "Yes, 2 AZs", "About $500 to $650"],
           [<C key="s">medium</C>, "50 to 250 users", "Yes, 3 AZs", "About $1,200 to $1,400"],
@@ -251,8 +295,10 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
                 each with its address. The app subnets route to a fixed network interface; an Auto
                 Scaling group keeps one instance per zone, and a replacement takes that interface
                 over when it boots. If one fails, outbound traffic from its zone (model calls, image
-                pulls) pauses for the minute or two the replacement takes. Set{" "}
-                <C>nat = &quot;gateway&quot;</C> to use gateways at any size.
+                pulls) pauses for the minute or two the replacement takes. Where a zone has no{" "}
+                <C>t4g.nano</C> to give, the group takes the next size up by itself;{" "}
+                <C>nat_instance_type</C> sets the first choice. Set <C>nat = &quot;gateway&quot;</C>{" "}
+                to use gateways at any size.
               </>
             ),
           },
@@ -270,8 +316,10 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
             name: "Small machines",
             body: (
               <>
-                ECS runs on two <C>t4g.medium</C> hosts, VMs and EKS on two <C>t4g.large</C>. The
-                lakehouse engine in each web and analytics worker is held to 512 MB (
+                VMs and EKS run on two <C>t4g.large</C>, ECS on two <C>m6g.large</C>. ECS gives each
+                task a network interface of its own, and a <C>t</C> type holds two tasks whatever
+                its memory, so a plan with one for <C>instance_type</C> is refused. The lakehouse
+                engine in each web and analytics worker is held to 512 MB (
                 <C>LAKEHOUSE_MEMORY_LIMIT</C>), and spills the rest of a big query to disk. On EKS
                 the chart&apos;s resource requests are lowered to fit, and the sandbox node pool
                 starts from none: the first notebook after a quiet spell waits the few minutes a
@@ -303,6 +351,10 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
       <Code lang="bash">{`terraform output url
 terraform output -raw admin_password_command | sh     # the admin's password`}</Code>
       <P>
+        On Windows, without <C>sh</C> and <C>jq</C>, in PowerShell:
+      </P>
+      <Code lang="powershell">{`terraform output -raw admin_password_command_powershell | Invoke-Expression`}</Code>
+      <P>
         Sign in as <C>admin_email</C> with that password, and change it.
       </P>
 
@@ -321,6 +373,51 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
           seconds and streams the rest (<C>EARLY_HEADERS_AFTER_MS</C>, set for you).
         </li>
       </UL>
+      <H3 id="keys">Provider keys and other secrets</H3>
+      <P>
+        Keep a model provider&apos;s key, or any setting you would not want in Terraform&apos;s
+        state, in a Secrets Manager secret of its own, made outside the stack, and name it. It
+        survives <C>terraform destroy</C>.
+      </P>
+      <Code lang="bash">{`aws secretsmanager create-secret --name agentswarms-keys/openrouter --secret-string "<the key>"
+terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's ARN>"}'`}</Code>
+      <P>
+        ECS and EKS read it when a container starts, a VM when it boots. To rotate one, change the
+        secret and start the services again. Leave it on the account&apos;s own{" "}
+        <C>aws/secretsmanager</C> key: the stack&apos;s key is deleted with the stack.
+      </P>
+
+      <H3 id="bedrock">Amazon Bedrock with no keys to store</H3>
+      <P>
+        <C>enable_bedrock = true</C> lets the app call Bedrock with its own AWS role, over a private
+        endpoint that admits that role only (about $15 a month). In the app, the AWS Bedrock
+        integration then takes a region and no keys. Anyone who may add a Bedrock connection spends
+        on this AWS account, so it is off unless you turn it on. Models offered only through a
+        cross-region inference profile need the profile&apos;s id, such as <C>us.anthropic.…</C>, as
+        the model name.
+      </P>
+
+      <H3 id="sso">Single sign-on</H3>
+      <P>
+        SAML is on, with a signing key made in AWS and kept in the app&apos;s secret. Nothing
+        changes until you add a provider under Admin → IAM → SSO. Give the identity provider these
+        two addresses, and use your own domain first: a CloudFront name changes when a stack is made
+        again.
+      </P>
+      <Table
+        headers={["It asks for", "Give it"]}
+        rows={[
+          ["ACS (assertion consumer) URL", <C key="a">{"<public URL>/auth/v1/sso/saml/acs"}</C>],
+          ["Audience, or entity ID", <C key="b">{"<public URL>/auth/v1/sso/saml/metadata"}</C>],
+        ]}
+      />
+      <P>
+        AWS IAM Identity Center works as the provider from an <strong>organization</strong>{" "}
+        instance: add a customer managed SAML 2.0 application with those addresses, and map{" "}
+        <C>Subject</C> to <C>{"${user:email}"}</C> in the email format. An account instance does not
+        offer customer managed SAML applications.
+      </P>
+
       <H3 id="mail">Mail</H3>
       <P>
         Without SMTP the admin can sign in, and sign-ups wait for a confirmation that never arrives.
@@ -511,6 +608,16 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             body: "The web tier scales on CPU. ECS adds instances through its capacity provider; EKS adds nodes with Cluster Autoscaler, the app pool and the sandbox pool apart.",
           },
           {
+            name: "Start the services again (ECS)",
+            body: (
+              <>
+                <C>terraform apply -var redeploy=$(date +%s)</C>, with your other variables. For
+                services ECS gave up on: when their first tasks fail, its circuit breaker stops
+                them, and an apply with nothing else changed leaves them stopped.
+              </>
+            ),
+          },
+          {
             name: "Logs and shell",
             body: (
               <>
@@ -615,9 +722,22 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             name: "Database TLS",
             body: (
               <>
-                RDS refuses unencrypted connections. The clients use <C>sslmode=require</C>:
-                encrypted, without checking the certificate, because Supabase&apos;s images do not
-                carry Amazon&apos;s certificate authority.
+                RDS refuses unencrypted connections. storage-api also checks the certificate against
+                Amazon&apos;s authority for the region, which Terraform reads from AWS&apos;s trust
+                store; on VMs GoTrue and PostgREST check it too. On ECS and EKS those two are
+                encrypted without that check.
+              </>
+            ),
+          },
+          {
+            name: "What RDS does without",
+            body: (
+              <>
+                RDS&apos;s admin is not a superuser. The bootstrap creates the <C>postgres</C> role
+                GoTrue&apos;s migrations name; PostgREST is told to refuse the tokens of ended
+                sessions (<C>PGRST_DB_PRE_REQUEST</C>), which a superuser would set in the database;
+                and migrations skip <C>pg_cron</C>, <C>pgmq</C> and <C>supabase_vault</C>, which
+                nothing needs: the app&apos;s scheduler does every purge and clean-up.
               </>
             ),
           },

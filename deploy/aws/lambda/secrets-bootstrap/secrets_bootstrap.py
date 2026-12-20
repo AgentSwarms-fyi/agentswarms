@@ -60,7 +60,49 @@ def jwt(secret: str, role: str, issued: int) -> str:
     return f"{header}.{body}.{b64url(signature)}"
 
 
-def fill(current: dict) -> tuple[dict, list[str]]:
+def pkcs1_of(pkcs8: bytes) -> bytes:
+    """The RSA key inside a PKCS#8 wrapper, which is what KMS answers and not
+    what GoTrue reads ("SAML private key not in PKCS#1 format").
+
+    PrivateKeyInfo is SEQUENCE { INTEGER version, SEQUENCE algorithm, OCTET
+    STRING key }, and for RSA the last one's bytes are the PKCS#1 key. A bare
+    PKCS#1 key, whose second part is a number, is answered as it is.
+    """
+
+    def read(at: int) -> tuple[int, int, int]:
+        # tag, where its content starts, where it ends
+        length, start = pkcs8[at + 1], at + 2
+        if length & 0x80:
+            size = length & 0x7F
+            length, start = int.from_bytes(pkcs8[start : start + size], "big"), start + size
+        return pkcs8[at], start, start + length
+
+    tag, at, _ = read(0)
+    if tag != 0x30:
+        raise ValueError("not a PKCS#8 key")
+    for expected in (0x02, 0x30, 0x04):
+        tag, start, end = read(at)
+        if expected == 0x30 and tag == 0x02:
+            return pkcs8
+        if tag != expected:
+            raise ValueError("not a PKCS#8 key")
+        at = end
+    return pkcs8[start:end]
+
+
+def saml_key(kms_key_id: str, client=None) -> str:
+    """A 2048-bit RSA key for GoTrue to sign SAML requests with: base64 PKCS#1.
+
+    Made by KMS, since the runtime's standard library makes none. It is part of
+    this service's identity at every identity provider it is registered with, so
+    it is made once and never again.
+    """
+    kms = client or boto3.client("kms")
+    pair = kms.generate_data_key_pair(KeyId=kms_key_id, KeyPairSpec="RSA_2048")
+    return base64.b64encode(pkcs1_of(pair["PrivateKeyPlaintext"])).decode()
+
+
+def fill(current: dict, make_saml_key=None) -> tuple[dict, list[str]]:
     """The secret with what was missing added, and the names added."""
     out = dict(current)
     added = []
@@ -74,10 +116,13 @@ def fill(current: dict) -> tuple[dict, list[str]]:
         if "jwt_secret" in added or not out.get(name):
             out[name] = jwt(out["jwt_secret"], role, issued)
             added.append(name)
+    if make_saml_key and not out.get("saml_private_key"):
+        out["saml_private_key"] = make_saml_key()
+        added.append("saml_private_key")
     return out, added
 
 
-def ensure(secret_id: str, client=None) -> list[str]:
+def ensure(secret_id: str, client=None, make_saml_key=None) -> list[str]:
     sm = client or boto3.client("secretsmanager")
     try:
         raw = sm.get_secret_value(SecretId=secret_id).get("SecretString") or "{}"
@@ -87,7 +132,7 @@ def ensure(secret_id: str, client=None) -> list[str]:
         current = {}
     if not isinstance(current, dict):
         raise ValueError(f"{secret_id} holds something other than a JSON object; refusing to overwrite it")
-    out, added = fill(current)
+    out, added = fill(current, make_saml_key)
     if added:
         sm.put_secret_value(SecretId=secret_id, SecretString=json.dumps(out))
     return added
@@ -123,7 +168,8 @@ def handler(event, context):
         except Exception as e:  # noqa: BLE001 - CloudFormation must hear back either way
             cfn_respond(event, context, "FAILED", reason=str(e)[:500])
         return
-    # Terraform's aws_lambda_invocation: {"secret_id": "..."}
-    added = ensure(event["secret_id"])
+    # Terraform's aws_lambda_invocation: {"secret_id": "...", "kms_key_id": "..."}
+    key = event.get("kms_key_id")
+    added = ensure(event["secret_id"], make_saml_key=(lambda: saml_key(key)) if key else None)
     # Names only, never values: the answer is kept in Terraform's state.
     return {"added": added}

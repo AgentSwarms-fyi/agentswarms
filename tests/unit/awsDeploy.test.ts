@@ -132,12 +132,15 @@ describe("the size tiers", () => {
   it("fit their ECS services on their hosts", () => {
     // vCPU in ECS units and memory in MiB, per instance type a size uses. A
     // host registers less memory than it has (the OS, the ECS agent): 92%.
-    const host: Record<string, { cpu: number; memory: number }> = {
-      "t4g.medium": { cpu: 2048, memory: 4096 },
-      "t4g.large": { cpu: 2048, memory: 8192 },
-      "r7g.large": { cpu: 2048, memory: 16384 },
-      "r7g.xlarge": { cpu: 4096, memory: 32768 },
-      "m7g.2xlarge": { cpu: 8192, memory: 32768 },
+    // `tasks` is what AWS lists for a host with ENI trunking, each task holding
+    // a network interface of its own. Burstable (t) types are not on that list:
+    // t4g.medium and t4g.large hold two, which is how the two smallest sizes
+    // fitted their memory on paper and never placed their tasks on AWS.
+    const host: Record<string, { cpu: number; memory: number; tasks: number }> = {
+      "m6g.large": { cpu: 2048, memory: 8192, tasks: 10 },
+      "r7g.large": { cpu: 2048, memory: 16384, tasks: 10 },
+      "r7g.xlarge": { cpu: 4096, memory: 32768, tasks: 20 },
+      "m7g.2xlarge": { cpu: 8192, memory: 32768, tasks: 40 },
     };
     const gateway = { cpu: 256, memory: 512 }; // modules/app-ecs, fixed
     for (const name of SCALABLE) {
@@ -150,6 +153,7 @@ describe("the size tiers", () => {
         ...Array(ecs.supabase.count).fill(ecs.supabase),
         ...Array(ecs.gateway_count).fill(gateway),
       ] as { cpu: number; memory: number }[];
+      expect(tasks.length, `${name} tasks`).toBeLessThanOrEqual(h.tasks * ecs.instances.min);
       const room = { cpu: h.cpu * ecs.instances.min, memory: h.memory * 0.92 * ecs.instances.min };
       expect(
         tasks.reduce((a, t) => a + t.cpu, 0),
@@ -447,10 +451,12 @@ describe("a first apply", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("describes security groups and their rules only in the characters EC2 accepts (R484)", () => {
+  it("describes security groups, their rules and interfaces only in the characters EC2 accepts (R484)", () => {
     // CreateSecurityGroup and the rule calls refuse anything outside this set
     // (an apostrophe, say) with InvalidParameterValue, after the plan passed:
-    // the AWS Emulator rehearsal found four.
+    // the AWS Emulator rehearsal found four. A network interface's description
+    // is held to it too: one apostrophe there, and testers' installs had no way
+    // out to the internet.
     const allowed = /^[a-zA-Z0-9 ._\-:/()#,@[\]+=&;{}!$*]*$/;
     const offenders: string[] = [];
     const sources = [
@@ -461,7 +467,7 @@ describe("a first apply", () => {
       let kind = "";
       for (const line of text.split("\n")) {
         kind = /^(?:resource|data) "([a-z0-9_]+)"/.exec(line)?.[1] ?? kind;
-        if (!/security_group/.test(kind)) continue;
+        if (!/security_group|network_interface/.test(kind)) continue;
         const desc = /\bdescription\s*=\s*"(.*)"\s*$/.exec(line)?.[1];
         if (desc !== undefined && !allowed.test(desc.replace(/\$\{[^}]*\}/g, "x"))) {
           offenders.push(`${name}: ${desc}`);
@@ -543,5 +549,118 @@ describe("the smallest sizes", () => {
     expect([...main.matchAll(/compose_sha256_\w+\s+= "([0-9a-f]{64})"/g)]).toHaveLength(2);
     expect(rd(join(TF, "tiny/boot.sh.tftpl"))).toContain("sha256sum -c -");
     expect(main).toMatch(/caddy_image\s+= "caddy:\d+\.\d+\.\d+-alpine"/);
+  });
+});
+
+describe("what a first install on a real account met (2026-12-20)", () => {
+  const supabase = module("supabase");
+  const network = module("network");
+
+  it("starts nothing before the app subnets have a way out", () => {
+    // Services given the subnets' bare ids started first, could not pull their
+    // images, and used up ECS's tries before the NAT instances were up.
+    const ids = /output "app_subnet_ids" \{[\s\S]*?\n\}/.exec(network)![0];
+    for (const way of [
+      "aws_route_table_association.app",
+      "aws_nat_gateway.this",
+      "aws_autoscaling_group.nat",
+    ])
+      expect(ids, way).toContain(way);
+    // And the NAT group counts an instance only once it forwards.
+    expect(network).toMatch(/initial_lifecycle_hook \{[\s\S]{0,200}EC2_INSTANCE_LAUNCHING/);
+    const boot = rd(join(TF, "modules/network/nat.sh.tftpl"));
+    expect(boot.indexOf("complete-lifecycle-action")).toBeGreaterThan(
+      boot.indexOf("attach-network-interface"),
+    );
+  });
+
+  it("takes another NAT size when the zone has none of the first, of the same architecture", () => {
+    const [arm, x86] = /\? \[(.*?)\] : \[(.*?)\]/.exec(network)!.slice(1);
+    for (const t of arm.match(/[a-z0-9]+\.[a-z]+/g)!) expect(t).toMatch(/^[a-z]+[0-9]+g/);
+    for (const t of x86.match(/[a-z0-9]+\.[a-z]+/g)!) expect(t).not.toMatch(/^[a-z]+[0-9]+g/);
+  });
+
+  it("refuses a host type that cannot hold its tasks, at plan time", () => {
+    expect(module("app-ecs")).toMatch(
+      /precondition \{\s*condition\s*=\s*!can\(regex\("\^t\[0-9\]"/,
+    );
+    for (const name of SCALABLE) expect(tier(name).ecs.instance_type, name).not.toMatch(/^t\d/);
+  });
+
+  it("warns about the account's vCPU quota on every root that runs hosts", () => {
+    for (const root of ROOTS)
+      expect(rd(join(TF, root, "main.tf")), root).toMatch(/source = "\.\.\/modules\/preflight"/);
+  });
+
+  it("does not replace the Cloud Map services on every plan", () => {
+    for (const m of ["app-ecs", "sandboxes", "supabase"]) {
+      const services =
+        module(m).match(/resource "aws_service_discovery_service"[\s\S]*?\n\}/g) ?? [];
+      expect(services.length, m).toBeGreaterThan(0);
+      for (const s of services)
+        expect(s, m).toContain("ignore_changes = [health_check_custom_config]");
+    }
+  });
+
+  it("creates the postgres role GoTrue's migrations name, where the admin is called something else", () => {
+    const sql = rd("deploy/aws/spec/bootstrap/rds-bootstrap.sql");
+    expect(sql).toMatch(/CREATE ROLE postgres NOLOGIN[\s\S]{0,120}WHERE NOT EXISTS/);
+    // The stand-in must not have that name itself, or it proves nothing.
+    expect(module("data")).toContain('username = "agentswarms_admin"');
+    expect(rd("deploy/ci/rds-like/run.sh")).toContain("RDS_ADMIN:-agentswarms_admin");
+  });
+
+  it("gives storage-api the authority the database's certificate is from, on every target", () => {
+    expect(supabase).toMatch(/name = "DATABASE_SSL_ROOT_CERT", value = local\.rds_ca/);
+    expect(supabase).not.toMatch(/no-verify/);
+    expect(rd(join(TF, "modules/app-vm/boot.sh.tftpl"))).toContain("-e DATABASE_SSL_ROOT_CERT=");
+    expect(rd("deploy/helm/agentswarms/templates/_helpers.tpl")).toContain(
+      "DATABASE_SSL_ROOT_CERT",
+    );
+    expect(rd(join(TF, "eks/main.tf"))).toMatch(/caCert\s*=\s*trimspace\(data\.http\.rds_ca/);
+  });
+
+  it("refuses an ended session's token on every target, set where RDS allows it", () => {
+    expect(supabase).toMatch(/rest_service_env[\s\S]{0,200}PGRST_DB_PRE_REQUEST/);
+    // Not in the deploy task, whose PostgREST starts before the function exists.
+    expect(/rest_env = \[[\s\S]*?\n {2}\]/.exec(supabase)![0]).not.toContain("PRE_REQUEST");
+    expect(rd(join(TF, "modules/app-vm/boot.sh.tftpl"))).toContain(
+      "PGRST_DB_PRE_REQUEST=public.check_request_token",
+    );
+    expect(rd("deploy/helm/agentswarms/templates/supabase.yaml")).toContain("PGRST_DB_PRE_REQUEST");
+  });
+
+  it("turns single sign-on on, with a key made in AWS and never in the state", () => {
+    expect(supabase).toContain('name = "GOTRUE_SAML_ENABLED", value = "true"');
+    expect(supabase).toContain("valueFrom = local.s.saml_private_key");
+    expect(rd(join(TF, "modules/app-vm/boot.sh.tftpl"))).toContain(
+      "GOTRUE_SAML_PRIVATE_KEY=$(s saml",
+    );
+    expect(module("secrets")).toContain('"saml_private_key"');
+    for (const root of ROOTS)
+      expect(rd(join(TF, root, "main.tf")), root).not.toMatch(/tls_private_key/);
+  });
+
+  it("waits for a permission AWS has not caught up with, and leaves docker's own login alone", () => {
+    const lambda = rd("deploy/aws/lambda/run-task/run_task.py");
+    expect(lambda).toMatch(/"AccessDeniedException"[\s\S]{0,200}raise[\s\S]{0,200}time\.sleep/);
+    const copy = rd("deploy/aws/scripts/copy-image.sh").replace(/^#.*$/gm, "");
+    expect(copy).not.toMatch(/docker login/);
+    expect(copy).toMatch(/trap 'rm -rf "\$DOCKER_CONFIG"' EXIT/);
+  });
+
+  it("takes provider keys from secrets that outlive the stack, named and never shown", () => {
+    for (const root of ROOTS) {
+      const vars = rd(join(TF, root, "variables.tf"));
+      expect(vars, root).toContain('variable "external_secrets"');
+      expect(vars, root).toContain('variable "enable_bedrock"');
+      expect(vars, root).toContain('variable "nat_instance_type"');
+    }
+  });
+
+  it("ships no way to serve sign-in over plain HTTP", () => {
+    // The testers' patch had one, marked for tests only.
+    for (const root of ROOTS) expect(rd(join(TF, root, "variables.tf"))).not.toContain("http_only");
+    expect(module("edge")).not.toContain("http_only");
   });
 });

@@ -115,6 +115,11 @@ resource "aws_nat_gateway" "this" {
 locals {
   nat_instances = var.nat == "instance" ? local.nat_count : 0
   nat_arm       = can(regex("^[a-z]+[0-9]+g[a-z]*\\.", var.nat_instance_type))
+  # The type asked for, then the next ones the group may take when the zone has
+  # none of it to give. A zone without t4g.nano or t4g.micro left an install
+  # with no way out at all. All run the same image as the first.
+  nat_types = distinct(concat([var.nat_instance_type],
+  local.nat_arm ? ["t4g.micro", "t4g.small", "c6g.medium"] : ["t3.micro", "t3.small"]))
 }
 
 resource "aws_security_group" "nat" {
@@ -146,7 +151,7 @@ resource "aws_network_interface" "nat" {
   subnet_id         = aws_subnet.public[count.index].id
   security_groups   = [aws_security_group.nat[0].id]
   source_dest_check = false
-  description       = "${var.name} NAT, the app subnets' way out"
+  description       = "${var.name} NAT, the way out for the app subnets"
   tags = merge(local.tags, {
     Name              = "${var.name}-nat-${local.azs[count.index]}"
     "agentswarms:nat" = var.name
@@ -192,6 +197,12 @@ resource "aws_iam_role_policy" "nat" {
         Action   = ["ec2:DescribeNetworkInterfaces"]
         Resource = "*"
       },
+      {
+        # Says the way out works, which the group waits for (the lifecycle hook).
+        Effect   = "Allow"
+        Action   = ["autoscaling:CompleteLifecycleAction"]
+        Resource = "arn:${data.aws_partition.this.partition}:autoscaling:*:*:autoScalingGroup:*:autoScalingGroupName/${var.name}-nat-*"
+      },
     ]
   })
 }
@@ -218,6 +229,8 @@ resource "aws_launch_template" "nat" {
   user_data = base64encode(templatefile("${path.module}/nat.sh.tftpl", {
     eni_id = aws_network_interface.nat[count.index].id
     region = var.region
+    asg    = "${var.name}-nat-${local.azs[count.index]}"
+    hook   = local.nat_ready_hook
   }))
   iam_instance_profile {
     arn = aws_iam_instance_profile.nat[0].arn
@@ -250,6 +263,10 @@ resource "aws_launch_template" "nat" {
   tags = local.tags
 }
 
+locals {
+  nat_ready_hook = "nat-ready"
+}
+
 resource "aws_autoscaling_group" "nat" {
   count               = local.nat_instances
   name                = "${var.name}-nat-${local.azs[count.index]}"
@@ -258,10 +275,35 @@ resource "aws_autoscaling_group" "nat" {
   desired_capacity    = 1
   vpc_zone_identifier = [aws_subnet.public[count.index].id]
   health_check_type   = "EC2"
-  launch_template {
-    id      = aws_launch_template.nat[count.index].id
-    version = aws_launch_template.nat[count.index].latest_version
+  mixed_instances_policy {
+    instances_distribution {
+      on_demand_percentage_above_base_capacity = 100
+      on_demand_allocation_strategy            = "prioritized"
+    }
+    launch_template {
+      launch_template_specification {
+        launch_template_id = aws_launch_template.nat[count.index].id
+        version            = aws_launch_template.nat[count.index].latest_version
+      }
+      dynamic "override" {
+        for_each = local.nat_types
+        content {
+          instance_type = override.value
+        }
+      }
+    }
   }
+  # An instance counts only once it forwards (nat.sh.tftpl completes this), and
+  # creating the group waits for one that counts. So what depends on the group
+  # starts with a way out, instead of failing to pull its image and using up
+  # the deployment's tries.
+  initial_lifecycle_hook {
+    name                 = local.nat_ready_hook
+    lifecycle_transition = "autoscaling:EC2_INSTANCE_LAUNCHING"
+    heartbeat_timeout    = 900
+    default_result       = "ABANDON"
+  }
+  wait_for_capacity_timeout = "20m"
   # A new image or type rolls one at a time: the old instance goes, the new
   # one takes the interface over.
   instance_refresh {
@@ -368,5 +410,16 @@ resource "aws_vpc_endpoint" "interface" {
   # in an AZ without one uses the others' (and pays cross-AZ data for it).
   subnet_ids         = slice(aws_subnet.sandbox[*].id, 0, min(var.interface_endpoint_azs, var.az_count))
   security_group_ids = [aws_security_group.endpoints[0].id]
-  tags               = merge(local.tags, { Name = "${var.name}-${each.value}" })
+  # Only the named roles, where a list is given (app_only_endpoints).
+  policy = contains(keys(var.app_only_endpoints), each.value) ? jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = "*"
+      Resource  = "*"
+      Condition = { ArnEquals = { "aws:PrincipalArn" = var.app_only_endpoints[each.value] } }
+    }]
+  }) : null
+  tags = merge(local.tags, { Name = "${var.name}-${each.value}" })
 }

@@ -16,6 +16,9 @@ locals {
     "provenance_signing_secret", "metrics_token",
     "authenticator_password", "auth_admin_password", "storage_admin_password",
     "lakehouse_catalog_password", "admin_password",
+    # GoTrue's, for single sign-on: it signs its requests to an identity
+    # provider with it.
+    "saml_private_key",
   ]
 }
 
@@ -56,8 +59,9 @@ data "aws_iam_policy_document" "bootstrap" {
     resources = [aws_secretsmanager_secret.app.arn]
   }
   statement {
-    sid       = "ItsKey"
-    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    sid = "ItsKey"
+    # GenerateDataKeyPair makes the single sign-on key (secrets_bootstrap.py).
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateDataKeyPair"]
     resources = [var.kms_key_arn]
   }
   statement {
@@ -97,7 +101,7 @@ resource "aws_lambda_function" "bootstrap" {
 # the names it added, never values.
 resource "aws_lambda_invocation" "bootstrap" {
   function_name = aws_lambda_function.bootstrap.function_name
-  input         = jsonencode({ secret_id = aws_secretsmanager_secret.app.arn })
+  input         = jsonencode({ secret_id = aws_secretsmanager_secret.app.arn, kms_key_id = var.kms_key_arn })
   triggers = {
     code = data.archive_file.bootstrap.output_base64sha256
   }

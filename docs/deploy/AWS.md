@@ -92,6 +92,29 @@ to CloudWatch; pod logs stay in the cluster.
 - For `eks`: nothing more. Terraform installs the charts itself.
 - A published release, e.g. `2.0.0` (see [Releasing](../RELEASING.md)).
 
+### On a new AWS account
+
+AWS holds a new account back in ways that stop an install part way. Settle
+these first; each can take from minutes to a couple of days.
+
+| What AWS holds back          | What it stops                                                                                                                                                   | What to do                                                                                                                                                           |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **8 vCPUs** of EC2 at once   | Any third host. `xsmall` uses all 8: two hosts and two NAT instances, two vCPUs each. A host that rolls or is added has no room                                 | Ask for 16 (below). `terraform plan` warns when the quota is too small for the size                                                                                  |
+| **CloudFront distributions** | An install with no `domain_name`: creating the distribution answers `AccessDenied`, "your account must be verified before you can add new CloudFront resources" | Use `domain_name`, which needs no CloudFront, or ask AWS Support to verify the account. There is no way to check it beforehand, and no unencrypted way round it here |
+| **Bedrock models**           | Every call to one, if you plan to use Bedrock                                                                                                                   | `aws bedrock get-foundation-model-availability --model-id <id>` must show `AUTHORIZED`. Request access in the Bedrock console, and quota for tokens if it is zero    |
+
+```bash
+aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --query Quota.Value
+aws service-quotas request-service-quota-increase --service-code ec2 --quota-code L-1216C47A --desired-value 16
+```
+
+### A licence, for more than one user
+
+Without a licence key the app has **one user**, the admin, on any size. The
+users in the table below are what a size can carry, not what it may be used by.
+Add a key under **Admin → Licence**, or set `AGENTSWARMS_LICENSE_KEY` with
+`external_secrets` ([Provider keys](#provider-keys-and-other-secrets)).
+
 ## Deploy
 
 ```bash
@@ -104,13 +127,30 @@ terraform apply -var release=2.0.0 -var admin_email=you@example.com -var size=de
 
 | Size     | For                  | Highly available                                   | Base cost, a month (us-east-1)          |
 | -------- | -------------------- | -------------------------------------------------- | --------------------------------------- |
-| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $155 (vm, ecs), $230 (eks)        |
-| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $235 (ecs), $255 (vm), $260 (eks) |
+| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $155 (vm), $165 (ecs), $230 (eks) |
+| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $255 (vm), $260 (eks), $300 (ecs) |
 | `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $500 to $650                      |
 | `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,200 to $1,400                  |
 | `large`  | 250 to 1,000 users   | yes, 3 AZs                                         | about $3,800 to $4,100                  |
 
 For one machine, about $115 a month, see [One machine (tiny)](#one-machine-tiny).
+What `xsmall` on ECS is made of, at list prices in us-east-1 and 730 hours:
+
+| Item                                                | A month  |
+| --------------------------------------------------- | -------- |
+| Two `m6g.large` hosts                               | $112     |
+| Fargate: docgen, js-sandbox, egress proxy, two each | $58      |
+| Three interface endpoints in two zones              | $44      |
+| RDS `db.t4g.micro` Multi-AZ, 20 GB                  | $28      |
+| Load balancer, before its capacity units            | $16      |
+| Four public IPv4 addresses                          | $15      |
+| 96 GB of gp3 disks                                  | $8       |
+| Two `t4g.nano` NAT instances                        | $6       |
+| Secrets Manager and KMS                             | $3       |
+| **Sum**                                             | **$290** |
+
+The same comes to about $257 in ap-south-1. `enable_bedrock` adds about $15 for
+its endpoint.
 Sandboxes, data through the NAT, logs and S3 come on top. The costs are list
 prices read from AWS's price list, not a bill: the first week of a real install
 is the check, and the users per size are estimates until a load test measures
@@ -135,6 +175,12 @@ terraform output url
 terraform output -raw admin_password_command | sh     # the admin's password
 ```
 
+On Windows, without `sh` and `jq`, in PowerShell:
+
+```powershell
+terraform output -raw admin_password_command_powershell | Invoke-Expression
+```
+
 Sign in as `admin_email` with that password, and change it.
 
 ### The smallest highly available size
@@ -150,13 +196,18 @@ second. It saves on what does not change that:
   subnets route to a fixed network interface; an Auto Scaling group keeps one
   instance per AZ, and a replacement takes the interface over at boot
   (`nat.sh.tftpl`). If one fails, outbound traffic from its AZ (model calls,
-  image pulls) pauses for the minute or two the replacement takes. Pass
-  `nat = "gateway"` for gateways at any size.
+  image pulls) pauses for the minute or two the replacement takes. Where a zone
+  has no `t4g.nano` to give, the group takes the next size up by itself
+  (`t4g.micro`, `t4g.small`, then `c6g.medium`); `nat_instance_type` sets the
+  first choice. Pass `nat = "gateway"` for gateways at any size.
 - **A micro database.** `db.t4g.micro`, Multi-AZ: 1 GB of memory and about 100
   connections. Performance Insights is off on it. If the logs say _too many
   connections_, move to `small` or override the class.
-- **Small machines.** ECS on two `t4g.medium` hosts, VMs and EKS on two
-  `t4g.large`. The lakehouse engine in each web and analytics worker is held
+- **Small machines.** VMs and EKS on two `t4g.large`, ECS on two `m6g.large`.
+  ECS gives each task a network interface of its own, and the `t` types cannot
+  share theirs out (ENI trunking): a `t4g` host holds two tasks whatever its
+  memory, and the rest wait for a place that never comes. A plan with a `t` type
+  for `instance_type` is refused. The lakehouse engine in each web and analytics worker is held
   to 512 MB (`LAKEHOUSE_MEMORY_LIMIT`, from the size's `app_env`) and spills the rest to
   disk. On EKS the size lowers the chart's resource requests (`eks.requests`)
   so two copies of everything fit, and the sandbox pool starts from none
@@ -175,6 +226,62 @@ second. It saves on what does not change that:
   it out; use a domain for anything real. CloudFront gives up on an answer
   whose first byte takes over 60 s, so a long chat turn sends its headers at
   45 s and streams the rest (`EARLY_HEADERS_AFTER_MS`, set for you).
+
+### Provider keys and other secrets
+
+Keep a model provider's key, or any setting you would not want in Terraform's
+state, in a Secrets Manager secret of its own, made outside this stack, and name
+it:
+
+```bash
+aws secretsmanager create-secret --name agentswarms-keys/openrouter --secret-string "<the key>"
+terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="arn:aws:secretsmanager:us-east-1:123456789012:secret:agentswarms-keys/openrouter-AbCdEf"}'
+```
+
+The names are the app's settings ([`.env.example`](../../.env.example)), and the
+secret holds the plain value. ECS and EKS read it when a container starts, a VM
+when it boots. It survives `terraform destroy`. Leave it on the account's own
+`aws/secretsmanager` key: this stack's key is deleted with the stack. To rotate
+one, change the secret, then start the services again (`redeploy`, below, on ECS;
+`kubectl rollout restart` on EKS; an instance refresh on VMs).
+
+### Amazon Bedrock, with no keys to store
+
+`enable_bedrock = true` lets the app call Bedrock with its own role:
+
+- its role may invoke foundation models, in the region and through inference
+  profiles;
+- the calls go over a private endpoint (`bedrock-runtime`) whose policy admits
+  that role only, so a sandbox in the same VPC cannot use it;
+- in the app, **Integrations → AWS Bedrock** takes a region and no keys.
+
+Anyone who may add a Bedrock connection then spends on this AWS account, which is
+why it is off by default. Models offered only through a cross-region inference
+profile need the profile's id (`us.anthropic…`, `apac.anthropic…`) as the model
+name, and an organisation's policies may refuse the other regions. Without it,
+Bedrock works with an IAM user's access keys, as on any other install.
+
+### Single sign-on
+
+GoTrue's SAML is on, with a signing key the secrets Lambda makes once and keeps in
+the app's secret. Nothing changes until you add a provider under **Admin → IAM →
+SSO**. Give the identity provider these two addresses:
+
+| It asks for                  | Give it                                  |
+| ---------------------------- | ---------------------------------------- |
+| ACS (assertion consumer) URL | `<public URL>/auth/v1/sso/saml/acs`      |
+| Audience, or entity ID       | `<public URL>/auth/v1/sso/saml/metadata` |
+
+With **AWS IAM Identity Center** as the provider: Applications → Customer managed
+→ Add application → _I have an application I want to set up_ → SAML 2.0. Download
+its metadata file, enter the two addresses, map `Subject` to `${user:email}` in
+the email format, and assign people or groups. Then add the metadata and your
+email domains in the app. It must be an **organization** instance: an account
+instance does not offer customer managed SAML applications.
+
+Use your own domain before setting this up. The addresses are part of what the
+provider trusts, and a CloudFront or load balancer name changes when a stack is
+made again. More than one user needs a licence.
 
 ### Mail
 
@@ -276,6 +383,10 @@ starts, as after a crash.
   only the control plane's logs go to CloudWatch; read pod logs with `kubectl
 logs`.
 - **Shell**: `aws ssm start-session --target <instance>`. No SSH ports are open.
+- **Start the services again** (ECS): `terraform apply -var redeploy=$(date +%s)`,
+  with your other variables. For services ECS gave up on: when their first tasks
+  fail, its circuit breaker stops them, and an apply with nothing else changed
+  leaves them stopped.
 - **Tear down**: `terraform destroy`. With `deletion_protection` on, the
   database keeps a final snapshot and the buckets and secret stay.
 
@@ -393,9 +504,27 @@ a disruption budget keeps one of each running through a node drain.
 
 ### Database TLS
 
-RDS refuses unencrypted connections (`rds.force_ssl`). The clients use
-`sslmode=require`: encrypted, but without checking the server's certificate,
-because Supabase's images do not carry Amazon's certificate authority.
+RDS refuses unencrypted connections (`rds.force_ssl`). storage-api also checks the
+database's certificate against Amazon's authority for the region, which Terraform
+reads from [AWS's trust store](https://truststore.pki.rds.amazonaws.com/) when it
+plans; without it storage-api refuses to connect. On VMs GoTrue and PostgREST check
+it too. On ECS and EKS those two use `sslmode=require`: encrypted, without checking
+whose certificate it is, because they take an authority only from a file.
+
+### What RDS does without
+
+RDS's admin is not a superuser, and the deploys answer for what that leaves out:
+
+- **A role called `postgres`.** GoTrue's migrations grant to it by name. The
+  bootstrap creates one nobody can sign in as.
+- **Ended sessions.** PostgREST asks `public.check_request_token` before each
+  request, so signing out or being suspended ends a token at once and not when it
+  expires. A superuser sets that in the database; here it is
+  `PGRST_DB_PRE_REQUEST` on PostgREST.
+- **`pg_cron`, `pgmq` and `supabase_vault`.** Migrations that mention them skip
+  them, and the deploy's log says so. Nothing is lost: the app's scheduler runs
+  every purge and clean-up (how long each is kept is under Admin → IAM →
+  Settings), and nothing uses the other two.
 
 ### Lakehouse
 
@@ -435,6 +564,12 @@ pointing at the interfaces) and `tiny`, and found one more: Data Lifecycle
 Manager refuses a colon in a policy's description, which `validate` cannot see
 when the text holds the stack's name.
 
+It also showed something it was not believed about: that every later plan would
+replace the Cloud Map services. That was put down to the emulator and worked
+around in its copy, and it was true of AWS, where replacing one fails. The
+modules now leave that setting alone, and the workaround is gone. **Plan again
+after an apply, and read what it wants to change.**
+
 What it cannot show: containers starting, DNS, certificates, or anything inside
 Kubernetes. On `eks` it applies only the AWS resources, not the Helm releases.
 The emulator is not AWS either, and where it differs, the work copy bends
@@ -445,7 +580,6 @@ instead of the roots. Each override is in `deploy/aws/emulator`:
 | Revoking a new security group's default egress rule fails ([aws/aws-emulator#46](https://github.com/aws/aws-emulator/issues/46)) | `shim.py`, a local proxy, drops the ports AWS ignores                                                                                |
 | S3 bucket tags go to an unresolvable host ([aws/aws-emulator#56](https://github.com/aws/aws-emulator/issues/56))                 | Terraform reaches the emulator only through that proxy                                                                               |
 | No AWS-managed CloudFront prefix list                                                                                            | `seed.tf.tmpl` makes a stand-in, and the edge module reads it                                                                        |
-| Cloud Map answers health-check settings empty, so every plan would replace the services                                          | `overrides/` ignores that drift                                                                                                      |
 | A Lambda cannot call ECS, and no container runs                                                                                  | The deploy task's Lambda is a stand-in that checks its input and answers success                                                     |
 | RDS does not report log exports or the Performance Insights key                                                                  | Nothing: every plan shows one in-place change to the database                                                                        |
 | ECS cannot delete a capacity provider                                                                                            | Nothing: an `ecs` destroy stops there, with the cluster, its instances' group and the VPC left                                       |

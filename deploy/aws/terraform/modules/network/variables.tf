@@ -45,7 +45,7 @@ variable "nat" {
 }
 
 variable "nat_instance_type" {
-  description = "The NAT instances' type, when nat is instance. Graviton (a g in the family, such as t4g) runs the ARM64 image; anything else the x86 one."
+  description = "The NAT instances' type, when nat is instance. Where a zone has none to give, the group takes the next of the same architecture (t4g.micro, t4g.small, c6g.medium, or t3.micro, t3.small). Graviton (a g in the family, such as t4g) runs the ARM64 image; anything else the x86 one."
   type        = string
   default     = "t4g.nano"
 }
@@ -54,6 +54,12 @@ variable "interface_endpoints" {
   description = "Interface VPC endpoints to create in the sandbox subnets. Fargate sandboxes need ecr.api, ecr.dkr and logs to start without a route out."
   type        = list(string)
   default     = ["ecr.api", "ecr.dkr", "logs"]
+}
+
+variable "app_only_endpoints" {
+  description = "Interface endpoints only these roles may use, as { service = [role ARNs] }, e.g. bedrock-runtime for the app's role: sandboxes share the VPC, and an endpoint with no policy answers them too."
+  type        = map(list(string))
+  default     = {}
 }
 
 variable "interface_endpoint_azs" {

@@ -43,6 +43,7 @@ locals {
     },
     var.sandbox_env,
     { NOTEBOOK_APP_INTERNAL_URL = "http://${aws_lb.internal.dns_name}" },
+    var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
     var.extra_env,
   )
 
@@ -64,6 +65,9 @@ locals {
       "GOTRUE_SMTP_PASS=$(aws secretsmanager get-secret-value --region ${local.region} --secret-id ${var.smtp.password_secret_arn} --query SecretString --output text)",
     ])
     app_env = join("\n", [for k, v in local.app_env : "${k}=${v}"])
+    # Read on the machine, as the mail password is: never in this state.
+    external_secrets = join("\n", [for k, arn in var.external_secrets :
+    "${k}=$(aws secretsmanager get-secret-value --region ${local.region} --secret-id ${arn} --query SecretString --output text)"])
     gateway_conf = templatefile("${path.module}/../../../../helm/agentswarms/files/supabase-gateway.conf.template", {
       AUTH_UPSTREAM       = "auth:9999"
       REST_UPSTREAM       = "rest:3000"
@@ -114,7 +118,7 @@ resource "aws_iam_role_policy" "instance" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = compact([var.secret_arn, try(var.smtp.password_secret_arn, null)])
+        Resource = distinct(compact(concat([var.secret_arn, try(var.smtp.password_secret_arn, null)], values(var.external_secrets))))
       },
       { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt"], Resource = var.kms_key_arn },
       { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation"], Resource = [var.lake_bucket_arn, var.storage_bucket_arn] },
@@ -132,6 +136,26 @@ resource "aws_iam_role_policy" "sandboxes" {
   name   = "sandboxes"
   role   = aws_iam_role.instance.id
   policy = var.sandbox_policy_json
+}
+
+# Bedrock with the app's own role (enable_bedrock): in-region models, and the
+# inference profiles some models are only offered through, whose requests go to
+# the same model in the profile's other regions.
+data "aws_iam_policy_document" "bedrock" {
+  statement {
+    actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+    resources = [
+      "arn:aws:bedrock:*::foundation-model/*",
+      "arn:aws:bedrock:${local.region}:*:inference-profile/*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "bedrock" {
+  count  = var.enable_bedrock ? 1 : 0
+  name   = "bedrock"
+  role   = aws_iam_role.instance.id
+  policy = data.aws_iam_policy_document.bedrock.json
 }
 
 resource "aws_iam_role_policy_attachment" "extra" {

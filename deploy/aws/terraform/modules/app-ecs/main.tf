@@ -61,6 +61,7 @@ locals {
       HTTP_KEEPALIVE_TIMEOUT_MS = "125000"
       SCHEDULER_LEASE_TTL_MS    = "120000"
     },
+    var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
     var.sandbox_env,
     var.extra_env,
   ) : { name = k, value = v }]
@@ -77,7 +78,8 @@ locals {
     { name = "PROVENANCE_SIGNING_SECRET", valueFrom = local.s.provenance_signing_secret },
     { name = "METRICS_TOKEN", valueFrom = local.s.metrics_token },
     { name = "LAKEHOUSE_CATALOG_PASSWORD", valueFrom = local.s.lakehouse_catalog_password },
-  ], var.valkey_url_secret_arn == null ? [] : [{ name = "FEATURE_STORE_URL", valueFrom = var.valkey_url_secret_arn }])
+    ], var.valkey_url_secret_arn == null ? [] : [{ name = "FEATURE_STORE_URL", valueFrom = var.valkey_url_secret_arn }],
+  [for name, arn in var.external_secrets : { name = name, valueFrom = arn }])
 
   app_health = {
     command     = ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -189,6 +191,15 @@ resource "aws_launch_template" "this" {
     tags          = merge(local.tags, { Name = "${var.name}-ecs" })
   }
   tags = local.tags
+  lifecycle {
+    # Each task holds a network interface of its own. Burstable types cannot
+    # trunk them, so one holds two or three tasks whatever its memory: the tasks
+    # wait for a place that never comes, and nothing says why.
+    precondition {
+      condition     = !can(regex("^t[0-9]", var.instance_type))
+      error_message = "${var.instance_type} cannot run this: burstable (t) types do not support ENI trunking, so a host takes two or three tasks at most. Use m6g.large or larger."
+    }
+  }
 }
 
 resource "aws_autoscaling_group" "this" {
@@ -285,7 +296,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
       {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = compact([var.secret_arn, var.valkey_url_secret_arn])
+        Resource = distinct(compact(concat([var.secret_arn, var.valkey_url_secret_arn], values(var.external_secrets))))
       },
       { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.kms_key_arn },
     ]
@@ -321,6 +332,26 @@ resource "aws_iam_role_policy" "app_sandboxes" {
   name   = "sandboxes"
   role   = aws_iam_role.app.id
   policy = var.sandbox_policy_json
+}
+
+# Bedrock with the app's own role (enable_bedrock): in-region models, and the
+# inference profiles some models are only offered through, whose requests go to
+# the same model in the profile's other regions.
+data "aws_iam_policy_document" "bedrock" {
+  statement {
+    actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+    resources = [
+      "arn:aws:bedrock:*::foundation-model/*",
+      "arn:aws:bedrock:${local.region}:*:inference-profile/*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "bedrock" {
+  count  = var.enable_bedrock ? 1 : 0
+  name   = "bedrock"
+  role   = aws_iam_role.app.id
+  policy = data.aws_iam_policy_document.bedrock.json
 }
 
 resource "aws_iam_role_policy_attachment" "app_extra" {
@@ -530,6 +561,11 @@ resource "aws_service_discovery_service" "this" {
     }
   }
   health_check_custom_config {}
+  # AWS does not answer this block as it was sent, so every later plan would
+  # replace the service, which fails while tasks are registered in it.
+  lifecycle {
+    ignore_changes = [health_check_custom_config]
+  }
   tags = local.tags
 }
 
@@ -567,9 +603,12 @@ resource "aws_ecs_service" "web" {
     enable   = true
     rollback = true
   }
-  propagate_tags = "SERVICE"
-  depends_on     = [aws_ecs_cluster_capacity_providers.this]
-  tags           = local.tags
+  # Changing redeploy starts it again (a service ECS gave up on).
+  force_new_deployment = true
+  triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
+  propagate_tags       = "SERVICE"
+  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  tags                 = local.tags
   lifecycle {
     ignore_changes = [desired_count]
   }
@@ -598,9 +637,12 @@ resource "aws_ecs_service" "analytics" {
     enable   = true
     rollback = true
   }
-  propagate_tags = "SERVICE"
-  depends_on     = [aws_ecs_cluster_capacity_providers.this]
-  tags           = local.tags
+  # Changing redeploy starts it again (a service ECS gave up on).
+  force_new_deployment = true
+  triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
+  propagate_tags       = "SERVICE"
+  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  tags                 = local.tags
 }
 
 resource "aws_ecs_service" "gateway" {
@@ -628,9 +670,12 @@ resource "aws_ecs_service" "gateway" {
     enable   = true
     rollback = true
   }
-  propagate_tags = "SERVICE"
-  depends_on     = [aws_ecs_cluster_capacity_providers.this]
-  tags           = local.tags
+  # Changing redeploy starts it again (a service ECS gave up on).
+  force_new_deployment = true
+  triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
+  propagate_tags       = "SERVICE"
+  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  tags                 = local.tags
 }
 
 resource "aws_ecs_service" "internal" {
@@ -651,8 +696,11 @@ resource "aws_ecs_service" "internal" {
     enable   = true
     rollback = true
   }
-  propagate_tags = "SERVICE"
-  tags           = local.tags
+  # Changing redeploy starts it again (a service ECS gave up on).
+  force_new_deployment = true
+  triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
+  propagate_tags       = "SERVICE"
+  tags                 = local.tags
 }
 
 # ── Autoscaling (web) ───────────────────────────────────────────────────────

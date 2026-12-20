@@ -45,6 +45,12 @@ spec:
             - { name: admin, containerPort: {{ $s.admin }} }
             {{- end }}
           env: {{- $s.env | nindent 12 }}
+            {{- if eq $name "supabase-rest" }}
+            # Refuses the token of a session that has ended. Here and not in the
+            # deploy Job's PostgREST, which starts before the migration that
+            # makes the function.
+            - { name: PGRST_DB_PRE_REQUEST, value: public.check_request_token }
+            {{- end }}
           securityContext: {{- include "as.containerSecurity" $ | nindent 12 }}
           resources:
             requests: { cpu: 100m, memory: 256Mi }

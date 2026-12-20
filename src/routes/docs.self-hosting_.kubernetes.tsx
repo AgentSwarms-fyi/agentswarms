@@ -12,6 +12,7 @@ import {
   P,
   Prereqs,
   Table,
+  UL,
 } from "@/components/docs/DocsShell";
 
 export const Route = createFileRoute("/docs/self-hosting_/kubernetes")({
@@ -97,6 +98,20 @@ function SelfHostingKubernetesPage() {
         The one-command install below is the other way in: it runs Supabase inside the cluster as
         well, from the community chart, with the manifests under <C>deploy/k8s</C>.
       </P>
+      <UL>
+        <li>
+          <C>database.caCert</C>: the certificate authority of a managed PostgreSQL, as text.
+          Supabase&apos;s storage service refuses the database&apos;s certificate without it.
+        </li>
+        <li>
+          <C>supabase.saml</C>: single sign-on, which needs an RSA key in the keys&apos; secret as{" "}
+          <C>saml_private_key</C> (base64 of PKCS#1 DER).
+        </li>
+        <li>
+          <C>secrets.externalSecrets.appSettings</C>: more settings, such as a provider&apos;s key,
+          each read from a secret of its own.
+        </li>
+      </UL>
 
       <H3 id="kubernetes">Kubernetes, in detail</H3>
       <P>

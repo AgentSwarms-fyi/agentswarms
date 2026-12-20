@@ -14,12 +14,22 @@ output "public_subnet_ids" {
   value = aws_subnet.public[*].id
 }
 
+# With their way out: whatever is given these subnets waits for the NAT, its
+# route and S3's endpoint. Given the bare ids, services started first, could not
+# pull their images, and ECS stopped trying.
 output "app_subnet_ids" {
   value = aws_subnet.app[*].id
+  depends_on = [
+    aws_route_table_association.app,
+    aws_nat_gateway.this,
+    aws_autoscaling_group.nat,
+    aws_vpc_endpoint.s3,
+  ]
 }
 
 output "sandbox_subnet_ids" {
-  value = aws_subnet.sandbox[*].id
+  value      = aws_subnet.sandbox[*].id
+  depends_on = [aws_route_table_association.sandbox, aws_vpc_endpoint.interface, aws_vpc_endpoint.s3]
 }
 
 output "sandbox_subnet_cidrs" {

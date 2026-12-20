@@ -201,3 +201,25 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "external_secrets" {
+  description = "App settings read from Secrets Manager secrets made outside this stack, so a key survives terraform destroy and never enters the state: setting name => ARN of a plain-string secret, e.g. { OPENROUTER_API_KEY = \"arn:aws:secretsmanager:...\" }. Encrypt them with aws/secretsmanager, not this stack's key, which goes with the stack."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for k, v in var.external_secrets : can(regex("^[A-Z][A-Z0-9_]*$", k)) && can(regex("^arn:[a-z-]+:secretsmanager:", v))])
+    error_message = "external_secrets maps a setting's name (capitals, digits, underscores) to a Secrets Manager ARN."
+  }
+}
+
+variable "redeploy" {
+  description = "Change it (the date, say) to start every service again on the next apply. For services ECS gave up on: their first tasks failed, the circuit breaker stopped them, and an apply with nothing changed leaves them stopped."
+  type        = string
+  default     = ""
+}
+
+variable "enable_bedrock" {
+  description = "Let the app's role invoke Bedrock models, and tell the app it may (BEDROCK_USE_APP_ROLE)."
+  type        = bool
+  default     = false
+}

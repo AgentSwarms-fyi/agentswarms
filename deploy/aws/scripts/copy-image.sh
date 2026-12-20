@@ -32,6 +32,20 @@ if aws ecr describe-images --region "$REGION" --repository-name "$REPO" \
   exit 0
 fi
 
-aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
+# Not `docker login`: Windows' credential store cannot hold an ECR token from a
+# role session ("The stub received bad data"). Docker gets a configuration of its
+# own for this copy, readable by this user only and removed when the script ends;
+# your own is neither read nor changed.
+TOKEN="$(aws ecr get-login-password --region "$REGION")"
+# buildx may be one of your own plugins, which docker looks for beside its
+# configuration: name the place, or the copy would not find it.
+PLUGINS="${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins"
+command -v cygpath >/dev/null 2>&1 && PLUGINS="$(cygpath -m "$PLUGINS")"
+DOCKER_CONFIG="$(mktemp -d)"
+export DOCKER_CONFIG
+trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+chmod 700 "$DOCKER_CONFIG"
+(umask 077 && printf '{"auths":{"%s":{"auth":"%s"}},"cliPluginsExtraDirs":["%s"]}' "$REGISTRY" \
+  "$(printf 'AWS:%s' "$TOKEN" | base64 | tr -d '\r\n')" "$PLUGINS" >"$DOCKER_CONFIG/config.json")
 echo "copy-image: $SRC -> $DST"
 docker buildx imagetools create --tag "$DST" "$SRC"

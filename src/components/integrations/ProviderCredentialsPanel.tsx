@@ -120,8 +120,8 @@ type EncryptedSaveData =
       defaultModel?: string;
       bedrock: {
         region: string;
-        accessKeyId: string;
-        secretAccessKey: string;
+        accessKeyId?: string;
+        secretAccessKey?: string;
         sessionToken?: string;
         endpoint?: string;
         requirePrivate?: boolean;
@@ -194,16 +194,19 @@ function buildEncryptedPayload(
       const accessKeyId = trim(config.access_key_id);
       const secretAccessKey = trim(config.secret_access_key);
       if (!region) return { error: "AWS region is required" };
-      if (!accessKeyId) return { error: "Access key ID is required" };
-      if (!secretAccessKey) return { error: "Secret access key is required" };
+      // Neither key: this deployment's own AWS role, where it offers one.
+      if (accessKeyId || secretAccessKey || config.app_role !== "true") {
+        if (!accessKeyId) return { error: "Access key ID is required" };
+        if (!secretAccessKey) return { error: "Secret access key is required" };
+      }
       return {
         data: {
           provider: "bedrock",
           label: uiId,
           bedrock: {
             region,
-            accessKeyId,
-            secretAccessKey,
+            accessKeyId: accessKeyId || undefined,
+            secretAccessKey: secretAccessKey || undefined,
             sessionToken: trim(config.session_token) || undefined,
             endpoint: trim(config.endpoint) || undefined,
             requirePrivate: config.require_private === "true",
@@ -1189,7 +1192,9 @@ const ENCRYPTED_SECRET_FIELDS: Record<string, readonly string[]> = {
 
 /** Which credential fields a Claude on AWS or Bedrock form may leave empty. */
 const OPTIONAL_SECRET_FIELDS: Record<string, readonly string[]> = {
-  bedrock: ["session_token"],
+  // The pair too: without it the deployment's own AWS role signs, where the
+  // operator offers it, and the form says so.
+  bedrock: ["access_key_id", "secret_access_key", "session_token"],
   // An API key, or an access key pair: either half may be left empty.
   claude_aws: ["api_key", "access_key_id", "secret_access_key", "session_token"],
 };
@@ -1329,24 +1334,25 @@ function ProviderConfigDialog({
   }, [open, provider.id]);
 
   // "Require a private network path" starts from the operator's default
-  // (GENAI_REQUIRE_PRIVATE) for a new integration; off unless set.
+  // (GENAI_REQUIRE_PRIVATE) for a new integration; off unless set. The same
+  // answer says whether a Bedrock connection may leave its keys empty.
   useEffect(() => {
-    if (!open || config.require_private !== undefined) return;
+    if (!open || (config.require_private !== undefined && config.app_role !== undefined)) return;
     let cancelled = false;
     void getPrivateConnectivityDefaults()
       .then((d) => {
         if (cancelled) return;
-        setConfig((c) =>
-          c.require_private === undefined
-            ? { ...c, require_private: d.requirePrivateDefault ? "true" : "false" }
-            : c,
-        );
+        setConfig((c) => ({
+          ...c,
+          require_private: c.require_private ?? (d.requirePrivateDefault ? "true" : "false"),
+          app_role: d.bedrockAppRole ? "true" : "false",
+        }));
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [open, config.require_private]);
+  }, [open, config.require_private, config.app_role]);
 
   const willTest = TESTABLE_PROVIDERS.has(provider.id);
 
@@ -1443,6 +1449,13 @@ function ProviderConfigDialog({
           </div>
         )}
         <div className="space-y-4">
+          {provider.id === "bedrock" && config.app_role === "true" && (
+            <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              This deployment lets Bedrock be called with its own AWS role. Give the region and
+              leave the keys empty to use it; its usage is billed to the deployment&apos;s AWS
+              account.
+            </p>
+          )}
           {provider.fields
             .filter((field) => field !== endpointField)
             .map((field) => (

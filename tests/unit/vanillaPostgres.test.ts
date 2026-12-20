@@ -135,7 +135,16 @@ describe("the bootstrap a managed Postgres's admin runs", () => {
       const guarded = /IF NOT EXISTS/.test(c) || /^CREATE (ROLE|PUBLICATION)/.test(c); // roles and the publication go through \gexec with NOT EXISTS
       expect(guarded, c).toBe(true);
     }
-    expect(boot.match(/\\gexec/g)?.length).toBe(4);
+    // Five of those, each on its own statement; the sixth grants, which is
+    // harmless a second time.
+    const run = boot
+      .replace(/--[^\n]*/g, "")
+      .split("\\gexec")
+      .slice(0, -1);
+    const made = run.map((b) => b.slice(b.lastIndexOf(";") + 1)).filter((b) => /CREATE /.test(b));
+    expect(run).toHaveLength(6);
+    expect(made).toHaveLength(5);
+    for (const m of made) expect(m, m).toMatch(/WHERE NOT EXISTS/);
   });
 });
 

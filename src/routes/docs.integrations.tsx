@@ -419,8 +419,9 @@ function IntegrationsDoc() {
         <br />
         <C>web_search</C> falls back to DuckDuckGo's Instant Answer API. That is a category
         difference rather than a quality one: it returns encyclopedia-style entries for recognised
-        entities and has no ranked web results at all, so ordinary queries come back empty however
-        they are phrased. A key is what turns it into real search.
+        entities and has no ranked web results at all, however a query is phrased. The agent is told
+        that web search is not set up, so it says that rather than &ldquo;nothing found&rdquo;. A
+        key is what turns it into real search.
       </Callout>
       <P>The same setting can come from three places, in this order:</P>
       <Table

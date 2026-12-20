@@ -13,9 +13,11 @@
 #            in one task: they talk over localhost. Optional: on VMs the same
 #            services run in Compose instead (create_service = false).
 #
-# Every database connection is TLS (rds.force_ssl). sslmode=require encrypts
-# but does not verify the server's certificate: the upstream images do not
-# carry the RDS certificate authority.
+# Every database connection is TLS (rds.force_ssl). storage-api checks the
+# server's certificate against Amazon's RDS authority, which it is given:
+# without it, it refuses the connection. GoTrue and PostgREST take an authority
+# only from a file, which their images have no room for here: sslmode=require
+# encrypts their connections and does not check whose they are.
 
 locals {
   tags   = merge(var.tags, { "agentswarms:stack" = var.name })
@@ -24,7 +26,7 @@ locals {
   s = { for k in [
     "jwt_secret", "anon_key", "service_role_key", "authenticator_password",
     "auth_admin_password", "storage_admin_password", "admin_password",
-    "lakehouse_catalog_password",
+    "lakehouse_catalog_password", "saml_private_key",
   ] : k => "${var.secret_arn}:${k}::" }
 
   log = {
@@ -57,6 +59,9 @@ locals {
     # one user; a licence adds more). Migration 20261231000000.
     { name = "GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED", value = "true" },
     { name = "GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI", value = "pg-functions://postgres/public/license_access_token_hook" },
+    # Single sign-on. It does nothing until a provider is added under Admin ->
+    # IAM -> SSO; without it, adding one answers "SAML 2.0 is disabled".
+    { name = "GOTRUE_SAML_ENABLED", value = "true" },
     ], var.smtp == null ? [] : [
     { name = "GOTRUE_SMTP_HOST", value = var.smtp.host },
     { name = "GOTRUE_SMTP_PORT", value = tostring(var.smtp.port) },
@@ -66,6 +71,7 @@ locals {
   ])
   gotrue_secrets = concat([
     { name = "GOTRUE_JWT_SECRET", valueFrom = local.s.jwt_secret },
+    { name = "GOTRUE_SAML_PRIVATE_KEY", valueFrom = local.s.saml_private_key },
     { name = "PGPASSWORD", valueFrom = local.s.auth_admin_password },
   ], var.smtp == null ? [] : [{ name = "GOTRUE_SMTP_PASS", valueFrom = var.smtp.password_secret_arn }])
 
@@ -77,6 +83,13 @@ locals {
     # /live and /ready, for the gateway's health check (its template).
     { name = "PGRST_ADMIN_SERVER_PORT", value = "3001" },
   ]
+  # The long-running PostgREST only: the deploy task's starts before the
+  # migrations, so the function is not there yet. It refuses the token of a
+  # session that has ended. Migration 20261225000000 sets this in the database
+  # on Supabase's own image, which RDS does not let its admin do.
+  rest_service_env = concat(local.rest_env, [
+    { name = "PGRST_DB_PRE_REQUEST", value = "public.check_request_token" },
+  ])
   rest_secrets = [
     { name = "PGRST_JWT_SECRET", valueFrom = local.s.jwt_secret },
     { name = "PGPASSWORD", valueFrom = local.s.authenticator_password },
@@ -91,6 +104,7 @@ locals {
     { name = "TENANT_ID", value = "stub" },
     { name = "FILE_SIZE_LIMIT", value = tostring(var.file_size_limit) },
     { name = "SERVER_PORT", value = "5000" },
+    { name = "DATABASE_SSL_ROOT_CERT", value = local.rds_ca },
   ]
   storage_secrets = [
     { name = "ANON_KEY", valueFrom = local.s.anon_key },
@@ -109,6 +123,22 @@ locals {
 }
 
 data "aws_region" "this" {}
+
+# Amazon's certificate authorities for RDS in this region, public, from where
+# AWS publishes them. Read at plan time, so a rotation arrives with an apply.
+data "http" "rds_ca" {
+  url = "https://truststore.pki.rds.amazonaws.com/${data.aws_region.this.region}/${data.aws_region.this.region}-bundle.pem"
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200 && startswith(self.response_body, "-----BEGIN CERTIFICATE-----")
+      error_message = "AWS's RDS certificate bundle for ${data.aws_region.this.region} could not be read from ${self.url} (HTTP ${self.status_code})."
+    }
+  }
+}
+
+locals {
+  rds_ca = trimspace(data.http.rds_ca.response_body)
+}
 
 resource "aws_cloudwatch_log_group" "this" {
   name              = "/agentswarms/${var.name}/supabase"
@@ -404,7 +434,7 @@ resource "aws_ecs_task_definition" "service" {
   }
   container_definitions = jsonencode([
     { name = "auth", image = var.images.gotrue, essential = true, environment = local.gotrue_env, secrets = local.gotrue_secrets, healthCheck = local.health.auth, logConfiguration = local.log },
-    { name = "rest", image = var.images.postgrest, essential = true, environment = local.rest_env, secrets = local.rest_secrets, logConfiguration = local.log },
+    { name = "rest", image = var.images.postgrest, essential = true, environment = local.rest_service_env, secrets = local.rest_secrets, logConfiguration = local.log },
     { name = "storage", image = var.images.storage, essential = true, environment = local.storage_env, secrets = local.storage_secrets, healthCheck = local.health.storage, logConfiguration = local.log },
     {
       name         = "gateway"
@@ -446,6 +476,11 @@ resource "aws_service_discovery_service" "this" {
     }
   }
   health_check_custom_config {}
+  # AWS does not answer this block as it was sent, so every later plan would
+  # replace the service, which fails while tasks are registered in it.
+  lifecycle {
+    ignore_changes = [health_check_custom_config]
+  }
   tags = local.tags
 }
 
@@ -492,7 +527,9 @@ resource "aws_ecs_service" "this" {
     enable   = true
     rollback = true
   }
-  propagate_tags = "SERVICE"
-  tags           = local.tags
-  depends_on     = [aws_lambda_invocation.deploy]
+  propagate_tags       = "SERVICE"
+  tags                 = local.tags
+  force_new_deployment = true
+  triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
+  depends_on           = [aws_lambda_invocation.deploy]
 }

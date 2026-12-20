@@ -12,6 +12,7 @@ container's reason and its last log lines.
 import time
 
 import boto3
+from botocore.exceptions import ClientError
 
 ecs = boto3.client("ecs")
 logs = boto3.client("logs")
@@ -34,8 +35,26 @@ def last_lines(task, container, n=25):
     return []
 
 
+def run_when_allowed(tries=12, wait_s=10, **request):
+    """RunTask, waiting out IAM: a policy attached seconds ago can still be refused.
+
+    Terraform attaches this function's policy and invokes it right after, and IAM
+    takes a moment to agree with itself everywhere. Two minutes is far longer than
+    that takes; a permission that is really missing fails then, with AWS's words.
+    """
+    for attempt in range(1, tries + 1):
+        try:
+            return ecs.run_task(**request)
+        except ClientError as e:
+            refused = e.response["Error"]["Code"] in ("AccessDeniedException", "AccessDenied")
+            if not refused or attempt == tries:
+                raise
+            print(f"RunTask refused, attempt {attempt} of {tries}; trying again in {wait_s}s")
+            time.sleep(wait_s)
+
+
 def handler(event, context):
-    started = ecs.run_task(
+    started = run_when_allowed(
         cluster=event["cluster"],
         taskDefinition=event["task_definition"],
         launchType="FARGATE",

@@ -3,7 +3,7 @@
 
 region      = "us-east-1"
 release     = "2.0.0"
-size        = "dev" # dev, small, medium, large: deploy/aws/spec/sizes.json
+size        = "dev" # dev, xsmall, small, medium, large: deploy/aws/spec/sizes.json
 admin_email = "you@example.com"
 
 # A throwaway test: destroy removes the database and buckets too.
@@ -29,3 +29,10 @@ monthly_budget_usd = 500
 # gpu_node_max       = 2
 # gpu_instance_types = ["g6.xlarge"]
 # gpu_capacity_type  = "ON_DEMAND"
+
+# Keys the app reads from secrets you made outside this stack: they survive a
+# destroy and never enter the state (docs/deploy/AWS.md).
+# external_secrets = { OPENROUTER_API_KEY = "arn:aws:secretsmanager:us-east-1:123456789012:secret:agentswarms-keys/openrouter-AbCdEf" }
+
+# Amazon Bedrock with the app's own role, over a private endpoint: no keys.
+# enable_bedrock = true

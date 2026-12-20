@@ -172,3 +172,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "redeploy" {
+  description = "Change it (the date, say) to start every service again on the next apply. For services ECS gave up on: their first tasks failed, the circuit breaker stopped them, and an apply with nothing changed leaves them stopped."
+  type        = string
+  default     = ""
+}

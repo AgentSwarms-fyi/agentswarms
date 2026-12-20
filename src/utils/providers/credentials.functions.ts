@@ -63,8 +63,10 @@ const SaveSchema = z.object({
   bedrock: z
     .object({
       region: z.string().min(1).max(40),
-      accessKeyId: z.string().max(128).superRefine(credentialMin(4)),
-      secretAccessKey: z.string().max(256).superRefine(credentialMin(4)),
+      // Both or neither: without keys the app's own AWS role signs, where the
+      // operator allows it (checked in the handler).
+      accessKeyId: z.string().max(128).superRefine(credentialMin(4)).optional(),
+      secretAccessKey: z.string().max(256).superRefine(credentialMin(4)).optional(),
       sessionToken: z.string().max(4096).optional(),
       endpoint: z.string().max(300).optional(),
       requirePrivate: z.boolean().optional(),
@@ -139,7 +141,14 @@ function requirePrivateDefault(): boolean {
 /** The defaults the provider dialog starts a new integration with. */
 export const getPrivateConnectivityDefaults = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => ({ requirePrivateDefault: requirePrivateDefault() }));
+  .handler(async () => {
+    const { bedrockAppRoleAllowed } = await import("./adapters/bedrock.server");
+    return {
+      requirePrivateDefault: requirePrivateDefault(),
+      /** A Bedrock connection may leave its keys empty and use this deployment's role. */
+      bedrockAppRole: bedrockAppRoleAllowed(),
+    };
+  });
 
 /**
  * Which network path a cloud provider's calls would take from this server —
@@ -206,6 +215,12 @@ export const saveProviderCredential = createServerFn({ method: "POST" })
     switch (data.provider) {
       case "bedrock": {
         if (!data.bedrock) throw new Error("Bedrock fields required");
+        const keys = [data.bedrock.accessKeyId, data.bedrock.secretAccessKey].filter(Boolean);
+        if (keys.length < 2) {
+          const { bedrockAppRoleAllowed } = await import("./adapters/bedrock.server");
+          if (keys.length === 1 || !bedrockAppRoleAllowed())
+            throw new Error("Enter an access key ID and a secret access key.");
+        }
         credsPayload = {
           accessKeyId: data.bedrock.accessKeyId,
           secretAccessKey: data.bedrock.secretAccessKey,

@@ -195,12 +195,13 @@ function AgentsGuardrailsPage() {
             limits: "Off, Low, Medium or High.",
             body: (
               <>
-                A list of terms checked in the question and the answer, as text, ignoring case.{" "}
-                <em>Low</em> catches the most explicit requests for harm; <em>Medium</em> adds
-                self-harm, weapon making, drug synthesis and stalking; <em>High</em> adds general
-                words such as <em>weapon</em>, <em>drugs</em> and <em>violence</em>, strict enough
-                to refuse a pharmacy&apos;s or a news desk&apos;s ordinary questions. A matching
-                question is refused; a matching answer is replaced by a notice naming the terms.
+                A list of terms checked in the question and the answer, as whole words (and their
+                plurals), ignoring case. <em>Low</em> catches the most explicit requests for harm;{" "}
+                <em>Medium</em> adds self-harm, weapon making, drug synthesis and stalking;{" "}
+                <em>High</em> adds general words such as <em>weapon</em>, <em>drugs</em> and{" "}
+                <em>violence</em>, strict enough to refuse a pharmacy&apos;s or a news desk&apos;s
+                ordinary questions. A matching question is refused; a matching answer is replaced by
+                a notice. Neither repeats the term: the trace says what matched.
               </>
             ),
           },

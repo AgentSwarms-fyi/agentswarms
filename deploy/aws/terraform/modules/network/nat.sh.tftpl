@@ -82,3 +82,11 @@ done
 for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >"$f"; done
 
 echo "NAT ready: forwarding through $ENI, out of $OUT"
+
+# The group waits for this before it counts the instance, and the app's services
+# wait for the group. An instance from a group made before the hook has none to
+# complete, which is not a fault.
+aws autoscaling complete-lifecycle-action --region "$REGION" \
+  --auto-scaling-group-name "${asg}" --lifecycle-hook-name "${hook}" \
+  --lifecycle-action-result CONTINUE --instance-id "$IID" \
+  || echo "no lifecycle hook to complete"

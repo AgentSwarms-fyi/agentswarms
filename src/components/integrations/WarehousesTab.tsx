@@ -889,10 +889,16 @@ export function WarehousesTab() {
               Connect {dialogProvider ? WAREHOUSE_LABELS[dialogProvider] : ""}
             </DialogTitle>
             <DialogDescription>
-              Keys and passwords are secrets, picked by name from Secrets (New secret creates one in
-              place); the connection stores which secret, never its value, and the server fills it
-              in at query time. Use a read-only database user/role — the app additionally rejects
-              non-SELECT statements.
+              {dialogProvider === "lakehouse" ? (
+                "The lakehouse built into this app: it needs a name and nothing else. Queries run as you, so they read the tables you may read; agents and dashboards reach it by this name."
+              ) : (
+                <>
+                  Keys and passwords are secrets, picked by name from Secrets (New secret creates
+                  one in place); the connection stores which secret, never its value, and the server
+                  fills it in at query time. Use a read-only database user/role — the app
+                  additionally rejects non-SELECT statements.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           {meta ? (

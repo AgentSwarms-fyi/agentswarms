@@ -2969,7 +2969,7 @@ export async function resolveAgentTools(
   }
 
   const inactive = inactiveTools(
-    allow,
+    allow ?? undefined,
     tools.map((t) => t.function.name),
   );
   return {

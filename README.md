@@ -140,7 +140,7 @@
 ### What it costs
 
 - **The licence:** free for one person, for good: the administrator who installs it. A licence key adds the rest of the team, one seat per person; a 30-day trial key is available. Keys are checked offline, on your own server. Prices are on [agentswarms.fyi](https://agentswarms.fyi/pricing).
-- **Where it runs:** one server with Docker Compose; on AWS from about $115 a month in AWS charges, highly available from about $235 ([AWS guide](./docs/deploy/AWS.md)); or your Kubernetes cluster.
+- **Where it runs:** one server with Docker Compose; on AWS from about $115 a month in AWS charges, highly available from about $255 ([AWS guide](./docs/deploy/AWS.md)); or your Kubernetes cluster.
 - **AI usage:** billed to you directly by the provider you choose, with monthly limits per person and per group.
 
 ## For technologists

@@ -213,7 +213,12 @@ export type NvidiaConfig = {
 };
 
 // Shape of decrypted credential payloads per provider.
-export type BedrockCreds = { accessKeyId: string; secretAccessKey: string; sessionToken?: string };
+/** A key pair, or neither: the app's own AWS role, where the operator allows it. */
+export type BedrockCreds = {
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  sessionToken?: string;
+};
 export type VertexCreds = { serviceAccountJson: string }; // raw JSON string
 export type AnthropicCreds = { apiKey: string };
 export type AzureCreds = { apiKey: string };
