@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge, ChipButton } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { userErrorMessage } from "@/lib/userError";
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/visibleName";
 import { sqlScopeHint, sqlToolScope } from "@/lib/sqlToolScope";
 import {
@@ -81,6 +82,12 @@ import {
 import { snapshotAgentVersion, toSnapshot } from "@/lib/agentVersions";
 import { connectedLlmProviders } from "@/lib/connectedProviders";
 import { BuiltInWebToolHint, MissingWebToolKeyHint } from "@/components/agents/WebToolHints";
+
+/**
+ * What follows a failure's first sentence when its reason is not one we can
+ * name: the database's or the browser's own text is never the toast here.
+ */
+const TRY_AGAIN = "Try again in a moment.";
 
 type BuiltInTool = {
   id: string;
@@ -955,9 +962,10 @@ export function AgentForm({
       if (!token) return;
       const res = await listAgentMemoryItems({ data: { access_token: token, agent_id: agent.id } });
       if (res.ok) setMemoryItems(res.items);
-      else toast.error(res.error);
+      else toast.error(userErrorMessage(res.error, "Could not read this agent's memory."));
     } catch (e) {
-      toast.error(`Could not read this agent's memory: ${(e as Error).message}`);
+      console.error("Could not read this agent's memory", e);
+      toast.error(`Could not read this agent's memory. ${userErrorMessage(e, TRY_AGAIN)}`);
     } finally {
       setMemoryItemsLoading(false);
     }
@@ -966,7 +974,8 @@ export function AgentForm({
   async function deleteMemoryItem(id: string) {
     const { error } = await supabase.from("agent_memory_items").delete().eq("id", id);
     if (error) {
-      toast.error(error.message);
+      console.warn("A memory item was not deleted", error);
+      toast.error(`It was not deleted. ${userErrorMessage(error, TRY_AGAIN)}`);
       return;
     }
     setMemoryItems((prev) => prev.filter((m) => m.id !== id));
@@ -982,7 +991,8 @@ export function AgentForm({
       return;
     const { error } = await supabase.from("agent_memory_items").delete().eq("agent_id", agent.id);
     if (error) {
-      toast.error(error.message);
+      console.warn("The memory was not cleared", error);
+      toast.error(`The memory was not cleared. ${userErrorMessage(error, TRY_AGAIN)}`);
       return;
     }
     setMemoryItems([]);
@@ -1517,7 +1527,10 @@ export function AgentForm({
       toast.success(agent ? "Agent updated" : "Agent created");
       onSaved();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      // The database's own text was the toast. It goes to the console; the
+      // toast says what happened in words, and keeps the app's own refusals.
+      console.error("The agent was not saved", err);
+      toast.error(`The agent was not saved. ${userErrorMessage(err, TRY_AGAIN)}`);
     } finally {
       setLoading(false);
     }
