@@ -15,6 +15,7 @@ import { Badge, ChipButton } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Search, Boxes, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { userErrorMessage } from "@/lib/userError";
 import { getModelRegistry, type RegistryModel } from "@/utils/modelRegistry.functions";
 import { isProviderSupported, isModelSupported } from "@/lib/providerSupport";
 import { modelMatchesAnyRule, useMyModelRules } from "@/hooks/use-iam";
@@ -48,7 +49,12 @@ export function ModelRegistryPicker({ trigger, defaultModality = "text", onPick 
     setLoading(true);
     getModelRegistry({ data: { access_token: accessToken } })
       .then((res) => setModels(res.models))
-      .catch((e) => toast.error(`Failed to load registry: ${(e as Error).message}`))
+      .catch((e) => {
+        console.error("The model registry could not be loaded", e);
+        toast.error(
+          `The model list could not be loaded. ${userErrorMessage(e, "Try again in a moment.")}`,
+        );
+      })
       .finally(() => setLoading(false));
   }, [open, models.length, accessToken]);
 

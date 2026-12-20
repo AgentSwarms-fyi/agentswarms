@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { UploadCloud, FileCheck2, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MAX_IMPORT_BYTES, parseImportedAgent } from "@/lib/agentExport";
+import { MAX_IMPORT_BYTES, importErrorText, parseImportedAgent } from "@/lib/agentExport";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { userErrorMessage } from "@/lib/userError";
 
 type ParsedAgent = ReturnType<typeof parseImportedAgent>;
 
@@ -50,9 +51,10 @@ export function ImportAgentDialog({
         setParsed(result);
         setFilename(f.name);
       } catch (err) {
-        toast.error(
-          `Could not parse file: ${err instanceof Error ? err.message : "unrecognised format"}`,
-        );
+        // The parser's own text was the toast ("Expected property name or
+        // '}' in JSON at position 1"); importErrorText says it in words.
+        console.warn("The agent file could not be read", err);
+        toast.error(`Could not read that file. ${importErrorText(err)}`);
       }
     };
     reader.onerror = () => toast.error("Could not read that file.");
@@ -87,7 +89,10 @@ export function ImportAgentDialog({
     });
     setImporting(false);
     if (error) {
-      toast.error(error.message);
+      console.warn("The agent was not imported", error);
+      toast.error(
+        `The agent was not imported. ${userErrorMessage(error, "Try again in a moment.")}`,
+      );
       return;
     }
     toast.success(`Imported "${parsed.name}"`);

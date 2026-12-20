@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { userErrorMessage } from "@/lib/userError";
 import { callerFailure } from "@/utils/callerLookup.server";
 import { isMemoryKeyError, openMemoryContent } from "@/utils/memory/sealed.server";
 import { isSealedText } from "@/utils/providers/crypto.server";
@@ -26,6 +27,17 @@ export type MemoryItemView = {
 
 const input = z.object({ access_token: z.string().min(1), agent_id: z.string().uuid() });
 
+/**
+ * Why a remembered item did not open. A key problem is worded for the reader
+ * already; anything else (a crash, a corrupt row) went to the form as its own
+ * text, and goes to the server log now.
+ */
+function unreadableText(e: unknown): string {
+  if (isMemoryKeyError(e)) return (e as Error).message;
+  console.error("A memory item did not open:", e);
+  return `It did not open. ${userErrorMessage(e, "Its content could not be read.")}`;
+}
+
 export const listAgentMemoryItems = createServerFn({ method: "POST" })
   .validator((v: unknown) => input.parse(v))
   .handler(
@@ -42,8 +54,14 @@ export const listAgentMemoryItems = createServerFn({ method: "POST" })
         .eq("agent_id", data.agent_id)
         .order("last_used_at", { ascending: false, nullsFirst: false })
         .limit(200);
-      if (error)
-        return { ok: false, error: `Could not read this agent's memory: ${error.message}` };
+      if (error) {
+        // The database's text is for the server log; the form gets words.
+        console.error("listAgentMemoryItems: reading agent_memory_items failed:", error);
+        return {
+          ok: false,
+          error: `Could not read this agent's memory. ${userErrorMessage(error, "Try again in a moment.")}`,
+        };
+      }
       const items = await Promise.all(
         (rows ?? []).map(async (row): Promise<MemoryItemView> => {
           try {
@@ -58,9 +76,7 @@ export const listAgentMemoryItems = createServerFn({ method: "POST" })
               ...row,
               content: null,
               sealed: isSealedText(row.content),
-              unreadable: isMemoryKeyError(e)
-                ? (e as Error).message
-                : `It did not open: ${(e as Error).message}`,
+              unreadable: unreadableText(e),
             };
           }
         }),

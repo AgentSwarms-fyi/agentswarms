@@ -125,7 +125,7 @@ const RAW_TEXT: [RegExp, ErrorKind][] = [
     "invalid",
   ],
   [
-    /\b(typeerror|referenceerror|syntaxerror|rangeerror|evalerror|urierror)\b|cannot read propert(y|ies) of (undefined|null)|cannot set propert(y|ies) of (undefined|null)|(^|\s)[\w$.]+ is not a function\b|^[a-z_$][\w$]* is not defined$|undefined is not an object|unexpected token .{0,40}json|unexpected end of json|is not valid json|internal server error|bad gateway|service unavailable|gateway time-?out|<!doctype|<html|\bpgrst\d{3}\b|\bsqlstate\b|syntax error at or near|^\s*at .+:\d+:\d+\)?$|\b(binder|parser|catalog|conversion|serialization|dependency|out of memory|internal) error:|^\[object \w+\]$|^(error|undefined|null)$/im,
+    /\b(typeerror|referenceerror|syntaxerror|rangeerror|evalerror|urierror)\b|cannot read propert(y|ies) of (undefined|null)|cannot set propert(y|ies) of (undefined|null)|(^|\s)[\w$.]+ is not a function\b|^[a-z_$][\w$]* is not defined$|undefined is not an object|unexpected token .{0,40}json|unexpected end of json|is not valid json|internal server error|bad gateway|service unavailable|gateway time-?out|<!doctype|<html|\bpgrst\d{3}\b|\bsqlstate\b|syntax error at or near|^\s*at .+:\d+:\d+\)?$|\b(binder|parser|catalog|conversion|serialization|dependency|out of memory|internal) error:|^\[object \w+\]$|^(error|undefined|null)$|^http \d{3}$/im,
     "server",
   ],
 ];

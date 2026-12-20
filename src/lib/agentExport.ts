@@ -1,4 +1,5 @@
 import yaml from "js-yaml";
+import { userErrorMessage } from "@/lib/userError";
 import { parseGuardrails, type Guardrails } from "@/utils/guardrails";
 import { isRecord, recordOf } from "@/lib/jsonRecord";
 import { clampName } from "@/lib/visibleName";
@@ -797,6 +798,27 @@ function toolFlags(v: unknown): { flags: Record<string, boolean>; count: number 
   const names = Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : [];
   const unique = [...new Set(names)].slice(0, 64);
   return { flags: Object.fromEntries(unique.map((t) => [t, true])), count: unique.length };
+}
+
+/** What the import dialog says for a file that is not JSON or YAML at all. */
+export const IMPORT_NOT_READABLE = "It is not a JSON or YAML agent file this app can read.";
+
+/**
+ * What the import dialog says when a file could not be read. The parser's own
+ * sentences below are kept ("This file does not contain an agent
+ * definition."). JSON.parse's and js-yaml's own texts ("Expected property name
+ * or '}' in JSON at position 1", a YAML snippet with a caret under it) are not
+ * for the reader: JSON gets words, YAML gets the line it stopped at.
+ */
+export function importErrorText(err: unknown): string {
+  if (err instanceof yaml.YAMLException) {
+    const line = err.mark?.line;
+    return typeof line === "number" && line >= 0
+      ? `Line ${line + 1} is not valid YAML.`
+      : IMPORT_NOT_READABLE;
+  }
+  if (err instanceof SyntaxError) return IMPORT_NOT_READABLE;
+  return userErrorMessage(err, IMPORT_NOT_READABLE).split("\n")[0];
 }
 
 /** Largest max_tokens an imported file may request. */

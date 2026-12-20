@@ -10,6 +10,7 @@ import { envInt } from "@/utils/rateLimit.server";
 import { pageTraces } from "@/lib/traceWindow";
 import { z } from "zod";
 import { callerFailure } from "@/utils/callerLookup.server";
+import { userErrorMessage } from "@/lib/userError";
 
 // --- Public types --------------------------------------------------------
 
@@ -97,7 +98,11 @@ export const getModelRegistry = createServerFn({ method: "POST" })
             .order("display_name", { ascending: true })
             .order("id", { ascending: true })
             .range(offset, offset + pageSize - 1);
-          if (error) throw new Error(error.message);
+          if (error) {
+            // The database's text is for the server log; the picker gets words.
+            console.error("getModelRegistry: reading model_registry failed:", error);
+            throw new Error(userErrorMessage(error, "Try again in a moment."));
+          }
           return { rows: (rows || []) as RegistryModel[] };
         },
         { pageSize: PAGE, maxRows: MAX_ROWS },

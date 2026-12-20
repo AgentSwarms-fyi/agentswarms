@@ -38,7 +38,10 @@ describe("the Agent Builder", () => {
       agents.indexOf("async function deleteAgent"),
     );
     expect(load).toContain("const { data, error } = await supabase");
-    expect(load).toContain("setLoadError(error ? error.message : null);");
+    // The error is kept, in words: the database's own text is not the page.
+    expect(load).toContain(
+      'setLoadError(error ? userErrorMessage(error, "Try again in a moment.") : null);',
+    );
     const err = agents.indexOf('title="Could not load your agents"');
     const empty = agents.indexOf('title="No agents yet"');
     expect(err).toBeGreaterThan(0);
