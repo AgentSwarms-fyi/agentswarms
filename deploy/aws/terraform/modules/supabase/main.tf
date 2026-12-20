@@ -97,15 +97,24 @@ locals {
 
   storage_env = [
     { name = "POSTGREST_URL", value = "http://127.0.0.1:3000" },
-    { name = "DATABASE_URL", value = "postgres://supabase_storage_admin@${local.db}" },
+    { name = "DATABASE_URL", value = "postgres://supabase_storage_admin@${var.db_host}:${var.db_port}/postgres?sslmode=verify-full" },
     { name = "STORAGE_BACKEND", value = "s3" },
     { name = "GLOBAL_S3_BUCKET", value = var.storage_bucket },
     { name = "REGION", value = local.region },
     { name = "TENANT_ID", value = "stub" },
     { name = "FILE_SIZE_LIMIT", value = tostring(var.file_size_limit) },
     { name = "SERVER_PORT", value = "5000" },
-    { name = "DATABASE_SSL_ROOT_CERT", value = local.rds_ca },
+    # The authority is given to the process, for every connection it makes: its
+    # own DATABASE_SSL_ROOT_CERT is used by some of them only (measured with
+    # deploy/ci/rds-like). ECS has no file to mount, so the container writes it.
+    { name = "RDS_CA", value = local.rds_ca },
+    { name = "NODE_EXTRA_CA_CERTS", value = "/tmp/rds-ca.pem" },
   ]
+  # The image's own entrypoint and command, after the authority is in place.
+  storage_start = {
+    entryPoint = ["/bin/sh", "-c"]
+    command    = ["printf '%s\\n' \"$RDS_CA\" > \"$NODE_EXTRA_CA_CERTS\" && exec docker-entrypoint.sh node dist/start/server.js"]
+  }
   storage_secrets = [
     { name = "ANON_KEY", valueFrom = local.s.anon_key },
     { name = "SERVICE_KEY", valueFrom = local.s.service_role_key },
@@ -301,6 +310,8 @@ resource "aws_ecs_task_definition" "deploy" {
       image            = var.images.storage
       essential        = false
       dependsOn        = [{ containerName = "bootstrap", condition = "SUCCESS" }]
+      entryPoint       = local.storage_start.entryPoint
+      command          = local.storage_start.command
       environment      = local.storage_env
       secrets          = local.storage_secrets
       healthCheck      = local.health.storage
@@ -435,7 +446,7 @@ resource "aws_ecs_task_definition" "service" {
   container_definitions = jsonencode([
     { name = "auth", image = var.images.gotrue, essential = true, environment = local.gotrue_env, secrets = local.gotrue_secrets, healthCheck = local.health.auth, logConfiguration = local.log },
     { name = "rest", image = var.images.postgrest, essential = true, environment = local.rest_service_env, secrets = local.rest_secrets, logConfiguration = local.log },
-    { name = "storage", image = var.images.storage, essential = true, environment = local.storage_env, secrets = local.storage_secrets, healthCheck = local.health.storage, logConfiguration = local.log },
+    { name = "storage", image = var.images.storage, essential = true, entryPoint = local.storage_start.entryPoint, command = local.storage_start.command, environment = local.storage_env, secrets = local.storage_secrets, healthCheck = local.health.storage, logConfiguration = local.log },
     {
       name         = "gateway"
       image        = var.images.nginx

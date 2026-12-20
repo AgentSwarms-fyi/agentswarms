@@ -611,13 +611,25 @@ describe("what a first install on a real account met (2026-12-20)", () => {
   });
 
   it("gives storage-api the authority the database's certificate is from, on every target", () => {
-    expect(supabase).toMatch(/name = "DATABASE_SSL_ROOT_CERT", value = local\.rds_ca/);
-    expect(supabase).not.toMatch(/no-verify/);
-    expect(rd(join(TF, "modules/app-vm/boot.sh.tftpl"))).toContain("-e DATABASE_SSL_ROOT_CERT=");
-    expect(rd("deploy/helm/agentswarms/templates/_helpers.tpl")).toContain(
-      "DATABASE_SSL_ROOT_CERT",
-    );
+    // To the process, for every connection it makes. Its own
+    // DATABASE_SSL_ROOT_CERT is ignored beside an sslmode, and without one some
+    // of its connections are not TLS at all (both measured, deploy/ci/rds-like).
+    const vm = rd(join(TF, "modules/app-vm/boot.sh.tftpl"));
+    const chart = ["_helpers.tpl", "supabase.yaml", "deploy-job.yaml", "database-ca.yaml"]
+      .map((f) => rd(`deploy/helm/agentswarms/templates/${f}`))
+      .join("\n");
+    expect(supabase).toMatch(/name = "RDS_CA", value = local\.rds_ca/);
+    expect(supabase.match(/local\.storage_start\.command/g)).toHaveLength(2);
+    expect(vm).toContain("NODE_EXTRA_CA_CERTS=/rds-ca.pem");
+    expect(vm).toMatch(/run storage [\s\S]{0,120}-v "\$RDS_CA:\/rds-ca\.pem:ro"/);
+    expect(chart).toContain("NODE_EXTRA_CA_CERTS");
+    expect(chart.match(/mountPath: \/etc\/database-ca/g)).toHaveLength(2);
     expect(rd(join(TF, "eks/main.tf"))).toMatch(/caCert\s*=\s*trimspace\(data\.http\.rds_ca/);
+    // Checked, never waved through.
+    for (const text of [supabase, vm, chart]) {
+      expect(text).not.toMatch(/no-verify|NODE_TLS_REJECT_UNAUTHORIZED/);
+      expect(text).toMatch(/supabase_storage_admin@[^"\n]*sslmode=verify-full/);
+    }
   });
 
   it("refuses an ended session's token on every target, set where RDS allows it", () => {

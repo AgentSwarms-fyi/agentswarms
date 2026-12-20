@@ -111,7 +111,6 @@ step "1. PostgreSQL 17 + pgvector; the admin is not a superuser (BYPASSRLS: $BYP
     printf 'subjectAltName=DNS:rdslike-db\n' >san.cnf &&
     openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile san.cnf -out server.crt
 ) >/dev/null 2>&1 || fail "making the certificates"
-CA="$(cat "$TLS/ca.pem")"
 # Its data in memory: it lives as long as this run, and a slow disk made the
 # migrations take longer than everything else here together.
 docker run -d --name rdslike-db --network $NET --tmpfs /var/lib/postgresql/data \
@@ -197,11 +196,14 @@ rest() { # more docker arguments
     "$@" "$REST" >/dev/null
 }
 rest
+# The authority goes to the process, not to its DATABASE_SSL_ROOT_CERT: with an
+# sslmode in the address that is ignored (UNABLE_TO_VERIFY_LEAF_SIGNATURE), and
+# without one some of its connections are not TLS at all.
 docker run -d --name rdslike-storage --network $NET \
   -e ANON_KEY="$ANON" -e SERVICE_KEY="$SERVICE" -e POSTGREST_URL=http://rdslike-rest:3000 \
   -e AUTH_JWT_SECRET="$JWT_SECRET" \
-  -e DATABASE_URL="postgres://supabase_storage_admin:$SVC_PASSWORD@rdslike-db:5432/postgres?sslmode=require" \
-  -e DATABASE_SSL_ROOT_CERT="$CA" \
+  -e DATABASE_URL="postgres://supabase_storage_admin:$SVC_PASSWORD@rdslike-db:5432/postgres?sslmode=verify-full" \
+  -e NODE_EXTRA_CA_CERTS=/tls/ca.pem -v "$(win "$TLS"):/tls:ro" \
   -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/tmp/storage -e FILE_SIZE_LIMIT=52428800 \
   -e GLOBAL_S3_BUCKET=stub -e TENANT_ID=stub -e REGION=local \
   "$STORAGE" >/dev/null

@@ -73,7 +73,8 @@ EOF
 
 cat >/etc/agentswarms/storage.env <<EOF
 POSTGREST_URL=http://rest:3000
-DATABASE_URL=postgres://supabase_storage_admin@${db_host}:5432/postgres?sslmode=require
+DATABASE_URL=postgres://supabase_storage_admin@${db_host}:5432/postgres?sslmode=verify-full
+NODE_EXTRA_CA_CERTS=/rds-ca.pem
 PGPASSWORD=$(s storage_admin_password)
 STORAGE_BACKEND=s3
 GLOBAL_S3_BUCKET=${storage_bucket}
@@ -140,9 +141,8 @@ run auth --network agentswarms --env-file /etc/agentswarms/auth.env \
   -v "$RDS_CA:/rds-ca.pem:ro" ${gotrue_image}
 run rest --network agentswarms --env-file /etc/agentswarms/rest.env \
   -v "$RDS_CA:/rds-ca.pem:ro" ${postgrest_image}
-# storage-api takes the authority itself, not a path to it.
 run storage --network agentswarms --env-file /etc/agentswarms/storage.env \
-  -e DATABASE_SSL_ROOT_CERT="$(cat "$RDS_CA")" ${storage_image}
+  -v "$RDS_CA:/rds-ca.pem:ro" ${storage_image}
 run supabase-gateway --network agentswarms -p 8000:8000 \
   -v /etc/agentswarms/gateway.conf:/etc/nginx/conf.d/default.conf:ro ${nginx_image}
 run docgen --network untrusted --env-file /etc/agentswarms/docgen.env "$REG/docgen:$RELEASE"

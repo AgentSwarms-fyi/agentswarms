@@ -58,6 +58,10 @@ spec:
           image: {{ .Values.supabase.images.storage }}
           restartPolicy: Always
           env: {{- include "as.storageEnv" (dict "root" . "postgrest" "http://127.0.0.1:3000") | nindent 12 }}
+          {{- if .Values.database.caCert }}
+          volumeMounts:
+            - { name: database-ca, mountPath: /etc/database-ca, readOnly: true }
+          {{- end }}
           startupProbe:
             httpGet: { path: /status, port: 5000 }
             periodSeconds: 5
@@ -77,3 +81,8 @@ spec:
             {{- include "as.secretEnv" (dict "root" . "env" "ADMIN_PASSWORD" "key" "admin_password") | nindent 12 }}
             {{- end }}
           securityContext: {{- include "as.containerSecurity" . | nindent 12 }}
+      {{- if .Values.database.caCert }}
+      volumes:
+        - name: database-ca
+          configMap: { name: database-ca }
+      {{- end }}

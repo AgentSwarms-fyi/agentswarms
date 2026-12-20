@@ -170,16 +170,20 @@ topologySpreadConstraints:
 
 {{- define "as.storageEnv" -}}
 - { name: POSTGREST_URL, value: {{ .postgrest | quote }} }
+{{- if .root.Values.database.caCert }}
+# The authority for every connection the process makes (ConfigMap database-ca):
+# its own DATABASE_SSL_ROOT_CERT is used by some of them only.
+- { name: DATABASE_URL, value: {{ printf "postgres://supabase_storage_admin@%s:%v/postgres?sslmode=verify-full" .root.Values.database.host .root.Values.database.port | quote }} }
+- { name: NODE_EXTRA_CA_CERTS, value: /etc/database-ca/ca.pem }
+{{- else }}
 - { name: DATABASE_URL, value: {{ printf "postgres://supabase_storage_admin@%s" (include "as.db" .root) | quote }} }
+{{- end }}
 - { name: STORAGE_BACKEND, value: s3 }
 - { name: GLOBAL_S3_BUCKET, value: {{ .root.Values.aws.storageBucket | quote }} }
 - { name: REGION, value: {{ .root.Values.aws.region | quote }} }
 - { name: TENANT_ID, value: stub }
 - { name: FILE_SIZE_LIMIT, value: {{ .root.Values.supabase.fileSizeLimit | quote }} }
 - { name: SERVER_PORT, value: "5000" }
-{{- with .root.Values.database.caCert }}
-- { name: DATABASE_SSL_ROOT_CERT, value: {{ . | quote }} }
-{{- end }}
 {{ include "as.secretEnv" (dict "root" .root "env" "ANON_KEY" "key" "anon_key") }}
 {{ include "as.secretEnv" (dict "root" .root "env" "SERVICE_KEY" "key" "service_role_key") }}
 {{ include "as.secretEnv" (dict "root" .root "env" "AUTH_JWT_SECRET" "key" "jwt_secret") }}

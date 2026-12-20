@@ -51,6 +51,10 @@ spec:
             # makes the function.
             - { name: PGRST_DB_PRE_REQUEST, value: public.check_request_token }
             {{- end }}
+          {{- if and (eq $name "supabase-storage") $.Values.database.caCert }}
+          volumeMounts:
+            - { name: database-ca, mountPath: /etc/database-ca, readOnly: true }
+          {{- end }}
           securityContext: {{- include "as.containerSecurity" $ | nindent 12 }}
           resources:
             requests: { cpu: 100m, memory: 256Mi }
@@ -64,6 +68,11 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 6
+      {{- if and (eq $name "supabase-storage") $.Values.database.caCert }}
+      volumes:
+        - name: database-ca
+          configMap: { name: database-ca }
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

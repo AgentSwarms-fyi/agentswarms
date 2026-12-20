@@ -1968,9 +1968,10 @@ name. The bootstrap creates it, with no sign-in, where the admin is called
 something else, as on an RDS instance whose master user you named.
 
 **The database's certificate.** A managed database signs its certificate with the
-provider's own authority. storage-api refuses one it does not know, whatever
-`sslmode` says, so give it that authority in `DATABASE_SSL_ROOT_CERT` (the PEM
-text itself, not a path): on RDS,
+provider's own authority. storage-api refuses one it does not know. Mount that
+authority in its container, name it in `NODE_EXTRA_CA_CERTS`, and use
+`sslmode=verify-full` in its `DATABASE_URL`. Its own `DATABASE_SSL_ROOT_CERT` is not
+enough: only some of its connections use it. On RDS the authority is
 `https://truststore.pki.rds.amazonaws.com/<region>/<region>-bundle.pem`. In the
 Helm chart it is `database.caCert`.
 

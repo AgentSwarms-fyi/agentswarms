@@ -1,0 +1,17 @@
+{{- if .Values.database.caCert }}
+# The authority a managed PostgreSQL's certificate is from: storage-api checks
+# the database against it. A hook, so it exists before the deploy Job that
+# mounts it; kept afterwards for the Deployment that does too.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: database-ca
+  labels: {{- include "as.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-20"
+    helm.sh/hook-delete-policy: before-hook-creation
+data:
+  ca.pem: |
+    {{- .Values.database.caCert | trim | nindent 4 }}
+{{- end }}
