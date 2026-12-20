@@ -32,6 +32,7 @@ import {
   type ListColumn,
 } from "@/components/list/ListPage";
 import { PageHeader } from "@/components/PageHeader";
+import { StarButton } from "@/components/StarButton";
 import {
   CompatibilityField,
   ConnectionFields,
@@ -254,6 +255,7 @@ function SchemaRegistryPage() {
             rows={shown}
             columns={columns}
             rowKey={(r) => r.id}
+            actions={(r) => <StarButton kind="schema_registry" id={r.id} name={r.name} />}
             loading={items === null}
             empty={null}
             noMatch={

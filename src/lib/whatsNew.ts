@@ -26,7 +26,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: "etl-cdc-everywhere",
     date: "2026-12-20",
     title: "Change data capture from every database",
-    body: "Keep a copy in step with MySQL, SQL Server, Oracle, Snowflake, BigQuery, Databricks, a Lakehouse table or any other database, deletes included. Check setup says what the source still needs, and a new page says what it cannot do.",
+    body: "Keep a copy in step with MySQL, SQL Server, Oracle, a warehouse or a Lakehouse table, deletes included. Check setup says what the source still needs; a new page has the limits.",
     link: { to: "/docs/etl/cdc" },
     cta: "Read about change data capture",
   },

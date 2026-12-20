@@ -316,7 +316,10 @@ const REVIEWED: Record<string, number> = {
   "src/routes/_authenticated/bi_.report.$reportId.tsx": 3,
   "src/routes/_authenticated/data-monitors.tsx": 2,
   "src/routes/_authenticated/data-sql.tsx": 2,
-  "src/routes/_authenticated/etl.tsx": 7,
+  // Read 2026-12-20: the two added since are the Kafka source's list of schema
+  // registries to choose from (what is chosen lives in the step's own config)
+  // and the list of rows set aside, which nothing is typed into.
+  "src/routes/_authenticated/etl.tsx": 9,
   "src/routes/_authenticated/lakehouse.tsx": 6,
   "src/routes/_authenticated/ml.tsx": 1,
   "src/routes/_authenticated/ml_.$modelId.tsx": 2,

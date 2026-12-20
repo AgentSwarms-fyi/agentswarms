@@ -70,6 +70,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { ago } from "@/lib/listFormat";
+import { reportFailure } from "@/lib/silentFailureNet";
 import { cn } from "@/lib/utils";
 import { FORMAT_LABELS, type SchemaFormat } from "@/utils/schemaRegistry/compat";
 import {
@@ -915,6 +916,8 @@ function ShareDialog({
       setEmail("");
       setGroup("");
       await load();
+    } catch (e) {
+      reportFailure("share the registry", e);
     } finally {
       setBusy(false);
     }

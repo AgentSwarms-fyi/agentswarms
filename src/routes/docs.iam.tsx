@@ -248,7 +248,7 @@ function IamPage() {
       <H2 id="sharing">Resource sharing</H2>
       <P>
         Grant a user or group <strong>read-only</strong> access to a resource owned by someone else,
-        under <strong>Admin → IAM → Access</strong>. Fourteen resource types are grantable, enforced
+        under <strong>Admin → IAM → Access</strong>. Fifteen resource types are grantable, enforced
         by a database constraint:
       </P>
       <Table
@@ -280,6 +280,10 @@ function IamPage() {
               </DocLink>
               .
             </>,
+          ],
+          [
+            "🔖 Schema registry",
+            "Its schemas and versions, on the page and through its API with their own keys; registering, changing and deleting stay with the owner",
           ],
         ]}
       />

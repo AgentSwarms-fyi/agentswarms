@@ -45,7 +45,7 @@ describe("the training program is internally complete", () => {
     // fail here rather than with a NameError inside somebody's batch.
     const GATEWAY = (() => {
       const src = readFileSync("src/utils/etl/codegen.ts", "utf8");
-      const from = src.indexOf("export function lakeGatewayFn()");
+      const from = src.indexOf("export function lakeGatewayFn(");
       expect(from).toBeGreaterThan(0);
       return src.slice(from, src.indexOf("\n}", from));
     })();

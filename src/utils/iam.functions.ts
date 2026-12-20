@@ -74,9 +74,11 @@ export type IamGrantRow = {
     | "provider_credential"
     | "warehouse_connection"
     | "saas_connection"
+    | "ai_analyst"
     | "lakehouse_schema"
     | "ml_model"
-    | "ontology";
+    | "ontology"
+    | "schema_registry";
   resource_id: string;
   resource_name: string | null; // null = resource was deleted
   resource_owner_id: string | null;
@@ -105,7 +107,8 @@ export type IamResourceOption = {
     | "ai_analyst"
     | "lakehouse_schema"
     | "ml_model"
-    | "ontology";
+    | "ontology"
+    | "schema_registry";
   id: string;
   name: string;
   owner_user_id: string | null;
@@ -881,6 +884,7 @@ export const iamListGrantableResources = createServerFn({ method: "POST" })
       { data: lakehouseSchemas },
       { data: mlModels },
       { data: ontologyRows },
+      { data: registryRows },
     ] = await Promise.all([
       supabaseAdmin.from("knowledge_bases").select("id, name, user_id").order("name"),
       supabaseAdmin
@@ -913,6 +917,7 @@ export const iamListGrantableResources = createServerFn({ method: "POST" })
       supabaseAdmin.from("lakehouse_schemas").select("id, name, user_id").order("name"),
       supabaseAdmin.from("ml_models").select("id, name, user_id").order("name"),
       supabaseAdmin.from("ontologies").select("id, name, user_id").order("name"),
+      supabaseAdmin.from("schema_registries").select("id, name, user_id").order("name"),
     ]);
     const resources: IamResourceOption[] = [
       ...(kbs ?? []).map((k) => ({
@@ -1014,6 +1019,14 @@ export const iamListGrantableResources = createServerFn({ method: "POST" })
         id: o.id,
         name: `${o.name} (ontology)`,
         owner_user_id: o.user_id,
+      })),
+      // Sharing a registry conveys reading its schemas and versions, here and
+      // through its API; registering and changing stay with the owner.
+      ...(registryRows ?? []).map((r) => ({
+        resource_type: "schema_registry" as const,
+        id: r.id,
+        name: r.name,
+        owner_user_id: r.user_id,
       })),
     ];
     return { ok: true, resources };
@@ -1143,6 +1156,31 @@ export const iamListGrants = createServerFn({ method: "POST" })
     const ontologyById = new Map(
       (ontologyNameRows ?? []).map((o) => [o.id, { name: o.name, user_id: o.user_id }]),
     );
+    // The other kinds, each a table with a name and an owner. Without a name of
+    // its own a live share is listed as "(deleted)".
+    const named = new Map<string, { name: string; user_id: string }>();
+    await Promise.all(
+      (
+        [
+          ["warehouse_connection", "data_warehouse_connections"],
+          ["saas_connection", "saas_connections"],
+          ["ai_analyst", "ai_analysts"],
+          ["lakehouse_schema", "lakehouse_schemas"],
+          ["schema_registry", "schema_registries"],
+        ] as const
+      ).map(async ([type, table]) => {
+        const ids = (grants ?? [])
+          .filter((g) => g.resource_type === type)
+          .map((g) => g.resource_id);
+        if (!ids.length) return;
+        const { data: rows } = await supabaseAdmin
+          .from(table)
+          .select("id, name, user_id")
+          .in("id", ids);
+        for (const r of rows ?? [])
+          named.set(`${type}:${r.id}`, { name: r.name, user_id: r.user_id });
+      }),
+    );
     const credById = new Map(
       (credRows ?? []).map((c) => [
         c.id,
@@ -1172,7 +1210,9 @@ export const iamListGrants = createServerFn({ method: "POST" })
                           ? mlModelById.get(g.resource_id)
                           : g.resource_type === "ontology"
                             ? ontologyById.get(g.resource_id)
-                            : tableById.get(g.resource_id);
+                            : g.resource_type === "data_table"
+                              ? tableById.get(g.resource_id)
+                              : named.get(`${g.resource_type}:${g.resource_id}`);
         const rf = g.row_filter as { column?: unknown; values?: unknown } | null;
         return {
           id: g.id,

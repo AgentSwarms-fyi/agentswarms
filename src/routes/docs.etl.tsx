@@ -111,6 +111,10 @@ function EtlDocsPage() {
               },
               { to: "/docs/etl/running", hash: "incremental", label: "Load only what changed" },
               {
+                to: "/docs/etl/cdc",
+                label: "Keep a copy in step, deletes included (change data capture)",
+              },
+              {
                 to: "/docs/etl/running",
                 hash: "retries",
                 label: "Retry, and stop runs overlapping",

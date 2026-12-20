@@ -382,6 +382,9 @@ describe("the destination-naming sinks", () => {
         "src/utils/providers/credentials.server.ts",
         "src/utils/providers/integrationConfig.server.ts",
         "src/utils/providers/integrationHosts.ts",
+        // A connected schema registry's user, password or token, toward the
+        // registry's own host only; safeFetch drops it on a redirect elsewhere.
+        "src/utils/schemaRegistry/remote.server.ts",
         "src/utils/secrets.server.ts",
         "src/utils/swarmNodes.server.ts",
         "src/utils/tools/registry.server.ts",

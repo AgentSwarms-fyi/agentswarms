@@ -91,6 +91,9 @@ describe("what can go in the trash", () => {
       "ontology",
       "analysis",
       "metric",
+      // Its schemas, versions and the ids producers wrote into their messages
+      // live in tables of their own, which a copy of its row does not bring back.
+      "schema_registry",
     ]);
     // A kind added to the registry has to be put on one side or the other.
     for (const k of OBJECT_KINDS) expect(decided.has(k.id), k.id).toBe(true);

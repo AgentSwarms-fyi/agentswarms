@@ -233,7 +233,9 @@ describe("where a connection's credential goes", () => {
     expect(d).toContain("`${base}/bigquery/v2/projects/");
     expect(d).toContain('const base = cfg.host.replace(/\\/+$/, "");');
     expect(d).toContain('const base = cfg.url.replace(/\\/+$/, "");');
-    expect(d).toContain('const base = cfg.ords_url.trim().replace(/\\/+$/, "");');
+    expect(d).toContain('const base = (cfg.ords_url ?? "").trim().replace(/\\/+$/, "");');
+    // Oracle by host and port, when the connection has them: that host it is.
+    expect(d).toMatch(/connectString: `\$\{[^`]*host/);
   });
 });
 

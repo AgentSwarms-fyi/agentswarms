@@ -60,6 +60,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { ago } from "@/lib/listFormat";
+import { reportFailure } from "@/lib/silentFailureNet";
 import { cn } from "@/lib/utils";
 import { FORMAT_LABELS, prettyDefinition, type SchemaFormat } from "@/utils/schemaRegistry/compat";
 import {
@@ -951,6 +952,8 @@ function MetadataDialog({
       toast.success("Metadata saved");
       onClose();
       onSaved();
+    } catch (e) {
+      reportFailure("save the metadata", e);
     } finally {
       setBusy(false);
     }
@@ -1043,6 +1046,8 @@ function SettingsDialog({
       );
       onClose();
       onSaved();
+    } catch (e) {
+      reportFailure("save the schema's settings", e);
     } finally {
       setBusy(false);
     }

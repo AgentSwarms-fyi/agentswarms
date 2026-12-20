@@ -405,4 +405,6 @@ export const EXCLUDED_CREDENTIAL_TABLES: Record<string, string> = {
   // header for why it is not a card either.
   swarm_api_keys: "Managed inline at the top of the API Keys settings section, not as a card.",
   notebook_runtime_secrets: "The runtime's own signing secret, minted and rotated by the platform.",
+  schema_registry_connections:
+    "Holds the names of the owner's secrets, never a value; the secrets are the Secrets card's.",
 };

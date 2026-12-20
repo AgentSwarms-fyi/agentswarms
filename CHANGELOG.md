@@ -65,6 +65,10 @@ development branch and may be ahead of the latest tag.
   with a cursor column may still replace, with a note of what that leaves.
 - **Pipelines keep a MySQL or MariaDB connection's SSL setting**, for batch
   reads, loads and the binlog.
+- **Admin → IAM names every share.** A shared database connection, app source,
+  AI analyst, lakehouse schema or schema registry was listed as "(deleted)"
+  while the share worked. A schema registry can be shared from there too, not
+  only from its own page, and starred in the list of registries.
 
 - **Oracle: a direct connection, and pipelines read and load it.** An Oracle
   connection may give a host, port and service name instead of (or beside)

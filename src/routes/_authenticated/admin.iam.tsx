@@ -15,6 +15,7 @@ import {
   Check,
   Copy,
   Database as DatabaseIcon,
+  BookMarked,
   BookOpen,
   FolderTree,
   EyeOff,
@@ -1257,7 +1258,8 @@ function AccessTab({
     | "ai_analyst"
     | "lakehouse_schema"
     | "ml_model"
-    | "ontology";
+    | "ontology"
+    | "schema_registry";
   const [shareResourceType, setShareResourceType] = useState<ShareResourceType>("knowledge_base");
   const [shareResourceId, setShareResourceId] = useState("");
   const [sharePrincipalType, setSharePrincipalType] = useState<"group" | "user">("group");
@@ -1321,6 +1323,9 @@ function AccessTab({
     // (their own lakehouse access still applies), ask it questions, propose
     // changes and request actions; editing and approving stay with the owner.
     { value: "ontology", label: "🕸️ Ontology" },
+    // Sharing a registry shares reading it: its schemas and versions on the
+    // page, and through its API with the reader's own keys.
+    { value: "schema_registry", label: "🔖 Schema registry" },
   ];
   const shareableOfType = resources.filter((r) => r.resource_type === shareResourceType);
   // A secret is usable by a grantee only toward the hosts its owner allowed
@@ -1731,6 +1736,8 @@ function AccessTab({
                           <Brain className="h-4 w-4 text-muted-foreground" />
                         ) : g.resource_type === "ontology" ? (
                           <Network className="h-4 w-4 text-muted-foreground" />
+                        ) : g.resource_type === "schema_registry" ? (
+                          <BookMarked className="h-4 w-4 text-muted-foreground" />
                         ) : (
                           <DatabaseIcon className="h-4 w-4 text-muted-foreground" />
                         )}

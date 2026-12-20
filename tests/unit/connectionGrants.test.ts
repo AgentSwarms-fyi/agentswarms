@@ -174,6 +174,16 @@ describe("the grantable list does not drift from the database", () => {
     expect([...pickerTypes].filter((t) => !dbTypes.has(t))).toEqual([]);
   });
 
+  it("names every type's shares, rather than list a live one as deleted", () => {
+    // Five types fell through to the data tables' names and read "(deleted)".
+    const src = readFileSync("src/utils/iam.functions.ts", "utf8");
+    const list = src.slice(
+      src.indexOf("export const iamListGrants"),
+      src.indexOf("export const iamCreateGrant"),
+    );
+    for (const t of dbTypes) expect(list, t).toContain(`"${t}"`);
+  });
+
   it("counts them correctly wherever the docs state a number", () => {
     // The specific rot found: "Four resource types are grantable".
     const docsSrc = readFileSync("src/routes/docs.iam.tsx", "utf8");
