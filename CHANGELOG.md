@@ -420,6 +420,7 @@ On AWS:
 ### Fixed
 
 - **`smtp` on EKS** was accepted and passed nowhere, so no sign-in mail was sent.
+- **A swarm's Input and Output nodes** no longer have a stray black box behind them.
 - **The LangChain export notice** no longer appears on the agents and swarms
   pages.
 - **What testers met deploying 2.0.0 on a real AWS account.** In the order they

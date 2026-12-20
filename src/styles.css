@@ -580,6 +580,22 @@ html {
 }
 
 /* Swarm canvas (react-flow) polish */
+/* The library draws a 150 px bordered box for any node whose type is "input" or
+   "output", behind the card this app draws for it. Two classes, since the
+   library's own sheet loads after this one. */
+.react-flow .react-flow__node-input,
+.react-flow .react-flow__node-output {
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: inherit;
+}
 .react-flow__handle {
   transition:
     transform 120ms,

@@ -111,7 +111,7 @@ const STOPS: {
   title: string;
   body: string;
   link: { label: string; to: LinkProps["to"] };
-  shot?: { src: string; width: number; height: number; path: string; alt: string; fit: string };
+  shot?: { src: string; width: number; height: number; alt: string; crop?: string };
   Visual?: () => ReactNode;
 }[] = [
   {
@@ -128,9 +128,8 @@ const STOPS: {
       src: "/landing/lakehouse.png",
       width: 736,
       height: 722,
-      path: "/lakehouse · analytics.bi_demo_sales",
       alt: "The Lakehouse SQL editor with a revenue, units and gross-margin query by region and plan, and its results",
-      fit: "object-cover object-top",
+      crop: "aspect-[16/9] object-cover object-top",
     },
   },
   {
@@ -145,11 +144,9 @@ const STOPS: {
     link: { label: "Dashboards and reports", to: "/docs/bi" },
     shot: {
       src: "/landing/dashboard.png",
-      width: 736,
-      height: 732,
-      path: "/bi · Q3 Budget vs Actual (sample)",
-      alt: "A budget-against-actual dashboard: budget, actual, net variance and utilisation, then budget against actual by department and a variance walk",
-      fit: "object-cover object-top",
+      width: 1720,
+      height: 846,
+      alt: "The People Analytics dashboard: headcount and attrition by department, hires against exits, engagement by department and level, pay against performance, headcount by location and gender mix",
     },
   },
   {
@@ -158,11 +155,9 @@ const STOPS: {
     link: { label: "Agents and workflows", to: "/docs/swarms" },
     shot: {
       src: "/landing/workflow.png",
-      width: 736,
-      height: 422,
-      path: "/swarms · Customer Support Triage",
-      alt: "The Customer Support Triage workflow: classifier, responder and QA reviewer agents, then a human approval step before the reply is sent",
-      fit: "object-contain",
+      width: 1654,
+      height: 857,
+      alt: "The Earnings Call Analyst Desk on the swarm canvas: a transcript is split, three agents read its numbers, tone and risks, a compliance reviewer and a memo writer follow, and a person approves the memo before it is published",
     },
   },
   {
@@ -415,28 +410,18 @@ function Section({
   );
 }
 
-/** A real screen in a window's frame. */
+/** A real screen, at its own shape unless it says where to crop. */
 function Shot({ shot }: { shot: NonNullable<(typeof STOPS)[number]["shot"]> }) {
   return (
     <figure className="overflow-hidden rounded-xl border border-border bg-card">
-      <figcaption className="flex items-center gap-1.5 border-b border-border px-3.5 py-2">
-        <span className="size-2 rounded-full bg-foreground/20" />
-        <span className="size-2 rounded-full bg-foreground/20" />
-        <span className="size-2 rounded-full bg-foreground/20" />
-        <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground">
-          {shot.path}
-        </span>
-      </figcaption>
-      <div className="aspect-[16/9] bg-white">
-        <img
-          src={shot.src}
-          alt={shot.alt}
-          width={shot.width}
-          height={shot.height}
-          loading="lazy"
-          className={cn("h-full w-full", shot.fit)}
-        />
-      </div>
+      <img
+        src={shot.src}
+        alt={shot.alt}
+        width={shot.width}
+        height={shot.height}
+        loading="lazy"
+        className={cn("block h-auto w-full", shot.crop)}
+      />
     </figure>
   );
 }
