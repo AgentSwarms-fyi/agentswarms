@@ -29,6 +29,9 @@ development branch and may be ahead of the latest tag.
   and lets the reader break it: lose a machine, lose a zone or ship a release,
   and see what carries the work. It then says what each part is for, and what
   plays it on one server, on AWS and on Kubernetes.
+- **One bar on every public page.** About, Security, Architecture, the legal
+  pages and the handbook have the front page's links, its More menu and its one
+  way in: "Sign in", or "Open dashboard" once you are. It said "Lab".
 - **A new security page.** `/security` follows one request through each check
   between it and the data, says what you, your infrastructure provider and
   AgentSwarms each answer for under three kinds of hosting, and has a

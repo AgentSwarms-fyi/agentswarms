@@ -215,11 +215,8 @@ describe("what hover reveals, the keyboard reveals too", () => {
   // it covers the page beneath. What opens on focus closes on Escape where
   // it is, focus going back to the button.
   it("the home page's More menu closes on Escape and gives focus back to More", () => {
-    const src = readFileSync(resolve("src/routes/index.tsx"), "utf8");
-    const menu = src.slice(
-      src.indexOf("function HoverMoreMenu"),
-      src.indexOf("export const Route"),
-    );
+    const src = readFileSync(resolve("src/components/SiteBar.tsx"), "utf8");
+    const menu = src.slice(src.indexOf("function HoverMoreMenu"), src.indexOf("const OUTSIDE"));
     expect(menu).toMatch(/e\.key !== "Escape"/);
     expect(menu).toMatch(/setDismissed\(true\);\s*trigger\.current\?\.focus\(\)/);
     // Closed stays closed while focus stays: no reveal class in that branch.

@@ -216,13 +216,14 @@ describe("every avatar in the app reads it", () => {
   const hook = read("src/hooks/use-profile.ts");
 
   it("the home page has no account menu; signed in, the way in is the dashboard", () => {
-    const nav = home.slice(home.indexOf("{/* Nav */}"), home.indexOf("</nav>"));
+    expect(home).toContain("<SiteActions />");
+    const nav = read("src/components/SiteBar.tsx");
     expect(nav).not.toContain("Account menu");
     expect(home).not.toMatch(/user\?\.email\?\.\[0\]/);
     expect(home).not.toContain("useProfile");
     // On a wide screen, the button; on a phone, the item in the menu.
     expect(nav).toMatch(
-      /\{showAuthed \? \(\s*<Link to="\/dashboard" className="hidden sm:inline">[\s\S]*?Open dashboard/,
+      /showAuthed \? \(\s*<Link to="\/dashboard" className="hidden sm:inline">[\s\S]*?Open dashboard/,
     );
     expect(nav).toMatch(/<Link to="\/dashboard">Open dashboard<\/Link>/);
   });

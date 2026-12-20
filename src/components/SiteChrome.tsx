@@ -3,9 +3,8 @@
 // and the project's home base. The admin email is intentionally NOT exposed
 // here — visitors reach us through the contact form only.
 import { Link } from "@tanstack/react-router";
-import { Mail, LayoutDashboard } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { Mail } from "lucide-react";
+import { SiteActions } from "@/components/SiteBar";
 import { cn } from "@/lib/utils";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 
@@ -165,9 +164,9 @@ export function SiteFooter() {
   );
 }
 
-// Slimmer header used on /about, /contact, /privacy, /pricing, /curriculum etc.
+// The bar of every public page but the front page, whose own floats over it.
+// What is on its right is shared with that one (SiteBar.tsx).
 export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) {
-  const { isAuthenticated, loading } = useAuth();
   // The handbook's bar is the app's own chrome — near-black, full width —
   // so the docs read as part of the product rather than a marketing page,
   // and the page under it can use the whole window.
@@ -211,42 +210,7 @@ export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) 
             </>
           ) : null}
         </div>
-        <div className="flex items-center gap-4 text-sm text-muted-foreground sm:gap-5">
-          <Link to="/docs" className="hidden hover:text-foreground sm:inline">
-            Docs
-          </Link>
-          <Link to="/about" className="hidden hover:text-foreground md:inline">
-            About
-          </Link>
-          <Link to="/contact" className="hidden hover:text-foreground md:inline">
-            Contact
-          </Link>
-          {/* Same toggle the landing page offers — docs are read at length,
-              so the reader gets to pick their theme without leaving the page. */}
-          <ThemeToggle variant="ghost" className="h-8 w-8 text-muted-foreground" />
-          {/* Reserve a fixed slot so the Sign in / Lab swap after Supabase
-              resolves the session doesn't cause a visible flash on first paint. */}
-          {loading ? (
-            <span
-              aria-hidden
-              className="inline-flex h-[34px] w-[88px] rounded-md border border-border/60 bg-card/60"
-            />
-          ) : isAuthenticated ? (
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card/60 px-3 py-1.5 text-foreground hover:border-primary/50"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" /> Lab
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              className="rounded-md border border-border/60 bg-card/60 px-3 py-1.5 text-foreground hover:border-primary/50"
-            >
-              Sign in
-            </Link>
-          )}
-        </div>
+        <SiteActions inDocs={docs} />
       </div>
     </nav>
   );

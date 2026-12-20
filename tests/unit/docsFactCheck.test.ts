@@ -329,7 +329,7 @@ describe("the trust pages describe the software that exists", () => {
     // procurement reviewers, who are on desktops, with no desktop link
     // anywhere. Both the desktop More menu and the site-wide footer must
     // carry all three.
-    const landing = readFileSync("src/routes/index.tsx", "utf8");
+    const landing = readFileSync("src/components/SiteBar.tsx", "utf8");
     const chrome = readFileSync("src/components/SiteChrome.tsx", "utf8");
     for (const path of ["/architecture", "/security", "/license"]) {
       const link = new RegExp(`to: "${path}"|to="${path}"`);
